@@ -6,11 +6,13 @@ on:
     paths:
       - 'ios/**'
       - 'tools/**'
+      - 'VERSION'
       - '.github/workflows/ios.yml'
   pull_request:
     paths:
       - 'ios/**'
       - 'tools/**'
+      - 'VERSION'
       - '.github/workflows/ios.yml'
 
 concurrency:
@@ -46,6 +48,13 @@ jobs:
         run: |
           xcodebuild -version
           xcrun simctl list runtimes
+
+      # One version for both apps, in VERSION at the root. iOS keeps its own
+      # copy in project.yml (XcodeGen cannot read a file), so hold the two
+      # together here rather than at release time.
+      - name: Check the version
+        working-directory: .
+        run: python3 tools/check-version.py
 
       # Before the ten-minute macOS build, and before XcodeGen: copy that
       # reaches a screen without an entry in the catalogue is untranslatable,

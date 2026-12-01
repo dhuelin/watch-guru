@@ -15,12 +15,15 @@ android {
         applicationId = "dev.huelin.watchguru"
         minSdk = 26
         targetSdk = 36
-        // Properties, not literals: Play rejects a second upload carrying a
-        // versionCode it has already seen, so a release pipeline has to be
-        // able to set it from outside. The defaults are what a local build
-        // gets, which is all a local build needs.
+        // Play rejects a second upload carrying a versionCode it has already
+        // seen, so the release workflow sets it from its run number; a local
+        // build gets 1, which is all a local build needs.
         versionCode = providers.gradleProperty("watchguru.versionCode").orNull?.toInt() ?: 1
-        versionName = providers.gradleProperty("watchguru.versionName").orNull ?: "1.0.0"
+        // The version both apps ship as lives in one file at the repository
+        // root, so a release is one edit and a tag (docs/DEPLOYMENT.md).
+        versionName = providers.gradleProperty("watchguru.versionName").orNull
+            ?: providers.fileContents(rootProject.layout.projectDirectory.file("../VERSION"))
+                .asText.get().trim()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The Google OAuth *web* client id, not the Android one: Credential

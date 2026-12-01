@@ -1,17 +1,16 @@
 name: Deploy backend
 
 on:
+  # A release tag (v1.2.0, see release-android.yml) produces the versioned
+  # image and moves `latest`; pushes to main produce the rolling one. GitHub
+  # does not evaluate path filters for tags, so a tag whose commit happened
+  # not to touch backend/ still ships.
   push:
     branches: [main]
+    tags: ['v*']
     paths:
       - 'backend/**'
       - '.github/workflows/deploy-backend.yml'
-  # A published release produces the versioned image; pushes to main produce
-  # the rolling one. Using the release event rather than a tag filter avoids
-  # the paths filter above silently skipping a tag whose commit happened not to
-  # touch backend/.
-  release:
-    types: [published]
   workflow_dispatch:
 
 concurrency:

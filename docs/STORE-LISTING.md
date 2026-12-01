@@ -23,6 +23,10 @@ python3 tools/make-store-graphics.py          # rewrite
 python3 tools/make-store-graphics.py --check  # fail if drifted
 ```
 
+The same texts for both stores, per locale, are in
+[`store/listing.json`](store/listing.json) for translating or uploading by
+tool; keep the two in step when either changes.
+
 ## Store listing — English
 
 **App name** (30 max)
@@ -42,10 +46,10 @@ Track every film and episode you watch, and always know what to start next.
 ```
 Watch Guru remembers what you have watched, so you do not have to.
 
-Streaming apps answer three questions badly: what have I already seen, what
-episode am I on, and what should I watch next. Watch Guru answers all three in
-one place, across every service you use, because your progress lives with you
-rather than with whichever app happened to be playing the episode.
+What have I already seen, which episode am I on, and what should I watch
+next? Watch Guru answers all three in one place, across every service you use,
+because your progress lives with you rather than with whichever app played the
+episode.
 
 WHAT IT DOES
 
@@ -78,12 +82,12 @@ BUILT PROPERLY
 • A real home-screen widget that marks an episode watched without opening the
   app.
 • Works offline — changes you make are queued and replayed when you are back.
-• Material 3 throughout, with dynamic colour on Android 12 and later.
+• Material 3 throughout, with dynamic color on Android 12 and later.
 • English and German.
 • No advertising. No analytics. No tracking. Delete your account, and
   everything in it, from inside the app.
 
-Catalogue data from TMDB. Watch Guru is not endorsed or certified by TMDB.
+Catalog data from TMDB. Watch Guru is not endorsed or certified by TMDB.
 ```
 
 ## Store listing — German
@@ -105,10 +109,10 @@ Behalte jeden Film und jede Folge im Blick – und weiß, was als Nächstes komm
 ```
 Watch Guru merkt sich, was du gesehen hast – damit du es nicht musst.
 
-Streaming-Apps beantworten drei Fragen schlecht: Was habe ich schon gesehen,
-bei welcher Folge bin ich, und was soll ich als Nächstes schauen? Watch Guru
-beantwortet alle drei an einem Ort und über alle Dienste hinweg, weil dein
-Fortschritt dir gehört und nicht der App, die zufällig gerade lief.
+Was habe ich schon gesehen, bei welcher Folge bin ich, und was schaue ich als
+Nächstes? Watch Guru beantwortet alle drei Fragen an einem Ort und über alle
+Dienste hinweg, weil dein Fortschritt dir gehört und nicht der App, die die
+Folge gerade abgespielt hat.
 
 WAS DIE APP KANN
 
@@ -335,9 +339,9 @@ Play Console → Create app. Name `Watch Guru`, package
 `dev.huelin.watchguru`, free, app not game.
 
 The first bundle has to go through the console by hand — the API can upload to
-a track but cannot bring an app into existence. Get one by publishing a GitHub
-release, or running **Release Android** manually, and downloading the
-`watch-guru-release-aab` artifact. Afterwards `PLAY_SERVICE_ACCOUNT_JSON` on
+a track but cannot bring an app into existence. Get one by pushing a release
+tag ([`DEPLOYMENT.md`](DEPLOYMENT.md#releasing)) and downloading
+`watch-guru-<version>-<versionCode>.aab` from that release's page. Afterwards `PLAY_SERVICE_ACCOUNT_JSON` on
 the `android-release` environment makes the workflow do it.
 
 ### 9. The console's own checklist

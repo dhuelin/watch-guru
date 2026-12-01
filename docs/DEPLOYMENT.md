@@ -9,8 +9,8 @@ minutes cost several times a Linux minute.
 | `backend.yml` | push/PR touching `backend/**` | Build, full test suite against a Testcontainers Postgres, OpenAPI drift check |
 | `android.yml` | push/PR touching `android/**` | `assembleDebug` and unit tests |
 | `ios.yml` | push/PR touching `ios/**` | XcodeGen, build and test on a simulator |
-| `deploy-backend.yml` | push to `main`, published release | Test → build image → publish to GHCR → deploy |
-| `release-android.yml` | push to `main` touching `android/**`, published release | Signed App Bundle; on a release, attached to it and uploaded to Play when configured |
+| `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag | Test → build image → publish to GHCR → deploy |
+| `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag | Signed App Bundle; on a tag, a GitHub release with the `.aab` attached, and uploaded to Play when configured |
 
 ## Backend image
 
@@ -32,8 +32,8 @@ reach is not worth it. Point the platform's probe at `/actuator/health`, which
 is exposed and unauthenticated.
 
 Images are published to `ghcr.io/<owner>/watch-guru/backend`, tagged by branch,
-by full commit SHA, and by semver on a published release. `latest` moves **only
-on a release**, never on a push to main — otherwise "which image is running"
+by full commit SHA, and by semver on a release tag. `latest` moves **only
+on a release tag**, never on a push to main — otherwise "which image is running"
 becomes unanswerable after the fact. Each push is attested with build
 provenance, so an image can be traced to the commit and workflow that made it.
 
@@ -235,11 +235,42 @@ key.
 | `ANDROID_KEY_ALIAS` | |
 | `ANDROID_KEY_PASSWORD` | |
 
-Every build keeps the `.aab` as a workflow artifact. On a published release it
-is also attached to the release, and uploaded to the Play track in
+Every build keeps the `.aab` as a workflow artifact. On a release tag it is
+also put on the GitHub release for that tag as a plain file, named
+`watch-guru-<version>-<versionCode>.aab`, and uploaded to the Play track in
 `PLAY_TRACK` (default `internal`) once `PLAY_SERVICE_ACCOUNT_JSON` is set on
-`android-release`; without it the bundle stays an artifact. The first upload
-for a package has to go through the Play Console by hand.
+`android-release`. The first upload for a package has to go through the Play
+Console by hand.
+
+## Releasing
+
+One version for both apps, in [`VERSION`](../VERSION) at the repository root,
+the same way the Schuessele app keeps it in `package.json`.
+
+1. Bump `VERSION` (e.g. `1.1.0`) and `MARKETING_VERSION` in `ios/project.yml`
+   (both targets) to the same value. XcodeGen cannot read a file, so iOS keeps
+   a copy; `tools/check-version.py` fails CI when the two disagree. Merge to
+   `main`.
+2. Tag that commit and push the tag:
+
+   ```bash
+   git checkout main && git pull
+   git tag v1.1.0 && git push origin v1.1.0
+   ```
+
+   Creating the release on GitHub's website with a new `v1.1.0` tag does the
+   same thing.
+3. The tag runs two workflows. **Release Android** checks the tag matches
+   `VERSION`, builds the signed bundle and puts it on the release page as
+   `watch-guru-1.1.0-<versionCode>.aab`, ready to upload to Play as it is.
+   **Deploy backend** builds the `1.1.0` image, moves `latest`, and deploys it.
+
+| Number | Comes from |
+|---|---|
+| Android `versionName`, iOS `MARKETING_VERSION` | `VERSION` (and its copy in `ios/project.yml`) |
+| Android `versionCode` | The Release Android run number, which only goes up |
+| iOS `CURRENT_PROJECT_VERSION` | `ios/project.yml`, raised by hand per TestFlight upload until an iOS release workflow exists |
+| Backend image tags | The release tag |
 
 ## What has been verified, and what has not
 
@@ -263,8 +294,8 @@ Not verified, and worth knowing before trusting any of it:
 - **Nothing has ever been deployed to Fly.** The flyctl invocation, the digest
   hand-off from the publish job, and the health check's grace period are all
   first-run-untested.
-- **No release has been published**, so the release-only steps (attaching the
-  bundle to the release, the Play upload) have never run.
+- **No release tag has been pushed**, so the tag-only steps (creating the
+  release with its bundle, the Play upload) have never run.
 - **Neither app has signed in against real Apple or Google accounts** or a
   deployed backend. The first internal-test and TestFlight builds are where
   that gets proven.
