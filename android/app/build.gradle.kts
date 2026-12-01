@@ -21,9 +21,10 @@ android {
         versionCode = providers.gradleProperty("watchguru.versionCode").orNull?.toInt() ?: 1
         // The version both apps ship as lives in one file at the repository
         // root, so a release is one edit and a tag (docs/DEPLOYMENT.md).
-        versionName = providers.gradleProperty("watchguru.versionName").orNull
-            ?: providers.fileContents(rootProject.layout.projectDirectory.file("../VERSION"))
-                .asText.get().trim()
+        // No override on purpose: the store, the bundle's file name and the
+        // release tag all have to say the same thing.
+        versionName = providers.fileContents(rootProject.layout.projectDirectory.file("../VERSION"))
+            .asText.get().trim()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The Google OAuth *web* client id, not the Android one: Credential

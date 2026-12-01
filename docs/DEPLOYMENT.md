@@ -7,8 +7,8 @@ minutes cost several times a Linux minute.
 | Workflow | Trigger | Does |
 |---|---|---|
 | `backend.yml` | push/PR touching `backend/**` | Build, full test suite against a Testcontainers Postgres, OpenAPI drift check |
-| `android.yml` | push/PR touching `android/**` | `assembleDebug` and unit tests |
-| `ios.yml` | push/PR touching `ios/**` | XcodeGen, build and test on a simulator |
+| `android.yml` | push/PR touching `android/**`, `tools/**` or `VERSION` | `assembleDebug` and unit tests |
+| `ios.yml` | push/PR touching `ios/**`, `tools/**` or `VERSION` | XcodeGen, build and test on a simulator |
 | `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag | Test → build image → publish to GHCR → deploy |
 | `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag | Signed App Bundle; on a tag, a GitHub release with the `.aab` attached, and uploaded to Play when configured |
 
@@ -259,7 +259,9 @@ the same way the Schuessele app keeps it in `package.json`.
    ```
 
    Creating the release on GitHub's website with a new `v1.1.0` tag does the
-   same thing.
+   same thing, but if the tag then fails the checks below, an empty release
+   page is left behind to delete; pushing the tag avoids that. Tag `main`
+   only: both workflows refuse a tag whose commit is not on `main`.
 3. The tag runs two workflows. **Release Android** checks the tag matches
    `VERSION`, builds the signed bundle and puts it on the release page as
    `watch-guru-1.1.0-<versionCode>.aab`, ready to upload to Play as it is.
@@ -271,6 +273,10 @@ the same way the Schuessele app keeps it in `package.json`.
 | Android `versionCode` | The Release Android run number, which only goes up |
 | iOS `CURRENT_PROJECT_VERSION` | `ios/project.yml`, raised by hand per TestFlight upload until an iOS release workflow exists |
 | Backend image tags | The release tag |
+
+If the `android-release` or `production` environment has deployment branch
+rules, they must allow `v*` tags as well as `main`, or a tag's run waits
+for a rule it can never meet.
 
 ## What has been verified, and what has not
 
