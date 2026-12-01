@@ -1,15 +1,26 @@
 name: Release Android
 
+# A release is a version bump and a tag, the way the Schuessele app does it:
+#   1. set the new version in VERSION (and MARKETING_VERSION in ios/project.yml;
+#      CI fails if the two disagree) and merge that to main;
+#   2. tag main with that version and push the tag:
+#        git tag v1.2.0 && git push origin v1.2.0
+# The tag builds a signed bundle, checks the tag matches VERSION, and puts the
+# bundle on the GitHub release for that tag as a plain .aab, ready to upload
+# to Play without unzipping anything. The same tag also ships the backend
+# (deploy-backend.yml).
+#
+# Every merge to main that touches the app builds a signed bundle too, kept as
+# a workflow artifact, so a broken signing setup shows up before release day.
 on:
-  release:
-    types: [published]
-  # Every merge to main gets a signed bundle too, kept as a workflow artifact,
-  # so there is always a build of main ready to try or to promote by hand.
-  # Only a published release goes on to Play and onto the release page.
   push:
     branches: [main]
+    tags: ['v*']
+    # GitHub does not evaluate path filters for tags: a tag always builds,
+    # whatever its commit touched.
     paths:
       - 'android/**'
+      - 'VERSION'
       - '.github/workflows/release-android.yml'
   workflow_dispatch:
 
@@ -32,8 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
-      # Write only so a published release can carry its own bundle as an
-      # asset; every other step needs no more than read.
+      # Write only so a tag's release can be created and carry its bundle
+      # as an asset; every other step needs no more than read.
       contents: write
     environment:
       # Holds the signing material. Keeping it on an environment rather than in
@@ -43,6 +54,28 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, so a tag can be checked against main below.
+          fetch-depth: 0
+
+      # A tag on a branch that never reached main would ship code nobody
+      # reviewed, and roll production back to it. Tag main only.
+      - name: Check the tag is on main
+        if: startsWith(github.ref, 'refs/tags/')
+        working-directory: .
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main. Merge first, then tag main."
+            exit 1
+          fi
+
+      # Before anything slow: a tag that names a different version than the
+      # code it points at would put one number on the release page and
+      # another in the store.
+      - name: Check the tag matches VERSION
+        if: startsWith(github.ref, 'refs/tags/')
+        working-directory: .
+        run: python3 tools/check-version.py --tag "$GITHUB_REF_NAME"
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -97,22 +130,14 @@ jobs:
           WATCHGURU_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           WATCHGURU_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           WATCHGURU_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          TAG_NAME: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}
         # versionCode comes from the run number because Play refuses an upload
         # whose versionCode it has seen before, and run numbers only ever go
-        # up. versionName comes from the tag on a published release, and falls
-        # back to the Gradle default on a push to main or a manual dispatch -- which is why it
-        # goes through the environment: an absent tag then expands to nothing
-        # at all, rather than to an empty -P flag Gradle reads as a blank name.
-        # A tag is v1.0.0 (the backend image's semver tags need the v), but
-        # the store shows versionName to users, so the v comes off here.
+        # up. versionName is read from VERSION by Gradle itself.
         run: |
-          VERSION_NAME="${TAG_NAME#v}"
           ./gradlew :app:bundleRelease \
             -Pwatchguru.apiBaseUrl="${{ vars.ANDROID_API_BASE_URL }}" \
             -Pwatchguru.googleWebClientId="${{ secrets.GOOGLE_WEB_CLIENT_ID }}" \
-            -Pwatchguru.versionCode="${{ github.run_number }}" \
-            ${VERSION_NAME:+-Pwatchguru.versionName="$VERSION_NAME"}
+            -Pwatchguru.versionCode="${{ github.run_number }}"
 
       # An unsigned bundle builds without complaint and is only refused once
       # it reaches Play, so check here, where the failure is cheap.
@@ -125,32 +150,47 @@ jobs:
             exit 1
           fi
 
+      # Named for what it is, so a downloaded file says which build it was:
+      # watch-guru-1.2.0-57.aab is versionName 1.2.0, versionCode 57.
+      - name: Name the bundle
+        id: bundle
+        run: |
+          name="watch-guru-$(tr -d '[:space:]' < ../VERSION)-${{ github.run_number }}.aab"
+          mv app/build/outputs/bundle/release/*.aab "$RUNNER_TEMP/$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "path=$RUNNER_TEMP/$name" >> "$GITHUB_OUTPUT"
+
       - name: Upload the bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: watch-guru-release-aab
-          path: android/app/build/outputs/bundle/release/*.aab
+          name: ${{ steps.bundle.outputs.name }}
+          path: ${{ steps.bundle.outputs.path }}
           retention-days: 30
 
-      # A workflow artifact expires and needs a signed-in GitHub account to
-      # download. The copy on the release page does neither.
-      - name: Attach the bundle to the release
-        if: github.event_name == 'release'
+      # A workflow artifact is a zip, expires, and needs a signed-in GitHub
+      # account to download. A release asset is the .aab itself and stays.
+      # The release is created here if the tag was pushed on its own, and
+      # reused if it was made on the website (which pushes the tag for it).
+      - name: Put the bundle on the release
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          BUNDLE: ${{ steps.bundle.outputs.path }}
         run: |
-          cp app/build/outputs/bundle/release/*.aab "$RUNNER_TEMP/watch-guru-$TAG.aab"
-          gh release upload "$TAG" "$RUNNER_TEMP/watch-guru-$TAG.aab" --clobber --repo "$GITHUB_REPOSITORY"
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "Watch Guru ${GITHUB_REF_NAME#v}" --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$BUNDLE" --clobber --repo "$GITHUB_REPOSITORY"
 
       # Publishing is opt-in on the presence of the service account, because
       # a secret cannot be read in an `if:` directly. Without it this job still
       # does its real work -- a signed bundle you can upload by hand -- rather
       # than failing on every release until Play is set up.
-      # Only a published release (or a manual run) goes to Play: a merge to
-      # main builds a bundle, it does not ship one.
+      # Only a release tag (or a manual run) goes to Play: a merge to main
+      # builds a bundle, it does not ship one.
       - name: Is Play publishing configured?
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
         id: play
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
@@ -172,7 +212,7 @@ jobs:
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: dev.huelin.watchguru
-          releaseFiles: android/app/build/outputs/bundle/release/*.aab
+          releaseFiles: ${{ steps.bundle.outputs.path }}
           # Internal testing by default: it reaches testers in minutes and
           # needs no review, which is the right place for a build nobody has
           # run yet. Override with the PLAY_TRACK variable once that changes.

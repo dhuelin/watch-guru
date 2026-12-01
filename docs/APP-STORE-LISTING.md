@@ -13,7 +13,7 @@ the project itself:
 
 | What | Where | Effect |
 |---|---|---|
-| Version and build number | `ios/project.yml`, `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | Now actually reach the Info.plist. Before, every build said 1.0 (1), and App Store Connect refuses a build number it has seen. A release workflow should pass `CURRENT_PROJECT_VERSION=${{ github.run_number }}`, as the Android one does for `versionCode`. |
+| Version and build number | `ios/project.yml`, `MARKETING_VERSION` (kept equal to the root `VERSION` file by CI) / `CURRENT_PROJECT_VERSION` | Now actually reach the Info.plist. Before, every build said 1.0 (1), and App Store Connect refuses a build number it has seen. A release workflow should pass `CURRENT_PROJECT_VERSION=${{ github.run_number }}`, as the Android one does for `versionCode`. |
 | Export compliance | `ITSAppUsesNonExemptEncryption = NO` in the Info.plist | The "does your app use encryption" question is not asked per build. HTTPS through the system is exempt. |
 | Privacy manifest | `ios/WatchGuru/Resources/PrivacyInfo.xcprivacy` | Declares no tracking and the three data types under App Privacy below. |
 | App icon | `ios/WatchGuru/Resources/Assets.xcassets/AppIcon.appiconset` | 1024×1024, no alpha. |

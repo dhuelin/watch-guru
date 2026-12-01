@@ -6,11 +6,13 @@ on:
     paths:
       - 'android/**'
       - 'tools/**'
+      - 'VERSION'
       - '.github/workflows/android.yml'
   pull_request:
     paths:
       - 'android/**'
       - 'tools/**'
+      - 'VERSION'
       - '.github/workflows/android.yml'
 
 concurrency:
@@ -60,6 +62,13 @@ jobs:
       - name: Check imports
         working-directory: .
         run: python3 tools/check-kotlin-imports.py
+
+      # One version for both apps, in VERSION at the root. iOS keeps its own
+      # copy in project.yml (XcodeGen cannot read a file), so hold the two
+      # together here rather than at release time.
+      - name: Check the version
+        working-directory: .
+        run: python3 tools/check-version.py
 
       # A missing translation is invisible: Android falls back to the base
       # language and says nothing, so half a German build looks like a German
