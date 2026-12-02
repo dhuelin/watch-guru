@@ -24,6 +24,8 @@ Contact: **support@huelin.dev**.
 ## The short version
 
 - Your viewing history, your account, and nothing else.
+- If you join Friends, other users see the name and @handle you choose there,
+  and who you follow. They never see what you watch.
 - No advertising, no analytics SDK, no crash-reporting SDK, no tracking across
   other apps or websites, no advertising identifier, no location, no contacts.
 - Nothing is sold, and nothing is shared for anyone else's marketing.
@@ -60,6 +62,14 @@ to find matching titles, without your identity. It is not stored: the service
 keeps it in memory for at most a minute, keyed by the words alone, so that
 repeated keystrokes do not repeat the request.
 
+**Friends, only if you join it.** A profile you create yourself: a @handle, a
+name (which does not have to be your real one, and is never taken from your
+sign-in), and who may follow you. The service stores who you follow, who
+follows you, follow requests, the people you block, when you agreed to the
+community guidelines, and any report you file — the reason you chose, the note
+you wrote, and the handle and name of the profile as it was when you reported
+it.
+
 **Ordinary server logs.** Requests to the API are logged with their time, path
 and outcome, for diagnosing faults and detecting abuse.
 
@@ -81,6 +91,13 @@ or your history, so TMDB cannot see who asked or what you watched.
 **Trakt**, only if you connect it, and only your own account there. The
 connection reads your Trakt history into Watch Guru.
 
+**Other Watch Guru users, only if you join Friends**, and only what the
+setting you chose allows: your @handle, your name, how many people follow you
+and whom you follow, and — to people allowed to see them — those lists
+themselves. With "only me" nobody else sees any of it. What you watch, your
+library, ratings and history are not shown to other users. Someone you block
+sees nothing of you, and a person you report is not told who reported them.
+
 **Your hosting and infrastructure providers**, in the ordinary way any online
 service's provider handles data passing through it.
 
@@ -99,6 +116,15 @@ your watchlist, your entire viewing history, your ratings, your notification
 tokens, and any connection you had set up. Third-party tokens are revoked with
 the provider before they are deleted here, so disconnecting at Trakt does not
 depend on you remembering to do it separately.
+
+To stop taking part in Friends without deleting your account: **Friends → ⋯ →
+Leave Friends**. Your profile, followers and follows are deleted at once; your
+library and history stay, and so do the people you blocked, so that leaving and
+returning is not a way around a block.
+
+Deleting your account removes the Friends profile with everything else, and
+any report made about you. A report you filed is kept without your identity,
+because what it points at may still need dealing with.
 
 It is immediate and it cannot be undone. There is no grace period and no
 archived copy; backups age out on the hosting provider's own schedule.
@@ -120,8 +146,8 @@ into the app. For anything else, write to **support@huelin.dev**.
 
 If you are in the EU or the UK: the lawful basis for handling your account and
 viewing history is performance of the contract between you and the service —
-it is the service. For server logs it is legitimate interest in keeping the
-service working and unabused. You may complain to your national data protection
+it is the service. For server logs, and for reports and blocks in Friends, it
+is legitimate interest in keeping the service working, safe and unabused. You may complain to your national data protection
 authority.
 
 ## Changes

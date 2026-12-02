@@ -182,7 +182,8 @@ match something else and it is easier to check against one list.
 Derived from what the backend actually stores, not from a template. Sources:
 `AppUser` (including `authSubject`, the provider's account id),
 `WatchlistItem`, `WatchEvent`, `EpisodeWatch`, `DeviceToken`,
-`LinkedStreamingAccount`, `TitleController.search` / `CatalogService.search`
+`LinkedStreamingAccount`, the Friends tables from V13 (`social_profile`,
+`follow`, `user_block`, `user_report`), `TitleController.search` / `CatalogService.search`
 for search, and the Android dependency list in
 `android/app/build.gradle.kts`, which contains no analytics, crash-reporting
 or advertising library.
@@ -192,15 +193,20 @@ collects. **Shares:** no.
 
 | Category → type | Collected | Shared | Required | Ephemeral | Purpose |
 |---|---|---|---|---|---|
-| Personal info → Name | Yes | No | Required | No | App functionality, Account management |
+| Personal info → Name | Yes | No | Required | No | App functionality, Account management (the sign-in name; and, only for people who join Friends, the name they choose to show other users) |
 | Personal info → Email address | Yes | No | Required | No | Account management |
 | Personal info → User IDs | Yes | No | Required | No | Account management (the Google account id behind the sign-in, and the backend's own account id) |
-| App activity → Other user-generated content | Yes | No | Required | No | App functionality (the watchlist, history and ratings *are* the app) |
+| App activity → Other user-generated content | Yes | No | Required | No | App functionality (the watchlist, history and ratings *are* the app; for people who join Friends, their @handle, follows, blocks and the reports they file) |
 | App activity → In-app search history | Yes | No | Required | **Yes** | App functionality. Search terms pass through the backend to TMDB. They are kept only in a 60-second in-memory cache keyed by the query, never linked to the account or written to disk |
 | App activity → App interactions | No | — | — | — | Nothing is logged for analytics |
 | Device or other IDs | **No, for v1** | — | — | — | See below |
 | Location | No | — | — | — | Country is a setting, not a location reading. A new account's country is seeded once from the device's locale (its language settings, not GPS or IP), and the user can change it in Profile |
 | Financial, Health, Messages, Photos, Contacts, Files, Calendar, Audio | No | — | — | — | None are requested or received |
+
+**Friends does not make anything "shared".** Play counts as sharing a transfer
+to a third party, and excludes a transfer the user starts and expects: a name
+and @handle that a user chose to show other users of the same app, under a
+visibility setting they picked, is that. Nothing goes to another company.
 
 **Device or other IDs: No until push notifications ship.** The backend can
 store a push token, but the Android build never obtains one: FCM needs a
@@ -229,8 +235,16 @@ that file: `PSL_HAS_OUTSIDE_APP_ACCOUNTS` must stay blank or the import fails.
 
 Category: **Reference, News, or Educational** (a utility, not a media player —
 it plays nothing). No violence, no sexual content, no profanity, no
-gambling, no user-to-user communication, no sharing of location, no digital
-purchases. The app displays film and TV artwork and descriptions supplied by
+gambling, no sharing of location, no digital purchases.
+
+**Users interact: Yes**, since Friends (#90). People can find, follow and be
+followed by other users, who see each other's chosen name and @handle. There is
+no chat and no messaging, and nothing a user writes is shown to others except
+that name and handle. Answer the "can users interact or exchange content"
+questions **yes**, and the "shares location" one **no**. Moderation, reporting
+and blocking are described in [`MODERATION.md`](MODERATION.md). Re-submit the
+questionnaire before the first build with Friends goes out: the rating
+certificate is tied to the answers. The app displays film and TV artwork and descriptions supplied by
 TMDB, which can include mature titles; answer the "does the app display
 user-generated or third-party content" question honestly as **yes, third-party
 catalogue content**.

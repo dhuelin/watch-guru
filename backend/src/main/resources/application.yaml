@@ -205,6 +205,13 @@ watch-guru:
     # translated into for apps running in them. Matches the languages both
     # apps ship; add one here when an app gains it (docs/LOCALISATION.md).
     content-languages: ${WATCH_GURU_CONTENT_LANGUAGES:de}
+  social:
+    # Friends (#90): profiles, following, blocking, reporting. Off hides it in
+    # both apps without a new build; see docs/MODERATION.md.
+    enabled: ${WATCH_GURU_SOCIAL_ENABLED:true}
+    # Raise when the community guidelines change in substance: every user is
+    # asked to agree again before they can use Friends.
+    guidelines-version: ${WATCH_GURU_SOCIAL_GUIDELINES_VERSION:1}
 
 management:
   endpoints:
