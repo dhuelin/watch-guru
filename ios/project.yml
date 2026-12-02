@@ -44,7 +44,10 @@ targets:
     dependencies:
       - package: WatchGuruAPI
       - package: GoogleMobileAds
+      # The package's product is GoogleUserMessagingPlatform; the module it
+      # provides, and what the code imports, is UserMessagingPlatform.
       - package: UserMessagingPlatform
+        product: GoogleUserMessagingPlatform
       # Embeds the extension in the app bundle. Without this the widget builds
       # and is then nowhere to be found on the device, which looks like a
       # WidgetKit problem and is not.
