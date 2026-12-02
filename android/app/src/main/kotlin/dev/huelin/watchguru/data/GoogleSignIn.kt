@@ -1,14 +1,16 @@
 package dev.huelin.watchguru.data
 
 import android.content.Context
+import android.util.Log
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 
 /**
  * Obtains a Google ID token via Credential Manager.
@@ -30,9 +32,20 @@ class GoogleSignIn(private val webClientId: String) {
         /** The user dismissed the sheet. Not an error worth showing. */
         data object Cancelled : Result
 
-        /** No Google account on the device, or none the user chose to offer. */
-        data object NoAccount : Result
+        /**
+         * Google returned no credential although the sheet handles "no account
+         * on the device" itself (it offers to add one). In practice this means
+         * the build is not registered with Google: the signing certificate's
+         * SHA-1 is missing from the Android OAuth client, or the web client id
+         * belongs to another Cloud project. See docs/STORE-LISTING.md, Trap 1.
+         */
+        data object Unavailable : Result
 
+        /**
+         * Anything else. [message] is for the log only: Play Services text such
+         * as "[10] Developer console is not set up correctly" means nothing to
+         * a user, so the screen shows a message of its own.
+         */
         data class Failed(val message: String?) : Result
     }
 
@@ -45,19 +58,19 @@ class GoogleSignIn(private val webClientId: String) {
      */
     suspend fun signIn(activityContext: Context, nonce: String): Result {
         if (webClientId.isBlank()) {
+            Log.w(TAG, "No Google web client id configured")
             return Result.Failed(
                 "No Google web client id configured. Set watchguru.googleWebClientId " +
                     "in gradle.properties or pass it as a Gradle property.",
             )
         }
 
-        val option = GetGoogleIdOption.Builder()
-            .setServerClientId(webClientId)
-            // False, so a user with no previously authorised account still sees
-            // the chooser instead of an immediate NoCredentialException on
-            // their very first sign-in.
-            .setFilterByAuthorizedAccounts(false)
-            .setAutoSelectEnabled(false)
+        // The "Sign in with Google" button flow, not the bottom-sheet
+        // GetGoogleIdOption: Google recommends this one for an explicit button.
+        // It lists every account on the device and offers to add one when there
+        // is none, so a NoCredentialException below can no longer mean "no
+        // account" -- see [Result.Unavailable].
+        val option = GetSignInWithGoogleOption.Builder(webClientId)
             .setNonce(nonce)
             .build()
 
@@ -75,14 +88,26 @@ class GoogleSignIn(private val webClientId: String) {
             } else {
                 // A credential of an unexpected type is a configuration problem
                 // rather than something the user can act on.
+                Log.w(TAG, "Unexpected credential type: ${credential.type}")
                 Result.Failed("Unexpected credential type: ${credential.type}")
             }
         } catch (e: GetCredentialCancellationException) {
             Result.Cancelled
         } catch (e: NoCredentialException) {
-            Result.NoAccount
+            // The only trace of the real reason (e.g. "[28433] Cannot find a
+            // matching credential" for an unregistered SHA-1) is this message.
+            Log.w(TAG, "Google returned no credential: ${e.message}")
+            Result.Unavailable
+        } catch (e: GoogleIdTokenParsingException) {
+            Log.w(TAG, "Google returned an unreadable ID token: ${e.message}")
+            Result.Failed(e.message)
         } catch (e: GetCredentialException) {
+            Log.w(TAG, "Google sign-in failed (${e.type}): ${e.message}")
             Result.Failed(e.message)
         }
+    }
+
+    private companion object {
+        const val TAG = "GoogleSignIn"
     }
 }
