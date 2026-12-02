@@ -1,5 +1,8 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.catalog.translation.TranslationService;
+import com.dhuelin.dev.watchguru.catalog.translation.CatalogText;
+import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
 import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
@@ -48,7 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * region sits between the two, and these tests pin that order.
  */
 @WebMvcTest(TitleController.class)
-@Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class,
+@Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class, ContentLanguage.class,
         TitleRegionTest.TestAuthConfig.class})
 class TitleRegionTest {
 
@@ -80,6 +83,10 @@ class TitleRegionTest {
     @Autowired
     private MockMvc mvc;
 
+    @MockitoBean
+    private TranslationService translations;
+    @MockitoBean
+    private CatalogText catalogText;
     @MockitoBean
     private CatalogService catalog;
     @MockitoBean

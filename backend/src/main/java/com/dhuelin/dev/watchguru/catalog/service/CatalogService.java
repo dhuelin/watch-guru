@@ -121,9 +121,16 @@ public class CatalogService {
     /**
      * Returns the local title for a provider id, importing or refreshing it as
      * needed. Series also get their season and episode lists populated.
+     *
+     * <p>Always in the configured default language. The row is shared by every
+     * user, so it is never fetched in the language of whoever happened to open
+     * it first: that used to be possible here, and would have renamed a series
+     * for everybody after one German user added it. Other languages live in
+     * the translation tables; see {@code TranslationService}.
      */
     @Transactional
-    public Title importTitle(TitleType titleType, long providerId, String language) {
+    public Title importTitle(TitleType titleType, long providerId) {
+        String language = null;
         Title title = titles.findByTmdbIdAndTitleType(providerId, titleType).orElse(null);
 
         if (title != null && !title.needsDetailRefresh(catalogProperties.detailTtl())) {

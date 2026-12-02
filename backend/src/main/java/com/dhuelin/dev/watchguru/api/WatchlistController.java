@@ -1,5 +1,7 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
+import com.dhuelin.dev.watchguru.catalog.translation.TranslationService;
 import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.tracking.service.SeriesProgressCounts;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
@@ -50,15 +52,21 @@ public class WatchlistController {
     private final EpisodeRepository episodes;
     private final CurrentUserService currentUser;
     private final ApiMapper mapper;
+    private final TranslationService translations;
+    private final ContentLanguage contentLanguage;
 
     public WatchlistController(WatchlistService watchlist,
                                EpisodeRepository episodes,
                                CurrentUserService currentUser,
-                               ApiMapper mapper) {
+                               ApiMapper mapper,
+                               TranslationService translations,
+                               ContentLanguage contentLanguage) {
         this.watchlist = watchlist;
         this.episodes = episodes;
         this.currentUser = currentUser;
         this.mapper = mapper;
+        this.translations = translations;
+        this.contentLanguage = contentLanguage;
     }
 
     @GetMapping
@@ -121,6 +129,9 @@ public class WatchlistController {
         Long userId = currentUser.require().getId();
         WatchlistItem item = watchlist.add(
                 userId, request.titleType(), request.providerId(), request.statusOrDefault());
+        // Search adds straight from a result row, without opening the title,
+        // so this is the only chance before the library shows its name.
+        translations.ensure(item.getTitle(), contentLanguage.ofCurrentRequest());
         return mapper.toWatchlistItem(item, List.of());
     }
 

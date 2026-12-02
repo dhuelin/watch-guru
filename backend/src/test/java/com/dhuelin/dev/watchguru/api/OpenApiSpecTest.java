@@ -1,5 +1,8 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.catalog.translation.CatalogText;
+import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
+import com.dhuelin.dev.watchguru.catalog.translation.TranslationService;
 import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
@@ -160,6 +163,9 @@ class OpenApiSpecTest {
     @MockitoBean private TraktSyncService traktSyncService;
     @MockitoBean private SyncRunRepository syncRunRepository;
     @MockitoBean private ImportService importService;
+    @MockitoBean private ContentLanguage contentLanguage;
+    @MockitoBean private TranslationService translationService;
+    @MockitoBean private CatalogText catalogText;
 
     /**
      * Fetches the document, insisting the endpoint actually served one.

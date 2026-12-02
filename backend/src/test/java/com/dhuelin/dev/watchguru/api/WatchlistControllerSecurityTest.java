@@ -1,5 +1,8 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.catalog.translation.TranslationService;
+import com.dhuelin.dev.watchguru.catalog.translation.CatalogText;
+import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
 import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.config.AuthProperties;
@@ -60,6 +63,12 @@ class WatchlistControllerSecurityTest {
     @Autowired
     private MockMvc mvc;
 
+    @MockitoBean
+    private TranslationService translations;
+    @MockitoBean
+    private CatalogText catalogText;
+    @MockitoBean
+    private ContentLanguage contentLanguage;
     @MockitoBean
     private WatchlistService watchlist;
     @MockitoBean

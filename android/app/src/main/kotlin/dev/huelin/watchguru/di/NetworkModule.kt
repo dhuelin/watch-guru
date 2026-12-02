@@ -18,7 +18,9 @@ import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.infrastructure.Serializer
+import dev.huelin.watchguru.R
 import dev.huelin.watchguru.data.AuthInterceptor
+import dev.huelin.watchguru.data.ContentLanguageInterceptor
 import dev.huelin.watchguru.data.DeviceRegionInterceptor
 import dev.huelin.watchguru.data.EncryptedTokenStore
 import dev.huelin.watchguru.data.ProfileEvents
@@ -157,6 +159,7 @@ object NetworkModule {
     @Provides
     @Singleton
     fun okHttp(
+        @ApplicationContext context: Context,
         tokens: TokenStore,
         sessions: SessionRepository,
         events: SessionEvents,
@@ -164,6 +167,7 @@ object NetworkModule {
         OkHttpClient.Builder()
             .addInterceptor(AuthInterceptor(tokens))
             .addInterceptor(DeviceRegionInterceptor())
+            .addInterceptor(ContentLanguageInterceptor { context.getString(R.string.content_language) })
             .authenticator(
                 SessionAuthenticator(
                     tokens = tokens,

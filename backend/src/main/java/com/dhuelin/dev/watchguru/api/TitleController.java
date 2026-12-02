@@ -8,6 +8,9 @@ import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.catalog.service.CatalogService;
+import com.dhuelin.dev.watchguru.catalog.translation.CatalogText;
+import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
+import com.dhuelin.dev.watchguru.catalog.translation.TranslationService;
 import com.dhuelin.dev.watchguru.common.NotFoundException;
 import com.dhuelin.dev.watchguru.config.TmdbProperties;
 import com.dhuelin.dev.watchguru.provider.model.ProviderSearchPage;
@@ -24,6 +27,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -51,6 +55,9 @@ public class TitleController {
     private final WatchlistItemRepository items;
     private final ApiMapper mapper;
     private final TmdbProperties tmdbProperties;
+    private final ContentLanguage contentLanguage;
+    private final TranslationService translations;
+    private final CatalogText text;
 
     public TitleController(CatalogService catalog,
                            EpisodeListService episodeList,
@@ -59,7 +66,10 @@ public class TitleController {
                            TitleRepository titles,
                            WatchlistItemRepository items,
                            ApiMapper mapper,
-                           TmdbProperties tmdbProperties) {
+                           TmdbProperties tmdbProperties,
+                           ContentLanguage contentLanguage,
+                           TranslationService translations,
+                           CatalogText text) {
         this.catalog = catalog;
         this.episodeList = episodeList;
         this.currentUser = currentUser;
@@ -68,6 +78,9 @@ public class TitleController {
         this.items = items;
         this.mapper = mapper;
         this.tmdbProperties = tmdbProperties;
+        this.contentLanguage = contentLanguage;
+        this.translations = translations;
+        this.text = text;
     }
 
     /**
@@ -85,7 +98,7 @@ public class TitleController {
     @Operation(operationId = "getTrending")
     public Responses.SearchResponse trending(@RequestParam(defaultValue = "1") @Min(1) @Max(MAX_PAGE) int page,
                                              @RequestParam(required = false) @LanguageTag String language) {
-        return withLibrary(catalog.trending(page, language));
+        return withLibrary(catalog.trending(page, providerLanguage(language)));
     }
 
     /** Live search against the metadata provider; nothing is persisted. */
@@ -94,7 +107,7 @@ public class TitleController {
     public Responses.SearchResponse search(@RequestParam @NotBlank @Size(max = 200) String query,
                                            @RequestParam(defaultValue = "1") @Min(1) @Max(MAX_PAGE) int page,
                                            @RequestParam(required = false) @LanguageTag String language) {
-        return withLibrary(catalog.search(query, page, language));
+        return withLibrary(catalog.search(query, page, providerLanguage(language)));
     }
 
     /**
@@ -113,13 +126,34 @@ public class TitleController {
         return mapper.toSearch(page, tracked);
     }
 
-    /** Imports a provider title into the local catalog and returns it. */
+    /**
+     * The language to ask the provider for a search or trending page in.
+     *
+     * <p>These two are not stored, so they need no translation tables: the
+     * provider answers in the language asked for and the result is cached
+     * under it. Null means the provider's default, so English stays one cache
+     * entry rather than one per spelling of "en".
+     */
+    private String providerLanguage(String requested) {
+        return contentLanguage.requestedOrCurrent(requested).orElse(null);
+    }
+
+    /**
+     * Imports a provider title into the local catalog and returns it.
+     *
+     * <p>The stored title is always in the default language; {@code language}
+     * (or, without it, the request's {@code Accept-Language}) decides which
+     * language the response is in.
+     */
     @PostMapping("/import")
     @Operation(operationId = "importTitle")
     public Responses.TitleResponse importTitle(@RequestParam TitleType titleType,
                                                @RequestParam long providerId,
                                                @RequestParam(required = false) @LanguageTag String language) {
-        Title title = catalog.importTitle(titleType, providerId, language);
+        Title title = catalog.importTitle(titleType, providerId);
+        Optional<String> requested = contentLanguage.requestedOrCurrent(language);
+        translations.ensure(title, requested);
+        text.useForThisRequest(requested);
         return mapper.toTitle(title, availability.offersFor(title, region(null)));
     }
 
@@ -138,6 +172,7 @@ public class TitleController {
                                        @RequestParam(required = false) @CountryCode String region) {
         Title title = titles.findById(titleId)
                 .orElseThrow(() -> NotFoundException.of("Title", titleId));
+        translations.ensure(title, contentLanguage.ofCurrentRequest());
         WatchlistItem item = items
                 .findByUserIdAndTitleId(currentUser.require().getId(), titleId)
                 .orElse(null);
@@ -156,6 +191,9 @@ public class TitleController {
     @GetMapping("/{titleId}/seasons")
     @Operation(operationId = "getSeasons")
     public Responses.SeasonsResponse seasons(@PathVariable Long titleId) {
+        // Usually a no-op: the detail screen asked a moment ago. Here as well
+        // because the episode list can be reached without it, from Up Next.
+        titles.findById(titleId).ifPresent(title -> translations.ensure(title, contentLanguage.ofCurrentRequest()));
         return mapper.toSeasons(episodeList.seasonsFor(currentUser.require().getId(), titleId));
     }
 

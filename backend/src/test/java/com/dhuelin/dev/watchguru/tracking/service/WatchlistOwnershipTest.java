@@ -3,6 +3,7 @@ package com.dhuelin.dev.watchguru.tracking.service;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.catalog.service.CatalogService;
+import com.dhuelin.dev.watchguru.catalog.translation.CatalogText;
 import com.dhuelin.dev.watchguru.common.NotFoundException;
 import com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
@@ -52,7 +53,8 @@ class WatchlistOwnershipTest {
                 mock(EpisodeWatchRepository.class),
                 mock(WatchEventRepository.class),
                 mock(StreamingServiceRepository.class),
-                mock(CatalogService.class));
+                mock(CatalogService.class),
+                mock(CatalogText.class));
 
         AppUser owner = new AppUser("owner@example.com", "Owner");
         owner.setId(OWNER);

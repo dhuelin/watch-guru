@@ -7,6 +7,7 @@ import com.dhuelin.dev.watchguru.tracking.service.SeriesProgressCounts;
 import com.dhuelin.dev.watchguru.tracking.service.UpNextService;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
+import com.dhuelin.dev.watchguru.catalog.translation.CatalogText;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.provider.model.ProviderSearchPage;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
@@ -31,9 +32,11 @@ public class ApiMapper {
     private static final String IMDB_TITLE_URL = "https://www.imdb.com/title/";
 
     private final ImageUrls images;
+    private final CatalogText text;
 
-    public ApiMapper(ImageUrls images) {
+    public ApiMapper(ImageUrls images, CatalogText text) {
         this.images = images;
+        this.text = text;
     }
 
     public Responses.UserResponse toUser(AppUser user) {
@@ -95,7 +98,7 @@ public class ApiMapper {
     private Responses.TitleResponse toTitle(Title title, List<TitleAvailability> availability, Instant checkedAt,
                                             WatchlistItem item) {
         List<Responses.GenreResponse> genres = title.getGenres().stream()
-                .map(g -> new Responses.GenreResponse(g.getId(), g.getName()))
+                .map(g -> new Responses.GenreResponse(g.getId(), text.genreName(g)))
                 .toList();
 
         List<Responses.AvailabilityResponse> offers = availability == null ? List.of()
@@ -114,10 +117,10 @@ public class ApiMapper {
                 title.getTmdbId(),
                 title.getImdbId(),
                 title.getTitleType(),
-                title.getPrimaryTitle(),
+                text.titleName(title),
                 title.getOriginalTitle(),
-                title.getTagline(),
-                title.getOverview(),
+                text.tagline(title),
+                text.overview(title),
                 images.poster(title.getPosterPath()),
                 images.backdrop(title.getBackdropPath()),
                 title.primaryReleaseDate(),
@@ -194,8 +197,8 @@ public class ApiMapper {
                 episode.getSeasonNumber(),
                 episode.getEpisodeNumber(),
                 episode.code(),
-                episode.getName(),
-                episode.getOverview(),
+                text.episodeName(episode),
+                text.episodeOverview(episode),
                 episode.getAirDate(),
                 episode.getRuntimeMinutes(),
                 images.still(episode.getStillPath()),
@@ -213,8 +216,8 @@ public class ApiMapper {
         return new Responses.SeasonResponse(
                 source == null ? null : source.getId(),
                 season.seasonNumber(),
-                source == null ? null : source.getName(),
-                source == null ? null : source.getOverview(),
+                source == null ? null : text.seasonName(source),
+                source == null ? null : text.seasonOverview(source),
                 source == null ? null : source.getAirDate(),
                 source == null ? null : images.poster(source.getPosterPath()),
                 season.airedEpisodes(),
@@ -225,18 +228,18 @@ public class ApiMapper {
     public Responses.SeasonsResponse toSeasons(EpisodeListService.SeasonListing listing) {
         return new Responses.SeasonsResponse(
                 listing.title().getId(),
-                listing.title().getPrimaryTitle(),
+                text.titleName(listing.title()),
                 listing.seasons().stream().map(this::toSeason).toList());
     }
 
     public Responses.UpNextResponse toUpNext(UpNextService.UpNext entry) {
         return new Responses.UpNextResponse(
                 entry.title().getId(),
-                entry.title().getPrimaryTitle(),
+                text.titleName(entry.title()),
                 images.poster(entry.title().getPosterPath()),
                 entry.nextEpisode().getId(),
                 entry.nextEpisode().code(),
-                entry.nextEpisode().getName(),
+                text.episodeName(entry.nextEpisode()),
                 images.still(entry.nextEpisode().getStillPath()),
                 entry.watchedEpisodes(),
                 entry.airedEpisodes(),
@@ -256,10 +259,10 @@ public class ApiMapper {
         return new Responses.WatchEventResponse(
                 event.getId(),
                 event.getTitle().getId(),
-                event.getTitle().getPrimaryTitle(),
+                text.titleName(event.getTitle()),
                 event.getEpisode() == null ? null : event.getEpisode().getId(),
                 event.getEpisode() == null ? null : event.getEpisode().code(),
-                event.getEpisode() == null ? null : event.getEpisode().getName(),
+                event.getEpisode() == null ? null : text.episodeName(event.getEpisode()),
                 event.getWatchedAt(),
                 event.getMinutesWatched(),
                 event.isRewatch(),

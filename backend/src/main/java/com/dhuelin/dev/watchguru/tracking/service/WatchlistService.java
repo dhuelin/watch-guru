@@ -6,6 +6,7 @@ import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.catalog.service.CatalogService;
+import com.dhuelin.dev.watchguru.catalog.translation.CatalogText;
 import com.dhuelin.dev.watchguru.common.NotFoundException;
 import com.dhuelin.dev.watchguru.streaming.domain.StreamingService;
 import com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository;
@@ -42,6 +43,7 @@ public class WatchlistService {
     private final WatchEventRepository watchEvents;
     private final StreamingServiceRepository services;
     private final CatalogService catalog;
+    private final CatalogText text;
 
     public WatchlistService(WatchlistItemRepository items,
                             AppUserRepository users,
@@ -50,7 +52,8 @@ public class WatchlistService {
                             EpisodeWatchRepository episodeWatches,
                             WatchEventRepository watchEvents,
                             StreamingServiceRepository services,
-                            CatalogService catalog) {
+                            CatalogService catalog,
+                            CatalogText text) {
         this.items = items;
         this.users = users;
         this.titles = titles;
@@ -59,6 +62,7 @@ public class WatchlistService {
         this.watchEvents = watchEvents;
         this.services = services;
         this.catalog = catalog;
+        this.text = text;
     }
 
     public Page<WatchlistItem> list(Long userId, WatchStatus status, Pageable pageable) {
@@ -75,7 +79,7 @@ public class WatchlistService {
     @Transactional
     public WatchlistItem add(Long userId, TitleType titleType, long providerId, WatchStatus status) {
         AppUser user = requireUser(userId);
-        Title title = catalog.importTitle(titleType, providerId, user.getLanguage());
+        Title title = catalog.importTitle(titleType, providerId);
 
         return items.findByUserIdAndTitleId(userId, title.getId())
                 .orElseGet(() -> items.save(new WatchlistItem(user, title, status)));
@@ -465,13 +469,13 @@ public class WatchlistService {
 
         return new TitleProgress(
                 title.getId(),
-                title.getPrimaryTitle(),
+                text.titleName(title),
                 aired.size(),
                 watchedCount,
                 percent,
                 next == null ? null : next.getId(),
                 next == null ? null : next.code(),
-                next == null ? null : next.getName(),
+                next == null ? null : text.episodeName(next),
                 remainingMinutes);
     }
 

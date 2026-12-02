@@ -234,7 +234,7 @@ public class ImportMatcher {
 
             ProviderTitleSummary hit = hits.getFirst();
             return ProviderMatch.one(catalog.importTitle(
-                    hit.titleType() == null ? TitleType.MOVIE : hit.titleType(), hit.providerId(), null));
+                    hit.titleType() == null ? TitleType.MOVIE : hit.titleType(), hit.providerId()));
         } catch (MetadataProviderException e) {
             // An upstream that is down must not turn into "this title does not
             // exist", which is what a caught-and-ignored exception would say.
