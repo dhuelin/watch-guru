@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -103,9 +103,14 @@ fun AdBanner(canShowAds: Boolean, modifier: Modifier = Modifier) {
         ) {
             AndroidView(
                 factory = { adView },
-                modifier = Modifier
-                    .width(AdSize.BANNER_WIDTH.dp)
-                    .height(AdSize.BANNER_HEIGHT.dp),
+                // Required, not preferred: the view always measures 320x50,
+                // even while the slot is collapsed, so the SDK loads into a
+                // real size and the clipped column only decides how much of
+                // it shows.
+                modifier = Modifier.requiredSize(
+                    width = AdSize.BANNER_WIDTH.dp,
+                    height = AdSize.BANNER_HEIGHT.dp,
+                ),
             )
         }
     }

@@ -19,6 +19,17 @@ struct AdBanner: View {
     @State private var loaded = false
 
     var body: some View {
+        Group { banner }
+            // A banner made after consent was withdrawn and given again
+            // starts collapsed, not as an empty slot. Not on disappear: a tab
+            // switch keeps the banner alive, and it would not come back.
+            .onChange(of: ads.canShowAds) { _, now in
+                if !now { loaded = false }
+            }
+    }
+
+    @ViewBuilder
+    private var banner: some View {
         if ads.canShowAds, let unitID = Self.unitID {
             VStack(spacing: 0) {
                 Divider()
@@ -37,9 +48,6 @@ struct AdBanner: View {
             .clipped()
             .accessibilityHidden(!loaded)
             .animation(.default, value: loaded)
-            // A banner made after consent was withdrawn and given again
-            // starts collapsed, not as an empty slot.
-            .onDisappear { loaded = false }
         }
     }
 
