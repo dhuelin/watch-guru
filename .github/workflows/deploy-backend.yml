@@ -172,8 +172,25 @@ jobs:
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.publish.outputs.digest }}
         run: |
           echo "Deploying $IMAGE"
+          # --ha=false: exactly one machine. The Trakt sync, the new-episode
+          # scan and the IMDb import run on cron inside the process, so a
+          # second machine would run each of them twice -- and announce every
+          # new episode twice. fly.toml's min_machines_running = 1 is the
+          # floor; this is the ceiling flyctl would otherwise double.
           flyctl deploy \
             --config backend/fly.toml \
             --image "$IMAGE" \
             --strategy rolling \
+            --ha=false \
             --wait-timeout 10m
+
+      # A failed health check says only "timeout reached". What actually went
+      # wrong -- a missing secret, no database, the JVM -- is in the app's own
+      # log, which nobody without flyctl can otherwise read.
+      - name: Show app status and logs on failure
+        if: failure() && steps.fly.outputs.configured == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          flyctl status --config backend/fly.toml || true
+          flyctl logs --config backend/fly.toml --no-tail || true
