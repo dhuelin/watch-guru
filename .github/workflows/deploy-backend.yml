@@ -11,6 +11,7 @@ on:
     paths:
       - 'backend/**'
       - '.github/workflows/deploy-backend.yml'
+      - '.github/scripts/smoke-image.sh'
   workflow_dispatch:
 
 concurrency:
@@ -123,9 +124,47 @@ jobs:
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
 
+  # backend.yml boots the image on every PR, but a tag push or a manual run
+  # never goes through it. Boot the exact image about to be deployed, by
+  # digest, so a broken one stops here rather than on Fly.
+  smoke:
+    name: Image starts
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: watchguru
+          POSTGRES_PASSWORD: watchguru
+          POSTGRES_DB: watchguru
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U watchguru"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to the container registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Start the image and wait for health
+        run: .github/scripts/smoke-image.sh "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.publish.outputs.digest }}"
+
   deploy:
     name: Deploy
-    needs: publish
+    needs: [publish, smoke]
     runs-on: ubuntu-latest
     # A GitHub environment, so the deploy can require an approval and hold the
     # runtime secrets rather than the repository holding them.
@@ -172,8 +211,26 @@ jobs:
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.publish.outputs.digest }}
         run: |
           echo "Deploying $IMAGE"
+          # --ha=false stops flyctl creating a standby machine when it first
+          # creates the app's machines. The Trakt sync, the new-episode scan
+          # and the IMDb import run on cron inside the process, so a second
+          # machine would run each twice and announce every new episode twice.
+          # It does not scale an existing app down: if `flyctl status` ever
+          # shows two machines, run `flyctl scale count 1` once.
           flyctl deploy \
             --config backend/fly.toml \
             --image "$IMAGE" \
             --strategy rolling \
+            --ha=false \
             --wait-timeout 10m
+
+      # A failed health check says only "timeout reached". What actually went
+      # wrong -- a missing secret, no database, the JVM -- is in the app's own
+      # log, which nobody without flyctl can otherwise read.
+      - name: Show app status and logs on failure
+        if: failure() && steps.fly.outputs.configured == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          flyctl status --config backend/fly.toml || true
+          flyctl logs --config backend/fly.toml --no-tail || true

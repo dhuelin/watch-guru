@@ -2,10 +2,19 @@ package com.dhuelin.dev.watchguru.config;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
@@ -23,6 +32,30 @@ class DatabaseUrlEnvironmentPostProcessorTest {
 
     private final DatabaseUrlEnvironmentPostProcessor processor =
             new DatabaseUrlEnvironmentPostProcessor();
+
+    @Test
+    @DisplayName("Spring Boot finds it: registered where post-processors are actually loaded from")
+    void isRegisteredWithSpringBoot() throws IOException {
+        // The translation was correct and tested while nothing ever called it:
+        // it was listed in an .imports file Spring Boot does not read for
+        // post-processors, and the first real deploy started with no
+        // datasource. This is the check that would have caught it. Names are
+        // read rather than instances loaded, because Boot's own post-processors
+        // in the same key need constructor arguments only Boot supplies.
+        List<String> registered = new ArrayList<>();
+        for (URL url : Collections.list(getClass().getClassLoader()
+                .getResources("META-INF/spring.factories"))) {
+            Properties factories = new Properties();
+            try (InputStream in = url.openStream()) {
+                factories.load(in);
+            }
+            String names = factories.getProperty(EnvironmentPostProcessor.class.getName());
+            if (names != null) {
+                Arrays.stream(names.split(",")).map(String::trim).forEach(registered::add);
+            }
+        }
+        assertThat(registered).contains(DatabaseUrlEnvironmentPostProcessor.class.getName());
+    }
 
     @Test
     @DisplayName("a libpq URL becomes a JDBC URL and a separate user and password")

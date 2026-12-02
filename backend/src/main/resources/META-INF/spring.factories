@@ -1,0 +1,3 @@
+# Spring Boot reads EnvironmentPostProcessors from here, not from an .imports file.
+org.springframework.boot.EnvironmentPostProcessor=\
+com.dhuelin.dev.watchguru.config.DatabaseUrlEnvironmentPostProcessor

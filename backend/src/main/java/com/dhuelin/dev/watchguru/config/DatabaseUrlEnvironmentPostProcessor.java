@@ -1,7 +1,7 @@
 package com.dhuelin.dev.watchguru.config;
 
+import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
-import org.springframework.boot.env.EnvironmentPostProcessor;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 
@@ -29,8 +29,12 @@ import java.util.Map;
  *
  * <p>Runs as an {@link EnvironmentPostProcessor} rather than as a bean because
  * the datasource is built long before the application context has beans in it.
- * Registered in
- * {@code META-INF/spring/org.springframework.boot.env.EnvironmentPostProcessor.imports}.
+ * Registered in {@code META-INF/spring.factories} under
+ * {@code org.springframework.boot.EnvironmentPostProcessor}, the Spring Boot 4
+ * key. Spring Boot reads post-processors from spring.factories only; an
+ * {@code .imports} file, which is where this used to be listed, is never read
+ * for them, so nothing ran and the 1.0.0 image started with no datasource.
+ * {@code DatabaseUrlEnvironmentPostProcessorTest} checks the registration.
  */
 public class DatabaseUrlEnvironmentPostProcessor implements EnvironmentPostProcessor {
 
