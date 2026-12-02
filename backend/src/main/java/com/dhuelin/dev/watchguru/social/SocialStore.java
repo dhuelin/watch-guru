@@ -319,11 +319,14 @@ public class SocialStore {
      * may be the viewer themselves.
      *
      * <p>Everything that decides what is shared is here, in one query, so no
-     * caller can forget a rule: the owner turned sharing on and logged it
-     * since; it was watched in the window and is not in the future; it did
-     * not come from a bulk file import; the title is not adult; the owner is
-     * not hidden, not only me (unless it is the viewer), and neither has
-     * blocked the other.
+     * caller can forget a rule: the owner turned sharing on before it was
+     * both watched and logged, so neither a first sync from Trakt nor a date
+     * typed in the past can publish older viewing; it was watched in the
+     * window and is not in the future; it did not come from a bulk file
+     * import, nor from a catch-up mark ("watched up to here"), which writes
+     * many episodes at one instant and is bookkeeping rather than viewing;
+     * the title is not adult; the owner is not hidden, not only me (unless it
+     * is the viewer), and neither has blocked the other.
      *
      * @param before only viewings strictly older than this position
      */
@@ -336,7 +339,11 @@ public class SocialStore {
                 JOIN title t ON t.id = e.title_id
                 WHERE p.share_watching
                   AND e.created_at >= p.share_watching_since
+                  AND e.watched_at >= p.share_watching_since
                   AND e.watched_at >= ? AND e.watched_at <= ?
+                  AND NOT EXISTS (SELECT 1 FROM watch_event o
+                                  WHERE o.user_id = e.user_id AND o.title_id = e.title_id
+                                    AND o.watched_at = e.watched_at AND o.id <> e.id)
                   AND e.origin <> 'FILE_IMPORT'
                   AND NOT t.adult
                   AND s.hidden_at IS NULL
@@ -365,6 +372,40 @@ public class SocialStore {
         sql.append(" ORDER BY e.watched_at DESC, e.id DESC LIMIT ?");
         args.add(limit);
         return jdbc.queryForList(sql.toString(), Long.class, args.toArray());
+    }
+
+    /**
+     * Whether the user has another episode of the series watched after
+     * {@code watchedAt} and no more than {@code gap} later, at or above
+     * {@code from}: a run the page before {@code from} has already shown.
+     */
+    public boolean episodeAbove(long userId, long titleId, Instant watchedAt, java.time.Duration gap, Position from) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                        SELECT EXISTS (SELECT 1 FROM watch_event e
+                                       JOIN social_profile p ON p.user_id = e.user_id
+                                       WHERE e.user_id = ? AND e.title_id = ? AND e.episode_id IS NOT NULL
+                                         AND e.watched_at > ? AND e.watched_at <= ?
+                                         AND (e.watched_at, e.id) >= (?, ?)
+                                         AND e.created_at >= p.share_watching_since
+                                         AND e.watched_at >= p.share_watching_since
+                                         AND e.origin <> 'FILE_IMPORT')""",
+                Boolean.class, userId, titleId, Timestamp.from(watchedAt), Timestamp.from(watchedAt.plus(gap)),
+                Timestamp.from(from.watchedAt()), from.id()));
+    }
+
+    /** Profiles by user id, for naming the people on a page in one query. */
+    public java.util.Map<Long, Profile> profiles(java.util.Collection<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        java.util.Map<Long, Profile> out = new java.util.HashMap<>();
+        jdbc.query(con -> {
+            var statement = con.prepareStatement(
+                    "SELECT " + PROFILE_COLUMNS + " FROM social_profile p" + SANCTION + "WHERE p.user_id = ANY (?)");
+            statement.setArray(1, con.createArrayOf("bigint", userIds.toArray()));
+            return statement;
+        }, PROFILE).forEach(p -> out.put(p.userId(), p));
+        return out;
     }
 
     /** Where a page of viewings ends, so the next can start after it. */

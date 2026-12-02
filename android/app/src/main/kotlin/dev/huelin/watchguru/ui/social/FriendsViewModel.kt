@@ -51,7 +51,12 @@ class FriendsViewModel @Inject constructor(
     private val _feed = MutableStateFlow<UiState<List<FeedItemResponse>>>(UiState.Loading)
     val feed: StateFlow<UiState<List<FeedItemResponse>>> = _feed.asStateFlow()
     private var feedNext: String? = null
-    private var feedLoadingMore = false
+    /** Bumped by every fresh load, so a page that arrives after one is dropped rather than appended. */
+    private var feedGeneration = 0
+
+    /** Whether there is more feed below, and whether fetching it is under way or failed. */
+    private val _feedMore = MutableStateFlow(FeedMore.NONE)
+    val feedMore: StateFlow<FeedMore> = _feedMore.asStateFlow()
 
     private val _leaving = MutableStateFlow(false)
     val leaving: StateFlow<Boolean> = _leaving.asStateFlow()
@@ -80,10 +85,14 @@ class FriendsViewModel @Inject constructor(
     }
 
     private suspend fun loadFeed() {
+        val generation = ++feedGeneration
         val shown = _feed.value
-        when (val result = social.feed(null)) {
+        val result = social.feed(null)
+        if (generation != feedGeneration) return
+        when (result) {
             is ApiResult.Success -> {
                 feedNext = result.value.next
+                _feedMore.value = if (feedNext == null) FeedMore.NONE else FeedMore.IDLE
                 _feed.value = if (result.value.items.isEmpty()) UiState.Empty else UiState.Content(result.value.items)
             }
             // A refresh that fails keeps the entries already shown.
@@ -91,19 +100,25 @@ class FriendsViewModel @Inject constructor(
         }
     }
 
-    /** Called as the last entries come into view. */
+    /** Called as the last entries come into view, and by the retry under them. */
     fun loadMoreFeed() {
-        val shown = (_feed.value as? UiState.Content)?.value ?: return
+        if (_feed.value !is UiState.Content) return
         val cursor = feedNext ?: return
-        if (feedLoadingMore) return
-        feedLoadingMore = true
+        if (_feedMore.value == FeedMore.LOADING) return
+        val generation = feedGeneration
+        _feedMore.value = FeedMore.LOADING
         viewModelScope.launch {
             val result = social.feed(cursor)
-            if (result is ApiResult.Success) {
+            // A refresh started meanwhile owns the list now.
+            if (generation != feedGeneration) return@launch
+            val shown = (_feed.value as? UiState.Content)?.value
+            if (result is ApiResult.Success && shown != null) {
                 feedNext = result.value.next
                 _feed.value = UiState.Content(shown + result.value.items)
+                _feedMore.value = if (feedNext == null) FeedMore.NONE else FeedMore.IDLE
+            } else {
+                _feedMore.value = FeedMore.FAILED
             }
-            feedLoadingMore = false
         }
     }
 
@@ -162,3 +177,6 @@ class FriendsViewModel @Inject constructor(
         _actionFailure.value = null
     }
 }
+
+/** The foot of the feed: nothing more, more to fetch, fetching, or a fetch that failed. */
+enum class FeedMore { NONE, IDLE, LOADING, FAILED }

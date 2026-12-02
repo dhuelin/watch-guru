@@ -374,10 +374,12 @@
 "This profile isn't available." = "This profile isn't available.";
 "From people you follow" = "From people you follow";
 "Nothing yet. When people you follow share what they watch, it shows up here." = "Nothing yet. When people you follow share what they watch, it shows up here.";
+"Couldn't load more. Try again" = "Couldn't load more. Try again";
+"Open %@'s profile" = "Open %@'s profile";
 "Share what you watch" = "Share what you watch";
 "Share what I watch" = "Share what I watch";
 "What you watch" = "What you watch";
-"Approved followers see the films and episodes you log from now on, for 30 days. Imports and adult titles are never shared." = "Approved followers see the films and episodes you log from now on, for 30 days. Imports and adult titles are never shared.";
+"The people who follow you see the films and episodes you watch from now on, for 30 days. If anyone can follow you, anyone can see them. Imports and adult titles are never shared." = "The people who follow you see the films and episodes you watch from now on, for 30 days. If anyone can follow you, anyone can see them. Imports and adult titles are never shared.";
 "Recently watched" = "Recently watched";
 "Nothing shared in the last 30 days." = "Nothing shared in the last 30 days.";
 "%lld episodes of %@" = "%lld episodes of %@";

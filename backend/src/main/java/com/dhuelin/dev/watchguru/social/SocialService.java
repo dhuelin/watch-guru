@@ -78,7 +78,7 @@ public class SocialService {
     static final Duration BINGE_GAP = Duration.ofHours(12);
 
     /** Viewings read for one page of the feed, before episodes are grouped. */
-    static final int FEED_BATCH = 100;
+    static int FEED_BATCH = 100;
 
     private final SocialStore store;
     private final WatchEventRepository events;
@@ -301,45 +301,81 @@ public class SocialService {
     }
 
     private Viewings viewings(long viewer, Long only, String cursor) {
+        // A page whose every run continues one the page before showed comes
+        // back empty but with more to come; a client is never handed that.
+        Viewings page = page(viewer, only, cursor);
+        for (int tries = 0; page.items().isEmpty() && page.next() != null && tries < 4; tries++) {
+            page = page(viewer, only, page.next());
+        }
+        return page;
+    }
+
+    private Viewings page(long viewer, Long only, String cursor) {
         Instant now = clock.instant();
-        List<Long> ids = store.sharedViewings(viewer, only, now.minus(WATCHING_WINDOW), now, position(cursor),
-                FEED_BATCH);
+        SocialStore.Position from = position(cursor);
+        List<Long> ids = store.sharedViewings(viewer, only, now.minus(WATCHING_WINDOW), now, from, FEED_BATCH);
         if (ids.isEmpty()) {
             return new Viewings(List.of(), null);
         }
         Map<Long, WatchEvent> byId = new HashMap<>();
         events.findWithTitlesByIdIn(ids).forEach(e -> byId.put(e.getId(), e));
-        Map<Long, SocialStore.Profile> people = new HashMap<>();
-        List<Viewing> items = new ArrayList<>();
-        WatchEvent last = null;
-        for (Long id : ids) {
-            WatchEvent event = byId.get(id);
-            if (event == null) {
+        List<WatchEvent> ordered = ids.stream().map(byId::get).filter(java.util.Objects::nonNull).toList();
+        Map<Long, SocialStore.Profile> people = store.profiles(
+                ordered.stream().map(e -> e.getUser().getId()).collect(java.util.stream.Collectors.toSet()));
+
+        // Runs of one person's episodes of one series, each continuing while
+        // the next older episode is no more than BINGE_GAP before the oldest
+        // so far. Grouped by person and series, not by neighbours, so
+        // somebody else's film in between does not split a binge in two.
+        List<Run> runs = new ArrayList<>();
+        Map<String, Run> open = new HashMap<>();
+        for (WatchEvent event : ordered) {
+            String key = event.getUser().getId() + ":" + event.getTitle().getId();
+            Run run = event.getEpisode() == null ? null : open.get(key);
+            if (run != null && Duration.between(event.getWatchedAt(), run.oldest.getWatchedAt()).compareTo(BINGE_GAP) <= 0) {
+                run.oldest = event;
+                run.episodes++;
                 continue;
             }
-            last = event;
-            Viewing previous = items.isEmpty() ? null : items.getLast();
-            if (previous != null && sameRun(previous, event)) {
-                items.set(items.size() - 1,
-                        new Viewing(previous.person(), previous.latest(), previous.episodes() + 1));
-                continue;
+            Run started = new Run(event);
+            runs.add(started);
+            if (event.getEpisode() != null) {
+                open.put(key, started);
             }
-            long owner = event.getUser().getId();
-            SocialStore.Profile person = people.computeIfAbsent(owner, o -> store.profile(o).orElseThrow());
-            items.add(new Viewing(person, event, event.getEpisode() == null ? 0 : 1));
         }
+
+        List<Viewing> items = new ArrayList<>();
+        for (Run run : runs) {
+            WatchEvent newest = run.newest;
+            // The first run of a series on a later page may be the tail of one
+            // the page before already showed; it is not shown twice.
+            if (from != null && newest.getEpisode() != null
+                    && store.episodeAbove(newest.getUser().getId(), newest.getTitle().getId(),
+                    newest.getWatchedAt(), BINGE_GAP, from)) {
+                continue;
+            }
+            SocialStore.Profile person = people.get(newest.getUser().getId());
+            if (person != null) {
+                items.add(new Viewing(person, newest, run.episodes));
+            }
+        }
+        WatchEvent last = ordered.isEmpty() ? null : ordered.getLast();
         String next = ids.size() < FEED_BATCH || last == null ? null
                 : micros(last.getWatchedAt()) + "." + last.getId();
         return new Viewings(items, next);
     }
 
-    /** Whether an older viewing continues the run of episodes {@code run} stands for. */
-    private static boolean sameRun(Viewing run, WatchEvent older) {
-        WatchEvent newest = run.latest();
-        return older.getEpisode() != null && newest.getEpisode() != null
-                && older.getUser().getId().equals(newest.getUser().getId())
-                && older.getTitle().getId().equals(newest.getTitle().getId())
-                && Duration.between(older.getWatchedAt(), newest.getWatchedAt()).compareTo(BINGE_GAP) <= 0;
+    /** A run being built: its newest event, its oldest so far, and how many episodes. */
+    private static final class Run {
+        final WatchEvent newest;
+        WatchEvent oldest;
+        int episodes;
+
+        Run(WatchEvent event) {
+            this.newest = event;
+            this.oldest = event;
+            this.episodes = event.getEpisode() == null ? 0 : 1;
+        }
     }
 
     /** Microseconds, the precision Postgres keeps, so a cursor neither skips nor repeats. */

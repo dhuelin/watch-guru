@@ -127,7 +127,7 @@ struct EditSocialProfileView: View {
             } header: {
                 Text("What you watch")
             } footer: {
-                Text("Approved followers see the films and episodes you log from now on, for 30 days. Imports and adult titles are never shared.")
+                Text("The people who follow you see the films and episodes you watch from now on, for 30 days. If anyone can follow you, anyone can see them. Imports and adult titles are never shared.")
             }
 
             if needsAgreement {

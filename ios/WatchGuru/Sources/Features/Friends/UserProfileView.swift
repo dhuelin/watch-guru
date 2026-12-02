@@ -186,12 +186,7 @@ struct UserProfileView: View {
                             Text("Nothing shared in the last 30 days.").foregroundStyle(.secondary)
                         } else {
                             ForEach(Array(watching.enumerated()), id: \.offset) { _, item in
-                                Button { openTitle = item.titleId } label: {
-                                    FeedRow(item: item, showPerson: false)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
+                                FeedRow(item: item, openTitle: { openTitle = item.titleId })
                             }
                         }
                     }

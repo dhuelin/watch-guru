@@ -104,6 +104,7 @@ fun FriendsScreen(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val feed by viewModel.feed.collectAsStateWithLifecycle()
+    val feedMore by viewModel.feedMore.collectAsStateWithLifecycle()
     val leaving by viewModel.leaving.collectAsStateWithLifecycle()
     val actionFailure by viewModel.actionFailure.collectAsStateWithLifecycle()
     var menuOpen by remember { mutableStateOf(false) }
@@ -194,6 +195,7 @@ fun FriendsScreen(
                     results = results,
                     onRetrySearch = viewModel::retrySearch,
                     feed = feed,
+                    feedMore = feedMore,
                     onMoreFeed = viewModel::loadMoreFeed,
                     onRetryFeed = viewModel::retryFeed,
                     onOpenTitle = onOpenTitle,
@@ -273,6 +275,7 @@ private fun ProfileAndSearch(
     results: UiState<List<SocialUserResponse>>,
     onRetrySearch: () -> Unit,
     feed: UiState<List<FeedItemResponse>>,
+    feedMore: FeedMore,
     onMoreFeed: () -> Unit,
     onRetryFeed: () -> Unit,
     onOpenTitle: (Long) -> Unit,
@@ -345,7 +348,7 @@ private fun ProfileAndSearch(
         when (results) {
             // Nothing typed: what the people one follows have been watching.
             is UiState.Empty -> if (!own.hidden && own.guidelinesAccepted) {
-                feedItems(own, feed, onMoreFeed, onRetryFeed, onOpenTitle, onEditProfile)
+                feedItems(own, feed, feedMore, onMoreFeed, onRetryFeed, onOpenTitle, onOpenUser, onEditProfile)
             }
             is UiState.Loading -> item(key = "loading") {
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -372,9 +375,11 @@ private fun ProfileAndSearch(
 private fun LazyListScope.feedItems(
     own: OwnSocialProfileResponse,
     feed: UiState<List<FeedItemResponse>>,
+    more: FeedMore,
     onMore: () -> Unit,
     onRetry: () -> Unit,
     onOpenTitle: (Long) -> Unit,
+    onOpenUser: (String) -> Unit,
     onEditProfile: () -> Unit,
 ) {
     item(key = "feed-heading") {
@@ -388,14 +393,31 @@ private fun LazyListScope.feedItems(
         )
     }
     when (feed) {
-        is UiState.Content -> itemsIndexed(
-            feed.value,
-            key = { index, it -> "feed-$index-${it.handle}-${it.titleId}-${it.watchedAt}" },
-        ) { index, entry ->
-            if (index >= feed.value.size - 5) {
-                LaunchedEffect(feed.value.size) { onMore() }
+        is UiState.Content -> {
+            itemsIndexed(
+                feed.value,
+                key = { index, it -> "feed-$index-${it.handle}-${it.titleId}-${it.watchedAt}" },
+            ) { index, entry ->
+                if (index >= feed.value.size - 5) {
+                    LaunchedEffect(feed.value.size) { onMore() }
+                }
+                FeedRow(entry, showPerson = true, onOpenTitle = onOpenTitle, onOpenPerson = onOpenUser)
             }
-            FeedRow(entry, showPerson = true, onOpenTitle = onOpenTitle)
+            when (more) {
+                FeedMore.LOADING -> item(key = "feed-more") {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+                // Scrolling no longer asks again once a page has failed, so
+                // the way on is a button.
+                FeedMore.FAILED -> item(key = "feed-more") {
+                    Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                        TextButton(onClick = onMore) { Text(stringResource(R.string.social_feed_more_failed)) }
+                    }
+                }
+                FeedMore.NONE, FeedMore.IDLE -> Unit
+            }
         }
         is UiState.Error -> item(key = "feed-error") {
             SocialErrorView(failure = feed.failure, onRetry = onRetry, verticalArrangement = Arrangement.Top)

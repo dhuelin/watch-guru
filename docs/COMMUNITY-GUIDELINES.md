@@ -51,7 +51,8 @@ allows it.
   Deleting your account deletes everything.
 
 What you watch is not shown to anyone through Friends unless you turn on
-**Share what I watch**, and then only to your approved followers.
+**Share what I watch**, and then only to the people who follow you. If anyone
+can follow you, that means anyone who chooses to.
 
 ## What happens to a report
 

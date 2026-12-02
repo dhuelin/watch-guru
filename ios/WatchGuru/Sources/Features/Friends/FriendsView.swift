@@ -23,7 +23,12 @@ struct FriendsView: View {
     @State private var feed: ViewState<[FeedItemResponse]> = .loading
     @State private var feedNext: String?
     @State private var feedLoadingMore = false
+    @State private var feedMoreFailed = false
+    /// Bumped by every fresh load, so a page that arrives after one is dropped
+    /// rather than appended to a list it no longer follows.
+    @State private var feedGeneration = 0
     @State private var openTitle: Int64?
+    @State private var openUser: String?
 
     var body: some View {
         Group {
@@ -56,6 +61,7 @@ struct FriendsView: View {
             PeopleListView(kind: destination.kind, handle: destination.handle)
         }
         .navigationDestination(item: $openTitle) { TitleDetailView(titleId: $0) }
+        .navigationDestination(item: $openUser) { UserProfileView(handle: $0) }
         .sheet(isPresented: $editing, onDismiss: { Task { await load() } }) {
             NavigationStack { EditSocialProfileView() }
         }
@@ -178,16 +184,29 @@ struct FriendsView: View {
             switch feed {
             case .content(let items), .refreshing(let items):
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    Button { openTitle = item.titleId } label: {
-                        FeedRow(item: item, showPerson: true).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                    FeedRow(
+                        item: item,
+                        openTitle: { openTitle = item.titleId },
+                        openPerson: { openUser = item.handle }
+                    )
                     .onAppear {
-                        if index >= items.count - 5 { Task { await loadMoreFeed() } }
+                        if index >= items.count - 5, !feedMoreFailed { Task { await loadMoreFeed() } }
                     }
+                }
+                if feedLoadingMore {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else if feedMoreFailed {
+                    // Scrolling no longer asks again once a page has failed,
+                    // so the way on is a button.
+                    Button("Couldn't load more. Try again") { Task { await loadMoreFeed() } }
+                        .frame(maxWidth: .infinity)
                 }
             case .failed(let failure):
                 Text(failure.socialMessage).foregroundStyle(.secondary)
+                Button("Retry") {
+                    feed = .loading
+                    Task { await loadFeed() }
+                }
             case .loading:
                 ProgressView().frame(maxWidth: .infinity)
             case .empty:
@@ -242,9 +261,13 @@ struct FriendsView: View {
     }
 
     private func loadFeed() async {
+        feedGeneration += 1
+        let generation = feedGeneration
         do {
             let page = try await session.client.socialFeed(cursor: nil)
+            guard generation == feedGeneration else { return }
             feedNext = page.next
+            feedMoreFailed = false
             feed = page.items.isEmpty ? .empty : .content(page.items)
         } catch {
             // A refresh that fails keeps the entries already shown.
@@ -253,13 +276,20 @@ struct FriendsView: View {
     }
 
     private func loadMoreFeed() async {
-        guard let shown = feed.value, let cursor = feedNext, !feedLoadingMore else { return }
+        guard feed.value != nil, let cursor = feedNext, !feedLoadingMore else { return }
+        let generation = feedGeneration
         feedLoadingMore = true
+        feedMoreFailed = false
         defer { feedLoadingMore = false }
-        // A failure is left to the next scroll; the entries shown are still right.
-        guard let page = try? await session.client.socialFeed(cursor: cursor) else { return }
-        feedNext = page.next
-        feed = .content(shown + page.items)
+        do {
+            let page = try await session.client.socialFeed(cursor: cursor)
+            // A refresh started meanwhile owns the list now.
+            guard generation == feedGeneration, let shown = feed.value else { return }
+            feedNext = page.next
+            feed = .content(shown + page.items)
+        } catch {
+            if generation == feedGeneration { feedMoreFailed = true }
+        }
     }
 
     /// Debounced by the task restarting on each keystroke: only a query that

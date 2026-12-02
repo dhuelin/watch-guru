@@ -444,6 +444,12 @@ class SocialOverHttpTest {
                         .formatted(handle, name, share)));
     }
 
+    /** Moves the start of sharing back, as if it had been turned on {@code ago}. */
+    private void sharingSince(String handle, java.time.Duration ago) {
+        jdbc.update("UPDATE social_profile SET share_watching_since = ? WHERE handle = ?",
+                java.sql.Timestamp.from(Instant.now().minus(ago)), handle);
+    }
+
     private long title(String name, String type, boolean adult) {
         return jdbc.queryForObject("""
                         INSERT INTO title (tmdb_id, title_type, primary_title, adult)
@@ -489,7 +495,11 @@ class SocialOverHttpTest {
         as(bob, get("/api/v1/social/users/" + aliceHandle)).andExpect(jsonPath("$.watchingVisible").value(false));
 
         sharing(alice, aliceHandle, "Alice", true).andExpect(jsonPath("$.shareWatching").value(true));
-        // Logged before sharing was turned on: still private.
+        sharingSince(aliceHandle, java.time.Duration.ofMinutes(30));
+        // Watched before sharing was turned on: still private.
+        as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(0)));
+        // So is past history a first Trakt sync brings in now.
+        watched(aliceHandle, film, null, java.time.Duration.ofDays(3), "STREAMING_SYNC", java.time.Duration.ZERO);
         as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(0)));
 
         watched(aliceHandle, film, null, java.time.Duration.ofMinutes(5));
@@ -514,6 +524,7 @@ class SocialOverHttpTest {
     @DisplayName("the feed groups a run of episodes and leaves out imports, adult titles, old and future viewings")
     void whatTheFeedShows() throws Exception {
         sharing(alice, aliceHandle, "Alice", true).andExpect(status().isOk());
+        sharingSince(aliceHandle, java.time.Duration.ofDays(60));
         profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
         as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
 
@@ -549,6 +560,7 @@ class SocialOverHttpTest {
                 .content("""
                         {"handle":"%s","name":"Alice","visibility":"APPROVED","shareWatching":true,"acceptedGuidelinesVersion":1}"""
                         .formatted(aliceHandle))).andExpect(status().isOk());
+        sharingSince(aliceHandle, java.time.Duration.ofDays(1));
         profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
         profile(carol, carolHandle, "Carol", "EVERYONE").andExpect(status().isOk());
         watched(aliceHandle, title("Film " + seed, "MOVIE", false), null, java.time.Duration.ofHours(1));
@@ -563,5 +575,129 @@ class SocialOverHttpTest {
         as(alice, put("/api/v1/social/blocks/" + bobHandle)).andExpect(status().isNoContent());
         as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(0)));
         as(bob, get("/api/v1/social/users/" + aliceHandle + "/watching")).andExpect(status().isNotFound());
+    }
+
+    private static java.time.Duration minutes(long n) {
+        return java.time.Duration.ofMinutes(n);
+    }
+
+    @Test
+    @DisplayName("a binge is one row while each episode is within 12 hours of the last; catch-up marks are left out")
+    void runsOfEpisodes() throws Exception {
+        sharing(alice, aliceHandle, "Alice", true).andExpect(status().isOk());
+        sharingSince(aliceHandle, java.time.Duration.ofDays(7));
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+
+        // Ten hours apart each, twenty from first to last: one run.
+        long chained = title("Chained " + seed, "TV_SERIES", false);
+        watched(aliceHandle, chained, episode(chained, 1), minutes(21 * 60));
+        watched(aliceHandle, chained, episode(chained, 2), minutes(11 * 60));
+        watched(aliceHandle, chained, episode(chained, 3), minutes(60));
+        // Twelve hours and six minutes apart: two.
+        long apart = title("Apart " + seed, "TV_SERIES", false);
+        watched(aliceHandle, apart, episode(apart, 1), minutes(90 + 12 * 60 + 6));
+        watched(aliceHandle, apart, episode(apart, 2), minutes(90));
+        // Earlier episodes marked all at once on catching up: not a viewing.
+        long caughtUp = title("Caught up " + seed, "TV_SERIES", false);
+        long first = episode(caughtUp, 1);
+        long second = episode(caughtUp, 2);
+        watched(aliceHandle, caughtUp, second, minutes(120));
+        jdbc.update("""
+                INSERT INTO watch_event (user_id, title_id, episode_id, watched_at, origin, created_at)
+                SELECT user_id, title_id, ?, watched_at, origin, created_at FROM watch_event WHERE episode_id = ?""",
+                first, second);
+
+        as(bob, get("/api/v1/social/feed"))
+                .andExpect(jsonPath("$.items", hasSize(3)))
+                .andExpect(jsonPath("$.items[0].title").value("Chained " + seed))
+                .andExpect(jsonPath("$.items[0].episodeCount").value(3))
+                .andExpect(jsonPath("$.items[1].title").value("Apart " + seed))
+                .andExpect(jsonPath("$.items[1].episodeCount").value(1))
+                .andExpect(jsonPath("$.items[2].title").value("Apart " + seed))
+                .andExpect(jsonPath("$.items[2].episodeCount").value(1));
+    }
+
+    @Test
+    @DisplayName("pages follow on without repeating a binge, and someone else in between does not split one")
+    void paging() throws Exception {
+        int batch = SocialService.FEED_BATCH;
+        SocialService.FEED_BATCH = 3;
+        try {
+            sharing(alice, aliceHandle, "Alice", true).andExpect(status().isOk());
+            sharingSince(aliceHandle, java.time.Duration.ofDays(7));
+            sharing(carol, carolHandle, "Carol", true).andExpect(status().isOk());
+            sharingSince(carolHandle, java.time.Duration.ofDays(7));
+            profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+            as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+            as(bob, put("/api/v1/social/users/" + carolHandle + "/follow")).andExpect(status().isOk());
+
+            long series = title("Series " + seed, "TV_SERIES", false);
+            long other = title("Other " + seed, "TV_SERIES", false);
+            watched(aliceHandle, series, episode(series, 1), minutes(40 * 60));
+            watched(aliceHandle, other, episode(other, 1), minutes(30 * 60));
+            watched(aliceHandle, other, episode(other, 2), minutes(20 * 60));
+            watched(aliceHandle, series, episode(series, 2), minutes(10 * 60));
+            watched(aliceHandle, series, episode(series, 3), minutes(9 * 60));
+            watched(carolHandle, title("Carol's film " + seed, "MOVIE", false), null, minutes(8 * 60 + 30));
+            watched(aliceHandle, series, episode(series, 4), minutes(8 * 60));
+            watched(aliceHandle, series, episode(series, 5), minutes(7 * 60));
+            watched(aliceHandle, series, episode(series, 6), minutes(6 * 60));
+
+            // S6 S5 S4 | film S3 S2 | O2 O1 S1
+            String first = as(bob, get("/api/v1/social/feed"))
+                    .andExpect(jsonPath("$.items", hasSize(1)))
+                    .andExpect(jsonPath("$.items[0].title").value("Series " + seed))
+                    .andExpect(jsonPath("$.items[0].episodeCode").value("S01E06"))
+                    .andExpect(jsonPath("$.next").exists())
+                    .andReturn().getResponse().getContentAsString();
+            String second = as(bob, get("/api/v1/social/feed").param("cursor", next(first)))
+                    // The rest of the binge is not shown again.
+                    .andExpect(jsonPath("$.items", hasSize(1)))
+                    .andExpect(jsonPath("$.items[0].handle").value(carolHandle))
+                    .andReturn().getResponse().getContentAsString();
+            String third = as(bob, get("/api/v1/social/feed").param("cursor", next(second)))
+                    .andExpect(jsonPath("$.items", hasSize(2)))
+                    .andExpect(jsonPath("$.items[0].title").value("Other " + seed))
+                    .andExpect(jsonPath("$.items[0].episodeCount").value(2))
+                    .andExpect(jsonPath("$.items[1].title").value("Series " + seed))
+                    .andExpect(jsonPath("$.items[1].episodeCode").value("S01E01"))
+                    .andReturn().getResponse().getContentAsString();
+            as(bob, get("/api/v1/social/feed").param("cursor", next(third)))
+                    .andExpect(jsonPath("$.items", hasSize(0)))
+                    .andExpect(jsonPath("$.next").doesNotExist());
+        } finally {
+            SocialService.FEED_BATCH = batch;
+        }
+    }
+
+    private static String next(String page) {
+        return com.jayway.jsonpath.JsonPath.read(page, "$.next");
+    }
+
+    @Test
+    @DisplayName("the feed stops showing someone who is hidden, goes private, or is unfollowed")
+    void feedFollowsTheRules() throws Exception {
+        sharing(alice, aliceHandle, "Alice", true).andExpect(status().isOk());
+        sharingSince(aliceHandle, java.time.Duration.ofDays(1));
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        watched(aliceHandle, title("Film " + seed, "MOVIE", false), null, minutes(60));
+        as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(1)));
+
+        sanction(aliceHandle, "hidden_at");
+        as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(0)));
+        jdbc.update("DELETE FROM social_sanction WHERE user_id = (SELECT user_id FROM social_profile WHERE handle = ?)",
+                aliceHandle);
+        as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(1)));
+
+        profile(alice, aliceHandle, "Alice", "ONLY_ME").andExpect(status().isOk());
+        as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(0)));
+        // Her own list still shows it to her.
+        as(alice, get("/api/v1/social/users/" + aliceHandle + "/watching")).andExpect(jsonPath("$.items", hasSize(1)));
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+
+        as(bob, delete("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isNoContent());
+        as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(0)));
     }
 }

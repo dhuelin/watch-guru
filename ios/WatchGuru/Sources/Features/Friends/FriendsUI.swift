@@ -74,23 +74,51 @@ struct SocialFailureView: View {
     }
 }
 
-/// One entry of the feed: who watched what, and when. On a person's own
-/// profile the name is left out, since the whole list is theirs.
+/// One entry of the feed: who watched what, and when.
+///
+/// The row opens the title. In the feed, the person's avatar leads the row and
+/// is its own button to their profile, as in other apps' feeds; on a person's
+/// own profile there is no avatar or name, since the whole list is theirs.
 struct FeedRow: View {
     let item: FeedItemResponse
-    let showPerson: Bool
+    let openTitle: () -> Void
+    /// Nil on a person's own profile.
+    var openPerson: (() -> Void)?
+
+    private var showPerson: Bool { openPerson != nil }
 
     var body: some View {
         HStack(spacing: 12) {
-            PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
-                .frame(width: 40)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-            VStack(alignment: .leading, spacing: 2) {
-                headline.lineLimit(2)
-                Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            if let openPerson {
+                Button(action: openPerson) {
+                    Avatar(name: item.name, handle: item.handle)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text("Open \(item.name)'s profile"))
             }
+            Button(action: openTitle) {
+                HStack(spacing: 12) {
+                    if !showPerson { poster }
+                    VStack(alignment: .leading, spacing: 2) {
+                        headline.lineLimit(2)
+                        Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if showPerson { poster }
+                }
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+            }
+            .buttonStyle(.plain)
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    private var poster: some View {
+        PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
+            .frame(width: 40)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 
     private var what: String {

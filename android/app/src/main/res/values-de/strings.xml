@@ -377,9 +377,12 @@
     <string name="social_error_banned">Dieses Konto kann Freunde nicht nutzen.</string>
     <string name="social_watching_label">Was du schaust</string>
     <string name="social_share_watching">Teilen, was ich schaue</string>
-    <string name="social_share_watching_detail">Bestätigte Follower sehen die Filme und Folgen, die du ab jetzt einträgst, 30 Tage lang. Importe und Titel für Erwachsene werden nie geteilt.</string>
+    <string name="social_share_watching_detail">Wer dir folgt, sieht die Filme und Folgen, die du ab jetzt schaust, 30 Tage lang. Kann dir jeder folgen, kann sie also jeder sehen. Importe und Titel für Erwachsene werden nie geteilt.</string>
     <string name="social_feed_title">Von Leuten, denen du folgst</string>
     <string name="social_feed_empty">Noch nichts. Wenn Leute, denen du folgst, teilen, was sie schauen, erscheint es hier.</string>
+    <string name="social_feed_more_failed">Mehr konnte nicht geladen werden. Erneut versuchen</string>
+    <string name="social_feed_open_title">Titel öffnen</string>
+    <string name="social_feed_open_profile">Profil von %1$s öffnen</string>
     <string name="social_feed_share_yours">Teile, was du schaust</string>
     <string name="social_recently_watched">Zuletzt geschaut</string>
     <string name="social_recently_watched_empty">In den letzten 30 Tagen nichts geteilt.</string>

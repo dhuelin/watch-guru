@@ -5,9 +5,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 /**
  * Who can find a social profile and follow it.
  *
- * <p>There is no setting per list or per item yet: one choice covers the
- * profile, its follower lists and, later, the activity feed, so a user can
- * predict what others see from a single switch.
+ * <p>One choice covers the profile and its follower lists. What the user
+ * watches is shared by a second, separate switch, and then with whoever this
+ * one lets follow them: with EVERYONE that is anybody who chooses to.
  */
 @Schema(enumAsRef = true)
 public enum Visibility {

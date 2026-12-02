@@ -207,7 +207,7 @@ collects. **Shares:** no.
 to a third party, and excludes a transfer the user starts and expects: a name
 and @handle that a user chose to show other users of the same app, under a
 visibility setting they picked, is that. So is what a user watches, shown to
-their approved followers only after they switch sharing on. Nothing goes to
+their followers only after they switch sharing on. Nothing goes to
 another company.
 
 **Device or other IDs: No until push notifications ship.** The backend can

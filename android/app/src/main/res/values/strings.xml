@@ -424,9 +424,12 @@
     <string name="social_error_banned">This account can\'t use Friends.</string>
     <string name="social_watching_label">What you watch</string>
     <string name="social_share_watching">Share what I watch</string>
-    <string name="social_share_watching_detail">Approved followers see the films and episodes you log from now on, for 30 days. Imports and adult titles are never shared.</string>
+    <string name="social_share_watching_detail">The people who follow you see the films and episodes you watch from now on, for 30 days. If anyone can follow you, anyone can see them. Imports and adult titles are never shared.</string>
     <string name="social_feed_title">From people you follow</string>
     <string name="social_feed_empty">Nothing yet. When people you follow share what they watch, it shows up here.</string>
+    <string name="social_feed_more_failed">Couldn\'t load more. Try again</string>
+    <string name="social_feed_open_title">Open title</string>
+    <string name="social_feed_open_profile">Open %1$s\'s profile</string>
     <string name="social_feed_share_yours">Share what you watch</string>
     <string name="social_recently_watched">Recently watched</string>
     <string name="social_recently_watched_empty">Nothing shared in the last 30 days.</string>
