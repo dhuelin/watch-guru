@@ -188,15 +188,29 @@ or advertising library.
 **Does your app collect or share any of the required user data types?** Yes,
 collects. **Shares:** no.
 
-| Category → type | Collected | Shared | Required | Purpose |
-|---|---|---|---|---|
-| Personal info → Email address | Yes | No | Required | Account management |
-| Personal info → Name | Yes | No | Required | Account management, App functionality |
-| App activity → Other user-generated content | Yes | No | Required | App functionality (the watchlist, history and ratings *are* the app) |
-| App activity → App interactions | No | — | — | Nothing is logged for analytics |
-| Device or other IDs | Yes | No | Optional | App functionality — the push token, only once notifications are switched on, deleted when they are switched off or the user signs out |
-| Location | No | — | — | Country is a setting, not a location reading. A new account's country is seeded once from the device's locale (its language settings, not GPS or IP), and the user can change it in Profile |
-| Financial, Health, Messages, Photos, Contacts, Files, Calendar, Audio | No | — | — | None are requested or received |
+| Category → type | Collected | Shared | Required | Ephemeral | Purpose |
+|---|---|---|---|---|---|
+| Personal info → Name | Yes | No | Required | No | App functionality, Account management |
+| Personal info → Email address | Yes | No | Required | No | Account management |
+| Personal info → User IDs | Yes | No | Required | No | Account management (the Google account id behind the sign-in) |
+| App activity → Other user-generated content | Yes | No | Required | No | App functionality (the watchlist, history and ratings *are* the app) |
+| App activity → In-app search history | Yes | No | Required | **Yes** | App functionality. Search terms pass through the backend to TMDB and are never stored |
+| App activity → App interactions | No | — | — | — | Nothing is logged for analytics |
+| Device or other IDs | **No, for v1** | — | — | — | See below |
+| Location | No | — | — | — | Country is a setting, not a location reading. A new account's country is seeded once from the device's locale (its language settings, not GPS or IP), and the user can change it in Profile |
+| Financial, Health, Messages, Photos, Contacts, Files, Calendar, Audio | No | — | — | — | None are requested or received |
+
+**Device or other IDs: No until push notifications ship.** The backend can
+store a push token, but the Android build never obtains one: FCM needs a
+Firebase project that does not exist yet (#37), so `PushTokens` returns null.
+Declaring a type the app cannot collect is as wrong as leaving out one it
+does. When #37 lands, change this row to **Yes, Optional, App functionality**
+(the push token, only while notifications are on, deleted when they are
+switched off or the user signs out) and re-import the form.
+
+The same answers, in the format Play's Data safety import takes, were kept
+outside the repository with the rest of the Play Console work. One trap in
+that file: `PSL_HAS_OUTSIDE_APP_ACCOUNTS` must stay blank or the import fails.
 
 **Security practices**
 

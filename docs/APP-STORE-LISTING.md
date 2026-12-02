@@ -120,9 +120,15 @@ The same facts as the Play Data safety table and the privacy manifest.
 | Contact Info → Email Address | Yes | No | App Functionality |
 | Contact Info → Name | Yes | No | App Functionality |
 | User Content → Other User Content | Yes | No | App Functionality |
+| Identifiers → User ID | Yes | No | App Functionality |
 
-Everything else, including Identifiers, Usage Data, Diagnostics and Location:
-**not collected**. The push token is not an Identifier in Apple's sense (that
+**User ID** is the account: the backend stores the stable subject Apple's
+sign-in hands over and its own account id, and Apple's definition of User ID
+("account ID, assigned user ID … that can be used to identify a particular
+user or account") covers both. Leaving it out was an omission, not a judgement.
+
+Everything else, including Device ID, Usage Data, Diagnostics and Location:
+**not collected**. The push token is not a Device ID in Apple's sense (that
 category means advertising and vendor IDs), and the region is a setting, not a
 location reading.
 
