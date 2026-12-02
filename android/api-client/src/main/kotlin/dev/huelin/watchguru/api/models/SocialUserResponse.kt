@@ -23,6 +23,7 @@
 
 package dev.huelin.watchguru.api.models
 
+import dev.huelin.watchguru.api.models.FollowState
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -42,8 +43,8 @@ import kotlinx.serialization.Contextual
 
 data class SocialUserResponse (
 
-    @SerialName(value = "followState")
-    val followState: SocialUserResponse.FollowState,
+    @Contextual @SerialName(value = "followState")
+    val followState: FollowState,
 
     @SerialName(value = "followsYou")
     val followsYou: kotlin.Boolean,
@@ -62,17 +63,6 @@ data class SocialUserResponse (
 
 ) {
 
-    /**
-     * 
-     *
-     * Values: NONE,REQUESTED,FOLLOWING
-     */
-    @Serializable
-    enum class FollowState(val value: kotlin.String) {
-        @SerialName(value = "NONE") NONE("NONE"),
-        @SerialName(value = "REQUESTED") REQUESTED("REQUESTED"),
-        @SerialName(value = "FOLLOWING") FOLLOWING("FOLLOWING");
-    }
 
 }
 

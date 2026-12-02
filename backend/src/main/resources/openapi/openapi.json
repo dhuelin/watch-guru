@@ -1805,11 +1805,14 @@
         "type" : "object",
         "properties" : {
           "followState" : {
-            "type" : "string",
-            "enum" : [ "NONE", "REQUESTED", "FOLLOWING" ]
+            "$ref" : "#/components/schemas/FollowState"
           }
         },
         "required" : [ "followState" ]
+      },
+      "FollowState" : {
+        "type" : "string",
+        "enum" : [ "NONE", "REQUESTED", "FOLLOWING" ]
       },
       "GenreResponse" : {
         "type" : "object",
@@ -2221,8 +2224,7 @@
             "format" : "int32"
           },
           "visibility" : {
-            "type" : "string",
-            "enum" : [ "ONLY_ME", "APPROVED", "EVERYONE" ]
+            "$ref" : "#/components/schemas/Visibility"
           }
         },
         "required" : [ "followers", "following", "guidelinesAccepted", "handle", "hidden", "name", "pendingRequests", "visibility" ]
@@ -2269,6 +2271,10 @@
         },
         "required" : [ "platform", "token" ]
       },
+      "ReportReason" : {
+        "type" : "string",
+        "enum" : [ "ABUSE", "INAPPROPRIATE", "IMPERSONATION", "SPAM", "OTHER" ]
+      },
       "ReportUser" : {
         "type" : "object",
         "properties" : {
@@ -2278,8 +2284,7 @@
             "minLength" : 0
           },
           "reason" : {
-            "type" : "string",
-            "enum" : [ "ABUSE", "INAPPROPRIATE", "IMPERSONATION", "SPAM", "OTHER" ]
+            "$ref" : "#/components/schemas/ReportReason"
           }
         },
         "required" : [ "reason" ]
@@ -2302,8 +2307,7 @@
             "minLength" : 0
           },
           "visibility" : {
-            "type" : "string",
-            "enum" : [ "ONLY_ME", "APPROVED", "EVERYONE" ]
+            "$ref" : "#/components/schemas/Visibility"
           }
         },
         "required" : [ "handle", "name", "visibility" ]
@@ -2496,8 +2500,7 @@
             "type" : "boolean"
           },
           "followState" : {
-            "type" : "string",
-            "enum" : [ "NONE", "REQUESTED", "FOLLOWING" ]
+            "$ref" : "#/components/schemas/FollowState"
           },
           "followers" : {
             "type" : "integer",
@@ -2548,8 +2551,7 @@
         "type" : "object",
         "properties" : {
           "followState" : {
-            "type" : "string",
-            "enum" : [ "NONE", "REQUESTED", "FOLLOWING" ]
+            "$ref" : "#/components/schemas/FollowState"
           },
           "followsYou" : {
             "type" : "boolean"
@@ -2954,6 +2956,10 @@
           }
         },
         "required" : [ "displayName", "email", "id", "language", "region", "timeZone" ]
+      },
+      "Visibility" : {
+        "type" : "string",
+        "enum" : [ "ONLY_ME", "APPROVED", "EVERYONE" ]
       },
       "WatchEventResponse" : {
         "type" : "object",

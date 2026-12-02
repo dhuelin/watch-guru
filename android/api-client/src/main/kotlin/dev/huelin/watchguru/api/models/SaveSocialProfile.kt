@@ -23,6 +23,7 @@
 
 package dev.huelin.watchguru.api.models
 
+import dev.huelin.watchguru.api.models.Visibility
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -46,25 +47,14 @@ data class SaveSocialProfile (
     @SerialName(value = "name")
     val name: kotlin.String,
 
-    @SerialName(value = "visibility")
-    val visibility: SaveSocialProfile.Visibility,
+    @Contextual @SerialName(value = "visibility")
+    val visibility: Visibility,
 
     @SerialName(value = "acceptedGuidelinesVersion")
     val acceptedGuidelinesVersion: kotlin.Int? = null
 
 ) {
 
-    /**
-     * 
-     *
-     * Values: ONLY_ME,APPROVED,EVERYONE
-     */
-    @Serializable
-    enum class Visibility(val value: kotlin.String) {
-        @SerialName(value = "ONLY_ME") ONLY_ME("ONLY_ME"),
-        @SerialName(value = "APPROVED") APPROVED("APPROVED"),
-        @SerialName(value = "EVERYONE") EVERYONE("EVERYONE");
-    }
 
 }
 

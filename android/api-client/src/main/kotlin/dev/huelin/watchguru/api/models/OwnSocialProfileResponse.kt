@@ -23,6 +23,7 @@
 
 package dev.huelin.watchguru.api.models
 
+import dev.huelin.watchguru.api.models.Visibility
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -65,22 +66,11 @@ data class OwnSocialProfileResponse (
     @SerialName(value = "pendingRequests")
     val pendingRequests: kotlin.Int,
 
-    @SerialName(value = "visibility")
-    val visibility: OwnSocialProfileResponse.Visibility
+    @Contextual @SerialName(value = "visibility")
+    val visibility: Visibility
 
 ) {
 
-    /**
-     * 
-     *
-     * Values: ONLY_ME,APPROVED,EVERYONE
-     */
-    @Serializable
-    enum class Visibility(val value: kotlin.String) {
-        @SerialName(value = "ONLY_ME") ONLY_ME("ONLY_ME"),
-        @SerialName(value = "APPROVED") APPROVED("APPROVED"),
-        @SerialName(value = "EVERYONE") EVERYONE("EVERYONE");
-    }
 
 }
 

@@ -9,11 +9,6 @@ import Foundation
 
 public struct SocialUserResponse: Sendable, Codable, Hashable {
 
-    public enum FollowState: String, Sendable, Codable, CaseIterable {
-        case _none = "NONE"
-        case requested = "REQUESTED"
-        case following = "FOLLOWING"
-    }
     public var followState: FollowState
     public var followsYou: Bool
     public var handle: String

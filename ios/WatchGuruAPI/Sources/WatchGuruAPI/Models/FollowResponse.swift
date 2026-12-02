@@ -9,11 +9,6 @@ import Foundation
 
 public struct FollowResponse: Sendable, Codable, Hashable {
 
-    public enum FollowState: String, Sendable, Codable, CaseIterable {
-        case _none = "NONE"
-        case requested = "REQUESTED"
-        case following = "FOLLOWING"
-    }
     public var followState: FollowState
 
     public init(followState: FollowState) {

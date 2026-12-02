@@ -23,6 +23,7 @@
 
 package dev.huelin.watchguru.api.models
 
+import dev.huelin.watchguru.api.models.ReportReason
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -38,27 +39,14 @@ import kotlinx.serialization.Contextual
 
 data class ReportUser (
 
-    @SerialName(value = "reason")
-    val reason: ReportUser.Reason,
+    @Contextual @SerialName(value = "reason")
+    val reason: ReportReason,
 
     @SerialName(value = "note")
     val note: kotlin.String? = null
 
 ) {
 
-    /**
-     * 
-     *
-     * Values: ABUSE,INAPPROPRIATE,IMPERSONATION,SPAM,OTHER
-     */
-    @Serializable
-    enum class Reason(val value: kotlin.String) {
-        @SerialName(value = "ABUSE") ABUSE("ABUSE"),
-        @SerialName(value = "INAPPROPRIATE") INAPPROPRIATE("INAPPROPRIATE"),
-        @SerialName(value = "IMPERSONATION") IMPERSONATION("IMPERSONATION"),
-        @SerialName(value = "SPAM") SPAM("SPAM"),
-        @SerialName(value = "OTHER") OTHER("OTHER");
-    }
 
 }
 

@@ -9,18 +9,11 @@ import Foundation
 
 public struct ReportUser: Sendable, Codable, Hashable {
 
-    public enum Reason: String, Sendable, Codable, CaseIterable {
-        case abuse = "ABUSE"
-        case inappropriate = "INAPPROPRIATE"
-        case impersonation = "IMPERSONATION"
-        case spam = "SPAM"
-        case other = "OTHER"
-    }
     public static let noteRule = StringRule(minLength: 0, maxLength: 500, pattern: nil)
     public var note: String?
-    public var reason: Reason
+    public var reason: ReportReason
 
-    public init(note: String? = nil, reason: Reason) {
+    public init(note: String? = nil, reason: ReportReason) {
         self.note = note
         self.reason = reason
     }

@@ -9,11 +9,6 @@ import Foundation
 
 public struct OwnSocialProfileResponse: Sendable, Codable, Hashable {
 
-    public enum Visibility: String, Sendable, Codable, CaseIterable {
-        case onlyMe = "ONLY_ME"
-        case approved = "APPROVED"
-        case everyone = "EVERYONE"
-    }
     public var followers: Int
     public var following: Int
     public var guidelinesAccepted: Bool

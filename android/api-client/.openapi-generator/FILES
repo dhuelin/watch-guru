@@ -12,6 +12,7 @@ docs/ConnectMediaServer.md
 docs/EpisodeResponse.md
 docs/ExchangeToken.md
 docs/FollowResponse.md
+docs/FollowState.md
 docs/GenreResponse.md
 docs/ImportCandidateResponse.md
 docs/ImportControllerApi.md
@@ -35,6 +36,7 @@ docs/OwnSocialProfileResponse.md
 docs/PreviewImport.md
 docs/RefreshSession.md
 docs/RegisterDevice.md
+docs/ReportReason.md
 docs/ReportUser.md
 docs/SaveSocialProfile.md
 docs/SearchHit.md
@@ -65,6 +67,7 @@ docs/UpdateSeriesNotification.md
 docs/UpdateWatchEvent.md
 docs/UpdateWatchlistItem.md
 docs/UserResponse.md
+docs/Visibility.md
 docs/WatchEventResponse.md
 docs/WatchHistoryControllerApi.md
 docs/WatchStats.md
@@ -114,6 +117,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/ConnectMediaServer.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/EpisodeResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ExchangeToken.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/FollowResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/FollowState.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/GenreResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ImportCandidateResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ImportPreviewResponse.kt
@@ -133,6 +137,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/OwnSocialProfileResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PreviewImport.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/RefreshSession.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/RegisterDevice.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/ReportReason.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ReportUser.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SaveSocialProfile.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SearchHit.kt
@@ -159,6 +164,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/UpdateSeriesNotification.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/UpdateWatchEvent.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/UpdateWatchlistItem.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/UserResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/Visibility.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/WatchEventResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/WatchStats.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/WatchlistItemResponse.kt
@@ -183,6 +189,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/ConnectMediaServerTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/EpisodeResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ExchangeTokenTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/FollowResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/FollowStateTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/GenreResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ImportCandidateResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ImportPreviewResponseTest.kt
@@ -202,6 +209,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/OwnSocialProfileResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PreviewImportTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/RefreshSessionTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/RegisterDeviceTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/ReportReasonTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ReportUserTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SaveSocialProfileTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SearchHitTest.kt
@@ -228,6 +236,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/UpdateSeriesNotificationTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/UpdateWatchEventTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/UpdateWatchlistItemTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/UserResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/VisibilityTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/WatchEventResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/WatchStatsTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/WatchlistItemResponseTest.kt

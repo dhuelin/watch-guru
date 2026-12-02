@@ -9,11 +9,6 @@ import Foundation
 
 public struct SaveSocialProfile: Sendable, Codable, Hashable {
 
-    public enum Visibility: String, Sendable, Codable, CaseIterable {
-        case onlyMe = "ONLY_ME"
-        case approved = "APPROVED"
-        case everyone = "EVERYONE"
-    }
     public static let handleRule = StringRule(minLength: 0, maxLength: 31, pattern: nil)
     public static let nameRule = StringRule(minLength: 0, maxLength: 200, pattern: nil)
     public var acceptedGuidelinesVersion: Int?
