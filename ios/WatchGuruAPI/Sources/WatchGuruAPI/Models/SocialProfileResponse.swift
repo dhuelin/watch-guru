@@ -9,6 +9,8 @@ import Foundation
 
 public struct SocialProfileResponse: Sendable, Codable, Hashable {
 
+    /** False for a profile shown only because it follows or asked to follow the caller while set to only me: it can be blocked, reported or removed, not followed. */
+    public var canFollow: Bool
     public var connectionsVisible: Bool
     public var followState: FollowState
     public var followers: Int
@@ -19,7 +21,8 @@ public struct SocialProfileResponse: Sendable, Codable, Hashable {
     public var name: String
     public var requiresApproval: Bool
 
-    public init(connectionsVisible: Bool, followState: FollowState, followers: Int, following: Int, followsYou: Bool, handle: String, isYou: Bool, name: String, requiresApproval: Bool) {
+    public init(canFollow: Bool, connectionsVisible: Bool, followState: FollowState, followers: Int, following: Int, followsYou: Bool, handle: String, isYou: Bool, name: String, requiresApproval: Bool) {
+        self.canFollow = canFollow
         self.connectionsVisible = connectionsVisible
         self.followState = followState
         self.followers = followers
@@ -32,6 +35,7 @@ public struct SocialProfileResponse: Sendable, Codable, Hashable {
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
+        case canFollow
         case connectionsVisible
         case followState
         case followers
@@ -47,6 +51,7 @@ public struct SocialProfileResponse: Sendable, Codable, Hashable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(canFollow, forKey: .canFollow)
         try container.encode(connectionsVisible, forKey: .connectionsVisible)
         try container.encode(followState, forKey: .followState)
         try container.encode(followers, forKey: .followers)

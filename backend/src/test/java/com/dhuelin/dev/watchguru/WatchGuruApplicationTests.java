@@ -58,6 +58,7 @@ class WatchGuruApplicationTests {
                 "season",
                 "season_translation",
                 "social_profile",
+                "social_sanction",
                 "streaming_credential",
                 "streaming_service",
                 "sync_run",

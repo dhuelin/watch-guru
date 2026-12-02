@@ -8,6 +8,8 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -25,23 +27,38 @@ public class ContentFilter {
 
     private static final String LIST = "social/blocked-words.txt";
 
+    /**
+     * Endings that leave the word they are added to as offensive as before.
+     * Deliberately few: "y", "er", "es" and "ed" turn "spic" into "Spicy",
+     * "Spicer", "spices" and "spiced".
+     */
+    private static final List<String> SUFFIXES =
+            List.of("heads", "head", "ings", "ing", "s");
+
     private final Set<String> words = new HashSet<>();
+    private final Set<String> alone = new HashSet<>();
     private final List<String> anywhere;
+    private final List<String> innocent;
 
     public ContentFilter() {
         this(load());
     }
 
     ContentFilter(List<String> entries) {
-        java.util.ArrayList<String> substrings = new java.util.ArrayList<>();
+        List<String> substrings = new ArrayList<>();
+        List<String> allowed = new ArrayList<>();
         for (String entry : entries) {
-            if (entry.startsWith("*")) {
-                substrings.add(normalise(entry.substring(1)));
-            } else {
-                words.add(normalise(entry));
+            switch (entry.charAt(0)) {
+                case '*' -> substrings.add(normalise(entry.substring(1)));
+                case '~' -> alone.add(normalise(entry.substring(1)));
+                case '+' -> allowed.add(normalise(entry.substring(1)));
+                default -> words.add(normalise(entry));
             }
         }
         this.anywhere = List.copyOf(substrings);
+        // Longest first, so "therapists" goes before "therapist" would leave an "s".
+        allowed.sort(Comparator.comparingInt(String::length).reversed());
+        this.innocent = List.copyOf(allowed);
     }
 
     /** Whether {@code text} may be shown to other users. */
@@ -49,15 +66,27 @@ public class ContentFilter {
         if (text == null || text.isBlank()) {
             return true;
         }
-        String normalised = normalise(text);
-        String letters = normalised.replaceAll("[^\\p{L}]", "");
-        for (String fragment : anywhere) {
-            if (letters.contains(fragment)) {
-                return false;
+        List<String> segments = segments(normalise(text));
+        for (String segment : segments) {
+            // Letters only, so "F_U_C_K" and "xXfuckXx" are caught; innocent
+            // words that contain a blocked one are taken out first.
+            String letters = withoutInnocent(segment.replaceAll("[^\\p{L}]", ""));
+            for (String fragment : anywhere) {
+                if (letters.contains(fragment)) {
+                    return false;
+                }
             }
         }
-        for (String word : normalised.split("[^\\p{L}]+")) {
-            if (!word.isEmpty() && words.contains(word)) {
+        List<String> all = new ArrayList<>();
+        for (String segment : segments) {
+            for (String word : segment.split("[^\\p{L}]+")) {
+                if (!word.isEmpty()) {
+                    all.add(word);
+                }
+            }
+        }
+        for (String word : all) {
+            if (matches(word, words) || (all.size() == 1 && matches(word, alone))) {
                 return false;
             }
         }
@@ -65,26 +94,82 @@ public class ContentFilter {
     }
 
     /**
-     * Lower case, accents stripped, and the usual digits-for-letters undone,
-     * so "Ƒ4GG0T" and "faggot" are the same string.
+     * The text split on spaces, with runs of single characters joined back
+     * together: "Nikki Kerr" is two names, "f u c k" is one word spelt out.
+     */
+    private static List<String> segments(String normalised) {
+        List<String> out = new ArrayList<>();
+        StringBuilder spelt = new StringBuilder();
+        for (String part : normalised.trim().split("\\s+")) {
+            if (part.codePointCount(0, part.length()) == 1) {
+                spelt.append(part);
+                continue;
+            }
+            if (!spelt.isEmpty()) {
+                out.add(spelt.toString());
+                spelt.setLength(0);
+            }
+            out.add(part);
+        }
+        if (!spelt.isEmpty()) {
+            out.add(spelt.toString());
+        }
+        return out;
+    }
+
+    private String withoutInnocent(String letters) {
+        String rest = letters;
+        for (String word : innocent) {
+            rest = rest.replace(word, " ");
+        }
+        return rest;
+    }
+
+    private static boolean matches(String word, Set<String> list) {
+        if (list.contains(word)) {
+            return true;
+        }
+        for (String suffix : SUFFIXES) {
+            if (word.length() > suffix.length() + 2 && word.endsWith(suffix)
+                    && list.contains(word.substring(0, word.length() - suffix.length()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Lower case, compatibility forms folded (fullwidth and mathematical
+     * letters become plain ones), accents stripped, the Cyrillic letters that
+     * pass for Latin ones swapped back, and the usual digits-for-letters
+     * undone, so "Ƒ4GG0T", "ｆｕｃｋ" and "fцck" all read as what they mean.
      */
     static String normalise(String text) {
-        String lower = text.toLowerCase(Locale.ROOT);
-        StringBuilder out = new StringBuilder(lower.length());
-        for (char c : lower.toCharArray()) {
+        String folded = Normalizer.normalize(text, Normalizer.Form.NFKD).replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder(folded.length());
+        for (char c : folded.toCharArray()) {
             out.append(switch (c) {
-                case '0' -> 'o';
-                case '1', '!' -> 'i';
-                case '3' -> 'e';
-                case '4', '@' -> 'a';
-                case '5', '$' -> 's';
-                case '7' -> 't';
+                case '0', 'о' -> 'o';
+                case '1', '!', 'і' -> 'i';
+                case '3', 'е' -> 'e';
+                case '4', '@', 'а' -> 'a';
+                case '5', '$', 'ѕ' -> 's';
+                case '7', 'т' -> 't';
                 case 'ß' -> 's';
+                case 'с' -> 'c';
+                case 'р' -> 'p';
+                case 'у' -> 'y';
+                case 'ц' -> 'u';
+                case 'х' -> 'x';
+                case 'к' -> 'k';
+                case 'н' -> 'h';
+                case 'в' -> 'b';
+                case 'м' -> 'm';
                 default -> c;
             });
         }
-        String decomposed = Normalizer.normalize(out, Normalizer.Form.NFD);
-        return decomposed.replaceAll("\\p{M}", "");
+        return out.toString();
     }
 
     private static List<String> load() {

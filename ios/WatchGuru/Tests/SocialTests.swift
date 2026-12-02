@@ -42,4 +42,11 @@ final class SocialTests: XCTestCase {
         XCTAssertEqual(Avatar.stableHash("walt"), Avatar.stableHash("walt"))
         XCTAssertGreaterThanOrEqual(Avatar.stableHash(String(repeating: "z", count: 200)), 0)
     }
+
+    func testANameIsCutAsTheServerCountsIt() {
+        XCTAssertEqual(EditSocialProfileView.prefix("abc", scalars: 50), "abc")
+        // A flag is two code points: 49 letters leave room for none.
+        let name = String(repeating: "a", count: 49) + "🇨🇭"
+        XCTAssertEqual(EditSocialProfileView.prefix(name, scalars: 50), String(repeating: "a", count: 49))
+    }
 }

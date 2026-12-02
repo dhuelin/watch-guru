@@ -21,4 +21,12 @@ class SocialFormattingTest {
         // A whole emoji, not half of a surrogate pair.
         assertEquals("🎬", initial("🎬 Film club"))
     }
+
+    @Test
+    fun `a name is cut at whole code points`() {
+        assertEquals("abc", "abc".takeCodePoints(50))
+        // 49 letters and an emoji fit; the emoji is never split.
+        val name = "a".repeat(49) + "🎬🎬"
+        assertEquals("a".repeat(49) + "🎬", name.takeCodePoints(50))
+    }
 }

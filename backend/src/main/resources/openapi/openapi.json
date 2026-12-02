@@ -983,6 +983,16 @@
     "/api/v1/social/blocks" : {
       "get" : {
         "operationId" : "listBlockedUsers",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -1112,6 +1122,16 @@
     "/api/v1/social/requests" : {
       "get" : {
         "operationId" : "listFollowRequests",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -2496,6 +2516,10 @@
       "SocialProfileResponse" : {
         "type" : "object",
         "properties" : {
+          "canFollow" : {
+            "type" : "boolean",
+            "description" : "False for a profile shown only because it follows or asked to follow the caller while set to only me: it can be blocked, reported or removed, not followed."
+          },
           "connectionsVisible" : {
             "type" : "boolean"
           },
@@ -2526,7 +2550,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "connectionsVisible", "followState", "followers", "following", "followsYou", "handle", "isYou", "name", "requiresApproval" ]
+        "required" : [ "canFollow", "connectionsVisible", "followState", "followers", "following", "followsYou", "handle", "isYou", "name", "requiresApproval" ]
       },
       "SocialStatusResponse" : {
         "type" : "object",

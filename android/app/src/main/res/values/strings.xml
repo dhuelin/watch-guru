@@ -375,8 +375,8 @@
 
     <!-- Friends: profiles, following, blocking and reporting (#90). -->
     <string name="tab_friends">Friends</string>
-    <string name="social_intro_title">Watch with friends</string>
-    <string name="social_intro_body">Make a profile to find friends and follow each other. What you watch stays private: a profile shows only your name and who you follow.</string>
+    <string name="social_intro_title">Find your friends</string>
+    <string name="social_intro_body">Make a profile to find friends and follow each other. What you watch stays private: others see only your name, your @handle and who you follow.</string>
     <string name="social_create_profile">Create your profile</string>
     <string name="social_unavailable">Friends isn\'t available right now.</string>
     <string name="social_search_hint">Search by name or @handle</string>
@@ -392,13 +392,13 @@
     <string name="social_blocked_empty">You haven\'t blocked anyone.</string>
     <string name="social_edit_profile">Edit profile</string>
     <string name="social_guidelines">Community guidelines</string>
-    <string name="social_leave">Leave Friends</string>
-    <string name="social_leave_title">Leave Friends?</string>
+    <string name="social_leave">Delete Friends profile</string>
+    <string name="social_leave_title">Delete your Friends profile?</string>
     <string name="social_leave_message">Your profile is deleted, along with your followers and everyone you follow. Your library and history stay. People you blocked stay blocked.</string>
-    <string name="social_leave_confirm">Leave</string>
+    <string name="social_leave_confirm">Delete</string>
     <string name="social_hidden_notice">A moderator has hidden your profile. Other people can\'t see it.</string>
     <string name="social_guidelines_updated">The community guidelines have changed. Review and accept them to keep using Friends.</string>
-    <string name="social_review">Review</string>
+    <string name="social_review">Review and accept</string>
     <string name="social_handle_label">Handle</string>
     <string name="social_handle_supporting">3 to 30 letters, numbers or underscores. People find you by it.</string>
     <string name="social_name_label">Name</string>
@@ -419,6 +419,15 @@
     <string name="social_error_guidelines">Accept the community guidelines to continue.</string>
     <string name="social_error_not_found">This profile isn\'t available.</string>
     <string name="social_error_too_many_reports">You\'ve sent a lot of reports today. Please try again tomorrow.</string>
+    <string name="social_error_too_many_follows">You\'ve followed a lot of people today. Please try again tomorrow.</string>
+    <string name="social_error_hidden">A moderator has hidden your profile, so you can\'t view or follow other people for now.</string>
+    <string name="social_error_banned">This account can\'t use Friends.</string>
+    <string name="social_error_connections_private">Only approved followers can see this list.</string>
+    <plurals name="social_everyone_accepts">
+        <item quantity="one">Your %d waiting follow request will be accepted.</item>
+        <item quantity="other">Your %d waiting follow requests will be accepted.</item>
+    </plurals>
+    <string name="social_private_follower">%1$s keeps their profile private. You can still remove, block or report them from the menu.</string>
     <string name="social_action_failed">That didn\'t work. Please try again.</string>
     <string name="social_follow">Follow</string>
     <string name="social_requested">Requested</string>

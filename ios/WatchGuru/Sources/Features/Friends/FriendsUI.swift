@@ -14,6 +14,9 @@ enum SocialCode {
     static let userNotFound = "user_not_found"
     static let connectionsPrivate = "connections_private"
     static let tooManyReports = "too_many_reports"
+    static let tooManyFollows = "too_many_follows"
+    static let hidden = "profile_hidden"
+    static let banned = "social_banned"
 }
 
 extension APIFailure {
@@ -39,9 +42,34 @@ extension APIFailure {
         case SocialCode.userNotFound: String(localized: "This profile isn't available.")
         case SocialCode.tooManyReports:
             String(localized: "You've sent a lot of reports today. Please try again tomorrow.")
+        case SocialCode.tooManyFollows:
+            String(localized: "You've followed a lot of people today. Please try again tomorrow.")
+        case SocialCode.hidden:
+            String(localized: "A moderator has hidden your profile, so you can't view or follow other people for now.")
+        case SocialCode.banned: String(localized: "This account can't use Friends.")
+        case SocialCode.connectionsPrivate: String(localized: "Only approved followers can see this list.")
         case SocialCode.disabled: String(localized: "Friends isn't available right now.")
         case nil: message
         default: String(localized: "That didn't work. Please try again.")
+        }
+    }
+}
+
+/// A whole-screen failure on a social screen: the server's reason in words,
+/// and Retry only where trying again could help. A refusal (not found,
+/// private, hidden) says the same thing the second time.
+struct SocialFailureView: View {
+    let failure: APIFailure
+    let retry: () -> Void
+
+    var body: some View {
+        if let code = failure.socialCode {
+            FullScreenMessage(
+                title: failure.socialMessage,
+                symbol: code == SocialCode.userNotFound ? "person.crop.circle.badge.questionmark" : "lock"
+            )
+        } else {
+            FailureView(failure: failure, retry: retry)
         }
     }
 }

@@ -328,10 +328,10 @@
 
     <!-- Friends: profiles, following, blocking and reporting (#90). -->
     <string name="tab_friends">Freunde</string>
-    <string name="social_intro_title">Gemeinsam schauen</string>
-    <string name="social_intro_body">Erstelle ein Profil, um Freunde zu finden und euch gegenseitig zu folgen. Was du schaust, bleibt privat: Ein Profil zeigt nur deinen Namen und wem du folgst.</string>
+    <string name="social_intro_title">Freunde finden</string>
+    <string name="social_intro_body">Erstelle ein Profil, um Freunde zu finden und euch gegenseitig zu folgen. Was du schaust, bleibt privat: Andere sehen nur deinen Namen, deinen @Benutzernamen und wem du folgst.</string>
     <string name="social_create_profile">Profil erstellen</string>
-    <string name="social_unavailable">Freunde ist gerade nicht verfügbar.</string>
+    <string name="social_unavailable">Diese Funktion ist gerade nicht verfügbar.</string>
     <string name="social_search_hint">Nach Name oder @Benutzername suchen</string>
     <string name="social_search_empty">Niemand mit diesem Namen gefunden.</string>
     <string name="social_search_prompt">Finde Freunde über ihren Namen oder @Benutzernamen.</string>
@@ -345,13 +345,13 @@
     <string name="social_blocked_empty">Du hast niemanden blockiert.</string>
     <string name="social_edit_profile">Profil bearbeiten</string>
     <string name="social_guidelines">Community-Richtlinien</string>
-    <string name="social_leave">Freunde verlassen</string>
-    <string name="social_leave_title">Freunde verlassen?</string>
+    <string name="social_leave">Freunde-Profil löschen</string>
+    <string name="social_leave_title">Dein Freunde-Profil löschen?</string>
     <string name="social_leave_message">Dein Profil wird gelöscht, zusammen mit deinen Followern und allen, denen du folgst. Deine Bibliothek und dein Verlauf bleiben. Blockierte Personen bleiben blockiert.</string>
-    <string name="social_leave_confirm">Verlassen</string>
+    <string name="social_leave_confirm">Löschen</string>
     <string name="social_hidden_notice">Ein Moderator hat dein Profil ausgeblendet. Andere können es nicht sehen.</string>
     <string name="social_guidelines_updated">Die Community-Richtlinien haben sich geändert. Lies und akzeptiere sie, um Freunde weiter zu nutzen.</string>
-    <string name="social_review">Ansehen</string>
+    <string name="social_review">Lesen und zustimmen</string>
     <string name="social_handle_label">Benutzername</string>
     <string name="social_handle_supporting">3 bis 30 Buchstaben, Ziffern oder Unterstriche. Darüber finden dich andere.</string>
     <string name="social_name_label">Name</string>
@@ -372,6 +372,15 @@
     <string name="social_error_guidelines">Akzeptiere die Community-Richtlinien, um fortzufahren.</string>
     <string name="social_error_not_found">Dieses Profil ist nicht verfügbar.</string>
     <string name="social_error_too_many_reports">Du hast heute viele Meldungen gesendet. Bitte versuch es morgen wieder.</string>
+    <string name="social_error_too_many_follows">Du bist heute schon sehr vielen Leuten gefolgt. Bitte versuch es morgen wieder.</string>
+    <string name="social_error_hidden">Eine Moderatorin oder ein Moderator hat dein Profil ausgeblendet. Du kannst gerade keine anderen Profile ansehen oder ihnen folgen.</string>
+    <string name="social_error_banned">Dieses Konto kann Freunde nicht nutzen.</string>
+    <string name="social_error_connections_private">Nur bestätigte Follower können diese Liste sehen.</string>
+    <plurals name="social_everyone_accepts">
+        <item quantity="one">Deine %d offene Follower-Anfrage wird angenommen.</item>
+        <item quantity="other">Deine %d offenen Follower-Anfragen werden angenommen.</item>
+    </plurals>
+    <string name="social_private_follower">%1$s hält das eigene Profil privat. Über das Menü kannst du die Person trotzdem entfernen, blockieren oder melden.</string>
     <string name="social_action_failed">Das hat nicht geklappt. Bitte versuch es noch einmal.</string>
     <string name="social_follow">Folgen</string>
     <string name="social_requested">Angefragt</string>

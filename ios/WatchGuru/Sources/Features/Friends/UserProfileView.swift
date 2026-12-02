@@ -33,14 +33,7 @@ struct UserProfileView: View {
             case .content(let user), .refreshing(let user):
                 content(user)
             case .failed(let failure):
-                if failure.socialCode == SocialCode.userNotFound {
-                    FullScreenMessage(
-                        title: String(localized: "This profile isn't available."),
-                        symbol: "person.crop.circle.badge.questionmark"
-                    )
-                } else {
-                    FailureView(failure: failure) { Task { await load() } }
-                }
+                SocialFailureView(failure: failure) { Task { await load() } }
             case .loading, .empty:
                 ProgressView()
             }
@@ -142,25 +135,36 @@ struct UserProfileView: View {
                         .background(.tint.opacity(0.15), in: Capsule())
                 }
 
-                HStack {
-                    countButton(user.followers, label: "Followers", kind: .followers, user: user)
-                    countButton(user.following, label: "Following", kind: .following, user: user)
+                // A profile shown only because it follows the caller has no
+                // counts to show: its owner chose only me.
+                if user.canFollow || user.isYou {
+                    HStack {
+                        countButton(user.followers, label: "Followers", kind: .followers, user: user)
+                        countButton(user.following, label: "Following", kind: .following, user: user)
+                    }
+                    .padding(.top, 4)
                 }
-                .padding(.top, 4)
 
                 if user.isYou {
                     Text("This is you.").foregroundStyle(.secondary)
                 } else {
-                    FollowButton(state: user.followState) {
-                        switch user.followState {
-                        case ._none: Task { await follow() }
-                        case .requested: confirm = .cancelRequest
-                        case .following: confirm = .unfollow
+                    // Without canFollow there is nothing to start, but a
+                    // follow that already exists can still be undone.
+                    if user.canFollow || user.followState != ._none {
+                        FollowButton(state: user.followState) {
+                            switch user.followState {
+                            case ._none: Task { await follow() }
+                            case .requested: confirm = .cancelRequest
+                            case .following: confirm = .unfollow
+                            }
                         }
+                        .disabled(isBusy)
+                        .controlSize(.large)
                     }
-                    .disabled(isBusy)
-                    .controlSize(.large)
-                    if !user.connectionsVisible {
+                    if !user.canFollow {
+                        Text("\(user.name) keeps their profile private. You can still remove, block or report them from the menu.")
+                            .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    } else if !user.connectionsVisible {
                         Text("Only \(user.name)'s approved followers can see these lists.")
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     } else if user.requiresApproval && user.followState == ._none {
@@ -197,7 +201,9 @@ struct UserProfileView: View {
             let user = try await session.client.socialProfile(handle: handle)
             state = .content(user)
         } catch {
-            state = .failed(error)
+            // A reload after an action that fails keeps what is on screen;
+            // only a first load turns into a failure screen.
+            if state.value == nil { state = .failed(error) }
         }
     }
 

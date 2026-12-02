@@ -53,8 +53,8 @@ struct FriendsView: View {
         .sheet(isPresented: $editing, onDismiss: { Task { await load() } }) {
             NavigationStack { EditSocialProfileView() }
         }
-        .confirmationDialog("Leave Friends?", isPresented: $confirmingLeave, titleVisibility: .visible) {
-            Button("Leave", role: .destructive) { Task { await leave() } }
+        .confirmationDialog("Delete your Friends profile?", isPresented: $confirmingLeave, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { Task { await leave() } }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Your profile is deleted, along with your followers and everyone you follow. Your library and history stay. People you blocked stay blocked.")
@@ -77,7 +77,7 @@ struct FriendsView: View {
                     if let url = URL(string: status.guidelinesUrl) {
                         Button("Community guidelines") { openURL(url) }
                     }
-                    Button("Leave Friends", role: .destructive) { confirmingLeave = true }
+                    Button("Delete Friends profile", role: .destructive) { confirmingLeave = true }
                 } label: {
                     Label("More options", systemImage: "ellipsis.circle")
                 }
@@ -87,9 +87,9 @@ struct FriendsView: View {
 
     private func intro(_ status: SocialStatusResponse) -> some View {
         ContentUnavailableView {
-            Label("Watch with friends", systemImage: "person.2")
+            Label("Find your friends", systemImage: "person.2")
         } description: {
-            Text("Make a profile to find friends and follow each other. What you watch stays private: a profile shows only your name and who you follow.")
+            Text("Make a profile to find friends and follow each other. What you watch stays private: others see only your name, your @handle and who you follow.")
         } actions: {
             Button("Create your profile") { editing = true }
                 .buttonStyle(.borderedProminent)
@@ -136,7 +136,7 @@ struct FriendsView: View {
             if !own.guidelinesAccepted {
                 Section {
                     Text("The community guidelines have changed. Review and accept them to keep using Friends.")
-                    Button("Review") { editing = true }
+                    Button("Review and accept") { editing = true }
                 }
             }
             // Shown whenever there could be requests, so where to find them is

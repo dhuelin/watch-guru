@@ -330,8 +330,8 @@
 
 /* MARK: Friends (#90) */
 "Friends" = "Friends";
-"Watch with friends" = "Watch with friends";
-"Make a profile to find friends and follow each other. What you watch stays private: a profile shows only your name and who you follow." = "Make a profile to find friends and follow each other. What you watch stays private: a profile shows only your name and who you follow.";
+"Find your friends" = "Find your friends";
+"Make a profile to find friends and follow each other. What you watch stays private: others see only your name, your @handle and who you follow." = "Make a profile to find friends and follow each other. What you watch stays private: others see only your name, your @handle and who you follow.";
 "Create your profile" = "Create your profile";
 "Friends isn't available right now." = "Friends isn't available right now.";
 "Search by name or @handle" = "Search by name or @handle";
@@ -347,13 +347,12 @@
 "You haven't blocked anyone." = "You haven't blocked anyone.";
 "Edit profile" = "Edit profile";
 "Community guidelines" = "Community guidelines";
-"Leave Friends" = "Leave Friends";
-"Leave Friends?" = "Leave Friends?";
+"Delete Friends profile" = "Delete Friends profile";
+"Delete your Friends profile?" = "Delete your Friends profile?";
 "Your profile is deleted, along with your followers and everyone you follow. Your library and history stay. People you blocked stay blocked." = "Your profile is deleted, along with your followers and everyone you follow. Your library and history stay. People you blocked stay blocked.";
-"Leave" = "Leave";
 "A moderator has hidden your profile. Other people can't see it." = "A moderator has hidden your profile. Other people can't see it.";
 "The community guidelines have changed. Review and accept them to keep using Friends." = "The community guidelines have changed. Review and accept them to keep using Friends.";
-"Review" = "Review";
+"Review and accept" = "Review and accept";
 "Handle" = "Handle";
 "3 to 30 letters, numbers or underscores. People find you by it." = "3 to 30 letters, numbers or underscores. People find you by it.";
 "Name" = "Name";
@@ -373,6 +372,12 @@
 "That isn't allowed here. Please choose something else." = "That isn't allowed here. Please choose something else.";
 "Accept the community guidelines to continue." = "Accept the community guidelines to continue.";
 "This profile isn't available." = "This profile isn't available.";
+"You've followed a lot of people today. Please try again tomorrow." = "You've followed a lot of people today. Please try again tomorrow.";
+"A moderator has hidden your profile, so you can't view or follow other people for now." = "A moderator has hidden your profile, so you can't view or follow other people for now.";
+"This account can't use Friends." = "This account can't use Friends.";
+"Only approved followers can see this list." = "Only approved followers can see this list.";
+"%@ keeps their profile private. You can still remove, block or report them from the menu." = "%@ keeps their profile private. You can still remove, block or report them from the menu.";
+"This accepts your waiting follow requests (%lld)." = "This accepts your waiting follow requests (%lld).";
 "You've sent a lot of reports today. Please try again tomorrow." = "You've sent a lot of reports today. Please try again tomorrow.";
 "That didn't work. Please try again." = "That didn't work. Please try again.";
 "Follow" = "Follow";

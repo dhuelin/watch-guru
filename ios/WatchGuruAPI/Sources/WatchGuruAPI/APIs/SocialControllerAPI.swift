@@ -281,11 +281,12 @@ open class SocialControllerAPI {
 
     /**
 
+     - parameter page: (query)  (optional, default to 0)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: [SocialUserResponse]
      */
-    open class func listBlockedUsers(apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [SocialUserResponse] {
-        return try await listBlockedUsersWithRequestBuilder(apiConfiguration: apiConfiguration).execute().body
+    open class func listBlockedUsers(page: Int? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [SocialUserResponse] {
+        return try await listBlockedUsersWithRequestBuilder(page: page, apiConfiguration: apiConfiguration).execute().body
     }
 
     /**
@@ -293,15 +294,19 @@ open class SocialControllerAPI {
      - Bearer Token:
        - type: http
        - name: bearerAuth
+     - parameter page: (query)  (optional, default to 0)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<[SocialUserResponse]> 
      */
-    open class func listBlockedUsersWithRequestBuilder(apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[SocialUserResponse]> {
+    open class func listBlockedUsersWithRequestBuilder(page: Int? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[SocialUserResponse]> {
         let localVariablePath = "/api/v1/social/blocks"
         let localVariableURLString = apiConfiguration.basePath + localVariablePath
         let localVariableParameters: [String: any Sendable]? = nil
 
-        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "page": (wrappedValue: page?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+        ])
 
         let localVariableNillableHeaders: [String: (any Sendable)?] = [
             :
@@ -316,11 +321,12 @@ open class SocialControllerAPI {
 
     /**
 
+     - parameter page: (query)  (optional, default to 0)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: [SocialUserResponse]
      */
-    open class func listFollowRequests(apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [SocialUserResponse] {
-        return try await listFollowRequestsWithRequestBuilder(apiConfiguration: apiConfiguration).execute().body
+    open class func listFollowRequests(page: Int? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [SocialUserResponse] {
+        return try await listFollowRequestsWithRequestBuilder(page: page, apiConfiguration: apiConfiguration).execute().body
     }
 
     /**
@@ -328,15 +334,19 @@ open class SocialControllerAPI {
      - Bearer Token:
        - type: http
        - name: bearerAuth
+     - parameter page: (query)  (optional, default to 0)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<[SocialUserResponse]> 
      */
-    open class func listFollowRequestsWithRequestBuilder(apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[SocialUserResponse]> {
+    open class func listFollowRequestsWithRequestBuilder(page: Int? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[SocialUserResponse]> {
         let localVariablePath = "/api/v1/social/requests"
         let localVariableURLString = apiConfiguration.basePath + localVariablePath
         let localVariableParameters: [String: any Sendable]? = nil
 
-        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "page": (wrappedValue: page?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+        ])
 
         let localVariableNillableHeaders: [String: (any Sendable)?] = [
             :

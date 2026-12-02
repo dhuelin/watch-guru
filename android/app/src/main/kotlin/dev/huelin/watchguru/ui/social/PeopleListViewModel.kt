@@ -31,15 +31,13 @@ enum class PeopleList(val route: String) {
     }
 }
 
-/** The server's page size for followers and following. */
+/** The server's page size for every people list. */
 private const val PAGE_SIZE = 50
 
 /**
  * Followers, following, requests or blocked accounts.
  *
- * Followers and following arrive a page at a time, the next when the list
- * nears its end. Requests and blocks come whole: answering them is the point,
- * and a list that shrinks as it is answered is not one to page through.
+ * Every list arrives a page at a time, the next when the list nears its end.
  */
 @HiltViewModel
 class PeopleListViewModel @Inject constructor(
@@ -76,7 +74,7 @@ class PeopleListViewModel @Inject constructor(
             _people.value = when (val result = fetch(0)) {
                 is ApiResult.Success -> {
                     nextPage = 1
-                    exhausted = !kind.ofPerson || result.value.size < PAGE_SIZE
+                    exhausted = result.value.size < PAGE_SIZE
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
                 }
                 is ApiResult.Failure -> UiState.Error(result)
@@ -108,8 +106,8 @@ class PeopleListViewModel @Inject constructor(
     private suspend fun fetch(page: Int): ApiResult<List<SocialUserResponse>> = when (kind) {
         PeopleList.FOLLOWERS -> social.followers(checkNotNull(handle), page)
         PeopleList.FOLLOWING -> social.following(checkNotNull(handle), page)
-        PeopleList.REQUESTS -> social.requests()
-        PeopleList.BLOCKED -> social.blocked()
+        PeopleList.REQUESTS -> social.requests(page)
+        PeopleList.BLOCKED -> social.blocked(page)
     }
 
     fun accept(handle: String) = answer(handle) { social.accept(it) }

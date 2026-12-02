@@ -2,9 +2,13 @@ package dev.huelin.watchguru.ui.social
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PersonOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +29,8 @@ import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.SocialCodes
 import dev.huelin.watchguru.data.socialCode
+import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.failureMessage
 
 /**
@@ -116,6 +122,30 @@ fun FollowButton(state: FollowState, enabled: Boolean, onClick: () -> Unit, modi
 }
 
 /**
+ * A whole-screen failure on a social screen: the server's reason in words,
+ * and Retry only where trying again could help. A refusal (not found, private,
+ * hidden) will say the same thing the second time.
+ */
+@Composable
+fun SocialErrorView(
+    failure: ApiResult.Failure,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Center,
+) {
+    if (failure.socialCode == null) {
+        ErrorView(failure, modifier = modifier, onRetry = onRetry, verticalArrangement = verticalArrangement)
+    } else {
+        FullScreenMessage(
+            icon = if (failure.socialCode == SocialCodes.USER_NOT_FOUND) Icons.Outlined.PersonOff else Icons.Outlined.Lock,
+            message = socialFailureMessage(failure),
+            modifier = modifier,
+            verticalArrangement = verticalArrangement,
+        )
+    }
+}
+
+/**
  * What to tell the user about a failed social request: the server's reason
  * when it gave one this screen knows, the app's usual wording otherwise.
  */
@@ -128,6 +158,10 @@ fun socialFailureMessage(failure: ApiResult.Failure): String = when (failure.soc
     SocialCodes.GUIDELINES_REQUIRED -> stringResource(R.string.social_error_guidelines)
     SocialCodes.USER_NOT_FOUND -> stringResource(R.string.social_error_not_found)
     SocialCodes.TOO_MANY_REPORTS -> stringResource(R.string.social_error_too_many_reports)
+    SocialCodes.TOO_MANY_FOLLOWS -> stringResource(R.string.social_error_too_many_follows)
+    SocialCodes.HIDDEN -> stringResource(R.string.social_error_hidden)
+    SocialCodes.BANNED -> stringResource(R.string.social_error_banned)
+    SocialCodes.CONNECTIONS_PRIVATE -> stringResource(R.string.social_error_connections_private)
     SocialCodes.DISABLED -> stringResource(R.string.social_unavailable)
     null -> failureMessage(failure)
     else -> stringResource(R.string.social_action_failed)

@@ -12,10 +12,12 @@
 -- that to strangers because they once signed in would be a privacy leak. The
 -- social name is chosen here, by the user, for this purpose only.
 --
--- Deleting an account deletes all of it by cascade: the profile, every follow
--- in either direction, every block, and the reports about the account. A
--- report the account filed survives with its reporter set to null, because
--- the content it points at may still need dealing with.
+-- Deleting an account deletes the profile, every follow in either direction,
+-- every block and any sanction by cascade. Reports survive with the account
+-- set to null on whichever side it was: a report the account filed may point
+-- at content that still needs dealing with, and the reports about it are the
+-- moderation history, which deleting the account must not wipe. They keep the
+-- handle and name as they were when reported (docs/PRIVACY.md).
 
 CREATE TABLE social_profile
 (
@@ -33,9 +35,6 @@ CREATE TABLE social_profile
     -- others see; a new version makes the app ask again.
     guidelines_version     INT         NOT NULL,
     guidelines_accepted_at TIMESTAMPTZ NOT NULL,
-    -- Set by a moderator. A hidden profile behaves as ONLY_ME for everybody
-    -- else, whatever its own setting, and its owner cannot change that.
-    hidden_at  TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT social_profile_visibility CHECK (visibility IN ('ONLY_ME', 'APPROVED', 'EVERYONE'))
@@ -45,6 +44,21 @@ CREATE UNIQUE INDEX ux_social_profile_handle ON social_profile (handle);
 -- Search matches on the start of a handle or a name, case-insensitively.
 CREATE INDEX idx_social_profile_handle_prefix ON social_profile (handle varchar_pattern_ops);
 CREATE INDEX idx_social_profile_name_prefix ON social_profile (lower(name) varchar_pattern_ops);
+
+-- What a moderator has done about a user (docs/MODERATION.md). Kept apart
+-- from the profile so that leaving and rejoining does not lift it.
+--   hidden_at  the profile is seen by nobody but its owner, whatever its own
+--              setting, and the owner cannot reach anybody else: no search,
+--              no profiles, no follows, no reports.
+--   banned_at  the user may not have a profile at all.
+CREATE TABLE social_sanction
+(
+    user_id    BIGINT       NOT NULL PRIMARY KEY REFERENCES app_user (id) ON DELETE CASCADE,
+    hidden_at  TIMESTAMPTZ,
+    banned_at  TIMESTAMPTZ,
+    note       VARCHAR(500),
+    created_at TIMESTAMPTZ  NOT NULL
+);
 
 CREATE TABLE follow
 (
@@ -61,6 +75,8 @@ CREATE TABLE follow
 
 -- Followers and requests are read from the followee's side.
 CREATE INDEX idx_follow_followee ON follow (followee_id, status);
+-- The daily cap on new follows counts the follower's recent rows.
+CREATE INDEX idx_follow_follower_created ON follow (follower_id, created_at);
 
 CREATE TABLE user_block
 (
@@ -78,7 +94,7 @@ CREATE TABLE user_report
 (
     id          BIGSERIAL PRIMARY KEY,
     reporter_id BIGINT REFERENCES app_user (id) ON DELETE SET NULL,
-    reported_id BIGINT       NOT NULL REFERENCES app_user (id) ON DELETE CASCADE,
+    reported_id BIGINT REFERENCES app_user (id) ON DELETE SET NULL,
     reason      VARCHAR(32)  NOT NULL,
     note        VARCHAR(500),
     -- What the reported profile said when it was reported. A user who renames
@@ -93,3 +109,9 @@ CREATE TABLE user_report
 
 -- The moderation queue: what is still open, oldest first.
 CREATE INDEX idx_user_report_open ON user_report (created_at) WHERE resolved_at IS NULL;
+-- The daily cap per reporter, and the foreign keys' work when an account goes.
+CREATE INDEX idx_user_report_reporter ON user_report (reporter_id, created_at);
+CREATE INDEX idx_user_report_reported ON user_report (reported_id);
+-- One open report per person about another: a second is the same complaint.
+CREATE UNIQUE INDEX ux_user_report_open_pair ON user_report (reporter_id, reported_id)
+    WHERE resolved_at IS NULL;

@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
-import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.UiState
 
@@ -87,7 +86,7 @@ fun PeopleListScreen(
         val modifier = Modifier.fillMaxSize().padding(padding)
         when (val state = people) {
             is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            is UiState.Error -> ErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
+            is UiState.Error -> SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
             is UiState.Empty -> FullScreenMessage(
                 icon = when (kind) {
                     PeopleList.REQUESTS -> Icons.Outlined.PersonAddAlt

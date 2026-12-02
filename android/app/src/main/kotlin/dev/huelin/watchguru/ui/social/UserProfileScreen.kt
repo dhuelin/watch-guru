@@ -49,7 +49,6 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.api.models.SocialProfileResponse
-import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.UiState
 
 /** What the confirmation dialog on screen is asking about, if any. */
@@ -135,7 +134,7 @@ fun UserProfileScreen(
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding)
         when (val state = profile) {
-            is UiState.Error -> ErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
+            is UiState.Error -> SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
             is UiState.Content -> Profile(
                 user = state.value,
                 busy = busy,
@@ -239,7 +238,9 @@ private fun Profile(
             }
         }
 
-        Row(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        // A profile shown only because it follows the caller has no
+        // counts to show: its owner chose only me.
+        if (user.canFollow || user.isYou) Row(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
             Count(
                 value = user.followers,
                 label = stringResource(R.string.social_followers),
@@ -262,13 +263,18 @@ private fun Profile(
             )
             TextButton(onClick = onEditOwn) { Text(stringResource(R.string.social_edit_profile)) }
         } else {
-            FollowButton(
-                state = user.followState,
-                enabled = !busy,
-                onClick = onFollowButton,
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-            )
+            // Without canFollow there is nothing to start, but a follow that
+            // already exists can still be undone.
+            if (user.canFollow || user.followState != FollowState.NONE) {
+                FollowButton(
+                    state = user.followState,
+                    enabled = !busy,
+                    onClick = onFollowButton,
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                )
+            }
             val note = when {
+                !user.canFollow -> stringResource(R.string.social_private_follower, user.name)
                 !user.connectionsVisible -> stringResource(R.string.social_connections_private, user.name)
                 user.requiresApproval && user.followState == FollowState.NONE ->
                     stringResource(R.string.social_approval_needed, user.name)

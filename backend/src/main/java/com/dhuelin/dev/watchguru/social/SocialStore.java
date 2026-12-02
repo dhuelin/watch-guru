@@ -23,7 +23,10 @@ import java.util.Optional;
 @Repository
 public class SocialStore {
 
-    /** A profile as stored. {@code hiddenAt} is set when a moderator has hidden it. */
+    /**
+     * A profile as stored. {@code hiddenAt} comes from {@code social_sanction}
+     * and is set when a moderator has hidden the user.
+     */
     public record Profile(long userId, String handle, String name, Visibility visibility,
                           int guidelinesVersion, Instant hiddenAt) {
 
@@ -38,7 +41,10 @@ public class SocialStore {
     }
 
     private static final String PROFILE_COLUMNS =
-            "p.user_id, p.handle, p.name, p.visibility, p.guidelines_version, p.hidden_at";
+            "p.user_id, p.handle, p.name, p.visibility, p.guidelines_version, s.hidden_at";
+
+    /** Joined wherever a profile is read, so a sanction travels with it. */
+    private static final String SANCTION = " LEFT JOIN social_sanction s ON s.user_id = p.user_id ";
 
     private static final RowMapper<Profile> PROFILE = (rs, row) -> {
         Timestamp hidden = rs.getTimestamp(6);
@@ -50,11 +56,9 @@ public class SocialStore {
      * Neither person has blocked the other. {@code p} is the profile being
      * listed, {@code ?} the viewer.
      */
-    private static final String NOT_BLOCKED = """
-             NOT EXISTS (SELECT 1 FROM user_block b
-                         WHERE (b.blocker_id = ? AND b.blocked_id = p.user_id)
-                            OR (b.blocker_id = p.user_id AND b.blocked_id = ?))
-            """.replace('\n', ' ');
+    private static final String NOT_BLOCKED = " NOT EXISTS (SELECT 1 FROM user_block b"
+            + " WHERE (b.blocker_id = ? AND b.blocked_id = p.user_id)"
+            + " OR (b.blocker_id = p.user_id AND b.blocked_id = ?)) ";
 
     private final JdbcTemplate jdbc;
 
@@ -65,12 +69,12 @@ public class SocialStore {
     // ---- profiles ---------------------------------------------------------
 
     public Optional<Profile> profile(long userId) {
-        return jdbc.query("SELECT " + PROFILE_COLUMNS + " FROM social_profile p WHERE p.user_id = ?",
+        return jdbc.query("SELECT " + PROFILE_COLUMNS + " FROM social_profile p" + SANCTION + "WHERE p.user_id = ?",
                 PROFILE, userId).stream().findFirst();
     }
 
     public Optional<Profile> byHandle(String handle) {
-        return jdbc.query("SELECT " + PROFILE_COLUMNS + " FROM social_profile p WHERE p.handle = ?",
+        return jdbc.query("SELECT " + PROFILE_COLUMNS + " FROM social_profile p" + SANCTION + "WHERE p.handle = ?",
                 PROFILE, handle).stream().findFirst();
     }
 
@@ -117,15 +121,14 @@ public class SocialStore {
      */
     public List<Profile> search(long viewerId, String prefix, int limit) {
         String like = escapeLike(prefix.toLowerCase(java.util.Locale.ROOT)) + "%";
-        return jdbc.query("SELECT " + PROFILE_COLUMNS + """
-                         FROM social_profile p
-                        WHERE (p.handle LIKE ? OR lower(p.name) LIKE ?)
-                          AND p.user_id <> ?
-                          AND p.hidden_at IS NULL
-                          AND p.visibility <> 'ONLY_ME'
-                          AND """ + NOT_BLOCKED + """
-                        ORDER BY (p.handle = ?) DESC, length(p.handle), p.handle
-                        LIMIT ?""",
+        return jdbc.query("SELECT " + PROFILE_COLUMNS + " FROM social_profile p" + SANCTION
+                        + " WHERE (p.handle LIKE ? OR lower(p.name) LIKE ?)"
+                        + " AND p.user_id <> ?"
+                        + " AND s.hidden_at IS NULL"
+                        + " AND p.visibility <> 'ONLY_ME'"
+                        + " AND" + NOT_BLOCKED
+                        + " ORDER BY (p.handle = ?) DESC, length(p.handle), p.handle"
+                        + " LIMIT ?",
                 PROFILE, like, like, viewerId, viewerId, viewerId, prefix.toLowerCase(java.util.Locale.ROOT), limit);
     }
 
@@ -190,9 +193,9 @@ public class SocialStore {
 
     private List<Profile> connections(String other, String owner, long userId, long viewerId, int limit, int offset) {
         return jdbc.query("SELECT " + PROFILE_COLUMNS
-                        + " FROM follow f JOIN social_profile p ON p.user_id = " + other
+                        + " FROM follow f JOIN social_profile p ON p.user_id = " + other + SANCTION
                         + " WHERE " + owner + " = ? AND f.status = 'ACCEPTED'"
-                        + " AND p.hidden_at IS NULL"
+                        + " AND s.hidden_at IS NULL"
                         + " AND (? OR p.visibility <> 'ONLY_ME' OR p.user_id = ?)"
                         + " AND " + NOT_BLOCKED
                         + " ORDER BY f.accepted_at DESC, p.handle LIMIT ? OFFSET ?",
@@ -201,11 +204,10 @@ public class SocialStore {
 
     /** How many entries {@link #followers} and {@link #following} would list in all. */
     public Counts counts(long userId, long viewerId) {
-        String sql = """
-                SELECT count(*) FROM follow f JOIN social_profile p ON p.user_id = %s
-                WHERE %s = ? AND f.status = 'ACCEPTED' AND p.hidden_at IS NULL
-                  AND (? OR p.visibility <> 'ONLY_ME' OR p.user_id = ?)
-                  AND """ + NOT_BLOCKED;
+        String sql = "SELECT count(*) FROM follow f JOIN social_profile p ON p.user_id = %s" + SANCTION
+                + " WHERE %s = ? AND f.status = 'ACCEPTED' AND s.hidden_at IS NULL"
+                + " AND (? OR p.visibility <> 'ONLY_ME' OR p.user_id = ?)"
+                + " AND" + NOT_BLOCKED;
         boolean owner = userId == viewerId;
         Integer followers = jdbc.queryForObject(sql.formatted("f.follower_id", "f.followee_id"), Integer.class,
                 userId, owner, viewerId, viewerId, viewerId);
@@ -217,22 +219,20 @@ public class SocialStore {
     public record Counts(int followers, int following) {
     }
 
-    /** Waiting requests to follow {@code userId}, oldest first, from people not hidden or blocked. */
-    public List<Profile> requests(long userId, int limit) {
-        return jdbc.query("SELECT " + PROFILE_COLUMNS + """
-                         FROM follow f JOIN social_profile p ON p.user_id = f.follower_id
-                        WHERE f.followee_id = ? AND f.status = 'PENDING' AND p.hidden_at IS NULL
-                          AND """ + NOT_BLOCKED + """
-                        ORDER BY f.created_at
-                        LIMIT ?""",
-                PROFILE, userId, userId, userId, limit);
+    private static final String REQUESTS = " FROM follow f JOIN social_profile p ON p.user_id = f.follower_id"
+            + SANCTION
+            + " WHERE f.followee_id = ? AND f.status = 'PENDING' AND s.hidden_at IS NULL"
+            + " AND" + NOT_BLOCKED;
+
+    /** Waiting requests to follow {@code userId}, newest first, from people not hidden or blocked. */
+    public List<Profile> requests(long userId, int limit, int offset) {
+        return jdbc.query("SELECT " + PROFILE_COLUMNS + REQUESTS
+                        + " ORDER BY f.created_at DESC, p.handle LIMIT ? OFFSET ?",
+                PROFILE, userId, userId, userId, limit, offset);
     }
 
     public int requestCount(long userId) {
-        Integer count = jdbc.queryForObject("""
-                        SELECT count(*) FROM follow f JOIN social_profile p ON p.user_id = f.follower_id
-                        WHERE f.followee_id = ? AND f.status = 'PENDING' AND p.hidden_at IS NULL
-                          AND """ + NOT_BLOCKED,
+        Integer count = jdbc.queryForObject("SELECT count(*)" + REQUESTS,
                 Integer.class, userId, userId, userId);
         return count == null ? 0 : count;
     }
@@ -266,24 +266,31 @@ public class SocialStore {
     }
 
     /** Profiles the user has blocked, newest first. */
-    public List<Profile> blocked(long blockerId, int limit) {
-        return jdbc.query("SELECT " + PROFILE_COLUMNS + """
-                         FROM user_block b JOIN social_profile p ON p.user_id = b.blocked_id
-                        WHERE b.blocker_id = ?
-                        ORDER BY b.created_at DESC
-                        LIMIT ?""",
-                PROFILE, blockerId, limit);
+    public List<Profile> blocked(long blockerId, int limit, int offset) {
+        return jdbc.query("SELECT " + PROFILE_COLUMNS
+                        + " FROM user_block b JOIN social_profile p ON p.user_id = b.blocked_id" + SANCTION
+                        + " WHERE b.blocker_id = ?"
+                        + " ORDER BY b.created_at DESC, p.handle LIMIT ? OFFSET ?",
+                PROFILE, blockerId, limit, offset);
     }
 
     // ---- reports ----------------------------------------------------------
 
-    public void report(long reporterId, Profile reported, ReportReason reason, String note, Instant now) {
-        jdbc.update("""
+    /**
+     * Files a report. A second report from the same person about the same
+     * profile while the first is still open adds nothing, and is dropped
+     * without telling them: the moderators already have it.
+     *
+     * @return whether a new report was filed
+     */
+    public boolean report(long reporterId, Profile reported, ReportReason reason, String note, Instant now) {
+        return jdbc.update("""
                         INSERT INTO user_report (reporter_id, reported_id, reason, note,
                                                  reported_handle, reported_name, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT DO NOTHING""",
                 reporterId, reported.userId(), reason.name(), note, reported.handle(), reported.name(),
-                Timestamp.from(now));
+                Timestamp.from(now)) > 0;
     }
 
     /** Reports filed by one user in the last {@code since}, to stop one person flooding the queue. */
@@ -292,6 +299,49 @@ public class SocialStore {
                 "SELECT count(*) FROM user_report WHERE reporter_id = ? AND created_at >= ?",
                 Integer.class, reporterId, Timestamp.from(since));
         return count == null ? 0 : count;
+    }
+
+    // ---- sanctions and limits ---------------------------------------------
+
+    /** Whether a moderator has barred the user from having a profile at all. */
+    public boolean banned(long userId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM social_sanction WHERE user_id = ? AND banned_at IS NOT NULL)",
+                Boolean.class, userId));
+    }
+
+    /** Follows and requests the user has started since {@code since}, still standing or not undone. */
+    public int followsSince(long followerId, Instant since) {
+        Integer count = jdbc.queryForObject(
+                "SELECT count(*) FROM follow WHERE follower_id = ? AND created_at >= ?",
+                Integer.class, followerId, Timestamp.from(since));
+        return count == null ? 0 : count;
+    }
+
+    /**
+     * Every follow row between the viewer and any of {@code others}, in one
+     * query, so a page of people costs one lookup rather than two per row.
+     */
+    public List<Edge> edges(long viewerId, List<Long> others) {
+        if (others.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query(con -> {
+            var statement = con.prepareStatement("""
+                    SELECT follower_id, followee_id, status FROM follow
+                    WHERE (follower_id = ? AND followee_id = ANY (?))
+                       OR (followee_id = ? AND follower_id = ANY (?))""");
+            var ids = con.createArrayOf("bigint", others.toArray());
+            statement.setLong(1, viewerId);
+            statement.setArray(2, ids);
+            statement.setLong(3, viewerId);
+            statement.setArray(4, ids);
+            return statement;
+        }, (rs, row) -> new Edge(rs.getLong(1), rs.getLong(2), rs.getString(3)));
+    }
+
+    /** One follow row: who follows whom, and whether it is accepted yet. */
+    public record Edge(long followerId, long followeeId, String status) {
     }
 
     private static String escapeLike(String value) {

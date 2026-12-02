@@ -79,7 +79,10 @@ struct EditSocialProfileView: View {
                 TextField("Name", text: $name)
                     .textContentType(.nickname)
                     .onChange(of: name) { _, value in
-                        if value.count > 50 { name = String(value.prefix(50)) }
+                        // Counted as the server counts, in code points.
+                        if value.unicodeScalars.count > 50 {
+                            name = EditSocialProfileView.prefix(value, scalars: 50)
+                        }
                     }
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
@@ -88,7 +91,7 @@ struct EditSocialProfileView: View {
                 }
             }
 
-            Section("Who can follow you") {
+            Section {
                 ForEach(WatchGuruAPI.Visibility.allCases, id: \.self) { option in
                     Button {
                         visibility = option
@@ -106,6 +109,15 @@ struct EditSocialProfileView: View {
                         .contentShape(Rectangle())
                     }
                     .accessibilityAddTraits(option == visibility ? .isSelected : [])
+                }
+            } header: {
+                Text("Who can follow you")
+            } footer: {
+                // Opening up answers every waiting request at once; say so
+                // before it happens rather than after.
+                if let own = status.profile, own.visibility != .everyone, visibility == .everyone,
+                   own.pendingRequests > 0 {
+                    Text("This accepts your waiting follow requests (\(own.pendingRequests)).")
                 }
             }
 
@@ -157,6 +169,19 @@ struct EditSocialProfileView: View {
         } catch {
             failure = error
         }
+    }
+
+    /// The longest run of whole characters from the start of `value` that
+    /// holds at most `scalars` code points.
+    nonisolated static func prefix(_ value: String, scalars: Int) -> String {
+        var out = ""
+        var used = 0
+        for character in value {
+            used += character.unicodeScalars.count
+            if used > scalars { break }
+            out.append(character)
+        }
+        return out
     }
 
     /// Lower case, and only what a handle may hold, as the user types: what

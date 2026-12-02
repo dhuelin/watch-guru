@@ -79,7 +79,7 @@ public class SocialController {
         SocialStore.Profile p = view.profile();
         return new Responses.SocialProfileResponse(p.handle(), p.name(), view.counts().followers(),
                 view.counts().following(), p.visibility() != Visibility.EVERYONE, view.following(),
-                view.followsYou(), view.connectionsVisible(), view.self());
+                view.followsYou(), view.connectionsVisible(), view.self(), view.canFollow());
     }
 
     @GetMapping("/users/{handle}/followers")
@@ -119,11 +119,11 @@ public class SocialController {
         social.removeFollower(currentUser.require(), handle);
     }
 
-    /** Requests waiting for the caller's answer, oldest first. */
+    /** Requests waiting for the caller's answer, newest first, 50 a page. */
     @GetMapping("/requests")
     @Operation(operationId = "listFollowRequests")
-    public List<Responses.SocialUserResponse> requests() {
-        return users(social.requests(currentUser.require()));
+    public List<Responses.SocialUserResponse> requests(@RequestParam(name = "page", defaultValue = "0") int page) {
+        return users(social.requests(currentUser.require(), page));
     }
 
     @PostMapping("/requests/{handle}/accept")
@@ -142,8 +142,8 @@ public class SocialController {
 
     @GetMapping("/blocks")
     @Operation(operationId = "listBlockedUsers")
-    public List<Responses.SocialUserResponse> blocked() {
-        return users(social.blocked(currentUser.require()));
+    public List<Responses.SocialUserResponse> blocked(@RequestParam(name = "page", defaultValue = "0") int page) {
+        return users(social.blocked(currentUser.require(), page));
     }
 
     /** Blocks; ends every follow between the two. Idempotent. */

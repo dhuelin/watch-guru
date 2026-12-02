@@ -8,9 +8,7 @@ enum PeopleListKind: Hashable {
 
 /// Followers, following, follow requests or blocked accounts.
 ///
-/// Followers and following arrive a page at a time, the next as the list nears
-/// its end. Requests and blocks come whole: answering them is the point, and a
-/// list that shrinks as it is answered is not one to page through.
+/// Every list arrives a page at a time, the next as the list nears its end.
 struct PeopleListView: View {
 
     let kind: PeopleListKind
@@ -23,8 +21,11 @@ struct PeopleListView: View {
     @State private var exhausted = false
     @State private var loadingMore = false
     @State private var failure: String?
+    /// A profile opened from a request row, which holds buttons of its own and
+    /// so cannot be a link.
+    @State private var opened: String?
 
-    /// The server's page size for followers and following.
+    /// The server's page size for every people list.
     private static let pageSize = 50
 
     var body: some View {
@@ -42,12 +43,13 @@ struct PeopleListView: View {
             case .empty:
                 FullScreenMessage(title: emptyTitle, symbol: emptySymbol)
             case .failed(let failure):
-                FailureView(failure: failure) { Task { await load() } }
+                SocialFailureView(failure: failure) { Task { await load() } }
             case .loading:
                 ProgressView()
             }
         }
         .navigationTitle(title)
+        .navigationDestination(item: $opened) { UserProfileView(handle: $0) }
         .task { await load() }
         .refreshable { await load() }
         .alert(
@@ -69,20 +71,25 @@ struct PeopleListView: View {
                 PersonRow(user: user)
             }
         case .requests:
-            VStack(alignment: .leading, spacing: 8) {
-                NavigationLink {
-                    UserProfileView(handle: user.handle)
+            // Three separate targets in one row: the person, Decline and
+            // Accept. A NavigationLink would swallow taps on the other two.
+            HStack(spacing: 8) {
+                Button { opened = user.handle } label: {
+                    PersonRow(user: user).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Spacer(minLength: 0)
+                Button {
+                    Task { await answer(user.handle) { try await $0.declineFollowRequest(handle: $1) } }
                 } label: {
-                    PersonRow(user: user)
+                    Image(systemName: "xmark")
                 }
-                HStack {
-                    Button("Decline") { Task { await answer(user.handle) { try await $0.declineFollowRequest(handle: $1) } } }
-                        .buttonStyle(.bordered)
-                    Button("Accept") { Task { await answer(user.handle) { try await $0.acceptFollowRequest(handle: $1) } } }
-                        .buttonStyle(.borderedProminent)
-                }
-                .disabled(busy)
+                .buttonStyle(.bordered)
+                .accessibilityLabel(Text("Decline"))
+                Button("Accept") { Task { await answer(user.handle) { try await $0.acceptFollowRequest(handle: $1) } } }
+                    .buttonStyle(.borderedProminent)
             }
+            .disabled(busy)
         case .blocked:
             // A blocked account's profile is closed to the person who blocked
             // it too; the row is for unblocking.
@@ -126,18 +133,16 @@ struct PeopleListView: View {
         switch kind {
         case .followers: try await session.client.followers(handle: handle ?? "", page: page)
         case .following: try await session.client.following(handle: handle ?? "", page: page)
-        case .requests: try await session.client.followRequests()
-        case .blocked: try await session.client.blockedPeople()
+        case .requests: try await session.client.followRequests(page: page)
+        case .blocked: try await session.client.blockedPeople(page: page)
         }
     }
-
-    private var paged: Bool { kind == .followers || kind == .following }
 
     private func load() async {
         do {
             let people = try await fetch(page: 0)
             nextPage = 1
-            exhausted = !paged || people.count < Self.pageSize
+            exhausted = people.count < Self.pageSize
             state = people.isEmpty ? .empty : .content(people)
         } catch {
             if state.value == nil { state = .failed(error) }

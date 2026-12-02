@@ -177,7 +177,7 @@ class SocialOverHttpTest {
         as(bob, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.pendingRequests").value(2));
         as(bob, get("/api/v1/social/requests"))
                 .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].handle").value(aliceHandle));
+                .andExpect(jsonPath("$[0].handle").value(carolHandle));
 
         as(bob, post("/api/v1/social/requests/" + aliceHandle + "/accept")).andExpect(status().isNoContent());
         as(bob, delete("/api/v1/social/requests/" + carolHandle)).andExpect(status().isNoContent());
@@ -305,6 +305,15 @@ class SocialOverHttpTest {
         assertThat(row.get("reported_name")).isEqualTo("Bob");
         assertThat(row.get("resolved_at")).isNull();
 
+        // Reporting again while the first is open adds nothing.
+        mvc.perform(post("/api/v1/social/users/" + bobHandle + "/report")
+                        .header(HttpHeaders.AUTHORIZATION, alice)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"SPAM\"}"))
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM user_report WHERE reported_handle = ?",
+                Integer.class, bobHandle)).isEqualTo(1);
+
         // An only-me profile nobody is connected to cannot be probed by
         // reporting a guessed handle.
         profile(carol, carolHandle, "Carol", "ONLY_ME").andExpect(status().isOk());
@@ -315,15 +324,79 @@ class SocialOverHttpTest {
                 .andExpect(status().isNotFound());
     }
 
+    private void sanction(String handle, String column) {
+        jdbc.update("INSERT INTO social_sanction (user_id, " + column + ", created_at) "
+                + "SELECT user_id, now(), now() FROM social_profile WHERE handle = ?", handle);
+    }
+
     @Test
-    @DisplayName("a moderator-hidden profile disappears for everybody else")
+    @DisplayName("a moderator-hidden user disappears for everybody else and cannot reach anybody")
     void hiddenByModerator() throws Exception {
         profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
         profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
-        jdbc.update("UPDATE social_profile SET hidden_at = now() WHERE handle = ?", bobHandle);
+        sanction(bobHandle, "hidden_at");
 
         as(alice, get("/api/v1/social/users/" + bobHandle)).andExpect(status().isNotFound());
         as(bob, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.hidden").value(true));
+        for (var request : new org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder[]{
+                put("/api/v1/social/users/" + aliceHandle + "/follow"),
+                get("/api/v1/social/users/" + aliceHandle),
+                get("/api/v1/social/users").param("query", "alice")}) {
+            as(bob, request).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value(SocialException.HIDDEN));
+        }
+        // His own lists still open, and he can still leave.
+        as(bob, get("/api/v1/social/users/" + bobHandle + "/followers")).andExpect(status().isOk());
+        as(bob, delete("/api/v1/social/me")).andExpect(status().isNoContent());
+
+        // Coming back under another handle does not lift it.
+        String newHandle = "bobby_" + seed;
+        profile(bob, newHandle, "Bobby", "EVERYONE").andExpect(status().isOk());
+        as(bob, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.hidden").value(true));
+        as(alice, get("/api/v1/social/users/" + newHandle)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("a banned user cannot make a profile")
+    void banned() throws Exception {
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        sanction(bobHandle, "banned_at");
+        as(bob, delete("/api/v1/social/me")).andExpect(status().isNoContent());
+        profile(bob, bobHandle, "Bob", "EVERYONE")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(SocialException.BANNED));
+    }
+
+    @Test
+    @DisplayName("an only-me user who asks to follow can be opened, blocked and reported, not followed back")
+    void onlyMeFollowerCanBeBlocked() throws Exception {
+        profile(alice, aliceHandle, "Alice", "APPROVED").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "ONLY_ME").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+
+        as(alice, get("/api/v1/social/users/" + bobHandle))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.canFollow").value(false))
+                .andExpect(jsonPath("$.connectionsVisible").value(false))
+                .andExpect(jsonPath("$.followers").value(0));
+        as(alice, put("/api/v1/social/users/" + bobHandle + "/follow")).andExpect(status().isNotFound());
+        // Carol has nothing to do with Bob and still cannot see him.
+        profile(carol, carolHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+        as(carol, get("/api/v1/social/users/" + bobHandle)).andExpect(status().isNotFound());
+
+        as(alice, put("/api/v1/social/blocks/" + bobHandle)).andExpect(status().isNoContent());
+        as(alice, get("/api/v1/social/requests")).andExpect(jsonPath("$", hasSize(0)));
+        as(alice, get("/api/v1/social/users/" + bobHandle)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("names and handles that pass for the app or its staff are refused")
+    void impersonation() throws Exception {
+        profile(alice, "watch_guru_help", "Alice", "EVERYONE")
+                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED));
+        profile(alice, aliceHandle, "Watch Guru Support", "EVERYONE")
+                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED));
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
     }
 
     @Test

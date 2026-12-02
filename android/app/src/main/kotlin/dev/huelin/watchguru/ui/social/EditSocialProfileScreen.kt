@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -140,6 +141,19 @@ fun EditSocialProfileScreen(
                                 onSelect = { viewModel.setVisibility(option) },
                             )
                         }
+                    }
+                    // Opening up answers every waiting request at once; say so
+                    // before it happens rather than after.
+                    val pending = state.value.profile?.pendingRequests ?: 0
+                    if (form.visibility == Visibility.EVERYONE && pending > 0 &&
+                        state.value.profile?.visibility != Visibility.EVERYONE
+                    ) {
+                        Text(
+                            text = pluralStringResource(R.plurals.social_everyone_accepts, pending, pending),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
                     }
 
                     if (needsAgreement) {

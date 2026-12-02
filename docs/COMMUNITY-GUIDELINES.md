@@ -18,6 +18,10 @@ Friends in Watch Guru lets you find people, follow them and be followed. Other
 people see your **name** and **@handle**, and who you follow. These guidelines
 are what you agree to when you make a profile. They are short on purpose.
 
+There is **no tolerance for objectionable content or abusive users**. Breaking
+these guidelines gets a profile hidden or removed, without a warning first
+when it is serious.
+
 ## Be decent
 
 - **No harassment, threats or hate.** Nothing that attacks people for who they
@@ -32,8 +36,8 @@ are what you agree to when you make a profile. They are short on purpose.
 - **Nothing illegal**, and nothing that puts anyone's safety at risk, including
   sharing another person's private details.
 
-Watch Guru is for adults. If you are under 13 (or the equivalent age where you
-live), please don't use it.
+You need to be at least 16 to use Friends, or 13 where the law where you live
+allows it.
 
 ## You stay in control
 
@@ -43,7 +47,7 @@ live), please don't use it.
 - **Block** anyone. You won't see each other, can't follow each other, and any
   follows between you end. They are not told.
 - **Report** a profile from its menu if it breaks these guidelines.
-- **Leave Friends** at any time, which deletes your profile and every follow.
+- **Delete your Friends profile** at any time, which deletes it and every follow.
   Deleting your account deletes everything.
 
 What you watch is not shown to anyone through Friends.
@@ -51,8 +55,10 @@ What you watch is not shown to anyone through Friends.
 ## What happens to a report
 
 Every report is read by a person, within **24 hours**. If a profile breaks
-these guidelines it is hidden from everyone else, and an account that keeps
-doing it, or does something serious once, is removed. Reports are confidential:
+these guidelines it is hidden from everyone else, and its owner can no longer
+see or follow anyone. An account that keeps doing it, or does something serious
+once, is removed from Friends for good. Deleting the profile and making a new
+one does not undo either. Reports are confidential:
 the person reported is not told who reported them.
 
 Names and handles are also checked automatically when they are saved, and some

@@ -598,8 +598,8 @@ actor WatchGuruClient {
         try await runVoid { try await SocialControllerAPI.removeFollower(handle: handle, apiConfiguration: $0) }
     }
 
-    func followRequests() async throws(APIFailure) -> [SocialUserResponse] {
-        try await run { try await SocialControllerAPI.listFollowRequests(apiConfiguration: $0) }
+    func followRequests(page: Int) async throws(APIFailure) -> [SocialUserResponse] {
+        try await run { try await SocialControllerAPI.listFollowRequests(page: page, apiConfiguration: $0) }
     }
 
     func acceptFollowRequest(handle: String) async throws(APIFailure) {
@@ -610,8 +610,8 @@ actor WatchGuruClient {
         try await runVoid { try await SocialControllerAPI.declineFollowRequest(handle: handle, apiConfiguration: $0) }
     }
 
-    func blockedPeople() async throws(APIFailure) -> [SocialUserResponse] {
-        try await run { try await SocialControllerAPI.listBlockedUsers(apiConfiguration: $0) }
+    func blockedPeople(page: Int) async throws(APIFailure) -> [SocialUserResponse] {
+        try await run { try await SocialControllerAPI.listBlockedUsers(page: page, apiConfiguration: $0) }
     }
 
     func block(handle: String) async throws(APIFailure) {

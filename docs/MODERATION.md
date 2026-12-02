@@ -10,10 +10,23 @@ user-generated content policy asks for the same.
 |---|---|
 | Terms users agree to | [`COMMUNITY-GUIDELINES.md`](COMMUNITY-GUIDELINES.md), agreed to when a profile is made (`social_profile.guidelines_version`) |
 | Filter for objectionable content | `ContentFilter` and `backend/src/main/resources/social/blocked-words.txt`, on every handle and name; reserved handles in `watch-guru.social.reserved-handles` |
-| Report | Profile menu → Report. Rows in `user_report` |
-| Block | Profile menu → Block. Rows in `user_block`; hides both people from each other and ends every follow |
-| Act on reports within 24 hours | This runbook. **Somebody has to actually do it** |
+| Report | Profile menu → Report. Rows in `user_report`; one open report per person per profile |
+| Block | Profile menu → Block, also on a follower or requester who set only me. Rows in `user_block`; hides both people from each other and ends every follow. Block counts are part of the daily check below |
+| Act on reports within 24 hours | A `WARN` log line per report (below), and this runbook. **Somebody has to actually do it** |
 | Contact | support@huelin.dev, in the guidelines |
+
+## Being told about a report
+
+Every new report writes one log line:
+
+```
+WARN ... SocialService : social report filed: @handle reported for ABUSE
+```
+
+Set up an alert on that text in the log tooling the backend runs under (on
+Fly, a log drain to any service that can alert on a match), so a report is
+seen the same day rather than at the next manual check. The line carries the
+handle and the reason only; the note stays in the database.
 
 ## The daily check
 
@@ -21,42 +34,67 @@ There is no admin screen yet. Reports are read with SQL against the
 production database (`fly postgres connect -a <db-app>`, see
 [`DEPLOYMENT.md`](DEPLOYMENT.md)).
 
-Open reports, oldest first, with what the profile says now:
+Open reports, oldest first, with what the profile says now, how often the
+account has been reported, how many people have blocked it, and any sanction
+already in place:
 
 ```sql
 SELECT r.id, r.created_at, r.reason, r.note,
-       r.reported_handle, r.reported_name,
-       p.handle AS handle_now, p.name AS name_now, p.hidden_at,
-       (SELECT count(*) FROM user_report o WHERE o.reported_id = r.reported_id) AS reports_in_total
+       r.reported_id, r.reported_handle, r.reported_name,
+       p.handle AS handle_now, p.name AS name_now,
+       s.hidden_at, s.banned_at,
+       (SELECT count(*) FROM user_report o WHERE o.reported_id = r.reported_id) AS reports_in_total,
+       (SELECT count(*) FROM user_block b WHERE b.blocked_id = r.reported_id) AS blocked_by
 FROM user_report r
 LEFT JOIN social_profile p ON p.user_id = r.reported_id
+LEFT JOIN social_sanction s ON s.user_id = r.reported_id
 WHERE r.resolved_at IS NULL
 ORDER BY r.created_at;
 ```
 
+Accounts many people block are worth a look even without a report:
+
+```sql
+SELECT p.handle, p.name, count(*) AS blocked_by
+FROM user_block b JOIN social_profile p ON p.user_id = b.blocked_id
+WHERE b.created_at > now() - interval '7 days'
+GROUP BY p.handle, p.name
+HAVING count(*) >= 3
+ORDER BY blocked_by DESC;
+```
+
 `reported_handle` and `reported_name` are what the profile said when it was
-reported, so a rename afterwards does not hide what was reported.
+reported, so a rename afterwards does not hide what was reported. A report
+outlives the account it is about (`reported_id` becomes null), so deleting an
+account does not wipe its history.
 
 ## Acting on a report
 
-**It breaks the guidelines: hide the profile.** Nobody else can find or see it
-from then on, whatever its own setting; its owner sees a notice in the app.
+Sanctions live in `social_sanction`, keyed by account rather than profile, so
+deleting the profile and making a new one does not lift them.
+
+**It breaks the guidelines: hide.** Nobody else can find or see the profile
+from then on, whatever its own setting. Its owner sees a notice in the app and
+can no longer search, open other profiles, follow or report; they can still
+edit or delete their own profile. Their follows and requests to others end.
 
 ```sql
-UPDATE social_profile SET hidden_at = now()
-WHERE user_id = (SELECT reported_id FROM user_report WHERE id = :report_id);
+INSERT INTO social_sanction (user_id, hidden_at, note, created_at)
+SELECT reported_id, now(), 'report ' || id, now() FROM user_report WHERE id = :report_id
+ON CONFLICT (user_id) DO UPDATE SET hidden_at = now(), note = EXCLUDED.note;
+DELETE FROM follow WHERE follower_id = (SELECT reported_id FROM user_report WHERE id = :report_id);
 ```
 
-**Serious, or repeated: remove the social profile.** It deletes the profile
-and every follow; the person keeps their library. Blocks stay.
+**Serious, or repeated: ban.** The profile and every follow go, and the
+account cannot make a new profile. The person keeps their library.
 
 ```sql
+INSERT INTO social_sanction (user_id, hidden_at, banned_at, note, created_at)
+VALUES (:user_id, now(), now(), 'banned: <why>', now())
+ON CONFLICT (user_id) DO UPDATE SET hidden_at = now(), banned_at = now(), note = EXCLUDED.note;
 DELETE FROM follow WHERE follower_id = :user_id OR followee_id = :user_id;
 DELETE FROM social_profile WHERE user_id = :user_id;
 ```
-
-A person removed this way can make a new profile. If that becomes a problem,
-the next step is an account-level ban, which does not exist yet.
 
 **Then close the report**, whatever was decided, with a line saying what:
 
@@ -65,7 +103,7 @@ UPDATE user_report SET resolved_at = now(), resolution = 'hidden: abusive name'
 WHERE id = :report_id;
 ```
 
-**Un-hiding** after an appeal: `UPDATE social_profile SET hidden_at = NULL WHERE user_id = :user_id;`
+**Lifting** a sanction after an appeal: `DELETE FROM social_sanction WHERE user_id = :user_id;`
 
 ## Changing the guidelines
 

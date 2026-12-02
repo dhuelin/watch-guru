@@ -580,7 +580,11 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) com.dhuelin.dev.watchguru.social.FollowState followState,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean followsYou,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean connectionsVisible,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean isYou
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean isYou,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "False for a profile shown only because it follows or asked to follow the "
+                            + "caller while set to only me: it can be blocked, reported or removed, not followed.")
+            boolean canFollow
     ) {
     }
 

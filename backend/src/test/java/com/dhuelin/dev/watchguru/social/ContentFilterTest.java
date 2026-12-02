@@ -12,14 +12,19 @@ class ContentFilterTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"fuck", "xXfuckXx", "F_U_C_K", "Fück", "f4gg0t", "hurensohn99", "Dumb Ass",
-            "shit_happens", "Hure", "N1GGER"})
+            "shit_happens", "Hure", "N1GGER", "bitches", "bullshit", "dickhead", "xxbitchxx", "ｆｕｃｋ",
+            "\uD835\uDC1F\uD835\uDC2E\uD835\uDC1C\uD835\uDC24", "fцck", "f u c k", "dick", "Coon",
+            "wanking", "shitheads", "Scunthorpe cunt"})
     void refusesObjectionableNames(String name) {
         assertThat(filter.allows(name)).as(name).isFalse();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"Scunthorpe", "Charles Dickens", "Hancock", "classic_films", "assassin",
-            "Bassist", "Cockpit Crew", "Arschbombe? nein, Wasserball", "Jürgen", "walter_white", "Max 1955", ""})
+            "Bassist", "Cockpit Crew", "Arschbombe? nein, Wasserball", "Jürgen", "walter_white", "Max 1955", "",
+            "the_therapist", "Anna the therapist", "Nikki Kerr", "Nick Ikeda", "Kikeriki", "Margaret Ardley",
+            "Dick Van Dyke", "Carrie Coon", "dick_van_dyke", "Spicy Ramen", "Phil Spicer", "fire_retardant",
+            "Иван Петров", "A B Smith"})
     void keepsInnocentOnes(String name) {
         assertThat(filter.allows(name)).as(name).isTrue();
     }

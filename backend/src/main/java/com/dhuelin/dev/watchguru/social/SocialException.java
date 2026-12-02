@@ -21,6 +21,12 @@ public class SocialException extends RuntimeException {
     public static final String NOT_ALLOWED = "content_not_allowed";
     public static final String USER_NOT_FOUND = "user_not_found";
     public static final String SELF = "not_yourself";
+    /** A moderator has hidden the caller: they can manage their own profile, not reach others. */
+    public static final String HIDDEN = "profile_hidden";
+    /** A moderator has barred the caller from having a profile. */
+    public static final String BANNED = "social_banned";
+    public static final String TOO_MANY_FOLLOWS = "too_many_follows";
+    public static final String TOO_MANY_REPORTS = "too_many_reports";
 
     private final HttpStatus status;
     private final String code;

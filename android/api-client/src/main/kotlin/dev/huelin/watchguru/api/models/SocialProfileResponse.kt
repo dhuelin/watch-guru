@@ -32,6 +32,7 @@ import kotlinx.serialization.Contextual
 /**
  * 
  *
+ * @param canFollow False for a profile shown only because it follows or asked to follow the caller while set to only me: it can be blocked, reported or removed, not followed.
  * @param connectionsVisible 
  * @param followState 
  * @param followers 
@@ -45,6 +46,10 @@ import kotlinx.serialization.Contextual
 @Serializable
 
 data class SocialProfileResponse (
+
+    /* False for a profile shown only because it follows or asked to follow the caller while set to only me: it can be blocked, reported or removed, not followed. */
+    @SerialName(value = "canFollow")
+    val canFollow: kotlin.Boolean,
 
     @SerialName(value = "connectionsVisible")
     val connectionsVisible: kotlin.Boolean,

@@ -337,7 +337,7 @@ private fun ProfileAndSearch(
                 }
             }
             is UiState.Error -> item(key = "error") {
-                ErrorView(failure = results.failure, onRetry = onRetrySearch, verticalArrangement = Arrangement.Top)
+                SocialErrorView(failure = results.failure, onRetry = onRetrySearch, verticalArrangement = Arrangement.Top)
             }
             else -> {
                 val people = results.contentOrNull().orEmpty()
@@ -387,7 +387,12 @@ internal fun Count(value: Int, label: String, onClick: (() -> Unit)?, modifier: 
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .then(
-                if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier,
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    // Read as one phrase, "12 Followers", like the clickable one.
+                    Modifier.semantics(mergeDescendants = true) {}
+                },
             )
             .padding(vertical = 8.dp),
     ) {

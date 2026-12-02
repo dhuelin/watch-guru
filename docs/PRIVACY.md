@@ -68,7 +68,9 @@ sign-in), and who may follow you. The service stores who you follow, who
 follows you, follow requests, the people you block, when you agreed to the
 community guidelines, and any report you file — the reason you chose, the note
 you wrote, and the handle and name of the profile as it was when you reported
-it.
+it. If a moderator acts on a report about you, the service records that
+(hidden or removed from Friends) against your account, so that it still
+applies if you delete your profile and make a new one.
 
 **Ordinary server logs.** Requests to the API are logged with their time, path
 and outcome, for diagnosing faults and detecting abuse.
@@ -118,13 +120,17 @@ the provider before they are deleted here, so disconnecting at Trakt does not
 depend on you remembering to do it separately.
 
 To stop taking part in Friends without deleting your account: **Friends → ⋯ →
-Leave Friends**. Your profile, followers and follows are deleted at once; your
-library and history stay, and so do the people you blocked, so that leaving and
-returning is not a way around a block.
+Delete Friends profile**. Your profile, followers and follows are deleted at
+once; your library and history stay, and so do the people you blocked and any
+moderator's decision about you, so that leaving and returning is not a way
+around either.
 
-Deleting your account removes the Friends profile with everything else, and
-any report made about you. A report you filed is kept without your identity,
-because what it points at may still need dealing with.
+Deleting your account removes the Friends profile with everything else,
+including blocks and any moderator's decision. Reports are kept without the
+account they were linked to: one you filed, because what it points at may
+still need dealing with, and one about you, holding only the handle and name
+your profile showed when it was reported, because it is the record of what
+was reported and decided.
 
 It is immediate and it cannot be undone. There is no grace period and no
 archived copy; backups age out on the hosting provider's own schedule.

@@ -322,10 +322,10 @@
 
 /* MARK: Friends (#90) */
 "Friends" = "Freunde";
-"Watch with friends" = "Gemeinsam schauen";
-"Make a profile to find friends and follow each other. What you watch stays private: a profile shows only your name and who you follow." = "Erstelle ein Profil, um Freunde zu finden und euch gegenseitig zu folgen. Was du schaust, bleibt privat: Ein Profil zeigt nur deinen Namen und wem du folgst.";
+"Find your friends" = "Freunde finden";
+"Make a profile to find friends and follow each other. What you watch stays private: others see only your name, your @handle and who you follow." = "Erstelle ein Profil, um Freunde zu finden und euch gegenseitig zu folgen. Was du schaust, bleibt privat: Andere sehen nur deinen Namen, deinen @Benutzernamen und wem du folgst.";
 "Create your profile" = "Profil erstellen";
-"Friends isn't available right now." = "Freunde ist gerade nicht verfügbar.";
+"Friends isn't available right now." = "Diese Funktion ist gerade nicht verfügbar.";
 "Search by name or @handle" = "Nach Name oder @Benutzername suchen";
 "Nobody found by that name." = "Niemand mit diesem Namen gefunden.";
 "Find friends by their name or @handle." = "Finde Freunde über ihren Namen oder @Benutzernamen.";
@@ -339,13 +339,12 @@
 "You haven't blocked anyone." = "Du hast niemanden blockiert.";
 "Edit profile" = "Profil bearbeiten";
 "Community guidelines" = "Community-Richtlinien";
-"Leave Friends" = "Freunde verlassen";
-"Leave Friends?" = "Freunde verlassen?";
+"Delete Friends profile" = "Freunde-Profil löschen";
+"Delete your Friends profile?" = "Dein Freunde-Profil löschen?";
 "Your profile is deleted, along with your followers and everyone you follow. Your library and history stay. People you blocked stay blocked." = "Dein Profil wird gelöscht, zusammen mit deinen Followern und allen, denen du folgst. Deine Bibliothek und dein Verlauf bleiben. Blockierte Personen bleiben blockiert.";
-"Leave" = "Verlassen";
 "A moderator has hidden your profile. Other people can't see it." = "Ein Moderator hat dein Profil ausgeblendet. Andere können es nicht sehen.";
 "The community guidelines have changed. Review and accept them to keep using Friends." = "Die Community-Richtlinien haben sich geändert. Lies und akzeptiere sie, um Freunde weiter zu nutzen.";
-"Review" = "Ansehen";
+"Review and accept" = "Lesen und zustimmen";
 "Handle" = "Benutzername";
 "3 to 30 letters, numbers or underscores. People find you by it." = "3 bis 30 Buchstaben, Ziffern oder Unterstriche. Darüber finden dich andere.";
 "Name" = "Name";
@@ -365,6 +364,12 @@
 "That isn't allowed here. Please choose something else." = "Das ist hier nicht erlaubt. Bitte wähle etwas anderes.";
 "Accept the community guidelines to continue." = "Akzeptiere die Community-Richtlinien, um fortzufahren.";
 "This profile isn't available." = "Dieses Profil ist nicht verfügbar.";
+"You've followed a lot of people today. Please try again tomorrow." = "Du bist heute schon sehr vielen Leuten gefolgt. Bitte versuch es morgen wieder.";
+"A moderator has hidden your profile, so you can't view or follow other people for now." = "Eine Moderatorin oder ein Moderator hat dein Profil ausgeblendet. Du kannst gerade keine anderen Profile ansehen oder ihnen folgen.";
+"This account can't use Friends." = "Dieses Konto kann Freunde nicht nutzen.";
+"Only approved followers can see this list." = "Nur bestätigte Follower können diese Liste sehen.";
+"%@ keeps their profile private. You can still remove, block or report them from the menu." = "%@ hält das eigene Profil privat. Über das Menü kannst du die Person trotzdem entfernen, blockieren oder melden.";
+"This accepts your waiting follow requests (%lld)." = "Damit werden deine offenen Follower-Anfragen (%lld) angenommen.";
 "You've sent a lot of reports today. Please try again tomorrow." = "Du hast heute viele Meldungen gesendet. Bitte versuch es morgen wieder.";
 "That didn't work. Please try again." = "Das hat nicht geklappt. Bitte versuch es noch einmal.";
 "Follow" = "Folgen";

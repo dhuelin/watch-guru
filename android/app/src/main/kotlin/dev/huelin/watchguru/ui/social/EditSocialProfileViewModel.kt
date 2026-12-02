@@ -79,7 +79,7 @@ class EditSocialProfileViewModel @Inject constructor(
      * or a capital would be a round trip for nothing.
      */
     fun setHandle(value: String) = edit { copy(handle = cleanHandle(value)) }
-    fun setName(value: String) = edit { copy(name = value.take(50)) }
+    fun setName(value: String) = edit { copy(name = value.takeCodePoints(50)) }
     fun setVisibility(value: Visibility) = edit { copy(visibility = value) }
     fun setAccepted(value: Boolean) = edit { copy(accepted = value) }
 
@@ -110,3 +110,10 @@ class EditSocialProfileViewModel @Inject constructor(
 
 internal fun cleanHandle(value: String): String =
     value.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }.take(30)
+
+/**
+ * At most [count] characters as the server counts them, code points, never
+ * cutting an emoji in half.
+ */
+internal fun String.takeCodePoints(count: Int): String =
+    if (codePointCount(0, length) <= count) this else substring(0, offsetByCodePoints(0, count))

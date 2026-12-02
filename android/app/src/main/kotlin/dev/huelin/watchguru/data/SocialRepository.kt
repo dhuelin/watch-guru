@@ -63,13 +63,13 @@ class SocialRepository(
 
     suspend fun removeFollower(handle: String): ApiResult<Unit> = call { api.removeFollower(handle) }
 
-    suspend fun requests(): ApiResult<List<SocialUserResponse>> = call { api.listFollowRequests() }
+    suspend fun requests(page: Int): ApiResult<List<SocialUserResponse>> = call { api.listFollowRequests(page) }
 
     suspend fun accept(handle: String): ApiResult<Unit> = call { api.acceptFollowRequest(handle) }
 
     suspend fun decline(handle: String): ApiResult<Unit> = call { api.declineFollowRequest(handle) }
 
-    suspend fun blocked(): ApiResult<List<SocialUserResponse>> = call { api.listBlockedUsers() }
+    suspend fun blocked(page: Int): ApiResult<List<SocialUserResponse>> = call { api.listBlockedUsers(page) }
 
     suspend fun block(handle: String): ApiResult<Unit> = call { api.blockUser(handle) }
 
@@ -132,4 +132,7 @@ object SocialCodes {
     const val USER_NOT_FOUND = "user_not_found"
     const val CONNECTIONS_PRIVATE = "connections_private"
     const val TOO_MANY_REPORTS = "too_many_reports"
+    const val TOO_MANY_FOLLOWS = "too_many_follows"
+    const val HIDDEN = "profile_hidden"
+    const val BANNED = "social_banned"
 }

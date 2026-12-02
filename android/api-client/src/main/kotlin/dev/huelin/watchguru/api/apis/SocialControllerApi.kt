@@ -112,10 +112,11 @@ interface SocialControllerApi {
      * Responses:
      *  - 200: OK
      *
+     * @param page  (optional, default to 0)
      * @return [kotlin.collections.List<SocialUserResponse>]
      */
     @GET("api/v1/social/blocks")
-    suspend fun listBlockedUsers(): Response<kotlin.collections.List<SocialUserResponse>>
+    suspend fun listBlockedUsers(@Query("page") page: kotlin.Int? = 0): Response<kotlin.collections.List<SocialUserResponse>>
 
     /**
      * GET api/v1/social/requests
@@ -124,10 +125,11 @@ interface SocialControllerApi {
      * Responses:
      *  - 200: OK
      *
+     * @param page  (optional, default to 0)
      * @return [kotlin.collections.List<SocialUserResponse>]
      */
     @GET("api/v1/social/requests")
-    suspend fun listFollowRequests(): Response<kotlin.collections.List<SocialUserResponse>>
+    suspend fun listFollowRequests(@Query("page") page: kotlin.Int? = 0): Response<kotlin.collections.List<SocialUserResponse>>
 
     /**
      * GET api/v1/social/users/{handle}/followers
