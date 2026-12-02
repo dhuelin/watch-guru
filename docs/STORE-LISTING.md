@@ -180,8 +180,10 @@ match something else and it is easier to check against one list.
 ## Data safety — answers for the form
 
 Derived from what the backend actually stores, not from a template. Sources:
-`AppUser`, `WatchlistItem`, `WatchEvent`, `EpisodeWatch`, `DeviceToken`,
-`LinkedStreamingAccount`, and the Android dependency list in
+`AppUser` (including `authSubject`, the provider's account id),
+`WatchlistItem`, `WatchEvent`, `EpisodeWatch`, `DeviceToken`,
+`LinkedStreamingAccount`, `TitleController.search` / `CatalogService.search`
+for search, and the Android dependency list in
 `android/app/build.gradle.kts`, which contains no analytics, crash-reporting
 or advertising library.
 
@@ -192,9 +194,9 @@ collects. **Shares:** no.
 |---|---|---|---|---|---|
 | Personal info → Name | Yes | No | Required | No | App functionality, Account management |
 | Personal info → Email address | Yes | No | Required | No | Account management |
-| Personal info → User IDs | Yes | No | Required | No | Account management (the Google account id behind the sign-in) |
+| Personal info → User IDs | Yes | No | Required | No | Account management (the Google account id behind the sign-in, and the backend's own account id) |
 | App activity → Other user-generated content | Yes | No | Required | No | App functionality (the watchlist, history and ratings *are* the app) |
-| App activity → In-app search history | Yes | No | Required | **Yes** | App functionality. Search terms pass through the backend to TMDB and are never stored |
+| App activity → In-app search history | Yes | No | Required | **Yes** | App functionality. Search terms pass through the backend to TMDB. They are kept only in a 60-second in-memory cache keyed by the query, never linked to the account or written to disk |
 | App activity → App interactions | No | — | — | — | Nothing is logged for analytics |
 | Device or other IDs | **No, for v1** | — | — | — | See below |
 | Location | No | — | — | — | Country is a setting, not a location reading. A new account's country is seeded once from the device's locale (its language settings, not GPS or IP), and the user can change it in Profile |

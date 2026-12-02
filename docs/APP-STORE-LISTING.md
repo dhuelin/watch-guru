@@ -111,7 +111,8 @@ by `• Für iOS gebaut, mit Widget und „Mit Apple anmelden“.`
 
 ## App Privacy — answers for the form
 
-The same facts as the Play Data safety table and the privacy manifest.
+The same facts as the Play Data safety table and the privacy manifest, with
+the two differences explained below the table.
 
 **Do you or your third-party partners collect data from this app?** Yes.
 
@@ -121,16 +122,29 @@ The same facts as the Play Data safety table and the privacy manifest.
 | Contact Info → Name | Yes | No | App Functionality |
 | User Content → Other User Content | Yes | No | App Functionality |
 | Identifiers → User ID | Yes | No | App Functionality |
+| Identifiers → Device ID | Yes | No | App Functionality |
 
-**User ID** is the account: the backend stores the stable subject Apple's
-sign-in hands over and its own account id, and Apple's definition of User ID
-("account ID, assigned user ID … that can be used to identify a particular
-user or account") covers both. Leaving it out was an omission, not a judgement.
+**User ID** is the account: the backend stores the stable subject Apple's or
+Google's sign-in hands over and its own account id, and Apple's definition of
+User ID ("account ID, assigned user ID … that can be used to identify a
+particular user or account") covers both.
 
-Everything else, including Device ID, Usage Data, Diagnostics and Location:
-**not collected**. The push token is not a Device ID in Apple's sense (that
-category means advertising and vendor IDs), and the region is a setting, not a
-location reading.
+**Device ID** is the APNs push token. Apple defines the category as "such as
+the device's advertising identifier, or other device-level ID", and the token
+is a device-level ID the backend stores linked to the account. It exists only
+while notifications are switched on and is deleted when they are switched off
+or the user signs out. Unlike Android, where no token is obtained until #37,
+the iOS app does register with APNs in v1, so the two stores' answers differ
+on purpose.
+
+**Search History is not collected** in Apple's sense: Apple excludes data that
+is not retained longer than needed to service the request in real time, and
+search terms are only passed on to TMDB and held in a 60-second in-memory
+cache. Play asks the question differently ("processed ephemerally" is an
+answer it offers), which is why it appears in the Play table.
+
+Everything else, including Usage Data, Diagnostics and Location: **not
+collected**. The region is a setting, not a location reading.
 
 ## Age rating
 
