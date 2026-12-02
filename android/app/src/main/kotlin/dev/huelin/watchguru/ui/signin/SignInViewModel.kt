@@ -109,9 +109,12 @@ class SignInViewModel @Inject constructor(
                 // Dismissing the sheet returns to the sign-in screen rather than
                 // showing an error; the user did not fail at anything.
                 GoogleSignIn.Result.Cancelled -> AuthState.SignedOut
-                GoogleSignIn.Result.NoAccount ->
+                // Not "no account": Google's own sheet deals with that. This is
+                // a build Google does not recognise, which the user cannot fix.
+                GoogleSignIn.Result.Unavailable ->
                     AuthState.Failed(
-                        "No Google account on this device. Add one in Settings and try again.",
+                        "Google sign-in isn't available for this version of Watch Guru. " +
+                            "Please try again later.",
                     )
                 is GoogleSignIn.Result.Failed ->
                     AuthState.Failed(result.message ?: "Couldn't sign in. Please try again.")
