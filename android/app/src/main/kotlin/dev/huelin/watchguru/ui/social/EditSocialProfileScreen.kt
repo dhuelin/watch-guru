@@ -1,0 +1,224 @@
+package dev.huelin.watchguru.ui.social
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.Visibility
+import dev.huelin.watchguru.data.SocialCodes
+import dev.huelin.watchguru.data.socialCode
+import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.UiState
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditSocialProfileScreen(
+    onBack: () -> Unit,
+    viewModel: EditSocialProfileViewModel = hiltViewModel(),
+) {
+    val status by viewModel.status.collectAsStateWithLifecycle()
+    val form by viewModel.form.collectAsStateWithLifecycle()
+    val saving by viewModel.saving.collectAsStateWithLifecycle()
+    val failure by viewModel.failure.collectAsStateWithLifecycle()
+    val saved by viewModel.saved.collectAsStateWithLifecycle()
+    val uriHandler = LocalUriHandler.current
+
+    LaunchedEffect(saved) { if (saved) onBack() }
+
+    val current = (status as? UiState.Content)?.value
+    val creating = current?.profile == null
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(stringResource(if (creating) R.string.social_create_profile else R.string.social_edit_profile))
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        val modifier = Modifier.fillMaxSize().padding(padding)
+        when (val state = status) {
+            is UiState.Error -> ErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
+            is UiState.Content -> {
+                val needsAgreement = viewModel.needsAgreement(state.value)
+                val code = failure?.socialCode
+                Column(
+                    modifier = modifier
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                ) {
+                    OutlinedTextField(
+                        value = form.handle,
+                        onValueChange = viewModel::setHandle,
+                        label = { Text(stringResource(R.string.social_handle_label)) },
+                        prefix = { Text("@") },
+                        supportingText = { Text(stringResource(R.string.social_handle_supporting)) },
+                        isError = code == SocialCodes.HANDLE_TAKEN || code == SocialCodes.HANDLE_INVALID,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.None,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Next,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = form.name,
+                        onValueChange = viewModel::setName,
+                        label = { Text(stringResource(R.string.social_name_label)) },
+                        supportingText = { Text(stringResource(R.string.social_name_supporting)) },
+                        isError = code == SocialCodes.NAME_INVALID,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Done,
+                        ),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+
+                    Text(
+                        text = stringResource(R.string.social_visibility_label),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 24.dp, bottom = 4.dp).semantics { heading() },
+                    )
+                    Column(Modifier.selectableGroup()) {
+                        Visibility.entries.forEach { option ->
+                            VisibilityOption(
+                                option = option,
+                                selected = option == form.visibility,
+                                onSelect = { viewModel.setVisibility(option) },
+                            )
+                        }
+                    }
+
+                    if (needsAgreement) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 16.dp)
+                                .toggleable(
+                                    value = form.accepted,
+                                    role = Role.Checkbox,
+                                    onValueChange = viewModel::setAccepted,
+                                ),
+                        ) {
+                            Checkbox(checked = form.accepted, onCheckedChange = null)
+                            Text(
+                                text = stringResource(R.string.social_accept_guidelines),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.padding(start = 12.dp),
+                            )
+                        }
+                        TextButton(onClick = { uriHandler.openUri(state.value.guidelinesUrl) }) {
+                            Text(stringResource(R.string.social_read_guidelines))
+                        }
+                    }
+
+                    failure?.let {
+                        Text(
+                            text = socialFailureMessage(it),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier
+                                .padding(top = 16.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+
+                    Button(
+                        onClick = viewModel::save,
+                        enabled = !saving && form.handle.length >= 3 && form.name.isNotBlank() &&
+                            (!needsAgreement || form.accepted),
+                        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                    ) {
+                        if (saving) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else {
+                            Text(stringResource(if (creating) R.string.social_create_profile else R.string.action_save))
+                        }
+                    }
+                }
+            }
+            else -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
+    }
+}
+
+@Composable
+private fun VisibilityOption(option: Visibility, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+            .padding(vertical = 8.dp),
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(stringResource(visibilityLabel(option)), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = stringResource(
+                    when (option) {
+                        Visibility.ONLY_ME -> R.string.social_visibility_only_me_detail
+                        Visibility.APPROVED -> R.string.social_visibility_approved_detail
+                        Visibility.EVERYONE -> R.string.social_visibility_everyone_detail
+                    },
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

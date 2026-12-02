@@ -2,6 +2,7 @@ package dev.huelin.watchguru.ui.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
@@ -10,7 +11,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import dev.huelin.watchguru.R
 
 /**
- * The four tabs, in bar order.
+ * The five tabs, in bar order.
  *
  * [route] names the tab's nested graph, and [rootRoute] the screen that graph
  * opens on. They are different on purpose: every screen reached from a tab
@@ -26,6 +27,7 @@ enum class TopLevelDestination(
     HOME("home", R.string.tab_home, Icons.Outlined.Home),
     SEARCH("search", R.string.tab_search, Icons.Outlined.Search),
     LIBRARY("library", R.string.tab_library, Icons.Outlined.VideoLibrary),
+    FRIENDS("friends", R.string.tab_friends, Icons.Outlined.Groups),
     PROFILE("profile", R.string.tab_profile, Icons.Outlined.Person),
     ;
 
@@ -68,6 +70,18 @@ object Routes {
 
     fun mediaServer(service: String) = "server/$service"
 
+    /** Friends (#90). People are addressed by handle, which is URL-safe by construction. */
+    const val SOCIAL_EDIT = "friends/edit"
+    const val SOCIAL_USER = "friends/user/{handle}"
+    const val SOCIAL_PEOPLE = "friends/people/{list}?handle={handle}"
+
+    fun socialUser(handle: String) = "friends/user/$handle"
+
+    fun socialPeople(list: String, handle: String? = null) =
+        if (handle == null) "friends/people/$list" else "friends/people/$list?handle=$handle"
+
     const val ARG_TITLE_ID = "titleId"
     const val ARG_SERVICE = "service"
+    const val ARG_HANDLE = "handle"
+    const val ARG_LIST = "list"
 }

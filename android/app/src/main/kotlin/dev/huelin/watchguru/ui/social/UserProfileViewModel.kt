@@ -1,0 +1,127 @@
+package dev.huelin.watchguru.ui.social
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.api.models.FollowState
+import dev.huelin.watchguru.api.models.ReportReason
+import dev.huelin.watchguru.api.models.SocialProfileResponse
+import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.SocialRepository
+import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.navigation.Routes
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/**
+ * Somebody's profile, and everything one can do about them: follow, stop,
+ * remove them as a follower, block, report.
+ *
+ * Not optimistic. A follow can come back as a request rather than a follow,
+ * and only the server knows which, so the button shows what the server said.
+ */
+@HiltViewModel
+class UserProfileViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val social: SocialRepository,
+) : ViewModel() {
+
+    val handle: String = checkNotNull(savedStateHandle[Routes.ARG_HANDLE])
+
+    private val _profile = MutableStateFlow<UiState<SocialProfileResponse>>(UiState.Loading)
+    val profile: StateFlow<UiState<SocialProfileResponse>> = _profile.asStateFlow()
+
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    /** Something to say once in a snackbar. */
+    sealed interface Event {
+        data class Failed(val failure: ApiResult.Failure) : Event
+        data object Reported : Event
+        /** Blocked: the screen closes, since the profile is no longer the caller's to see. */
+        data object Blocked : Event
+    }
+
+    private val _event = MutableStateFlow<Event?>(null)
+    val event: StateFlow<Event?> = _event.asStateFlow()
+
+    init {
+        load()
+    }
+
+    fun load() {
+        viewModelScope.launch {
+            _profile.value = when (val result = social.profile(handle)) {
+                is ApiResult.Success -> UiState.Content(result.value)
+                is ApiResult.Failure -> UiState.Error(result)
+            }
+        }
+    }
+
+    /** Follow, or ask to; the screen confirms before it calls [unfollow]. */
+    fun follow() = act {
+        when (val result = social.follow(handle)) {
+            is ApiResult.Success -> update { copy(followState = result.value) }.also { reloadCounts() }
+            is ApiResult.Failure -> fail(result)
+        }
+    }
+
+    /** Stop following, or withdraw a request. */
+    fun unfollow() = act {
+        when (val result = social.unfollow(handle)) {
+            is ApiResult.Success -> update { copy(followState = FollowState.NONE) }.also { reloadCounts() }
+            is ApiResult.Failure -> fail(result)
+        }
+    }
+
+    fun removeFollower() = act {
+        when (val result = social.removeFollower(handle)) {
+            is ApiResult.Success -> update { copy(followsYou = false) }.also { reloadCounts() }
+            is ApiResult.Failure -> fail(result)
+        }
+    }
+
+    fun block() = act {
+        when (val result = social.block(handle)) {
+            is ApiResult.Success -> _event.value = Event.Blocked
+            is ApiResult.Failure -> fail(result)
+        }
+    }
+
+    fun report(reason: ReportReason, note: String?) = act {
+        when (val result = social.report(handle, reason, note)) {
+            is ApiResult.Success -> _event.value = Event.Reported
+            is ApiResult.Failure -> fail(result)
+        }
+    }
+
+    fun consumeEvent() {
+        _event.value = null
+    }
+
+    private fun act(block: suspend () -> Unit) {
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            block()
+            _busy.value = false
+        }
+    }
+
+    private fun update(change: SocialProfileResponse.() -> SocialProfileResponse) {
+        (_profile.value as? UiState.Content)?.let { _profile.value = UiState.Content(it.value.change()) }
+    }
+
+    /** Counts and list access change with a follow; the server has them right. */
+    private suspend fun reloadCounts() {
+        (social.profile(handle) as? ApiResult.Success)?.let { _profile.value = UiState.Content(it.value) }
+    }
+
+    private fun fail(failure: ApiResult.Failure) {
+        _event.value = Event.Failed(failure)
+    }
+}

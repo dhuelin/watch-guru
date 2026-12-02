@@ -1,0 +1,375 @@
+package dev.huelin.watchguru.ui.social
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.FollowState
+import dev.huelin.watchguru.api.models.ReportReason
+import dev.huelin.watchguru.api.models.SocialProfileResponse
+import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.UiState
+
+/** What the confirmation dialog on screen is asking about, if any. */
+private enum class Confirm { UNFOLLOW, CANCEL_REQUEST, REMOVE_FOLLOWER, BLOCK, REPORT }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun UserProfileScreen(
+    onBack: () -> Unit,
+    onEditOwn: () -> Unit,
+    onOpenFollowers: (String) -> Unit,
+    onOpenFollowing: (String) -> Unit,
+    viewModel: UserProfileViewModel = hiltViewModel(),
+) {
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val event by viewModel.event.collectAsStateWithLifecycle()
+    var menuOpen by remember { mutableStateOf(false) }
+    var confirm by rememberSaveable { mutableStateOf<Confirm?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val loaded = (profile as? UiState.Content)?.value
+
+    val message = when (val e = event) {
+        is UserProfileViewModel.Event.Failed -> socialFailureMessage(e.failure)
+        UserProfileViewModel.Event.Reported -> stringResource(R.string.social_reported)
+        UserProfileViewModel.Event.Blocked -> null
+        null -> null
+    }
+    LaunchedEffect(event) {
+        when (event) {
+            UserProfileViewModel.Event.Blocked -> {
+                viewModel.consumeEvent()
+                onBack()
+            }
+            null -> Unit
+            else -> {
+                message?.let { snackbarHostState.showSnackbar(it) }
+                viewModel.consumeEvent()
+            }
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.social_handle, viewModel.handle)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                    }
+                },
+                actions = {
+                    if (loaded != null && !loaded.isYou) {
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.social_more))
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                if (loaded.followsYou) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.social_remove_follower)) },
+                                        onClick = { menuOpen = false; confirm = Confirm.REMOVE_FOLLOWER },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.social_block)) },
+                                    onClick = { menuOpen = false; confirm = Confirm.BLOCK },
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(stringResource(R.string.social_report), color = MaterialTheme.colorScheme.error)
+                                    },
+                                    onClick = { menuOpen = false; confirm = Confirm.REPORT },
+                                )
+                            }
+                        }
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        val modifier = Modifier.fillMaxSize().padding(padding)
+        when (val state = profile) {
+            is UiState.Error -> ErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
+            is UiState.Content -> Profile(
+                user = state.value,
+                busy = busy,
+                onFollowButton = {
+                    when (state.value.followState) {
+                        FollowState.NONE -> viewModel.follow()
+                        FollowState.REQUESTED -> confirm = Confirm.CANCEL_REQUEST
+                        FollowState.FOLLOWING -> confirm = Confirm.UNFOLLOW
+                    }
+                },
+                onEditOwn = onEditOwn,
+                onOpenFollowers = { onOpenFollowers(state.value.handle) },
+                onOpenFollowing = { onOpenFollowing(state.value.handle) },
+                modifier = modifier,
+            )
+            else -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        }
+    }
+
+    val name = loaded?.name ?: viewModel.handle
+    when (confirm) {
+        Confirm.UNFOLLOW -> ConfirmDialog(
+            title = stringResource(R.string.social_unfollow_title, name),
+            text = null,
+            action = stringResource(R.string.social_unfollow),
+            onConfirm = viewModel::unfollow,
+            onDismiss = { confirm = null },
+        )
+        Confirm.CANCEL_REQUEST -> ConfirmDialog(
+            title = stringResource(R.string.social_cancel_request),
+            text = null,
+            action = stringResource(R.string.social_cancel_request),
+            onConfirm = viewModel::unfollow,
+            onDismiss = { confirm = null },
+        )
+        Confirm.REMOVE_FOLLOWER -> ConfirmDialog(
+            title = stringResource(R.string.social_remove_follower_title, name),
+            text = stringResource(R.string.social_not_told),
+            action = stringResource(R.string.social_remove_follower),
+            onConfirm = viewModel::removeFollower,
+            onDismiss = { confirm = null },
+        )
+        Confirm.BLOCK -> ConfirmDialog(
+            title = stringResource(R.string.social_block_title, name),
+            text = stringResource(R.string.social_block_message),
+            action = stringResource(R.string.social_block),
+            destructive = true,
+            onConfirm = viewModel::block,
+            onDismiss = { confirm = null },
+        )
+        Confirm.REPORT -> ReportDialog(
+            name = name,
+            onSend = { reason, note -> viewModel.report(reason, note) },
+            onDismiss = { confirm = null },
+        )
+        null -> Unit
+    }
+}
+
+@Composable
+private fun Profile(
+    user: SocialProfileResponse,
+    busy: Boolean,
+    onFollowButton: () -> Unit,
+    onEditOwn: () -> Unit,
+    onOpenFollowers: () -> Unit,
+    onOpenFollowing: () -> Unit,
+    modifier: Modifier,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+    ) {
+        Avatar(user.name, user.handle, size = 96.dp)
+        Text(
+            text = user.name,
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        Text(
+            text = stringResource(R.string.social_handle, user.handle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (user.followsYou) {
+            // A label, not a chip: there is nothing to tap.
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.social_follows_you),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+            Count(
+                value = user.followers,
+                label = stringResource(R.string.social_followers),
+                onClick = if (user.connectionsVisible) onOpenFollowers else null,
+                modifier = Modifier.weight(1f),
+            )
+            Count(
+                value = user.following,
+                label = stringResource(R.string.social_following),
+                onClick = if (user.connectionsVisible) onOpenFollowing else null,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        if (user.isYou) {
+            Text(
+                text = stringResource(R.string.social_this_is_you),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            TextButton(onClick = onEditOwn) { Text(stringResource(R.string.social_edit_profile)) }
+        } else {
+            FollowButton(
+                state = user.followState,
+                enabled = !busy,
+                onClick = onFollowButton,
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+            )
+            val note = when {
+                !user.connectionsVisible -> stringResource(R.string.social_connections_private, user.name)
+                user.requiresApproval && user.followState == FollowState.NONE ->
+                    stringResource(R.string.social_approval_needed, user.name)
+                else -> null
+            }
+            note?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    text: String?,
+    action: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    destructive: Boolean = false,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = text?.let { { Text(it) } },
+        confirmButton = {
+            TextButton(onClick = { onDismiss(); onConfirm() }) {
+                Text(action, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/**
+ * Why, and optionally more. The reason is required: a report with none is one
+ * a moderator has to guess at.
+ */
+@Composable
+private fun ReportDialog(name: String, onSend: (ReportReason, String?) -> Unit, onDismiss: () -> Unit) {
+    var reason by rememberSaveable { mutableStateOf<ReportReason?>(null) }
+    var note by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.social_report_title, name)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Column(Modifier.selectableGroup()) {
+                    ReportReason.entries.forEach { option ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = option == reason,
+                                    role = Role.RadioButton,
+                                    onClick = { reason = option },
+                                )
+                                .padding(vertical = 4.dp),
+                        ) {
+                            RadioButton(selected = option == reason, onClick = null)
+                            Text(
+                                text = stringResource(reasonLabel(option)),
+                                modifier = Modifier.padding(start = 12.dp),
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it.take(500) },
+                    label = { Text(stringResource(R.string.social_report_note)) },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = reason != null,
+                onClick = {
+                    val chosen = reason ?: return@TextButton
+                    onDismiss()
+                    onSend(chosen, note)
+                },
+            ) { Text(stringResource(R.string.social_report_send)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+private fun reasonLabel(reason: ReportReason): Int = when (reason) {
+    ReportReason.ABUSE -> R.string.social_report_abuse
+    ReportReason.INAPPROPRIATE -> R.string.social_report_inappropriate
+    ReportReason.IMPERSONATION -> R.string.social_report_impersonation
+    ReportReason.SPAM -> R.string.social_report_spam
+    ReportReason.OTHER -> R.string.social_report_other
+}

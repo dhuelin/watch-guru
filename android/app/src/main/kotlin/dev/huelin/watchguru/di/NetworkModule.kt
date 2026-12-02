@@ -12,6 +12,7 @@ import dev.huelin.watchguru.api.apis.ImportControllerApi
 import dev.huelin.watchguru.api.apis.MeControllerApi
 import dev.huelin.watchguru.api.apis.MediaServerControllerApi
 import dev.huelin.watchguru.api.apis.NotificationControllerApi
+import dev.huelin.watchguru.api.apis.SocialControllerApi
 import dev.huelin.watchguru.api.apis.StreamingControllerApi
 import dev.huelin.watchguru.api.apis.TraktControllerApi
 import dev.huelin.watchguru.api.apis.TitleControllerApi
@@ -26,6 +27,7 @@ import dev.huelin.watchguru.data.EncryptedTokenStore
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.SessionAuthenticator
 import dev.huelin.watchguru.data.SessionEvents
+import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.data.SessionRepository
 import dev.huelin.watchguru.data.TokenStore
 import dev.huelin.watchguru.data.TraktCallbacks
@@ -203,6 +205,11 @@ object NetworkModule {
     @Provides @Singleton fun importApi(retrofit: Retrofit): ImportControllerApi = retrofit.create()
     @Provides @Singleton
     fun notificationApi(retrofit: Retrofit): NotificationControllerApi = retrofit.create()
+    @Provides @Singleton fun socialApi(retrofit: Retrofit): SocialControllerApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun socialRepository(api: SocialControllerApi): SocialRepository = SocialRepository(api, ioDispatcher())
 
     @Provides
     @Singleton
