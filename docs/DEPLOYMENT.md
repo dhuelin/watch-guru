@@ -19,7 +19,7 @@ minutes cost several times a Linux minute.
 - **Java 25**, matching what `pom.xml` targets.
 - Dependencies resolved in a separate layer from sources, so a code-only change
   skips the download entirely.
-- The fat jar is **unpacked into layers** (`-Djarmode=tools ... extract --layers`)
+- The fat jar is **unpacked into layers** (`-Djarmode=tools ... extract --layers --launcher`)
   so dependencies and application classes are separate image layers. Without
   this, changing one class re-pushes the whole ~70MB jar.
 - Runs as an **unprivileged user**, writing nothing outside `/tmp`.
