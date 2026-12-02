@@ -14,12 +14,15 @@ public struct SaveSocialProfile: Sendable, Codable, Hashable {
     public var acceptedGuidelinesVersion: Int?
     public var handle: String
     public var name: String
+    /** Share what you watch with your followers. Left out, the setting stays as it is. */
+    public var shareWatching: Bool?
     public var visibility: Visibility
 
-    public init(acceptedGuidelinesVersion: Int? = nil, handle: String, name: String, visibility: Visibility) {
+    public init(acceptedGuidelinesVersion: Int? = nil, handle: String, name: String, shareWatching: Bool? = nil, visibility: Visibility) {
         self.acceptedGuidelinesVersion = acceptedGuidelinesVersion
         self.handle = handle
         self.name = name
+        self.shareWatching = shareWatching
         self.visibility = visibility
     }
 
@@ -27,6 +30,7 @@ public struct SaveSocialProfile: Sendable, Codable, Hashable {
         case acceptedGuidelinesVersion
         case handle
         case name
+        case shareWatching
         case visibility
     }
 
@@ -37,6 +41,7 @@ public struct SaveSocialProfile: Sendable, Codable, Hashable {
         try container.encodeIfPresent(acceptedGuidelinesVersion, forKey: .acceptedGuidelinesVersion)
         try container.encode(handle, forKey: .handle)
         try container.encode(name, forKey: .name)
+        try container.encodeIfPresent(shareWatching, forKey: .shareWatching)
         try container.encode(visibility, forKey: .visibility)
     }
 }

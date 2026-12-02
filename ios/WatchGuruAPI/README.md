@@ -51,8 +51,10 @@ Class | Method | HTTP request | Description
 *SocialControllerAPI* | [**declineFollowRequest**](docs/SocialControllerAPI.md#declinefollowrequest) | **DELETE** /api/v1/social/requests/{handle} | 
 *SocialControllerAPI* | [**deleteSocialProfile**](docs/SocialControllerAPI.md#deletesocialprofile) | **DELETE** /api/v1/social/me | 
 *SocialControllerAPI* | [**followUser**](docs/SocialControllerAPI.md#followuser) | **PUT** /api/v1/social/users/{handle}/follow | 
+*SocialControllerAPI* | [**getSocialFeed**](docs/SocialControllerAPI.md#getsocialfeed) | **GET** /api/v1/social/feed | 
 *SocialControllerAPI* | [**getSocialProfile**](docs/SocialControllerAPI.md#getsocialprofile) | **GET** /api/v1/social/users/{handle} | 
 *SocialControllerAPI* | [**getSocialStatus**](docs/SocialControllerAPI.md#getsocialstatus) | **GET** /api/v1/social/me | 
+*SocialControllerAPI* | [**getSocialWatching**](docs/SocialControllerAPI.md#getsocialwatching) | **GET** /api/v1/social/users/{handle}/watching | 
 *SocialControllerAPI* | [**listBlockedUsers**](docs/SocialControllerAPI.md#listblockedusers) | **GET** /api/v1/social/blocks | 
 *SocialControllerAPI* | [**listFollowRequests**](docs/SocialControllerAPI.md#listfollowrequests) | **GET** /api/v1/social/requests | 
 *SocialControllerAPI* | [**listSocialFollowers**](docs/SocialControllerAPI.md#listsocialfollowers) | **GET** /api/v1/social/users/{handle}/followers | 
@@ -103,6 +105,8 @@ Class | Method | HTTP request | Description
  - [ConnectMediaServer](docs/ConnectMediaServer.md)
  - [EpisodeResponse](docs/EpisodeResponse.md)
  - [ExchangeToken](docs/ExchangeToken.md)
+ - [FeedItemResponse](docs/FeedItemResponse.md)
+ - [FeedPageResponse](docs/FeedPageResponse.md)
  - [FollowResponse](docs/FollowResponse.md)
  - [FollowState](docs/FollowState.md)
  - [GenreResponse](docs/GenreResponse.md)

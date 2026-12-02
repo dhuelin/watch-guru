@@ -284,8 +284,8 @@ live as soon as it merges (decided 2026-12-02).
 | Step | What | State |
 |---|---|---|
 | 1 | Profiles, who can follow you, follow requests, block, report, name filter | Built ([`MODERATION.md`](MODERATION.md), [`COMMUNITY-GUIDELINES.md`](COMMUNITY-GUIDELINES.md)) |
-| 2 | What the people you follow watched recently | Next |
-| 3 | Recommending a title to someone, with a note | |
+| 2 | What the people you follow watched recently: opt-in sharing, a feed on the Friends tab, recent watching on profiles | Built |
+| 3 | Recommending a title to someone, with a note | Next |
 | 4 | Quizzes people write and others take | Largest: free text needs moderation beyond a word list |
 
 Reports are read by hand until there is an admin screen; somebody must check

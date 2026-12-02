@@ -21,6 +21,9 @@ struct UserProfileView: View {
     /// is still up would never appear.
     @State private var afterReport: String?
     @State private var openList: PeopleListDestination?
+    /// What they have watched lately, when they share it with the caller.
+    @State private var watching: [FeedItemResponse]?
+    @State private var openTitle: Int64?
 
     private enum Confirm: Identifiable {
         case unfollow, cancelRequest, removeFollower, block
@@ -45,6 +48,7 @@ struct UserProfileView: View {
         .navigationDestination(item: $openList) { destination in
             PeopleListView(kind: destination.kind, handle: destination.handle)
         }
+        .navigationDestination(item: $openTitle) { TitleDetailView(titleId: $0) }
         .confirmationDialog(
             confirmTitle,
             isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
@@ -172,6 +176,23 @@ struct UserProfileView: View {
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                 }
+
+                if let watching {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Recently watched")
+                            .font(.headline)
+                            .accessibilityAddTraits(.isHeader)
+                        if watching.isEmpty {
+                            Text("Nothing shared in the last 30 days.").foregroundStyle(.secondary)
+                        } else {
+                            ForEach(Array(watching.enumerated()), id: \.offset) { _, item in
+                                FeedRow(item: item, openTitle: { openTitle = item.titleId })
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 16)
+                }
             }
             .padding()
             .frame(maxWidth: 520)
@@ -200,6 +221,10 @@ struct UserProfileView: View {
         do {
             let user = try await session.client.socialProfile(handle: handle)
             state = .content(user)
+            // A follow accepted or ended changes whether this is open to the caller.
+            watching = user.watchingVisible
+                ? (try? await session.client.socialWatching(handle: handle, cursor: nil))?.items
+                : nil
         } catch {
             // A reload after an action that fails keeps what is on screen;
             // only a first load turns into a failure screen.

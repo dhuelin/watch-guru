@@ -3,11 +3,13 @@ package dev.huelin.watchguru.ui.social
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.api.models.FeedItemResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.contentOrNull
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +26,8 @@ internal const val MIN_PEOPLE_QUERY = 2
 private const val DEBOUNCE_MS = 300L
 
 /**
- * The Friends tab: the caller's own profile, and finding other people.
+ * The Friends tab: the caller's own profile, what the people they follow have
+ * been watching, and finding other people.
  *
  * Status is re-read whenever the tab comes back into view, because the screens
  * it opens are where counts and requests change.
@@ -43,6 +46,17 @@ class FriendsViewModel @Inject constructor(
     /** [UiState.Empty] while the box holds too little to search for. */
     private val _results = MutableStateFlow<UiState<List<SocialUserResponse>>>(UiState.Empty)
     val results: StateFlow<UiState<List<SocialUserResponse>>> = _results.asStateFlow()
+
+    /** What people the caller follows have watched; loaded with the status, a page at a time after. */
+    private val _feed = MutableStateFlow<UiState<List<FeedItemResponse>>>(UiState.Loading)
+    val feed: StateFlow<UiState<List<FeedItemResponse>>> = _feed.asStateFlow()
+    private var feedNext: String? = null
+    /** Bumped by every fresh load, so a page that arrives after one is dropped rather than appended. */
+    private var feedGeneration = 0
+
+    /** Whether there is more feed below, and whether fetching it is under way or failed. */
+    private val _feedMore = MutableStateFlow(FeedMore.NONE)
+    val feedMore: StateFlow<FeedMore> = _feedMore.asStateFlow()
 
     private val _leaving = MutableStateFlow(false)
     val leaving: StateFlow<Boolean> = _leaving.asStateFlow()
@@ -65,7 +79,57 @@ class FriendsViewModel @Inject constructor(
                 // Keep what is on screen when a background refresh fails.
                 is ApiResult.Failure -> if (current is UiState.Content) current else UiState.Error(result)
             }
+            val own = _status.value.contentOrNull()?.profile
+            if (own != null && !own.hidden && own.guidelinesAccepted) loadFeed()
         }
+    }
+
+    private suspend fun loadFeed() {
+        val generation = ++feedGeneration
+        val shown = _feed.value
+        val result = social.feed(null)
+        if (generation != feedGeneration) return
+        when (result) {
+            is ApiResult.Success -> {
+                feedNext = result.value.next
+                _feedMore.value = if (feedNext == null) FeedMore.NONE else FeedMore.IDLE
+                _feed.value = if (result.value.items.isEmpty()) UiState.Empty else UiState.Content(result.value.items)
+            }
+            // A refresh that fails keeps the entries already shown, and frees
+            // the foot of the list from a page it dropped.
+            is ApiResult.Failure -> if (shown !is UiState.Content) {
+                _feed.value = UiState.Error(result)
+            } else if (_feedMore.value == FeedMore.LOADING) {
+                _feedMore.value = FeedMore.FAILED
+            }
+        }
+    }
+
+    /** Called as the last entries come into view, and by the retry under them. */
+    fun loadMoreFeed() {
+        if (_feed.value !is UiState.Content) return
+        val cursor = feedNext ?: return
+        if (_feedMore.value == FeedMore.LOADING) return
+        val generation = feedGeneration
+        _feedMore.value = FeedMore.LOADING
+        viewModelScope.launch {
+            val result = social.feed(cursor)
+            // A refresh started meanwhile owns the list now.
+            if (generation != feedGeneration) return@launch
+            val shown = (_feed.value as? UiState.Content)?.value
+            if (result is ApiResult.Success && shown != null) {
+                feedNext = result.value.next
+                _feed.value = UiState.Content(shown + result.value.items)
+                _feedMore.value = if (feedNext == null) FeedMore.NONE else FeedMore.IDLE
+            } else {
+                _feedMore.value = FeedMore.FAILED
+            }
+        }
+    }
+
+    fun retryFeed() {
+        _feed.value = UiState.Loading
+        viewModelScope.launch { loadFeed() }
     }
 
     fun setQuery(value: String) {
@@ -118,3 +182,6 @@ class FriendsViewModel @Inject constructor(
         _actionFailure.value = null
     }
 }
+
+/** The foot of the feed: nothing more, more to fetch, fetching, or a fetch that failed. */
+enum class FeedMore { NONE, IDLE, LOADING, FAILED }

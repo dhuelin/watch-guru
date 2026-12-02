@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -154,6 +155,34 @@ fun EditSocialProfileScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp),
                         )
+                    }
+
+                    Text(
+                        text = stringResource(R.string.social_watching_label),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 24.dp, bottom = 4.dp).semantics { heading() },
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = form.shareWatching,
+                                role = Role.Switch,
+                                onValueChange = viewModel::setShareWatching,
+                            )
+                            .padding(vertical = 8.dp),
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                            Text(stringResource(R.string.social_share_watching), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = stringResource(R.string.social_share_watching_detail),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = form.shareWatching, onCheckedChange = null)
                     }
 
                     if (needsAgreement) {

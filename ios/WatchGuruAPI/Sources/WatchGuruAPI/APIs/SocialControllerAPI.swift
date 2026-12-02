@@ -206,6 +206,46 @@ open class SocialControllerAPI {
 
     /**
 
+     - parameter cursor: (query)  (optional)
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: FeedPageResponse
+     */
+    open class func getSocialFeed(cursor: String? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> FeedPageResponse {
+        return try await getSocialFeedWithRequestBuilder(cursor: cursor, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - GET /api/v1/social/feed
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter cursor: (query)  (optional)
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<FeedPageResponse> 
+     */
+    open class func getSocialFeedWithRequestBuilder(cursor: String? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<FeedPageResponse> {
+        let localVariablePath = "/api/v1/social/feed"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "cursor": (wrappedValue: cursor?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+        ])
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<FeedPageResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
      - parameter handle: (path)  
      - parameter apiConfiguration: The configuration for the http request.
      - returns: SocialProfileResponse
@@ -275,6 +315,51 @@ open class SocialControllerAPI {
         let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
 
         let localVariableRequestBuilder: RequestBuilder<SocialStatusResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
+     - parameter handle: (path)  
+     - parameter cursor: (query)  (optional)
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: FeedPageResponse
+     */
+    open class func getSocialWatching(handle: String, cursor: String? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> FeedPageResponse {
+        return try await getSocialWatchingWithRequestBuilder(handle: handle, cursor: cursor, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - GET /api/v1/social/users/{handle}/watching
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter handle: (path)  
+     - parameter cursor: (query)  (optional)
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<FeedPageResponse> 
+     */
+    open class func getSocialWatchingWithRequestBuilder(handle: String, cursor: String? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<FeedPageResponse> {
+        var localVariablePath = "/api/v1/social/users/{handle}/watching"
+        let handlePreEscape = "\(APIHelper.mapValueToPathItem(handle))"
+        let handlePostEscape = handlePreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{handle}", with: handlePostEscape, options: .literal, range: nil)
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "cursor": (wrappedValue: cursor?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+        ])
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<FeedPageResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
     }

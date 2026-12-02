@@ -32,6 +32,7 @@ class EditSocialProfileViewModel @Inject constructor(
         val name: String = "",
         val visibility: Visibility = Visibility.APPROVED,
         val accepted: Boolean = false,
+        val shareWatching: Boolean = false,
     )
 
     private val _status = MutableStateFlow<UiState<SocialStatusResponse>>(UiState.Loading)
@@ -60,7 +61,8 @@ class EditSocialProfileViewModel @Inject constructor(
             when (val result = social.status()) {
                 is ApiResult.Success -> {
                     result.value.profile?.let { own ->
-                        _form.value = Form(own.handle, own.name, own.visibility, accepted = false)
+                        _form.value = Form(own.handle, own.name, own.visibility, accepted = false,
+                            shareWatching = own.shareWatching)
                     }
                     _status.value = UiState.Content(result.value)
                 }
@@ -82,6 +84,7 @@ class EditSocialProfileViewModel @Inject constructor(
     fun setName(value: String) = edit { copy(name = value.takeCodePoints(50)) }
     fun setVisibility(value: Visibility) = edit { copy(visibility = value) }
     fun setAccepted(value: Boolean) = edit { copy(accepted = value) }
+    fun setShareWatching(value: Boolean) = edit { copy(shareWatching = value) }
 
     private fun edit(change: Form.() -> Form) {
         _form.update(change)
@@ -99,7 +102,7 @@ class EditSocialProfileViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _saving.value = true
-            when (val result = social.saveProfile(form.handle, form.name.trim(), form.visibility, agreement)) {
+            when (val result = social.saveProfile(form.handle, form.name.trim(), form.visibility, agreement, form.shareWatching)) {
                 is ApiResult.Success -> _saved.value = true
                 is ApiResult.Failure -> _failure.value = result
             }

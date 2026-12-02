@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.api.models.ReportReason
+import dev.huelin.watchguru.api.models.FeedItemResponse
 import dev.huelin.watchguru.api.models.SocialProfileResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.SocialRepository
@@ -35,6 +36,10 @@ class UserProfileViewModel @Inject constructor(
     private val _profile = MutableStateFlow<UiState<SocialProfileResponse>>(UiState.Loading)
     val profile: StateFlow<UiState<SocialProfileResponse>> = _profile.asStateFlow()
 
+    /** What they have watched lately, when they share it with the caller; null while unknown or not shared. */
+    private val _watching = MutableStateFlow<List<FeedItemResponse>?>(null)
+    val watching: StateFlow<List<FeedItemResponse>?> = _watching.asStateFlow()
+
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
@@ -59,6 +64,16 @@ class UserProfileViewModel @Inject constructor(
                 is ApiResult.Success -> UiState.Content(result.value)
                 is ApiResult.Failure -> UiState.Error(result)
             }
+            loadWatching()
+        }
+    }
+
+    private suspend fun loadWatching() {
+        val shown = (_profile.value as? UiState.Content)?.value
+        _watching.value = if (shown?.watchingVisible == true) {
+            (social.watching(handle, null) as? ApiResult.Success)?.value?.items
+        } else {
+            null
         }
     }
 
@@ -119,6 +134,8 @@ class UserProfileViewModel @Inject constructor(
     /** Counts and list access change with a follow; the server has them right. */
     private suspend fun reloadCounts() {
         (social.profile(handle) as? ApiResult.Success)?.let { _profile.value = UiState.Content(it.value) }
+        // A follow accepted or ended changes whether their watching is open to the caller.
+        loadWatching()
     }
 
     private fun fail(failure: ApiResult.Failure) {

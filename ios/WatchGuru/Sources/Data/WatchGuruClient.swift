@@ -549,12 +549,14 @@ actor WatchGuruClient {
         handle: String,
         name: String,
         visibility: WatchGuruAPI.Visibility,
-        acceptedGuidelinesVersion: Int?
+        acceptedGuidelinesVersion: Int?,
+        shareWatching: Bool
     ) async throws(APIFailure) -> OwnSocialProfileResponse {
         let request = SaveSocialProfile(
             acceptedGuidelinesVersion: acceptedGuidelinesVersion,
             handle: handle,
             name: name,
+            shareWatching: shareWatching,
             visibility: visibility
         )
         return try await run {
@@ -596,6 +598,16 @@ actor WatchGuruClient {
 
     func removeFollower(handle: String) async throws(APIFailure) {
         try await runVoid { try await SocialControllerAPI.removeFollower(handle: handle, apiConfiguration: $0) }
+    }
+
+    func socialFeed(cursor: String?) async throws(APIFailure) -> FeedPageResponse {
+        try await run { try await SocialControllerAPI.getSocialFeed(cursor: cursor, apiConfiguration: $0) }
+    }
+
+    func socialWatching(handle: String, cursor: String?) async throws(APIFailure) -> FeedPageResponse {
+        try await run {
+            try await SocialControllerAPI.getSocialWatching(handle: handle, cursor: cursor, apiConfiguration: $0)
+        }
     }
 
     func followRequests(page: Int) async throws(APIFailure) -> [SocialUserResponse] {
