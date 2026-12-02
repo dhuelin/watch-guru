@@ -444,7 +444,6 @@
     <string name="social_report_note">Anything else we should know? (optional)</string>
     <string name="social_report_send">Send report</string>
     <string name="social_reported">Thanks. We\'ll review this within 24 hours.</string>
-    <string name="social_blocked_done">%1$s is blocked.</string>
     <string name="social_connections_private">Only %1$s\'s approved followers can see these lists.</string>
     <string name="social_approval_needed">%1$s approves new followers.</string>
     <string name="social_this_is_you">This is you.</string>

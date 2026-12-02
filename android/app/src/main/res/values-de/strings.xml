@@ -397,7 +397,6 @@
     <string name="social_report_note">Sonst noch etwas, das wir wissen sollten? (optional)</string>
     <string name="social_report_send">Meldung senden</string>
     <string name="social_reported">Danke. Wir prüfen das innerhalb von 24 Stunden.</string>
-    <string name="social_blocked_done">%1$s ist blockiert.</string>
     <string name="social_connections_private">Nur bestätigte Follower von %1$s sehen diese Listen.</string>
     <string name="social_approval_needed">%1$s bestätigt neue Follower.</string>
     <string name="social_this_is_you">Das bist du.</string>

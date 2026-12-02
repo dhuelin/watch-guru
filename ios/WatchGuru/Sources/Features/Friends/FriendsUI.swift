@@ -1,0 +1,163 @@
+import SwiftUI
+import WatchGuruAPI
+
+/// The reasons the server gives for refusing a social request, from the
+/// backend's `SocialException`.
+enum SocialCode {
+    static let disabled = "social_disabled"
+    static let profileRequired = "social_profile_required"
+    static let guidelinesRequired = "guidelines_not_accepted"
+    static let handleTaken = "handle_taken"
+    static let handleInvalid = "handle_invalid"
+    static let nameInvalid = "name_invalid"
+    static let notAllowed = "content_not_allowed"
+    static let userNotFound = "user_not_found"
+    static let connectionsPrivate = "connections_private"
+    static let tooManyReports = "too_many_reports"
+}
+
+extension APIFailure {
+
+    /// The server's reason for a refusal, when it gave one.
+    var socialCode: String? {
+        guard case .unexpected(let status, let message) = self, status != nil, let message,
+              !message.isEmpty, message.allSatisfy({ $0.isLowercase || $0 == "_" })
+        else { return nil }
+        return message
+    }
+
+    /// What to tell the user about a failed social request: the reason when
+    /// the server named one this app knows, the usual wording otherwise.
+    var socialMessage: String {
+        switch socialCode {
+        case SocialCode.handleTaken: String(localized: "That handle is taken. Try another.")
+        case SocialCode.handleInvalid:
+            String(localized: "Use 3 to 30 letters, numbers or underscores, with at least one letter.")
+        case SocialCode.nameInvalid: String(localized: "Enter a name of up to 50 characters.")
+        case SocialCode.notAllowed: String(localized: "That isn't allowed here. Please choose something else.")
+        case SocialCode.guidelinesRequired: String(localized: "Accept the community guidelines to continue.")
+        case SocialCode.userNotFound: String(localized: "This profile isn't available.")
+        case SocialCode.tooManyReports:
+            String(localized: "You've sent a lot of reports today. Please try again tomorrow.")
+        case SocialCode.disabled: String(localized: "Friends isn't available right now.")
+        case nil: message
+        default: String(localized: "That didn't work. Please try again.")
+        }
+    }
+}
+
+/// A person's initial in a circle.
+///
+/// No profile pictures, on purpose: a photo is the one thing on a profile that
+/// needs moderating by eye. The colour comes from the handle, so a person
+/// keeps theirs.
+struct Avatar: View {
+    let name: String
+    let handle: String
+    var size: CGFloat = 40
+
+    var body: some View {
+        let colours: [Color] = [.blue, .purple, .teal, .orange, .pink, .indigo]
+        let colour = colours[abs(Avatar.stableHash(handle)) % colours.count]
+        Text(Avatar.initial(name))
+            .font(size >= 64 ? .largeTitle : .headline)
+            .foregroundStyle(colour)
+            .frame(width: size, height: size)
+            .background(colour.opacity(0.18), in: Circle())
+            // Decorative: the name is always read out beside it.
+            .accessibilityHidden(true)
+    }
+
+    /// The first character a reader would call the person by, or # for none.
+    static func initial(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let first = trimmed.first else { return "#" }
+        return String(first).uppercased()
+    }
+
+    /// Not `hashValue`, which Swift seeds per launch: the colour must not
+    /// change every time the app opens.
+    static func stableHash(_ text: String) -> Int {
+        text.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }
+    }
+}
+
+/// One person in a list: avatar, name, @handle, and "Follows you" when true,
+/// because that is what decides whether to follow back.
+struct PersonRow: View {
+    let user: SocialUserResponse
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Avatar(name: user.name, handle: user.handle)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(user.name).font(.body).lineLimit(1)
+                HStack(spacing: 4) {
+                    Text("@\(user.handle)")
+                    if user.followsYou {
+                        Text(verbatim: "·")
+                        Text("Follows you")
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Follow, Requested or Following.
+///
+/// Prominent only when it is an invitation to act; once the caller follows or
+/// has asked, it turns plain, so a list of people one already follows does not
+/// look like a list of things to do.
+struct FollowButton: View {
+    let state: FollowState
+    let action: () -> Void
+
+    var body: some View {
+        switch state {
+        case ._none:
+            Button(action: action) { Text("Follow").frame(maxWidth: .infinity) }
+                .buttonStyle(.borderedProminent)
+        case .requested:
+            Button(action: action) { Text("Requested").frame(maxWidth: .infinity) }
+                .buttonStyle(.bordered)
+        case .following:
+            Button(action: action) { Text("Following").frame(maxWidth: .infinity) }
+                .buttonStyle(.bordered)
+        }
+    }
+}
+
+extension Visibility {
+    var label: LocalizedStringKey {
+        switch self {
+        case .onlyMe: "Only me"
+        case .approved: "People you approve"
+        case .everyone: "Everyone"
+        }
+    }
+
+    var detail: LocalizedStringKey {
+        switch self {
+        case .onlyMe: "Nobody can find or follow you."
+        case .approved: "Anyone can find you, and you decide who follows you."
+        case .everyone: "Anyone can find and follow you."
+        }
+    }
+}
+
+extension ReportReason {
+    var label: LocalizedStringKey {
+        switch self {
+        case .abuse: "Harassment or hate"
+        case .inappropriate: "Inappropriate name"
+        case .impersonation: "Pretending to be someone else"
+        case .spam: "Spam or scam"
+        case .other: "Something else"
+        }
+    }
+}

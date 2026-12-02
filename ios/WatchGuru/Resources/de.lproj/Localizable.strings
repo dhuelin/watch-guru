@@ -390,7 +390,6 @@
 "Anything else we should know? (optional)" = "Sonst noch etwas, das wir wissen sollten? (optional)";
 "Send report" = "Meldung senden";
 "Thanks. We'll review this within 24 hours." = "Danke. Wir prüfen das innerhalb von 24 Stunden.";
-"%@ is blocked." = "%@ ist blockiert.";
 "Only %@'s approved followers can see these lists." = "Nur bestätigte Follower von %@ sehen diese Listen.";
 "%@ approves new followers." = "%@ bestätigt neue Follower.";
 "This is you." = "Das bist du.";
