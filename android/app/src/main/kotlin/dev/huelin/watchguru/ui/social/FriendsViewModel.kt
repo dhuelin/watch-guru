@@ -95,8 +95,13 @@ class FriendsViewModel @Inject constructor(
                 _feedMore.value = if (feedNext == null) FeedMore.NONE else FeedMore.IDLE
                 _feed.value = if (result.value.items.isEmpty()) UiState.Empty else UiState.Content(result.value.items)
             }
-            // A refresh that fails keeps the entries already shown.
-            is ApiResult.Failure -> if (shown !is UiState.Content) _feed.value = UiState.Error(result)
+            // A refresh that fails keeps the entries already shown, and frees
+            // the foot of the list from a page it dropped.
+            is ApiResult.Failure -> if (shown !is UiState.Content) {
+                _feed.value = UiState.Error(result)
+            } else if (_feedMore.value == FeedMore.LOADING) {
+                _feedMore.value = FeedMore.FAILED
+            }
         }
     }
 

@@ -384,8 +384,11 @@ public class SocialStore {
                         SELECT EXISTS (SELECT 1 FROM watch_event e
                                        JOIN social_profile p ON p.user_id = e.user_id
                                        WHERE e.user_id = ? AND e.title_id = ? AND e.episode_id IS NOT NULL
-                                         AND e.watched_at > ? AND e.watched_at <= ?
+                                         AND e.watched_at > ? AND e.watched_at <= ? AND e.watched_at <= now()
                                          AND (e.watched_at, e.id) >= (?, ?)
+                                         AND NOT EXISTS (SELECT 1 FROM watch_event o
+                                                         WHERE o.user_id = e.user_id AND o.title_id = e.title_id
+                                                           AND o.watched_at = e.watched_at AND o.id <> e.id)
                                          AND e.created_at >= p.share_watching_since
                                          AND e.watched_at >= p.share_watching_since
                                          AND e.origin <> 'FILE_IMPORT')""",
