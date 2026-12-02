@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.catalog.translation;
 
+import com.dhuelin.dev.watchguru.config.CatalogProperties;
 import com.dhuelin.dev.watchguru.config.TmdbProperties;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
@@ -26,9 +27,16 @@ import java.util.Set;
  * is stored in, or anything that is not a language. A malformed header never
  * fails a request; it only means English.
  *
- * <p>Only two-letter codes the JDK knows are accepted. Every accepted value is
- * a set of rows per title and a round of provider calls, so the set has to be
- * finite whatever a client sends.
+ * <p>Only the languages in {@code watch-guru.catalog.content-languages} are
+ * accepted, which are the ones the apps ship. Every accepted value is a set of
+ * rows per title and a round of provider calls, so a client rotating through
+ * every language on earth must get English for all but those, not a fresh
+ * translation of the catalogue each time.
+ *
+ * <p>Codes are reduced to their primary subtag: {@code pt-BR} is {@code pt}.
+ * Right for the languages shipped so far; a language whose regional variants
+ * TMDB translates separately (Portuguese, Chinese) would need the region kept,
+ * and the translation tables keyed on it.
  */
 @Component
 public class ContentLanguage {
@@ -36,9 +44,15 @@ public class ContentLanguage {
     private static final Set<String> LANGUAGES = Set.of(Locale.getISOLanguages());
 
     private final String canonical;
+    private final Set<String> offered;
 
-    public ContentLanguage(TmdbProperties tmdb) {
+    public ContentLanguage(TmdbProperties tmdb, CatalogProperties catalog) {
         this.canonical = primary(tmdb.defaultLanguage()).orElse("en");
+        this.offered = catalog.contentLanguages().stream()
+                .map(ContentLanguage::primary)
+                .flatMap(Optional::stream)
+                .filter(code -> !code.equals(canonical))
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     /** The language the catalogue's own rows are stored in, e.g. {@code en}. */
@@ -62,7 +76,7 @@ public class ContentLanguage {
      */
     public Optional<String> requestedOrCurrent(String requested) {
         if (requested != null && !requested.isBlank()) {
-            return primary(requested).filter(code -> !code.equals(canonical));
+            return primary(requested).filter(offered::contains);
         }
         return ofCurrentRequest();
     }
@@ -84,7 +98,7 @@ public class ContentLanguage {
                 .filter(range -> !range.startsWith("*"))
                 .findFirst()
                 .flatMap(ContentLanguage::primary)
-                .filter(code -> !code.equals(canonical));
+                .filter(offered::contains);
     }
 
     /** The primary subtag of a BCP 47 tag, lower case, if it is a known language. */

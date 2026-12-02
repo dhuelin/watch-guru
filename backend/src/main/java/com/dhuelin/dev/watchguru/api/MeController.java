@@ -59,8 +59,12 @@ public class MeController {
     /**
      * Updates the profile fields a user controls.
      *
-     * <p>Region and language are not cosmetic: region decides which streaming
-     * offers are shown, and language is passed to the metadata provider.
+     * <p>Region is not cosmetic: it decides which streaming offers are shown.
+     * Language is stored and returned but decides nothing yet. The catalogue's
+     * text follows the language each request asks for in Accept-Language,
+     * which is the app's own and so changes with the phone's settings; a
+     * stored preference would lag behind it. The stored value is kept for
+     * what has no request to read from, such as push notification text.
      *
      * <p>Display name matters more than it looks. Sign in with Apple returns a
      * name only in the first authorisation response and never in the token, so

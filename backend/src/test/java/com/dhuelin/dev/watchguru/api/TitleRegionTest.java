@@ -10,6 +10,7 @@ import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.catalog.service.CatalogService;
 import com.dhuelin.dev.watchguru.config.AuthProperties;
+import com.dhuelin.dev.watchguru.config.CatalogProperties;
 import com.dhuelin.dev.watchguru.config.TmdbProperties;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
 import com.dhuelin.dev.watchguru.security.SecurityConfig;
@@ -62,6 +63,11 @@ class TitleRegionTest {
         @Bean
         AuthProperties authProperties() {
             return TestAuth.properties();
+        }
+
+        @Bean
+        CatalogProperties catalogProperties() {
+            return new CatalogProperties(Duration.ofDays(7), Duration.ofDays(1), List.of("de"));
         }
 
         @Bean

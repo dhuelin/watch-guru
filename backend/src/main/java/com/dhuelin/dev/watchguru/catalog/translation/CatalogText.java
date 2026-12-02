@@ -8,9 +8,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
@@ -26,10 +30,10 @@ import java.util.function.Function;
  * tagline shows the German name over the English tagline, rather than all of
  * one or all of the other.
  *
- * <p>Lookups are cached for the length of the request. A library page asks
- * for the same series' name once per row and an episode list for one series
- * many times, so the cost is one query per title (and one more for its
- * episodes, if any are shown), not one per field.
+ * <p>Lookups are cached for the length of the request. A list should call
+ * {@link #prefetch} with everything it is about to show, which costs one
+ * query per kind of row for the whole page; anything not prefetched is looked
+ * up on its own the first time it is asked for.
  */
 @Component
 public class CatalogText {
@@ -44,32 +48,44 @@ public class CatalogText {
         this.store = store;
     }
 
+    /** Loads, in one query each, the translations of everything a list is about to show. */
+    public void prefetch(Collection<Title> titles, Collection<Season> seasons, Collection<Episode> episodes) {
+        cache().ifPresent(c -> {
+            load(c.titles, ids(titles, Title::getId), store::titles, c.language);
+            load(c.seasons, ids(seasons, Season::getId), store::seasons, c.language);
+            load(c.episodes, ids(episodes, Episode::getId), store::episodes, c.language);
+        });
+    }
+
     public String titleName(Title title) {
-        return overlay(title, title.getPrimaryTitle(), TranslationStore.TitleText::name);
+        return titleText(title, title.getPrimaryTitle(), TranslationStore.TitleText::name);
     }
 
     public String tagline(Title title) {
-        return overlay(title, title.getTagline(), TranslationStore.TitleText::tagline);
+        return titleText(title, title.getTagline(), TranslationStore.TitleText::tagline);
     }
 
     public String overview(Title title) {
-        return overlay(title, title.getOverview(), TranslationStore.TitleText::overview);
+        return titleText(title, title.getOverview(), TranslationStore.TitleText::overview);
     }
 
     public String seasonName(Season season) {
-        return seasonText(season, season.getName(), TranslationStore.Text::name);
+        return text(season.getId(), season.getName(), TranslationStore.Text::name, c -> c.seasons, store::seasons);
     }
 
     public String seasonOverview(Season season) {
-        return seasonText(season, season.getOverview(), TranslationStore.Text::overview);
+        return text(season.getId(), season.getOverview(), TranslationStore.Text::overview,
+                c -> c.seasons, store::seasons);
     }
 
     public String episodeName(Episode episode) {
-        return episodeText(episode, episode.getName(), TranslationStore.Text::name);
+        return text(episode.getId(), episode.getName(), TranslationStore.Text::name,
+                c -> c.episodes, store::episodes);
     }
 
     public String episodeOverview(Episode episode) {
-        return episodeText(episode, episode.getOverview(), TranslationStore.Text::overview);
+        return text(episode.getId(), episode.getOverview(), TranslationStore.Text::overview,
+                c -> c.episodes, store::episodes);
     }
 
     public String genreName(Genre genre) {
@@ -84,48 +100,40 @@ public class CatalogText {
         return c.genres.getOrDefault(genre.getId(), genre.getName());
     }
 
-    private String overlay(Title title, String canonical, Function<TranslationStore.TitleText, String> field) {
+    private String titleText(Title title, String canonical, Function<TranslationStore.TitleText, String> field) {
+        return text(title.getId(), canonical, field, c -> c.titles, store::titles);
+    }
+
+    private <T> String text(Long id, String canonical, Function<T, String> field,
+                            Function<Cache, Map<Long, Optional<T>>> map,
+                            BiFunction<Collection<Long>, String, Map<Long, T>> loader) {
         Optional<Cache> cache = cache();
-        if (cache.isEmpty() || title.getId() == null) {
+        if (cache.isEmpty() || id == null) {
             return canonical;
         }
         Cache c = cache.get();
-        Optional<TranslationStore.TitleText> text = c.titles.computeIfAbsent(
-                title.getId(), id -> store.title(id, c.language));
-        String translated = text.map(field).orElse(null);
+        Map<Long, Optional<T>> known = map.apply(c);
+        if (!known.containsKey(id)) {
+            load(known, List.of(id), loader, c.language);
+        }
+        String translated = known.get(id).map(field).orElse(null);
         return translated == null ? canonical : translated;
     }
 
-    private String seasonText(Season season, String canonical, Function<TranslationStore.Text, String> field) {
-        Optional<Cache> cache = cache();
-        if (cache.isEmpty() || season.getId() == null) {
-            return canonical;
+    private static <T> void load(Map<Long, Optional<T>> known, Collection<Long> ids,
+                                 BiFunction<Collection<Long>, String, Map<Long, T>> loader, String language) {
+        List<Long> missing = ids.stream().filter(id -> !known.containsKey(id)).distinct().toList();
+        if (missing.isEmpty()) {
+            return;
         }
-        Cache c = cache.get();
-        // getId() on the lazy association reads the foreign key without
-        // loading the title.
-        long titleId = season.getTitle().getId();
-        Map<Long, TranslationStore.Text> seasons = c.seasons.computeIfAbsent(
-                titleId, id -> store.seasons(id, c.language));
-        return pick(seasons.get(season.getId()), canonical, field);
+        Map<Long, T> found = loader.apply(missing, language);
+        // Absent is cached too, so an untranslated row is not asked for twice.
+        missing.forEach(id -> known.put(id, Optional.ofNullable(found.get(id))));
     }
 
-    private String episodeText(Episode episode, String canonical, Function<TranslationStore.Text, String> field) {
-        Optional<Cache> cache = cache();
-        if (cache.isEmpty() || episode.getId() == null) {
-            return canonical;
-        }
-        Cache c = cache.get();
-        long titleId = episode.getTitle().getId();
-        Map<Long, TranslationStore.Text> episodes = c.episodes.computeIfAbsent(
-                titleId, id -> store.episodes(id, c.language));
-        return pick(episodes.get(episode.getId()), canonical, field);
-    }
-
-    private static String pick(TranslationStore.Text text, String canonical,
-                               Function<TranslationStore.Text, String> field) {
-        String translated = text == null ? null : field.apply(text);
-        return translated == null ? canonical : translated;
+    private static <E> List<Long> ids(Collection<E> entities, Function<E, Long> id) {
+        return entities == null ? List.of()
+                : entities.stream().filter(Objects::nonNull).map(id).filter(Objects::nonNull).toList();
     }
 
     /**
@@ -147,19 +155,21 @@ public class CatalogText {
             return Optional.empty();
         }
         Object existing = attributes.getAttribute(CACHE, RequestAttributes.SCOPE_REQUEST);
-        if (existing instanceof Cache c) {
-            return c.language == null ? Optional.empty() : Optional.of(c);
+        Cache c;
+        if (existing instanceof Cache found) {
+            c = found;
+        } else {
+            c = new Cache(language.ofCurrentRequest().orElse(null));
+            attributes.setAttribute(CACHE, c, RequestAttributes.SCOPE_REQUEST);
         }
-        Cache created = new Cache(language.ofCurrentRequest().orElse(null));
-        attributes.setAttribute(CACHE, created, RequestAttributes.SCOPE_REQUEST);
-        return created.language == null ? Optional.empty() : Optional.of(created);
+        return c.language == null ? Optional.empty() : Optional.of(c);
     }
 
     private static final class Cache {
         final String language;
         final Map<Long, Optional<TranslationStore.TitleText>> titles = new HashMap<>();
-        final Map<Long, Map<Long, TranslationStore.Text>> seasons = new HashMap<>();
-        final Map<Long, Map<Long, TranslationStore.Text>> episodes = new HashMap<>();
+        final Map<Long, Optional<TranslationStore.Text>> seasons = new HashMap<>();
+        final Map<Long, Optional<TranslationStore.Text>> episodes = new HashMap<>();
         Map<Long, String> genres;
 
         Cache(String language) {

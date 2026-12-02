@@ -165,8 +165,12 @@ because it is a composable and that lambda is not.
    picker.
 4. Set `content_language` in the new `values-<code>/strings.xml` to the
    language's own code. It is the one value there that is not a translation:
-   it is what the app asks the backend to translate the catalogue into.
-5. Run `python3 tools/check-translations.py`.
+   it is what the app asks the backend to translate the catalogue into. The
+   checker fails if it is missing or wrong.
+5. Add the code to `watch-guru.catalog.content-languages` on the backend
+   (`WATCH_GURU_CONTENT_LANGUAGES`, comma-separated), or the server answers
+   that language with English.
+6. Run `python3 tools/check-translations.py`.
 
 Plural classes are the one thing that is not mechanical. German, French,
 Italian, Spanish and Portuguese use the same `one`/`other` pair as English, so
@@ -205,10 +209,22 @@ French, and French plot summaries inside English screens would be the same
 mismatch the other way round.
 
 The server reduces the header to its first language's primary subtag (`de-AT`
-→ `de`). English in any spelling, a wildcard, a malformed header or a code that
-is not an ISO 639-1 language all mean the canonical text; none of them fails a
-request. Search, trending and import still take an explicit `language`
-parameter, and it wins over the header where it is given.
+→ `de`) and accepts it only if it is in `watch-guru.catalog.content-languages`
+(default `de`, the languages the apps ship). Anything else, English in any
+spelling, a wildcard or a malformed header means the canonical text; none of
+them fails a request. The list is closed on purpose: every language is a set
+of rows per title and a round of provider calls, and a client rotating through
+every language code must not be able to make the server translate the
+catalogue into each. Search, trending and import still take an explicit
+`language` parameter, and it wins over the header where it is given, within
+the same list.
+
+Keeping only the primary subtag is right for German. A language whose
+regional variants TMDB translates separately (Brazilian and European
+Portuguese, Simplified and Traditional Chinese) would need the region kept and
+the tables keyed on it.
+
+Every API response carries `Vary: Accept-Language`.
 
 No endpoint changed shape, so neither API client had to be regenerated.
 
@@ -222,16 +238,27 @@ have renamed it in German for everybody. Imports now always fetch the canonical
 text.
 
 Other languages live beside it, in `title_translation`, `season_translation`,
-`episode_translation` and `genre_translation` (migration V12). A title is
-translated when somebody opens it, or adds it from search, in that language:
-one request for the title and one per season, the same as the canonical import.
-Lists then show whatever has been translated. A title imported from a file or
-Trakt and never opened in German shows its English name in a German library
-until it is opened once.
+`episode_translation` and `genre_translation` (migration V12), filled in two
+steps at the moments they are needed:
 
-A translation is refreshed after the catalogue's detail TTL, and whenever the
+- **The title's own text** (name, tagline, overview, genres) when somebody
+  opens the title, or adds it from search, in that language. One provider
+  call.
+- **Season and episode text** when somebody opens its episode list. One call
+  per season, so a long series costs nothing until somebody looks at its
+  episodes.
+
+Lists then show whatever has been translated, read for the whole page in one
+query per kind of row. A title imported from a file or Trakt and never opened
+in German shows its English name in a German library until it is opened once;
+an Up Next episode shows its English name until the series' episode list has
+been opened in German.
+
+Each step is refreshed after the catalogue's detail TTL, and whenever the
 canonical row has been refreshed since — that is what picks up a new season's
-episodes.
+episodes. A provider failure is recorded as nearly expired, so it is retried
+about ten minutes later: not on every request, which would pay the provider's
+timeouts again each time, and not a week later.
 
 ### Where English stays on purpose
 
@@ -246,12 +273,14 @@ treated as "no translation" even though they are not empty:
   requested language anyway.
 - **Episode placeholders.** An episode nobody has named in German comes back as
   "Folge 4". It replaces the English name only when that is a placeholder too.
+  Only TMDB's placeholder words count, so a real name such as "Teil 2" is kept.
 
 Still English, and why:
 
 - **Push notifications** name the series in English. They are sent by a
-  scheduled job that has no request to read a language from; the user's
-  profile language could serve, once the apps keep it in step with the device.
+  scheduled job that has no request to read a language from. The profile's
+  stored `language` is the place for it, but nothing keeps it in step with the
+  phone yet, so nothing reads it.
 - **Import previews** match and show the canonical names, because matching a
   file is done on them.
 - **The widget** on iOS shows what the app last wrote to its feed, so it

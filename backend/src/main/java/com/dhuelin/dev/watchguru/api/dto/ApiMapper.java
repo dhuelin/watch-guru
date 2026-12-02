@@ -39,6 +39,26 @@ public class ApiMapper {
         this.text = text;
     }
 
+    /**
+     * Loads the translated text for a page of library rows in one query, so
+     * a German library is not one query per row. A no-op in English.
+     */
+    public void prefetchItems(List<WatchlistItem> items) {
+        text.prefetch(items.stream().map(WatchlistItem::getTitle).toList(), List.of(), List.of());
+    }
+
+    /** As {@link #prefetchItems}, for Up Next: the series and the next episode of each. */
+    public void prefetchUpNext(List<UpNextService.UpNext> entries) {
+        text.prefetch(entries.stream().map(UpNextService.UpNext::title).toList(), List.of(),
+                entries.stream().map(UpNextService.UpNext::nextEpisode).toList());
+    }
+
+    /** As {@link #prefetchItems}, for a page of history. */
+    public void prefetchEvents(List<WatchEvent> events) {
+        text.prefetch(events.stream().map(WatchEvent::getTitle).toList(), List.of(),
+                events.stream().map(WatchEvent::getEpisode).filter(java.util.Objects::nonNull).toList());
+    }
+
     public Responses.UserResponse toUser(AppUser user) {
         return new Responses.UserResponse(user.getId(), user.getEmail(), user.getDisplayName(),
                 user.getRegion(), user.getLanguage(), user.getTimeZone());
@@ -226,6 +246,10 @@ public class ApiMapper {
     }
 
     public Responses.SeasonsResponse toSeasons(EpisodeListService.SeasonListing listing) {
+        text.prefetch(List.of(listing.title()),
+                listing.seasons().stream().map(EpisodeListService.SeasonWithEpisodes::season)
+                        .filter(java.util.Objects::nonNull).toList(),
+                listing.seasons().stream().flatMap(s -> s.episodes().stream()).toList());
         return new Responses.SeasonsResponse(
                 listing.title().getId(),
                 text.titleName(listing.title()),

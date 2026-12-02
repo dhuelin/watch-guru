@@ -18,9 +18,8 @@
 -- which is stored as null for the same reason: "no German plot summary" should
 -- show the English one, not a blank.
 --
--- language is an ISO 639-1 code, lower case: "de", not "de-DE". The apps ship
--- one German, and TMDB holds most of its translations per language rather than
--- per country.
+-- language is an ISO 639-1 code, lower case: "de", not "de-DE", and only one
+-- the server is configured to offer (watch-guru.catalog.content-languages).
 
 CREATE TABLE title_translation
 (
@@ -29,7 +28,14 @@ CREATE TABLE title_translation
     primary_title VARCHAR(512),
     tagline       VARCHAR(512),
     overview      TEXT,
-    fetched_at    TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    -- When the title's own text was fetched, and when its seasons' and
+    -- episodes' text was. Separate because they are fetched at different
+    -- moments: the title when it is opened (one provider call), the episodes
+    -- only when its episode list is (one call per season). A failed fetch
+    -- writes a time just short of expiry, so it is retried in minutes rather
+    -- than on every request or after a week.
+    fetched_at          TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    episodes_fetched_at TIMESTAMP(6) WITH TIME ZONE,
     PRIMARY KEY (title_id, language)
 );
 
@@ -42,21 +48,14 @@ CREATE TABLE season_translation
     PRIMARY KEY (season_id, language)
 );
 
--- title_id is the episode's own, repeated so that every translated episode of
--- a series can be read in one indexed query: an episode list or an Up Next
--- row knows its series, and joining through season for every row would cost
--- the same lookup a second time.
 CREATE TABLE episode_translation
 (
     episode_id BIGINT       NOT NULL REFERENCES episode (id) ON DELETE CASCADE,
     language   VARCHAR(8)   NOT NULL,
-    title_id   BIGINT       NOT NULL REFERENCES title (id) ON DELETE CASCADE,
     name       VARCHAR(512),
     overview   TEXT,
     PRIMARY KEY (episode_id, language)
 );
-
-CREATE INDEX idx_episode_translation_title ON episode_translation (title_id, language);
 
 CREATE TABLE genre_translation
 (

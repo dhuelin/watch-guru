@@ -152,7 +152,7 @@ public class TitleController {
                                                @RequestParam(required = false) @LanguageTag String language) {
         Title title = catalog.importTitle(titleType, providerId);
         Optional<String> requested = contentLanguage.requestedOrCurrent(language);
-        translations.ensure(title, requested);
+        translations.ensureTitle(title, requested);
         text.useForThisRequest(requested);
         return mapper.toTitle(title, availability.offersFor(title, region(null)));
     }
@@ -172,7 +172,7 @@ public class TitleController {
                                        @RequestParam(required = false) @CountryCode String region) {
         Title title = titles.findById(titleId)
                 .orElseThrow(() -> NotFoundException.of("Title", titleId));
-        translations.ensure(title, contentLanguage.ofCurrentRequest());
+        translations.ensureTitle(title, contentLanguage.ofCurrentRequest());
         WatchlistItem item = items
                 .findByUserIdAndTitleId(currentUser.require().getId(), titleId)
                 .orElse(null);
@@ -191,9 +191,15 @@ public class TitleController {
     @GetMapping("/{titleId}/seasons")
     @Operation(operationId = "getSeasons")
     public Responses.SeasonsResponse seasons(@PathVariable Long titleId) {
-        // Usually a no-op: the detail screen asked a moment ago. Here as well
-        // because the episode list can be reached without it, from Up Next.
-        titles.findById(titleId).ifPresent(title -> translations.ensure(title, contentLanguage.ofCurrentRequest()));
+        // The title's own text is usually already there from the detail
+        // screen; the episode list is reachable without it, from Up Next.
+        // Episodes are translated here and only here, because this is the
+        // one screen that shows all of them.
+        Optional<String> language = contentLanguage.ofCurrentRequest();
+        titles.findById(titleId).ifPresent(title -> {
+            translations.ensureTitle(title, language);
+            translations.ensureEpisodes(title, language);
+        });
         return mapper.toSeasons(episodeList.seasonsFor(currentUser.require().getId(), titleId));
     }
 

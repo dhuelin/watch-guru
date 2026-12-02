@@ -45,7 +45,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -77,6 +80,8 @@ class CatalogTranslationOverHttpTest {
     private EpisodeRepository episodes;
     @Autowired
     private GenreRepository genres;
+    @Autowired
+    private TranslationStore store;
 
     @MockitoBean
     private MetadataProvider provider;
@@ -85,6 +90,7 @@ class CatalogTranslationOverHttpTest {
     private Title series;
     private long genreTmdbId;
     private String englishName;
+    private Episode pilot;
 
     @BeforeEach
     void setUp() {
@@ -108,7 +114,7 @@ class CatalogTranslationOverHttpTest {
         Season one = new Season(series, 1);
         one.setName("Season 1");
         one = seasons.save(one);
-        episodes.save(episode(one, 1, "Pilot", "Walt is diagnosed."));
+        pilot = episodes.save(episode(one, 1, "Pilot", "Walt is diagnosed."));
         episodes.save(episode(one, 2, "Cat's in the Bag...", "Walt and Jesse clean up."));
     }
 
@@ -147,7 +153,12 @@ class CatalogTranslationOverHttpTest {
                 .andExpect(jsonPath("$.overview").value("Ein Chemielehrer wird kriminell."))
                 // TMDB had no German tagline, and an empty one must not blank the English.
                 .andExpect(jsonPath("$.tagline").value("Remember my name"))
-                .andExpect(jsonPath("$.genres[0].name").value("Krimi"));
+                .andExpect(jsonPath("$.genres[0].name").value("Krimi"))
+                .andExpect(header().stringValues("Vary", org.hamcrest.Matchers.hasItem("Accept-Language")));
+
+        // Opening the title costs one call; the seasons are left for the
+        // episode list, the one screen that shows them.
+        verify(provider, never()).fetchSeason(anyLong(), anyInt(), any());
 
         mvc.perform(get("/api/v1/titles/" + series.getId() + "/seasons")
                         .header(HttpHeaders.AUTHORIZATION, bearer)
@@ -230,5 +241,83 @@ class CatalogTranslationOverHttpTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.primaryTitle").value(squid.getPrimaryTitle()))
                 .andExpect(jsonPath("$.overview").value("Hunderte verschuldete Spieler..."));
+    }
+
+    @Test
+    @DisplayName("a season that fails is retried in minutes, not after a week, and not on every request")
+    void failedSeasonIsRetriedSoon() throws Exception {
+        providerSpeaksGerman();
+        when(provider.fetchSeason(series.getTmdbId(), 1, "de"))
+                .thenThrow(new MetadataProviderException("TMDB is down"));
+
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(get("/api/v1/titles/" + series.getId() + "/seasons")
+                            .header(HttpHeaders.AUTHORIZATION, bearer)
+                            .header(HttpHeaders.ACCEPT_LANGUAGE, "de"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.seasons[0].episodes[0].name").value("Pilot"));
+        }
+
+        verify(provider, times(1)).fetchSeason(series.getTmdbId(), 1, "de");
+        Instant retryAt = store.title(series.getId(), "de").orElseThrow().episodesFetchedAt()
+                .plus(java.time.Duration.ofDays(7));
+        assertThat(retryAt).isBetween(Instant.now().plusSeconds(8 * 60), Instant.now().plusSeconds(11 * 60));
+    }
+
+    @Test
+    @DisplayName("history and Up Next show translated names, for the whole page at once")
+    void listsAreTranslated() throws Exception {
+        providerSpeaksGerman();
+        mvc.perform(get("/api/v1/titles/" + series.getId() + "/seasons")
+                        .header(HttpHeaders.AUTHORIZATION, bearer)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "de"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/me/watch-events/episode")
+                        .header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"episodeId\":" + pilot.getId() + "}"))
+                .andExpect(status().is2xxSuccessful());
+
+        mvc.perform(get("/api/v1/me/history")
+                        .header(HttpHeaders.AUTHORIZATION, bearer)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "de"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].primaryTitle").value("Breaking Bad (DE)"))
+                .andExpect(jsonPath("$[0].episodeName").value("Der Anfang"));
+        mvc.perform(get("/api/v1/me/history").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].episodeName").value("Pilot"));
+    }
+
+    @Test
+    @DisplayName("adding a title in German translates it, and leaves the shared row English")
+    void addingInGermanKeepsTheSharedRowEnglish() throws Exception {
+        providerSpeaksGerman();
+
+        mvc.perform(post("/api/v1/me/watchlist")
+                        .header(HttpHeaders.AUTHORIZATION, bearer)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "de")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"titleType\":\"TV_SERIES\",\"providerId\":" + series.getTmdbId() + "}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.title.primaryTitle").value("Breaking Bad (DE)"));
+
+        // One call, for the German text; the shared row is never fetched in
+        // the caller's language (it used to be, with the profile's).
+        verify(provider, times(1)).fetchDetail(any(), anyLong(), any());
+        verify(provider).fetchDetail(TitleType.TV_SERIES, series.getTmdbId(), "de");
+        assertThat(titles.findById(series.getId()).orElseThrow().getPrimaryTitle()).isEqualTo(englishName);
+    }
+
+    @Test
+    @DisplayName("a language the server does not offer gets English, and costs no provider call")
+    void unofferedLanguageIsEnglish() throws Exception {
+        mvc.perform(get("/api/v1/titles/" + series.getId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "ja"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.primaryTitle").value(englishName));
+
+        verify(provider, never()).fetchDetail(any(), anyLong(), any());
     }
 }

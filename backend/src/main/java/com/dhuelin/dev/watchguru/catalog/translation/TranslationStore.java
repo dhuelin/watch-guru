@@ -1,10 +1,12 @@
 package com.dhuelin.dev.watchguru.catalog.translation;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,12 +20,16 @@ import java.util.Optional;
  * series in German at the same moment must both succeed: an
  * {@code INSERT ... ON CONFLICT} does that in one statement, where an entity
  * would read, then lose a race on the primary key.
+ *
+ * <p>Reads take a set of ids, so a list screen costs one query per kind of
+ * row however many rows it shows.
  */
 @Repository
 public class TranslationStore {
 
-    /** Text for one title. Any field may be null: the provider had none. */
-    public record TitleText(String name, String tagline, String overview, Instant fetchedAt) {
+    /** Text for one title. Any text field may be null: the provider had none. */
+    public record TitleText(String name, String tagline, String overview,
+                            Instant fetchedAt, Instant episodesFetchedAt) {
     }
 
     /** Text for one season or episode. */
@@ -34,6 +40,10 @@ public class TranslationStore {
     public record EpisodeText(long episodeId, String name, String overview) {
     }
 
+    /** A stored episode: its id and its canonical name. */
+    public record StoredEpisode(long id, String name) {
+    }
+
     private final JdbcTemplate jdbc;
 
     public TranslationStore(JdbcTemplate jdbc) {
@@ -41,36 +51,41 @@ public class TranslationStore {
     }
 
     public Optional<TitleText> title(long titleId, String language) {
-        return jdbc.query("""
-                        SELECT primary_title, tagline, overview, fetched_at
-                        FROM title_translation WHERE title_id = ? AND language = ?""",
-                (rs, n) -> new TitleText(rs.getString(1), rs.getString(2), rs.getString(3),
-                        rs.getTimestamp(4).toInstant()),
-                titleId, language).stream().findFirst();
+        return Optional.ofNullable(titles(List.of(titleId), language).get(titleId));
     }
 
-    public Map<Long, Text> seasons(long titleId, String language) {
-        Map<Long, Text> out = new HashMap<>();
-        jdbc.query("""
-                        SELECT st.season_id, st.name, st.overview
-                        FROM season_translation st JOIN season s ON s.id = st.season_id
-                        WHERE s.title_id = ? AND st.language = ?""",
-                rs -> {
-                    out.put(rs.getLong(1), new Text(rs.getString(2), rs.getString(3)));
-                },
-                titleId, language);
+    public Map<Long, TitleText> titles(Collection<Long> titleIds, String language) {
+        Map<Long, TitleText> out = new HashMap<>();
+        byIds("""
+                        SELECT title_id, primary_title, tagline, overview, fetched_at, episodes_fetched_at
+                        FROM title_translation WHERE language = ? AND title_id = ANY(?)""",
+                language, titleIds, rs -> {
+                    Timestamp episodes = rs.getTimestamp(6);
+                    out.put(rs.getLong(1), new TitleText(rs.getString(2), rs.getString(3), rs.getString(4),
+                            rs.getTimestamp(5).toInstant(), episodes == null ? null : episodes.toInstant()));
+                });
         return out;
     }
 
-    public Map<Long, Text> episodes(long titleId, String language) {
+    public Map<Long, Text> seasons(Collection<Long> seasonIds, String language) {
         Map<Long, Text> out = new HashMap<>();
-        jdbc.query("""
-                        SELECT episode_id, name, overview
-                        FROM episode_translation WHERE title_id = ? AND language = ?""",
-                rs -> {
+        byIds("""
+                        SELECT season_id, name, overview
+                        FROM season_translation WHERE language = ? AND season_id = ANY(?)""",
+                language, seasonIds, rs -> {
                     out.put(rs.getLong(1), new Text(rs.getString(2), rs.getString(3)));
-                },
-                titleId, language);
+                });
+        return out;
+    }
+
+    public Map<Long, Text> episodes(Collection<Long> episodeIds, String language) {
+        Map<Long, Text> out = new HashMap<>();
+        byIds("""
+                        SELECT episode_id, name, overview
+                        FROM episode_translation WHERE language = ? AND episode_id = ANY(?)""",
+                language, episodeIds, rs -> {
+                    out.put(rs.getLong(1), new Text(rs.getString(2), rs.getString(3)));
+                });
         return out;
     }
 
@@ -85,6 +100,18 @@ public class TranslationStore {
         return out;
     }
 
+    private void byIds(String sql, String language, Collection<Long> ids, RowCallbackHandler rows) {
+        if (ids.isEmpty()) {
+            return;
+        }
+        jdbc.query(con -> {
+            var statement = con.prepareStatement(sql);
+            statement.setString(1, language);
+            statement.setArray(2, con.createArrayOf("bigint", ids.toArray()));
+            return statement;
+        }, rows);
+    }
+
     /** The series' season ids by season number. */
     public Map<Integer, Long> seasonIds(long titleId) {
         Map<Integer, Long> out = new HashMap<>();
@@ -96,12 +123,8 @@ public class TranslationStore {
         return out;
     }
 
-    /** A stored episode: its id and its canonical name. */
-    public record StoredEpisode(long id, String name) {
-    }
-
     /** One season's episodes by episode number. */
-    public Map<Integer, StoredEpisode> episodes(long seasonId) {
+    public Map<Integer, StoredEpisode> storedEpisodes(long seasonId) {
         Map<Integer, StoredEpisode> out = new HashMap<>();
         jdbc.query("SELECT episode_number, id, name FROM episode WHERE season_id = ?",
                 rs -> {
@@ -124,6 +147,27 @@ public class TranslationStore {
                 titleId, language, name, tagline, overview, Timestamp.from(fetchedAt));
     }
 
+    /**
+     * Records when the title's text was last attempted, keeping whatever text
+     * is already there. A first attempt that fails leaves an empty row, which
+     * reads as "no translation" and falls back to the canonical text.
+     */
+    public void markTitle(long titleId, String language, Instant fetchedAt) {
+        jdbc.update("""
+                        INSERT INTO title_translation (title_id, language, fetched_at) VALUES (?, ?, ?)
+                        ON CONFLICT (title_id, language) DO UPDATE SET fetched_at = EXCLUDED.fetched_at""",
+                titleId, language, Timestamp.from(fetchedAt));
+    }
+
+    /** Records when the seasons' and episodes' text was last attempted. */
+    public void markEpisodes(long titleId, String language, Instant fetchedAt) {
+        jdbc.update("""
+                        INSERT INTO title_translation (title_id, language, fetched_at, episodes_fetched_at)
+                        VALUES (?, ?, ?, ?)
+                        ON CONFLICT (title_id, language) DO UPDATE SET episodes_fetched_at = EXCLUDED.episodes_fetched_at""",
+                titleId, language, Timestamp.from(Instant.EPOCH), Timestamp.from(fetchedAt));
+    }
+
     public void saveSeason(long seasonId, String language, String name, String overview) {
         jdbc.update("""
                         INSERT INTO season_translation (season_id, language, name, overview)
@@ -133,21 +177,20 @@ public class TranslationStore {
                 seasonId, language, name, overview);
     }
 
-    public void saveEpisodes(long titleId, String language, List<EpisodeText> episodes) {
+    public void saveEpisodes(String language, List<EpisodeText> episodes) {
         if (episodes.isEmpty()) {
             return;
         }
         jdbc.batchUpdate("""
-                        INSERT INTO episode_translation (episode_id, language, title_id, name, overview)
-                        VALUES (?, ?, ?, ?, ?)
+                        INSERT INTO episode_translation (episode_id, language, name, overview)
+                        VALUES (?, ?, ?, ?)
                         ON CONFLICT (episode_id, language) DO UPDATE SET
                             name = EXCLUDED.name, overview = EXCLUDED.overview""",
                 episodes, episodes.size(), (ps, e) -> {
                     ps.setLong(1, e.episodeId());
                     ps.setString(2, language);
-                    ps.setLong(3, titleId);
-                    ps.setString(4, e.name());
-                    ps.setString(5, e.overview());
+                    ps.setString(3, e.name());
+                    ps.setString(4, e.overview());
                 });
     }
 

@@ -91,6 +91,7 @@ public class WatchlistController {
         // Availability is still omitted: that one would mean a provider
         // round-trip per row, which no amount of batching fixes. Fetch a single
         // title to get its offers.
+        mapper.prefetchItems(items.getContent());
         return items.getContent().stream()
                 .map(item -> mapper.toWatchlistItem(
                         item, List.of(), progress.get(item.getTitle().getId())))
@@ -131,7 +132,7 @@ public class WatchlistController {
                 userId, request.titleType(), request.providerId(), request.statusOrDefault());
         // Search adds straight from a result row, without opening the title,
         // so this is the only chance before the library shows its name.
-        translations.ensure(item.getTitle(), contentLanguage.ofCurrentRequest());
+        translations.ensureTitle(item.getTitle(), contentLanguage.ofCurrentRequest());
         return mapper.toWatchlistItem(item, List.of());
     }
 
