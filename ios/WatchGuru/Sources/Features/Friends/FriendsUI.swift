@@ -74,6 +74,50 @@ struct SocialFailureView: View {
     }
 }
 
+/// One entry of the feed: who watched what, and when. On a person's own
+/// profile the name is left out, since the whole list is theirs.
+struct FeedRow: View {
+    let item: FeedItemResponse
+    let showPerson: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
+                .frame(width: 40)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+            VStack(alignment: .leading, spacing: 2) {
+                headline.lineLimit(2)
+                Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var what: String {
+        if item.episodeCount > 1 {
+            String(localized: "\(item.episodeCount) episodes of \(item.title)")
+        } else if item.episodeCount == 1, let code = item.episodeCode {
+            "\(item.title), \(code)"
+        } else {
+            item.title
+        }
+    }
+
+    private var headline: Text {
+        showPerson ? Text("\(item.name) watched \(what)") : Text(verbatim: what)
+    }
+
+    private var detail: String {
+        [
+            item.episodeCount == 1 ? item.episodeName : nil,
+            item.rewatch ? String(localized: "Rewatch") : nil,
+            item.watchedAt.formatted(.relative(presentation: .named)),
+        ]
+        .compactMap { $0 }
+        .joined(separator: " · ")
+    }
+}
+
 /// A person's initial in a circle.
 ///
 /// No profile pictures, on purpose: a photo is the one thing on a profile that

@@ -50,7 +50,8 @@ allows it.
 - **Delete your Friends profile** at any time, which deletes it and every follow.
   Deleting your account deletes everything.
 
-What you watch is not shown to anyone through Friends.
+What you watch is not shown to anyone through Friends unless you turn on
+**Share what I watch**, and then only to your approved followers.
 
 ## What happens to a report
 

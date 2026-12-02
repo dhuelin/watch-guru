@@ -17,6 +17,7 @@ struct EditSocialProfileView: View {
     @State private var name = ""
     @State private var visibility: WatchGuruAPI.Visibility = .approved
     @State private var accepted = false
+    @State private var shareWatching = false
     @State private var isSaving = false
     @State private var failure: APIFailure?
 
@@ -121,6 +122,14 @@ struct EditSocialProfileView: View {
                 }
             }
 
+            Section {
+                Toggle("Share what I watch", isOn: $shareWatching)
+            } header: {
+                Text("What you watch")
+            } footer: {
+                Text("Approved followers see the films and episodes you log from now on, for 30 days. Imports and adult titles are never shared.")
+            }
+
             if needsAgreement {
                 Section {
                     Toggle("I agree to the community guidelines", isOn: $accepted)
@@ -147,6 +156,7 @@ struct EditSocialProfileView: View {
                 handle = own.handle
                 name = own.name
                 visibility = own.visibility
+                shareWatching = own.shareWatching
             }
             state = .content(status)
         } catch {
@@ -163,7 +173,8 @@ struct EditSocialProfileView: View {
                 handle: handle,
                 name: name.trimmingCharacters(in: .whitespaces),
                 visibility: visibility,
-                acceptedGuidelinesVersion: needsAgreement ? status.guidelinesVersion : nil
+                acceptedGuidelinesVersion: needsAgreement ? status.guidelinesVersion : nil,
+                shareWatching: shareWatching
             )
             dismiss()
         } catch {

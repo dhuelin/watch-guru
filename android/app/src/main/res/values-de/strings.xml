@@ -329,7 +329,7 @@
     <!-- Friends: profiles, following, blocking and reporting (#90). -->
     <string name="tab_friends">Freunde</string>
     <string name="social_intro_title">Freunde finden</string>
-    <string name="social_intro_body">Erstelle ein Profil, um Freunde zu finden und euch gegenseitig zu folgen. Was du schaust, bleibt privat: Andere sehen nur deinen Namen, deinen @Benutzernamen und wem du folgst.</string>
+    <string name="social_intro_body">Erstelle ein Profil, um Freunde zu finden und euch gegenseitig zu folgen. Was du schaust, bleibt privat, außer du teilst es mit deinen Followern.</string>
     <string name="social_create_profile">Profil erstellen</string>
     <string name="social_unavailable">Diese Funktion ist gerade nicht verfügbar.</string>
     <string name="social_search_hint">Nach Name oder @Benutzername suchen</string>
@@ -375,6 +375,21 @@
     <string name="social_error_too_many_follows">Du bist heute schon sehr vielen Leuten gefolgt. Bitte versuch es morgen wieder.</string>
     <string name="social_error_hidden">Eine Moderatorin oder ein Moderator hat dein Profil ausgeblendet. Du kannst gerade keine anderen Profile ansehen oder ihnen folgen.</string>
     <string name="social_error_banned">Dieses Konto kann Freunde nicht nutzen.</string>
+    <string name="social_watching_label">Was du schaust</string>
+    <string name="social_share_watching">Teilen, was ich schaue</string>
+    <string name="social_share_watching_detail">Bestätigte Follower sehen die Filme und Folgen, die du ab jetzt einträgst, 30 Tage lang. Importe und Titel für Erwachsene werden nie geteilt.</string>
+    <string name="social_feed_title">Von Leuten, denen du folgst</string>
+    <string name="social_feed_empty">Noch nichts. Wenn Leute, denen du folgst, teilen, was sie schauen, erscheint es hier.</string>
+    <string name="social_feed_share_yours">Teile, was du schaust</string>
+    <string name="social_recently_watched">Zuletzt geschaut</string>
+    <string name="social_recently_watched_empty">In den letzten 30 Tagen nichts geteilt.</string>
+    <string name="social_feed_watched">%1$s hat %2$s geschaut</string>
+    <string name="social_feed_episode">%1$s, %2$s</string>
+    <string name="social_feed_rewatch">Erneut geschaut</string>
+    <plurals name="social_feed_episodes">
+        <item quantity="one">%1$d Folge von %2$s</item>
+        <item quantity="other">%1$d Folgen von %2$s</item>
+    </plurals>
     <string name="social_error_connections_private">Nur bestätigte Follower können diese Liste sehen.</string>
     <plurals name="social_everyone_accepts">
         <item quantity="one">%d offene Follower-Anfrage wird angenommen.</item>

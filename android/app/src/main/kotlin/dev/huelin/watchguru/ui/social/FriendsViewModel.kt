@@ -3,11 +3,13 @@ package dev.huelin.watchguru.ui.social
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.api.models.FeedItemResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.contentOrNull
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +26,8 @@ internal const val MIN_PEOPLE_QUERY = 2
 private const val DEBOUNCE_MS = 300L
 
 /**
- * The Friends tab: the caller's own profile, and finding other people.
+ * The Friends tab: the caller's own profile, what the people they follow have
+ * been watching, and finding other people.
  *
  * Status is re-read whenever the tab comes back into view, because the screens
  * it opens are where counts and requests change.
@@ -43,6 +46,12 @@ class FriendsViewModel @Inject constructor(
     /** [UiState.Empty] while the box holds too little to search for. */
     private val _results = MutableStateFlow<UiState<List<SocialUserResponse>>>(UiState.Empty)
     val results: StateFlow<UiState<List<SocialUserResponse>>> = _results.asStateFlow()
+
+    /** What people the caller follows have watched; loaded with the status, a page at a time after. */
+    private val _feed = MutableStateFlow<UiState<List<FeedItemResponse>>>(UiState.Loading)
+    val feed: StateFlow<UiState<List<FeedItemResponse>>> = _feed.asStateFlow()
+    private var feedNext: String? = null
+    private var feedLoadingMore = false
 
     private val _leaving = MutableStateFlow(false)
     val leaving: StateFlow<Boolean> = _leaving.asStateFlow()
@@ -65,7 +74,42 @@ class FriendsViewModel @Inject constructor(
                 // Keep what is on screen when a background refresh fails.
                 is ApiResult.Failure -> if (current is UiState.Content) current else UiState.Error(result)
             }
+            val own = _status.value.contentOrNull()?.profile
+            if (own != null && !own.hidden && own.guidelinesAccepted) loadFeed()
         }
+    }
+
+    private suspend fun loadFeed() {
+        val shown = _feed.value
+        when (val result = social.feed(null)) {
+            is ApiResult.Success -> {
+                feedNext = result.value.next
+                _feed.value = if (result.value.items.isEmpty()) UiState.Empty else UiState.Content(result.value.items)
+            }
+            // A refresh that fails keeps the entries already shown.
+            is ApiResult.Failure -> if (shown !is UiState.Content) _feed.value = UiState.Error(result)
+        }
+    }
+
+    /** Called as the last entries come into view. */
+    fun loadMoreFeed() {
+        val shown = (_feed.value as? UiState.Content)?.value ?: return
+        val cursor = feedNext ?: return
+        if (feedLoadingMore) return
+        feedLoadingMore = true
+        viewModelScope.launch {
+            val result = social.feed(cursor)
+            if (result is ApiResult.Success) {
+                feedNext = result.value.next
+                _feed.value = UiState.Content(shown + result.value.items)
+            }
+            feedLoadingMore = false
+        }
+    }
+
+    fun retryFeed() {
+        _feed.value = UiState.Loading
+        viewModelScope.launch { loadFeed() }
     }
 
     fun setQuery(value: String) {

@@ -39,6 +39,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.FeedItemResponse
 import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.api.models.SocialProfileResponse
@@ -61,9 +64,11 @@ fun UserProfileScreen(
     onEditOwn: () -> Unit,
     onOpenFollowers: (String) -> Unit,
     onOpenFollowing: (String) -> Unit,
+    onOpenTitle: (Long) -> Unit,
     viewModel: UserProfileViewModel = hiltViewModel(),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val watching by viewModel.watching.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val event by viewModel.event.collectAsStateWithLifecycle()
     var menuOpen by remember { mutableStateOf(false) }
@@ -148,6 +153,8 @@ fun UserProfileScreen(
                 onEditOwn = onEditOwn,
                 onOpenFollowers = { onOpenFollowers(state.value.handle) },
                 onOpenFollowing = { onOpenFollowing(state.value.handle) },
+                watching = watching,
+                onOpenTitle = onOpenTitle,
                 modifier = modifier,
             )
             else -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -202,6 +209,8 @@ private fun Profile(
     onEditOwn: () -> Unit,
     onOpenFollowers: () -> Unit,
     onOpenFollowing: () -> Unit,
+    watching: List<FeedItemResponse>?,
+    onOpenTitle: (Long) -> Unit,
     modifier: Modifier,
 ) {
     Column(
@@ -288,6 +297,28 @@ private fun Profile(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+            }
+        }
+
+        if (watching != null) {
+            Text(
+                text = stringResource(R.string.social_recently_watched),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 24.dp, bottom = 4.dp)
+                    .semantics { heading() },
+            )
+            if (watching.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.social_recently_watched_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                watching.forEach { FeedRow(it, showPerson = false, onOpenTitle = onOpenTitle) }
             }
         }
     }

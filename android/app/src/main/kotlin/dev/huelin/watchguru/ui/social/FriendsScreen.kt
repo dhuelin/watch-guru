@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -68,6 +70,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.FeedItemResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
@@ -94,11 +97,13 @@ fun FriendsScreen(
     onOpenFollowing: (String) -> Unit,
     onOpenRequests: () -> Unit,
     onOpenBlocked: () -> Unit,
+    onOpenTitle: (Long) -> Unit,
     viewModel: FriendsViewModel = hiltViewModel(),
 ) {
     val status by viewModel.status.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
+    val feed by viewModel.feed.collectAsStateWithLifecycle()
     val leaving by viewModel.leaving.collectAsStateWithLifecycle()
     val actionFailure by viewModel.actionFailure.collectAsStateWithLifecycle()
     var menuOpen by remember { mutableStateOf(false) }
@@ -188,6 +193,10 @@ fun FriendsScreen(
                     onQuery = viewModel::setQuery,
                     results = results,
                     onRetrySearch = viewModel::retrySearch,
+                    feed = feed,
+                    onMoreFeed = viewModel::loadMoreFeed,
+                    onRetryFeed = viewModel::retryFeed,
+                    onOpenTitle = onOpenTitle,
                     onEditProfile = onEditProfile,
                     onOpenUser = onOpenUser,
                     onOpenFollowers = { onOpenFollowers(own.handle) },
@@ -263,6 +272,10 @@ private fun ProfileAndSearch(
     onQuery: (String) -> Unit,
     results: UiState<List<SocialUserResponse>>,
     onRetrySearch: () -> Unit,
+    feed: UiState<List<FeedItemResponse>>,
+    onMoreFeed: () -> Unit,
+    onRetryFeed: () -> Unit,
+    onOpenTitle: (Long) -> Unit,
     onEditProfile: () -> Unit,
     onOpenUser: (String) -> Unit,
     onOpenFollowers: () -> Unit,
@@ -330,7 +343,10 @@ private fun ProfileAndSearch(
             )
         }
         when (results) {
-            is UiState.Empty -> item(key = "prompt") { Hint(stringResource(R.string.social_search_prompt)) }
+            // Nothing typed: what the people one follows have been watching.
+            is UiState.Empty -> if (!own.hidden && own.guidelinesAccepted) {
+                feedItems(own, feed, onMoreFeed, onRetryFeed, onOpenTitle, onEditProfile)
+            }
             is UiState.Loading -> item(key = "loading") {
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
@@ -351,6 +367,57 @@ private fun ProfileAndSearch(
             }
         }
     }
+}
+
+private fun LazyListScope.feedItems(
+    own: OwnSocialProfileResponse,
+    feed: UiState<List<FeedItemResponse>>,
+    onMore: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenTitle: (Long) -> Unit,
+    onEditProfile: () -> Unit,
+) {
+    item(key = "feed-heading") {
+        Text(
+            text = stringResource(R.string.social_feed_title),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
+                .semantics { heading() },
+        )
+    }
+    when (feed) {
+        is UiState.Content -> itemsIndexed(
+            feed.value,
+            key = { index, it -> "feed-$index-${it.handle}-${it.titleId}-${it.watchedAt}" },
+        ) { index, entry ->
+            if (index >= feed.value.size - 5) {
+                LaunchedEffect(feed.value.size) { onMore() }
+            }
+            FeedRow(entry, showPerson = true, onOpenTitle = onOpenTitle)
+        }
+        is UiState.Error -> item(key = "feed-error") {
+            SocialErrorView(failure = feed.failure, onRetry = onRetry, verticalArrangement = Arrangement.Top)
+        }
+        is UiState.Loading -> item(key = "feed-loading") {
+            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        }
+        else -> item(key = "feed-empty") {
+            Column {
+                Hint(stringResource(R.string.social_feed_empty))
+                // Says how to join in, once, to someone who has not.
+                if (!own.shareWatching) {
+                    TextButton(onClick = onEditProfile, modifier = Modifier.padding(horizontal = 8.dp)) {
+                        Text(stringResource(R.string.social_feed_share_yours))
+                    }
+                }
+            }
+        }
+    }
+    item(key = "search-prompt") { Hint(stringResource(R.string.social_search_prompt)) }
 }
 
 @Composable
