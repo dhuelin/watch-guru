@@ -7,6 +7,7 @@ import okhttp3.RequestBody
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+import dev.huelin.watchguru.api.models.FeedPageResponse
 import dev.huelin.watchguru.api.models.FollowResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
 import dev.huelin.watchguru.api.models.ReportUser
@@ -81,6 +82,19 @@ interface SocialControllerApi {
     suspend fun followUser(@Path("handle") handle: kotlin.String): Response<FollowResponse>
 
     /**
+     * GET api/v1/social/feed
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param cursor  (optional)
+     * @return [FeedPageResponse]
+     */
+    @GET("api/v1/social/feed")
+    suspend fun getSocialFeed(@Query("cursor") cursor: kotlin.String? = null): Response<FeedPageResponse>
+
+    /**
      * GET api/v1/social/users/{handle}
      * 
      * 
@@ -104,6 +118,20 @@ interface SocialControllerApi {
      */
     @GET("api/v1/social/me")
     suspend fun getSocialStatus(): Response<SocialStatusResponse>
+
+    /**
+     * GET api/v1/social/users/{handle}/watching
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param handle 
+     * @param cursor  (optional)
+     * @return [FeedPageResponse]
+     */
+    @GET("api/v1/social/users/{handle}/watching")
+    suspend fun getSocialWatching(@Path("handle") handle: kotlin.String, @Query("cursor") cursor: kotlin.String? = null): Response<FeedPageResponse>
 
     /**
      * GET api/v1/social/blocks

@@ -2,6 +2,8 @@ package com.dhuelin.dev.watchguru.social;
 
 import com.dhuelin.dev.watchguru.config.SocialProperties;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -13,7 +15,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -67,14 +71,26 @@ public class SocialService {
      */
     private static final List<String> IMPERSONATING = List.of("watchguru", "moderator", "official");
 
+    /** How far back the feed and a profile's recent watching reach. */
+    static final Duration WATCHING_WINDOW = Duration.ofDays(30);
+
+    /** Episodes of one series watched within this of each other show as one entry. */
+    static final Duration BINGE_GAP = Duration.ofHours(12);
+
+    /** Viewings read for one page of the feed, before episodes are grouped. */
+    static final int FEED_BATCH = 100;
+
     private final SocialStore store;
+    private final WatchEventRepository events;
     private final ContentFilter filter;
     private final SocialProperties properties;
     private final Clock clock;
     private final Set<String> reserved = new HashSet<>();
 
-    public SocialService(SocialStore store, ContentFilter filter, SocialProperties properties, Clock clock) {
+    public SocialService(SocialStore store, WatchEventRepository events, ContentFilter filter,
+                         SocialProperties properties, Clock clock) {
         this.store = store;
+        this.events = events;
         this.filter = filter;
         this.properties = properties;
         this.clock = clock;
@@ -101,6 +117,22 @@ public class SocialService {
      */
     public record View(SocialStore.Profile profile, SocialStore.Counts counts, FollowState following,
                        boolean followsYou, boolean connectionsVisible, boolean self, boolean canFollow) {
+
+        /** Whether the caller may see what this person has been watching. */
+        public boolean watchingVisible() {
+            return profile.shareWatching() && (self || (following == FollowState.FOLLOWING && canFollow));
+        }
+    }
+
+    /**
+     * One entry in the feed: a film, or a run of episodes of one series that
+     * {@code latest} is the newest of.
+     */
+    public record Viewing(SocialStore.Profile person, WatchEvent latest, int episodes) {
+    }
+
+    /** A page of viewings and where the next one starts, or null at the end. */
+    public record Viewings(List<Viewing> items, String next) {
     }
 
     /** One person in a list, with where the caller stands with them. */
@@ -125,7 +157,7 @@ public class SocialService {
      */
     @Transactional
     public Own saveProfile(AppUser user, String handle, String name, Visibility visibility,
-                           Integer acceptedGuidelines) {
+                           Integer acceptedGuidelines, Boolean shareWatching) {
         enabled();
         long id = user.getId();
         if (store.banned(id)) {
@@ -145,8 +177,12 @@ public class SocialService {
         String cleanName = name(name);
         Instant now = clock.instant();
         try {
+            // Sharing what one watches is never switched on by omission: an
+            // app that does not know the setting leaves it as it was.
+            boolean sharing = shareWatching != null ? shareWatching
+                    : existing.map(SocialStore.Profile::shareWatching).orElse(false);
             store.saveProfile(id, cleanHandle, cleanName, visibility,
-                    accepting ? current : existing.get().guidelinesVersion(), now);
+                    accepting ? current : existing.get().guidelinesVersion(), sharing, now);
         } catch (DuplicateKeyException e) {
             throw new SocialException(HttpStatus.CONFLICT, SocialException.HANDLE_TAKEN,
                     "That handle is taken.");
@@ -237,6 +273,94 @@ public class SocialService {
             throw hidden();
         }
         return entries(viewer, store.following(target.userId(), viewer, PAGE_SIZE, offset(page)));
+    }
+
+    // ---- watching ---------------------------------------------------------
+
+    /** What the people the caller follows have watched lately, newest first. */
+    @Transactional(readOnly = true)
+    public Viewings feed(AppUser user, String cursor) {
+        long viewer = active(user).userId();
+        return viewings(viewer, null, cursor);
+    }
+
+    /**
+     * What one person has watched lately, as the caller may see it: an
+     * accepted follower sees it when the person shares; the person always
+     * sees their own, exactly as their followers do.
+     */
+    @Transactional(readOnly = true)
+    public Viewings watching(AppUser user, String handle, String cursor) {
+        SocialStore.Profile caller = participant(user);
+        long viewer = caller.userId();
+        SocialStore.Profile target = visible(viewer, handle);
+        if (target.userId() != viewer && caller.hidden()) {
+            throw hidden();
+        }
+        return viewings(viewer, target.userId(), cursor);
+    }
+
+    private Viewings viewings(long viewer, Long only, String cursor) {
+        Instant now = clock.instant();
+        List<Long> ids = store.sharedViewings(viewer, only, now.minus(WATCHING_WINDOW), now, position(cursor),
+                FEED_BATCH);
+        if (ids.isEmpty()) {
+            return new Viewings(List.of(), null);
+        }
+        Map<Long, WatchEvent> byId = new HashMap<>();
+        events.findWithTitlesByIdIn(ids).forEach(e -> byId.put(e.getId(), e));
+        Map<Long, SocialStore.Profile> people = new HashMap<>();
+        List<Viewing> items = new ArrayList<>();
+        WatchEvent last = null;
+        for (Long id : ids) {
+            WatchEvent event = byId.get(id);
+            if (event == null) {
+                continue;
+            }
+            last = event;
+            Viewing previous = items.isEmpty() ? null : items.getLast();
+            if (previous != null && sameRun(previous, event)) {
+                items.set(items.size() - 1,
+                        new Viewing(previous.person(), previous.latest(), previous.episodes() + 1));
+                continue;
+            }
+            long owner = event.getUser().getId();
+            SocialStore.Profile person = people.computeIfAbsent(owner, o -> store.profile(o).orElseThrow());
+            items.add(new Viewing(person, event, event.getEpisode() == null ? 0 : 1));
+        }
+        String next = ids.size() < FEED_BATCH || last == null ? null
+                : micros(last.getWatchedAt()) + "." + last.getId();
+        return new Viewings(items, next);
+    }
+
+    /** Whether an older viewing continues the run of episodes {@code run} stands for. */
+    private static boolean sameRun(Viewing run, WatchEvent older) {
+        WatchEvent newest = run.latest();
+        return older.getEpisode() != null && newest.getEpisode() != null
+                && older.getUser().getId().equals(newest.getUser().getId())
+                && older.getTitle().getId().equals(newest.getTitle().getId())
+                && Duration.between(older.getWatchedAt(), newest.getWatchedAt()).compareTo(BINGE_GAP) <= 0;
+    }
+
+    /** Microseconds, the precision Postgres keeps, so a cursor neither skips nor repeats. */
+    private static long micros(Instant instant) {
+        return Math.addExact(Math.multiplyExact(instant.getEpochSecond(), 1_000_000L), instant.getNano() / 1_000L);
+    }
+
+    /** A cursor from {@link Viewings#next()}, or null for the first page; nonsense reads as the first page. */
+    private static SocialStore.Position position(String cursor) {
+        if (cursor == null || cursor.isBlank()) {
+            return null;
+        }
+        String[] parts = cursor.split("\\.", 2);
+        try {
+            long micros = Long.parseLong(parts[0]);
+            return new SocialStore.Position(
+                    Instant.ofEpochSecond(Math.floorDiv(micros, 1_000_000L), Math.floorMod(micros, 1_000_000L) * 1_000L),
+                    Long.parseLong(parts[1]));
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     // ---- follows ----------------------------------------------------------

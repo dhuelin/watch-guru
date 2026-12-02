@@ -220,4 +220,12 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
      * needs the same answer as the first time, not a second viewing.
      */
     Optional<WatchEvent> findByUserIdAndOriginAndOriginRef(Long userId, WatchOrigin origin, String originRef);
+
+    /** The given events with their titles and episodes, for a page that shows them all. */
+    @Query("""
+            select e from WatchEvent e
+            join fetch e.title
+            left join fetch e.episode
+            where e.id in :ids""")
+    List<WatchEvent> findWithTitlesByIdIn(@Param("ids") java.util.Collection<Long> ids);
 }

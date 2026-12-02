@@ -16,9 +16,10 @@ public struct OwnSocialProfileResponse: Sendable, Codable, Hashable {
     public var hidden: Bool
     public var name: String
     public var pendingRequests: Int
+    public var shareWatching: Bool
     public var visibility: Visibility
 
-    public init(followers: Int, following: Int, guidelinesAccepted: Bool, handle: String, hidden: Bool, name: String, pendingRequests: Int, visibility: Visibility) {
+    public init(followers: Int, following: Int, guidelinesAccepted: Bool, handle: String, hidden: Bool, name: String, pendingRequests: Int, shareWatching: Bool, visibility: Visibility) {
         self.followers = followers
         self.following = following
         self.guidelinesAccepted = guidelinesAccepted
@@ -26,6 +27,7 @@ public struct OwnSocialProfileResponse: Sendable, Codable, Hashable {
         self.hidden = hidden
         self.name = name
         self.pendingRequests = pendingRequests
+        self.shareWatching = shareWatching
         self.visibility = visibility
     }
 
@@ -37,6 +39,7 @@ public struct OwnSocialProfileResponse: Sendable, Codable, Hashable {
         case hidden
         case name
         case pendingRequests
+        case shareWatching
         case visibility
     }
 
@@ -51,6 +54,7 @@ public struct OwnSocialProfileResponse: Sendable, Codable, Hashable {
         try container.encode(hidden, forKey: .hidden)
         try container.encode(name, forKey: .name)
         try container.encode(pendingRequests, forKey: .pendingRequests)
+        try container.encode(shareWatching, forKey: .shareWatching)
         try container.encode(visibility, forKey: .visibility)
     }
 }

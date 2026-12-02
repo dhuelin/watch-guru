@@ -28,7 +28,7 @@ public class SocialStore {
      * and is set when a moderator has hidden the user.
      */
     public record Profile(long userId, String handle, String name, Visibility visibility,
-                          int guidelinesVersion, Instant hiddenAt) {
+                          int guidelinesVersion, Instant hiddenAt, boolean shareWatching) {
 
         public boolean hidden() {
             return hiddenAt != null;
@@ -41,7 +41,7 @@ public class SocialStore {
     }
 
     private static final String PROFILE_COLUMNS =
-            "p.user_id, p.handle, p.name, p.visibility, p.guidelines_version, s.hidden_at";
+            "p.user_id, p.handle, p.name, p.visibility, p.guidelines_version, s.hidden_at, p.share_watching";
 
     /** Joined wherever a profile is read, so a sanction travels with it. */
     private static final String SANCTION = " LEFT JOIN social_sanction s ON s.user_id = p.user_id ";
@@ -49,7 +49,8 @@ public class SocialStore {
     private static final RowMapper<Profile> PROFILE = (rs, row) -> {
         Timestamp hidden = rs.getTimestamp(6);
         return new Profile(rs.getLong(1), rs.getString(2), rs.getString(3),
-                Visibility.valueOf(rs.getString(4)), rs.getInt(5), hidden == null ? null : hidden.toInstant());
+                Visibility.valueOf(rs.getString(4)), rs.getInt(5), hidden == null ? null : hidden.toInstant(),
+                rs.getBoolean(7));
     };
 
     /**
@@ -84,15 +85,23 @@ public class SocialStore {
      * the only check that cannot race.
      */
     public void saveProfile(long userId, String handle, String name, Visibility visibility,
-                            int guidelinesVersion, Instant now) {
+                            int guidelinesVersion, boolean shareWatching, Instant now) {
         jdbc.update("""
                         INSERT INTO social_profile (user_id, handle, name, visibility, guidelines_version,
-                                                    guidelines_accepted_at, created_at, updated_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                                    guidelines_accepted_at, created_at, updated_at,
+                                                    share_watching, share_watching_since)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN CAST(? AS timestamptz) END)
                         ON CONFLICT (user_id) DO UPDATE SET
                             handle = EXCLUDED.handle,
                             name = EXCLUDED.name,
                             visibility = EXCLUDED.visibility,
+                            -- Turning sharing on starts it from now; leaving it
+                            -- on keeps the moment it started.
+                            share_watching_since = CASE
+                                WHEN NOT EXCLUDED.share_watching THEN NULL
+                                WHEN social_profile.share_watching THEN social_profile.share_watching_since
+                                ELSE EXCLUDED.share_watching_since END,
+                            share_watching = EXCLUDED.share_watching,
                             guidelines_accepted_at = CASE
                                 WHEN social_profile.guidelines_version = EXCLUDED.guidelines_version
                                 THEN social_profile.guidelines_accepted_at
@@ -100,7 +109,8 @@ public class SocialStore {
                             guidelines_version = EXCLUDED.guidelines_version,
                             updated_at = EXCLUDED.updated_at""",
                 userId, handle, name, visibility.name(), guidelinesVersion,
-                Timestamp.from(now), Timestamp.from(now), Timestamp.from(now));
+                Timestamp.from(now), Timestamp.from(now), Timestamp.from(now),
+                shareWatching, shareWatching, Timestamp.from(now));
     }
 
     /**
@@ -299,6 +309,66 @@ public class SocialStore {
                 "SELECT count(*) FROM user_report WHERE reporter_id = ? AND created_at >= ?",
                 Integer.class, reporterId, Timestamp.from(since));
         return count == null ? 0 : count;
+    }
+
+    // ---- watching ---------------------------------------------------------
+
+    /**
+     * Shared viewings the viewer may see, newest first: from people they
+     * follow (accepted), or from {@code onlyUserId} alone when given, which
+     * may be the viewer themselves.
+     *
+     * <p>Everything that decides what is shared is here, in one query, so no
+     * caller can forget a rule: the owner turned sharing on and logged it
+     * since; it was watched in the window and is not in the future; it did
+     * not come from a bulk file import; the title is not adult; the owner is
+     * not hidden, not only me (unless it is the viewer), and neither has
+     * blocked the other.
+     *
+     * @param before only viewings strictly older than this position
+     */
+    public List<Long> sharedViewings(long viewerId, Long onlyUserId, Instant since, Instant now,
+                                     Position before, int limit) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT e.id FROM watch_event e
+                JOIN social_profile p ON p.user_id = e.user_id
+                LEFT JOIN social_sanction s ON s.user_id = p.user_id
+                JOIN title t ON t.id = e.title_id
+                WHERE p.share_watching
+                  AND e.created_at >= p.share_watching_since
+                  AND e.watched_at >= ? AND e.watched_at <= ?
+                  AND e.origin <> 'FILE_IMPORT'
+                  AND NOT t.adult
+                  AND s.hidden_at IS NULL
+                """);
+        List<Object> args = new java.util.ArrayList<>(List.of(Timestamp.from(since), Timestamp.from(now)));
+        if (onlyUserId != null && onlyUserId == viewerId) {
+            sql.append(" AND e.user_id = ?");
+            args.add(viewerId);
+        } else {
+            sql.append(" AND p.visibility <> 'ONLY_ME' AND").append(NOT_BLOCKED)
+                    .append(" AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = ?"
+                            + " AND f.followee_id = e.user_id AND f.status = 'ACCEPTED')");
+            args.add(viewerId);
+            args.add(viewerId);
+            args.add(viewerId);
+            if (onlyUserId != null) {
+                sql.append(" AND e.user_id = ?");
+                args.add(onlyUserId);
+            }
+        }
+        if (before != null) {
+            sql.append(" AND (e.watched_at, e.id) < (?, ?)");
+            args.add(Timestamp.from(before.watchedAt()));
+            args.add(before.id());
+        }
+        sql.append(" ORDER BY e.watched_at DESC, e.id DESC LIMIT ?");
+        args.add(limit);
+        return jdbc.queryForList(sql.toString(), Long.class, args.toArray());
+    }
+
+    /** Where a page of viewings ends, so the next can start after it. */
+    public record Position(Instant watchedAt, long id) {
     }
 
     // ---- sanctions and limits ---------------------------------------------

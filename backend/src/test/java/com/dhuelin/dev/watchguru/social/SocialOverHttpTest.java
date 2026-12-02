@@ -432,4 +432,136 @@ class SocialOverHttpTest {
         as(alice, get("/api/v1/social/users").param("query", "%%"))
                 .andExpect(jsonPath("$", hasSize(0)));
     }
+
+    // ---- watching (step 2) --------------------------------------------------
+
+    private ResultActions sharing(String bearer, String handle, String name, boolean share) throws Exception {
+        return mvc.perform(put("/api/v1/social/me")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"handle":"%s","name":"%s","visibility":"EVERYONE","shareWatching":%s,"acceptedGuidelinesVersion":1}"""
+                        .formatted(handle, name, share)));
+    }
+
+    private long title(String name, String type, boolean adult) {
+        return jdbc.queryForObject("""
+                        INSERT INTO title (tmdb_id, title_type, primary_title, adult)
+                        VALUES (?, ?, ?, ?) RETURNING id""",
+                Long.class, System.nanoTime() % 1_000_000_000L, type, name, adult);
+    }
+
+    private long episode(long seriesId, int number) {
+        Long season = jdbc.queryForList("SELECT id FROM season WHERE title_id = ?", Long.class, seriesId)
+                .stream().findFirst().orElseGet(() -> jdbc.queryForObject(
+                        "INSERT INTO season (title_id, season_number) VALUES (?, 1) RETURNING id", Long.class, seriesId));
+        return jdbc.queryForObject("""
+                        INSERT INTO episode (season_id, title_id, season_number, episode_number, name)
+                        VALUES (?, ?, 1, ?, ?) RETURNING id""",
+                Long.class, season, seriesId, number, "Episode " + number);
+    }
+
+    /** A viewing logged now (or {@code loggedAgo} ago), watched {@code watchedAgo} ago. */
+    private void watched(String handle, long titleId, Long episodeId, java.time.Duration watchedAgo,
+                         String origin, java.time.Duration loggedAgo) {
+        jdbc.update("""
+                        INSERT INTO watch_event (user_id, title_id, episode_id, watched_at, origin, created_at)
+                        SELECT user_id, ?, ?, ?, ?, ? FROM social_profile WHERE handle = ?""",
+                titleId, episodeId, java.sql.Timestamp.from(Instant.now().minus(watchedAgo)), origin,
+                java.sql.Timestamp.from(Instant.now().minus(loggedAgo)), handle);
+    }
+
+    private void watched(String handle, long titleId, Long episodeId, java.time.Duration watchedAgo) {
+        watched(handle, titleId, episodeId, watchedAgo, "MANUAL", java.time.Duration.ZERO);
+    }
+
+    @Test
+    @DisplayName("nothing anyone watches is shared until they turn sharing on, and then only what they log after")
+    void sharingIsOptIn() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk())
+                .andExpect(jsonPath("$.shareWatching").value(false));
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        long film = title("Heat " + seed, "MOVIE", false);
+
+        watched(aliceHandle, film, null, java.time.Duration.ofHours(2), "MANUAL", java.time.Duration.ofHours(1));
+        as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(0)));
+        as(bob, get("/api/v1/social/users/" + aliceHandle)).andExpect(jsonPath("$.watchingVisible").value(false));
+
+        sharing(alice, aliceHandle, "Alice", true).andExpect(jsonPath("$.shareWatching").value(true));
+        // Logged before sharing was turned on: still private.
+        as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(0)));
+
+        watched(aliceHandle, film, null, java.time.Duration.ofMinutes(5));
+        as(bob, get("/api/v1/social/feed"))
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].handle").value(aliceHandle))
+                .andExpect(jsonPath("$.items[0].title").value("Heat " + seed))
+                .andExpect(jsonPath("$.items[0].episodeCount").value(0))
+                .andExpect(jsonPath("$.next").doesNotExist());
+        as(bob, get("/api/v1/social/users/" + aliceHandle)).andExpect(jsonPath("$.watchingVisible").value(true));
+        as(bob, get("/api/v1/social/users/" + aliceHandle + "/watching")).andExpect(jsonPath("$.items", hasSize(1)));
+
+        // Saving the profile without the setting leaves it alone.
+        profile(alice, aliceHandle, "Alice A.", "EVERYONE").andExpect(jsonPath("$.shareWatching").value(true));
+
+        // Off again: gone from the feed.
+        sharing(alice, aliceHandle, "Alice", false).andExpect(status().isOk());
+        as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(0)));
+    }
+
+    @Test
+    @DisplayName("the feed groups a run of episodes and leaves out imports, adult titles, old and future viewings")
+    void whatTheFeedShows() throws Exception {
+        sharing(alice, aliceHandle, "Alice", true).andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+
+        long series = title("Severance " + seed, "TV_SERIES", false);
+        long film = title("Film " + seed, "MOVIE", false);
+        watched(aliceHandle, series, episode(series, 1), java.time.Duration.ofHours(5));
+        watched(aliceHandle, series, episode(series, 2), java.time.Duration.ofHours(4));
+        watched(aliceHandle, series, episode(series, 3), java.time.Duration.ofHours(3));
+        watched(aliceHandle, film, null, java.time.Duration.ofHours(1));
+        watched(aliceHandle, film, null, java.time.Duration.ofHours(6), "FILE_IMPORT", java.time.Duration.ZERO);
+        watched(aliceHandle, title("Adult " + seed, "MOVIE", true), null, java.time.Duration.ofHours(2));
+        watched(aliceHandle, film, null, java.time.Duration.ofDays(40));
+        watched(aliceHandle, film, null, java.time.Duration.ofHours(-5));
+
+        as(bob, get("/api/v1/social/feed"))
+                .andExpect(jsonPath("$.items", hasSize(2)))
+                .andExpect(jsonPath("$.items[0].title").value("Film " + seed))
+                .andExpect(jsonPath("$.items[1].title").value("Severance " + seed))
+                .andExpect(jsonPath("$.items[1].episodeCount").value(3))
+                .andExpect(jsonPath("$.items[1].episodeCode").value("S01E03"));
+
+        // Her own view of it is what her followers see.
+        as(alice, get("/api/v1/social/users/" + aliceHandle + "/watching")).andExpect(jsonPath("$.items", hasSize(2)));
+    }
+
+    @Test
+    @DisplayName("only approved followers see it: not a pending request, not a stranger, not after a block")
+    void whoSeesIt() throws Exception {
+        profile(alice, aliceHandle, "Alice", "APPROVED").andExpect(status().isOk());
+        mvc.perform(put("/api/v1/social/me")
+                .header(HttpHeaders.AUTHORIZATION, alice)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"handle":"%s","name":"Alice","visibility":"APPROVED","shareWatching":true,"acceptedGuidelinesVersion":1}"""
+                        .formatted(aliceHandle))).andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        profile(carol, carolHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+        watched(aliceHandle, title("Film " + seed, "MOVIE", false), null, java.time.Duration.ofHours(1));
+
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(0)));
+        as(carol, get("/api/v1/social/users/" + aliceHandle + "/watching")).andExpect(jsonPath("$.items", hasSize(0)));
+
+        as(alice, post("/api/v1/social/requests/" + bobHandle + "/accept")).andExpect(status().isNoContent());
+        as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(1)));
+
+        as(alice, put("/api/v1/social/blocks/" + bobHandle)).andExpect(status().isNoContent());
+        as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(0)));
+        as(bob, get("/api/v1/social/users/" + aliceHandle + "/watching")).andExpect(status().isNotFound());
+    }
 }

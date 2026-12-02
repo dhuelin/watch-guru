@@ -295,6 +295,24 @@ public class ApiMapper {
                 images.poster(event.getTitle().getPosterPath()));
     }
 
+    /** One feed entry. Call {@link #prefetchEvents} with the entries' events first. */
+    public Responses.FeedItemResponse toFeedItem(com.dhuelin.dev.watchguru.social.SocialService.Viewing viewing) {
+        WatchEvent event = viewing.latest();
+        Title title = event.getTitle();
+        return new Responses.FeedItemResponse(
+                viewing.person().handle(),
+                viewing.person().name(),
+                title.getId(),
+                title.getTitleType(),
+                text.titleName(title),
+                images.poster(title.getPosterPath()),
+                viewing.episodes(),
+                event.getEpisode() == null ? null : event.getEpisode().code(),
+                event.getEpisode() == null ? null : text.episodeName(event.getEpisode()),
+                event.getWatchedAt(),
+                event.isRewatch());
+    }
+
     public Responses.StreamingServiceResponse toService(StreamingService service) {
         return new Responses.StreamingServiceResponse(
                 service.getId(), service.getSlug(), service.getName(),
