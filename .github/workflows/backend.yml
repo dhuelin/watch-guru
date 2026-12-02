@@ -6,10 +6,12 @@ on:
     paths:
       - 'backend/**'
       - '.github/workflows/backend.yml'
+      - '.github/scripts/smoke-image.sh'
   pull_request:
     paths:
       - 'backend/**'
       - '.github/workflows/backend.yml'
+      - '.github/scripts/smoke-image.sh'
 
 # A second push to the same branch makes the first run irrelevant.
 concurrency:
@@ -80,9 +82,7 @@ jobs:
   # The test suite runs the code; this runs the image. The two can disagree:
   # the first Fly deploy of 1.0.0 passed every test above and then could not
   # start at all, because the Dockerfile's layer extraction had left the
-  # Spring Boot launcher out of the image. Booting the real image against a
-  # real Postgres and waiting for /actuator/health to say UP is the cheapest
-  # way to know a deploy will come up before Fly is the one to find out.
+  # Spring Boot launcher out of the image. See .github/scripts/smoke-image.sh.
   image:
     name: Image starts
     runs-on: ubuntu-latest
@@ -94,6 +94,10 @@ jobs:
           POSTGRES_USER: watchguru
           POSTGRES_PASSWORD: watchguru
           POSTGRES_DB: watchguru
+        # Mapped, because the job runs on the runner and the image runs with
+        # --network host: without it nothing listens on localhost:5432.
+        ports:
+          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U watchguru"
           --health-interval 5s
@@ -105,32 +109,5 @@ jobs:
       - name: Build image
         run: docker build -t watch-guru-backend:smoke .
 
-      # DATABASE_URL in the libpq form Fly's `postgres attach` sets, so the
-      # translation the real deployment depends on runs here too. The
-      # secrets are throwaway values of the right shape: the service refuses
-      # to start without them.
       - name: Start the image and wait for health
-        run: |
-          docker run -d --name api --network host \
-            -e DATABASE_URL='postgres://watchguru:watchguru@localhost:5432/watchguru?sslmode=disable' \
-            -e WATCH_GURU_AUTH_AUDIENCES='smoke-test-client' \
-            -e WATCH_GURU_AUTH_SESSION_SECRET="$(openssl rand -base64 48)" \
-            -e WATCH_GURU_CREDENTIALS_SECRET="$(openssl rand -base64 32)" \
-            watch-guru-backend:smoke
-          for i in $(seq 1 60); do
-            if curl -fsS http://localhost:8080/actuator/health | grep -q '"UP"'; then
-              echo "Healthy after ~$((i * 3))s"
-              exit 0
-            fi
-            if [ "$(docker inspect -f '{{.State.Running}}' api)" != "true" ]; then
-              echo "::error::The container exited before becoming healthy."
-              break
-            fi
-            sleep 3
-          done
-          echo "::error::The image did not report UP on /actuator/health."
-          exit 1
-
-      - name: Container log
-        if: always()
-        run: docker logs api 2>&1 | tail -200 || true
+        run: ../.github/scripts/smoke-image.sh watch-guru-backend:smoke
