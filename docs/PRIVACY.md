@@ -4,7 +4,7 @@ title: Watch Guru — Privacy Policy
 
 # Watch Guru — Privacy Policy
 
-**Last updated: 20 October 2026**
+**Last updated: 2 December 2026**
 
 <!--
 Published at https://dhuelin.github.io/watch-guru/PRIVACY.html, which is the
@@ -45,7 +45,7 @@ on hold, dropped. This is the substance of the app; without it there is nothing
 to show you.
 
 **A notification token, if you turn notifications on.** An identifier issued by
-Google so that a new-episode notice can reach your device. It identifies the
+Apple or Google so that a new-episode notice can reach your device. It identifies the
 installation, not you, and it is deleted when you turn notifications off or
 sign out.
 
@@ -54,6 +54,11 @@ Jellyfin, Emby) the service stores the webhook address it calls, which is
 secret and should be treated as one. If you connect Trakt, the service stores
 an access token for your Trakt account, encrypted with AES-GCM under a key held
 in the server's configuration and not in its database.
+
+**What you type into search.** It is sent to the service and passed on to TMDB
+to find matching titles, without your identity. It is not stored: the service
+keeps it in memory for at most a minute, keyed by the words alone, so that
+repeated keystrokes do not repeat the request.
 
 **Ordinary server logs.** Requests to the API are logged with their time, path
 and outcome, for diagnosing faults and detecting abuse.
@@ -69,9 +74,9 @@ target advertising, because there is no advertising.
 ## Who else sees it
 
 **TMDB** supplies the catalogue — titles, artwork, episodes, and which
-streaming services carry what. The server asks TMDB about *titles*. It does not
-send your identity, your account, or your history, so TMDB cannot see who asked
-or what you watched.
+streaming services carry what. The server asks TMDB about *titles*, including
+the words you type into search. It does not send your identity, your account,
+or your history, so TMDB cannot see who asked or what you watched.
 
 **Trakt**, only if you connect it, and only your own account there. The
 connection reads your Trakt history into Watch Guru.
