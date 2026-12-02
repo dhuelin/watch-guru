@@ -134,6 +134,26 @@ def compare(catalogue: Catalogue, language: str, path: Path) -> list[str]:
     return problems
 
 
+# Not copy: the language the app asks the backend to translate the catalogue
+# into. A new values-<code> folder that forgot it would silently ask for
+# English, and a translator who "translated" it would ask for nonsense.
+CONTENT_LANGUAGE = "content_language"
+
+
+def content_language_problems(catalogue: Catalogue) -> list[str]:
+    if catalogue.name != "android":
+        return []
+    problems = []
+    for code, path in {"en": catalogue.base, **catalogue.translations}.items():
+        value = android_entries(path).get(CONTENT_LANGUAGE)
+        if value != code:
+            problems.append(
+                f"[android/{code}] {CONTENT_LANGUAGE!r} is {value!r}; it must be the folder's own "
+                f"language code, {code!r}"
+            )
+    return problems
+
+
 def main() -> int:
     problems: list[str] = []
     summary: list[str] = []
@@ -145,6 +165,7 @@ def main() -> int:
         count = len(read(catalogue.base))
         for language, path in sorted(catalogue.translations.items()):
             problems += compare(catalogue, language, path)
+        problems += content_language_problems(catalogue)
         languages = ", ".join(sorted(catalogue.translations)) or "none"
         summary.append(f"{catalogue.name}: {count} entries × {languages}")
 

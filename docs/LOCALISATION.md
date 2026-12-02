@@ -163,7 +163,14 @@ because it is a composable and that lambda is not.
 3. Add the code to `tools/check-translations.py`'s `CATALOGUES`, and to
    `res/xml/locales_config.xml` so Android offers it in the per-app language
    picker.
-4. Run `python3 tools/check-translations.py`.
+4. Set `content_language` in the new `values-<code>/strings.xml` to the
+   language's own code. It is the one value there that is not a translation:
+   it is what the app asks the backend to translate the catalogue into. The
+   checker fails if it is missing or wrong.
+5. Add the code to `watch-guru.catalog.content-languages` on the backend
+   (`WATCH_GURU_CONTENT_LANGUAGES`, comma-separated), or the server answers
+   that language with English.
+6. Run `python3 tools/check-translations.py`.
 
 Plural classes are the one thing that is not mechanical. German, French,
 Italian, Spanish and Portuguese use the same `one`/`other` pair as English, so
@@ -185,32 +192,101 @@ read "12 Okt. 2026" where German writes "12. Okt. 2026". They now use
 arrangement. iOS had always used `.formatted(date: .abbreviated)` and was
 correct, so this was also the two apps rendering the same date differently.
 
-## Still English: everything that comes from TMDB
+## The catalogue's own text
 
-**The app's own copy is translated. The catalogue's is not.** Titles, plot
-overviews, genre names and episode names all come from TMDB, and today they
-arrive in TMDB's default language whatever the device is set to. A German user
-reads a German interface around an English plot summary.
+**Titles, plot summaries, taglines, season and episode names and genres arrive
+in the app's language** where TMDB has them in it, and in English where it
+does not.
 
-This is not an oversight in the translation, and it is not a client fix:
+### How the language travels
 
-- `GET /titles/search` and `GET /titles/trending` **do** take a `language`
-  parameter, and the backend's cache keys already include it, so sending it is
-  safe. Android currently passes `language = null` explicitly; iOS omits it.
-- `GET /titles/{id}` — the detail screen, and the longest prose anybody reads
-  — **does not take a language at all.**
+Both apps send the standard `Accept-Language` header on every call, with the
+language their *own* strings resolved to: Android reads it from a
+`content_language` resource that each `values-*` folder sets to its own code,
+iOS from `Bundle.preferredLocalizations`. It is deliberately not the device's
+first preference. A French phone runs Watch Guru in English, since there is no
+French, and French plot summaries inside English screens would be the same
+mismatch the other way round.
 
-So sending the language from the clients today would make search results German
-and leave the screen you reach by tapping one of them English. That is worse
-than consistent English, so neither app sends it and both are consistent.
+The server reduces the header to its first language's primary subtag (`de-AT`
+→ `de`) and accepts it only if it is in `watch-guru.catalog.content-languages`
+(default `de`, the languages the apps ship). Anything else, English in any
+spelling, a wildcard or a malformed header means the canonical text; none of
+them fails a request. The list is closed on purpose: every language is a set
+of rows per title and a round of provider calls, and a client rotating through
+every language code must not be able to make the server translate the
+catalogue into each. Search, trending and import still take an explicit
+`language` parameter, and it wins over the header where it is given, within
+the same list.
 
-Doing it properly is one change across four places, in this order:
+Keeping only the primary subtag is right for German. A language whose
+regional variants TMDB translates separately (Brazilian and European
+Portuguese, Simplified and Traditional Chinese) would need the region kept and
+the tables keyed on it.
 
-1. `TitleController.getTitle` and `CatalogService.title` take a `language`, and
-   it joins the title cache key — exactly as `search` and `trending` already do.
-2. Regenerate `backend/src/main/resources/openapi/openapi.json`.
-3. Regenerate both API clients from it.
-4. Have both apps pass the device language on all three calls, together.
+Every API response carries `Vary: Accept-Language`.
 
-Steps 2 and 3 need the OpenAPI generator and a populated Maven repository, so
-this is not a change that can be made from an environment without them.
+No endpoint changed shape, so neither API client had to be regenerated.
+
+### How it is stored
+
+The catalogue is shared: one row per title, season and episode for every user.
+Those rows stay in the server's default language (`watch-guru.tmdb.default-language`,
+`en-US`). This used to be less true than it looked: importing a title passed
+the caller's language to TMDB, so the first German user to add a series would
+have renamed it in German for everybody. Imports now always fetch the canonical
+text.
+
+Other languages live beside it, in `title_translation`, `season_translation`,
+`episode_translation` and `genre_translation` (migration V12), filled in two
+steps at the moments they are needed:
+
+- **The title's own text** (name, tagline, overview, genres) when somebody
+  opens the title, or adds it from search, in that language. One provider
+  call.
+- **Season and episode text** when somebody opens its episode list. One call
+  per season, so a long series costs nothing until somebody looks at its
+  episodes.
+
+Lists then show whatever has been translated, read for the whole page in one
+query per kind of row. A title imported from a file or Trakt and never opened
+in German shows its English name in a German library until it is opened once;
+an Up Next episode shows its English name until the series' episode list has
+been opened in German.
+
+Each step is refreshed after the catalogue's detail TTL, and whenever the
+canonical row has been refreshed since — that is what picks up a new season's
+episodes. A provider failure is recorded as nearly expired, so it is retried
+about ten minutes later: not on every request, which would pay the provider's
+timeouts again each time, and not a week later.
+
+### Where English stays on purpose
+
+Each field falls back on its own, so a German title with no German tagline
+shows its German name over the English tagline. Two answers from TMDB are
+treated as "no translation" even though they are not empty:
+
+- **A name only in the original script.** TMDB answers an untranslated name
+  with the original one. For a Spanish series that may be the name a German
+  reader knows; for a Korean one it is Hangul, where the English name was at
+  least legible. The original name is kept only when the title is in the
+  requested language anyway.
+- **Episode placeholders.** An episode nobody has named in German comes back as
+  "Folge 4". It replaces the English name only when that is a placeholder too.
+  Only TMDB's placeholder words count, so a real name such as "Teil 2" is kept.
+
+Still English, and why:
+
+- **Push notifications** name the series in English. They are sent by a
+  scheduled job that has no request to read a language from. The profile's
+  stored `language` is the place for it, but nothing keeps it in step with the
+  phone yet, so nothing reads it.
+- **Import previews** match and show the canonical names, because matching a
+  file is done on them.
+- **History search** matches the English and original names, not the
+  translated ones, so searching German history for "Haus des Geldes" finds
+  nothing while "Money Heist" and "La casa de papel" both work. Matching
+  translations too is one more `EXISTS` on `title_translation` in
+  `WatchEventRepository`'s search queries.
+- **The widget** on iOS shows what the app last wrote to its feed, so it
+  follows the app's language from the next refresh.

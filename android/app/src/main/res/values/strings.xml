@@ -6,6 +6,10 @@
 -->
 <resources>
     <string name="app_name">Watch Guru</string>
+    <!-- Not copy. The language this catalogue is written in, sent to the backend
+         so titles and plot summaries arrive in it; see ContentLanguageInterceptor.
+         A new language sets this to its own ISO 639-1 code. -->
+    <string name="content_language">en</string>
 
     <string name="tab_home">Home</string>
     <string name="tab_search">Search</string>

@@ -37,6 +37,9 @@ actor WatchGuruClient {
         // and previews can hold several clients without fighting over global
         // state.
         self.configuration = WatchGuruAPIAPIConfiguration(basePath: baseURL.absoluteString)
+        // Set once: iOS relaunches the app when its language is changed, so
+        // there is no running client for a switch to go stale in.
+        self.configuration.customHeaders[ContentLanguage.header] = ContentLanguage.current()
     }
 
     func setOnSessionLost(_ handler: @escaping @Sendable () -> Void) {

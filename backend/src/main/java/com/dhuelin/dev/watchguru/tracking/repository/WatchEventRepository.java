@@ -153,10 +153,10 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
 
     /** Rows of {@code [genreName, viewings, minutes]}, largest first. */
     @Query("""
-            select g.name, count(e), coalesce(sum(e.minutesWatched), 0)
+            select g.id, g.name, count(e), coalesce(sum(e.minutesWatched), 0)
             from WatchEvent e join e.title t join t.genres g
             where e.user.id = :userId and (cast(:from as Instant) is null or e.watchedAt >= :from)
-            group by g.name
+            group by g.id, g.name
             order by coalesce(sum(e.minutesWatched), 0) desc
             """)
     List<Object[]> totalsByGenre(@Param("userId") Long userId, @Param("from") Instant from);

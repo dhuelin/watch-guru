@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.tracking.service;
 
+import com.dhuelin.dev.watchguru.catalog.translation.CatalogText;
 import com.dhuelin.dev.watchguru.common.NotFoundException;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
@@ -33,11 +34,14 @@ public class StatsService {
     private final WatchEventRepository events;
     private final WatchlistItemRepository items;
     private final AppUserRepository users;
+    private final CatalogText text;
 
-    public StatsService(WatchEventRepository events, WatchlistItemRepository items, AppUserRepository users) {
+    public StatsService(WatchEventRepository events, WatchlistItemRepository items, AppUserRepository users,
+                        CatalogText text) {
         this.events = events;
         this.items = items;
         this.users = users;
+        this.text = text;
     }
 
     @Transactional(readOnly = true)
@@ -86,7 +90,7 @@ public class StatsService {
                 events.firstWatchedAt(userId),
                 events.lastWatchedAt(userId),
                 byStatus,
-                toBuckets(events.totalsByGenre(userId, from)),
+                toGenreBuckets(events.totalsByGenre(userId, from)),
                 toBuckets(events.totalsByService(userId, from)),
                 toTitleBuckets(events.topTitles(userId, from, PageRequest.of(0, TOP_TITLE_LIMIT))),
                 toMonthBuckets(events.monthlyTotals(userId, monthlyFrom)));
@@ -147,10 +151,20 @@ public class StatsService {
                 .toList();
     }
 
-    private static List<WatchStats.Bucket> toTitleBuckets(List<Object[]> rows) {
+    /** Rows of (id, canonical name, count, minutes), named in the request's language. */
+    private List<WatchStats.Bucket> toTitleBuckets(List<Object[]> rows) {
+        text.prefetchTitleIds(rows.stream().map(row -> asLong(row[0])).toList());
         return rows.stream()
                 .map(row -> new WatchStats.Bucket(
-                        (String) row[1], asLong(row[2]), asLong(row[3])))
+                        text.titleName(asLong(row[0]), (String) row[1]), asLong(row[2]), asLong(row[3])))
+                .toList();
+    }
+
+    /** As {@link #toTitleBuckets}, for genres. */
+    private List<WatchStats.Bucket> toGenreBuckets(List<Object[]> rows) {
+        return rows.stream()
+                .map(row -> new WatchStats.Bucket(
+                        text.genreName(asLong(row[0]), (String) row[1]), asLong(row[2]), asLong(row[3])))
                 .toList();
     }
 

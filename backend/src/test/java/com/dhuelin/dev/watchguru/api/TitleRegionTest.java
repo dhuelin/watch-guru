@@ -1,5 +1,8 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.catalog.translation.TranslationService;
+import com.dhuelin.dev.watchguru.catalog.translation.CatalogText;
+import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
 import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
@@ -7,6 +10,7 @@ import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.catalog.service.CatalogService;
 import com.dhuelin.dev.watchguru.config.AuthProperties;
+import com.dhuelin.dev.watchguru.config.CatalogProperties;
 import com.dhuelin.dev.watchguru.config.TmdbProperties;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
 import com.dhuelin.dev.watchguru.security.SecurityConfig;
@@ -48,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * region sits between the two, and these tests pin that order.
  */
 @WebMvcTest(TitleController.class)
-@Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class,
+@Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class, ContentLanguage.class,
         TitleRegionTest.TestAuthConfig.class})
 class TitleRegionTest {
 
@@ -59,6 +63,11 @@ class TitleRegionTest {
         @Bean
         AuthProperties authProperties() {
             return TestAuth.properties();
+        }
+
+        @Bean
+        CatalogProperties catalogProperties() {
+            return new CatalogProperties(Duration.ofDays(7), Duration.ofDays(1), List.of("de"));
         }
 
         @Bean
@@ -80,6 +89,10 @@ class TitleRegionTest {
     @Autowired
     private MockMvc mvc;
 
+    @MockitoBean
+    private TranslationService translations;
+    @MockitoBean
+    private CatalogText catalogText;
     @MockitoBean
     private CatalogService catalog;
     @MockitoBean

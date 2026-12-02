@@ -63,6 +63,11 @@ public class AppUser {
     @Column(name = "region", nullable = false, length = 2)
     private String region = "US";
 
+    /**
+     * The user's language preference. Not what the catalogue is translated
+     * into: that follows each request's Accept-Language (see ContentLanguage).
+     * Kept for text produced without a request, such as notifications.
+     */
     @Column(name = "language", nullable = false, length = 16)
     private String language = "en-US";
 

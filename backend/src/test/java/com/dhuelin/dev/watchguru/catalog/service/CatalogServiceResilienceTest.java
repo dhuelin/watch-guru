@@ -106,7 +106,7 @@ class CatalogServiceResilienceTest {
         when(provider.fetchDetail(any(), anyLong(), any()))
                 .thenThrow(new UpstreamUnavailableException("circuit open"));
 
-        Title result = catalog.importTitle(TitleType.TV_SERIES, 1396L, "en-US");
+        Title result = catalog.importTitle(TitleType.TV_SERIES, 1396L);
 
         // A month-old runtime is worth far more than an error page, given the
         // user's own progress data is local and perfectly current.
@@ -122,7 +122,7 @@ class CatalogServiceResilienceTest {
 
         // There is nothing stale to fall back to, so pretending otherwise would
         // mean inventing a title.
-        assertThatThrownBy(() -> catalog.importTitle(TitleType.MOVIE, 999L, "en-US"))
+        assertThatThrownBy(() -> catalog.importTitle(TitleType.MOVIE, 999L))
                 .isInstanceOf(MetadataProviderException.class);
     }
 
@@ -133,7 +133,7 @@ class CatalogServiceResilienceTest {
         fresh.setDetailFetchedAt(Instant.now());
         when(titles.findByTmdbIdAndTitleType(1396L, TitleType.TV_SERIES)).thenReturn(Optional.of(fresh));
 
-        catalog.importTitle(TitleType.TV_SERIES, 1396L, "en-US");
+        catalog.importTitle(TitleType.TV_SERIES, 1396L);
 
         verify(provider, never()).fetchDetail(any(), anyLong(), any());
     }

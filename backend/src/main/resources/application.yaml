@@ -201,6 +201,10 @@ watch-guru:
     detail-ttl: 7d
     # How long cached streaming availability is considered fresh.
     availability-ttl: 1d
+    # Languages, besides the default, that titles, plots and episode names are
+    # translated into for apps running in them. Matches the languages both
+    # apps ship; add one here when an app gains it (docs/LOCALISATION.md).
+    content-languages: ${WATCH_GURU_CONTENT_LANGUAGES:de}
 
 management:
   endpoints:

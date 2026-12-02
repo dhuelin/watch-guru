@@ -10,6 +10,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.service.StatsPeriod;
 import com.dhuelin.dev.watchguru.tracking.service.WatchHistoryService;
 import com.dhuelin.dev.watchguru.tracking.service.StatsService;
+import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
 import com.dhuelin.dev.watchguru.tracking.service.UpNextService;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -110,8 +111,10 @@ public class WatchHistoryController {
     @GetMapping("/up-next")
     @Operation(operationId = "getUpNext")
     public List<Responses.UpNextResponse> upNext(@RequestParam(defaultValue = "20") int limit) {
-        return upNextService.forUser(currentUser.require().getId(), Math.clamp(limit, 1, 50))
-                .stream()
+        List<UpNextService.UpNext> entries =
+                upNextService.forUser(currentUser.require().getId(), Math.clamp(limit, 1, 50));
+        mapper.prefetchUpNext(entries);
+        return entries.stream()
                 .map(mapper::toUpNext)
                 .toList();
     }
@@ -180,9 +183,11 @@ public class WatchHistoryController {
                 serviceId,
                 query);
 
-        return history.list(user.getId(), filter,
+        List<WatchEvent> events = history.list(user.getId(), filter,
                         PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE)))
-                .getContent().stream()
+                .getContent();
+        mapper.prefetchEvents(events);
+        return events.stream()
                 .map(mapper::toWatchEvent)
                 .toList();
     }

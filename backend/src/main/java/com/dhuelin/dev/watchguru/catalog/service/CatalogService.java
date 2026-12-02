@@ -42,6 +42,9 @@ public class CatalogService {
 
     private static final Logger log = LoggerFactory.getLogger(CatalogService.class);
 
+    /** Asks the provider for its configured default language: the catalogue's own. */
+    private static final String CANONICAL_LANGUAGE = null;
+
     private final TitleRepository titles;
     private final GenreRepository genres;
     private final SeasonRepository seasons;
@@ -121,9 +124,15 @@ public class CatalogService {
     /**
      * Returns the local title for a provider id, importing or refreshing it as
      * needed. Series also get their season and episode lists populated.
+     *
+     * <p>Always in the configured default language. The row is shared by every
+     * user, so it is never fetched in the language of whoever happened to open
+     * it first: that used to be possible here, and would have renamed a series
+     * for everybody after one German user added it. Other languages live in
+     * the translation tables; see {@code TranslationService}.
      */
     @Transactional
-    public Title importTitle(TitleType titleType, long providerId, String language) {
+    public Title importTitle(TitleType titleType, long providerId) {
         Title title = titles.findByTmdbIdAndTitleType(providerId, titleType).orElse(null);
 
         if (title != null && !title.needsDetailRefresh(catalogProperties.detailTtl())) {
@@ -132,7 +141,7 @@ public class CatalogService {
 
         ProviderTitleDetail detail;
         try {
-            detail = provider.fetchDetail(titleType, providerId, language);
+            detail = provider.fetchDetail(titleType, providerId, CANONICAL_LANGUAGE);
         } catch (MetadataProviderException e) {
             if (title != null) {
                 // A stale title is worth far more than an error page. The
@@ -153,7 +162,7 @@ public class CatalogService {
         title = titles.save(title);
 
         if (titleType == TitleType.TV_SERIES) {
-            syncSeasons(title, detail.seasons(), language);
+            syncSeasons(title, detail.seasons());
         }
         return title;
     }
@@ -211,7 +220,7 @@ public class CatalogService {
      * <p>Season 0 holds specials on TMDB and is imported like any other season,
      * but callers that measure progress should exclude it.
      */
-    private void syncSeasons(Title title, List<ProviderSeasonSummary> seasonSummaries, String language) {
+    private void syncSeasons(Title title, List<ProviderSeasonSummary> seasonSummaries) {
         for (ProviderSeasonSummary summary : seasonSummaries) {
             Season season = seasons.findByTitleIdAndSeasonNumber(title.getId(), summary.seasonNumber())
                     .orElseGet(() -> new Season(title, summary.seasonNumber()));
@@ -224,7 +233,7 @@ public class CatalogService {
             Season saved = seasons.save(season);
 
             try {
-                syncEpisodes(title, saved, language);
+                syncEpisodes(title, saved);
             } catch (RuntimeException e) {
                 // One unavailable season should not abort the whole import.
                 log.warn("Could not import episodes for {} season {}: {}",
@@ -233,8 +242,8 @@ public class CatalogService {
         }
     }
 
-    private void syncEpisodes(Title title, Season season, String language) {
-        ProviderSeasonDetail detail = provider.fetchSeason(title.getTmdbId(), season.getSeasonNumber(), language);
+    private void syncEpisodes(Title title, Season season) {
+        ProviderSeasonDetail detail = provider.fetchSeason(title.getTmdbId(), season.getSeasonNumber(), CANONICAL_LANGUAGE);
         for (ProviderEpisode source : detail.episodes()) {
             Episode episode = episodes.findBySeasonIdAndEpisodeNumber(season.getId(), source.episodeNumber())
                     .orElseGet(() -> new Episode(season, source.episodeNumber()));
