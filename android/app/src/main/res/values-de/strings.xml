@@ -377,10 +377,10 @@
     <string name="social_error_banned">Dieses Konto kann Freunde nicht nutzen.</string>
     <string name="social_error_connections_private">Nur bestätigte Follower können diese Liste sehen.</string>
     <plurals name="social_everyone_accepts">
-        <item quantity="one">Deine %d offene Follower-Anfrage wird angenommen.</item>
+        <item quantity="one">%d offene Follower-Anfrage wird angenommen.</item>
         <item quantity="other">Deine %d offenen Follower-Anfragen werden angenommen.</item>
     </plurals>
-    <string name="social_private_follower">%1$s hält das eigene Profil privat. Über das Menü kannst du die Person trotzdem entfernen, blockieren oder melden.</string>
+    <string name="social_private_follower">%1$s hält das eigene Profil privat. Über das Menü kannst du die Person trotzdem blockieren oder melden.</string>
     <string name="social_action_failed">Das hat nicht geklappt. Bitte versuch es noch einmal.</string>
     <string name="social_follow">Folgen</string>
     <string name="social_requested">Angefragt</string>

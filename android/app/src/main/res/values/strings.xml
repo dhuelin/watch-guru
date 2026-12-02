@@ -427,7 +427,7 @@
         <item quantity="one">Your %d waiting follow request will be accepted.</item>
         <item quantity="other">Your %d waiting follow requests will be accepted.</item>
     </plurals>
-    <string name="social_private_follower">%1$s keeps their profile private. You can still remove, block or report them from the menu.</string>
+    <string name="social_private_follower">%1$s keeps their profile private. You can still block or report them from the menu.</string>
     <string name="social_action_failed">That didn\'t work. Please try again.</string>
     <string name="social_follow">Follow</string>
     <string name="social_requested">Requested</string>

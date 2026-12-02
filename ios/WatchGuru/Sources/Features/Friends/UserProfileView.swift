@@ -162,7 +162,7 @@ struct UserProfileView: View {
                         .controlSize(.large)
                     }
                     if !user.canFollow {
-                        Text("\(user.name) keeps their profile private. You can still remove, block or report them from the menu.")
+                        Text("\(user.name) keeps their profile private. You can still block or report them from the menu.")
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     } else if !user.connectionsVisible {
                         Text("Only \(user.name)'s approved followers can see these lists.")

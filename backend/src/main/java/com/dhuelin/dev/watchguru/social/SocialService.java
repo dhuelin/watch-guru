@@ -193,11 +193,15 @@ public class SocialService {
      * name and handle only.
      */
     public View view(AppUser user, String handle) {
-        long viewer = active(user).userId();
+        SocialStore.Profile caller = participant(user);
+        long viewer = caller.userId();
         SocialStore.Profile target = store.byHandle(normalisedHandle(handle)).orElseThrow(SocialException::notFound);
-        boolean self = target.userId() == viewer;
-        if (self) {
+        if (target.userId() == viewer) {
+            // One's own profile stays open, hidden or not.
             return new View(target, store.counts(viewer, viewer), FollowState.NONE, false, true, true, false);
+        }
+        if (caller.hidden()) {
+            throw hidden();
         }
         if (store.blocks(viewer, target.userId()) || store.blocks(target.userId(), viewer)) {
             throw SocialException.notFound();

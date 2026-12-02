@@ -376,7 +376,7 @@
 "A moderator has hidden your profile, so you can't view or follow other people for now." = "A moderator has hidden your profile, so you can't view or follow other people for now.";
 "This account can't use Friends." = "This account can't use Friends.";
 "Only approved followers can see this list." = "Only approved followers can see this list.";
-"%@ keeps their profile private. You can still remove, block or report them from the menu." = "%@ keeps their profile private. You can still remove, block or report them from the menu.";
+"%@ keeps their profile private. You can still block or report them from the menu." = "%@ keeps their profile private. You can still block or report them from the menu.";
 "This accepts your waiting follow requests (%lld)." = "This accepts your waiting follow requests (%lld).";
 "You've sent a lot of reports today. Please try again tomorrow." = "You've sent a lot of reports today. Please try again tomorrow.";
 "That didn't work. Please try again." = "That didn't work. Please try again.";

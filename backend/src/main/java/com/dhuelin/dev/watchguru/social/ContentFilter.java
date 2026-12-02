@@ -9,7 +9,6 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -38,7 +37,7 @@ public class ContentFilter {
     private final Set<String> words = new HashSet<>();
     private final Set<String> alone = new HashSet<>();
     private final List<String> anywhere;
-    private final List<String> innocent;
+    private final Set<String> innocent;
 
     public ContentFilter() {
         this(load());
@@ -56,9 +55,7 @@ public class ContentFilter {
             }
         }
         this.anywhere = List.copyOf(substrings);
-        // Longest first, so "therapists" goes before "therapist" would leave an "s".
-        allowed.sort(Comparator.comparingInt(String::length).reversed());
-        this.innocent = List.copyOf(allowed);
+        this.innocent = Set.copyOf(allowed);
     }
 
     /** Whether {@code text} may be shown to other users. */
@@ -68,9 +65,11 @@ public class ContentFilter {
         }
         List<String> segments = segments(normalise(text));
         for (String segment : segments) {
-            // Letters only, so "F_U_C_K" and "xXfuckXx" are caught; innocent
-            // words that contain a blocked one are taken out first.
-            String letters = withoutInnocent(segment.replaceAll("[^\\p{L}]", ""));
+            // Letters only, so "F_U_C_K" and "xXfuckXx" are caught. Innocent
+            // words that contain a blocked one are taken out first, but only
+            // when they stand as a word of their own: "the_therapist" passes,
+            // "the_rapist" spells the same letters and does not.
+            String letters = withoutInnocent(segment);
             for (String fragment : anywhere) {
                 if (letters.contains(fragment)) {
                     return false;
@@ -117,12 +116,14 @@ public class ContentFilter {
         return out;
     }
 
-    private String withoutInnocent(String letters) {
-        String rest = letters;
-        for (String word : innocent) {
-            rest = rest.replace(word, " ");
+    private String withoutInnocent(String segment) {
+        StringBuilder rest = new StringBuilder();
+        for (String part : segment.split("[^\\p{L}]+")) {
+            if (!innocent.contains(part) && !(part.endsWith("s") && innocent.contains(part.substring(0, part.length() - 1)))) {
+                rest.append(part);
+            }
         }
-        return rest;
+        return rest.toString();
     }
 
     private static boolean matches(String word, Set<String> list) {

@@ -368,7 +368,7 @@
 "A moderator has hidden your profile, so you can't view or follow other people for now." = "Eine Moderatorin oder ein Moderator hat dein Profil ausgeblendet. Du kannst gerade keine anderen Profile ansehen oder ihnen folgen.";
 "This account can't use Friends." = "Dieses Konto kann Freunde nicht nutzen.";
 "Only approved followers can see this list." = "Nur bestätigte Follower können diese Liste sehen.";
-"%@ keeps their profile private. You can still remove, block or report them from the menu." = "%@ hält das eigene Profil privat. Über das Menü kannst du die Person trotzdem entfernen, blockieren oder melden.";
+"%@ keeps their profile private. You can still block or report them from the menu." = "%@ hält das eigene Profil privat. Über das Menü kannst du die Person trotzdem blockieren oder melden.";
 "This accepts your waiting follow requests (%lld)." = "Damit werden deine offenen Follower-Anfragen (%lld) angenommen.";
 "You've sent a lot of reports today. Please try again tomorrow." = "Du hast heute viele Meldungen gesendet. Bitte versuch es morgen wieder.";
 "That didn't work. Please try again." = "Das hat nicht geklappt. Bitte versuch es noch einmal.";
