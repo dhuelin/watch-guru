@@ -161,7 +161,7 @@ struct EditSocialProfileView: View {
 
     /// Lower case, and only what a handle may hold, as the user types: what
     /// they see is what others will find.
-    static func cleanHandle(_ value: String) -> String {
+    nonisolated static func cleanHandle(_ value: String) -> String {
         let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789_")
         return String(value.lowercased().filter { allowed.contains($0) }.prefix(30))
     }

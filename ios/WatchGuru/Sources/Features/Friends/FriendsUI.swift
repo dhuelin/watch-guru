@@ -69,7 +69,7 @@ struct Avatar: View {
     }
 
     /// The first character a reader would call the person by, or # for none.
-    static func initial(_ name: String) -> String {
+    nonisolated static func initial(_ name: String) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let first = trimmed.first else { return "#" }
         return String(first).uppercased()
@@ -77,7 +77,7 @@ struct Avatar: View {
 
     /// Not `hashValue`, which Swift seeds per launch: the colour must not
     /// change every time the app opens.
-    static func stableHash(_ text: String) -> Int {
+    nonisolated static func stableHash(_ text: String) -> Int {
         text.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }
     }
 }
