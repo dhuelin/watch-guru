@@ -132,7 +132,8 @@ struct FollowButton: View {
     }
 }
 
-extension Visibility {
+// Qualified: SwiftUI has a Visibility of its own.
+extension WatchGuruAPI.Visibility {
     var label: LocalizedStringKey {
         switch self {
         case .onlyMe: "Only me"

@@ -548,7 +548,7 @@ actor WatchGuruClient {
     func saveSocialProfile(
         handle: String,
         name: String,
-        visibility: Visibility,
+        visibility: WatchGuruAPI.Visibility,
         acceptedGuidelinesVersion: Int?
     ) async throws(APIFailure) -> OwnSocialProfileResponse {
         let request = SaveSocialProfile(

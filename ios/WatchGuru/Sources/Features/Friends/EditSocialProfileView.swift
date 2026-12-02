@@ -15,7 +15,7 @@ struct EditSocialProfileView: View {
     @State private var state: ViewState<SocialStatusResponse> = .loading
     @State private var handle = ""
     @State private var name = ""
-    @State private var visibility: Visibility = .approved
+    @State private var visibility: WatchGuruAPI.Visibility = .approved
     @State private var accepted = false
     @State private var isSaving = false
     @State private var failure: APIFailure?
@@ -89,7 +89,7 @@ struct EditSocialProfileView: View {
             }
 
             Section("Who can follow you") {
-                ForEach(Visibility.allCases, id: \.self) { option in
+                ForEach(WatchGuruAPI.Visibility.allCases, id: \.self) { option in
                     Button {
                         visibility = option
                     } label: {
