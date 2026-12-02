@@ -1,0 +1,76 @@
+# Words a handle or display name may not contain (docs/MODERATION.md).
+#
+# Both stores require apps with user-generated content to filter
+# objectionable material before it is posted. Names are short and public, so
+# this is the whole of what is filtered for now; free text (quiz questions,
+# recommendation notes) will need more than a word list.
+#
+# Two kinds of entry:
+#   word     matches only as a whole word, after the name is split on
+#            anything that is not a letter. For words that occur inside
+#            innocent ones ("Scunthorpe", "Hancock", "Dickens").
+#   *word    matches anywhere, including inside a run-together handle like
+#            "xfuckx". Only for strings that have no innocent use.
+#
+# Matching ignores case, accents and common letter-for-digit swaps
+# (0=o 1=i 3=e 4=a 5=s 7=t @=a $=s). False positives are worse than misses
+# here: a refused handle is a user who cannot join, while a miss is one
+# report away from a moderator. Keep entries unambiguous.
+
+# English
+*fuck
+*motherfuck
+*nigger
+*nigga
+*faggot
+*retard
+*whore
+*rapist
+*pedophile
+*paedophile
+*kike
+*wetback
+*chink
+*spastic
+*hitler
+*heilhitler
+cunt
+cock
+dick
+pussy
+slut
+bitch
+shit
+bastard
+twat
+wank
+wanker
+porn
+nazi
+rape
+ass
+asshole
+fag
+coon
+spic
+tranny
+dyke
+
+# German
+*hurensohn
+*wichser
+*fotze
+*schwuchtel
+*kanake
+*missgeburt
+*arschloch
+*nutte
+hure
+schlampe
+neger
+fick
+ficken
+arsch
+schwanz
+spast
+behindert

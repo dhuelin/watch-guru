@@ -282,4 +282,30 @@ public final class Requests {
             Long streamingServiceId
     ) {
     }
+
+    /**
+     * Creates or changes the caller's social profile.
+     *
+     * @param handle                    the @name, 3 to 30 letters, digits or
+     *                                  underscores; a leading @ is ignored
+     * @param name                      the name shown beside it
+     * @param acceptedGuidelinesVersion the guidelines version the user agreed
+     *                                  to in this form. Required when creating
+     *                                  a profile, or when the guidelines have
+     *                                  changed since the last agreement
+     */
+    public record SaveSocialProfile(
+            @NotBlank @Size(max = 31) String handle,
+            @NotBlank @Size(max = 200) String name,
+            @NotNull com.dhuelin.dev.watchguru.social.Visibility visibility,
+            Integer acceptedGuidelinesVersion
+    ) {
+    }
+
+    /** A report about another user, for the moderators. */
+    public record ReportUser(
+            @NotNull com.dhuelin.dev.watchguru.social.ReportReason reason,
+            @Size(max = 500) String note
+    ) {
+    }
 }

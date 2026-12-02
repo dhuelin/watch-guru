@@ -1,0 +1,362 @@
+package com.dhuelin.dev.watchguru.social;
+
+import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
+import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
+import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.time.Instant;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Profiles, follows, blocks and reports (#90), end to end against Postgres.
+ *
+ * <p>What is pinned is who can see whom: the visibility settings, the single
+ * 404 for everything a caller may not know about, and blocks working both
+ * ways.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Testcontainers
+@Import(PostgresTestConfig.class)
+class SocialOverHttpTest {
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private AccessTokenIssuer tokens;
+    @Autowired
+    private AppUserRepository users;
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private String alice;
+    private String bob;
+    private String carol;
+    private String aliceHandle;
+    private String bobHandle;
+    private String carolHandle;
+    private String seed;
+
+    @BeforeEach
+    void setUp() {
+        seed = Long.toString(System.nanoTime() % 100_000_000L, 36);
+        alice = bearer("alice");
+        bob = bearer("bob");
+        carol = bearer("carol");
+        aliceHandle = "alice_" + seed;
+        bobHandle = "bob_" + seed;
+        carolHandle = "carol_" + seed;
+    }
+
+    private String bearer(String who) {
+        AppUser user = users.save(new AppUser(who + "-" + seed + "@example.com", who + " Legal-Name"));
+        return "Bearer " + tokens.issue(user, Instant.now()).token();
+    }
+
+    private ResultActions profile(String bearer, String handle, String name, String visibility) throws Exception {
+        return mvc.perform(put("/api/v1/social/me")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"handle":"%s","name":"%s","visibility":"%s","acceptedGuidelinesVersion":1}"""
+                        .formatted(handle, name, visibility)));
+    }
+
+    private ResultActions as(String bearer, org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request)
+            throws Exception {
+        return mvc.perform(request.header(HttpHeaders.AUTHORIZATION, bearer));
+    }
+
+    @Test
+    @DisplayName("an account has no social presence until it makes a profile, and cannot act before that")
+    void optIn() throws Exception {
+        as(alice, get("/api/v1/social/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.guidelinesVersion").value(1))
+                .andExpect(jsonPath("$.profile").doesNotExist());
+
+        as(alice, get("/api/v1/social/users").param("query", "bo"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(SocialException.PROFILE_REQUIRED));
+
+        // Bob has an account but no profile: nobody can find him.
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        as(alice, get("/api/v1/social/users").param("query", "bob_" + seed))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    @DisplayName("a profile needs the guidelines accepted, a valid handle, and one nobody else holds")
+    void creatingAProfile() throws Exception {
+        mvc.perform(put("/api/v1/social/me")
+                        .header(HttpHeaders.AUTHORIZATION, alice)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"handle":"%s","name":"Alice","visibility":"EVERYONE"}""".formatted(aliceHandle)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(SocialException.GUIDELINES_REQUIRED));
+
+        profile(alice, "a", "Alice", "EVERYONE")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_INVALID));
+        profile(alice, "admin", "Alice", "EVERYONE")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED));
+        profile(alice, "f4ggot_" + seed, "Alice", "EVERYONE")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED));
+
+        profile(alice, "@" + aliceHandle.toUpperCase(), "  Alice \\n  Liddell ", "APPROVED")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.handle").value(aliceHandle))
+                .andExpect(jsonPath("$.name").value("Alice Liddell"))
+                .andExpect(jsonPath("$.visibility").value("APPROVED"))
+                .andExpect(jsonPath("$.guidelinesAccepted").value(true));
+
+        profile(bob, aliceHandle, "Bob", "EVERYONE")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_TAKEN));
+
+        // Editing later does not need the guidelines sent again.
+        mvc.perform(put("/api/v1/social/me")
+                        .header(HttpHeaders.AUTHORIZATION, alice)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"handle":"%s","name":"Al","visibility":"EVERYONE"}""".formatted(aliceHandle)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Al"));
+    }
+
+    @Test
+    @DisplayName("following an open profile is immediate; an approval profile gets a request it can accept")
+    void followingAndRequests() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "APPROVED").andExpect(status().isOk());
+        profile(carol, carolHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow"))
+                .andExpect(jsonPath("$.followState").value("FOLLOWING"));
+        as(alice, put("/api/v1/social/users/" + bobHandle + "/follow"))
+                .andExpect(jsonPath("$.followState").value("REQUESTED"));
+        as(carol, put("/api/v1/social/users/" + bobHandle + "/follow"))
+                .andExpect(jsonPath("$.followState").value("REQUESTED"));
+
+        // Alice sees Bob follows her, and that his lists are closed to her.
+        as(alice, get("/api/v1/social/users/" + bobHandle))
+                .andExpect(jsonPath("$.followState").value("REQUESTED"))
+                .andExpect(jsonPath("$.followsYou").value(true))
+                .andExpect(jsonPath("$.requiresApproval").value(true))
+                .andExpect(jsonPath("$.connectionsVisible").value(false));
+        as(alice, get("/api/v1/social/users/" + bobHandle + "/followers"))
+                .andExpect(status().isForbidden());
+
+        as(bob, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.pendingRequests").value(2));
+        as(bob, get("/api/v1/social/requests"))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].handle").value(aliceHandle));
+
+        as(bob, post("/api/v1/social/requests/" + aliceHandle + "/accept")).andExpect(status().isNoContent());
+        as(bob, delete("/api/v1/social/requests/" + carolHandle)).andExpect(status().isNoContent());
+
+        as(alice, get("/api/v1/social/users/" + bobHandle))
+                .andExpect(jsonPath("$.followState").value("FOLLOWING"))
+                .andExpect(jsonPath("$.connectionsVisible").value(true))
+                .andExpect(jsonPath("$.followers").value(1));
+        as(carol, get("/api/v1/social/users/" + bobHandle))
+                .andExpect(jsonPath("$.followState").value("NONE"));
+        as(alice, get("/api/v1/social/users/" + bobHandle + "/followers"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].handle").value(aliceHandle))
+                .andExpect(jsonPath("$[0].self").value(true));
+
+        // Following twice does not turn an accepted follow back into a request.
+        as(alice, put("/api/v1/social/users/" + bobHandle + "/follow"))
+                .andExpect(jsonPath("$.followState").value("FOLLOWING"));
+
+        // Bob removes Alice as a follower without blocking her.
+        as(bob, delete("/api/v1/social/followers/" + aliceHandle)).andExpect(status().isNoContent());
+        as(alice, get("/api/v1/social/users/" + bobHandle))
+                .andExpect(jsonPath("$.followState").value("NONE"));
+    }
+
+    @Test
+    @DisplayName("opening a profile to everyone accepts the requests that were waiting")
+    void openingUpAcceptsRequests() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "APPROVED").andExpect(status().isOk());
+        as(alice, put("/api/v1/social/users/" + bobHandle + "/follow"));
+
+        profile(bob, bobHandle, "Bob", "EVERYONE")
+                .andExpect(jsonPath("$.pendingRequests").value(0))
+                .andExpect(jsonPath("$.followers").value(1));
+    }
+
+    @Test
+    @DisplayName("only me hides a profile completely: the same 404 as a handle that does not exist")
+    void onlyMe() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        as(alice, put("/api/v1/social/users/" + bobHandle + "/follow"));
+
+        profile(bob, bobHandle, "Bob", "ONLY_ME").andExpect(status().isOk());
+
+        as(alice, get("/api/v1/social/users/" + bobHandle))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(SocialException.USER_NOT_FOUND));
+        as(alice, get("/api/v1/social/users/nobody_" + seed))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(SocialException.USER_NOT_FOUND));
+        as(alice, get("/api/v1/social/users").param("query", bobHandle))
+                .andExpect(jsonPath("$", hasSize(0)));
+        as(alice, put("/api/v1/social/users/" + bobHandle + "/follow")).andExpect(status().isNotFound());
+
+        // Not in Alice's following list either, nor counted, for anybody else.
+        // Alice and Bob themselves still see the follow.
+        profile(carol, carolHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+        as(carol, get("/api/v1/social/users/" + aliceHandle))
+                .andExpect(jsonPath("$.following").value(0));
+        as(carol, get("/api/v1/social/users/" + aliceHandle + "/following"))
+                .andExpect(jsonPath("$", hasSize(0)));
+        as(alice, get("/api/v1/social/me"))
+                .andExpect(jsonPath("$.profile.following").value(1));
+        as(bob, get("/api/v1/social/me"))
+                .andExpect(jsonPath("$.profile.followers").value(1));
+
+        // Alice can still undo her follow.
+        as(alice, delete("/api/v1/social/users/" + bobHandle + "/follow")).andExpect(status().isNoContent());
+        as(bob, get("/api/v1/social/me"))
+                .andExpect(jsonPath("$.profile.followers").value(0));
+    }
+
+    @Test
+    @DisplayName("a block ends every follow, and hides both people from each other until lifted")
+    void blocking() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        as(alice, put("/api/v1/social/users/" + bobHandle + "/follow"));
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow"));
+
+        as(alice, put("/api/v1/social/blocks/" + bobHandle)).andExpect(status().isNoContent());
+
+        assertThat(jdbc.queryForObject("""
+                        SELECT count(*) FROM follow f
+                        JOIN social_profile a ON a.user_id = f.follower_id
+                        JOIN social_profile b ON b.user_id = f.followee_id
+                        WHERE a.handle IN (?, ?) AND b.handle IN (?, ?)""",
+                Integer.class, aliceHandle, bobHandle, aliceHandle, bobHandle)).isZero();
+
+        for (String[] pair : new String[][]{{alice, bobHandle}, {bob, aliceHandle}}) {
+            as(pair[0], get("/api/v1/social/users/" + pair[1])).andExpect(status().isNotFound());
+            as(pair[0], put("/api/v1/social/users/" + pair[1] + "/follow")).andExpect(status().isNotFound());
+            as(pair[0], get("/api/v1/social/users").param("query", pair[1])).andExpect(jsonPath("$", hasSize(0)));
+        }
+
+        as(alice, get("/api/v1/social/blocks"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].handle").value(bobHandle));
+
+        as(alice, delete("/api/v1/social/blocks/" + bobHandle)).andExpect(status().isNoContent());
+        as(bob, get("/api/v1/social/users/" + aliceHandle)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.followState").value("NONE"));
+    }
+
+    @Test
+    @DisplayName("a report is stored with what the profile said at the time, for the moderators")
+    void reporting() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+
+        mvc.perform(post("/api/v1/social/users/" + bobHandle + "/report")
+                        .header(HttpHeaders.AUTHORIZATION, alice)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reason":"IMPERSONATION","note":"  Pretends to be staff  "}"""))
+                .andExpect(status().isNoContent());
+        profile(bob, bobHandle, "Robert", "EVERYONE").andExpect(status().isOk());
+
+        var row = jdbc.queryForMap("SELECT reason, note, reported_handle, reported_name, resolved_at "
+                + "FROM user_report WHERE reported_handle = ?", bobHandle);
+        assertThat(row.get("reason")).isEqualTo("IMPERSONATION");
+        assertThat(row.get("note")).isEqualTo("Pretends to be staff");
+        assertThat(row.get("reported_name")).isEqualTo("Bob");
+        assertThat(row.get("resolved_at")).isNull();
+
+        // An only-me profile nobody is connected to cannot be probed by
+        // reporting a guessed handle.
+        profile(carol, carolHandle, "Carol", "ONLY_ME").andExpect(status().isOk());
+        mvc.perform(post("/api/v1/social/users/" + carolHandle + "/report")
+                        .header(HttpHeaders.AUTHORIZATION, alice)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"SPAM\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("a moderator-hidden profile disappears for everybody else")
+    void hiddenByModerator() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        jdbc.update("UPDATE social_profile SET hidden_at = now() WHERE handle = ?", bobHandle);
+
+        as(alice, get("/api/v1/social/users/" + bobHandle)).andExpect(status().isNotFound());
+        as(bob, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.hidden").value(true));
+    }
+
+    @Test
+    @DisplayName("leaving deletes the profile and its follows, frees the handle, and keeps the account")
+    void leaving() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow"));
+
+        as(alice, delete("/api/v1/social/me")).andExpect(status().isNoContent());
+
+        as(alice, get("/api/v1/social/me")).andExpect(jsonPath("$.profile").doesNotExist());
+        as(bob, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.following").value(0));
+        profile(carol, aliceHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+        as(alice, get("/api/v1/me")).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("search matches the start of a handle or a name, exact handle first, never the caller")
+    void search() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bobby Tables", "APPROVED").andExpect(status().isOk());
+
+        as(alice, get("/api/v1/social/users").param("query", "@" + bobHandle.toUpperCase()))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].handle").value(bobHandle))
+                .andExpect(jsonPath("$[0].requiresApproval").value(true));
+        as(alice, get("/api/v1/social/users").param("query", "a"))
+                .andExpect(jsonPath("$", hasSize(0)));
+        as(alice, get("/api/v1/social/users").param("query", aliceHandle))
+                .andExpect(jsonPath("$", hasSize(0)));
+        // LIKE wildcards in the query are literal.
+        as(alice, get("/api/v1/social/users").param("query", "%%"))
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+}

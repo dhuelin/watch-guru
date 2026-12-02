@@ -1,0 +1,300 @@
+package com.dhuelin.dev.watchguru.social;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Reads and writes the tables from V13.
+ *
+ * <p>Plain SQL, like the translation store: most of what happens here is one
+ * row appearing or disappearing, and two taps on Follow from two phones must
+ * both succeed rather than race on a primary key.
+ *
+ * <p>The visibility rules live in the queries that list people, not in Java
+ * after the fact, so a page of results is a page of people the viewer may
+ * see rather than a page with holes in it.
+ */
+@Repository
+public class SocialStore {
+
+    /** A profile as stored. {@code hiddenAt} is set when a moderator has hidden it. */
+    public record Profile(long userId, String handle, String name, Visibility visibility,
+                          int guidelinesVersion, Instant hiddenAt) {
+
+        public boolean hidden() {
+            return hiddenAt != null;
+        }
+
+        /** Whether anybody other than its owner may find or see it. */
+        public boolean discoverable() {
+            return !hidden() && visibility != Visibility.ONLY_ME;
+        }
+    }
+
+    private static final String PROFILE_COLUMNS =
+            "p.user_id, p.handle, p.name, p.visibility, p.guidelines_version, p.hidden_at";
+
+    private static final RowMapper<Profile> PROFILE = (rs, row) -> {
+        Timestamp hidden = rs.getTimestamp(6);
+        return new Profile(rs.getLong(1), rs.getString(2), rs.getString(3),
+                Visibility.valueOf(rs.getString(4)), rs.getInt(5), hidden == null ? null : hidden.toInstant());
+    };
+
+    /**
+     * Neither person has blocked the other. {@code p} is the profile being
+     * listed, {@code ?} the viewer.
+     */
+    private static final String NOT_BLOCKED = """
+             NOT EXISTS (SELECT 1 FROM user_block b
+                         WHERE (b.blocker_id = ? AND b.blocked_id = p.user_id)
+                            OR (b.blocker_id = p.user_id AND b.blocked_id = ?))
+            """.replace('\n', ' ');
+
+    private final JdbcTemplate jdbc;
+
+    public SocialStore(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    // ---- profiles ---------------------------------------------------------
+
+    public Optional<Profile> profile(long userId) {
+        return jdbc.query("SELECT " + PROFILE_COLUMNS + " FROM social_profile p WHERE p.user_id = ?",
+                PROFILE, userId).stream().findFirst();
+    }
+
+    public Optional<Profile> byHandle(String handle) {
+        return jdbc.query("SELECT " + PROFILE_COLUMNS + " FROM social_profile p WHERE p.handle = ?",
+                PROFILE, handle).stream().findFirst();
+    }
+
+    /**
+     * Creates or replaces the caller's profile. A handle somebody else holds
+     * fails with {@code DuplicateKeyException} from the unique index, which is
+     * the only check that cannot race.
+     */
+    public void saveProfile(long userId, String handle, String name, Visibility visibility,
+                            int guidelinesVersion, Instant now) {
+        jdbc.update("""
+                        INSERT INTO social_profile (user_id, handle, name, visibility, guidelines_version,
+                                                    guidelines_accepted_at, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT (user_id) DO UPDATE SET
+                            handle = EXCLUDED.handle,
+                            name = EXCLUDED.name,
+                            visibility = EXCLUDED.visibility,
+                            guidelines_accepted_at = CASE
+                                WHEN social_profile.guidelines_version = EXCLUDED.guidelines_version
+                                THEN social_profile.guidelines_accepted_at
+                                ELSE EXCLUDED.guidelines_accepted_at END,
+                            guidelines_version = EXCLUDED.guidelines_version,
+                            updated_at = EXCLUDED.updated_at""",
+                userId, handle, name, visibility.name(), guidelinesVersion,
+                Timestamp.from(now), Timestamp.from(now), Timestamp.from(now));
+    }
+
+    /**
+     * Leaves the social side altogether: the profile and every follow in
+     * either direction. Blocks stay, so leaving and coming back is not a way
+     * round one.
+     */
+    public void deleteProfile(long userId) {
+        jdbc.update("DELETE FROM follow WHERE follower_id = ? OR followee_id = ?", userId, userId);
+        jdbc.update("DELETE FROM social_profile WHERE user_id = ?", userId);
+    }
+
+    /**
+     * Profiles whose handle or name starts with {@code prefix}, that the
+     * viewer may see: discoverable, not the viewer, no block either way.
+     * Exact handle matches first, then shortest handle, so typing a whole
+     * handle puts that person at the top.
+     */
+    public List<Profile> search(long viewerId, String prefix, int limit) {
+        String like = escapeLike(prefix.toLowerCase(java.util.Locale.ROOT)) + "%";
+        return jdbc.query("SELECT " + PROFILE_COLUMNS + """
+                         FROM social_profile p
+                        WHERE (p.handle LIKE ? OR lower(p.name) LIKE ?)
+                          AND p.user_id <> ?
+                          AND p.hidden_at IS NULL
+                          AND p.visibility <> 'ONLY_ME'
+                          AND """ + NOT_BLOCKED + """
+                        ORDER BY (p.handle = ?) DESC, length(p.handle), p.handle
+                        LIMIT ?""",
+                PROFILE, like, like, viewerId, viewerId, viewerId, prefix.toLowerCase(java.util.Locale.ROOT), limit);
+    }
+
+    // ---- follows ----------------------------------------------------------
+
+    /** The follow row from one to the other, if any: "PENDING" or "ACCEPTED". */
+    public Optional<String> followStatus(long followerId, long followeeId) {
+        return jdbc.queryForList("SELECT status FROM follow WHERE follower_id = ? AND followee_id = ?",
+                String.class, followerId, followeeId).stream().findFirst();
+    }
+
+    /**
+     * Records a follow. An existing row is upgraded from pending to accepted
+     * when {@code accepted}, and otherwise left alone, so following somebody
+     * twice never turns an accepted follow back into a request.
+     */
+    public void follow(long followerId, long followeeId, boolean accepted, Instant now) {
+        jdbc.update("""
+                        INSERT INTO follow (follower_id, followee_id, status, created_at, accepted_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        ON CONFLICT (follower_id, followee_id) DO UPDATE SET
+                            status = 'ACCEPTED',
+                            accepted_at = EXCLUDED.accepted_at
+                        WHERE EXCLUDED.status = 'ACCEPTED' AND follow.status = 'PENDING'""",
+                followerId, followeeId, accepted ? "ACCEPTED" : "PENDING", Timestamp.from(now),
+                accepted ? Timestamp.from(now) : null);
+    }
+
+    /** Turns a pending request into a follow. False when there was no request. */
+    public boolean accept(long followerId, long followeeId, Instant now) {
+        return jdbc.update("""
+                        UPDATE follow SET status = 'ACCEPTED', accepted_at = ?
+                        WHERE follower_id = ? AND followee_id = ? AND status = 'PENDING'""",
+                Timestamp.from(now), followerId, followeeId) > 0;
+    }
+
+    /** Accepts every waiting request, for an account that has just opened up to everyone. */
+    public void acceptAll(long followeeId, Instant now) {
+        jdbc.update("UPDATE follow SET status = 'ACCEPTED', accepted_at = ? WHERE followee_id = ? AND status = 'PENDING'",
+                Timestamp.from(now), followeeId);
+    }
+
+    /** Removes a follow or a request, whichever there is. */
+    public boolean unfollow(long followerId, long followeeId) {
+        return jdbc.update("DELETE FROM follow WHERE follower_id = ? AND followee_id = ?", followerId, followeeId) > 0;
+    }
+
+    /**
+     * Accepted followers of {@code userId}, newest first, as the viewer may
+     * see them. The owner sees all of them; anybody else sees only the ones
+     * who are themselves discoverable, so being in somebody's follower list
+     * does not expose a profile its owner set to only me.
+     */
+    public List<Profile> followers(long userId, long viewerId, int limit, int offset) {
+        return connections("f.follower_id", "f.followee_id", userId, viewerId, limit, offset);
+    }
+
+    /** Whom {@code userId} follows, with the same rules as {@link #followers}. */
+    public List<Profile> following(long userId, long viewerId, int limit, int offset) {
+        return connections("f.followee_id", "f.follower_id", userId, viewerId, limit, offset);
+    }
+
+    private List<Profile> connections(String other, String owner, long userId, long viewerId, int limit, int offset) {
+        return jdbc.query("SELECT " + PROFILE_COLUMNS
+                        + " FROM follow f JOIN social_profile p ON p.user_id = " + other
+                        + " WHERE " + owner + " = ? AND f.status = 'ACCEPTED'"
+                        + " AND p.hidden_at IS NULL"
+                        + " AND (? OR p.visibility <> 'ONLY_ME' OR p.user_id = ?)"
+                        + " AND " + NOT_BLOCKED
+                        + " ORDER BY f.accepted_at DESC, p.handle LIMIT ? OFFSET ?",
+                PROFILE, userId, userId == viewerId, viewerId, viewerId, viewerId, limit, offset);
+    }
+
+    /** How many entries {@link #followers} and {@link #following} would list in all. */
+    public Counts counts(long userId, long viewerId) {
+        String sql = """
+                SELECT count(*) FROM follow f JOIN social_profile p ON p.user_id = %s
+                WHERE %s = ? AND f.status = 'ACCEPTED' AND p.hidden_at IS NULL
+                  AND (? OR p.visibility <> 'ONLY_ME' OR p.user_id = ?)
+                  AND """ + NOT_BLOCKED;
+        boolean owner = userId == viewerId;
+        Integer followers = jdbc.queryForObject(sql.formatted("f.follower_id", "f.followee_id"), Integer.class,
+                userId, owner, viewerId, viewerId, viewerId);
+        Integer following = jdbc.queryForObject(sql.formatted("f.followee_id", "f.follower_id"), Integer.class,
+                userId, owner, viewerId, viewerId, viewerId);
+        return new Counts(followers == null ? 0 : followers, following == null ? 0 : following);
+    }
+
+    public record Counts(int followers, int following) {
+    }
+
+    /** Waiting requests to follow {@code userId}, oldest first, from people not hidden or blocked. */
+    public List<Profile> requests(long userId, int limit) {
+        return jdbc.query("SELECT " + PROFILE_COLUMNS + """
+                         FROM follow f JOIN social_profile p ON p.user_id = f.follower_id
+                        WHERE f.followee_id = ? AND f.status = 'PENDING' AND p.hidden_at IS NULL
+                          AND """ + NOT_BLOCKED + """
+                        ORDER BY f.created_at
+                        LIMIT ?""",
+                PROFILE, userId, userId, userId, limit);
+    }
+
+    public int requestCount(long userId) {
+        Integer count = jdbc.queryForObject("""
+                        SELECT count(*) FROM follow f JOIN social_profile p ON p.user_id = f.follower_id
+                        WHERE f.followee_id = ? AND f.status = 'PENDING' AND p.hidden_at IS NULL
+                          AND """ + NOT_BLOCKED,
+                Integer.class, userId, userId, userId);
+        return count == null ? 0 : count;
+    }
+
+    // ---- blocks -----------------------------------------------------------
+
+    /**
+     * Blocks, and ends every follow and request between the two in either
+     * direction: a block that left the blocked person following would leave
+     * them reading the feed it was meant to keep them out of.
+     */
+    public void block(long blockerId, long blockedId, Instant now) {
+        jdbc.update("""
+                        INSERT INTO user_block (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)
+                        ON CONFLICT DO NOTHING""",
+                blockerId, blockedId, Timestamp.from(now));
+        jdbc.update("""
+                        DELETE FROM follow
+                        WHERE (follower_id = ? AND followee_id = ?) OR (follower_id = ? AND followee_id = ?)""",
+                blockerId, blockedId, blockedId, blockerId);
+    }
+
+    public void unblock(long blockerId, long blockedId) {
+        jdbc.update("DELETE FROM user_block WHERE blocker_id = ? AND blocked_id = ?", blockerId, blockedId);
+    }
+
+    public boolean blocks(long blockerId, long blockedId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM user_block WHERE blocker_id = ? AND blocked_id = ?)",
+                Boolean.class, blockerId, blockedId));
+    }
+
+    /** Profiles the user has blocked, newest first. */
+    public List<Profile> blocked(long blockerId, int limit) {
+        return jdbc.query("SELECT " + PROFILE_COLUMNS + """
+                         FROM user_block b JOIN social_profile p ON p.user_id = b.blocked_id
+                        WHERE b.blocker_id = ?
+                        ORDER BY b.created_at DESC
+                        LIMIT ?""",
+                PROFILE, blockerId, limit);
+    }
+
+    // ---- reports ----------------------------------------------------------
+
+    public void report(long reporterId, Profile reported, ReportReason reason, String note, Instant now) {
+        jdbc.update("""
+                        INSERT INTO user_report (reporter_id, reported_id, reason, note,
+                                                 reported_handle, reported_name, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                reporterId, reported.userId(), reason.name(), note, reported.handle(), reported.name(),
+                Timestamp.from(now));
+    }
+
+    /** Reports filed by one user in the last {@code since}, to stop one person flooding the queue. */
+    public int reportsSince(long reporterId, Instant since) {
+        Integer count = jdbc.queryForObject(
+                "SELECT count(*) FROM user_report WHERE reporter_id = ? AND created_at >= ?",
+                Integer.class, reporterId, Timestamp.from(since));
+        return count == null ? 0 : count;
+    }
+
+    private static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+}

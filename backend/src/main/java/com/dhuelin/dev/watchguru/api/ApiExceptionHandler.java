@@ -125,6 +125,17 @@ public class ApiExceptionHandler {
                         "Trakt could not be reached. Try again in a few minutes.");
     }
 
+    /**
+     * A social request that cannot be done. The {@code code} property is what
+     * the apps branch on; the detail is English for a developer.
+     */
+    @ExceptionHandler(com.dhuelin.dev.watchguru.social.SocialException.class)
+    ProblemDetail onSocial(com.dhuelin.dev.watchguru.social.SocialException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(e.status(), e.getMessage());
+        problem.setProperty("code", e.code());
+        return problem;
+    }
+
     @ExceptionHandler(AccountConflictException.class)
     ProblemDetail onAccountConflict(AccountConflictException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());

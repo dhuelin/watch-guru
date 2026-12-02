@@ -1,0 +1,239 @@
+package dev.huelin.watchguru.api.apis
+
+import dev.huelin.watchguru.api.infrastructure.CollectionFormats.*
+import retrofit2.http.*
+import retrofit2.Response
+import okhttp3.RequestBody
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+import dev.huelin.watchguru.api.models.FollowResponse
+import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
+import dev.huelin.watchguru.api.models.ReportUser
+import dev.huelin.watchguru.api.models.SaveSocialProfile
+import dev.huelin.watchguru.api.models.SocialProfileResponse
+import dev.huelin.watchguru.api.models.SocialStatusResponse
+import dev.huelin.watchguru.api.models.SocialUserResponse
+
+interface SocialControllerApi {
+    /**
+     * POST api/v1/social/requests/{handle}/accept
+     * 
+     * 
+     * Responses:
+     *  - 204: No Content
+     *
+     * @param handle 
+     * @return [Unit]
+     */
+    @POST("api/v1/social/requests/{handle}/accept")
+    suspend fun acceptFollowRequest(@Path("handle") handle: kotlin.String): Response<Unit>
+
+    /**
+     * PUT api/v1/social/blocks/{handle}
+     * 
+     * 
+     * Responses:
+     *  - 204: No Content
+     *
+     * @param handle 
+     * @return [Unit]
+     */
+    @PUT("api/v1/social/blocks/{handle}")
+    suspend fun blockUser(@Path("handle") handle: kotlin.String): Response<Unit>
+
+    /**
+     * DELETE api/v1/social/requests/{handle}
+     * 
+     * 
+     * Responses:
+     *  - 204: No Content
+     *
+     * @param handle 
+     * @return [Unit]
+     */
+    @DELETE("api/v1/social/requests/{handle}")
+    suspend fun declineFollowRequest(@Path("handle") handle: kotlin.String): Response<Unit>
+
+    /**
+     * DELETE api/v1/social/me
+     * 
+     * 
+     * Responses:
+     *  - 204: No Content
+     *
+     * @return [Unit]
+     */
+    @DELETE("api/v1/social/me")
+    suspend fun deleteSocialProfile(): Response<Unit>
+
+    /**
+     * PUT api/v1/social/users/{handle}/follow
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param handle 
+     * @return [FollowResponse]
+     */
+    @PUT("api/v1/social/users/{handle}/follow")
+    suspend fun followUser(@Path("handle") handle: kotlin.String): Response<FollowResponse>
+
+    /**
+     * GET api/v1/social/users/{handle}
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param handle 
+     * @return [SocialProfileResponse]
+     */
+    @GET("api/v1/social/users/{handle}")
+    suspend fun getSocialProfile(@Path("handle") handle: kotlin.String): Response<SocialProfileResponse>
+
+    /**
+     * GET api/v1/social/me
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [SocialStatusResponse]
+     */
+    @GET("api/v1/social/me")
+    suspend fun getSocialStatus(): Response<SocialStatusResponse>
+
+    /**
+     * GET api/v1/social/blocks
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [kotlin.collections.List<SocialUserResponse>]
+     */
+    @GET("api/v1/social/blocks")
+    suspend fun listBlockedUsers(): Response<kotlin.collections.List<SocialUserResponse>>
+
+    /**
+     * GET api/v1/social/requests
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [kotlin.collections.List<SocialUserResponse>]
+     */
+    @GET("api/v1/social/requests")
+    suspend fun listFollowRequests(): Response<kotlin.collections.List<SocialUserResponse>>
+
+    /**
+     * GET api/v1/social/users/{handle}/followers
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param handle 
+     * @param page  (optional, default to 0)
+     * @return [kotlin.collections.List<SocialUserResponse>]
+     */
+    @GET("api/v1/social/users/{handle}/followers")
+    suspend fun listSocialFollowers(@Path("handle") handle: kotlin.String, @Query("page") page: kotlin.Int? = 0): Response<kotlin.collections.List<SocialUserResponse>>
+
+    /**
+     * GET api/v1/social/users/{handle}/following
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param handle 
+     * @param page  (optional, default to 0)
+     * @return [kotlin.collections.List<SocialUserResponse>]
+     */
+    @GET("api/v1/social/users/{handle}/following")
+    suspend fun listSocialFollowing(@Path("handle") handle: kotlin.String, @Query("page") page: kotlin.Int? = 0): Response<kotlin.collections.List<SocialUserResponse>>
+
+    /**
+     * DELETE api/v1/social/followers/{handle}
+     * 
+     * 
+     * Responses:
+     *  - 204: No Content
+     *
+     * @param handle 
+     * @return [Unit]
+     */
+    @DELETE("api/v1/social/followers/{handle}")
+    suspend fun removeFollower(@Path("handle") handle: kotlin.String): Response<Unit>
+
+    /**
+     * POST api/v1/social/users/{handle}/report
+     * 
+     * 
+     * Responses:
+     *  - 204: No Content
+     *
+     * @param handle 
+     * @param reportUser 
+     * @return [Unit]
+     */
+    @POST("api/v1/social/users/{handle}/report")
+    suspend fun reportUser(@Path("handle") handle: kotlin.String, @Body reportUser: ReportUser): Response<Unit>
+
+    /**
+     * PUT api/v1/social/me
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param saveSocialProfile 
+     * @return [OwnSocialProfileResponse]
+     */
+    @PUT("api/v1/social/me")
+    suspend fun saveSocialProfile(@Body saveSocialProfile: SaveSocialProfile): Response<OwnSocialProfileResponse>
+
+    /**
+     * GET api/v1/social/users
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param query 
+     * @return [kotlin.collections.List<SocialUserResponse>]
+     */
+    @GET("api/v1/social/users")
+    suspend fun searchSocialUsers(@Query("query") query: kotlin.String): Response<kotlin.collections.List<SocialUserResponse>>
+
+    /**
+     * DELETE api/v1/social/blocks/{handle}
+     * 
+     * 
+     * Responses:
+     *  - 204: No Content
+     *
+     * @param handle 
+     * @return [Unit]
+     */
+    @DELETE("api/v1/social/blocks/{handle}")
+    suspend fun unblockUser(@Path("handle") handle: kotlin.String): Response<Unit>
+
+    /**
+     * DELETE api/v1/social/users/{handle}/follow
+     * 
+     * 
+     * Responses:
+     *  - 204: No Content
+     *
+     * @param handle 
+     * @return [Unit]
+     */
+    @DELETE("api/v1/social/users/{handle}/follow")
+    suspend fun unfollowUser(@Path("handle") handle: kotlin.String): Response<Unit>
+
+}

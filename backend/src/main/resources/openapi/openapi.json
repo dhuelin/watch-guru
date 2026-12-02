@@ -980,6 +980,397 @@
         "tags" : [ "watchlist-controller" ]
       }
     },
+    "/api/v1/social/blocks" : {
+      "get" : {
+        "operationId" : "listBlockedUsers",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SocialUserResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/blocks/{handle}" : {
+      "delete" : {
+        "operationId" : "unblockUser",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "handle",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      },
+      "put" : {
+        "operationId" : "blockUser",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "handle",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/followers/{handle}" : {
+      "delete" : {
+        "operationId" : "removeFollower",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "handle",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/me" : {
+      "delete" : {
+        "operationId" : "deleteSocialProfile",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      },
+      "get" : {
+        "operationId" : "getSocialStatus",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SocialStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      },
+      "put" : {
+        "operationId" : "saveSocialProfile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveSocialProfile"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OwnSocialProfileResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/requests" : {
+      "get" : {
+        "operationId" : "listFollowRequests",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SocialUserResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/requests/{handle}" : {
+      "delete" : {
+        "operationId" : "declineFollowRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "handle",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/requests/{handle}/accept" : {
+      "post" : {
+        "operationId" : "acceptFollowRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "handle",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/users" : {
+      "get" : {
+        "operationId" : "searchSocialUsers",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SocialUserResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/users/{handle}" : {
+      "get" : {
+        "operationId" : "getSocialProfile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "handle",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SocialProfileResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/users/{handle}/follow" : {
+      "delete" : {
+        "operationId" : "unfollowUser",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "handle",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      },
+      "put" : {
+        "operationId" : "followUser",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "handle",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FollowResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/users/{handle}/followers" : {
+      "get" : {
+        "operationId" : "listSocialFollowers",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "handle",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SocialUserResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/users/{handle}/following" : {
+      "get" : {
+        "operationId" : "listSocialFollowing",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "handle",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SocialUserResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/users/{handle}/report" : {
+      "post" : {
+        "operationId" : "reportUser",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "handle",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportUser"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
     "/api/v1/streaming-services" : {
       "get" : {
         "operationId" : "listStreamingServices",
@@ -1410,6 +1801,16 @@
         },
         "required" : [ "nonce", "providerToken" ]
       },
+      "FollowResponse" : {
+        "type" : "object",
+        "properties" : {
+          "followState" : {
+            "type" : "string",
+            "enum" : [ "NONE", "REQUESTED", "FOLLOWING" ]
+          }
+        },
+        "required" : [ "followState" ]
+      },
       "GenreResponse" : {
         "type" : "object",
         "properties" : {
@@ -1792,6 +2193,40 @@
         },
         "required" : [ "enabled", "registeredDevices", "series" ]
       },
+      "OwnSocialProfileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "followers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "following" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "guidelinesAccepted" : {
+            "type" : "boolean"
+          },
+          "handle" : {
+            "type" : "string"
+          },
+          "hidden" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "pendingRequests" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "visibility" : {
+            "type" : "string",
+            "enum" : [ "ONLY_ME", "APPROVED", "EVERYONE" ]
+          }
+        },
+        "required" : [ "followers", "following", "guidelinesAccepted", "handle", "hidden", "name", "pendingRequests", "visibility" ]
+      },
       "PreviewImport" : {
         "type" : "object",
         "properties" : {
@@ -1833,6 +2268,45 @@
           }
         },
         "required" : [ "platform", "token" ]
+      },
+      "ReportUser" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "ABUSE", "INAPPROPRIATE", "IMPERSONATION", "SPAM", "OTHER" ]
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "SaveSocialProfile" : {
+        "type" : "object",
+        "properties" : {
+          "acceptedGuidelinesVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "handle" : {
+            "type" : "string",
+            "maxLength" : 31,
+            "minLength" : 0
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "visibility" : {
+            "type" : "string",
+            "enum" : [ "ONLY_ME", "APPROVED", "EVERYONE" ]
+          }
+        },
+        "required" : [ "handle", "name", "visibility" ]
       },
       "SearchHit" : {
         "type" : "object",
@@ -2014,6 +2488,86 @@
           }
         },
         "required" : [ "accessToken", "expiresIn", "refreshToken", "refreshTokenExpiresAt", "tokenType" ]
+      },
+      "SocialProfileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "connectionsVisible" : {
+            "type" : "boolean"
+          },
+          "followState" : {
+            "type" : "string",
+            "enum" : [ "NONE", "REQUESTED", "FOLLOWING" ]
+          },
+          "followers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "following" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "followsYou" : {
+            "type" : "boolean"
+          },
+          "handle" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "requiresApproval" : {
+            "type" : "boolean"
+          },
+          "self" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "connectionsVisible", "followState", "followers", "following", "followsYou", "handle", "name", "requiresApproval", "self" ]
+      },
+      "SocialStatusResponse" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "guidelinesUrl" : {
+            "type" : "string"
+          },
+          "guidelinesVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "profile" : {
+            "$ref" : "#/components/schemas/OwnSocialProfileResponse"
+          }
+        },
+        "required" : [ "enabled", "guidelinesUrl", "guidelinesVersion" ]
+      },
+      "SocialUserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "followState" : {
+            "type" : "string",
+            "enum" : [ "NONE", "REQUESTED", "FOLLOWING" ]
+          },
+          "followsYou" : {
+            "type" : "boolean"
+          },
+          "handle" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "requiresApproval" : {
+            "type" : "boolean"
+          },
+          "self" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "followState", "followsYou", "handle", "name", "requiresApproval", "self" ]
       },
       "StreamingServiceResponse" : {
         "type" : "object",

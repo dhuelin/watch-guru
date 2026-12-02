@@ -1,0 +1,186 @@
+package com.dhuelin.dev.watchguru.api;
+
+import com.dhuelin.dev.watchguru.api.dto.Requests;
+import com.dhuelin.dev.watchguru.api.dto.Responses;
+import com.dhuelin.dev.watchguru.security.CurrentUserService;
+import com.dhuelin.dev.watchguru.social.SocialService;
+import com.dhuelin.dev.watchguru.social.SocialStore;
+import com.dhuelin.dev.watchguru.social.Visibility;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/**
+ * Profiles, following, blocking and reporting (#90).
+ *
+ * <p>People are addressed by handle, never by account id: the id is the key to
+ * everything private about an account, and has no business in another user's
+ * app. The rules about who may see whom are {@link SocialService}'s.
+ */
+@RestController
+@RequestMapping("/api/v1/social")
+public class SocialController {
+
+    private final CurrentUserService currentUser;
+    private final SocialService social;
+
+    public SocialController(CurrentUserService currentUser, SocialService social) {
+        this.currentUser = currentUser;
+        this.social = social;
+    }
+
+    /** Whether social is offered, and the caller's own profile if they have one. */
+    @GetMapping("/me")
+    @Operation(operationId = "getSocialStatus")
+    public Responses.SocialStatusResponse status() {
+        SocialService.Status status = social.status(currentUser.require());
+        return new Responses.SocialStatusResponse(status.enabled(), status.guidelinesVersion(),
+                status.guidelinesUrl(), status.profile().map(SocialController::own).orElse(null));
+    }
+
+    /** Creates the caller's profile, or changes it. */
+    @PutMapping("/me")
+    @Operation(operationId = "saveSocialProfile")
+    public Responses.OwnSocialProfileResponse save(@Valid @RequestBody Requests.SaveSocialProfile request) {
+        return own(social.saveProfile(currentUser.require(), request.handle(), request.name(),
+                request.visibility(), request.acceptedGuidelinesVersion()));
+    }
+
+    /** Leaves: deletes the profile and every follow. The rest of the account is untouched. */
+    @DeleteMapping("/me")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "deleteSocialProfile")
+    public void leave() {
+        social.deleteProfile(currentUser.require());
+    }
+
+    @GetMapping("/users")
+    @Operation(operationId = "searchSocialUsers")
+    public List<Responses.SocialUserResponse> search(@RequestParam(name = "query") String query) {
+        return users(social.search(currentUser.require(), query));
+    }
+
+    @GetMapping("/users/{handle}")
+    @Operation(operationId = "getSocialProfile")
+    public Responses.SocialProfileResponse profile(@PathVariable String handle) {
+        SocialService.View view = social.view(currentUser.require(), handle);
+        SocialStore.Profile p = view.profile();
+        return new Responses.SocialProfileResponse(p.handle(), p.name(), view.counts().followers(),
+                view.counts().following(), p.visibility() != Visibility.EVERYONE, view.following(),
+                view.followsYou(), view.connectionsVisible(), view.self());
+    }
+
+    @GetMapping("/users/{handle}/followers")
+    @Operation(operationId = "listSocialFollowers")
+    public List<Responses.SocialUserResponse> followers(@PathVariable String handle,
+                                                        @RequestParam(name = "page", defaultValue = "0") int page) {
+        return users(social.followers(currentUser.require(), handle, page));
+    }
+
+    @GetMapping("/users/{handle}/following")
+    @Operation(operationId = "listSocialFollowing")
+    public List<Responses.SocialUserResponse> following(@PathVariable String handle,
+                                                        @RequestParam(name = "page", defaultValue = "0") int page) {
+        return users(social.following(currentUser.require(), handle, page));
+    }
+
+    /** Follows, or asks to; idempotent. */
+    @PutMapping("/users/{handle}/follow")
+    @Operation(operationId = "followUser")
+    public Responses.FollowResponse follow(@PathVariable String handle) {
+        return new Responses.FollowResponse(social.follow(currentUser.require(), handle));
+    }
+
+    /** Unfollows, or withdraws a request; idempotent. */
+    @DeleteMapping("/users/{handle}/follow")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "unfollowUser")
+    public void unfollow(@PathVariable String handle) {
+        social.unfollow(currentUser.require(), handle);
+    }
+
+    /** Removes somebody from the caller's followers without blocking them. */
+    @DeleteMapping("/followers/{handle}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "removeFollower")
+    public void removeFollower(@PathVariable String handle) {
+        social.removeFollower(currentUser.require(), handle);
+    }
+
+    /** Requests waiting for the caller's answer, oldest first. */
+    @GetMapping("/requests")
+    @Operation(operationId = "listFollowRequests")
+    public List<Responses.SocialUserResponse> requests() {
+        return users(social.requests(currentUser.require()));
+    }
+
+    @PostMapping("/requests/{handle}/accept")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "acceptFollowRequest")
+    public void accept(@PathVariable String handle) {
+        social.accept(currentUser.require(), handle);
+    }
+
+    @DeleteMapping("/requests/{handle}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "declineFollowRequest")
+    public void decline(@PathVariable String handle) {
+        social.decline(currentUser.require(), handle);
+    }
+
+    @GetMapping("/blocks")
+    @Operation(operationId = "listBlockedUsers")
+    public List<Responses.SocialUserResponse> blocked() {
+        return users(social.blocked(currentUser.require()));
+    }
+
+    /** Blocks; ends every follow between the two. Idempotent. */
+    @PutMapping("/blocks/{handle}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "blockUser")
+    public void block(@PathVariable String handle) {
+        social.block(currentUser.require(), handle);
+    }
+
+    @DeleteMapping("/blocks/{handle}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "unblockUser")
+    public void unblock(@PathVariable String handle) {
+        social.unblock(currentUser.require(), handle);
+    }
+
+    /** Reports a user to the moderators (docs/MODERATION.md). */
+    @PostMapping("/users/{handle}/report")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "reportUser")
+    public void report(@PathVariable String handle, @Valid @RequestBody Requests.ReportUser request) {
+        social.report(currentUser.require(), handle, request.reason(), request.note());
+    }
+
+    private static Responses.OwnSocialProfileResponse own(SocialService.Own own) {
+        SocialStore.Profile p = own.profile();
+        return new Responses.OwnSocialProfileResponse(p.handle(), p.name(), p.visibility(),
+                own.counts().followers(), own.counts().following(), own.pendingRequests(),
+                own.guidelinesAccepted(), p.hidden());
+    }
+
+    private static List<Responses.SocialUserResponse> users(List<SocialService.Entry> entries) {
+        return entries.stream()
+                .map(e -> new Responses.SocialUserResponse(e.profile().handle(), e.profile().name(),
+                        e.profile().visibility() != Visibility.EVERYONE, e.following(), e.followsYou(),
+                        e.self()))
+                .toList();
+    }
+}

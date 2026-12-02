@@ -46,6 +46,23 @@ Class | Method | HTTP request | Description
 *NotificationControllerAPI* | [**unregisterDevice**](docs/NotificationControllerAPI.md#unregisterdevice) | **DELETE** /api/v1/me/devices/{token} | 
 *NotificationControllerAPI* | [**updateNotificationSettings**](docs/NotificationControllerAPI.md#updatenotificationsettings) | **PATCH** /api/v1/me/notifications | 
 *NotificationControllerAPI* | [**updateSeriesNotification**](docs/NotificationControllerAPI.md#updateseriesnotification) | **PUT** /api/v1/me/notifications/titles/{titleId} | 
+*SocialControllerAPI* | [**acceptFollowRequest**](docs/SocialControllerAPI.md#acceptfollowrequest) | **POST** /api/v1/social/requests/{handle}/accept | 
+*SocialControllerAPI* | [**blockUser**](docs/SocialControllerAPI.md#blockuser) | **PUT** /api/v1/social/blocks/{handle} | 
+*SocialControllerAPI* | [**declineFollowRequest**](docs/SocialControllerAPI.md#declinefollowrequest) | **DELETE** /api/v1/social/requests/{handle} | 
+*SocialControllerAPI* | [**deleteSocialProfile**](docs/SocialControllerAPI.md#deletesocialprofile) | **DELETE** /api/v1/social/me | 
+*SocialControllerAPI* | [**followUser**](docs/SocialControllerAPI.md#followuser) | **PUT** /api/v1/social/users/{handle}/follow | 
+*SocialControllerAPI* | [**getSocialProfile**](docs/SocialControllerAPI.md#getsocialprofile) | **GET** /api/v1/social/users/{handle} | 
+*SocialControllerAPI* | [**getSocialStatus**](docs/SocialControllerAPI.md#getsocialstatus) | **GET** /api/v1/social/me | 
+*SocialControllerAPI* | [**listBlockedUsers**](docs/SocialControllerAPI.md#listblockedusers) | **GET** /api/v1/social/blocks | 
+*SocialControllerAPI* | [**listFollowRequests**](docs/SocialControllerAPI.md#listfollowrequests) | **GET** /api/v1/social/requests | 
+*SocialControllerAPI* | [**listSocialFollowers**](docs/SocialControllerAPI.md#listsocialfollowers) | **GET** /api/v1/social/users/{handle}/followers | 
+*SocialControllerAPI* | [**listSocialFollowing**](docs/SocialControllerAPI.md#listsocialfollowing) | **GET** /api/v1/social/users/{handle}/following | 
+*SocialControllerAPI* | [**removeFollower**](docs/SocialControllerAPI.md#removefollower) | **DELETE** /api/v1/social/followers/{handle} | 
+*SocialControllerAPI* | [**reportUser**](docs/SocialControllerAPI.md#reportuser) | **POST** /api/v1/social/users/{handle}/report | 
+*SocialControllerAPI* | [**saveSocialProfile**](docs/SocialControllerAPI.md#savesocialprofile) | **PUT** /api/v1/social/me | 
+*SocialControllerAPI* | [**searchSocialUsers**](docs/SocialControllerAPI.md#searchsocialusers) | **GET** /api/v1/social/users | 
+*SocialControllerAPI* | [**unblockUser**](docs/SocialControllerAPI.md#unblockuser) | **DELETE** /api/v1/social/blocks/{handle} | 
+*SocialControllerAPI* | [**unfollowUser**](docs/SocialControllerAPI.md#unfollowuser) | **DELETE** /api/v1/social/users/{handle}/follow | 
 *StreamingControllerAPI* | [**listLinkedAccounts**](docs/StreamingControllerAPI.md#listlinkedaccounts) | **GET** /api/v1/me/streaming-accounts | 
 *StreamingControllerAPI* | [**listStreamingServices**](docs/StreamingControllerAPI.md#liststreamingservices) | **GET** /api/v1/streaming-services | 
 *StreamingControllerAPI* | [**reconcileStreamingServices**](docs/StreamingControllerAPI.md#reconcilestreamingservices) | **POST** /api/v1/streaming-services/reconcile | 
@@ -86,6 +103,7 @@ Class | Method | HTTP request | Description
  - [ConnectMediaServer](docs/ConnectMediaServer.md)
  - [EpisodeResponse](docs/EpisodeResponse.md)
  - [ExchangeToken](docs/ExchangeToken.md)
+ - [FollowResponse](docs/FollowResponse.md)
  - [GenreResponse](docs/GenreResponse.md)
  - [ImportCandidateResponse](docs/ImportCandidateResponse.md)
  - [ImportPreviewResponse](docs/ImportPreviewResponse.md)
@@ -101,9 +119,12 @@ Class | Method | HTTP request | Description
  - [MediaServerStatusResponse](docs/MediaServerStatusResponse.md)
  - [MonthBucket](docs/MonthBucket.md)
  - [NotificationSettingsResponse](docs/NotificationSettingsResponse.md)
+ - [OwnSocialProfileResponse](docs/OwnSocialProfileResponse.md)
  - [PreviewImport](docs/PreviewImport.md)
  - [RefreshSession](docs/RefreshSession.md)
  - [RegisterDevice](docs/RegisterDevice.md)
+ - [ReportUser](docs/ReportUser.md)
+ - [SaveSocialProfile](docs/SaveSocialProfile.md)
  - [SearchHit](docs/SearchHit.md)
  - [SearchResponse](docs/SearchResponse.md)
  - [SeasonResponse](docs/SeasonResponse.md)
@@ -111,6 +132,9 @@ Class | Method | HTTP request | Description
  - [SeriesNotificationResponse](docs/SeriesNotificationResponse.md)
  - [SeriesProgress](docs/SeriesProgress.md)
  - [SessionResponse](docs/SessionResponse.md)
+ - [SocialProfileResponse](docs/SocialProfileResponse.md)
+ - [SocialStatusResponse](docs/SocialStatusResponse.md)
+ - [SocialUserResponse](docs/SocialUserResponse.md)
  - [StreamingServiceResponse](docs/StreamingServiceResponse.md)
  - [SyncResultResponse](docs/SyncResultResponse.md)
  - [SyncRunResponse](docs/SyncRunResponse.md)
