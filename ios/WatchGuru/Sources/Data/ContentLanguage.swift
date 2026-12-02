@@ -18,13 +18,16 @@ enum ContentLanguage {
 
     static let header = "Accept-Language"
 
+    /// Xcode's language-neutral folder, which is not a language to ask for.
+    private static let baseLocalisation = "Base"
+
     static func current(bundle: Bundle = .main) -> String {
         code(from: bundle.preferredLocalizations)
     }
 
     /// The primary language subtag of the first real localisation, or "en".
     static func code(from localizations: [String]) -> String {
-        guard let first = localizations.first(where: { $0 != "Base" }),
+        guard let first = localizations.first(where: { $0 != baseLocalisation }),
               let subtag = first.split(whereSeparator: { $0 == "-" || $0 == "_" }).first,
               !subtag.isEmpty
         else { return "en" }
