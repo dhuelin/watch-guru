@@ -2516,17 +2516,17 @@
           "handle" : {
             "type" : "string"
           },
+          "isYou" : {
+            "type" : "boolean"
+          },
           "name" : {
             "type" : "string"
           },
           "requiresApproval" : {
             "type" : "boolean"
-          },
-          "self" : {
-            "type" : "boolean"
           }
         },
-        "required" : [ "connectionsVisible", "followState", "followers", "following", "followsYou", "handle", "name", "requiresApproval", "self" ]
+        "required" : [ "connectionsVisible", "followState", "followers", "following", "followsYou", "handle", "isYou", "name", "requiresApproval" ]
       },
       "SocialStatusResponse" : {
         "type" : "object",
@@ -2559,17 +2559,17 @@
           "handle" : {
             "type" : "string"
           },
+          "isYou" : {
+            "type" : "boolean"
+          },
           "name" : {
             "type" : "string"
           },
           "requiresApproval" : {
             "type" : "boolean"
-          },
-          "self" : {
-            "type" : "boolean"
           }
         },
-        "required" : [ "followState", "followsYou", "handle", "name", "requiresApproval", "self" ]
+        "required" : [ "followState", "followsYou", "handle", "isYou", "name", "requiresApproval" ]
       },
       "StreamingServiceResponse" : {
         "type" : "object",

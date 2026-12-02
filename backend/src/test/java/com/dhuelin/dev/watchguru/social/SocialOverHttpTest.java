@@ -191,7 +191,7 @@ class SocialOverHttpTest {
         as(alice, get("/api/v1/social/users/" + bobHandle + "/followers"))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].handle").value(aliceHandle))
-                .andExpect(jsonPath("$[0].self").value(true));
+                .andExpect(jsonPath("$[0].isYou").value(true));
 
         // Following twice does not turn an accepted follow back into a request.
         as(alice, put("/api/v1/social/users/" + bobHandle + "/follow"))

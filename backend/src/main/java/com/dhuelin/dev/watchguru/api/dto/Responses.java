@@ -569,7 +569,7 @@ public final class Responses {
      * @param followsYou         they follow the caller
      * @param connectionsVisible whether the caller may open their follower
      *                           and following lists
-     * @param self               it is the caller's own profile
+     * @param isYou              it is the caller's own profile
      */
     public record SocialProfileResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String handle,
@@ -580,7 +580,7 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) com.dhuelin.dev.watchguru.social.FollowState followState,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean followsYou,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean connectionsVisible,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean self
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean isYou
     ) {
     }
 
@@ -591,7 +591,7 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean requiresApproval,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) com.dhuelin.dev.watchguru.social.FollowState followState,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean followsYou,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean self
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean isYou
     ) {
     }
 

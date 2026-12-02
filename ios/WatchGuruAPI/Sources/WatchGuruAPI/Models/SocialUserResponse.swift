@@ -12,26 +12,26 @@ public struct SocialUserResponse: Sendable, Codable, Hashable {
     public var followState: FollowState
     public var followsYou: Bool
     public var handle: String
+    public var isYou: Bool
     public var name: String
     public var requiresApproval: Bool
-    public var _self: Bool
 
-    public init(followState: FollowState, followsYou: Bool, handle: String, name: String, requiresApproval: Bool, _self: Bool) {
+    public init(followState: FollowState, followsYou: Bool, handle: String, isYou: Bool, name: String, requiresApproval: Bool) {
         self.followState = followState
         self.followsYou = followsYou
         self.handle = handle
+        self.isYou = isYou
         self.name = name
         self.requiresApproval = requiresApproval
-        self._self = _self
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case followState
         case followsYou
         case handle
+        case isYou
         case name
         case requiresApproval
-        case _self = "self"
     }
 
     // Encodable protocol methods
@@ -41,9 +41,9 @@ public struct SocialUserResponse: Sendable, Codable, Hashable {
         try container.encode(followState, forKey: .followState)
         try container.encode(followsYou, forKey: .followsYou)
         try container.encode(handle, forKey: .handle)
+        try container.encode(isYou, forKey: .isYou)
         try container.encode(name, forKey: .name)
         try container.encode(requiresApproval, forKey: .requiresApproval)
-        try container.encode(_self, forKey: ._self)
     }
 }
 

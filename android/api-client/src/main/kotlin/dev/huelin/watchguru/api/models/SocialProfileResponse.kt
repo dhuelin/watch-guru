@@ -38,9 +38,9 @@ import kotlinx.serialization.Contextual
  * @param following 
  * @param followsYou 
  * @param handle 
+ * @param isYou 
  * @param name 
  * @param requiresApproval 
- * @param self 
  */
 @Serializable
 
@@ -64,14 +64,14 @@ data class SocialProfileResponse (
     @SerialName(value = "handle")
     val handle: kotlin.String,
 
+    @SerialName(value = "isYou")
+    val isYou: kotlin.Boolean,
+
     @SerialName(value = "name")
     val name: kotlin.String,
 
     @SerialName(value = "requiresApproval")
-    val requiresApproval: kotlin.Boolean,
-
-    @SerialName(value = "self")
-    val self: kotlin.Boolean
+    val requiresApproval: kotlin.Boolean
 
 ) {
 
