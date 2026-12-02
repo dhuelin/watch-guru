@@ -113,11 +113,13 @@ class SignInViewModel @Inject constructor(
                 // a build Google does not recognise, which the user cannot fix.
                 GoogleSignIn.Result.Unavailable ->
                     AuthState.Failed(
-                        "Google sign-in isn't available for this version of Watch Guru. " +
-                            "Please try again later.",
+                        "Google sign-in isn't working in this version of Watch Guru. " +
+                            "Please update the app or try again later.",
                     )
+                // The reason is already in the log; Play Services text is not
+                // something to show a user.
                 is GoogleSignIn.Result.Failed ->
-                    AuthState.Failed(result.message ?: "Couldn't sign in. Please try again.")
+                    AuthState.Failed("Couldn't sign in with Google. Please try again.")
             }
         }
     }

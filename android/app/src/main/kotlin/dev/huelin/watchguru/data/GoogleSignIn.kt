@@ -10,6 +10,7 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 
 /**
  * Obtains a Google ID token via Credential Manager.
@@ -40,6 +41,11 @@ class GoogleSignIn(private val webClientId: String) {
          */
         data object Unavailable : Result
 
+        /**
+         * Anything else. [message] is for the log only: Play Services text such
+         * as "[10] Developer console is not set up correctly" means nothing to
+         * a user, so the screen shows a message of its own.
+         */
         data class Failed(val message: String?) : Result
     }
 
@@ -52,6 +58,7 @@ class GoogleSignIn(private val webClientId: String) {
      */
     suspend fun signIn(activityContext: Context, nonce: String): Result {
         if (webClientId.isBlank()) {
+            Log.w(TAG, "No Google web client id configured")
             return Result.Failed(
                 "No Google web client id configured. Set watchguru.googleWebClientId " +
                     "in gradle.properties or pass it as a Gradle property.",
@@ -81,6 +88,7 @@ class GoogleSignIn(private val webClientId: String) {
             } else {
                 // A credential of an unexpected type is a configuration problem
                 // rather than something the user can act on.
+                Log.w(TAG, "Unexpected credential type: ${credential.type}")
                 Result.Failed("Unexpected credential type: ${credential.type}")
             }
         } catch (e: GetCredentialCancellationException) {
@@ -90,6 +98,9 @@ class GoogleSignIn(private val webClientId: String) {
             // matching credential" for an unregistered SHA-1) is this message.
             Log.w(TAG, "Google returned no credential: ${e.message}")
             Result.Unavailable
+        } catch (e: GoogleIdTokenParsingException) {
+            Log.w(TAG, "Google returned an unreadable ID token: ${e.message}")
+            Result.Failed(e.message)
         } catch (e: GetCredentialException) {
             Log.w(TAG, "Google sign-in failed (${e.type}): ${e.message}")
             Result.Failed(e.message)
