@@ -275,6 +275,22 @@ the OpenAPI description; it still has to appear in both apps.
 but nothing breaks. A shared cache can be introduced later without changing any
 calling code.
 
+## Phase 3 — Friends
+
+[#90](https://github.com/dhuelin/watch-guru/issues/90): a small social layer
+for people who watch a lot. Built one step at a time, each its own PR, and each
+live as soon as it merges (decided 2026-12-02).
+
+| Step | What | State |
+|---|---|---|
+| 1 | Profiles, who can follow you, follow requests, block, report, name filter | Built ([`MODERATION.md`](MODERATION.md), [`COMMUNITY-GUIDELINES.md`](COMMUNITY-GUIDELINES.md)) |
+| 2 | What the people you follow watched recently | Next |
+| 3 | Recommending a title to someone, with a note | |
+| 4 | Quizzes people write and others take | Largest: free text needs moderation beyond a word list |
+
+Reports are read by hand until there is an admin screen; somebody must check
+them daily (Apple asks for action within 24 hours).
+
 ## Explicitly not planned
 
 - **A shared cross-platform UI layer.** The point of two native codebases is

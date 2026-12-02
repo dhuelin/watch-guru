@@ -119,8 +119,8 @@ the two differences explained below the table.
 | Data type | Linked to the user | Used for tracking | Purpose |
 |---|---|---|---|
 | Contact Info → Email Address | Yes | No | App Functionality |
-| Contact Info → Name | Yes | No | App Functionality |
-| User Content → Other User Content | Yes | No | App Functionality |
+| Contact Info → Name | Yes | No | App Functionality (the sign-in name, and the Friends name a user chooses) |
+| User Content → Other User Content | Yes | No | App Functionality (library and history; Friends handle, follows, blocks and reports) |
 | Identifiers → User ID | Yes | No | App Functionality |
 | Identifiers → Device ID | Yes | No | App Functionality |
 
@@ -153,7 +153,15 @@ content the app displays: titles, synopses and posters from TMDB include
 mature films. Answering "Infrequent/Mild" for mature or suggestive themes is
 the honest answer and is expected to give **12+**; that is an inference from
 how the questionnaire scores, not something checked against App Store Connect.
-No user-to-user communication, no web browsing, no gambling, no purchases.
+No web browsing, no gambling, no purchases.
+
+**User-generated content: Yes**, since Friends (#90): other users see a
+person's chosen name and @handle, and whom they follow. There is no chat or
+messaging. Apple's guideline 1.2 then asks for a filter, reporting, blocking
+and published terms; where each one is lives in [`MODERATION.md`](MODERATION.md).
+Answer the age-rating questions again before submitting a build with Friends;
+the resulting rating may change and has not been checked against App Store
+Connect.
 
 ## App Review information
 
@@ -170,6 +178,14 @@ needed. Search for any title, add it to your library, and mark episodes
 watched to see Up Next. Account deletion is in Profile > Delete account.
 Connections to Plex, Jellyfin, Emby and Trakt are optional and need the
 reviewer's own server or account; nothing else depends on them.
+
+Friends (user profiles and following) is opt-in from the Friends tab, and
+needs agreement to our community guidelines first:
+https://dhuelin.github.io/watch-guru/COMMUNITY-GUIDELINES.html
+Names and handles are filtered when saved. Any profile can be reported or
+blocked from its menu (the ... button). Reports are reviewed within 24 hours;
+offending profiles are hidden and repeat offenders removed. Contact:
+support@huelin.dev.
 ```
 
 Contact: the account holder's name, phone and `support@huelin.dev`.

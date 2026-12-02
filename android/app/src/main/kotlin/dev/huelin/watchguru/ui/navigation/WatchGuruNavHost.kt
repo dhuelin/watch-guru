@@ -19,6 +19,11 @@ import dev.huelin.watchguru.ui.notifications.NotificationSettingsScreen
 import dev.huelin.watchguru.ui.server.MediaServerScreen
 import dev.huelin.watchguru.ui.profile.ProfileScreen
 import dev.huelin.watchguru.ui.services.MyServicesScreen
+import dev.huelin.watchguru.ui.social.EditSocialProfileScreen
+import dev.huelin.watchguru.ui.social.FriendsScreen
+import dev.huelin.watchguru.ui.social.PeopleList
+import dev.huelin.watchguru.ui.social.PeopleListScreen
+import dev.huelin.watchguru.ui.social.UserProfileScreen
 import dev.huelin.watchguru.ui.trakt.TraktScreen
 import dev.huelin.watchguru.ui.search.SearchScreen
 import dev.huelin.watchguru.ui.signin.SignInViewModel
@@ -72,6 +77,13 @@ fun WatchGuruNavHost(
         }
 
         navigation(
+            startDestination = TopLevelDestination.FRIENDS.rootRoute,
+            route = TopLevelDestination.FRIENDS.route,
+        ) {
+            friendsGraph(navController)
+        }
+
+        navigation(
             startDestination = TopLevelDestination.PROFILE.rootRoute,
             route = TopLevelDestination.PROFILE.route,
         ) {
@@ -90,6 +102,49 @@ private fun NavGraphBuilder.titleDetail(tab: TopLevelDestination, navController:
         arguments = listOf(navArgument(Routes.ARG_TITLE_ID) { type = NavType.LongType }),
     ) {
         TitleDetailScreen(onBack = { navController.popBackStack() })
+    }
+}
+
+private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
+    val openUser: (String) -> Unit = { navController.navigate(Routes.socialUser(it)) }
+    val openFollowers: (String) -> Unit = { navController.navigate(Routes.socialPeople(PeopleList.FOLLOWERS.route, it)) }
+    val openFollowing: (String) -> Unit = { navController.navigate(Routes.socialPeople(PeopleList.FOLLOWING.route, it)) }
+    composable(TopLevelDestination.FRIENDS.rootRoute) {
+        FriendsScreen(
+            onEditProfile = { navController.navigate(Routes.SOCIAL_EDIT) },
+            onOpenUser = openUser,
+            onOpenFollowers = openFollowers,
+            onOpenFollowing = openFollowing,
+            onOpenRequests = { navController.navigate(Routes.socialPeople(PeopleList.REQUESTS.route)) },
+            onOpenBlocked = { navController.navigate(Routes.socialPeople(PeopleList.BLOCKED.route)) },
+        )
+    }
+    composable(Routes.SOCIAL_EDIT) {
+        EditSocialProfileScreen(onBack = { navController.popBackStack() })
+    }
+    composable(
+        route = Routes.SOCIAL_USER,
+        arguments = listOf(navArgument(Routes.ARG_HANDLE) { type = NavType.StringType }),
+    ) {
+        UserProfileScreen(
+            onBack = { navController.popBackStack() },
+            onEditOwn = { navController.navigate(Routes.SOCIAL_EDIT) },
+            onOpenFollowers = openFollowers,
+            onOpenFollowing = openFollowing,
+        )
+    }
+    composable(
+        route = Routes.SOCIAL_PEOPLE,
+        arguments = listOf(
+            navArgument(Routes.ARG_LIST) { type = NavType.StringType },
+            navArgument(Routes.ARG_HANDLE) {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
+        ),
+    ) {
+        PeopleListScreen(onBack = { navController.popBackStack() }, onOpenUser = openUser)
     }
 }
 

@@ -1,0 +1,524 @@
+package com.dhuelin.dev.watchguru.social;
+
+import com.dhuelin.dev.watchguru.config.SocialProperties;
+import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * Profiles, follows, blocks and reports (#90, step 1).
+ *
+ * <p>Three rules hold everywhere, and every method is written around them:
+ * <ul>
+ *   <li><b>Opt-in.</b> Without a social profile a user does not exist here.
+ *       Making one requires accepting the community guidelines, and nothing
+ *       but reading one's own status works before that.</li>
+ *   <li><b>One "not found".</b> A user who does not exist, who has chosen
+ *       only me, who has been hidden by a moderator, or who has blocked the
+ *       caller all answer the same 404, so no response tells them apart.</li>
+ *   <li><b>A block is mutual and total.</b> Neither person can find, see or
+ *       follow the other, and every follow between them ends.</li>
+ * </ul>
+ *
+ * <p>Moderators' sanctions (docs/MODERATION.md) sit beside the profile, not in
+ * it, so leaving and rejoining does not lift one. A hidden user keeps their
+ * own profile, lists, requests and blocks, but cannot reach anybody else; a
+ * banned user cannot have a profile.
+ */
+@Service
+public class SocialService {
+
+    private static final Logger log = LoggerFactory.getLogger(SocialService.class);
+
+    /** Lower case letters, digits and underscores; at least one letter. */
+    private static final Pattern HANDLE = Pattern.compile("^(?=.*[a-z])[a-z0-9_]{3,30}$");
+
+    static final int NAME_MAX = 50;
+    static final int SEARCH_MIN = 2;
+    static final int SEARCH_LIMIT = 25;
+    static final int PAGE_SIZE = 50;
+
+    /** More than this in a day is somebody using the report button as a weapon. */
+    static final int REPORTS_PER_DAY = 20;
+
+    /** New follows and requests a day: far beyond a person, well short of a spammer. */
+    static final int FOLLOWS_PER_DAY = 200;
+
+    /**
+     * Words that make a handle or name pass for the app or its staff wherever
+     * they appear in it, spaces and underscores ignored: "watch_guru_help",
+     * "Watch Guru Support". The reserved handles are matched whole.
+     */
+    private static final List<String> IMPERSONATING = List.of("watchguru", "moderator", "official");
+
+    private final SocialStore store;
+    private final ContentFilter filter;
+    private final SocialProperties properties;
+    private final Clock clock;
+    private final Set<String> reserved = new HashSet<>();
+
+    public SocialService(SocialStore store, ContentFilter filter, SocialProperties properties, Clock clock) {
+        this.store = store;
+        this.filter = filter;
+        this.properties = properties;
+        this.clock = clock;
+        properties.reservedHandles().forEach(h -> reserved.add(h.toLowerCase(Locale.ROOT)));
+    }
+
+    // ---- what the apps show ------------------------------------------------
+
+    /** The caller's own standing; the one route that works with the feature off or no profile. */
+    public record Status(boolean enabled, int guidelinesVersion, String guidelinesUrl,
+                         Optional<Own> profile) {
+    }
+
+    /** The caller's own profile, with what only its owner sees. */
+    public record Own(SocialStore.Profile profile, SocialStore.Counts counts, int pendingRequests,
+                      boolean guidelinesAccepted) {
+    }
+
+    /**
+     * Somebody else's profile as the caller may see it. {@code canFollow} is
+     * false for a profile shown only because it follows or asked to follow
+     * the caller: its owner chose only me, so it can be blocked or reported
+     * from here, not followed.
+     */
+    public record View(SocialStore.Profile profile, SocialStore.Counts counts, FollowState following,
+                       boolean followsYou, boolean connectionsVisible, boolean self, boolean canFollow) {
+    }
+
+    /** One person in a list, with where the caller stands with them. */
+    public record Entry(SocialStore.Profile profile, FollowState following, boolean followsYou, boolean self) {
+    }
+
+    // ---- own profile ------------------------------------------------------
+
+    public Status status(AppUser user) {
+        if (!properties.enabled()) {
+            return new Status(false, properties.guidelinesVersion(), properties.guidelinesUrl(), Optional.empty());
+        }
+        return new Status(true, properties.guidelinesVersion(), properties.guidelinesUrl(), own(user.getId()));
+    }
+
+    /**
+     * Creates the caller's profile, or changes it.
+     *
+     * @param acceptedGuidelines the guidelines version the user ticked. Must
+     *                           be the current one when creating a profile or
+     *                           when the stored acceptance is out of date
+     */
+    @Transactional
+    public Own saveProfile(AppUser user, String handle, String name, Visibility visibility,
+                           Integer acceptedGuidelines) {
+        enabled();
+        long id = user.getId();
+        if (store.banned(id)) {
+            throw new SocialException(HttpStatus.FORBIDDEN, SocialException.BANNED,
+                    "This account may not have a social profile.");
+        }
+        Optional<SocialStore.Profile> existing = store.profile(id);
+        int current = properties.guidelinesVersion();
+        boolean accepting = acceptedGuidelines != null && acceptedGuidelines == current;
+        boolean upToDate = existing.map(p -> p.guidelinesVersion() >= current).orElse(false);
+        if (!accepting && !upToDate) {
+            throw new SocialException(HttpStatus.CONFLICT, SocialException.GUIDELINES_REQUIRED,
+                    "Accept the community guidelines (version " + current + ") first.");
+        }
+
+        String cleanHandle = handle(handle);
+        String cleanName = name(name);
+        Instant now = clock.instant();
+        try {
+            store.saveProfile(id, cleanHandle, cleanName, visibility,
+                    accepting ? current : existing.get().guidelinesVersion(), now);
+        } catch (DuplicateKeyException e) {
+            throw new SocialException(HttpStatus.CONFLICT, SocialException.HANDLE_TAKEN,
+                    "That handle is taken.");
+        }
+        if (visibility == Visibility.EVERYONE) {
+            // Opening up to everyone answers the waiting requests: they would
+            // be accepted at once if they were made now.
+            store.acceptAll(id, now);
+        }
+        return own(id).orElseThrow();
+    }
+
+    /**
+     * Leaves: the profile goes, and every follow with it. Blocks stay, and so
+     * does any sanction, which a rejoined profile takes up again.
+     */
+    @Transactional
+    public void deleteProfile(AppUser user) {
+        enabled();
+        store.deleteProfile(user.getId());
+    }
+
+    // ---- other people -----------------------------------------------------
+
+    public List<Entry> search(AppUser user, String query) {
+        long viewer = active(user).userId();
+        String prefix = query == null ? "" : query.trim();
+        if (prefix.startsWith("@")) {
+            prefix = prefix.substring(1);
+        }
+        if (prefix.length() < SEARCH_MIN) {
+            return List.of();
+        }
+        if (prefix.length() > NAME_MAX) {
+            prefix = prefix.substring(0, NAME_MAX);
+        }
+        return entries(viewer, store.search(viewer, prefix, SEARCH_LIMIT));
+    }
+
+    /**
+     * A profile, as the caller may see it: their own, one they can find, or
+     * one that follows or asked to follow them. The last is there so a
+     * follower who chose only me can still be blocked and reported; it shows
+     * name and handle only.
+     */
+    public View view(AppUser user, String handle) {
+        SocialStore.Profile caller = participant(user);
+        long viewer = caller.userId();
+        SocialStore.Profile target = store.byHandle(normalisedHandle(handle)).orElseThrow(SocialException::notFound);
+        if (target.userId() == viewer) {
+            // One's own profile stays open, hidden or not.
+            return new View(target, store.counts(viewer, viewer), FollowState.NONE, false, true, true, false);
+        }
+        if (caller.hidden()) {
+            throw hidden();
+        }
+        if (store.blocks(viewer, target.userId()) || store.blocks(target.userId(), viewer)) {
+            throw SocialException.notFound();
+        }
+        Optional<String> towardsViewer = store.followStatus(target.userId(), viewer);
+        boolean followsYou = "ACCEPTED".equals(towardsViewer.orElse(null));
+        FollowState following = followState(viewer, target.userId());
+        if (target.discoverable()) {
+            return new View(target, store.counts(target.userId(), viewer), following, followsYou,
+                    connectionsVisible(viewer, target, following), false, true);
+        }
+        if (towardsViewer.isPresent() && !target.hidden()) {
+            return new View(target, new SocialStore.Counts(0, 0), following, followsYou, false, false, false);
+        }
+        throw SocialException.notFound();
+    }
+
+    public List<Entry> followers(AppUser user, String handle, int page) {
+        SocialStore.Profile caller = participant(user);
+        long viewer = caller.userId();
+        SocialStore.Profile target = connectionsOf(viewer, handle);
+        if (caller.hidden() && target.userId() != viewer) {
+            throw hidden();
+        }
+        return entries(viewer, store.followers(target.userId(), viewer, PAGE_SIZE, offset(page)));
+    }
+
+    public List<Entry> following(AppUser user, String handle, int page) {
+        SocialStore.Profile caller = participant(user);
+        long viewer = caller.userId();
+        SocialStore.Profile target = connectionsOf(viewer, handle);
+        if (caller.hidden() && target.userId() != viewer) {
+            throw hidden();
+        }
+        return entries(viewer, store.following(target.userId(), viewer, PAGE_SIZE, offset(page)));
+    }
+
+    // ---- follows ----------------------------------------------------------
+
+    /** Follows, or asks to. Returns where the caller now stands. */
+    @Transactional
+    public FollowState follow(AppUser user, String handle) {
+        long viewer = active(user).userId();
+        SocialStore.Profile target = visible(viewer, handle);
+        if (target.userId() == viewer) {
+            throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.SELF, "You cannot follow yourself.");
+        }
+        if (store.followStatus(viewer, target.userId()).isEmpty()
+                && store.followsSince(viewer, clock.instant().minus(Duration.ofDays(1))) >= FOLLOWS_PER_DAY) {
+            throw new SocialException(HttpStatus.TOO_MANY_REQUESTS, SocialException.TOO_MANY_FOLLOWS,
+                    "Too many new follows today. Please try again tomorrow.");
+        }
+        store.follow(viewer, target.userId(), target.visibility() == Visibility.EVERYONE, clock.instant());
+        return followState(viewer, target.userId());
+    }
+
+    /**
+     * Stops following, or withdraws a request. Works on anybody the caller
+     * has a follow with, even one who has since gone private: otherwise there
+     * would be no way to undo it.
+     */
+    @Transactional
+    public void unfollow(AppUser user, String handle) {
+        long viewer = participant(user).userId();
+        store.byHandle(normalisedHandle(handle)).ifPresent(target -> store.unfollow(viewer, target.userId()));
+    }
+
+    /** Removes somebody from the caller's own followers, without blocking them. */
+    @Transactional
+    public void removeFollower(AppUser user, String handle) {
+        long viewer = participant(user).userId();
+        store.byHandle(normalisedHandle(handle)).ifPresent(follower -> store.unfollow(follower.userId(), viewer));
+    }
+
+    public List<Entry> requests(AppUser user, int page) {
+        long viewer = participant(user).userId();
+        return entries(viewer, store.requests(viewer, PAGE_SIZE, offset(page)));
+    }
+
+    @Transactional
+    public void accept(AppUser user, String handle) {
+        long viewer = participant(user).userId();
+        SocialStore.Profile follower = store.byHandle(normalisedHandle(handle))
+                .orElseThrow(SocialException::notFound);
+        if (!store.accept(follower.userId(), viewer, clock.instant())) {
+            throw SocialException.notFound();
+        }
+    }
+
+    @Transactional
+    public void decline(AppUser user, String handle) {
+        long viewer = participant(user).userId();
+        store.byHandle(normalisedHandle(handle)).ifPresent(follower -> {
+            if ("PENDING".equals(store.followStatus(follower.userId(), viewer).orElse(null))) {
+                store.unfollow(follower.userId(), viewer);
+            }
+        });
+    }
+
+    // ---- blocks and reports -----------------------------------------------
+
+    @Transactional
+    public void block(AppUser user, String handle) {
+        long viewer = participant(user).userId();
+        SocialStore.Profile target = known(viewer, handle);
+        store.block(viewer, target.userId(), clock.instant());
+    }
+
+    /** Lifts a block. Allowed without a profile, so leaving never traps one in place. */
+    @Transactional
+    public void unblock(AppUser user, String handle) {
+        enabled();
+        store.byHandle(normalisedHandle(handle)).ifPresent(target -> store.unblock(user.getId(), target.userId()));
+    }
+
+    public List<Entry> blocked(AppUser user, int page) {
+        enabled();
+        long viewer = user.getId();
+        return store.blocked(viewer, PAGE_SIZE, offset(page)).stream()
+                .map(p -> new Entry(p, FollowState.NONE, false, false))
+                .toList();
+    }
+
+    /**
+     * Reports a profile to the moderators. Reporting does not block; the app
+     * offers both, and a person may want one without the other.
+     */
+    @Transactional
+    public void report(AppUser user, String handle, ReportReason reason, String note) {
+        long viewer = active(user).userId();
+        SocialStore.Profile target = known(viewer, handle);
+        Instant now = clock.instant();
+        if (store.reportsSince(viewer, now.minus(Duration.ofDays(1))) >= REPORTS_PER_DAY) {
+            throw new SocialException(HttpStatus.TOO_MANY_REQUESTS, SocialException.TOO_MANY_REPORTS,
+                    "Too many reports today. Please try again tomorrow.");
+        }
+        String cleanNote = note == null || note.isBlank() ? null : note.strip();
+        if (store.report(viewer, target, reason, cleanNote, now)) {
+            // The guidelines promise a look within 24 hours; this line is what
+            // the log alert in docs/MODERATION.md fires on. Handles only: the
+            // note stays in the database.
+            log.warn("social report filed: @{} reported for {}", target.handle(), reason);
+        }
+    }
+
+    // ---- rules ------------------------------------------------------------
+
+    private Optional<Own> own(long userId) {
+        return store.profile(userId).map(p -> new Own(p, store.counts(userId, userId), store.requestCount(userId),
+                p.guidelinesVersion() >= properties.guidelinesVersion()));
+    }
+
+    private void enabled() {
+        if (!properties.enabled()) {
+            throw new SocialException(HttpStatus.NOT_FOUND, SocialException.DISABLED,
+                    "Social features are not available.");
+        }
+    }
+
+    /** The caller's profile, which every action on other people needs. */
+    private SocialStore.Profile participant(AppUser user) {
+        enabled();
+        SocialStore.Profile profile = store.profile(user.getId()).orElseThrow(() ->
+                new SocialException(HttpStatus.CONFLICT, SocialException.PROFILE_REQUIRED,
+                        "Create a social profile first."));
+        if (profile.guidelinesVersion() < properties.guidelinesVersion()) {
+            throw new SocialException(HttpStatus.CONFLICT, SocialException.GUIDELINES_REQUIRED,
+                    "Accept the updated community guidelines first.");
+        }
+        return profile;
+    }
+
+    /**
+     * The caller's profile, for actions that reach other people, which a
+     * hidden user may not take.
+     */
+    private SocialStore.Profile active(AppUser user) {
+        SocialStore.Profile profile = participant(user);
+        if (profile.hidden()) {
+            throw hidden();
+        }
+        return profile;
+    }
+
+    private static SocialException hidden() {
+        return new SocialException(HttpStatus.FORBIDDEN, SocialException.HIDDEN,
+                "A moderator has hidden this profile.");
+    }
+
+    /** A profile the viewer may see, or the one 404. The viewer always sees their own. */
+    private SocialStore.Profile visible(long viewer, String handle) {
+        SocialStore.Profile target = store.byHandle(normalisedHandle(handle)).orElseThrow(SocialException::notFound);
+        if (target.userId() == viewer) {
+            return target;
+        }
+        if (!target.discoverable() || store.blocks(viewer, target.userId()) || store.blocks(target.userId(), viewer)) {
+            throw SocialException.notFound();
+        }
+        return target;
+    }
+
+    /**
+     * A profile the viewer may act on with block or report: one they can see,
+     * or one they have a follow with either way. Anything wider would let a
+     * guessed handle confirm that a private account exists.
+     */
+    private SocialStore.Profile known(long viewer, String handle) {
+        SocialStore.Profile target = store.byHandle(normalisedHandle(handle)).orElseThrow(SocialException::notFound);
+        if (target.userId() == viewer) {
+            throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.SELF, "That is your own profile.");
+        }
+        boolean related = store.followStatus(viewer, target.userId()).isPresent()
+                || store.followStatus(target.userId(), viewer).isPresent();
+        boolean visible = target.discoverable() && !store.blocks(target.userId(), viewer);
+        if (!related && !visible && !store.blocks(viewer, target.userId())) {
+            throw SocialException.notFound();
+        }
+        return target;
+    }
+
+    private SocialStore.Profile connectionsOf(long viewer, String handle) {
+        SocialStore.Profile target = visible(viewer, handle);
+        FollowState following = target.userId() == viewer ? FollowState.NONE : followState(viewer, target.userId());
+        if (!connectionsVisible(viewer, target, following)) {
+            // Visible, but its lists are for approved followers: a 403 here
+            // says nothing the profile screen did not already say.
+            throw new SocialException(HttpStatus.FORBIDDEN, "connections_private",
+                    "Only approved followers can see this.");
+        }
+        return target;
+    }
+
+    private static boolean connectionsVisible(long viewer, SocialStore.Profile target, FollowState following) {
+        return target.userId() == viewer
+                || target.visibility() == Visibility.EVERYONE
+                || following == FollowState.FOLLOWING;
+    }
+
+    private FollowState followState(long follower, long followee) {
+        return state(store.followStatus(follower, followee).orElse(null));
+    }
+
+    private static FollowState state(String status) {
+        return switch (status == null ? "" : status) {
+            case "ACCEPTED" -> FollowState.FOLLOWING;
+            case "PENDING" -> FollowState.REQUESTED;
+            default -> FollowState.NONE;
+        };
+    }
+
+    private List<Entry> entries(long viewer, List<SocialStore.Profile> profiles) {
+        Map<Long, String> outgoing = new HashMap<>();
+        Map<Long, String> incoming = new HashMap<>();
+        for (SocialStore.Edge edge : store.edges(viewer, profiles.stream().map(SocialStore.Profile::userId).toList())) {
+            if (edge.followerId() == viewer) {
+                outgoing.put(edge.followeeId(), edge.status());
+            } else {
+                incoming.put(edge.followerId(), edge.status());
+            }
+        }
+        return profiles.stream()
+                .map(p -> p.userId() == viewer
+                        ? new Entry(p, FollowState.NONE, false, true)
+                        : new Entry(p, state(outgoing.get(p.userId())),
+                                "ACCEPTED".equals(incoming.get(p.userId())), false))
+                .toList();
+    }
+
+    private static int offset(int page) {
+        return Math.max(0, Math.min(page, 1_000)) * PAGE_SIZE;
+    }
+
+    /** A handle as typed, made comparable: trimmed, without a leading @, lower case. */
+    static String normalisedHandle(String handle) {
+        String value = handle == null ? "" : handle.trim();
+        if (value.startsWith("@")) {
+            value = value.substring(1);
+        }
+        return value.toLowerCase(Locale.ROOT);
+    }
+
+    private String handle(String raw) {
+        String value = normalisedHandle(raw);
+        if (!HANDLE.matcher(value).matches()) {
+            throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.HANDLE_INVALID,
+                    "A handle is 3 to 30 letters, digits or underscores, with at least one letter.");
+        }
+        if (reserved.contains(value) || reserved.contains(value.replace("_", "")) || impersonates(value)
+                || !filter.allows(value)) {
+            throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.NOT_ALLOWED,
+                    "That handle is not allowed.");
+        }
+        return value;
+    }
+
+    private String name(String raw) {
+        // Control characters and line breaks out, runs of spaces collapsed:
+        // a name is one line in a list, and must not be able to fake a second.
+        // Format characters (bidi overrides, zero-width spaces) go entirely.
+        String value = raw == null ? "" : raw.replaceAll("\\p{Cf}", "")
+                .replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ")
+                .replaceAll("\\s+", " ").strip();
+        if (value.isEmpty() || value.codePointCount(0, value.length()) > NAME_MAX) {
+            // Code points, as the apps count them: an emoji is one or two,
+            // whatever the font draws.
+            throw new SocialException(HttpStatus.BAD_REQUEST, "name_invalid",
+                    "A name is 1 to " + NAME_MAX + " characters.");
+        }
+        if (impersonates(value) || !filter.allows(value)) {
+            throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.NOT_ALLOWED,
+                    "That name is not allowed.");
+        }
+        return value;
+    }
+
+    private static boolean impersonates(String text) {
+        String letters = ContentFilter.normalise(text).replaceAll("[^\\p{L}]", "");
+        return IMPERSONATING.stream().anyMatch(letters::contains);
+    }
+}

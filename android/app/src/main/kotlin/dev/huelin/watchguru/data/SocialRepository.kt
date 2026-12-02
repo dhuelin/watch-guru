@@ -1,0 +1,138 @@
+package dev.huelin.watchguru.data
+
+import dev.huelin.watchguru.api.apis.SocialControllerApi
+import dev.huelin.watchguru.api.models.FollowState
+import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
+import dev.huelin.watchguru.api.models.ReportReason
+import dev.huelin.watchguru.api.models.ReportUser
+import dev.huelin.watchguru.api.models.SaveSocialProfile
+import dev.huelin.watchguru.api.models.SocialProfileResponse
+import dev.huelin.watchguru.api.models.SocialStatusResponse
+import dev.huelin.watchguru.api.models.SocialUserResponse
+import dev.huelin.watchguru.api.models.Visibility
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import retrofit2.Response
+
+/**
+ * Profiles, following, blocking and reporting (#90).
+ *
+ * Separate from [WatchGuruRepository] because it answers differently when
+ * something is refused. The server says *why* in a `code` ("handle_taken",
+ * "user_not_found"), and the screens here have a sentence for each, where the
+ * rest of the app only ever needs "it failed". A refusal with a code comes
+ * back as [SocialRefusal]; everything else maps as [apiCall] maps it.
+ */
+class SocialRepository(
+    private val api: SocialControllerApi,
+    private val io: CoroutineDispatcher,
+) {
+
+    suspend fun status(): ApiResult<SocialStatusResponse> = call { api.getSocialStatus() }
+
+    suspend fun saveProfile(
+        handle: String,
+        name: String,
+        visibility: Visibility,
+        acceptedGuidelinesVersion: Int?,
+    ): ApiResult<OwnSocialProfileResponse> = call {
+        api.saveSocialProfile(SaveSocialProfile(handle, name, visibility, acceptedGuidelinesVersion))
+    }
+
+    suspend fun leave(): ApiResult<Unit> = call { api.deleteSocialProfile() }
+
+    suspend fun search(query: String): ApiResult<List<SocialUserResponse>> =
+        call { api.searchSocialUsers(query) }
+
+    suspend fun profile(handle: String): ApiResult<SocialProfileResponse> =
+        call { api.getSocialProfile(handle) }
+
+    suspend fun followers(handle: String, page: Int): ApiResult<List<SocialUserResponse>> =
+        call { api.listSocialFollowers(handle, page) }
+
+    suspend fun following(handle: String, page: Int): ApiResult<List<SocialUserResponse>> =
+        call { api.listSocialFollowing(handle, page) }
+
+    suspend fun follow(handle: String): ApiResult<FollowState> =
+        call { api.followUser(handle) }.map { it.followState }
+
+    suspend fun unfollow(handle: String): ApiResult<Unit> = call { api.unfollowUser(handle) }
+
+    suspend fun removeFollower(handle: String): ApiResult<Unit> = call { api.removeFollower(handle) }
+
+    suspend fun requests(page: Int): ApiResult<List<SocialUserResponse>> = call { api.listFollowRequests(page) }
+
+    suspend fun accept(handle: String): ApiResult<Unit> = call { api.acceptFollowRequest(handle) }
+
+    suspend fun decline(handle: String): ApiResult<Unit> = call { api.declineFollowRequest(handle) }
+
+    suspend fun blocked(page: Int): ApiResult<List<SocialUserResponse>> = call { api.listBlockedUsers(page) }
+
+    suspend fun block(handle: String): ApiResult<Unit> = call { api.blockUser(handle) }
+
+    suspend fun unblock(handle: String): ApiResult<Unit> = call { api.unblockUser(handle) }
+
+    suspend fun report(handle: String, reason: ReportReason, note: String?): ApiResult<Unit> =
+        call { api.reportUser(handle, ReportUser(reason, note?.trim()?.ifEmpty { null })) }
+
+    private suspend fun <T> call(block: suspend () -> Response<T>): ApiResult<T> =
+        withContext(io) {
+            try {
+                val response = block()
+                val code = if (response.isSuccessful) null else problemCode(response.errorBody()?.string())
+                if (code != null) SocialRefusal(response.code(), code) else apiCall { response }
+            } catch (e: java.io.IOException) {
+                ApiResult.Failure.Offline
+            } catch (e: Exception) {
+                ApiResult.Failure.Unexpected(null, e.message)
+            }
+        }
+
+    companion object {
+        /** The `code` of an RFC 9457 problem body, or null when there is none. */
+        internal fun problemCode(body: String?): String? = try {
+            body?.let { Json.parseToJsonElement(it).jsonObject["code"]?.jsonPrimitive?.content }
+        } catch (e: Exception) {
+            null
+        }
+    }
+}
+
+/**
+ * The server understood the request and said no, with a reason the screen can
+ * name. Codes are listed in the backend's `SocialException`.
+ *
+ * Carried as an [ApiResult.Failure.Unexpected] so every existing `when` over
+ * failures still covers it, with the code where the message would be.
+ */
+@Suppress("FunctionName")
+fun SocialRefusal(status: Int, code: String): ApiResult.Failure = ApiResult.Failure.Unexpected(status, code)
+
+/** The server's reason for refusing a social request, if that is what [this] is. */
+val ApiResult.Failure.socialCode: String?
+    get() = (this as? ApiResult.Failure.Unexpected)?.message?.takeIf { status != null && it.matches(CODE) }
+
+private val ApiResult.Failure.status: Int?
+    get() = (this as? ApiResult.Failure.Unexpected)?.status
+
+private val CODE = Regex("^[a-z_]+$")
+
+/** Codes the screens tell apart. */
+object SocialCodes {
+    const val DISABLED = "social_disabled"
+    const val PROFILE_REQUIRED = "social_profile_required"
+    const val GUIDELINES_REQUIRED = "guidelines_not_accepted"
+    const val HANDLE_TAKEN = "handle_taken"
+    const val HANDLE_INVALID = "handle_invalid"
+    const val NAME_INVALID = "name_invalid"
+    const val NOT_ALLOWED = "content_not_allowed"
+    const val USER_NOT_FOUND = "user_not_found"
+    const val CONNECTIONS_PRIVATE = "connections_private"
+    const val TOO_MANY_REPORTS = "too_many_reports"
+    const val TOO_MANY_FOLLOWS = "too_many_follows"
+    const val HIDDEN = "profile_hidden"
+    const val BANNED = "social_banned"
+}

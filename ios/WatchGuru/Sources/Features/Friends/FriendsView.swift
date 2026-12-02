@@ -1,0 +1,256 @@
+import SwiftUI
+import WatchGuruAPI
+
+/// The Friends tab (#90).
+///
+/// Before a profile exists it is an invitation and nothing else: no search
+/// field, no lists, because none of them work without one, and a search that
+/// answers "make a profile first" is a worse first impression than saying so.
+struct FriendsView: View {
+
+    @Environment(Session.self) private var session
+    @Environment(\.openURL) private var openURL
+    @State private var state: ViewState<SocialStatusResponse> = .loading
+    @State private var query = ""
+    @State private var results: ViewState<[SocialUserResponse]> = .empty
+    @State private var editing = false
+    @State private var confirmingLeave = false
+    @State private var failure: String?
+    /// A list opened from a control that cannot itself be a link: two counts
+    /// in one row, or a menu item.
+    @State private var openList: PeopleListDestination?
+
+    var body: some View {
+        Group {
+            switch state {
+            case .content(let status), .refreshing(let status):
+                if !status.enabled {
+                    FullScreenMessage(
+                        title: String(localized: "Friends isn't available right now."),
+                        symbol: "person.2"
+                    )
+                } else if let own = status.profile {
+                    profile(own, status: status)
+                } else {
+                    intro(status)
+                }
+            case .failed(let failure):
+                FailureView(failure: failure) { Task { await load() } }
+            case .loading:
+                ProgressView()
+            case .empty:
+                EmptyView()
+            }
+        }
+        .navigationTitle("Friends")
+        .toolbar { toolbar }
+        // Every time the tab comes back into view: the screens it opens are
+        // where counts and requests change.
+        .task { await load() }
+        .navigationDestination(item: $openList) { destination in
+            PeopleListView(kind: destination.kind, handle: destination.handle)
+        }
+        .sheet(isPresented: $editing, onDismiss: { Task { await load() } }) {
+            NavigationStack { EditSocialProfileView() }
+        }
+        .confirmationDialog("Delete your Friends profile?", isPresented: $confirmingLeave, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { Task { await leave() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your profile is deleted, along with your followers and everyone you follow. Your library and history stay. People you blocked stay blocked.")
+        }
+        .alert(
+            Text(verbatim: failure ?? ""),
+            isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        if let status = state.value, status.enabled, status.profile != nil {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button("Edit profile") { editing = true }
+                    Button("Blocked accounts") { openList = PeopleListDestination(kind: .blocked) }
+                    if let url = URL(string: status.guidelinesUrl) {
+                        Button("Community guidelines") { openURL(url) }
+                    }
+                    Button("Delete Friends profile", role: .destructive) { confirmingLeave = true }
+                } label: {
+                    Label("More options", systemImage: "ellipsis.circle")
+                }
+            }
+        }
+    }
+
+    private func intro(_ status: SocialStatusResponse) -> some View {
+        ContentUnavailableView {
+            Label("Find your friends", systemImage: "person.2")
+        } description: {
+            Text("Make a profile to find friends and follow each other. What you watch stays private: others see only your name, your @handle and who you follow.")
+        } actions: {
+            Button("Create your profile") { editing = true }
+                .buttonStyle(.borderedProminent)
+            if let url = URL(string: status.guidelinesUrl) {
+                Button("Community guidelines") { openURL(url) }
+            }
+        }
+    }
+
+    private func profile(_ own: OwnSocialProfileResponse, status: SocialStatusResponse) -> some View {
+        List {
+            Section {
+                HStack(spacing: 16) {
+                    Avatar(name: own.name, handle: own.handle, size: 64)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(own.name).font(.title3.weight(.semibold))
+                        Text("@\(own.handle)").foregroundStyle(.secondary)
+                        Text(own.visibility.label).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                // Buttons rather than links: two links in one row would both
+                // answer a tap anywhere on it.
+                HStack {
+                    Button {
+                        openList = PeopleListDestination(kind: .followers, handle: own.handle)
+                    } label: {
+                        CountLabel(value: own.followers, label: "Followers")
+                    }
+                    Button {
+                        openList = PeopleListDestination(kind: .following, handle: own.handle)
+                    } label: {
+                        CountLabel(value: own.following, label: "Following")
+                    }
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.primary)
+            }
+            if own.hidden {
+                Section {
+                    Text("A moderator has hidden your profile. Other people can't see it.")
+                }
+            }
+            if !own.guidelinesAccepted {
+                Section {
+                    Text("The community guidelines have changed. Review and accept them to keep using Friends.")
+                    Button("Review and accept") { editing = true }
+                }
+            }
+            // Shown whenever there could be requests, so where to find them is
+            // learnt before the first one arrives.
+            if own.pendingRequests > 0 || own.visibility == .approved {
+                Section {
+                    NavigationLink {
+                        PeopleListView(kind: .requests)
+                    } label: {
+                        LabeledContent("Follow requests") {
+                            if own.pendingRequests > 0 {
+                                Text(own.pendingRequests, format: .number)
+                            }
+                        }
+                    }
+                }
+            }
+            searchSection
+        }
+        .searchable(text: $query, prompt: "Search by name or @handle")
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .task(id: query) { await search() }
+        .refreshable { await load() }
+    }
+
+    @ViewBuilder
+    private var searchSection: some View {
+        Section {
+            switch results {
+            case .empty:
+                Text("Find friends by their name or @handle.").foregroundStyle(.secondary)
+            case .loading:
+                ProgressView().frame(maxWidth: .infinity)
+            case .failed(let failure):
+                Text(failure.socialMessage).foregroundStyle(.secondary)
+            case .content(let people), .refreshing(let people):
+                if people.isEmpty {
+                    Text("Nobody found by that name.").foregroundStyle(.secondary)
+                } else {
+                    ForEach(people, id: \.handle) { user in
+                        NavigationLink {
+                            UserProfileView(handle: user.handle)
+                        } label: {
+                            PersonRow(user: user)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func load() async {
+        if let current = state.value { state = .refreshing(current) }
+        do {
+            let status = try await session.client.socialStatus()
+            state = .content(status)
+        } catch {
+            // A background refresh that fails keeps what is on screen.
+            if let current = state.value { state = .content(current) } else { state = .failed(error) }
+        }
+    }
+
+    /// Debounced by the task restarting on each keystroke: only a query that
+    /// sits still for 300 ms is sent.
+    private func search() async {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        let cleaned = trimmed.hasPrefix("@") ? String(trimmed.dropFirst()) : trimmed
+        guard cleaned.count >= 2 else {
+            results = .empty
+            return
+        }
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        results = .loading
+        do {
+            let people = try await session.client.searchPeople(cleaned)
+            guard !Task.isCancelled else { return }
+            results = .content(people)
+        } catch {
+            guard !Task.isCancelled else { return }
+            results = .failed(error)
+        }
+    }
+
+    private func leave() async {
+        do {
+            try await session.client.leaveSocial()
+            query = ""
+            await load()
+        } catch {
+            failure = error.socialMessage
+        }
+    }
+}
+
+/// A number over its label, read as one phrase.
+struct CountLabel: View {
+    let value: Int
+    let label: LocalizedStringKey
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(value, format: .number).font(.title3.weight(.semibold))
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Which people list to open, and whose.
+struct PeopleListDestination: Hashable {
+    let kind: PeopleListKind
+    var handle: String?
+}

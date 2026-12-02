@@ -1,0 +1,93 @@
+# Words a handle or display name may not contain (docs/MODERATION.md).
+#
+# Both stores require apps with user-generated content to filter
+# objectionable material before it is posted. Names are short and public, so
+# this is the whole of what is filtered for now; free text (quiz questions,
+# recommendation notes) will need more than a word list.
+#
+# The text is split into words on spaces; a run of single letters
+# ("f u c k") is read as one word. Four kinds of entry:
+#   word     matches a whole word, or the word with -s, -ing or -head added.
+#            For words that occur inside innocent ones ("Scunthorpe",
+#            "Hancock", "Dickens").
+#   ~word    the same, but only when it is the whole name or handle. For
+#            words that are also ordinary surnames or first names: "Dick Van
+#            Dyke" and "Carrie Coon" pass, a handle "dick" does not.
+#   *word    matches anywhere inside a word, including a run-together handle
+#            like "xfuckx" or "F_U_C_K". Only for strings with no innocent use
+#            beyond the ones listed with +.
+#   +word    an innocent word that contains a * entry. Taken out before the
+#            * entries are matched, so "the_therapist" passes.
+#
+# Matching ignores case, accents, fullwidth and mathematical letter forms,
+# Cyrillic look-alikes and common letter-for-digit swaps (0=o 1=i 3=e 4=a
+# 5=s 7=t @=a $=s). False positives are worse than misses here: a refused
+# handle is a user who cannot join, while a miss is one report away from a
+# moderator. Keep entries unambiguous, and add a test for every real name a
+# change would refuse.
+
+# English
+*fuck
+*motherfuck
+*nigger
+*nigga
+*faggot
+*retard
+*whore
+*rapist
+*pedophile
+*paedophile
+*kike
+*wetback
+*chink
+*spastic
+*hitler
+*heilhitler
+*bitch
+*bullshit
+*cunt
+*asshole
+~cock
+~dick
+dickhead
+pussy
+slut
+shit
+bastard
+twat
+wank
+wanker
+porn
+nazi
+rape
+ass
+fag
+~coon
+spic
+tranny
+~dyke
+
+# Innocent words containing a * entry
++therapist
++kikeriki
++scunthorpe
++retardant
+
+# German
+*hurensohn
+*wichser
+*fotze
+*schwuchtel
+*kanake
+*missgeburt
+*arschloch
+*nutte
+hure
+schlampe
+neger
+fick
+ficken
+arsch
+schwanz
+spast
+behindert

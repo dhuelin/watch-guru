@@ -46,6 +46,7 @@ class WatchGuruApplicationTests {
                 "episode_translation",
                 "episode_watch",
                 "flyway_schema_history",
+                "follow",
                 "genre",
                 "genre_translation",
                 "imdb_import_run",
@@ -56,6 +57,8 @@ class WatchGuruApplicationTests {
                 "refresh_token",
                 "season",
                 "season_translation",
+                "social_profile",
+                "social_sanction",
                 "streaming_credential",
                 "streaming_service",
                 "sync_run",
@@ -63,6 +66,8 @@ class WatchGuruApplicationTests {
                 "title_availability",
                 "title_genre",
                 "title_translation",
+                "user_block",
+                "user_report",
                 "watch_event",
                 "watchlist_item");
     }

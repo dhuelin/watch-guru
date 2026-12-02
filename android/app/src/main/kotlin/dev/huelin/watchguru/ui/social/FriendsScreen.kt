@@ -1,0 +1,434 @@
+package dev.huelin.watchguru.ui.social
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PersonAddAlt
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
+import dev.huelin.watchguru.api.models.SocialStatusResponse
+import dev.huelin.watchguru.api.models.SocialUserResponse
+import dev.huelin.watchguru.api.models.Visibility
+import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.contentOrNull
+
+/**
+ * The Friends tab.
+ *
+ * Before a profile exists it is an invitation and nothing else: no search box,
+ * no lists, because none of them work without one and an empty search that
+ * says "make a profile first" is a worse first impression than saying so up
+ * front.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FriendsScreen(
+    onEditProfile: () -> Unit,
+    onOpenUser: (String) -> Unit,
+    onOpenFollowers: (String) -> Unit,
+    onOpenFollowing: (String) -> Unit,
+    onOpenRequests: () -> Unit,
+    onOpenBlocked: () -> Unit,
+    viewModel: FriendsViewModel = hiltViewModel(),
+) {
+    val status by viewModel.status.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val results by viewModel.results.collectAsStateWithLifecycle()
+    val leaving by viewModel.leaving.collectAsStateWithLifecycle()
+    val actionFailure by viewModel.actionFailure.collectAsStateWithLifecycle()
+    var menuOpen by remember { mutableStateOf(false) }
+    var confirmingLeave by rememberSaveable { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val uriHandler = LocalUriHandler.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        var first = true
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (first) first = false else viewModel.load()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val failureText = actionFailure?.let { socialFailureMessage(it) }
+    LaunchedEffect(failureText) {
+        if (failureText != null) {
+            snackbarHostState.showSnackbar(failureText)
+            viewModel.dismissFailure()
+        }
+    }
+
+    val current = status.contentOrNull()
+    val own = current?.profile
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.tab_friends)) },
+                actions = {
+                    if (own != null && current != null && current.enabled) {
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.social_more))
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.social_edit_profile)) },
+                                    onClick = { menuOpen = false; onEditProfile() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.social_blocked)) },
+                                    onClick = { menuOpen = false; onOpenBlocked() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.social_guidelines)) },
+                                    onClick = { menuOpen = false; uriHandler.openUri(current.guidelinesUrl) },
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.social_leave),
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    },
+                                    enabled = !leaving,
+                                    onClick = { menuOpen = false; confirmingLeave = true },
+                                )
+                            }
+                        }
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        val modifier = Modifier.fillMaxSize().padding(padding)
+        when (val state = status) {
+            is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            is UiState.Error -> ErrorView(failure = state.failure, onRetry = viewModel::load, modifier = modifier)
+            else -> when {
+                current == null -> Unit
+                !current.enabled -> FullScreenMessage(
+                    icon = Icons.Outlined.Groups,
+                    message = stringResource(R.string.social_unavailable),
+                    modifier = modifier,
+                )
+                own == null -> Intro(current, onCreate = onEditProfile, modifier = modifier)
+                else -> ProfileAndSearch(
+                    own = own,
+                    query = query,
+                    onQuery = viewModel::setQuery,
+                    results = results,
+                    onRetrySearch = viewModel::retrySearch,
+                    onEditProfile = onEditProfile,
+                    onOpenUser = onOpenUser,
+                    onOpenFollowers = { onOpenFollowers(own.handle) },
+                    onOpenFollowing = { onOpenFollowing(own.handle) },
+                    onOpenRequests = onOpenRequests,
+                    modifier = modifier,
+                )
+            }
+        }
+    }
+
+    if (confirmingLeave) {
+        AlertDialog(
+            onDismissRequest = { confirmingLeave = false },
+            title = { Text(stringResource(R.string.social_leave_title)) },
+            text = { Text(stringResource(R.string.social_leave_message)) },
+            confirmButton = {
+                TextButton(onClick = { confirmingLeave = false; viewModel.leave() }) {
+                    Text(stringResource(R.string.social_leave_confirm), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingLeave = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun Intro(status: SocialStatusResponse, onCreate: () -> Unit, modifier: Modifier) {
+    val uriHandler = LocalUriHandler.current
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Groups,
+            contentDescription = null,
+            modifier = Modifier.size(64.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = stringResource(R.string.social_intro_title),
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 16.dp).semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.social_intro_body),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Button(onClick = onCreate, modifier = Modifier.padding(top = 24.dp)) {
+            Icon(Icons.Outlined.PersonAddAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.social_create_profile))
+        }
+        TextButton(onClick = { uriHandler.openUri(status.guidelinesUrl) }) {
+            Text(stringResource(R.string.social_guidelines))
+        }
+    }
+}
+
+@Composable
+private fun ProfileAndSearch(
+    own: OwnSocialProfileResponse,
+    query: String,
+    onQuery: (String) -> Unit,
+    results: UiState<List<SocialUserResponse>>,
+    onRetrySearch: () -> Unit,
+    onEditProfile: () -> Unit,
+    onOpenUser: (String) -> Unit,
+    onOpenFollowers: () -> Unit,
+    onOpenFollowing: () -> Unit,
+    onOpenRequests: () -> Unit,
+    modifier: Modifier,
+) {
+    LazyColumn(modifier = modifier) {
+        item(key = "header") {
+            OwnHeader(own, onOpenFollowers = onOpenFollowers, onOpenFollowing = onOpenFollowing)
+        }
+        if (own.hidden) {
+            item(key = "hidden") { Notice(stringResource(R.string.social_hidden_notice)) }
+        }
+        if (!own.guidelinesAccepted) {
+            item(key = "guidelines") {
+                Notice(
+                    text = stringResource(R.string.social_guidelines_updated),
+                    action = stringResource(R.string.social_review),
+                    onAction = onEditProfile,
+                )
+            }
+        }
+        // Shown whenever there could be requests, so where to find them is
+        // learnt before the first one arrives.
+        if (own.pendingRequests > 0 || own.visibility == Visibility.APPROVED) {
+            item(key = "requests") {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.social_requests)) },
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (own.pendingRequests > 0) {
+                                Badge { Text(own.pendingRequests.toString()) }
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                        }
+                    },
+                    modifier = Modifier.clickable(onClick = onOpenRequests),
+                )
+            }
+        }
+        item(key = "search") {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQuery,
+                placeholder = { Text(stringResource(R.string.social_search_hint)) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { onQuery("") }) {
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_clear_search))
+                        }
+                    }
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Search,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        when (results) {
+            is UiState.Empty -> item(key = "prompt") { Hint(stringResource(R.string.social_search_prompt)) }
+            is UiState.Loading -> item(key = "loading") {
+                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+            is UiState.Error -> item(key = "error") {
+                SocialErrorView(failure = results.failure, onRetry = onRetrySearch, verticalArrangement = Arrangement.Top)
+            }
+            else -> {
+                val people = results.contentOrNull().orEmpty()
+                if (people.isEmpty()) {
+                    item(key = "none") { Hint(stringResource(R.string.social_search_empty)) }
+                } else {
+                    items(people, key = { it.handle }) { user ->
+                        PersonRow(user = user, onClick = { onOpenUser(user.handle) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OwnHeader(own: OwnSocialProfileResponse, onOpenFollowers: () -> Unit, onOpenFollowing: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Avatar(own.name, own.handle, size = 64.dp)
+        Column(modifier = Modifier.padding(start = 16.dp).weight(1f)) {
+            Text(own.name, style = MaterialTheme.typography.titleLarge)
+            Text(
+                text = stringResource(R.string.social_handle, own.handle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(visibilityLabel(own.visibility)),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        Count(own.followers, stringResource(R.string.social_followers), onOpenFollowers, Modifier.weight(1f))
+        Count(own.following, stringResource(R.string.social_following), onOpenFollowing, Modifier.weight(1f))
+    }
+}
+
+/** A number over its label, as one tap target and one spoken phrase. */
+@Composable
+internal fun Count(value: Int, label: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    // Read as one phrase, "12 Followers", like the clickable one.
+                    Modifier.semantics(mergeDescendants = true) {}
+                },
+            )
+            .padding(vertical = 8.dp),
+    ) {
+        Text(value.toString(), style = MaterialTheme.typography.titleLarge)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun Notice(text: String, action: String? = null, onAction: (() -> Unit)? = null) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+            if (action != null && onAction != null) {
+                TextButton(onClick = onAction, modifier = Modifier.align(Alignment.End)) { Text(action) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(24.dp),
+    )
+}
+
+internal fun visibilityLabel(visibility: Visibility): Int = when (visibility) {
+    Visibility.ONLY_ME -> R.string.social_visibility_only_me
+    Visibility.APPROVED -> R.string.social_visibility_approved
+    Visibility.EVERYONE -> R.string.social_visibility_everyone
+}

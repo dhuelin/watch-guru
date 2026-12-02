@@ -518,4 +518,90 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> problems
     ) {
     }
+
+    // ---- social (#90) -----------------------------------------------------
+
+    /**
+     * The caller's own standing in the social features.
+     *
+     * @param enabled           whether this server offers them at all. False,
+     *                          the apps show nothing social
+     * @param guidelinesVersion the community guidelines version a profile
+     *                          must have accepted
+     * @param profile           the caller's profile, or null before they have
+     *                          made one
+     */
+    public record SocialStatusResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean enabled,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int guidelinesVersion,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String guidelinesUrl,
+            OwnSocialProfileResponse profile
+    ) {
+    }
+
+    /**
+     * The caller's own profile.
+     *
+     * @param guidelinesAccepted false when the guidelines have changed since
+     *                           the user agreed to them; every other social
+     *                           call is refused until they agree again
+     * @param hidden             a moderator has hidden the profile: nobody
+     *                           else can see it, whatever its visibility
+     */
+    public record OwnSocialProfileResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String handle,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) com.dhuelin.dev.watchguru.social.Visibility visibility,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int followers,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int following,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int pendingRequests,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean guidelinesAccepted,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hidden
+    ) {
+    }
+
+    /**
+     * Somebody's profile as the caller sees it.
+     *
+     * @param requiresApproval   following sends a request rather than
+     *                           following at once
+     * @param followState        where the caller stands with them
+     * @param followsYou         they follow the caller
+     * @param connectionsVisible whether the caller may open their follower
+     *                           and following lists
+     * @param isYou              it is the caller's own profile
+     */
+    public record SocialProfileResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String handle,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int followers,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int following,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean requiresApproval,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) com.dhuelin.dev.watchguru.social.FollowState followState,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean followsYou,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean connectionsVisible,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean isYou,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "False for a profile shown only because it follows or asked to follow the "
+                            + "caller while set to only me: it can be blocked, reported or removed, not followed.")
+            boolean canFollow
+    ) {
+    }
+
+    /** One person in a list: search results, followers, requests, blocked. */
+    public record SocialUserResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String handle,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean requiresApproval,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) com.dhuelin.dev.watchguru.social.FollowState followState,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean followsYou,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean isYou
+    ) {
+    }
+
+    /** Where the caller stands after following. */
+    public record FollowResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) com.dhuelin.dev.watchguru.social.FollowState followState
+    ) {
+    }
 }

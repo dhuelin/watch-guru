@@ -65,6 +65,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("search", HttpMethod.GET, "/api/v1/titles/search", 60),
             new Rule("trending", HttpMethod.GET, "/api/v1/titles/trending", 60),
             new Rule("title-import", HttpMethod.POST, "/api/v1/titles/import", 60),
+            // Search-as-you-type, and the profiles it leads to. Generous for a
+            // person, tight for a script walking every handle.
+            new Rule("social-lookup", HttpMethod.GET, "/api/v1/social/users", 120),
+            // Follow, block and profile edits: a person taps these, a bot
+            // following thousands of accounts loops them.
+            new Rule("social-write", HttpMethod.PUT, "/api/v1/social/", 60),
             new Rule("api", null, "/api/", 600));
 
     private final Clock clock;

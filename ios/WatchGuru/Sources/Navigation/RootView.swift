@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The four tabs.
+/// The five tabs.
 ///
 /// A `TabView` with a navigation container per tab, which is what gives each
 /// tab its own back stack — the behaviour iOS users expect, and the reason
@@ -32,7 +32,7 @@ struct RootView: View {
         }
     }
 
-    // The `Tab` builder and a sidebar on iOS 18, where an iPad shows the four
+    // The `Tab` builder and a sidebar on iOS 18, where an iPad shows the five
     // sections down the side instead of along the bottom; `.tabItem` below
     // that, since the deployment target is 17. Everything else the app relies
     // on -- @Observable, ContentUnavailableView -- genuinely is iOS 17, so the
@@ -52,6 +52,9 @@ struct RootView: View {
                 Tab("Library", systemImage: "books.vertical") {
                     NavigationStack { LibraryView() }
                 }
+                Tab("Friends", systemImage: "person.2") {
+                    NavigationStack { FriendsView() }
+                }
                 Tab("Profile", systemImage: "person") {
                     NavigationStack { ProfileView() }
                 }
@@ -67,6 +70,8 @@ struct RootView: View {
                     .tabItem { Label("Search", systemImage: "magnifyingglass") }
                 NavigationStack { LibraryView() }
                     .tabItem { Label("Library", systemImage: "books.vertical") }
+                NavigationStack { FriendsView() }
+                    .tabItem { Label("Friends", systemImage: "person.2") }
                 NavigationStack { ProfileView() }
                     .tabItem { Label("Profile", systemImage: "person") }
             }

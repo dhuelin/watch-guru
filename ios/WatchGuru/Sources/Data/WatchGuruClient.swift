@@ -539,6 +539,97 @@ actor WatchGuruClient {
         }
     }
 
+    // MARK: - Friends (#90)
+
+    func socialStatus() async throws(APIFailure) -> SocialStatusResponse {
+        try await run { try await SocialControllerAPI.getSocialStatus(apiConfiguration: $0) }
+    }
+
+    func saveSocialProfile(
+        handle: String,
+        name: String,
+        visibility: WatchGuruAPI.Visibility,
+        acceptedGuidelinesVersion: Int?
+    ) async throws(APIFailure) -> OwnSocialProfileResponse {
+        let request = SaveSocialProfile(
+            acceptedGuidelinesVersion: acceptedGuidelinesVersion,
+            handle: handle,
+            name: name,
+            visibility: visibility
+        )
+        return try await run {
+            try await SocialControllerAPI.saveSocialProfile(saveSocialProfile: request, apiConfiguration: $0)
+        }
+    }
+
+    func leaveSocial() async throws(APIFailure) {
+        try await runVoid { try await SocialControllerAPI.deleteSocialProfile(apiConfiguration: $0) }
+    }
+
+    func searchPeople(_ query: String) async throws(APIFailure) -> [SocialUserResponse] {
+        try await run { try await SocialControllerAPI.searchSocialUsers(query: query, apiConfiguration: $0) }
+    }
+
+    func socialProfile(handle: String) async throws(APIFailure) -> SocialProfileResponse {
+        try await run { try await SocialControllerAPI.getSocialProfile(handle: handle, apiConfiguration: $0) }
+    }
+
+    func followers(handle: String, page: Int) async throws(APIFailure) -> [SocialUserResponse] {
+        try await run {
+            try await SocialControllerAPI.listSocialFollowers(handle: handle, page: page, apiConfiguration: $0)
+        }
+    }
+
+    func following(handle: String, page: Int) async throws(APIFailure) -> [SocialUserResponse] {
+        try await run {
+            try await SocialControllerAPI.listSocialFollowing(handle: handle, page: page, apiConfiguration: $0)
+        }
+    }
+
+    func follow(handle: String) async throws(APIFailure) -> FollowState {
+        try await run { try await SocialControllerAPI.followUser(handle: handle, apiConfiguration: $0) }.followState
+    }
+
+    func unfollow(handle: String) async throws(APIFailure) {
+        try await runVoid { try await SocialControllerAPI.unfollowUser(handle: handle, apiConfiguration: $0) }
+    }
+
+    func removeFollower(handle: String) async throws(APIFailure) {
+        try await runVoid { try await SocialControllerAPI.removeFollower(handle: handle, apiConfiguration: $0) }
+    }
+
+    func followRequests(page: Int) async throws(APIFailure) -> [SocialUserResponse] {
+        try await run { try await SocialControllerAPI.listFollowRequests(page: page, apiConfiguration: $0) }
+    }
+
+    func acceptFollowRequest(handle: String) async throws(APIFailure) {
+        try await runVoid { try await SocialControllerAPI.acceptFollowRequest(handle: handle, apiConfiguration: $0) }
+    }
+
+    func declineFollowRequest(handle: String) async throws(APIFailure) {
+        try await runVoid { try await SocialControllerAPI.declineFollowRequest(handle: handle, apiConfiguration: $0) }
+    }
+
+    func blockedPeople(page: Int) async throws(APIFailure) -> [SocialUserResponse] {
+        try await run { try await SocialControllerAPI.listBlockedUsers(page: page, apiConfiguration: $0) }
+    }
+
+    func block(handle: String) async throws(APIFailure) {
+        try await runVoid { try await SocialControllerAPI.blockUser(handle: handle, apiConfiguration: $0) }
+    }
+
+    func unblock(handle: String) async throws(APIFailure) {
+        try await runVoid { try await SocialControllerAPI.unblockUser(handle: handle, apiConfiguration: $0) }
+    }
+
+    func report(handle: String, reason: ReportReason, note: String?) async throws(APIFailure) {
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let request = ReportUser(note: trimmed?.isEmpty == false ? trimmed : nil, reason: reason)
+        try await runVoid {
+            try await SocialControllerAPI.reportUser(handle: handle, reportUser: request, apiConfiguration: $0)
+        }
+    }
+
     // MARK: - Failure mapping
 
     /// Runs one call, renewing the session once if the API says the access
@@ -591,11 +682,18 @@ actor WatchGuruClient {
     /// Maps an HTTP status onto something the UI knows how to show.
     static func failure(for error: ErrorResponse) -> APIFailure {
         switch error {
-        case .error(let status, _, _, let underlying):
+        case .error(let status, let body, _, let underlying):
             // A transport failure surfaces here wrapped rather than as a bare
             // URLError, so unwrap before deciding this was the server's fault.
             if let urlError = underlying as? URLError {
                 return failure(for: urlError)
+            }
+            // A refusal that says why (the social routes do, as a `code`) is
+            // carried with its reason. Checked before the status, so a 403
+            // that means "their lists are private" is not taken for an expired
+            // session and answered with a renewal.
+            if let code = problemCode(body) {
+                return .unexpected(status: status, message: code)
             }
             switch status {
             case 401, 403: return .unauthorised
@@ -619,5 +717,15 @@ actor WatchGuruClient {
         default:
             return .unexpected(status: nil, message: error.localizedDescription)
         }
+    }
+
+    /// The `code` of an RFC 9457 problem body, or nil when there is none.
+    static func problemCode(_ body: Data?) -> String? {
+        guard let body,
+              let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let code = object["code"] as? String,
+              !code.isEmpty
+        else { return nil }
+        return code
     }
 }
