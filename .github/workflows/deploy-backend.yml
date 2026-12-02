@@ -172,8 +172,12 @@ jobs:
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.publish.outputs.digest }}
         run: |
           echo "Deploying $IMAGE"
+          # --ha=false: exactly one machine. The Trakt sync, episode scan and
+          # IMDb import run on @Scheduled inside the process with no
+          # cross-instance lock, so a second machine would run each job twice.
           flyctl deploy \
             --config backend/fly.toml \
             --image "$IMAGE" \
+            --ha=false \
             --strategy rolling \
             --wait-timeout 10m

@@ -19,7 +19,10 @@ RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q package -DskipTests
 
 # Unpack the fat jar so the JVM sees dependencies and application classes as
 # separate layers: dependencies change rarely, application classes every build.
-RUN java -Djarmode=tools -jar target/*.jar extract --layers --destination extracted
+# --launcher is what puts the loader classes (JarLauncher) into the
+# spring-boot-loader layer. Without it, Boot 3.3+ leaves that layer empty and
+# the ENTRYPOINT below dies with ClassNotFoundException on every start.
+RUN java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destination extracted
 
 # ---- run ------------------------------------------------------------------
 FROM eclipse-temurin:25-jre-noble AS runtime
