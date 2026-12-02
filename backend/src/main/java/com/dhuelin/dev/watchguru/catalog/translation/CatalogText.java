@@ -57,6 +57,16 @@ public class CatalogText {
         });
     }
 
+    /** For results that carry a title's id rather than the entity, such as aggregates. */
+    public void prefetchTitleIds(Collection<Long> titleIds) {
+        cache().ifPresent(c -> load(c.titles, titleIds, store::titles, c.language));
+    }
+
+    /** A title's name from its id and canonical name, for aggregate rows. */
+    public String titleName(Long titleId, String canonical) {
+        return text(titleId, canonical, TranslationStore.TitleText::name, c -> c.titles, store::titles);
+    }
+
     public String titleName(Title title) {
         return titleText(title, title.getPrimaryTitle(), TranslationStore.TitleText::name);
     }
@@ -89,15 +99,20 @@ public class CatalogText {
     }
 
     public String genreName(Genre genre) {
+        return genreName(genre.getId(), genre.getName());
+    }
+
+    /** A genre's name from its id and canonical name, for aggregate rows. */
+    public String genreName(Long genreId, String canonical) {
         Optional<Cache> cache = cache();
-        if (cache.isEmpty() || genre.getId() == null) {
-            return genre.getName();
+        if (cache.isEmpty() || genreId == null) {
+            return canonical;
         }
         Cache c = cache.get();
         if (c.genres == null) {
             c.genres = store.genres(c.language);
         }
-        return c.genres.getOrDefault(genre.getId(), genre.getName());
+        return c.genres.getOrDefault(genreId, canonical);
     }
 
     private String titleText(Title title, String canonical, Function<TranslationStore.TitleText, String> field) {

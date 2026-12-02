@@ -283,5 +283,10 @@ Still English, and why:
   phone yet, so nothing reads it.
 - **Import previews** match and show the canonical names, because matching a
   file is done on them.
+- **History search** matches the English and original names, not the
+  translated ones, so searching German history for "Haus des Geldes" finds
+  nothing while "Money Heist" and "La casa de papel" both work. Matching
+  translations too is one more `EXISTS` on `title_translation` in
+  `WatchEventRepository`'s search queries.
 - **The widget** on iOS shows what the app last wrote to its feed, so it
   follows the app's language from the next refresh.

@@ -265,7 +265,7 @@ class CatalogTranslationOverHttpTest {
     }
 
     @Test
-    @DisplayName("history and Up Next show translated names, for the whole page at once")
+    @DisplayName("history and statistics show translated names")
     void listsAreTranslated() throws Exception {
         providerSpeaksGerman();
         mvc.perform(get("/api/v1/titles/" + series.getId() + "/seasons")
@@ -287,6 +287,12 @@ class CatalogTranslationOverHttpTest {
         mvc.perform(get("/api/v1/me/history").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].episodeName").value("Pilot"));
+        mvc.perform(get("/api/v1/me/stats")
+                        .header(HttpHeaders.AUTHORIZATION, bearer)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "de"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.topTitles[0].label").value("Breaking Bad (DE)"))
+                .andExpect(jsonPath("$.byGenre[0].label").value("Krimi"));
     }
 
     @Test
