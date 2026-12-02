@@ -201,7 +201,7 @@ on the device and sends to Google. Nothing from the account is shared.
 | Personal info → Name | Yes | No | Required | No | App functionality, Account management (the sign-in name; and, only for people who join Friends, the name they choose to show other users) |
 | Personal info → Email address | Yes | No | Required | No | Account management |
 | Personal info → User IDs | Yes | No | Required | No | Account management (the Google account id behind the sign-in, and the backend's own account id) |
-| App activity → Other user-generated content | Yes | No | Required | No | App functionality (the watchlist, history and ratings *are* the app; for people who join Friends, their @handle, follows, blocks and the reports they file) |
+| App activity → Other user-generated content | Yes | No | Required | No | App functionality (the watchlist, history and ratings *are* the app; for people who join Friends, their @handle, follows, blocks and the reports they file, and what they watch if they turn on sharing) |
 | App activity → In-app search history | Yes | No | Required | **Yes** | App functionality. Search terms pass through the backend to TMDB. They are kept only in a 60-second in-memory cache keyed by the query, never linked to the account or written to disk |
 | App activity → App interactions | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK: ads shown and tapped, app launches. The app itself logs nothing for analytics) |
 | Device or other IDs | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK: the advertising ID and the app set ID). See below for the push token |
@@ -214,7 +214,9 @@ on the device and sends to Google. Nothing from the account is shared.
 **Friends does not make anything "shared".** Play counts as sharing a transfer
 to a third party, and excludes a transfer the user starts and expects: a name
 and @handle that a user chose to show other users of the same app, under a
-visibility setting they picked, is that. Nothing goes to another company.
+visibility setting they picked, is that. So is what a user watches, shown to
+their followers only after they switch sharing on. Nothing goes to
+another company.
 
 **The ad rows are Required, not Optional.** Declining consent in the EEA, UK
 or Switzerland turns off personalisation, not data collection: Google still

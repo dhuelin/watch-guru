@@ -20,8 +20,10 @@ public struct SocialProfileResponse: Sendable, Codable, Hashable {
     public var isYou: Bool
     public var name: String
     public var requiresApproval: Bool
+    /** Whether the caller may see what this person has been watching: they share it, and the caller is an approved follower or the person themselves. */
+    public var watchingVisible: Bool
 
-    public init(canFollow: Bool, connectionsVisible: Bool, followState: FollowState, followers: Int, following: Int, followsYou: Bool, handle: String, isYou: Bool, name: String, requiresApproval: Bool) {
+    public init(canFollow: Bool, connectionsVisible: Bool, followState: FollowState, followers: Int, following: Int, followsYou: Bool, handle: String, isYou: Bool, name: String, requiresApproval: Bool, watchingVisible: Bool) {
         self.canFollow = canFollow
         self.connectionsVisible = connectionsVisible
         self.followState = followState
@@ -32,6 +34,7 @@ public struct SocialProfileResponse: Sendable, Codable, Hashable {
         self.isYou = isYou
         self.name = name
         self.requiresApproval = requiresApproval
+        self.watchingVisible = watchingVisible
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
@@ -45,6 +48,7 @@ public struct SocialProfileResponse: Sendable, Codable, Hashable {
         case isYou
         case name
         case requiresApproval
+        case watchingVisible
     }
 
     // Encodable protocol methods
@@ -61,6 +65,7 @@ public struct SocialProfileResponse: Sendable, Codable, Hashable {
         try container.encode(isYou, forKey: .isYou)
         try container.encode(name, forKey: .name)
         try container.encode(requiresApproval, forKey: .requiresApproval)
+        try container.encode(watchingVisible, forKey: .watchingVisible)
     }
 }
 

@@ -36,6 +36,7 @@ import kotlinx.serialization.Contextual
  * @param name 
  * @param visibility 
  * @param acceptedGuidelinesVersion 
+ * @param shareWatching Share what you watch with your followers. Left out, the setting stays as it is.
  */
 @Serializable
 
@@ -51,7 +52,11 @@ data class SaveSocialProfile (
     val visibility: Visibility,
 
     @SerialName(value = "acceptedGuidelinesVersion")
-    val acceptedGuidelinesVersion: kotlin.Int? = null
+    val acceptedGuidelinesVersion: kotlin.Int? = null,
+
+    /* Share what you watch with your followers. Left out, the setting stays as it is. */
+    @SerialName(value = "shareWatching")
+    val shareWatching: kotlin.Boolean? = null
 
 ) {
 

@@ -7,6 +7,7 @@ import com.dhuelin.dev.watchguru.notifications.domain.DevicePlatform;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.api.validation.CountryCode;
 import com.dhuelin.dev.watchguru.api.validation.LanguageTag;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
@@ -298,7 +299,9 @@ public final class Requests {
             @NotBlank @Size(max = 31) String handle,
             @NotBlank @Size(max = 200) String name,
             @NotNull com.dhuelin.dev.watchguru.social.Visibility visibility,
-            Integer acceptedGuidelinesVersion
+            Integer acceptedGuidelinesVersion,
+            @Schema(description = "Share what you watch with your followers. Left out, the setting stays as it is.")
+            Boolean shareWatching
     ) {
     }
 

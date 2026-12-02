@@ -19,6 +19,16 @@ struct FriendsView: View {
     /// A list opened from a control that cannot itself be a link: two counts
     /// in one row, or a menu item.
     @State private var openList: PeopleListDestination?
+    /// What the people the caller follows have watched, and where the next page starts.
+    @State private var feed: ViewState<[FeedItemResponse]> = .loading
+    @State private var feedNext: String?
+    @State private var feedLoadingMore = false
+    @State private var feedMoreFailed = false
+    /// Bumped by every fresh load, so a page that arrives after one is dropped
+    /// rather than appended to a list it no longer follows.
+    @State private var feedGeneration = 0
+    @State private var openTitle: Int64?
+    @State private var openUser: String?
 
     var body: some View {
         Group {
@@ -50,6 +60,8 @@ struct FriendsView: View {
         .navigationDestination(item: $openList) { destination in
             PeopleListView(kind: destination.kind, handle: destination.handle)
         }
+        .navigationDestination(item: $openTitle) { TitleDetailView(titleId: $0) }
+        .navigationDestination(item: $openUser) { UserProfileView(handle: $0) }
         .sheet(isPresented: $editing, onDismiss: { Task { await load() } }) {
             NavigationStack { EditSocialProfileView() }
         }
@@ -89,7 +101,7 @@ struct FriendsView: View {
         ContentUnavailableView {
             Label("Find your friends", systemImage: "person.2")
         } description: {
-            Text("Make a profile to find friends and follow each other. What you watch stays private: others see only your name, your @handle and who you follow.")
+            Text("Make a profile to find friends and follow each other. What you watch stays private unless you choose to share it with your followers.")
         } actions: {
             Button("Create your profile") { editing = true }
                 .buttonStyle(.borderedProminent)
@@ -154,6 +166,10 @@ struct FriendsView: View {
                     }
                 }
             }
+            // Nothing typed: what the people one follows have been watching.
+            if query.isEmpty, !own.hidden, own.guidelinesAccepted {
+                feedSection(own)
+            }
             searchSection
         }
         .searchable(text: $query, prompt: "Search by name or @handle")
@@ -161,6 +177,47 @@ struct FriendsView: View {
         .autocorrectionDisabled()
         .task(id: query) { await search() }
         .refreshable { await load() }
+    }
+
+    private func feedSection(_ own: OwnSocialProfileResponse) -> some View {
+        Section("From people you follow") {
+            switch feed {
+            case .content(let items), .refreshing(let items):
+                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                    FeedRow(
+                        item: item,
+                        openTitle: { openTitle = item.titleId },
+                        openPerson: { openUser = item.handle }
+                    )
+                    .onAppear {
+                        if index >= items.count - 5, !feedMoreFailed { Task { await loadMoreFeed() } }
+                    }
+                }
+                if feedLoadingMore {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else if feedMoreFailed {
+                    // Scrolling no longer asks again once a page has failed,
+                    // so the way on is a button.
+                    Button("Couldn't load more. Try again") { Task { await loadMoreFeed() } }
+                        .frame(maxWidth: .infinity)
+                }
+            case .failed(let failure):
+                Text(failure.socialMessage).foregroundStyle(.secondary)
+                Button("Retry") {
+                    feed = .loading
+                    Task { await loadFeed() }
+                }
+            case .loading:
+                ProgressView().frame(maxWidth: .infinity)
+            case .empty:
+                Text("Nothing yet. When people you follow share what they watch, it shows up here.")
+                    .foregroundStyle(.secondary)
+                // Says how to join in, to someone who has not.
+                if !own.shareWatching {
+                    Button("Share what you watch") { editing = true }
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -194,9 +251,44 @@ struct FriendsView: View {
         do {
             let status = try await session.client.socialStatus()
             state = .content(status)
+            if let own = status.profile, !own.hidden, own.guidelinesAccepted {
+                await loadFeed()
+            }
         } catch {
             // A background refresh that fails keeps what is on screen.
             if let current = state.value { state = .content(current) } else { state = .failed(error) }
+        }
+    }
+
+    private func loadFeed() async {
+        feedGeneration += 1
+        let generation = feedGeneration
+        do {
+            let page = try await session.client.socialFeed(cursor: nil)
+            guard generation == feedGeneration else { return }
+            feedNext = page.next
+            feedMoreFailed = false
+            feed = page.items.isEmpty ? .empty : .content(page.items)
+        } catch {
+            // A refresh that fails keeps the entries already shown.
+            if feed.value == nil { feed = .failed(error) }
+        }
+    }
+
+    private func loadMoreFeed() async {
+        guard feed.value != nil, let cursor = feedNext, !feedLoadingMore else { return }
+        let generation = feedGeneration
+        feedLoadingMore = true
+        feedMoreFailed = false
+        defer { feedLoadingMore = false }
+        do {
+            let page = try await session.client.socialFeed(cursor: cursor)
+            // A refresh started meanwhile owns the list now.
+            guard generation == feedGeneration, let shown = feed.value else { return }
+            feedNext = page.next
+            feed = .content(shown + page.items)
+        } catch {
+            if generation == feedGeneration { feedMoreFailed = true }
         }
     }
 

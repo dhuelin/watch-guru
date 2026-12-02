@@ -121,7 +121,7 @@ the two differences explained below the table.
 |---|---|---|---|
 | Contact Info → Email Address | Yes | No | App Functionality |
 | Contact Info → Name | Yes | No | App Functionality (the sign-in name, and the Friends name a user chooses) |
-| User Content → Other User Content | Yes | No | App Functionality (library and history; Friends handle, follows, blocks and reports) |
+| User Content → Other User Content | Yes | No | App Functionality (library and history; Friends handle, follows, blocks and reports; viewings shared with followers when the user turns that on) |
 | Identifiers → User ID | Yes | No | App Functionality |
 | Identifiers → Device ID | Yes | **Yes** | App Functionality (the push token, linked); Third-Party Advertising, Analytics (Google's ads SDK: the advertising identifier, only after "Allow" in the tracking prompt, and the vendor identifier) |
 | Location → Coarse Location | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK, estimated from the IP address) |
@@ -175,7 +175,8 @@ No web browsing, no gambling, no purchases. **Advertising: Yes** (the AdMob
 banner); this is its own question in the current questionnaire.
 
 **User-generated content: Yes**, since Friends (#90): other users see a
-person's chosen name and @handle, and whom they follow. There is no chat or
+person's chosen name and @handle, whom they follow, and, if they turn sharing
+on, what they watched lately. There is no chat or
 messaging. Apple's guideline 1.2 then asks for a filter, reporting, blocking
 and published terms; where each one is lives in [`MODERATION.md`](MODERATION.md).
 Answer the age-rating questions again before submitting a build with Friends;

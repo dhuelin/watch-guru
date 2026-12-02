@@ -323,7 +323,7 @@
 /* MARK: Friends (#90) */
 "Friends" = "Freunde";
 "Find your friends" = "Freunde finden";
-"Make a profile to find friends and follow each other. What you watch stays private: others see only your name, your @handle and who you follow." = "Erstelle ein Profil, um Freunde zu finden und euch gegenseitig zu folgen. Was du schaust, bleibt privat: Andere sehen nur deinen Namen, deinen @Benutzernamen und wem du folgst.";
+"Make a profile to find friends and follow each other. What you watch stays private unless you choose to share it with your followers." = "Erstelle ein Profil, um Freunde zu finden und euch gegenseitig zu folgen. Was du schaust, bleibt privat, außer du teilst es mit deinen Followern.";
 "Create your profile" = "Profil erstellen";
 "Friends isn't available right now." = "Diese Funktion ist gerade nicht verfügbar.";
 "Search by name or @handle" = "Nach Name oder @Benutzername suchen";
@@ -364,6 +364,18 @@
 "That isn't allowed here. Please choose something else." = "Das ist hier nicht erlaubt. Bitte wähle etwas anderes.";
 "Accept the community guidelines to continue." = "Akzeptiere die Community-Richtlinien, um fortzufahren.";
 "This profile isn't available." = "Dieses Profil ist nicht verfügbar.";
+"From people you follow" = "Von Leuten, denen du folgst";
+"Nothing yet. When people you follow share what they watch, it shows up here." = "Noch nichts. Wenn Leute, denen du folgst, teilen, was sie schauen, erscheint es hier.";
+"Couldn't load more. Try again" = "Mehr konnte nicht geladen werden. Erneut versuchen";
+"Open %@'s profile" = "Profil von %@ öffnen";
+"Share what you watch" = "Teile, was du schaust";
+"Share what I watch" = "Teilen, was ich schaue";
+"What you watch" = "Was du schaust";
+"The people who follow you see the films and episodes you watch from now on, for 30 days. If anyone can follow you, anyone can see them. Imports and adult titles are never shared." = "Wer dir folgt, sieht die Filme und Folgen, die du ab jetzt schaust, 30 Tage lang. Kann dir jeder folgen, kann sie also jeder sehen. Importe und Titel für Erwachsene werden nie geteilt.";
+"Recently watched" = "Zuletzt geschaut";
+"Nothing shared in the last 30 days." = "In den letzten 30 Tagen nichts geteilt.";
+"%lld episodes of %@" = "%lld Folgen von %@";
+"%@ watched %@" = "%@ hat %@ geschaut";
 "You've followed a lot of people today. Please try again tomorrow." = "Du bist heute schon sehr vielen Leuten gefolgt. Bitte versuch es morgen wieder.";
 "A moderator has hidden your profile, so you can't view or follow other people for now." = "Eine Moderatorin oder ein Moderator hat dein Profil ausgeblendet. Du kannst gerade keine anderen Profile ansehen oder ihnen folgen.";
 "This account can't use Friends." = "Dieses Konto kann Freunde nicht nutzen.";

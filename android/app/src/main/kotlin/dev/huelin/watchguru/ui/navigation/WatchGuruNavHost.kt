@@ -109,6 +109,8 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
     val openUser: (String) -> Unit = { navController.navigate(Routes.socialUser(it)) }
     val openFollowers: (String) -> Unit = { navController.navigate(Routes.socialPeople(PeopleList.FOLLOWERS.route, it)) }
     val openFollowing: (String) -> Unit = { navController.navigate(Routes.socialPeople(PeopleList.FOLLOWING.route, it)) }
+    val openTitle: (Long) -> Unit = { navController.openTitle(TopLevelDestination.FRIENDS, TitleId(it)) }
+    titleDetail(TopLevelDestination.FRIENDS, navController)
     composable(TopLevelDestination.FRIENDS.rootRoute) {
         FriendsScreen(
             onEditProfile = { navController.navigate(Routes.SOCIAL_EDIT) },
@@ -117,6 +119,7 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
             onOpenFollowing = openFollowing,
             onOpenRequests = { navController.navigate(Routes.socialPeople(PeopleList.REQUESTS.route)) },
             onOpenBlocked = { navController.navigate(Routes.socialPeople(PeopleList.BLOCKED.route)) },
+            onOpenTitle = openTitle,
         )
     }
     composable(Routes.SOCIAL_EDIT) {
@@ -131,6 +134,7 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
             onEditOwn = { navController.navigate(Routes.SOCIAL_EDIT) },
             onOpenFollowers = openFollowers,
             onOpenFollowing = openFollowing,
+            onOpenTitle = openTitle,
         )
     }
     composable(

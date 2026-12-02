@@ -1,6 +1,7 @@
 package com.dhuelin.dev.watchguru.api;
 
 import com.dhuelin.dev.watchguru.api.dto.Requests;
+import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
 import com.dhuelin.dev.watchguru.social.SocialService;
@@ -35,10 +36,12 @@ public class SocialController {
 
     private final CurrentUserService currentUser;
     private final SocialService social;
+    private final ApiMapper mapper;
 
-    public SocialController(CurrentUserService currentUser, SocialService social) {
+    public SocialController(CurrentUserService currentUser, SocialService social, ApiMapper mapper) {
         this.currentUser = currentUser;
         this.social = social;
+        this.mapper = mapper;
     }
 
     /** Whether social is offered, and the caller's own profile if they have one. */
@@ -55,7 +58,7 @@ public class SocialController {
     @Operation(operationId = "saveSocialProfile")
     public Responses.OwnSocialProfileResponse save(@Valid @RequestBody Requests.SaveSocialProfile request) {
         return own(social.saveProfile(currentUser.require(), request.handle(), request.name(),
-                request.visibility(), request.acceptedGuidelinesVersion()));
+                request.visibility(), request.acceptedGuidelinesVersion(), request.shareWatching()));
     }
 
     /** Leaves: deletes the profile and every follow. The rest of the account is untouched. */
@@ -79,7 +82,8 @@ public class SocialController {
         SocialStore.Profile p = view.profile();
         return new Responses.SocialProfileResponse(p.handle(), p.name(), view.counts().followers(),
                 view.counts().following(), p.visibility() != Visibility.EVERYONE, view.following(),
-                view.followsYou(), view.connectionsVisible(), view.self(), view.canFollow());
+                view.followsYou(), view.connectionsVisible(), view.self(), view.canFollow(),
+                view.watchingVisible());
     }
 
     @GetMapping("/users/{handle}/followers")
@@ -117,6 +121,31 @@ public class SocialController {
     @Operation(operationId = "removeFollower")
     public void removeFollower(@PathVariable String handle) {
         social.removeFollower(currentUser.require(), handle);
+    }
+
+    /**
+     * What the people the caller follows have watched in the last 30 days,
+     * newest first, from those who share it. Runs of episodes of one series
+     * come as one entry.
+     */
+    @GetMapping("/feed")
+    @Operation(operationId = "getSocialFeed")
+    public Responses.FeedPageResponse feed(@RequestParam(name = "cursor", required = false) String cursor) {
+        return page(social.feed(currentUser.require(), cursor));
+    }
+
+    /** One person's recent watching, on the same terms as the feed; one's own shows what followers see. */
+    @GetMapping("/users/{handle}/watching")
+    @Operation(operationId = "getSocialWatching")
+    public Responses.FeedPageResponse watching(@PathVariable String handle,
+                                               @RequestParam(name = "cursor", required = false) String cursor) {
+        return page(social.watching(currentUser.require(), handle, cursor));
+    }
+
+    private Responses.FeedPageResponse page(SocialService.Viewings viewings) {
+        mapper.prefetchEvents(viewings.items().stream().map(SocialService.Viewing::latest).toList());
+        return new Responses.FeedPageResponse(viewings.items().stream().map(mapper::toFeedItem).toList(),
+                viewings.next());
     }
 
     /** Requests waiting for the caller's answer, newest first, 50 a page. */
@@ -173,7 +202,7 @@ public class SocialController {
         SocialStore.Profile p = own.profile();
         return new Responses.OwnSocialProfileResponse(p.handle(), p.name(), p.visibility(),
                 own.counts().followers(), own.counts().following(), own.pendingRequests(),
-                own.guidelinesAccepted(), p.hidden());
+                own.guidelinesAccepted(), p.hidden(), p.shareWatching());
     }
 
     private static List<Responses.SocialUserResponse> users(List<SocialService.Entry> entries) {

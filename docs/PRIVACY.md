@@ -25,7 +25,8 @@ Contact: **support@huelin.dev**.
 
 - Your viewing history, your account, and nothing else.
 - If you join Friends, other users see the name and @handle you choose there,
-  and who you follow. They never see what you watch.
+  and who you follow. They see what you watch only if you turn on sharing,
+  and then only the people who follow you.
 - The app is free and shows one small banner ad from Google AdMob. Google, not
   Watch Guru, runs the ads, and it never receives your account, your email or
   what you watch.
@@ -35,8 +36,7 @@ Contact: **support@huelin.dev**.
   with your device's advertising identifier only if you allow tracking when iOS
   asks.
 - No analytics SDK, no crash-reporting SDK, no location, no contacts.
-- Nothing is sold, and what you watch is never shared, for advertising or
-  anything else.
+- Nothing is sold, and what you watch is never used for advertising.
 - You can delete your account, and everything in it, from inside the app.
 
 ## What is collected
@@ -133,8 +133,17 @@ connection reads your Trakt history into Watch Guru.
 **Other Watch Guru users, only if you join Friends**, and only what the
 setting you chose allows: your @handle, your name, how many people follow you
 and whom you follow, and — to people allowed to see them — those lists
-themselves. With "only me" nobody else sees any of it. What you watch, your
-library, ratings and history are not shown to other users. Someone you block
+themselves. With "only me" nobody else sees any of it.
+
+**What you watch, only if you turn on "Share what I watch"** (off unless you
+switch it on). The people who follow you then see the films and episodes you
+watch from that moment on, with when you watched them, for 30 days. If your
+profile lets anyone follow you, that means anyone who chooses to; with
+"approved followers" only those you accepted. Nothing watched before you
+turned it on is shared, even if it reaches the service later (as a first Trakt
+sync brings in your past history), nor anything brought in by a file import,
+nor adult titles. Turning it off stops it at once. Your library, ratings,
+notes and the rest of your history are never shown to other users. Someone you block
 sees nothing of you, and a person you report is not told who reported them.
 
 **Google (AdMob)**, for the ads, as described under Advertising above. It

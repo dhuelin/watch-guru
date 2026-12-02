@@ -1047,6 +1047,32 @@
         "tags" : [ "social-controller" ]
       }
     },
+    "/api/v1/social/feed" : {
+      "get" : {
+        "operationId" : "getSocialFeed",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FeedPageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
     "/api/v1/social/followers/{handle}" : {
       "delete" : {
         "operationId" : "removeFollower",
@@ -1386,6 +1412,39 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/users/{handle}/watching" : {
+      "get" : {
+        "operationId" : "getSocialWatching",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "handle",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FeedPageResponse"
+                }
+              }
+            },
+            "description" : "OK"
           }
         },
         "tags" : [ "social-controller" ]
@@ -1821,6 +1880,64 @@
         },
         "required" : [ "nonce", "providerToken" ]
       },
+      "FeedItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "episodeCode" : {
+            "type" : "string"
+          },
+          "episodeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "episodeName" : {
+            "type" : "string"
+          },
+          "handle" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "rewatch" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "titleType" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV_SERIES" ]
+          },
+          "watchedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "episodeCount", "handle", "name", "rewatch", "title", "titleId", "titleType", "watchedAt" ]
+      },
+      "FeedPageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FeedItemResponse"
+            }
+          },
+          "next" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items" ]
+      },
       "FollowResponse" : {
         "type" : "object",
         "properties" : {
@@ -2243,11 +2360,14 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "shareWatching" : {
+            "type" : "boolean"
+          },
           "visibility" : {
             "$ref" : "#/components/schemas/Visibility"
           }
         },
-        "required" : [ "followers", "following", "guidelinesAccepted", "handle", "hidden", "name", "pendingRequests", "visibility" ]
+        "required" : [ "followers", "following", "guidelinesAccepted", "handle", "hidden", "name", "pendingRequests", "shareWatching", "visibility" ]
       },
       "PreviewImport" : {
         "type" : "object",
@@ -2325,6 +2445,10 @@
             "type" : "string",
             "maxLength" : 200,
             "minLength" : 0
+          },
+          "shareWatching" : {
+            "type" : "boolean",
+            "description" : "Share what you watch with your followers. Left out, the setting stays as it is."
           },
           "visibility" : {
             "$ref" : "#/components/schemas/Visibility"
@@ -2548,9 +2672,13 @@
           },
           "requiresApproval" : {
             "type" : "boolean"
+          },
+          "watchingVisible" : {
+            "type" : "boolean",
+            "description" : "Whether the caller may see what this person has been watching: they share it, and the caller is an approved follower or the person themselves."
           }
         },
-        "required" : [ "canFollow", "connectionsVisible", "followState", "followers", "following", "followsYou", "handle", "isYou", "name", "requiresApproval" ]
+        "required" : [ "canFollow", "connectionsVisible", "followState", "followers", "following", "followsYou", "handle", "isYou", "name", "requiresApproval", "watchingVisible" ]
       },
       "SocialStatusResponse" : {
         "type" : "object",

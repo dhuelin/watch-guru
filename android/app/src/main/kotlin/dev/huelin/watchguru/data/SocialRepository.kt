@@ -2,6 +2,7 @@ package dev.huelin.watchguru.data
 
 import dev.huelin.watchguru.api.apis.SocialControllerApi
 import dev.huelin.watchguru.api.models.FollowState
+import dev.huelin.watchguru.api.models.FeedPageResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
 import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.api.models.ReportUser
@@ -38,9 +39,15 @@ class SocialRepository(
         name: String,
         visibility: Visibility,
         acceptedGuidelinesVersion: Int?,
+        shareWatching: Boolean,
     ): ApiResult<OwnSocialProfileResponse> = call {
-        api.saveSocialProfile(SaveSocialProfile(handle, name, visibility, acceptedGuidelinesVersion))
+        api.saveSocialProfile(SaveSocialProfile(handle, name, visibility, acceptedGuidelinesVersion, shareWatching))
     }
+
+    suspend fun feed(cursor: String?): ApiResult<FeedPageResponse> = call { api.getSocialFeed(cursor) }
+
+    suspend fun watching(handle: String, cursor: String?): ApiResult<FeedPageResponse> =
+        call { api.getSocialWatching(handle, cursor) }
 
     suspend fun leave(): ApiResult<Unit> = call { api.deleteSocialProfile() }
 

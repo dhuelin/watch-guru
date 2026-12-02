@@ -547,6 +547,8 @@ public final class Responses {
      *                           call is refused until they agree again
      * @param hidden             a moderator has hidden the profile: nobody
      *                           else can see it, whatever its visibility
+     * @param shareWatching      the user shares what they watch with their
+     *                           followers
      */
     public record OwnSocialProfileResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String handle,
@@ -556,7 +558,8 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int following,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int pendingRequests,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean guidelinesAccepted,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hidden
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hidden,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean shareWatching
     ) {
     }
 
@@ -584,7 +587,42 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
                     description = "False for a profile shown only because it follows or asked to follow the "
                             + "caller while set to only me: it can be blocked, reported or removed, not followed.")
-            boolean canFollow
+            boolean canFollow,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "Whether the caller may see what this person has been watching: they share it, "
+                            + "and the caller is an approved follower or the person themselves.")
+            boolean watchingVisible
+    ) {
+    }
+
+    /**
+     * One entry in the feed: a film, or a run of episodes of one series.
+     *
+     * @param episodeCount 0 for a film; otherwise how many episodes the entry
+     *                     stands for
+     * @param episodeCode  the newest episode's code, "S01E04"; null for a film
+     * @param episodeName  the newest episode's name, when known
+     * @param watchedAt    when the newest of them was watched
+     */
+    public record FeedItemResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String handle,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            String posterUrl,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int episodeCount,
+            String episodeCode,
+            String episodeName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant watchedAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean rewatch
+    ) {
+    }
+
+    /** A page of the feed. {@code next} is passed back as {@code cursor} for the page after; null at the end. */
+    public record FeedPageResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<FeedItemResponse> items,
+            String next
     ) {
     }
 

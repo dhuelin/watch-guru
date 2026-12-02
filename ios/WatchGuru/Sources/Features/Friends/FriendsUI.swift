@@ -74,6 +74,78 @@ struct SocialFailureView: View {
     }
 }
 
+/// One entry of the feed: who watched what, and when.
+///
+/// The row opens the title. In the feed, the person's avatar leads the row and
+/// is its own button to their profile, as in other apps' feeds; on a person's
+/// own profile there is no avatar or name, since the whole list is theirs.
+struct FeedRow: View {
+    let item: FeedItemResponse
+    let openTitle: () -> Void
+    /// Nil on a person's own profile.
+    var openPerson: (() -> Void)?
+
+    private var showPerson: Bool { openPerson != nil }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let openPerson {
+                Button(action: openPerson) {
+                    Avatar(name: item.name, handle: item.handle)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text("Open \(item.name)'s profile"))
+            }
+            Button(action: openTitle) {
+                HStack(spacing: 12) {
+                    if !showPerson { poster }
+                    VStack(alignment: .leading, spacing: 2) {
+                        headline.lineLimit(2)
+                        Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if showPerson { poster }
+                }
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var poster: some View {
+        PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
+            .frame(width: 40)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+    }
+
+    private var what: String {
+        if item.episodeCount > 1 {
+            String(localized: "\(item.episodeCount) episodes of \(item.title)")
+        } else if item.episodeCount == 1, let code = item.episodeCode {
+            "\(item.title), \(code)"
+        } else {
+            item.title
+        }
+    }
+
+    private var headline: Text {
+        showPerson ? Text("\(item.name) watched \(what)") : Text(verbatim: what)
+    }
+
+    private var detail: String {
+        [
+            item.episodeCount == 1 ? item.episodeName : nil,
+            item.rewatch ? String(localized: "Rewatch") : nil,
+            item.watchedAt.formatted(.relative(presentation: .named)),
+        ]
+        .compactMap { $0 }
+        .joined(separator: " · ")
+    }
+}
+
 /// A person's initial in a circle.
 ///
 /// No profile pictures, on purpose: a photo is the one thing on a profile that
