@@ -364,6 +364,8 @@
     <string name="profile_my_services_detail">Services you subscribe to are listed first</string>
     <string name="profile_import_detail">From another app\'s export file</string>
     <string name="profile_notifications_detail">When a new episode of a series you are watching airs</string>
+    <string name="action_ad_privacy">Ad privacy settings</string>
+    <string name="profile_ad_privacy_detail">Change what you agreed to for ads</string>
     <string name="profile_connected">Connected</string>
     <string name="profile_not_connected">Not connected</string>
     <string name="profile_signed_in_with_google">Signed in with Google</string>

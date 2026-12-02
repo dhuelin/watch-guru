@@ -22,6 +22,14 @@ options:
 packages:
   WatchGuruAPI:
     path: WatchGuruAPI
+  # AdMob (docs/ADS.md). The consent tool is named separately because the app
+  # imports it directly, for the consent form and the privacy options row.
+  GoogleMobileAds:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads
+    from: "13.13.0"
+  UserMessagingPlatform:
+    url: https://github.com/googleads/swift-package-manager-google-user-messaging-platform
+    from: "3.1.0"
 
 targets:
   WatchGuru:
@@ -35,6 +43,8 @@ targets:
       - path: WatchGuru/Resources
     dependencies:
       - package: WatchGuruAPI
+      - package: GoogleMobileAds
+      - package: UserMessagingPlatform
       # Embeds the extension in the app bundle. Without this the widget builds
       # and is then nowhere to be found on the device, which looks like a
       # WidgetKit problem and is not.
@@ -90,7 +100,30 @@ targets:
         # A build setting so a release can point elsewhere without a code
         # change: xcodebuild ... WATCH_GURU_API_BASE_URL=https://...
         WatchGuruAPIBaseURL: $(WATCH_GURU_API_BASE_URL)
+        # AdMob (docs/ADS.md). The app id is read by the ads SDK and the
+        # consent tool; the banner id by AdBanner. Both come from the build
+        # settings below, so a Debug build can never carry the real ones.
+        GADApplicationIdentifier: $(ADMOB_APP_ID)
+        WatchGuruAdMobBannerID: $(ADMOB_BANNER_ID)
+        # Shown by Apple's tracking prompt. Translated in InfoPlist.strings.
+        NSUserTrackingUsageDescription: Allowing this lets the ads that keep Watch Guru free be more relevant to you. You'll see the same number of ads either way.
+        # Google's own SKAdNetwork id, so Google can attribute installs from
+        # its ads without the advertising identifier.
+        SKAdNetworkItems:
+          - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
     settings:
+      configs:
+        # Google's published test ids serve labelled test ads and earn
+        # nothing. Debug always uses them: tapping real ads on your own phone
+        # gets an AdMob account suspended for invalid traffic.
+        Debug:
+          ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
+          ADMOB_BANNER_ID: ca-app-pub-3940256099942544/2435281174
+        # The real ids. Until the AdMob app exists these are the test ids too
+        # (docs/ADS.md says where to get the real ones).
+        Release:
+          ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
+          ADMOB_BANNER_ID: ca-app-pub-3940256099942544/2435281174
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.huelin.watchguru
         # The deployed backend; see docs/DEPLOYMENT.md. Debug builds ignore it

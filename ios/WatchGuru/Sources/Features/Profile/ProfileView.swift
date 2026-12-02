@@ -10,6 +10,7 @@ import WatchGuruAPI
 struct ProfileView: View {
 
     @Environment(Session.self) private var session
+    @Environment(AdsConsent.self) private var ads
     @State private var state: ViewState<UserResponse> = .loading
     @State private var confirmingDelete = false
     @State private var regionFailed = false
@@ -115,6 +116,19 @@ struct ProfileView: View {
                         appearancePicker
                     } header: {
                         Text("Preferences")
+                    }
+                    // Only where the law gives the user a say over ad consent
+                    // after the first answer (EEA, UK, Switzerland): Google's
+                    // consent tool decides, and elsewhere there is nothing to
+                    // change. The privacy policy points here.
+                    if ads.privacyOptionsRequired {
+                        Section {
+                            Button("Ad privacy settings") {
+                                Task { await ads.showPrivacyOptions() }
+                            }
+                        } footer: {
+                            Text("Change what you agreed to for ads.")
+                        }
                     }
                     Section {
                         Button("Sign out") { session.signIn.signOut() }

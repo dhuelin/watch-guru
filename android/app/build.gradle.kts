@@ -7,6 +7,18 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// AdMob ids (docs/ADS.md). Not secrets: both are in every installed app.
+//
+// Google's published test ids serve labelled test ads and earn nothing. Debug
+// builds always use them, because tapping real ads on your own phone gets an
+// AdMob account suspended for invalid traffic. Release builds use the real
+// ones below; until those are filled in they are the test ids too, and the
+// release workflow warns about it.
+val admobTestAppId = "ca-app-pub-3940256099942544~3347511713"
+val admobTestBannerId = "ca-app-pub-3940256099942544/9214589741"
+val admobAppId = admobTestAppId
+val admobBannerId = admobTestBannerId
+
 android {
     namespace = "dev.huelin.watchguru"
     compileSdk = 36
@@ -60,6 +72,9 @@ android {
             // which permits it for 10.0.2.2 (the emulator's host loopback) only.
             buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
             applicationIdSuffix = ".debug"
+            manifestPlaceholders["admobAppId"] = admobTestAppId
+            buildConfigField("String", "ADMOB_APP_ID", "\"$admobTestAppId\"")
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobTestBannerId\"")
         }
         release {
             // The deployed backend. A property so that a release can point at
@@ -70,6 +85,9 @@ android {
             val apiBaseUrl = providers.gradleProperty("watchguru.apiBaseUrl").orNull
                 ?: "https://api.watch-guru.example/"
             buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+            manifestPlaceholders["admobAppId"] = admobAppId
+            buildConfigField("String", "ADMOB_APP_ID", "\"$admobAppId\"")
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobBannerId\"")
             // Sign with the upload key when the release workflow provides one.
             // Without this line the config above is defined but never used, and
             // the bundle comes out unsigned, which Play refuses. Left unset
@@ -121,6 +139,9 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services)
     implementation(libs.googleid)
+
+    implementation(libs.ads.nextgen)
+    implementation(libs.ump)
 
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.coroutines)

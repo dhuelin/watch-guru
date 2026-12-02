@@ -1,0 +1,105 @@
+import AppTrackingTransparency
+@preconcurrency import GoogleMobileAds
+import SwiftUI
+@preconcurrency import UserMessagingPlatform
+
+/// Google's consent flow (UMP), Apple's tracking prompt and the start of the
+/// Mobile Ads SDK, once per launch.
+///
+/// The order is Google's: consent first, then App Tracking Transparency, then
+/// the SDK. The SDK may preload as it starts, and in a consent region (EEA, UK,
+/// Switzerland) nothing may be requested before the user has answered.
+///
+/// Every failure ends in "no ads this launch" rather than a retry: an ad
+/// blocker, no network and a misconfigured AdMob message all look the same
+/// from here, and none of them is the user's problem.
+@Observable
+@MainActor
+final class AdsConsent {
+
+    /// False until consent has been settled for this launch, it allows ads,
+    /// and the SDK has started. The banner reserves no space before then.
+    private(set) var canShowAds = false
+
+    /// Whether the user must be able to change their consent later -- UMP's
+    /// call, true in consent regions. Profile shows its row only then.
+    private(set) var privacyOptionsRequired = false
+
+    @ObservationIgnored private var gathered = false
+    @ObservationIgnored private var sdkStarted = false
+
+    /// Asks UMP for this launch's consent status, shows its form if the user
+    /// has to answer, then Apple's tracking prompt if it has never been shown.
+    /// Only the first call in a launch does anything.
+    func gather() async {
+        guard !gathered else { return }
+        gathered = true
+
+        let parameters = RequestParameters()
+        #if DEBUG
+        // Asked as if in the EEA, so the form can be seen from anywhere.
+        // Simulators are test devices by default; a phone needs its hashed id
+        // added here, which the SDK prints to the console.
+        let debug = DebugSettings()
+        debug.geography = .EEA
+        parameters.debugSettings = debug
+        #endif
+
+        // A returning user who answered last time can have ads while this
+        // launch's update is in flight.
+        if ConsentInformation.shared.canRequestAds { startSDK() }
+
+        do {
+            try await ConsentInformation.shared.requestConsentInfoUpdate(with: parameters)
+            try await ConsentForm.loadAndPresentIfRequired(from: nil)
+        } catch {
+            // Last launch's answer still counts: canRequestAds reads it from
+            // storage.
+            print("Ad consent: \(error.localizedDescription)")
+        }
+        await settle()
+    }
+
+    /// Reopens the consent form, for the row in Profile.
+    func showPrivacyOptions() async {
+        do {
+            try await ConsentForm.presentPrivacyOptionsForm(from: nil)
+        } catch {
+            print("Ad privacy options: \(error.localizedDescription)")
+        }
+        await settle()
+    }
+
+    private func settle() async {
+        privacyOptionsRequired =
+            ConsentInformation.shared.privacyOptionsRequirementStatus == .required
+        guard ConsentInformation.shared.canRequestAds else {
+            // Consent withdrawn from the privacy options: the banner goes
+            // now, not at the next launch.
+            canShowAds = false
+            return
+        }
+        // Only when it has never been answered. If AdMob's IDFA explainer
+        // message is set up, UMP has already shown the prompt with it; this
+        // covers the case where it is not, because declaring tracking without
+        // ever asking is what App Review rejects. Apple ignores the request
+        // unless the app is active, which it is: this runs from a view task.
+        if ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
+            _ = await ATTrackingManager.requestTrackingAuthorization()
+        }
+        startSDK()
+    }
+
+    private func startSDK() {
+        guard !sdkStarted else {
+            canShowAds = ConsentInformation.shared.canRequestAds
+            return
+        }
+        sdkStarted = true
+        MobileAds.shared.start { [weak self] _ in
+            Task { @MainActor in
+                self?.canShowAds = ConsentInformation.shared.canRequestAds
+            }
+        }
+    }
+}

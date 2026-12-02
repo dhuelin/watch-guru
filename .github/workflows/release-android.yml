@@ -122,6 +122,12 @@ jobs:
             echo "must list the same value."
             fail=1
           fi
+          # A warning, not a failure: a bundle with Google's test ids works,
+          # it just shows test ads and earns nothing. docs/ADS.md says where
+          # the real ids go.
+          if grep -Eq '^val admob(AppId|BannerId) = admobTest' app/build.gradle.kts; then
+            echo "::warning::This release still uses Google's AdMob test ids. Put the real ones in android/app/build.gradle.kts (docs/ADS.md)."
+          fi
           exit $fail
 
       - name: Build App Bundle

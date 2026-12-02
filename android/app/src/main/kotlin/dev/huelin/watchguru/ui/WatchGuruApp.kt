@@ -22,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,8 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.ads.AdBanner
+import dev.huelin.watchguru.ads.AdsViewModel
 import dev.huelin.watchguru.ui.navigation.TopLevelDestination
 import dev.huelin.watchguru.ui.navigation.WatchGuruNavHost
 import dev.huelin.watchguru.ui.signin.AuthState
@@ -88,7 +91,7 @@ fun WatchGuruApp() {
  * hand back a [ContextWrapper] in several situations -- so a direct cast is
  * not safe.
  */
-private tailrec fun Context.findActivity(): Activity = when (this) {
+internal tailrec fun Context.findActivity(): Activity = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> error("Expected an Activity context, got ${this::class.java.name}")
@@ -99,6 +102,14 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     val sync: SyncViewModel = hiltViewModel()
     val pending by sync.pending.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val ads: AdsViewModel = hiltViewModel()
+    val adsState by ads.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    // Consent is asked here, once signed in, rather than at launch: a consent
+    // form in front of the sign-in screen would be the first thing a new user
+    // ever sees of the app. Only the first call in a process does anything.
+    LaunchedEffect(Unit) { ads.gather(context.findActivity()) }
 
     // On every return to the foreground, not on a timer: the moment worth
     // trying is when the user picks the phone up, which is also when the signal
@@ -123,38 +134,43 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
         // which pads for the gesture area itself.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            NavigationBar {
-                TopLevelDestination.entries.forEach { destination ->
-                    // Works for sub-screens too, because each one sits in its
-                    // tab's nested graph: title detail opened from Library is
-                    // under "library" in the hierarchy.
-                    val selected =
-                        currentDestination?.hierarchy?.any { it.route == destination.route } == true
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            if (selected) {
-                                // Reselecting the tab you are on goes to its
-                                // root. Restoring saved state here would return
-                                // to whatever sub-screen was last open, which
-                                // is the opposite of what the tap asks for.
-                                navController.popBackStack(destination.rootRoute, inclusive = false)
-                            } else {
-                                navController.navigate(destination.route) {
-                                    // Standard bottom-bar behaviour: switching
-                                    // tabs keeps each tab's own stack, and does
-                                    // not grow one long back stack across them.
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
+            Column {
+                // Above the navigation bar, so the bar stays where thumbs expect
+                // it and keeps handling the gesture inset itself.
+                AdBanner(canShowAds = adsState.canShowAds)
+                NavigationBar {
+                    TopLevelDestination.entries.forEach { destination ->
+                        // Works for sub-screens too, because each one sits in its
+                        // tab's nested graph: title detail opened from Library is
+                        // under "library" in the hierarchy.
+                        val selected =
+                            currentDestination?.hierarchy?.any { it.route == destination.route } == true
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                if (selected) {
+                                    // Reselecting the tab you are on goes to its
+                                    // root. Restoring saved state here would return
+                                    // to whatever sub-screen was last open, which
+                                    // is the opposite of what the tap asks for.
+                                    navController.popBackStack(destination.rootRoute, inclusive = false)
+                                } else {
+                                    navController.navigate(destination.route) {
+                                        // Standard bottom-bar behaviour: switching
+                                        // tabs keeps each tab's own stack, and does
+                                        // not grow one long back stack across them.
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
-                                    launchSingleTop = true
-                                    restoreState = true
                                 }
-                            }
-                        },
-                        icon = { Icon(destination.icon, contentDescription = null) },
-                        label = { Text(stringResource(destination.label)) },
-                    )
+                            },
+                            icon = { Icon(destination.icon, contentDescription = null) },
+                            label = { Text(stringResource(destination.label)) },
+                        )
+                    }
                 }
             }
         },

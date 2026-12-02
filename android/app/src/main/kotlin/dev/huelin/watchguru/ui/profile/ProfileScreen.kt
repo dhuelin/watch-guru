@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material.icons.outlined.Sync
@@ -51,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -62,12 +64,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.ads.AdsViewModel
 import dev.huelin.watchguru.api.models.UserResponse
 import dev.huelin.watchguru.data.AccountIdentity
 import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.data.Regions
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.findActivity
 import dev.huelin.watchguru.ui.signin.SignInViewModel
 
 /**
@@ -96,7 +100,10 @@ fun ProfileScreen(
     onOpenMyServices: () -> Unit,
     signIn: SignInViewModel,
     viewModel: ProfileViewModel = hiltViewModel(),
+    ads: AdsViewModel = hiltViewModel(),
 ) {
+    val adsState by ads.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val connections by viewModel.connections.collectAsStateWithLifecycle()
     val accountError by signIn.accountError.collectAsStateWithLifecycle()
@@ -257,6 +264,19 @@ fun ProfileScreen(
                     wallpaperColours = wallpaperColours,
                     onWallpaperColours = viewModel::setWallpaperColours,
                 )
+
+                // Only where the law gives the user a say over ad consent
+                // after the first answer (EEA, UK, Switzerland): Google's
+                // consent tool decides, and elsewhere there is nothing to
+                // change. The privacy policy points here.
+                if (adsState.privacyOptionsRequired) {
+                    NavRow(
+                        icon = Icons.Outlined.PrivacyTip,
+                        title = stringResource(R.string.action_ad_privacy),
+                        supporting = stringResource(R.string.profile_ad_privacy_detail),
+                        onClick = { ads.showPrivacyOptions(context.findActivity()) },
+                    )
+                }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
