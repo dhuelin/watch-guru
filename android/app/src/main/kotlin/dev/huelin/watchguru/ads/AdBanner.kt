@@ -1,9 +1,9 @@
 package dev.huelin.watchguru.ads
 
 import android.util.Log
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -36,8 +37,9 @@ import dev.huelin.watchguru.BuildConfig
  * The standard 320x50 size rather than an adaptive one: adaptive anchored
  * banners grow to as much as a fifth of the screen, and this is meant to be the
  * smallest thing Google sells. Takes no space at all until an ad has actually
- * arrived -- no grey placeholder, and nothing if consent was refused in a
- * region that needs it, the SDK has not started, or there is no fill.
+ * arrived -- no grey placeholder, and nothing before consent has settled,
+ * before the SDK has started, or when there is no fill. (A refusal in a
+ * consent region still allows Google's limited, non-personalised ads.)
  *
  * A hairline above it keeps it visibly apart from the app's own content and
  * from the navigation bar below, so it never reads as part of the UI and is
@@ -49,48 +51,65 @@ fun AdBanner(canShowAds: Boolean, modifier: Modifier = Modifier) {
 
     val context = LocalContext.current
     var loaded by remember { mutableStateOf(false) }
+    // Per Activity: a rotation or theme switch recreates the Activity, and a
+    // view cannot outlive the window it belongs to, so it reloads then.
     val adView = remember(context) { AdView(context) }
 
     DisposableEffect(adView) {
+        val main = Handler(Looper.getMainLooper())
         adView.loadAd(
             BannerAdRequest.Builder(BuildConfig.ADMOB_BANNER_ID, AdSize.BANNER).build(),
             object : AdLoadCallback<BannerAd> {
-                // Posted to the view: the SDK does not promise the main thread
-                // for these, and Compose state should change there.
+                // To the main thread: the SDK does not promise it for these.
+                // Not through adView.post, which waits for the view to be
+                // attached, and it is attached all along only at zero height.
                 override fun onAdLoaded(ad: BannerAd) {
-                    adView.post { loaded = true }
+                    main.post { loaded = true }
                 }
 
                 override fun onAdFailedToLoad(adError: LoadAdError) {
                     Log.i("AdBanner", "No banner: ${adError.message}")
-                    adView.post { loaded = false }
+                    main.post { loaded = false }
                 }
             },
         )
-        onDispose { adView.destroy() }
+        onDispose {
+            main.removeCallbacksAndMessages(null)
+            adView.destroy()
+        }
     }
 
-    AnimatedVisibility(
-        visible = loaded,
-        enter = expandVertically(),
-        exit = shrinkVertically(),
-        modifier = modifier,
+    // Always composed, so the view is in the window from the start, and
+    // collapsed to nothing until an ad has arrived.
+    val height by animateDpAsState(
+        targetValue = if (loaded) BANNER_SLOT_HEIGHT else 0.dp,
+        label = "banner height",
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clipToBounds(),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider()
-            Box(
+        HorizontalDivider()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                // Clear space above the navigation bar as well as below the
+                // divider: AdMob's commonest placement strike is an ad too
+                // close to something tappable.
+                .padding(top = 4.dp, bottom = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            AndroidView(
+                factory = { adView },
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                AndroidView(
-                    factory = { adView },
-                    modifier = Modifier
-                        .width(AdSize.BANNER_WIDTH.dp)
-                        .height(AdSize.BANNER_HEIGHT.dp),
-                )
-            }
+                    .width(AdSize.BANNER_WIDTH.dp)
+                    .height(AdSize.BANNER_HEIGHT.dp),
+            )
         }
     }
 }
+
+/** Divider, padding and the 50dp banner. */
+private val BANNER_SLOT_HEIGHT = (1 + 4 + AdSize.BANNER_HEIGHT + 8).dp

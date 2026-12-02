@@ -92,14 +92,16 @@ final class AdsConsent {
 
     private func startSDK() {
         guard !sdkStarted else {
-            canShowAds = ConsentInformation.shared.canRequestAds
+            self.canShowAds = ConsentInformation.shared.canRequestAds
             return
         }
         sdkStarted = true
-        MobileAds.shared.start { [weak self] _ in
-            Task { @MainActor in
-                self?.canShowAds = ConsentInformation.shared.canRequestAds
-            }
+        // The async form: a completion closure written here would be
+        // main-actor isolated under Swift 6 and trap if the SDK called it
+        // from another thread.
+        Task {
+            _ = await MobileAds.shared.start()
+            self.canShowAds = ConsentInformation.shared.canRequestAds
         }
     }
 }

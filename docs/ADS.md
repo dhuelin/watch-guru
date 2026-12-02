@@ -10,15 +10,21 @@ works, where the ids go, and what has to be set up outside the code.
   content by a hairline. Nothing on the sign-in screen, nothing full-screen,
   nothing between actions. The size is fixed on purpose: anchored *adaptive*
   banners grow to as much as a fifth of the screen.
-- **No empty space:** the banner takes no room until an ad has arrived. No
-  consent where it is needed, no network, an ad blocker or no fill all mean no
-  banner, not a grey box.
+- **No empty space:** the banner takes no room until an ad has arrived. Before
+  consent has settled, without network, behind an ad blocker or with no fill
+  there is no banner, not a grey box. Declining consent does not remove the
+  banner: Google then serves limited, non-personalised ads.
 - **Consent:** after sign-in, Google's consent form (UMP) where the law
   requires it (EEA, UK, Switzerland), then on iOS Apple's tracking prompt if it
   has never been answered. Ads are requested only once that has settled.
 - **Changing it later:** **Profile → Ad privacy settings**, shown only where
-  UMP says the user must be able to (the same regions). The privacy policy
+  UMP says the user must be able to (the same regions, plus the US states
+  covered by a published US state regulations message). The privacy policy
   points there.
+- **iPhone and iPad:** one banner per tab (each tab is its own view tree), so
+  the first visit to a tab loads its own. Android has a single banner outside
+  the navigation host. Hoisting iOS to one shared banner is a possible
+  follow-up.
 
 ## Code
 
@@ -50,7 +56,9 @@ test devices by default; a physical phone needs its hashed id, which the SDK
 logs, added in `AdsConsent`).
 
 **Release builds use the real ids.** Until they exist, the release values are
-the test ids too, and the Android release workflow prints a warning. To switch:
+the test ids too, and the Android release workflow prints a warning. iOS has
+no release workflow yet: check `ADMOB_APP_ID` in `project.yml` before
+archiving. To switch:
 
 - Android, `android/app/build.gradle.kts`: `admobAppId` and `admobBannerId`.
 - iOS, `ios/project.yml`, target `WatchGuru`, `settings.configs.Release`:
@@ -76,11 +84,15 @@ the existing `https://huelin.dev/app-ads.txt` already covers Watch Guru.
    once #99 moves it), languages English and German, and **publish** it.
    Without a published message UMP answers "no form(s) configured" and the app
    shows no ads at all in consent regions.
-5. **Privacy & messaging → IDFA explainer** (iOS app): create and publish one.
+5. **Privacy & messaging → US state regulations**: recommended. Under
+   California's and similar laws, ad data used for cross-app advertising
+   counts as "sharing", and this message gives those users an opt-out; the
+   Profile row then appears for them too.
+6. **Privacy & messaging → IDFA explainer** (iOS app): create and publish one.
    Optional, but it shows Google's explanation before Apple's prompt, which
    raises the opt-in rate; without it the app asks with Apple's prompt alone.
-6. Put the four ids into the files above (or hand them to Claude).
-7. After each store release: **Apps → the app → App settings → Add app store
+7. Put the four ids into the files above (or hand them to Claude).
+8. After each store release: **Apps → the app → App settings → Add app store
    details**, so AdMob links the listing and checks `app-ads.txt`. The store
    listing's developer website must be on `huelin.dev` for that check.
 

@@ -15,7 +15,7 @@ plugins {
 // ones below; until those are filled in they are the test ids too, and the
 // release workflow warns about it.
 val admobTestAppId = "ca-app-pub-3940256099942544~3347511713"
-val admobTestBannerId = "ca-app-pub-3940256099942544/9214589741"
+val admobTestBannerId = "ca-app-pub-3940256099942544/6300978111"
 val admobAppId = admobTestAppId
 val admobBannerId = admobTestBannerId
 

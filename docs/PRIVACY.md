@@ -35,8 +35,9 @@ Contact: **support@huelin.dev**.
   **Profile → Ad privacy settings**. On iPhone and iPad the ads are personalised
   with your device's advertising identifier only if you allow tracking when iOS
   asks.
-- No analytics SDK, no crash-reporting SDK, no location, no contacts.
-- Nothing is sold, and what you watch is never used for advertising.
+- No analytics SDK, no crash-reporting SDK, no precise location, no contacts.
+- Watch Guru does not sell your data, and what you watch is never used for
+  advertising.
 - You can delete your account, and everything in it, from inside the app.
 
 ## What is collected

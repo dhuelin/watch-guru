@@ -121,12 +121,12 @@ targets:
         # gets an AdMob account suspended for invalid traffic.
         Debug:
           ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
-          ADMOB_BANNER_ID: ca-app-pub-3940256099942544/2435281174
+          ADMOB_BANNER_ID: ca-app-pub-3940256099942544/2934735716
         # The real ids. Until the AdMob app exists these are the test ids too
         # (docs/ADS.md says where to get the real ones).
         Release:
           ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
-          ADMOB_BANNER_ID: ca-app-pub-3940256099942544/2435281174
+          ADMOB_BANNER_ID: ca-app-pub-3940256099942544/2934735716
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.huelin.watchguru
         # The deployed backend; see docs/DEPLOYMENT.md. Debug builds ignore it

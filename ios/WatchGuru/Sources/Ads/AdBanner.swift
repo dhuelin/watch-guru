@@ -6,11 +6,12 @@ import SwiftUI
 /// The standard 320x50 size rather than an adaptive one: anchored adaptive
 /// banners grow to as much as a fifth of the screen, and this is meant to be
 /// the smallest thing Google sells. Takes no space at all until an ad has
-/// actually arrived -- no grey placeholder, and nothing when consent was
-/// refused where it is needed, the SDK has not started, or there is no fill.
+/// actually arrived -- no grey placeholder, and nothing before consent has
+/// settled, before the SDK has started, or when there is no fill. (A refusal
+/// in a consent region still allows Google's limited, non-personalised ads.)
 ///
-/// A hairline above it keeps it visibly apart from the app's content, and the
-/// few points of padding below keep it off the tab bar, so it never reads as
+/// A hairline above it keeps it visibly apart from the app's content, and
+/// clear space below keeps it off the tab bar, so it never reads as
 /// part of the UI and is not tapped by mistake on the way to a tab.
 struct AdBanner: View {
 
@@ -23,7 +24,10 @@ struct AdBanner: View {
                 Divider()
                 BannerContainer(unitID: unitID, loaded: $loaded)
                     .frame(width: AdSizeBanner.size.width, height: AdSizeBanner.size.height)
-                    .padding(.vertical, 4)
+                    .padding(.top, 4)
+                    // AdMob's commonest placement strike is an ad too close
+                    // to something tappable.
+                    .padding(.bottom, 8)
             }
             .frame(maxWidth: .infinity)
             .background(.bar)
@@ -33,6 +37,9 @@ struct AdBanner: View {
             .clipped()
             .accessibilityHidden(!loaded)
             .animation(.default, value: loaded)
+            // A banner made after consent was withdrawn and given again
+            // starts collapsed, not as an empty slot.
+            .onDisappear { loaded = false }
         }
     }
 
