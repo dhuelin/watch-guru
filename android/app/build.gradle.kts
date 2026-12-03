@@ -12,12 +12,12 @@ plugins {
 // Google's published test ids serve labelled test ads and earn nothing. Debug
 // builds always use them, because tapping real ads on your own phone gets an
 // AdMob account suspended for invalid traffic. Release builds use the real
-// ones below; until those are filled in they are the test ids too, and the
-// release workflow warns about it.
+// ones below (the release workflow warns if they are ever set back to the
+// test ids).
 val admobTestAppId = "ca-app-pub-3940256099942544~3347511713"
 val admobTestBannerId = "ca-app-pub-3940256099942544/6300978111"
-val admobAppId = admobTestAppId
-val admobBannerId = admobTestBannerId
+val admobAppId = "ca-app-pub-1722344576753068~3209395800"
+val admobBannerId = "ca-app-pub-1722344576753068/8984466660"
 
 android {
     namespace = "dev.huelin.watchguru"
