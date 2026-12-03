@@ -166,6 +166,21 @@ struct FriendsView: View {
                     }
                 }
             }
+            // Always there once one may use Friends: recommendations come from
+            // the people one follows, and this is where they will be.
+            if own.guidelinesAccepted {
+                Section {
+                    NavigationLink {
+                        RecommendationsView { Task { await load() } }
+                    } label: {
+                        LabeledContent("Recommended to you") {
+                            if own.unseenRecommendations > 0 {
+                                Text("\(own.unseenRecommendations) new")
+                            }
+                        }
+                    }
+                }
+            }
             // Nothing typed: what the people one follows have been watching.
             if query.isEmpty, !own.hidden, own.guidelinesAccepted {
                 feedSection(own)

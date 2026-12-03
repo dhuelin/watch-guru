@@ -642,6 +642,32 @@ actor WatchGuruClient {
         }
     }
 
+    func recommend(to handles: [String], titleId: Int64, note: String?) async throws(APIFailure) {
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let request = Recommend(note: trimmed?.isEmpty == false ? trimmed : nil, titleId: titleId, to: handles)
+        try await runVoid { try await SocialControllerAPI.recommendTitle(recommend: request, apiConfiguration: $0) }
+    }
+
+    func recommendations(page: Int) async throws(APIFailure) -> [RecommendationResponse] {
+        try await run { try await SocialControllerAPI.listRecommendations(page: page, apiConfiguration: $0) }
+    }
+
+    func recommendationsSeen() async throws(APIFailure) {
+        try await runVoid { try await SocialControllerAPI.markRecommendationsSeen(apiConfiguration: $0) }
+    }
+
+    func dismissRecommendation(id: Int64) async throws(APIFailure) {
+        try await runVoid { try await SocialControllerAPI.dismissRecommendation(id: id, apiConfiguration: $0) }
+    }
+
+    func reportRecommendation(id: Int64, reason: ReportReason, note: String?) async throws(APIFailure) {
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let request = ReportUser(note: trimmed?.isEmpty == false ? trimmed : nil, reason: reason)
+        try await runVoid {
+            try await SocialControllerAPI.reportRecommendation(id: id, reportUser: request, apiConfiguration: $0)
+        }
+    }
+
     // MARK: - Failure mapping
 
     /// Runs one call, renewing the session once if the API says the access

@@ -10,6 +10,13 @@ struct TitleDetailView: View {
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
+    /// The caller's Friends handle when they may recommend; nil hides the action.
+    @State private var ownHandle: String?
+    @State private var recommending = false
+    @State private var recommendNotice: String?
+    /// What to say once the sheet has gone: an alert raised while it is
+    /// still up would never appear.
+    @State private var afterRecommend: String?
 
     var body: some View {
         Group {
@@ -29,6 +36,42 @@ struct TitleDetailView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if ownHandle != nil, case .content = model?.state {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { recommending = true } label: {
+                        Label("Recommend", systemImage: "paperplane")
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $recommending, onDismiss: {
+            recommendNotice = afterRecommend
+            afterRecommend = nil
+        }) {
+            if let ownHandle, case .content(let title) = model?.state {
+                NavigationStack {
+                    RecommendView(titleId: titleId, titleName: title.primaryTitle, ownHandle: ownHandle) { count in
+                        afterRecommend = count == 1
+                            ? String(localized: "Recommended to 1 person")
+                            : String(localized: "Recommended to \(count) people")
+                    }
+                }
+            }
+        }
+        .alert(
+            Text(verbatim: recommendNotice ?? ""),
+            isPresented: Binding(get: { recommendNotice != nil }, set: { if !$0 { recommendNotice = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        }
+        .task {
+            // Whether Recommend is on offer: only to someone in Friends, who
+            // has followers to send it to.
+            if let own = try? await session.client.socialStatus().profile, own.guidelinesAccepted, !own.hidden {
+                ownHandle = own.handle
+            }
+        }
         .task {
             // The country the offers below are for, so the section can name
             // it. Read once per session rather than per title, and only if
