@@ -184,7 +184,7 @@ Derived from what the backend actually stores, not from a template. Sources:
 `AppUser` (including `authSubject`, the provider's account id),
 `WatchlistItem`, `WatchEvent`, `EpisodeWatch`, `DeviceToken`,
 `LinkedStreamingAccount`, the Friends tables from V13 (`social_profile`,
-`follow`, `user_block`, `user_report`, and `recommendation` from V15), `TitleController.search` / `CatalogService.search`
+`follow`, `user_block`, `user_report`, `recommendation` from V15, and `quiz`, `quiz_question`, `quiz_attempt` from V16), `TitleController.search` / `CatalogService.search`
 for search, and the Android dependency list in
 `android/app/build.gradle.kts`, which contains no analytics or crash-reporting
 library, and Google's own disclosure for the Mobile Ads SDK and its consent
@@ -201,7 +201,7 @@ on the device and sends to Google. Nothing from the account is shared.
 | Personal info → Name | Yes | No | Required | No | App functionality, Account management (the sign-in name; and, only for people who join Friends, the name they choose to show other users) |
 | Personal info → Email address | Yes | No | Required | No | Account management |
 | Personal info → User IDs | Yes | No | Required | No | Account management (the Google account id behind the sign-in, and the backend's own account id) |
-| App activity → Other user-generated content | Yes | No | Required | No | App functionality (the watchlist, history and ratings *are* the app; for people who join Friends, their @handle, follows, blocks, the titles and notes they recommend to followers, the reports they file, and what they watch if they turn on sharing) |
+| App activity → Other user-generated content | Yes | No | Required | No | App functionality (the watchlist, history and ratings *are* the app; for people who join Friends, their @handle, follows, blocks, the titles and notes they recommend to followers, the quizzes they write, the reports they file, and what they watch if they turn on sharing; for everybody, the score of their first go at a quiz) |
 | App activity → In-app search history | Yes | No | Required | **Yes** | App functionality. Search terms pass through the backend to TMDB. They are kept only in a 60-second in-memory cache keyed by the query, never linked to the account or written to disk |
 | App activity → App interactions | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK: ads shown and tapped, app launches. The app itself logs nothing for analytics) |
 | Device or other IDs | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK: the advertising ID and the app set ID). See below for the push token |
@@ -258,8 +258,11 @@ gambling, no sharing of location, no digital purchases.
 **Users interact: Yes**, since Friends (#90). People can find, follow and be
 followed by other users, who see each other's chosen name and @handle, and can
 recommend a title to their own followers with a short note (200 characters,
-filtered, reportable). There is no chat and no messaging; besides the name and
-handle, that note is the only thing a user writes that another user sees. Answer the "can users interact or exchange content"
+filtered, reportable), and write multiple-choice quizzes about a title that
+everybody in Friends can take (filtered, no links, reportable, removable by a
+moderator). There is no chat and no messaging; besides the name and handle,
+those notes and quizzes are the only things a user writes that another user
+sees. Answer the "can users interact or exchange content"
 questions **yes**, and the "shares location" one **no**. Moderation, reporting
 and blocking are described in [`MODERATION.md`](MODERATION.md). Re-submit the
 questionnaire before the first build with Friends goes out: the rating

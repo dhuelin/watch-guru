@@ -9,8 +9,8 @@ user-generated content policy asks for the same.
 | Requirement | Where it is |
 |---|---|
 | Terms users agree to | [`COMMUNITY-GUIDELINES.md`](COMMUNITY-GUIDELINES.md), agreed to when a profile is made (`social_profile.guidelines_version`) |
-| Filter for objectionable content | `ContentFilter` and `backend/src/main/resources/social/blocked-words.txt`, on every handle, name and recommendation note; reserved handles in `watch-guru.social.reserved-handles` |
-| Report | Profile menu → Report, or a recommendation's menu → Report. Rows in `user_report` (`subject` PROFILE or RECOMMENDATION); one open report per person, per profile, per kind |
+| Filter for objectionable content | `ContentFilter` and `backend/src/main/resources/social/blocked-words.txt`, on every handle, name, recommendation note and quiz question and answer (and no links in notes or quizzes); reserved handles in `watch-guru.social.reserved-handles` |
+| Report | Profile menu → Report, a recommendation's menu → Report, or a quiz's menu → Report. Rows in `user_report` (`subject` PROFILE, RECOMMENDATION or QUIZ); one open report per person, per profile, per kind |
 | Block | Profile menu → Block, also on a follower or requester who set only me. Rows in `user_block`; hides both people from each other and ends every follow. Block counts are part of the daily check below |
 | Act on reports within 24 hours | A `WARN` log line per report (below), and this runbook. **Somebody has to actually do it** |
 | Contact | support@huelin.dev, in the guidelines |
@@ -22,6 +22,7 @@ Every new report writes one log line:
 ```
 WARN ... SocialService : social report filed: @handle reported for ABUSE
 WARN ... SocialService : social report filed: recommendation from @handle reported for SPAM
+WARN ... QuizService : social report filed: quiz 42 by @handle reported for ABUSE
 ```
 
 Set up an alert on that text in the log tooling the backend runs under (on
@@ -69,7 +70,10 @@ reported, so a rename afterwards does not hide what was reported. For a
 recommendation, `content` is what it said: `title <id> (<name>): <note>`.
 Reporting it took it out of the reporter's list, and the sender may since have
 left Friends, so `content` is the copy to go by. Each reported recommendation
-is its own report, even from the same reporter about the same sender. A report
+is its own report, even from the same reporter about the same sender.
+For a quiz, `content` is `quiz <id> on <title>:` and then each question with
+its answers, one per line; the quiz itself stays in `quiz` and `quiz_question`
+until it is taken down or its author deletes it. A report
 outlives the account it is about (`reported_id` becomes null), so deleting an
 account does not wipe its history.
 
@@ -99,7 +103,16 @@ VALUES (:user_id, now(), now(), 'banned: <why>', now())
 ON CONFLICT (user_id) DO UPDATE SET hidden_at = now(), banned_at = now(), note = EXCLUDED.note;
 DELETE FROM follow WHERE follower_id = :user_id OR followee_id = :user_id;
 DELETE FROM recommendation WHERE sender_id = :user_id OR recipient_id = :user_id;
+UPDATE quiz SET removed_at = now() WHERE author_id = :user_id AND removed_at IS NULL;
 DELETE FROM social_profile WHERE user_id = :user_id;
+```
+
+**A quiz that breaks them: take it down.** It disappears for everybody,
+its author included, and stays in the database as evidence. Hide or ban the
+author as well when the quiz is bad enough on its own.
+
+```sql
+UPDATE quiz SET removed_at = now() WHERE id = :quiz_id;
 ```
 
 **Then close the report**, whatever was decided, with a line saying what:
@@ -120,6 +133,17 @@ A change to what people agree to (not a typo) needs everybody to agree again:
    deployment. Until they agree to the new version, users see a notice on the
    Friends tab and every social action but reading their own status is refused.
 
+## Watch Guru's own quizzes
+
+The quizzes the service ships with are in
+`backend/src/main/resources/social/quizzes/official.json`, one per title,
+keyed by `key`. Every start brings the database in line with the file: new
+ones are added, changed questions replace the old ones (scores stay), and a
+key taken out of the file takes its quiz down. They cannot be reported. At
+start the titles they are about are also fetched into the catalogue, so they
+show a poster; a title whose name does not match the file is logged as a
+`WARN` ("check its id"), since the TMDB ids were written by hand.
+
 ## Switching it off
 
 `WATCH_GURU_SOCIAL_ENABLED=false` hides Friends in both apps without a new
@@ -130,5 +154,5 @@ Friends is not available. Nothing is deleted.
 
 - An admin screen instead of SQL, and a notification when a report arrives.
 - Account-level bans.
-- Free text (quiz questions, recommendation notes) will need more than a word
-  list before it ships.
+- Free text (quiz questions, recommendation notes) is checked by the word list
+  and refuses links; a better filter is worth it once there is volume.

@@ -78,9 +78,16 @@ follows you, follow requests, the people you block, when you agreed to the
 community guidelines, the titles you recommend to your followers with any
 note you add, and any report you file — the reason you chose, the note you
 wrote, the handle and name of the profile as it was when you reported it, and,
-when you report a recommendation, what it said. If a moderator acts on a report about you, the service records that
+when you report a recommendation or a quiz, what it said. If you write a quiz, the
+service stores its questions and answers, and it is shown to other people in
+Friends with your name and @handle. If a moderator acts on a report about you, the service records that
 (hidden or removed from Friends) against your account, so that it still
 applies if you delete your profile and make a new one.
+
+**Quizzes.** When you take a quiz — Watch Guru's own, which anybody signed in
+can take, or one somebody wrote — the service stores the score of your first
+go and when you took it. It is not shown to anyone else as yours: a quiz shows
+only how many people took it and their average.
 
 **Ordinary server logs.** Requests to the API are logged with their time, path
 and outcome, for diagnosing faults and detecting abuse.
@@ -183,7 +190,7 @@ depend on you remembering to do it separately.
 
 To stop taking part in Friends without deleting your account: **Friends → ⋯ →
 Delete Friends profile**. Your profile, followers and follows are deleted at
-once, and so are the recommendations you sent and received; your library and history stay, and so do the people you blocked and any
+once, and so are the recommendations you sent and received and the quizzes you wrote (with everybody's scores on them); your library and history stay, and so do the people you blocked and any
 moderator's decision about you, so that leaving and returning is not a way
 around either.
 
