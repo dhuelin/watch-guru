@@ -240,7 +240,54 @@ also put on the GitHub release for that tag as a plain file, named
 `watch-guru-<version>-<versionCode>.aab`, and uploaded to the Play track in
 `PLAY_TRACK` (default `internal`) once `PLAY_SERVICE_ACCOUNT_JSON` is set on
 `android-release`. The first upload for a package has to go through the Play
-Console by hand.
+Console by hand. While the app is still a draft in Play (before its first
+review), Play takes only draft releases: set the variable
+`PLAY_RELEASE_STATUS` to `draft` on `android-release` and roll each one out in
+the console, then delete the variable once the app is out of draft.
+
+### The Play service account, once
+
+1. Google Cloud console, in any project (the one holding the OAuth clients is
+   fine): enable the **Google Play Android Developer API**.
+2. IAM → Service accounts → Create, no roles. Keys → Add key → JSON, and keep
+   the file.
+3. Play Console → Users and permissions → Invite new users, with the service
+   account's e-mail. App permissions: Watch Guru, with **Release apps to
+   testing tracks** (and **Release to production** if `PLAY_TRACK` will ever
+   be `production`).
+4. GitHub → Settings → Environments → `android-release` → add the secret
+   `PLAY_SERVICE_ACCOUNT_JSON` with the whole JSON file as its value.
+
+## iOS: Xcode Cloud
+
+iOS releases build in Xcode Cloud rather than GitHub Actions: Apple manages
+the signing certificates and profiles there, so there is nothing to keep in
+GitHub, and an ephemeral GitHub runner signing automatically creates a new
+development certificate on every run until Apple refuses more.
+
+The project is generated, so Xcode Cloud cannot find it on its own; without
+help it builds the `WatchGuruAPI` package for every platform and fails, which
+is the failing "WatchGuruAPI | Default" check. [`ios/ci_scripts/ci_post_clone.sh`](../ios/ci_scripts/ci_post_clone.sh)
+checks the tag against `VERSION`, writes Xcode Cloud's build number into
+`CURRENT_PROJECT_VERSION`, generates the project and resolves its packages.
+
+Set the workflow up once, on the Mac:
+
+1. `cd ios && xcodegen generate && open WatchGuru.xcodeproj`.
+2. Report navigator (⌘9) → Cloud → Manage Workflows. Delete the existing
+   **Default** workflow (it is the one building `WatchGuruAPI`).
+3. Add a workflow named **Release**:
+   - Start condition: delete *Branch Changes*, add **Tag Changes**, custom
+     tag `v*`. Auto-cancel builds off.
+   - Environment: latest release Xcode, Clean on.
+   - Actions: **Archive**, platform iOS, scheme `WatchGuru`, deployment
+     preparation **TestFlight and App Store**.
+   - Post-actions: **TestFlight Internal Testing**, with your internal group.
+4. Save, and allow Xcode Cloud access to `dhuelin/watch-guru` if asked.
+
+A tag now builds, signs and uploads the iOS app to TestFlight on its own. Xcode
+Cloud includes 25 compute hours a month, and one archive takes about 15
+minutes.
 
 ## Releasing
 
@@ -266,12 +313,17 @@ the same way the Schuessele app keeps it in `package.json`.
    `VERSION`, builds the signed bundle and puts it on the release page as
    `watch-guru-1.1.0-<versionCode>.aab`, ready to upload to Play as it is.
    **Deploy backend** builds the `1.1.0` image, moves `latest`, and deploys it.
+   **Xcode Cloud**'s Release workflow archives the iOS app and uploads it to
+   TestFlight. With `PLAY_SERVICE_ACCOUNT_JSON` set, the Android bundle goes
+   to Play's internal track too, so a tag reaches testers on both stores with
+   no clicking. Sending a build to review stays a deliberate step in each
+   console.
 
 | Number | Comes from |
 |---|---|
 | Android `versionName`, iOS `MARKETING_VERSION` | `VERSION` (and its copy in `ios/project.yml`) |
 | Android `versionCode` | The Release Android run number, which only goes up |
-| iOS `CURRENT_PROJECT_VERSION` | `ios/project.yml`, raised by hand per TestFlight upload until an iOS release workflow exists |
+| iOS `CURRENT_PROJECT_VERSION` | Xcode Cloud's build number (`CI_BUILD_NUMBER`), written in by `ios/ci_scripts/ci_post_clone.sh`; the `1` in `ios/project.yml` is for local builds only |
 | Backend image tags | The release tag |
 
 If the `android-release` or `production` environment has deployment branch

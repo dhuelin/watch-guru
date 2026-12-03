@@ -223,4 +223,8 @@ jobs:
           # needs no review, which is the right place for a build nobody has
           # run yet. Override with the PLAY_TRACK variable once that changes.
           track: ${{ vars.PLAY_TRACK || 'internal' }}
-          status: completed
+          # Play accepts only draft releases until the app has been through its
+          # first review ("Only releases with status draft may be created on
+          # draft app"). Set PLAY_RELEASE_STATUS to draft until then, and roll
+          # the draft out in the console; afterwards leave it unset.
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
