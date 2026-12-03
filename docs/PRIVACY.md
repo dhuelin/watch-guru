@@ -4,7 +4,7 @@ title: Watch Guru — Privacy Policy
 
 # Watch Guru — Privacy Policy
 
-**Last updated: 2 December 2026**
+**Last updated: 3 December 2026**
 
 <!--
 Published at https://dhuelin.github.io/watch-guru/PRIVACY.html, which is the
@@ -75,9 +75,10 @@ repeated keystrokes do not repeat the request.
 name (which does not have to be your real one, and is never taken from your
 sign-in), and who may follow you. The service stores who you follow, who
 follows you, follow requests, the people you block, when you agreed to the
-community guidelines, and any report you file — the reason you chose, the note
-you wrote, and the handle and name of the profile as it was when you reported
-it. If a moderator acts on a report about you, the service records that
+community guidelines, the titles you recommend to your followers with any
+note you add, and any report you file — the reason you chose, the note you
+wrote, the handle and name of the profile as it was when you reported it, and,
+when you report a recommendation, what it said. If a moderator acts on a report about you, the service records that
 (hidden or removed from Friends) against your account, so that it still
 applies if you delete your profile and make a new one.
 
@@ -136,6 +137,14 @@ setting you chose allows: your @handle, your name, how many people follow you
 and whom you follow, and — to people allowed to see them — those lists
 themselves. With "only me" nobody else sees any of it.
 
+**A title you recommend**, and the note you add, is seen only by the followers
+you send it to, with your name and @handle. You can only send one to someone
+who follows you. Dismissing it takes it out of their list (the service keeps
+a note that it was sent, so the same title is not sent to them again); it is
+deleted when either of you leaves Friends, one of you blocks the other, or
+either account is deleted. If they report it, what it said is kept with the
+report, as with a reported profile, even after it is deleted.
+
 **What you watch, only if you turn on "Share what I watch"** (off unless you
 switch it on). The people who follow you then see the films and episodes you
 watch from that moment on, with when you watched them, for 30 days. If your
@@ -174,7 +183,7 @@ depend on you remembering to do it separately.
 
 To stop taking part in Friends without deleting your account: **Friends → ⋯ →
 Delete Friends profile**. Your profile, followers and follows are deleted at
-once; your library and history stay, and so do the people you blocked and any
+once, and so are the recommendations you sent and received; your library and history stay, and so do the people you blocked and any
 moderator's decision about you, so that leaving and returning is not a way
 around either.
 

@@ -198,11 +198,61 @@ public class SocialController {
         social.report(currentUser.require(), handle, request.reason(), request.note());
     }
 
+    /**
+     * Recommends a title to some of the caller's followers. Only followers:
+     * anybody else answers 404. Sending the same title to the same person
+     * again while it waits in their list does nothing.
+     */
+    @PostMapping("/recommendations")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "recommendTitle")
+    public void recommend(@Valid @RequestBody Requests.Recommend request) {
+        social.recommend(currentUser.require(), request.to(), request.titleId(), request.note());
+    }
+
+    /** What people have recommended to the caller, newest first, 50 a page. */
+    @GetMapping("/recommendations")
+    @Operation(operationId = "listRecommendations")
+    public List<Responses.RecommendationResponse> recommendations(
+            @RequestParam(name = "page", defaultValue = "0") int page) {
+        List<SocialService.Received> received = social.recommendations(currentUser.require(), page);
+        mapper.prefetchTitles(received.stream().map(SocialService.Received::title).toList());
+        return received.stream().map(mapper::toRecommendation).toList();
+    }
+
+    /**
+     * Marks as seen what the app has shown: everything up to {@code through},
+     * the newest id in the list it read, so one that arrived meanwhile keeps
+     * its badge. Without it, everything.
+     */
+    @PostMapping("/recommendations/seen")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "markRecommendationsSeen")
+    public void recommendationsSeen(@RequestParam(name = "through", required = false) Long through) {
+        social.recommendationsSeen(currentUser.require(), through);
+    }
+
+    /** Removes one from the caller's list; idempotent. */
+    @DeleteMapping("/recommendations/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "dismissRecommendation")
+    public void dismiss(@PathVariable long id) {
+        social.dismiss(currentUser.require(), id);
+    }
+
+    /** Reports a recommendation's sender to the moderators, and removes it from the caller's list. */
+    @PostMapping("/recommendations/{id}/report")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "reportRecommendation")
+    public void reportRecommendation(@PathVariable long id, @Valid @RequestBody Requests.ReportUser request) {
+        social.reportRecommendation(currentUser.require(), id, request.reason(), request.note());
+    }
+
     private static Responses.OwnSocialProfileResponse own(SocialService.Own own) {
         SocialStore.Profile p = own.profile();
         return new Responses.OwnSocialProfileResponse(p.handle(), p.name(), p.visibility(),
                 own.counts().followers(), own.counts().following(), own.pendingRequests(),
-                own.guidelinesAccepted(), p.hidden(), p.shareWatching());
+                own.guidelinesAccepted(), p.hidden(), p.shareWatching(), own.unseenRecommendations());
     }
 
     private static List<Responses.SocialUserResponse> users(List<SocialService.Entry> entries) {

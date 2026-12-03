@@ -1,0 +1,203 @@
+import SwiftUI
+import WatchGuruAPI
+
+/// What people have recommended to the caller, newest first.
+///
+/// Opening it counts as having seen them all, which clears the badge on the
+/// Friends tab. A row opens the title; the avatar opens the person; a swipe
+/// or the context menu dismisses or reports.
+struct RecommendationsView: View {
+
+    /// Called once the list has been marked seen, so the badge can go.
+    var seen: () -> Void = {}
+
+    @Environment(Session.self) private var session
+    @State private var state: ViewState<[RecommendationResponse]> = .loading
+    @State private var nextPage = 0
+    @State private var exhausted = false
+    @State private var openTitle: Int64?
+    @State private var openUser: String?
+    @State private var reporting: RecommendationResponse?
+    @State private var notice: String?
+    /// What to say once the report sheet has gone: an alert raised while it
+    /// is still up would never appear.
+    @State private var afterReport: String?
+
+    var body: some View {
+        Group {
+            switch state {
+            case .loading:
+                ProgressView()
+            case .failed(let failure):
+                SocialFailureView(failure: failure) { Task { await load() } }
+            case .empty:
+                ContentUnavailableView {
+                    Label("Nothing yet", systemImage: "hand.thumbsup")
+                } description: {
+                    Text("When people you follow recommend something to you, it shows up here.")
+                }
+            case .content(let items), .refreshing(let items):
+                List {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        RecommendationRow(
+                            item: item,
+                            openTitle: { openTitle = item.titleId },
+                            openPerson: { openUser = item.handle },
+                            dismiss: { Task { await dismiss(item) } },
+                            report: { reporting = item }
+                        )
+                        .swipeActions {
+                            Button("Dismiss", role: .destructive) { Task { await dismiss(item) } }
+                            Button("Report") { reporting = item }
+                                .tint(.orange)
+                        }
+                        .contextMenu {
+                            Button("Dismiss", systemImage: "xmark") { Task { await dismiss(item) } }
+                            Button("Report", systemImage: "exclamationmark.bubble", role: .destructive) {
+                                reporting = item
+                            }
+                        }
+                        .onAppear {
+                            if index >= items.count - 5 { Task { await loadMore() } }
+                        }
+                    }
+                }
+                .refreshable { await load() }
+            }
+        }
+        .navigationTitle("Recommended to you")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $openTitle) { TitleDetailView(titleId: $0) }
+        .navigationDestination(item: $openUser) { UserProfileView(handle: $0) }
+        // Once: coming back from a title must not reset the paging.
+        .task { if case .loading = state { await load() } }
+        .sheet(item: $reporting, onDismiss: {
+            notice = afterReport
+            afterReport = nil
+        }) { item in
+            NavigationStack {
+                ReportView(name: item.name) { reason, note in
+                    await report(item, reason: reason, note: note)
+                }
+            }
+        }
+        .alert(
+            Text(verbatim: notice ?? ""),
+            isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        }
+    }
+
+    private func load() async {
+        do {
+            let page = try await session.client.recommendations(page: 0)
+            nextPage = 1
+            exhausted = page.count < 50
+            state = page.isEmpty ? .empty : .content(page)
+            if let newest = page.first {
+                try? await session.client.recommendationsSeen(throughId: newest.id)
+                seen()
+            }
+        } catch {
+            if state.value == nil { state = .failed(error) }
+        }
+    }
+
+    private func loadMore() async {
+        guard let shown = state.value, !exhausted else { return }
+        exhausted = true
+        guard let page = try? await session.client.recommendations(page: nextPage) else {
+            exhausted = false
+            return
+        }
+        nextPage += 1
+        exhausted = page.count < 50
+        guard let current = state.value else { return }
+        state = .content(current + page.filter { new in !shown.contains { $0.id == new.id } })
+    }
+
+    /// Removed at once; put back if the server says no.
+    private func dismiss(_ item: RecommendationResponse) async {
+        remove(item)
+        do {
+            try await session.client.dismissRecommendation(id: item.id)
+        } catch {
+            notice = error.socialMessage
+            await load()
+        }
+    }
+
+    private func report(_ item: RecommendationResponse, reason: ReportReason, note: String) async -> Bool {
+        do {
+            try await session.client.reportRecommendation(id: item.id, reason: reason, note: note)
+            remove(item)
+            afterReport = String(localized: "Thanks. We'll review this within 24 hours.")
+            return true
+        } catch {
+            afterReport = error.socialMessage
+            return false
+        }
+    }
+
+    private func remove(_ item: RecommendationResponse) {
+        guard let items = state.value else { return }
+        let rest = items.filter { $0.id != item.id }
+        state = rest.isEmpty ? .empty : .content(rest)
+    }
+}
+
+/// Who recommended what, with their note, and a visible menu to dismiss or
+/// report it (also a swipe and a context menu).
+private struct RecommendationRow: View {
+    let item: RecommendationResponse
+    let openTitle: () -> Void
+    let openPerson: () -> Void
+    let dismiss: () -> Void
+    let report: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Button(action: openPerson) {
+                Avatar(name: item.name, handle: item.handle)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(Text("Open \(item.name)'s profile"))
+            Button(action: openTitle) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(item.name) recommends \(titleText)").lineLimit(2)
+                        if let note = item.note {
+                            Text(verbatim: "“\(note)”").font(.callout).lineLimit(4)
+                        }
+                        Text(verbatim: item.createdAt.formatted(.relative(presentation: .named)))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
+                        .frame(width: 40)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                }
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+            }
+            .buttonStyle(.plain)
+            Menu {
+                Button("Dismiss", systemImage: "xmark", action: dismiss)
+                Button("Report", systemImage: "exclamationmark.bubble", role: .destructive, action: report)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(Text("More options"))
+        }
+    }
+
+    private var titleText: String {
+        item.year.map { "\(item.title) (\($0))" } ?? item.title
+    }
+}

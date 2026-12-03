@@ -23,6 +23,7 @@ import dev.huelin.watchguru.ui.social.EditSocialProfileScreen
 import dev.huelin.watchguru.ui.social.FriendsScreen
 import dev.huelin.watchguru.ui.social.PeopleList
 import dev.huelin.watchguru.ui.social.PeopleListScreen
+import dev.huelin.watchguru.ui.social.RecommendationsScreen
 import dev.huelin.watchguru.ui.social.UserProfileScreen
 import dev.huelin.watchguru.ui.trakt.TraktScreen
 import dev.huelin.watchguru.ui.search.SearchScreen
@@ -120,6 +121,14 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
             onOpenRequests = { navController.navigate(Routes.socialPeople(PeopleList.REQUESTS.route)) },
             onOpenBlocked = { navController.navigate(Routes.socialPeople(PeopleList.BLOCKED.route)) },
             onOpenTitle = openTitle,
+            onOpenRecommendations = { navController.navigate(Routes.SOCIAL_RECOMMENDATIONS) },
+        )
+    }
+    composable(Routes.SOCIAL_RECOMMENDATIONS) {
+        RecommendationsScreen(
+            onBack = { navController.popBackStack() },
+            onOpenTitle = openTitle,
+            onOpenUser = openUser,
         )
     }
     composable(Routes.SOCIAL_EDIT) {

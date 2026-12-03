@@ -74,6 +74,7 @@ object Routes {
     const val SOCIAL_EDIT = "friends/edit"
     const val SOCIAL_USER = "friends/user/{handle}"
     const val SOCIAL_PEOPLE = "friends/people/{list}?handle={handle}"
+    const val SOCIAL_RECOMMENDATIONS = "friends/recommendations"
 
     fun socialUser(handle: String) = "friends/user/$handle"
 

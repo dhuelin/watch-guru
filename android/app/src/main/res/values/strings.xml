@@ -432,6 +432,34 @@
     <string name="social_feed_more_failed">Couldn\'t load more. Try again</string>
     <string name="social_feed_open_title">Open title</string>
     <string name="social_feed_open_profile">Open %1$s\'s profile</string>
+    <string name="social_recommend">Recommend</string>
+    <string name="social_recommend_title">Recommend %1$s</string>
+    <string name="social_recommend_who">Only people who follow you can receive it.</string>
+    <string name="social_recommend_note">Add a note (optional)</string>
+    <string name="social_recommend_no_followers">Nobody follows you yet. Once people follow you, you can recommend titles to them.</string>
+    <string name="social_recommend_send">Send</string>
+    <string name="social_recommend_max">You can choose up to %1$d people.</string>
+    <string name="social_recommendations_open">Open recommendations</string>
+    <string name="social_recommendations">Recommended to you</string>
+    <string name="social_recommendations_empty">Nothing yet. When people you follow recommend something to you, it shows up here.</string>
+    <string name="social_recommended_by">%1$s recommends %2$s</string>
+    <string name="social_recommendation_note">“%1$s”</string>
+    <string name="social_recommendation_dismiss">Dismiss</string>
+    <string name="social_error_too_many_recommendations">You\'ve sent a lot of recommendations today. Try again tomorrow.</string>
+    <string name="social_error_note_invalid">A note can be up to 200 characters.</string>
+    <string name="social_error_title_not_found">This title can\'t be recommended.</string>
+    <plurals name="social_recommend_send_to">
+        <item quantity="one">Send to %d person</item>
+        <item quantity="other">Send to %d people</item>
+    </plurals>
+    <plurals name="social_recommend_sent">
+        <item quantity="one">Recommended to %d person</item>
+        <item quantity="other">Recommended to %d people</item>
+    </plurals>
+    <plurals name="social_recommendations_unseen">
+        <item quantity="one">%d new</item>
+        <item quantity="other">%d new</item>
+    </plurals>
     <string name="social_feed_share_yours">Share what you watch</string>
     <string name="social_recently_watched">Recently watched</string>
     <string name="social_recently_watched_empty">Nothing shared in the last 30 days.</string>
@@ -466,7 +494,7 @@
     <string name="social_report">Report</string>
     <string name="social_report_title">Report %1$s</string>
     <string name="social_report_abuse">Harassment or hate</string>
-    <string name="social_report_inappropriate">Inappropriate name</string>
+    <string name="social_report_inappropriate">Inappropriate content</string>
     <string name="social_report_impersonation">Pretending to be someone else</string>
     <string name="social_report_spam">Spam or scam</string>
     <string name="social_report_other">Something else</string>

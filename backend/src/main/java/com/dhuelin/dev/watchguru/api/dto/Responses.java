@@ -549,6 +549,8 @@ public final class Responses {
      *                           else can see it, whatever its visibility
      * @param shareWatching      the user shares what they watch with their
      *                           followers
+     * @param unseenRecommendations recommendations received and not yet looked
+     *                           at, for a badge
      */
     public record OwnSocialProfileResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String handle,
@@ -559,7 +561,8 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int pendingRequests,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean guidelinesAccepted,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hidden,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean shareWatching
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean shareWatching,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int unseenRecommendations
     ) {
     }
 
@@ -623,6 +626,28 @@ public final class Responses {
     public record FeedPageResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<FeedItemResponse> items,
             String next
+    ) {
+    }
+
+    /**
+     * A title somebody recommended to the caller.
+     *
+     * @param id   what dismissing or reporting it is addressed by
+     * @param note what the sender wrote, if anything
+     * @param seen the caller has opened their recommendations since it came
+     */
+    public record RecommendationResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String handle,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            String posterUrl,
+            Integer year,
+            String note,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean seen
     ) {
     }
 

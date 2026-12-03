@@ -305,6 +305,19 @@ public final class Requests {
     ) {
     }
 
+    /** A title to recommend to some of one's followers. */
+    public record Recommend(
+            @Schema(description = "Handles of the caller's followers to send it to, 1 to 20.")
+            @NotNull @Size(min = 1, max = 20) java.util.List<@NotBlank @Size(max = 31) String> to,
+            @NotNull Long titleId,
+            // Looser than the 200 the schema states, so that a long note is
+            // answered with the note_invalid code the apps explain rather than
+            // a bare validation failure.
+            @Schema(description = "Optional, at most 200 characters, one line.")
+            @Size(max = 1000) String note
+    ) {
+    }
+
     /** A report about another user, for the moderators. */
     public record ReportUser(
             @NotNull com.dhuelin.dev.watchguru.social.ReportReason reason,

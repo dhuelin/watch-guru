@@ -50,6 +50,7 @@ Class | Method | HTTP request | Description
 *SocialControllerAPI* | [**blockUser**](docs/SocialControllerAPI.md#blockuser) | **PUT** /api/v1/social/blocks/{handle} | 
 *SocialControllerAPI* | [**declineFollowRequest**](docs/SocialControllerAPI.md#declinefollowrequest) | **DELETE** /api/v1/social/requests/{handle} | 
 *SocialControllerAPI* | [**deleteSocialProfile**](docs/SocialControllerAPI.md#deletesocialprofile) | **DELETE** /api/v1/social/me | 
+*SocialControllerAPI* | [**dismissRecommendation**](docs/SocialControllerAPI.md#dismissrecommendation) | **DELETE** /api/v1/social/recommendations/{id} | 
 *SocialControllerAPI* | [**followUser**](docs/SocialControllerAPI.md#followuser) | **PUT** /api/v1/social/users/{handle}/follow | 
 *SocialControllerAPI* | [**getSocialFeed**](docs/SocialControllerAPI.md#getsocialfeed) | **GET** /api/v1/social/feed | 
 *SocialControllerAPI* | [**getSocialProfile**](docs/SocialControllerAPI.md#getsocialprofile) | **GET** /api/v1/social/users/{handle} | 
@@ -57,9 +58,13 @@ Class | Method | HTTP request | Description
 *SocialControllerAPI* | [**getSocialWatching**](docs/SocialControllerAPI.md#getsocialwatching) | **GET** /api/v1/social/users/{handle}/watching | 
 *SocialControllerAPI* | [**listBlockedUsers**](docs/SocialControllerAPI.md#listblockedusers) | **GET** /api/v1/social/blocks | 
 *SocialControllerAPI* | [**listFollowRequests**](docs/SocialControllerAPI.md#listfollowrequests) | **GET** /api/v1/social/requests | 
+*SocialControllerAPI* | [**listRecommendations**](docs/SocialControllerAPI.md#listrecommendations) | **GET** /api/v1/social/recommendations | 
 *SocialControllerAPI* | [**listSocialFollowers**](docs/SocialControllerAPI.md#listsocialfollowers) | **GET** /api/v1/social/users/{handle}/followers | 
 *SocialControllerAPI* | [**listSocialFollowing**](docs/SocialControllerAPI.md#listsocialfollowing) | **GET** /api/v1/social/users/{handle}/following | 
+*SocialControllerAPI* | [**markRecommendationsSeen**](docs/SocialControllerAPI.md#markrecommendationsseen) | **POST** /api/v1/social/recommendations/seen | 
+*SocialControllerAPI* | [**recommendTitle**](docs/SocialControllerAPI.md#recommendtitle) | **POST** /api/v1/social/recommendations | 
 *SocialControllerAPI* | [**removeFollower**](docs/SocialControllerAPI.md#removefollower) | **DELETE** /api/v1/social/followers/{handle} | 
+*SocialControllerAPI* | [**reportRecommendation**](docs/SocialControllerAPI.md#reportrecommendation) | **POST** /api/v1/social/recommendations/{id}/report | 
 *SocialControllerAPI* | [**reportUser**](docs/SocialControllerAPI.md#reportuser) | **POST** /api/v1/social/users/{handle}/report | 
 *SocialControllerAPI* | [**saveSocialProfile**](docs/SocialControllerAPI.md#savesocialprofile) | **PUT** /api/v1/social/me | 
 *SocialControllerAPI* | [**searchSocialUsers**](docs/SocialControllerAPI.md#searchsocialusers) | **GET** /api/v1/social/users | 
@@ -126,6 +131,8 @@ Class | Method | HTTP request | Description
  - [NotificationSettingsResponse](docs/NotificationSettingsResponse.md)
  - [OwnSocialProfileResponse](docs/OwnSocialProfileResponse.md)
  - [PreviewImport](docs/PreviewImport.md)
+ - [Recommend](docs/Recommend.md)
+ - [RecommendationResponse](docs/RecommendationResponse.md)
  - [RefreshSession](docs/RefreshSession.md)
  - [RegisterDevice](docs/RegisterDevice.md)
  - [ReportReason](docs/ReportReason.md)

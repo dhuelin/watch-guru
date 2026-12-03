@@ -700,4 +700,166 @@ class SocialOverHttpTest {
         as(bob, delete("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isNoContent());
         as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items", hasSize(0)));
     }
+
+    private ResultActions recommend(String bearer, long titleId, String note, String... to) throws Exception {
+        String handles = java.util.Arrays.stream(to).map(h -> "\"" + h + "\"")
+                .collect(java.util.stream.Collectors.joining(","));
+        return mvc.perform(post("/api/v1/social/recommendations")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"to\":[" + handles + "],\"titleId\":" + titleId
+                        + (note == null ? "" : ",\"note\":\"" + note + "\"") + "}"));
+    }
+
+    @Test
+    @DisplayName("a recommendation goes only to someone who follows the sender, and lands in their list")
+    void recommendToFollowers() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        profile(carol, carolHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        long film = title("Paddington 2 " + seed, "MOVIE", false);
+
+        // Carol does not follow Alice: to her alone, the one 404.
+        recommend(alice, film, "You will love it", carolHandle)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("user_not_found"));
+        // Nor the other way round: Alice does not follow Bob.
+        recommend(bob, film, null, aliceHandle).andExpect(status().isNotFound());
+
+        // With Bob as well, Carol is skipped and Bob gets it.
+        recommend(alice, film, "  You will\\nlove it  ", bobHandle, carolHandle).andExpect(status().isNoContent());
+        as(carol, get("/api/v1/social/recommendations")).andExpect(jsonPath("$", hasSize(0)));
+        // Twice is once.
+        recommend(alice, film, null, bobHandle).andExpect(status().isNoContent());
+        as(bob, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.unseenRecommendations").value(1));
+        String list = as(bob, get("/api/v1/social/recommendations"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].handle").value(aliceHandle))
+                .andExpect(jsonPath("$[0].name").value("Alice"))
+                .andExpect(jsonPath("$[0].title").value("Paddington 2 " + seed))
+                .andExpect(jsonPath("$[0].note").value("You will love it"))
+                .andExpect(jsonPath("$[0].seen").value(false))
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) com.jayway.jsonpath.JsonPath.read(list, "$[0].id")).longValue();
+        // One that arrives after the list was read keeps its badge.
+        recommend(alice, title("Later " + seed, "MOVIE", false), null, bobHandle).andExpect(status().isNoContent());
+        as(bob, post("/api/v1/social/recommendations/seen").param("through", Long.toString(id)))
+                .andExpect(status().isNoContent());
+        as(bob, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.unseenRecommendations").value(1));
+        as(bob, post("/api/v1/social/recommendations/seen")).andExpect(status().isNoContent());
+        as(bob, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.unseenRecommendations").value(0));
+
+        // Only the recipient can dismiss it.
+        as(alice, delete("/api/v1/social/recommendations/" + id)).andExpect(status().isNoContent());
+        as(bob, get("/api/v1/social/recommendations")).andExpect(jsonPath("$", hasSize(2)));
+        as(bob, delete("/api/v1/social/recommendations/" + id)).andExpect(status().isNoContent());
+        as(bob, get("/api/v1/social/recommendations")).andExpect(jsonPath("$", hasSize(1)));
+        // Dismissed stays dismissed: sending it again does nothing.
+        recommend(alice, film, null, bobHandle).andExpect(status().isNoContent());
+        as(bob, get("/api/v1/social/recommendations")).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    @DisplayName("notes are filtered and short, adult titles cannot be recommended, and a day has a cap")
+    void whatCanBeRecommended() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        long film = title("Film " + seed, "MOVIE", false);
+
+        recommend(alice, film, "x".repeat(201), bobHandle)
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("note_invalid"));
+        recommend(alice, title("Adult " + seed, "MOVIE", true), null, bobHandle)
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("title_not_found"));
+        recommend(alice, film, null, aliceHandle).andExpect(status().isNotFound());
+        recommend(alice, film, "see https://example.test", bobHandle)
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("content_not_allowed"));
+        recommend(alice, film, "cheap at www.example.test", bobHandle)
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("content_not_allowed"));
+
+        for (int i = 0; i < SocialService.RECOMMENDATIONS_PER_DAY; i++) {
+            recommend(alice, title("Film " + i + " " + seed, "MOVIE", false), null, bobHandle)
+                    .andExpect(status().isNoContent());
+        }
+        recommend(alice, film, null, bobHandle)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("too_many_recommendations"));
+    }
+
+    @Test
+    @DisplayName("a block, leaving Friends or a moderator's hiding takes recommendations away")
+    void recommendationsFollowTheRules() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        long film = title("Film " + seed, "MOVIE", false);
+        recommend(alice, film, null, bobHandle).andExpect(status().isNoContent());
+
+        sanction(aliceHandle, "hidden_at");
+        as(bob, get("/api/v1/social/recommendations")).andExpect(jsonPath("$", hasSize(0)));
+        as(bob, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.unseenRecommendations").value(0));
+        // A hidden sender cannot send.
+        recommend(alice, title("Other " + seed, "MOVIE", false), null, bobHandle).andExpect(status().isForbidden());
+        jdbc.update("DELETE FROM social_sanction WHERE user_id = (SELECT user_id FROM social_profile WHERE handle = ?)",
+                aliceHandle);
+        as(bob, get("/api/v1/social/recommendations")).andExpect(jsonPath("$", hasSize(1)));
+
+        as(bob, put("/api/v1/social/blocks/" + aliceHandle)).andExpect(status().isNoContent());
+        as(bob, delete("/api/v1/social/blocks/" + aliceHandle)).andExpect(status().isNoContent());
+        as(bob, get("/api/v1/social/recommendations")).andExpect(jsonPath("$", hasSize(0)));
+
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        recommend(alice, film, null, bobHandle).andExpect(status().isNoContent());
+        as(alice, delete("/api/v1/social/me")).andExpect(status().isNoContent());
+        as(bob, get("/api/v1/social/recommendations")).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    @DisplayName("reporting a recommendation keeps what it said for the moderators and removes it")
+    void reportARecommendation() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        long film = title("Film " + seed, "MOVIE", false);
+        recommend(alice, film, "buy cheap watches", bobHandle).andExpect(status().isNoContent());
+        recommend(alice, title("Second " + seed, "MOVIE", false), "and cheap shoes", bobHandle)
+                .andExpect(status().isNoContent());
+        String list = as(bob, get("/api/v1/social/recommendations")).andReturn().getResponse().getContentAsString();
+        long id = ((Number) com.jayway.jsonpath.JsonPath.read(list, "$[1].id")).longValue();
+        long second = ((Number) com.jayway.jsonpath.JsonPath.read(list, "$[0].id")).longValue();
+
+        // Someone else's recommendation is not theirs to report.
+        mvc.perform(post("/api/v1/social/recommendations/" + id + "/report")
+                        .header(HttpHeaders.AUTHORIZATION, carol)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"SPAM\"}"))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/social/recommendations/" + id + "/report")
+                        .header(HttpHeaders.AUTHORIZATION, bob)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"SPAM\"}"))
+                .andExpect(status().isNoContent());
+        // A second one from the same sender is kept too, while the first is still open.
+        mvc.perform(post("/api/v1/social/recommendations/" + second + "/report")
+                        .header(HttpHeaders.AUTHORIZATION, bob)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"SPAM\"}"))
+                .andExpect(status().isNoContent());
+        as(bob, get("/api/v1/social/recommendations")).andExpect(jsonPath("$", hasSize(0)));
+        // The profile can still be reported separately.
+        mvc.perform(post("/api/v1/social/users/" + aliceHandle + "/report")
+                        .header(HttpHeaders.AUTHORIZATION, bob)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"SPAM\"}"))
+                .andExpect(status().isNoContent());
+        java.util.List<java.util.Map<String, Object>> reports = jdbc.queryForList(
+                "SELECT subject, content FROM user_report WHERE reported_handle = ? ORDER BY id", aliceHandle);
+        org.assertj.core.api.Assertions.assertThat(reports).hasSize(3);
+        org.assertj.core.api.Assertions.assertThat(reports.get(0).get("subject")).isEqualTo("RECOMMENDATION");
+        org.assertj.core.api.Assertions.assertThat((String) reports.get(0).get("content"))
+                .isEqualTo("title " + film + " (Film " + seed + "): buy cheap watches");
+        org.assertj.core.api.Assertions.assertThat((String) reports.get(1).get("content")).endsWith(": and cheap shoes");
+        org.assertj.core.api.Assertions.assertThat(reports.get(2).get("subject")).isEqualTo("PROFILE");
+    }
 }

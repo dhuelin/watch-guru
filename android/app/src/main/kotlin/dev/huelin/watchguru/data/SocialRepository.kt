@@ -4,6 +4,8 @@ import dev.huelin.watchguru.api.apis.SocialControllerApi
 import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.api.models.FeedPageResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
+import dev.huelin.watchguru.api.models.Recommend
+import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.api.models.ReportUser
 import dev.huelin.watchguru.api.models.SaveSocialProfile
@@ -85,6 +87,20 @@ class SocialRepository(
     suspend fun report(handle: String, reason: ReportReason, note: String?): ApiResult<Unit> =
         call { api.reportUser(handle, ReportUser(reason, note?.trim()?.ifEmpty { null })) }
 
+    suspend fun recommend(to: List<String>, titleId: Long, note: String?): ApiResult<Unit> =
+        call { api.recommendTitle(Recommend(titleId = titleId, to = to, note = note?.trim()?.ifEmpty { null })) }
+
+    suspend fun recommendations(page: Int): ApiResult<List<RecommendationResponse>> =
+        call { api.listRecommendations(page) }
+
+    /** Marks as seen everything up to [throughId], the newest one shown. */
+    suspend fun recommendationsSeen(throughId: Long): ApiResult<Unit> = call { api.markRecommendationsSeen(throughId) }
+
+    suspend fun dismissRecommendation(id: Long): ApiResult<Unit> = call { api.dismissRecommendation(id) }
+
+    suspend fun reportRecommendation(id: Long, reason: ReportReason, note: String?): ApiResult<Unit> =
+        call { api.reportRecommendation(id, ReportUser(reason, note?.trim()?.ifEmpty { null })) }
+
     private suspend fun <T> call(block: suspend () -> Response<T>): ApiResult<T> =
         withContext(io) {
             try {
@@ -142,4 +158,7 @@ object SocialCodes {
     const val TOO_MANY_FOLLOWS = "too_many_follows"
     const val HIDDEN = "profile_hidden"
     const val BANNED = "social_banned"
+    const val TOO_MANY_RECOMMENDATIONS = "too_many_recommendations"
+    const val NOTE_INVALID = "note_invalid"
+    const val TITLE_NOT_FOUND = "title_not_found"
 }

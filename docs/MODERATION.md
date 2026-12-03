@@ -9,8 +9,8 @@ user-generated content policy asks for the same.
 | Requirement | Where it is |
 |---|---|
 | Terms users agree to | [`COMMUNITY-GUIDELINES.md`](COMMUNITY-GUIDELINES.md), agreed to when a profile is made (`social_profile.guidelines_version`) |
-| Filter for objectionable content | `ContentFilter` and `backend/src/main/resources/social/blocked-words.txt`, on every handle and name; reserved handles in `watch-guru.social.reserved-handles` |
-| Report | Profile menu → Report. Rows in `user_report`; one open report per person per profile |
+| Filter for objectionable content | `ContentFilter` and `backend/src/main/resources/social/blocked-words.txt`, on every handle, name and recommendation note; reserved handles in `watch-guru.social.reserved-handles` |
+| Report | Profile menu → Report, or a recommendation's menu → Report. Rows in `user_report` (`subject` PROFILE or RECOMMENDATION); one open report per person, per profile, per kind |
 | Block | Profile menu → Block, also on a follower or requester who set only me. Rows in `user_block`; hides both people from each other and ends every follow. Block counts are part of the daily check below |
 | Act on reports within 24 hours | A `WARN` log line per report (below), and this runbook. **Somebody has to actually do it** |
 | Contact | support@huelin.dev, in the guidelines |
@@ -21,6 +21,7 @@ Every new report writes one log line:
 
 ```
 WARN ... SocialService : social report filed: @handle reported for ABUSE
+WARN ... SocialService : social report filed: recommendation from @handle reported for SPAM
 ```
 
 Set up an alert on that text in the log tooling the backend runs under (on
@@ -39,7 +40,7 @@ account has been reported, how many people have blocked it, and any sanction
 already in place:
 
 ```sql
-SELECT r.id, r.created_at, r.reason, r.note,
+SELECT r.id, r.created_at, r.subject, r.reason, r.note, r.content,
        r.reported_id, r.reported_handle, r.reported_name,
        p.handle AS handle_now, p.name AS name_now,
        s.hidden_at, s.banned_at,
@@ -64,7 +65,11 @@ ORDER BY blocked_by DESC;
 ```
 
 `reported_handle` and `reported_name` are what the profile said when it was
-reported, so a rename afterwards does not hide what was reported. A report
+reported, so a rename afterwards does not hide what was reported. For a
+recommendation, `content` is what it said: `title <id> (<name>): <note>`.
+Reporting it took it out of the reporter's list, and the sender may since have
+left Friends, so `content` is the copy to go by. Each reported recommendation
+is its own report, even from the same reporter about the same sender. A report
 outlives the account it is about (`reported_id` becomes null), so deleting an
 account does not wipe its history.
 
@@ -93,6 +98,7 @@ INSERT INTO social_sanction (user_id, hidden_at, banned_at, note, created_at)
 VALUES (:user_id, now(), now(), 'banned: <why>', now())
 ON CONFLICT (user_id) DO UPDATE SET hidden_at = now(), banned_at = now(), note = EXCLUDED.note;
 DELETE FROM follow WHERE follower_id = :user_id OR followee_id = :user_id;
+DELETE FROM recommendation WHERE sender_id = :user_id OR recipient_id = :user_id;
 DELETE FROM social_profile WHERE user_id = :user_id;
 ```
 

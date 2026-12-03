@@ -36,6 +36,8 @@ docs/NotificationControllerApi.md
 docs/NotificationSettingsResponse.md
 docs/OwnSocialProfileResponse.md
 docs/PreviewImport.md
+docs/Recommend.md
+docs/RecommendationResponse.md
 docs/RefreshSession.md
 docs/RegisterDevice.md
 docs/ReportReason.md
@@ -139,6 +141,8 @@ src/main/kotlin/dev/huelin/watchguru/api/models/MonthBucket.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/NotificationSettingsResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/OwnSocialProfileResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PreviewImport.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/Recommend.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/RecommendationResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/RefreshSession.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/RegisterDevice.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ReportReason.kt
@@ -213,6 +217,8 @@ src/test/kotlin/dev/huelin/watchguru/api/models/MonthBucketTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/NotificationSettingsResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/OwnSocialProfileResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PreviewImportTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/RecommendTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/RecommendationResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/RefreshSessionTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/RegisterDeviceTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ReportReasonTest.kt

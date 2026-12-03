@@ -17,6 +17,9 @@ enum SocialCode {
     static let tooManyFollows = "too_many_follows"
     static let hidden = "profile_hidden"
     static let banned = "social_banned"
+    static let tooManyRecommendations = "too_many_recommendations"
+    static let noteInvalid = "note_invalid"
+    static let titleNotFound = "title_not_found"
 }
 
 extension APIFailure {
@@ -49,6 +52,10 @@ extension APIFailure {
         case SocialCode.banned: String(localized: "This account can't use Friends.")
         case SocialCode.connectionsPrivate: String(localized: "Only approved followers can see this list.")
         case SocialCode.disabled: String(localized: "Friends isn't available right now.")
+        case SocialCode.tooManyRecommendations:
+            String(localized: "You've sent a lot of recommendations today. Please try again tomorrow.")
+        case SocialCode.noteInvalid: String(localized: "A note can be up to 200 characters.")
+        case SocialCode.titleNotFound: String(localized: "This title can't be recommended.")
         case nil: message
         default: String(localized: "That didn't work. Please try again.")
         }
@@ -255,7 +262,7 @@ extension ReportReason {
     var label: LocalizedStringKey {
         switch self {
         case .abuse: "Harassment or hate"
-        case .inappropriate: "Inappropriate name"
+        case .inappropriate: "Inappropriate content"
         case .impersonation: "Pretending to be someone else"
         case .spam: "Spam or scam"
         case .other: "Something else"

@@ -1,5 +1,7 @@
 package com.dhuelin.dev.watchguru.social;
 
+import com.dhuelin.dev.watchguru.catalog.domain.Title;
+import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.config.SocialProperties;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
@@ -26,7 +28,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Profiles, follows, blocks and reports (#90, step 1).
+ * Profiles, follows, blocks and reports (#90, step 1), what people watch
+ * (step 2) and recommendations (step 3).
  *
  * <p>Three rules hold everywhere, and every method is written around them:
  * <ul>
@@ -49,6 +52,14 @@ import java.util.regex.Pattern;
 public class SocialService {
 
     private static final Logger log = LoggerFactory.getLogger(SocialService.class);
+
+    /**
+     * Something that reads as a web address: a scheme, "www.", or a lower
+     * case name ending in a common shop or shortener domain. Lower case and
+     * those endings only, so "loved it.Me too" is not taken for a link.
+     */
+    private static final Pattern LINK = Pattern.compile(
+            "(?i:https?://|www\\.)|\\b[a-z0-9-]{2,}\\.(com|net|org|io|ly|app|xyz|shop|link|ru)(/|\\b)");
 
     /** Lower case letters, digits and underscores; at least one letter. */
     private static final Pattern HANDLE = Pattern.compile("^(?=.*[a-z])[a-z0-9_]{3,30}$");
@@ -77,20 +88,30 @@ public class SocialService {
     /** Episodes of one series watched within this of each other show as one entry. */
     static final Duration BINGE_GAP = Duration.ofHours(12);
 
+    /** Recommendations one person may send a day: plenty for friends, little use to a spammer. */
+    static final int RECOMMENDATIONS_PER_DAY = 50;
+
+    /** People one recommendation may go to at once. */
+    static final int RECIPIENTS_MAX = 20;
+
+    static final int NOTE_MAX = 200;
+
     /** Viewings read for one page of the feed, before episodes are grouped. */
     static int FEED_BATCH = 100;
 
     private final SocialStore store;
     private final WatchEventRepository events;
+    private final TitleRepository titles;
     private final ContentFilter filter;
     private final SocialProperties properties;
     private final Clock clock;
     private final Set<String> reserved = new HashSet<>();
 
-    public SocialService(SocialStore store, WatchEventRepository events, ContentFilter filter,
-                         SocialProperties properties, Clock clock) {
+    public SocialService(SocialStore store, WatchEventRepository events, TitleRepository titles,
+                         ContentFilter filter, SocialProperties properties, Clock clock) {
         this.store = store;
         this.events = events;
+        this.titles = titles;
         this.filter = filter;
         this.properties = properties;
         this.clock = clock;
@@ -106,7 +127,7 @@ public class SocialService {
 
     /** The caller's own profile, with what only its owner sees. */
     public record Own(SocialStore.Profile profile, SocialStore.Counts counts, int pendingRequests,
-                      boolean guidelinesAccepted) {
+                      boolean guidelinesAccepted, int unseenRecommendations) {
     }
 
     /**
@@ -507,11 +528,140 @@ public class SocialService {
         }
     }
 
+    // ---- recommendations --------------------------------------------------
+
+    /** A recommendation and the title it is for. */
+    public record Received(SocialStore.Recommendation recommendation, Title title) {
+    }
+
+    /**
+     * Recommends a title to some of the caller's followers, with an optional
+     * note. Only followers: a recommendation reaches people who chose to hear
+     * from the sender, never a stranger. A handle that is not one (gone,
+     * blocked, stopped following since the list was read) is skipped, and
+     * the answer is the same either way, so it tells the sender nothing
+     * their own follower list does not; only when nobody is left is it 404.
+     * Sending the same title to the same person again does nothing, even
+     * after they dismissed it.
+     */
+    @Transactional
+    public void recommend(AppUser user, List<String> handles, long titleId, String note) {
+        long sender = active(user).userId();
+        Title title = titles.findById(titleId).filter(t -> !t.isAdult()).orElseThrow(() ->
+                new SocialException(HttpStatus.NOT_FOUND, SocialException.TITLE_NOT_FOUND, "No such title."));
+        String cleanNote = note(note);
+        Set<String> wanted = new java.util.LinkedHashSet<>();
+        for (String handle : handles == null ? List.<String>of() : handles) {
+            wanted.add(normalisedHandle(handle));
+        }
+        if (wanted.isEmpty() || wanted.size() > RECIPIENTS_MAX) {
+            throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.RECIPIENTS_INVALID,
+                    "Choose 1 to " + RECIPIENTS_MAX + " people.");
+        }
+        Instant now = clock.instant();
+        store.lockSender(sender);
+        if (store.recommendationsSince(sender, now.minus(Duration.ofDays(1))) + wanted.size()
+                > RECOMMENDATIONS_PER_DAY) {
+            throw new SocialException(HttpStatus.TOO_MANY_REQUESTS, SocialException.TOO_MANY_RECOMMENDATIONS,
+                    "Too many recommendations today. Please try again tomorrow.");
+        }
+        List<Long> recipients = new ArrayList<>();
+        for (String handle : wanted) {
+            store.byHandle(handle)
+                    .filter(r -> r.userId() != sender
+                            && "ACCEPTED".equals(store.followStatus(r.userId(), sender).orElse(null))
+                            && !store.blocks(sender, r.userId()) && !store.blocks(r.userId(), sender))
+                    .ifPresent(r -> recipients.add(r.userId()));
+        }
+        if (recipients.isEmpty()) {
+            // The one 404: whether someone does not exist, has blocked the
+            // sender or simply does not follow them is nobody's business.
+            throw SocialException.notFound();
+        }
+        recipients.forEach(id -> store.recommend(sender, id, title.getId(), cleanNote, now));
+    }
+
+    /** The caller's recommendations, newest first, 50 a page. A hidden user still reads their own. */
+    @Transactional(readOnly = true)
+    public List<Received> recommendations(AppUser user, int page) {
+        long viewer = participant(user).userId();
+        List<SocialStore.Recommendation> received = store.received(viewer, PAGE_SIZE, offset(page));
+        Map<Long, Title> byId = new HashMap<>();
+        titles.findAllById(received.stream().map(SocialStore.Recommendation::titleId).toList())
+                .forEach(t -> byId.put(t.getId(), t));
+        return received.stream()
+                .filter(r -> byId.containsKey(r.titleId()))
+                .map(r -> new Received(r, byId.get(r.titleId())))
+                .toList();
+    }
+
+    /** Clears the badge for what the caller was shown: up to {@code throughId}, or everything when null. */
+    @Transactional
+    public void recommendationsSeen(AppUser user, Long throughId) {
+        store.markRecommendationsSeen(participant(user).userId(), throughId, clock.instant());
+    }
+
+    /** Removes one from the caller's list; idempotent. */
+    @Transactional
+    public void dismiss(AppUser user, long id) {
+        store.dismiss(participant(user).userId(), id, clock.instant());
+    }
+
+    /**
+     * Reports a recommendation's sender, keeping what it said, and takes it
+     * out of the caller's list. Reporting does not block, as with a profile.
+     */
+    @Transactional
+    public void reportRecommendation(AppUser user, long id, ReportReason reason, String note) {
+        long viewer = active(user).userId();
+        SocialStore.Recommendation recommendation = store.received(viewer, id)
+                .orElseThrow(() -> new SocialException(HttpStatus.NOT_FOUND, SocialException.RECOMMENDATION_NOT_FOUND,
+                        "No such recommendation."));
+        Instant now = clock.instant();
+        if (store.reportsSince(viewer, now.minus(Duration.ofDays(1))) >= REPORTS_PER_DAY) {
+            throw new SocialException(HttpStatus.TOO_MANY_REQUESTS, SocialException.TOO_MANY_REPORTS,
+                    "Too many reports today. Please try again tomorrow.");
+        }
+        String cleanNote = note == null || note.isBlank() ? null : note.strip();
+        String titleName = titles.findById(recommendation.titleId()).map(Title::getPrimaryTitle).orElse("?");
+        String content = ("title " + recommendation.titleId() + " (" + titleName + ")"
+                + (recommendation.note() == null ? "" : ": " + recommendation.note()));
+        if (content.codePointCount(0, content.length()) > 500) {
+            content = content.substring(0, content.offsetByCodePoints(0, 500));
+        }
+        SocialStore.Profile sender = recommendation.sender();
+        if (store.report(viewer, sender, reason, cleanNote, "RECOMMENDATION", content, now)) {
+            log.warn("social report filed: recommendation from @{} reported for {}", sender.handle(), reason);
+        }
+        store.dismiss(viewer, id, now);
+    }
+
+    /** A note as sent: one line, filtered, at most NOTE_MAX characters; blank is none. */
+    private String note(String raw) {
+        String value = raw == null ? "" : raw.replaceAll("\\p{Cf}", "")
+                .replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ")
+                .replaceAll("\\s+", " ").strip();
+        if (value.isEmpty()) {
+            return null;
+        }
+        if (value.codePointCount(0, value.length()) > NOTE_MAX) {
+            throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.NOTE_INVALID,
+                    "A note is at most " + NOTE_MAX + " characters.");
+        }
+        // No links: a note is about the title, and a link is how spam and
+        // scams travel (the guidelines say so).
+        if (!filter.allows(value) || LINK.matcher(value).find()) {
+            throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.NOT_ALLOWED,
+                    "That note is not allowed.");
+        }
+        return value;
+    }
+
     // ---- rules ------------------------------------------------------------
 
     private Optional<Own> own(long userId) {
         return store.profile(userId).map(p -> new Own(p, store.counts(userId, userId), store.requestCount(userId),
-                p.guidelinesVersion() >= properties.guidelinesVersion()));
+                p.guidelinesVersion() >= properties.guidelinesVersion(), store.unseenRecommendations(userId)));
     }
 
     private void enabled() {

@@ -40,6 +40,7 @@ import kotlinx.serialization.Contextual
  * @param name 
  * @param pendingRequests 
  * @param shareWatching 
+ * @param unseenRecommendations 
  * @param visibility 
  */
 @Serializable
@@ -69,6 +70,9 @@ data class OwnSocialProfileResponse (
 
     @SerialName(value = "shareWatching")
     val shareWatching: kotlin.Boolean,
+
+    @SerialName(value = "unseenRecommendations")
+    val unseenRecommendations: kotlin.Int,
 
     @Contextual @SerialName(value = "visibility")
     val visibility: Visibility

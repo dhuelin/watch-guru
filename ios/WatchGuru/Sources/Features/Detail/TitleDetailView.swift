@@ -10,6 +10,15 @@ struct TitleDetailView: View {
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
+    /// The caller's Friends handle when they may recommend; nil hides the action.
+    @State private var ownHandle: String?
+    /// The title's name while the Recommend sheet is up; kept here so a
+    /// reload of the screen underneath cannot empty the sheet.
+    @State private var recommending: RecommendTarget?
+    @State private var recommendNotice: String?
+    /// What to say once the sheet has gone: an alert raised while it is
+    /// still up would never appear.
+    @State private var afterRecommend: String?
 
     var body: some View {
         Group {
@@ -29,6 +38,46 @@ struct TitleDetailView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if ownHandle != nil, case .content = model?.state {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        if case .content(let title) = model?.state {
+                            recommending = RecommendTarget(name: title.primaryTitle)
+                        }
+                    } label: {
+                        Label("Recommend", systemImage: "paperplane")
+                    }
+                }
+            }
+        }
+        .sheet(item: $recommending, onDismiss: {
+            recommendNotice = afterRecommend
+            afterRecommend = nil
+        }) { target in
+            if let ownHandle {
+                NavigationStack {
+                    RecommendView(titleId: titleId, titleName: target.name, ownHandle: ownHandle) { count in
+                        afterRecommend = count == 1
+                            ? String(localized: "Recommended to 1 person")
+                            : String(localized: "Recommended to \(count) people")
+                    }
+                }
+            }
+        }
+        .alert(
+            Text(verbatim: recommendNotice ?? ""),
+            isPresented: Binding(get: { recommendNotice != nil }, set: { if !$0 { recommendNotice = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        }
+        .task {
+            // Whether Recommend is on offer: only to someone in Friends, who
+            // has followers to send it to.
+            if let own = try? await session.client.socialStatus().profile, own.guidelinesAccepted, !own.hidden {
+                ownHandle = own.handle
+            }
+        }
         .task {
             // The country the offers below are for, so the section can name
             // it. Read once per session rather than per title, and only if
@@ -309,4 +358,10 @@ private struct EpisodeProgressView: View {
             }
         }
     }
+}
+
+/// What the Recommend sheet is for.
+private struct RecommendTarget: Identifiable {
+    let id = UUID()
+    let name: String
 }
