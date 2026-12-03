@@ -10,6 +10,8 @@ import kotlinx.serialization.Serializable
 import dev.huelin.watchguru.api.models.FeedPageResponse
 import dev.huelin.watchguru.api.models.FollowResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
+import dev.huelin.watchguru.api.models.Recommend
+import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.ReportUser
 import dev.huelin.watchguru.api.models.SaveSocialProfile
 import dev.huelin.watchguru.api.models.SocialProfileResponse
@@ -67,6 +69,19 @@ interface SocialControllerApi {
      */
     @DELETE("api/v1/social/me")
     suspend fun deleteSocialProfile(): Response<Unit>
+
+    /**
+     * DELETE api/v1/social/recommendations/{id}
+     * 
+     * 
+     * Responses:
+     *  - 204: No Content
+     *
+     * @param id 
+     * @return [Unit]
+     */
+    @DELETE("api/v1/social/recommendations/{id}")
+    suspend fun dismissRecommendation(@Path("id") id: kotlin.Long): Response<Unit>
 
     /**
      * PUT api/v1/social/users/{handle}/follow
@@ -160,6 +175,19 @@ interface SocialControllerApi {
     suspend fun listFollowRequests(@Query("page") page: kotlin.Int? = 0): Response<kotlin.collections.List<SocialUserResponse>>
 
     /**
+     * GET api/v1/social/recommendations
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param page  (optional, default to 0)
+     * @return [kotlin.collections.List<RecommendationResponse>]
+     */
+    @GET("api/v1/social/recommendations")
+    suspend fun listRecommendations(@Query("page") page: kotlin.Int? = 0): Response<kotlin.collections.List<RecommendationResponse>>
+
+    /**
      * GET api/v1/social/users/{handle}/followers
      * 
      * 
@@ -188,6 +216,31 @@ interface SocialControllerApi {
     suspend fun listSocialFollowing(@Path("handle") handle: kotlin.String, @Query("page") page: kotlin.Int? = 0): Response<kotlin.collections.List<SocialUserResponse>>
 
     /**
+     * POST api/v1/social/recommendations/seen
+     * 
+     * 
+     * Responses:
+     *  - 204: No Content
+     *
+     * @return [Unit]
+     */
+    @POST("api/v1/social/recommendations/seen")
+    suspend fun markRecommendationsSeen(): Response<Unit>
+
+    /**
+     * POST api/v1/social/recommendations
+     * 
+     * 
+     * Responses:
+     *  - 204: No Content
+     *
+     * @param recommend 
+     * @return [Unit]
+     */
+    @POST("api/v1/social/recommendations")
+    suspend fun recommendTitle(@Body recommend: Recommend): Response<Unit>
+
+    /**
      * DELETE api/v1/social/followers/{handle}
      * 
      * 
@@ -199,6 +252,20 @@ interface SocialControllerApi {
      */
     @DELETE("api/v1/social/followers/{handle}")
     suspend fun removeFollower(@Path("handle") handle: kotlin.String): Response<Unit>
+
+    /**
+     * POST api/v1/social/recommendations/{id}/report
+     * 
+     * 
+     * Responses:
+     *  - 204: No Content
+     *
+     * @param id 
+     * @param reportUser 
+     * @return [Unit]
+     */
+    @POST("api/v1/social/recommendations/{id}/report")
+    suspend fun reportRecommendation(@Path("id") id: kotlin.Long, @Body reportUser: ReportUser): Response<Unit>
 
     /**
      * POST api/v1/social/users/{handle}/report

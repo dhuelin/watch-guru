@@ -120,6 +120,7 @@ public class SocialStore {
      */
     public void deleteProfile(long userId) {
         jdbc.update("DELETE FROM follow WHERE follower_id = ? OR followee_id = ?", userId, userId);
+        jdbc.update("DELETE FROM recommendation WHERE sender_id = ? OR recipient_id = ?", userId, userId);
         jdbc.update("DELETE FROM social_profile WHERE user_id = ?", userId);
     }
 
@@ -263,6 +264,10 @@ public class SocialStore {
                         DELETE FROM follow
                         WHERE (follower_id = ? AND followee_id = ?) OR (follower_id = ? AND followee_id = ?)""",
                 blockerId, blockedId, blockedId, blockerId);
+        jdbc.update("""
+                        DELETE FROM recommendation
+                        WHERE (sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?)""",
+                blockerId, blockedId, blockedId, blockerId);
     }
 
     public void unblock(long blockerId, long blockedId) {
@@ -294,13 +299,23 @@ public class SocialStore {
      * @return whether a new report was filed
      */
     public boolean report(long reporterId, Profile reported, ReportReason reason, String note, Instant now) {
+        return report(reporterId, reported, reason, note, "PROFILE", null, now);
+    }
+
+    /**
+     * Files a report about a profile ("PROFILE") or something it sent
+     * ("RECOMMENDATION"), keeping {@code content}, what that said. False when
+     * the same reporter already has one open about the same person and kind.
+     */
+    public boolean report(long reporterId, Profile reported, ReportReason reason, String note,
+                          String subject, String content, Instant now) {
         return jdbc.update("""
                         INSERT INTO user_report (reporter_id, reported_id, reason, note,
-                                                 reported_handle, reported_name, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                                                 reported_handle, reported_name, created_at, subject, content)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ON CONFLICT DO NOTHING""",
                 reporterId, reported.userId(), reason.name(), note, reported.handle(), reported.name(),
-                Timestamp.from(now)) > 0;
+                Timestamp.from(now), subject, content) > 0;
     }
 
     /** Reports filed by one user in the last {@code since}, to stop one person flooding the queue. */
@@ -409,6 +424,78 @@ public class SocialStore {
             return statement;
         }, PROFILE).forEach(p -> out.put(p.userId(), p));
         return out;
+    }
+
+    // ---- recommendations --------------------------------------------------
+
+    /** A recommendation as its recipient sees it, with the sender's profile. */
+    public record Recommendation(long id, Profile sender, long titleId, String note, Instant createdAt,
+                                 boolean seen) {
+    }
+
+    private static final RowMapper<Recommendation> RECOMMENDATION = (rs, row) -> {
+        Timestamp seen = rs.getTimestamp(12);
+        return new Recommendation(rs.getLong(8), PROFILE.mapRow(rs, row), rs.getLong(9), rs.getString(10),
+                rs.getTimestamp(11).toInstant(), seen != null);
+    };
+
+    /**
+     * What the recipient may see: from a sender who is not hidden by a
+     * moderator and with no block either way. A sender's later sanction or
+     * block hides what they sent without deleting the evidence.
+     */
+    private static final String RECEIVED = " FROM recommendation r"
+            + " JOIN social_profile p ON p.user_id = r.sender_id" + SANCTION
+            + " WHERE r.recipient_id = ? AND s.hidden_at IS NULL AND" + NOT_BLOCKED;
+
+    /** Sends one; false when the same title already waits in the recipient's list from this sender. */
+    public boolean recommend(long senderId, long recipientId, long titleId, String note, Instant now) {
+        return jdbc.update("""
+                        INSERT INTO recommendation (sender_id, recipient_id, title_id, note, created_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        ON CONFLICT DO NOTHING""",
+                senderId, recipientId, titleId, note, Timestamp.from(now)) > 0;
+    }
+
+    /** How many the sender has sent since {@code since}, dismissed or not. */
+    public int recommendationsSince(long senderId, Instant since) {
+        // Dismissed ones are deleted, so a sender whose recommendations are
+        // all dismissed at once could send again; the cap is a brake, not a
+        // wall, and the recipients chose to follow them.
+        Integer count = jdbc.queryForObject(
+                "SELECT count(*) FROM recommendation WHERE sender_id = ? AND created_at >= ?",
+                Integer.class, senderId, Timestamp.from(since));
+        return count == null ? 0 : count;
+    }
+
+    /** The recipient's recommendations, newest first. */
+    public List<Recommendation> received(long recipientId, int limit, int offset) {
+        return jdbc.query("SELECT " + PROFILE_COLUMNS + ", r.id, r.title_id, r.note, r.created_at, r.seen_at"
+                        + RECEIVED + " ORDER BY r.created_at DESC, r.id DESC LIMIT ? OFFSET ?",
+                RECOMMENDATION, recipientId, recipientId, recipientId, limit, offset);
+    }
+
+    public Optional<Recommendation> received(long recipientId, long id) {
+        return jdbc.query("SELECT " + PROFILE_COLUMNS + ", r.id, r.title_id, r.note, r.created_at, r.seen_at"
+                        + RECEIVED + " AND r.id = ?",
+                RECOMMENDATION, recipientId, recipientId, recipientId, id).stream().findFirst();
+    }
+
+    /** Recommendations the recipient has not looked at yet, for the badge. */
+    public int unseenRecommendations(long recipientId) {
+        Integer count = jdbc.queryForObject("SELECT count(*)" + RECEIVED + " AND r.seen_at IS NULL",
+                Integer.class, recipientId, recipientId, recipientId);
+        return count == null ? 0 : count;
+    }
+
+    public void markRecommendationsSeen(long recipientId, Instant now) {
+        jdbc.update("UPDATE recommendation SET seen_at = ? WHERE recipient_id = ? AND seen_at IS NULL",
+                Timestamp.from(now), recipientId);
+    }
+
+    /** Deletes one of the recipient's own; anybody else's id does nothing. */
+    public void dismiss(long recipientId, long id) {
+        jdbc.update("DELETE FROM recommendation WHERE recipient_id = ? AND id = ?", recipientId, id);
     }
 
     /** Where a page of viewings ends, so the next can start after it. */

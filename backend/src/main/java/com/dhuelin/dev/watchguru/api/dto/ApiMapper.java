@@ -313,6 +313,31 @@ public class ApiMapper {
                 event.isRewatch());
     }
 
+    /** One recommendation. Call {@link CatalogText#prefetch} with the titles first for a list. */
+    public Responses.RecommendationResponse toRecommendation(
+            com.dhuelin.dev.watchguru.social.SocialService.Received received) {
+        var r = received.recommendation();
+        Title title = received.title();
+        java.time.LocalDate released = title.primaryReleaseDate();
+        return new Responses.RecommendationResponse(
+                r.id(),
+                r.sender().handle(),
+                r.sender().name(),
+                title.getId(),
+                title.getTitleType(),
+                text.titleName(title),
+                images.poster(title.getPosterPath()),
+                released == null ? null : released.getYear(),
+                r.note(),
+                r.createdAt(),
+                r.seen());
+    }
+
+    /** Loads the localised names of these titles in one go. */
+    public void prefetchTitles(List<Title> titles) {
+        text.prefetch(titles, List.of(), List.of());
+    }
+
     public Responses.StreamingServiceResponse toService(StreamingService service) {
         return new Responses.StreamingServiceResponse(
                 service.getId(), service.getSlug(), service.getName(),

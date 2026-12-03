@@ -54,6 +54,7 @@ class WatchGuruApplicationTests {
                 "notification_delivery",
                 "notification_preference",
                 "oauth_state",
+                "recommendation",
                 "refresh_token",
                 "season",
                 "season_translation",

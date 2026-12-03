@@ -27,6 +27,14 @@ public class SocialException extends RuntimeException {
     public static final String BANNED = "social_banned";
     public static final String TOO_MANY_FOLLOWS = "too_many_follows";
     public static final String TOO_MANY_REPORTS = "too_many_reports";
+    public static final String TOO_MANY_RECOMMENDATIONS = "too_many_recommendations";
+    /** No recipients, or more than one recommendation may go to. */
+    public static final String RECIPIENTS_INVALID = "recipients_invalid";
+    /** A recommendation's note is too long. */
+    public static final String NOTE_INVALID = "note_invalid";
+    /** The title does not exist, or may not be recommended (adult titles). */
+    public static final String TITLE_NOT_FOUND = "title_not_found";
+    public static final String RECOMMENDATION_NOT_FOUND = "recommendation_not_found";
 
     private final HttpStatus status;
     private final String code;

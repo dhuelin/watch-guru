@@ -1145,6 +1145,117 @@
         "tags" : [ "social-controller" ]
       }
     },
+    "/api/v1/social/recommendations" : {
+      "get" : {
+        "operationId" : "listRecommendations",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RecommendationResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      },
+      "post" : {
+        "operationId" : "recommendTitle",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Recommend"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/recommendations/seen" : {
+      "post" : {
+        "operationId" : "markRecommendationsSeen",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/recommendations/{id}" : {
+      "delete" : {
+        "operationId" : "dismissRecommendation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/recommendations/{id}/report" : {
+      "post" : {
+        "operationId" : "reportRecommendation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportUser"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
     "/api/v1/social/requests" : {
       "get" : {
         "operationId" : "listFollowRequests",
@@ -2363,11 +2474,15 @@
           "shareWatching" : {
             "type" : "boolean"
           },
+          "unseenRecommendations" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "visibility" : {
             "$ref" : "#/components/schemas/Visibility"
           }
         },
-        "required" : [ "followers", "following", "guidelinesAccepted", "handle", "hidden", "name", "pendingRequests", "shareWatching", "visibility" ]
+        "required" : [ "followers", "following", "guidelinesAccepted", "handle", "hidden", "name", "pendingRequests", "shareWatching", "unseenRecommendations", "visibility" ]
       },
       "PreviewImport" : {
         "type" : "object",
@@ -2379,6 +2494,77 @@
           }
         },
         "required" : [ "content" ]
+      },
+      "Recommend" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "description" : "Optional, at most 200 characters, one line.",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "to" : {
+            "type" : "array",
+            "description" : "Handles of the caller's followers to send it to, 1 to 20.",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 31,
+              "minLength" : 0
+            },
+            "maxItems" : 20,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "titleId", "to" ]
+      },
+      "RecommendationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "handle" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "seen" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "titleType" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV_SERIES" ]
+          },
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "createdAt", "handle", "id", "name", "seen", "title", "titleId", "titleType" ]
       },
       "RefreshSession" : {
         "type" : "object",
