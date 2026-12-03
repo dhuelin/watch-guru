@@ -16,7 +16,20 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** One question being written; [correct] indexes [options]. */
-data class DraftQuestion(val text: String = "", val options: List<String> = listOf("", ""), val correct: Int = 0)
+data class DraftQuestion(
+    val id: Long = nextDraftId++,
+    val text: String = "",
+    val options: List<String> = listOf("", ""),
+    val correct: Int = 0,
+) {
+    /** Nothing typed yet. */
+    val blank: Boolean get() = text.isBlank() && options.all { it.isBlank() }
+}
+
+private var nextDraftId = 0L
+
+/** As the server compares answers: spaces collapsed, ends trimmed, case ignored. */
+internal fun normalised(text: String): String = text.trim().replace(Regex("\\s+"), " ").lowercase()
 
 /**
  * Writing a quiz about a title. The limits are the server's, checked here as
@@ -99,7 +112,7 @@ class WriteQuizViewModel @Inject constructor(
     fun problem(question: DraftQuestion): Problem? = when {
         question.text.isBlank() -> Problem.NO_QUESTION
         question.options.any { it.isBlank() } -> Problem.EMPTY_ANSWER
-        question.options.map { it.trim().lowercase() }.toSet().size < question.options.size -> Problem.SAME_ANSWERS
+        question.options.map(::normalised).toSet().size < question.options.size -> Problem.SAME_ANSWERS
         else -> null
     }
 
@@ -119,6 +132,9 @@ class WriteQuizViewModel @Inject constructor(
             _saving.value = false
         }
     }
+
+    /** Whether leaving would throw something away. */
+    fun hasEdits(): Boolean = _questions.value.any { !it.blank }
 
     fun dismissFailure() {
         _failure.value = null

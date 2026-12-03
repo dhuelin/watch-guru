@@ -67,7 +67,9 @@ class QuizListViewModel @Inject constructor(
         }
         viewModelScope.launch {
             val own = (social.status() as? ApiResult.Success)?.value?.profile
-            _canWrite.value = own != null && own.guidelinesAccepted && !own.hidden
+            // Not for "only me": nobody else could see the quiz.
+            _canWrite.value = own != null && own.guidelinesAccepted && !own.hidden &&
+                own.visibility != dev.huelin.watchguru.api.models.Visibility.ONLY_ME
         }
     }
 

@@ -211,7 +211,7 @@ watch-guru:
     enabled: ${WATCH_GURU_SOCIAL_ENABLED:true}
     # Raise when the community guidelines change in substance: every user is
     # asked to agree again before they can use Friends.
-    guidelines-version: ${WATCH_GURU_SOCIAL_GUIDELINES_VERSION:1}
+    guidelines-version: ${WATCH_GURU_SOCIAL_GUIDELINES_VERSION:2}
 
 management:
   endpoints:

@@ -100,7 +100,7 @@ struct QuizListView: View {
 
     private func load() async {
         if let own = try? await session.client.socialStatus().profile {
-            canWrite = own.guidelinesAccepted && !own.hidden
+            canWrite = own.guidelinesAccepted && !own.hidden && own.visibility != .onlyMe
         }
         do {
             let page = try await session.client.quizzes(titleId: titleId, page: 0)
@@ -164,11 +164,7 @@ struct QuizRow: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    private var byLine: String {
-        item.official
-            ? String(localized: "Watch Guru quiz")
-            : String(localized: "by \(item.authorName ?? "")")
-    }
+    private var byLine: String { item.byLine }
 
     private var details: String {
         var parts = [item.questionCount == 1
@@ -182,6 +178,17 @@ struct QuizRow: View {
             parts.append(String(localized: "average \(percent)"))
         }
         return parts.joined(separator: " · ")
+    }
+}
+
+extension QuizSummaryResponse {
+    /// "Watch Guru quiz", or "by Name (@handle)": the handle too, since a
+    /// name alone can be anybody's.
+    var byLine: String {
+        if official { return String(localized: "Watch Guru quiz") }
+        let name = authorName ?? ""
+        let handle = authorHandle ?? ""
+        return String(localized: "by \(name) (@\(handle))")
     }
 }
 

@@ -53,7 +53,7 @@ class QuizViewModel @Inject constructor(
     private val _reported = MutableStateFlow(false)
     val reported: StateFlow<Boolean> = _reported.asStateFlow()
 
-    /** Deleted: the screen goes back. */
+    /** Deleted, or its author blocked: the screen goes back. */
     private val _gone = MutableStateFlow(false)
     val gone: StateFlow<Boolean> = _gone.asStateFlow()
 
@@ -113,6 +113,11 @@ class QuizViewModel @Inject constructor(
 
     fun report(reason: ReportReason, note: String?) {
         act({ social.reportQuiz(quizId, reason, note) }) { _reported.value = true }
+    }
+
+    /** Blocks the author: their quizzes and everything else of theirs go, so the screen does too. */
+    fun blockAuthor(handle: String) {
+        act({ social.block(handle) }) { _gone.value = true }
     }
 
     fun delete() {

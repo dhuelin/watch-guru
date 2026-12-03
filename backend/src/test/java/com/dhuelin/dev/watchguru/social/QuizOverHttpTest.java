@@ -85,7 +85,7 @@ class QuizOverHttpTest {
 
     private void profile(String bearer, String handle) throws Exception {
         json(bearer, put("/api/v1/social/me"), """
-                {"handle":"%s","name":"%s","visibility":"EVERYONE","acceptedGuidelinesVersion":1}"""
+                {"handle":"%s","name":"%s","visibility":"EVERYONE","acceptedGuidelinesVersion":2}"""
                 .formatted(handle, handle)).andExpect(status().isOk());
     }
 
@@ -242,6 +242,10 @@ class QuizOverHttpTest {
 
         as(bob, get("/api/v1/social/quizzes/" + id)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.quiz.mine").value(false));
+        // The author's own go is scored but not counted among the players.
+        answer(alice, id, "[0,0,1]").andExpect(jsonPath("$.score").value(3));
+        as(bob, get("/api/v1/social/quizzes/" + id)).andExpect(jsonPath("$.quiz.takers").value(0))
+                .andExpect(jsonPath("$.quiz.averagePercent").doesNotExist());
         // Without a profile, only the shipped ones.
         as(carol, get("/api/v1/social/quizzes/" + id)).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(SocialException.QUIZ_NOT_FOUND));
@@ -265,6 +269,19 @@ class QuizOverHttpTest {
         as(alice, get("/api/v1/social/quizzes/" + id)).andExpect(status().isOk());
         jdbc.update("DELETE FROM social_sanction WHERE user_id = (SELECT user_id FROM social_profile WHERE handle = ?)",
                 aliceHandle);
+
+        // An author who goes "only me" takes their quizzes with them, and cannot write more.
+        json(alice, put("/api/v1/social/me"), """
+                {"handle":"%s","name":"%s","visibility":"ONLY_ME","acceptedGuidelinesVersion":2}"""
+                .formatted(aliceHandle, aliceHandle)).andExpect(status().isOk());
+        as(bob, get("/api/v1/social/quizzes/" + id)).andExpect(status().isNotFound());
+        as(alice, get("/api/v1/social/quizzes/" + id)).andExpect(status().isOk());
+        create(alice, film, THREE).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(SocialException.PROFILE_PRIVATE));
+        json(alice, put("/api/v1/social/me"), """
+                {"handle":"%s","name":"%s","visibility":"EVERYONE","acceptedGuidelinesVersion":2}"""
+                .formatted(aliceHandle, aliceHandle)).andExpect(status().isOk());
+        as(bob, get("/api/v1/social/quizzes/" + id)).andExpect(status().isOk());
 
         // A moderator's take-down hides it from everybody.
         jdbc.update("UPDATE quiz SET removed_at = now() WHERE id = ?", id);
@@ -307,6 +324,9 @@ class QuizOverHttpTest {
         json(carol, post("/api/v1/social/quizzes/" + id + "/report"), "{\"reason\":\"SPAM\"}")
                 .andExpect(status().isConflict());
         json(bob, post("/api/v1/social/quizzes/" + id + "/report"), "{\"reason\":\"ABUSE\",\"note\":\" mean \"}")
+                .andExpect(status().isNoContent());
+        // Again while the first is open: accepted, and nothing more filed.
+        json(bob, post("/api/v1/social/quizzes/" + id + "/report"), "{\"reason\":\"SPAM\"}")
                 .andExpect(status().isNoContent());
 
         List<Map<String, Object>> reports = jdbc.queryForList(

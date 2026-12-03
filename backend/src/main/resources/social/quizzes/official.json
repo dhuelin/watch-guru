@@ -260,12 +260,12 @@
     "answer": 1
    },
    {
-    "q": "What does the company sell?",
+    "q": "Who plays Michael Scott?",
     "options": [
-     "Insurance",
-     "Paper",
-     "Printers",
-     "Office furniture"
+     "Ricky Gervais",
+     "Steve Carell",
+     "Rainn Wilson",
+     "John Krasinski"
     ],
     "answer": 1
    },
@@ -1000,12 +1000,12 @@
     "answer": 2
    },
    {
-    "q": "Which player number is Seong Gi-hun?",
+    "q": "Which game is played with a long rope?",
     "options": [
-     "456",
-     "218",
-     "067",
-     "001"
+     "Tug of war",
+     "Dodgeball",
+     "Hopscotch",
+     "Marbles"
     ],
     "answer": 0
    }
@@ -1058,12 +1058,12 @@
     "answer": 1
    },
    {
-    "q": "Who is Prime Minister when the series begins?",
+    "q": "Who is Prime Minister when Elizabeth becomes Queen?",
     "options": [
      "Winston Churchill",
      "Anthony Eden",
      "Harold Wilson",
-     "Clement Attlee"
+     "Margaret Thatcher"
     ],
     "answer": 0
    },
@@ -1970,12 +1970,12 @@
   "title": "Inception",
   "questions": [
    {
-    "q": "What is Cobb's totem?",
+    "q": "What does Cobb spin to tell a dream from reality?",
     "options": [
-     "A chess piece",
-     "A spinning top",
-     "A loaded die",
-     "A coin"
+     "A coin",
+     "A top",
+     "A ring",
+     "A die"
     ],
     "answer": 1
    },
@@ -2088,12 +2088,12 @@
     "answer": 3
    },
    {
-    "q": "Which agent hunts Neo?",
+    "q": "Which agent interrogates Morpheus?",
     "options": [
-     "Agent Brown",
-     "Agent Johnson",
+     "Agent Coulson",
+     "Agent Mulder",
      "Agent Smith",
-     "Agent Jones"
+     "Agent Carter"
     ],
     "answer": 2
    }

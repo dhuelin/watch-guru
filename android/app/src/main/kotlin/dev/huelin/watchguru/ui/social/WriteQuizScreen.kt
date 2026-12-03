@@ -18,6 +18,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,6 +75,15 @@ fun WriteQuizScreen(
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var showProblems by rememberSaveable { mutableStateOf(false) }
+    var confirmingDiscard by rememberSaveable { mutableStateOf(false) }
+    val leave: () -> Unit = {
+        if (viewModel.hasEdits() && saved == null) {
+            confirmingDiscard = true
+        } else {
+            onBack()
+        }
+    }
+    BackHandler(onBack = leave)
 
     LaunchedEffect(saved) { saved?.let(onSaved) }
     val failureText = failure?.let {
@@ -98,7 +109,7 @@ fun WriteQuizScreen(
                         ?: stringResource(R.string.social_quiz_write))
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = leave) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
@@ -128,7 +139,7 @@ fun WriteQuizScreen(
                     modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
-            itemsIndexed(questions) { index, question ->
+            itemsIndexed(questions, key = { _, question -> question.id }) { index, question ->
                 QuestionEditor(
                     index = index,
                     question = question,
@@ -149,6 +160,23 @@ fun WriteQuizScreen(
             }
         }
     }
+    if (confirmingDiscard) {
+        DiscardDialog(onDiscard = { confirmingDiscard = false; onBack() }, onKeep = { confirmingDiscard = false })
+    }
+}
+
+@Composable
+private fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text(stringResource(R.string.social_quiz_discard_title)) },
+        confirmButton = {
+            TextButton(onClick = onDiscard) {
+                Text(stringResource(R.string.social_quiz_discard), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onKeep) { Text(stringResource(R.string.social_quiz_keep_editing)) } },
+    )
 }
 
 @Composable

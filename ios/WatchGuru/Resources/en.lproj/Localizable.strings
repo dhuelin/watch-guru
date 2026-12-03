@@ -484,7 +484,6 @@
 "Fill in every answer, or remove the empty ones." = "Fill in every answer, or remove the empty ones.";
 "The answers must differ." = "The answers must differ.";
 "You: %lld/%lld" = "You: %1$lld/%2$lld";
-"by %@" = "by %@";
 "%lld questions" = "%lld questions";
 "%lld players" = "%lld players";
 "average %@" = "average %@";
@@ -499,3 +498,10 @@
 "Remove question %lld" = "Remove question %lld";
 "Question %lld" = "Question %lld";
 "Quiz: %@" = "Quiz: %@";
+"Discard this quiz?" = "Discard this quiz?";
+"Discard" = "Discard";
+"Keep editing" = "Keep editing";
+"Quizzes need a profile other people can see. Change who can follow you in your Friends profile." = "Quizzes need a profile other people can see. Change who can follow you in your Friends profile.";
+"by %@ (@%@)" = "by %1$@ (@%2$@)";
+"Block @%@" = "Block @%@";
+"%lld of %lld right" = "%1$lld of %2$lld right";

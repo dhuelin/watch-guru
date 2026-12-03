@@ -463,8 +463,14 @@
     <string name="social_handle">\@%1$s</string>
 
     <!-- Quizzes (#90, step 4) -->
+    <string name="social_error_profile_private">Für ein Quiz brauchst du ein Profil, das andere sehen können. Ändere in deinem Freunde-Profil, wer dir folgen kann.</string>
+    <string name="social_quiz_block_author">@%1$s blockieren</string>
+    <string name="social_quiz_score_spoken">%1$d von %2$d richtig</string>
+    <string name="social_quiz_discard_title">Dieses Quiz verwerfen?</string>
+    <string name="social_quiz_discard">Verwerfen</string>
+    <string name="social_quiz_keep_editing">Weiter bearbeiten</string>
     <string name="social_quizzes">Quiz</string>
-    <string name="social_quizzes_open">Quiz öffnen</string>
+    <string name="social_quizzes_open">Quiz-Übersicht öffnen</string>
     <string name="social_quizzes_subtitle">Teste dein Wissen über Filme und Serien</string>
     <string name="social_quizzes_take">Ein Quiz spielen</string>
     <string name="social_quizzes_empty">Hier gibt es noch kein Quiz.</string>

@@ -22,6 +22,8 @@ struct TitleDetailView: View {
     /// The quizzes about this title; nil until loaded, or when Friends is off.
     @State private var quizzes: [QuizSummaryResponse]?
     @State private var quizRoute: QuizRoute?
+    /// In Friends with a profile others can see: nobody else could see a quiz by "only me".
+    @State private var canWriteQuiz = false
 
     var body: some View {
         Group {
@@ -82,6 +84,7 @@ struct TitleDetailView: View {
             // has followers to send it to.
             if let own = try? await session.client.socialStatus().profile, own.guidelinesAccepted, !own.hidden {
                 ownHandle = own.handle
+                canWriteQuiz = own.visibility != .onlyMe
             }
         }
         .task {
@@ -208,8 +211,8 @@ struct TitleDetailView: View {
 
                 // After where to watch, before the episodes, which for a long
                 // series would bury it.
-                if let quizzes, !quizzes.isEmpty || ownHandle != nil {
-                    TitleQuizzesSection(titleId: titleId, quizzes: quizzes, canWrite: ownHandle != nil) {
+                if let quizzes, !quizzes.isEmpty || canWriteQuiz {
+                    TitleQuizzesSection(titleId: titleId, quizzes: quizzes, canWrite: canWriteQuiz) {
                         quizRoute = $0
                     }
                     .buttonStyle(.borderless)

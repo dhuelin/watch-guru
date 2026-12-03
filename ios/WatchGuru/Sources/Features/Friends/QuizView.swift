@@ -17,6 +17,7 @@ struct QuizView: View {
     @State private var notice: String?
     @State private var reporting = false
     @State private var confirmingDelete = false
+    @State private var confirmingBlock = false
     @State private var openTitle: Int64?
     /// What to say once the report sheet has gone: an alert raised while it
     /// is still up would never appear.
@@ -25,8 +26,10 @@ struct QuizView: View {
     var body: some View {
         Group {
             switch state {
-            case .loading, .empty:
+            case .loading:
                 ProgressView()
+            case .empty:
+                FullScreenMessage(title: String(localized: "This quiz isn't available any more."), symbol: "questionmark.bubble")
             case .failed(let failure):
                 SocialFailureView(failure: failure) { Task { await load() } }
             case .content(let quiz), .refreshing(let quiz):
@@ -49,6 +52,11 @@ struct QuizView: View {
                             Button("Report", systemImage: "exclamationmark.bubble", role: .destructive) {
                                 reporting = true
                             }
+                            if let handle = summary.authorHandle {
+                                Button("Block @\(handle)", systemImage: "hand.raised", role: .destructive) {
+                                    confirmingBlock = true
+                                }
+                            }
                         }
                     } label: {
                         Label("More options", systemImage: "ellipsis.circle")
@@ -70,6 +78,15 @@ struct QuizView: View {
                     }
                 }
             }
+        }
+        .confirmationDialog(
+            Text("Block @\(state.value?.quiz.authorHandle ?? "")"),
+            isPresented: $confirmingBlock,
+            titleVisibility: .visible
+        ) {
+            Button("Block", role: .destructive) { Task { await blockAuthor() } }
+        } message: {
+            Text("You won't see each other or be able to follow each other, and any follows between you end. They won't be told.")
         }
         .confirmationDialog("Delete this quiz?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete quiz", role: .destructive) { Task { await delete() } }
@@ -94,9 +111,7 @@ struct QuizView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: summary.year.map { "\(summary.title) (\($0))" } ?? summary.title)
                     .font(.headline).lineLimit(2)
-                Text(verbatim: summary.official
-                    ? String(localized: "Watch Guru quiz")
-                    : String(localized: "by \(summary.authorName ?? "")"))
+                Text(verbatim: summary.byLine)
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()
@@ -189,8 +204,10 @@ struct QuizView: View {
             Section {
                 VStack(spacing: 6) {
                     Text(verbatim: "\(result.score) / \(result.total)")
-                        .font(.system(size: 56, weight: .bold, design: .rounded))
+                        .font(.largeTitle.weight(.bold))
+                        .fontDesign(.rounded)
                         .foregroundStyle(.tint)
+                        .accessibilityLabel(Text("\(result.score) of \(result.total) right"))
                     Text(verdict(result)).font(.headline)
                     if !result.first {
                         Text("Only your first go counts: \(result.firstScore) of \(result.total).")
@@ -273,6 +290,18 @@ struct QuizView: View {
         } catch {
             afterReport = error.socialMessage
             return false
+        }
+    }
+
+    private func blockAuthor() async {
+        guard let handle = state.value?.quiz.authorHandle else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            try await session.client.block(handle: handle)
+            dismiss()
+        } catch {
+            notice = error.socialMessage
         }
     }
 

@@ -19,6 +19,8 @@ struct WriteQuizView: View {
     let saved: (Int64) -> Void
 
     @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmingDiscard = false
     @State private var titleName: String?
     @State private var questions: [Draft] = (0..<Self.questionsMin).map { _ in Draft() }
     @State private var isSaving = false
@@ -36,11 +38,23 @@ struct WriteQuizView: View {
             if options.contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
                 return "Fill in every answer, or remove the empty ones."
             }
-            let distinct = Set(options.map { $0.trimmingCharacters(in: .whitespaces).lowercased() })
+            // As the server compares them: spaces collapsed, case ignored.
+            let distinct = Set(options.map {
+                $0.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
+            })
             if distinct.count < options.count { return "The answers must differ." }
             return nil
         }
+
+        /// Nothing typed yet.
+        var isBlank: Bool {
+            text.trimmingCharacters(in: .whitespaces).isEmpty
+                && options.allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty }
+        }
     }
+
+    /// Whether leaving would throw something away.
+    private var hasEdits: Bool { questions.contains { !$0.isBlank } }
 
     var body: some View {
         Form {
@@ -113,7 +127,15 @@ struct WriteQuizView: View {
         .disabled(isSaving)
         .navigationTitle(titleName.map { Text("Quiz: \($0)") } ?? Text("Write a quiz"))
         .navigationBarTitleDisplayMode(.inline)
+        // A half-written quiz is not thrown away by a stray Back.
+        .navigationBarBackButtonHidden(hasEdits)
         .toolbar {
+            if hasEdits {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { confirmingDiscard = true }
+                        .disabled(isSaving)
+                }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 if isSaving {
                     ProgressView()
@@ -123,6 +145,10 @@ struct WriteQuizView: View {
             }
         }
         .interactiveDismissDisabled(isSaving)
+        .confirmationDialog("Discard this quiz?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) { dismiss() }
+            Button("Keep editing", role: .cancel) {}
+        }
         .task { titleName = try? await session.client.title(titleId).primaryTitle }
         .alert(
             Text(verbatim: failure ?? ""),

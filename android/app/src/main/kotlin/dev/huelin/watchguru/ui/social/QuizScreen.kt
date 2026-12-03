@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -89,6 +90,7 @@ fun QuizScreen(
     var menu by remember { mutableStateOf(false) }
     var reporting by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var blocking by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(gone) { if (gone) onBack() }
     val failureText = failure?.let { socialFailureMessage(it) }
@@ -136,6 +138,13 @@ fun QuizScreen(
                                         enabled = !busy,
                                         onClick = { menu = false; reporting = true },
                                     )
+                                    loaded.authorHandle?.let { handle ->
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.social_quiz_block_author, handle)) },
+                                            enabled = !busy,
+                                            onClick = { menu = false; blocking = true },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -182,6 +191,22 @@ fun QuizScreen(
             name = stringResource(R.string.social_quiz_report_name, loaded.authorName.orEmpty()),
             onSend = { reason, note -> viewModel.report(reason, note) },
             onDismiss = { reporting = false },
+        )
+    }
+    val author = loaded?.authorHandle
+    if (blocking && author != null) {
+        AlertDialog(
+            onDismissRequest = { blocking = false },
+            title = { Text(stringResource(R.string.social_quiz_block_author, author)) },
+            text = { Text(stringResource(R.string.social_block_message)) },
+            confirmButton = {
+                TextButton(onClick = { blocking = false; viewModel.blockAuthor(author) }) {
+                    Text(stringResource(R.string.social_block), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { blocking = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
         )
     }
     if (deleting) {
@@ -234,7 +259,7 @@ private fun QuizHeader(summary: QuizSummaryResponse, onOpenTitle: (Long) -> Unit
                 text = if (summary.official) {
                     stringResource(R.string.social_quiz_by_service)
                 } else {
-                    stringResource(R.string.social_quiz_by, summary.authorName.orEmpty())
+                    quizAuthor(summary)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -344,6 +369,7 @@ private fun Scored(
     onDone: () -> Unit,
     modifier: Modifier,
 ) {
+    val scoreLabel = stringResource(R.string.social_quiz_score_spoken, result.score, result.total)
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -354,7 +380,10 @@ private fun Scored(
             text = stringResource(R.string.social_quiz_score, result.score, result.total),
             style = MaterialTheme.typography.displayMedium,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            modifier = Modifier.padding(top = 16.dp).semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = scoreLabel
+            },
         )
         Text(
             text = stringResource(

@@ -74,3 +74,6 @@ ALTER TABLE user_report DROP CONSTRAINT user_report_subject;
 ALTER TABLE user_report ADD CONSTRAINT user_report_subject
     CHECK (subject IN ('PROFILE', 'RECOMMENDATION', 'QUIZ'));
 ALTER TABLE user_report ALTER COLUMN content TYPE VARCHAR(4000);
+-- One open report per person per quiz: content starts "quiz <id> on ...".
+CREATE UNIQUE INDEX ux_user_report_open_quiz ON user_report (reporter_id, split_part(content, ' on ', 1))
+    WHERE subject = 'QUIZ' AND resolved_at IS NULL;

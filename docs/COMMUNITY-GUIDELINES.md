@@ -4,7 +4,7 @@ title: Watch Guru — Community Guidelines
 
 # Watch Guru — Community Guidelines
 
-**Version 1 · 2 December 2026**
+**Version 2 · 3 December 2026**
 
 <!--
 Published at https://dhuelin.github.io/watch-guru/COMMUNITY-GUIDELINES.html,

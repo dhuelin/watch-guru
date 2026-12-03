@@ -80,7 +80,7 @@ class SocialOverHttpTest {
                 .header(HttpHeaders.AUTHORIZATION, bearer)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"handle":"%s","name":"%s","visibility":"%s","acceptedGuidelinesVersion":1}"""
+                        {"handle":"%s","name":"%s","visibility":"%s","acceptedGuidelinesVersion":2}"""
                         .formatted(handle, name, visibility)));
     }
 
@@ -95,7 +95,7 @@ class SocialOverHttpTest {
         as(alice, get("/api/v1/social/me"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.enabled").value(true))
-                .andExpect(jsonPath("$.guidelinesVersion").value(1))
+                .andExpect(jsonPath("$.guidelinesVersion").value(2))
                 .andExpect(jsonPath("$.profile").doesNotExist());
 
         as(alice, get("/api/v1/social/users").param("query", "bo"))
@@ -440,7 +440,7 @@ class SocialOverHttpTest {
                 .header(HttpHeaders.AUTHORIZATION, bearer)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"handle":"%s","name":"%s","visibility":"EVERYONE","shareWatching":%s,"acceptedGuidelinesVersion":1}"""
+                        {"handle":"%s","name":"%s","visibility":"EVERYONE","shareWatching":%s,"acceptedGuidelinesVersion":2}"""
                         .formatted(handle, name, share)));
     }
 
@@ -558,7 +558,7 @@ class SocialOverHttpTest {
                 .header(HttpHeaders.AUTHORIZATION, alice)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"handle":"%s","name":"Alice","visibility":"APPROVED","shareWatching":true,"acceptedGuidelinesVersion":1}"""
+                        {"handle":"%s","name":"Alice","visibility":"APPROVED","shareWatching":true,"acceptedGuidelinesVersion":2}"""
                         .formatted(aliceHandle))).andExpect(status().isOk());
         sharingSince(aliceHandle, java.time.Duration.ofDays(1));
         profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());

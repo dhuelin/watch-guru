@@ -20,6 +20,7 @@ enum SocialCode {
     static let tooManyRecommendations = "too_many_recommendations"
     static let noteInvalid = "note_invalid"
     static let titleNotFound = "title_not_found"
+    static let profilePrivate = "profile_private"
     static let quizNotFound = "quiz_not_found"
     static let quizInvalid = "quiz_invalid"
     static let tooManyQuizzes = "too_many_quizzes"
@@ -59,6 +60,8 @@ extension APIFailure {
             String(localized: "You've sent a lot of recommendations today. Please try again tomorrow.")
         case SocialCode.noteInvalid: String(localized: "A note can be up to 200 characters.")
         case SocialCode.titleNotFound: String(localized: "This title can't be recommended.")
+        case SocialCode.profilePrivate:
+            String(localized: "Quizzes need a profile other people can see. Change who can follow you in your Friends profile.")
         case SocialCode.quizNotFound: String(localized: "This quiz isn't available any more.")
         case SocialCode.quizInvalid:
             String(localized: "Check the quiz: 3 to 15 questions, each with 2 to 4 different answers and the right one marked.")

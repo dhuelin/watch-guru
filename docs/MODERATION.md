@@ -129,7 +129,7 @@ WHERE id = :report_id;
 A change to what people agree to (not a typo) needs everybody to agree again:
 
 1. Edit [`COMMUNITY-GUIDELINES.md`](COMMUNITY-GUIDELINES.md) and its version line.
-2. Raise `WATCH_GURU_SOCIAL_GUIDELINES_VERSION` (default `1`) in the
+2. Raise `WATCH_GURU_SOCIAL_GUIDELINES_VERSION` (default `2` since quizzes, 3 December 2026) in the
    deployment. Until they agree to the new version, users see a notice on the
    Friends tab and every social action but reading their own status is refused.
 
@@ -139,7 +139,9 @@ The quizzes the service ships with are in
 `backend/src/main/resources/social/quizzes/official.json`, one per title,
 keyed by `key`. Every start brings the database in line with the file: new
 ones are added, changed questions replace the old ones (scores stay), and a
-key taken out of the file takes its quiz down. They cannot be reported. At
+key taken out of the file takes its quiz down. They cannot be reported, and
+the file is the only way to take one down: `removed_at` set by hand is cleared
+at the next start while the key is still in the file. At
 start the titles they are about are also fetched into the catalogue, so they
 show a poster; a title whose name does not match the file is logged as a
 `WARN` ("check its id"), since the TMDB ids were written by hand.

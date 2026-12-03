@@ -10,6 +10,8 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -51,12 +53,15 @@ public class OfficialQuizzes {
     private final TitleRepository titles;
     private final CatalogService catalog;
     private final Clock clock;
+    private final TransactionTemplate transaction;
 
-    public OfficialQuizzes(QuizStore store, TitleRepository titles, CatalogService catalog, Clock clock) {
+    public OfficialQuizzes(QuizStore store, TitleRepository titles, CatalogService catalog, Clock clock,
+                           PlatformTransactionManager transactions) {
         this.store = store;
         this.titles = titles;
         this.catalog = catalog;
         this.clock = clock;
+        this.transaction = new TransactionTemplate(transactions);
     }
 
     /** The file's quizzes. */
@@ -71,12 +76,27 @@ public class OfficialQuizzes {
     @EventListener(ApplicationReadyEvent.class)
     public void atStartup() {
         List<Entry> entries = load();
-        sync(entries);
+        try {
+            sync(entries);
+        } catch (RuntimeException e) {
+            // Not a reason to stay down: the quizzes from the last start are
+            // still there, and the next start tries again.
+            log.error("Official quizzes: could not bring them in line with {}", FILE, e);
+            return;
+        }
         Thread.ofVirtual().name("official-quiz-titles").start(() -> importTitles(entries));
     }
 
-    /** Brings the database in line with the file. */
+    /**
+     * Brings the database in line with the file, all or nothing, one
+     * instance at a time: two starting together would otherwise both insert.
+     */
     void sync(List<Entry> entries) {
+        transaction.executeWithoutResult(status -> syncLocked(entries));
+    }
+
+    private void syncLocked(List<Entry> entries) {
+        store.lockOfficial();
         for (Entry e : entries) {
             store.upsertOfficial(e.key(), e.type(), e.tmdbId(), e.title(), "en", questions(e), clock.instant());
         }

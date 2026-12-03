@@ -351,7 +351,8 @@ public class ApiMapper {
                 s.authorName(),
                 s.questions(),
                 s.takers(),
-                s.averageScore() == null ? null : (int) Math.round(s.averageScore() * 100),
+                // Not for one or two players, whose average would be their own score.
+                s.averageScore() == null || s.takers() < 3 ? null : (int) Math.round(s.averageScore() * 100),
                 s.yourScore(),
                 s.yourTotal(),
                 s.createdAt(),

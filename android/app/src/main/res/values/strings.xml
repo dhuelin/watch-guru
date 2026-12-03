@@ -510,6 +510,12 @@
     <string name="social_handle">\@%1$s</string>
 
     <!-- Quizzes (#90, step 4) -->
+    <string name="social_error_profile_private">Quizzes need a profile other people can see. Change who can follow you in your Friends profile.</string>
+    <string name="social_quiz_block_author">Block @%1$s</string>
+    <string name="social_quiz_score_spoken">%1$d of %2$d right</string>
+    <string name="social_quiz_discard_title">Discard this quiz?</string>
+    <string name="social_quiz_discard">Discard</string>
+    <string name="social_quiz_keep_editing">Keep editing</string>
     <string name="social_quizzes">Quizzes</string>
     <string name="social_quizzes_open">Open quizzes</string>
     <string name="social_quizzes_subtitle">Test what you know about films and series</string>

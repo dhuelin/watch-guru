@@ -186,6 +186,7 @@ object SocialCodes {
     const val TOO_MANY_RECOMMENDATIONS = "too_many_recommendations"
     const val NOTE_INVALID = "note_invalid"
     const val TITLE_NOT_FOUND = "title_not_found"
+    const val PROFILE_PRIVATE = "profile_private"
     const val QUIZ_NOT_FOUND = "quiz_not_found"
     const val QUIZ_INVALID = "quiz_invalid"
     const val TOO_MANY_QUIZZES = "too_many_quizzes"

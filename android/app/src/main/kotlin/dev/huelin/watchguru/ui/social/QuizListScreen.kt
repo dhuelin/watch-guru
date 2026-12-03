@@ -114,7 +114,7 @@ internal fun QuizRow(item: QuizSummaryResponse, showTitle: Boolean, onClick: () 
     val by = if (item.official) {
         stringResource(R.string.social_quiz_by_service)
     } else {
-        stringResource(R.string.social_quiz_by, item.authorName.orEmpty())
+        quizAuthor(item)
     }
     val details = buildList {
         add(pluralStringResource(R.plurals.social_quiz_questions, item.questionCount, item.questionCount))
@@ -153,6 +153,11 @@ internal fun QuizRow(item: QuizSummaryResponse, showTitle: Boolean, onClick: () 
         ),
     )
 }
+
+/** "by Name (@handle)": the handle too, since a name alone can be anybody's. */
+@Composable
+internal fun quizAuthor(item: QuizSummaryResponse): String =
+    stringResource(R.string.social_quiz_by, "${item.authorName.orEmpty()} (${stringResource(R.string.social_handle, item.authorHandle.orEmpty())})")
 
 /** Calls [reload] each time the screen comes back into view, not the first time. */
 @Composable

@@ -22,7 +22,8 @@ import java.util.Optional;
  * <p>Which quizzes a viewer may see is decided in the one query that lists
  * them, as for people: the service's own quizzes for everybody, the viewer's
  * own, and, when the viewer may reach other people, those of authors who are
- * not hidden and with no block either way.
+ * not hidden, whose profile others may see (not "only me"), and with no block
+ * either way. Takers and the average leave out the author's own go.
  */
 @Repository
 public class QuizStore {
@@ -49,8 +50,10 @@ public class QuizStore {
     private static final String SUMMARY = """
             SELECT q.id, q.author_id, p.handle, p.name, q.title_type, q.tmdb_id, q.title_name, t.id,
                    (SELECT count(*) FROM quiz_question qq WHERE qq.quiz_id = q.id),
-                   (SELECT count(*) FROM quiz_attempt a WHERE a.quiz_id = q.id),
-                   (SELECT avg(a.score::float8 / a.total) FROM quiz_attempt a WHERE a.quiz_id = q.id),
+                   (SELECT count(*) FROM quiz_attempt a
+                    WHERE a.quiz_id = q.id AND a.user_id IS DISTINCT FROM q.author_id),
+                   (SELECT avg(a.score::float8 / a.total) FROM quiz_attempt a
+                    WHERE a.quiz_id = q.id AND a.user_id IS DISTINCT FROM q.author_id),
                    mine.score, mine.total, q.created_at
             FROM quiz q
             LEFT JOIN social_profile p ON p.user_id = q.author_id
@@ -61,7 +64,7 @@ public class QuizStore {
               AND (q.author_id IS NULL
                    OR (p.user_id IS NOT NULL
                        AND (q.author_id = ?
-                            OR (? AND s.hidden_at IS NULL
+                            OR (? AND s.hidden_at IS NULL AND p.visibility <> 'ONLY_ME'
                                 AND NOT EXISTS (SELECT 1 FROM user_block b
                                                 WHERE (b.blocker_id = ? AND b.blocked_id = q.author_id)
                                                    OR (b.blocker_id = q.author_id AND b.blocked_id = ?))))))
@@ -161,6 +164,8 @@ public class QuizStore {
             insertQuestions(id, questions);
             return;
         }
+        // removed_at cleared: a key back in the file brings its quiz back.
+        // A moderator takes one of these down by taking it out of the file.
         jdbc.update("""
                         UPDATE quiz SET title_type = ?, tmdb_id = ?, title_name = ?, language = ?, removed_at = NULL
                         WHERE id = ?""",
@@ -199,6 +204,17 @@ public class QuizStore {
                 return statement;
             });
         }
+    }
+
+    /** Serialises the start-up sync between instances starting at once; held to the end of the transaction. */
+    public void lockOfficial() {
+        jdbc.queryForList("SELECT pg_advisory_xact_lock(7461029381)");
+    }
+
+    /** The score of the viewer's first go, if they have had one. */
+    public Optional<Integer> firstScore(long userId, long quizId) {
+        return jdbc.queryForList("SELECT score FROM quiz_attempt WHERE user_id = ? AND quiz_id = ?",
+                Integer.class, userId, quizId).stream().findFirst();
     }
 
     /** Records a first go; a later one changes nothing. True when this was the first. */

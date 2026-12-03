@@ -134,14 +134,22 @@ public class QuizService {
             }
         }
         boolean first = store.attempt(user.getId(), id, score, questions.size(), clock.instant());
-        int counted = first || summary.yourScore() == null ? score : summary.yourScore();
+        // Read back rather than taken from the summary: a first go sent at
+        // the same moment may have been the one kept.
+        int counted = first ? score : store.firstScore(user.getId(), id).orElse(score);
         return new Result(score, questions.size(), correct, first, counted);
     }
 
     /** Writes a quiz about a title. Only someone who may reach other people can. */
     @Transactional
     public Quiz create(AppUser user, long titleId, List<QuizStore.Question> raw) {
-        long author = social.active(user).userId();
+        SocialStore.Profile profile = social.active(user);
+        if (profile.visibility() == Visibility.ONLY_ME) {
+            // Nobody else could see it, or who wrote it.
+            throw new SocialException(HttpStatus.CONFLICT, SocialException.PROFILE_PRIVATE,
+                    "Quizzes need a profile other people can see.");
+        }
+        long author = profile.userId();
         Title title = titles.findById(titleId).filter(t -> !t.isAdult()).orElseThrow(QuizService::titleNotFound);
         List<QuizStore.Question> questions = clean(raw);
         Instant now = clock.instant();
@@ -185,6 +193,8 @@ public class QuizService {
             text = text.substring(0, text.offsetByCodePoints(0, 4000));
         }
         String cleanNote = note == null || note.isBlank() ? null : note.strip();
+        // A second report on the same quiz by the same person, while the first
+        // is open, does nothing (ux_user_report_open_quiz).
         if (people.report(viewer, author, reason, cleanNote, "QUIZ", text, now)) {
             log.warn("social report filed: quiz {} by @{} reported for {}", id, author.handle(), reason);
         }

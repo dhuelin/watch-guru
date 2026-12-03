@@ -674,8 +674,9 @@ public final class Responses {
      * @param titleId        the title to open, once the catalogue has it; null
      *                       until then, when {@code tmdbId} imports it
      * @param official       one of the service's own; no author then
+     * @param takers         how many took it, not counting its author
      * @param averagePercent how people did on their first go, 0 to 100; null
-     *                       before anybody took it
+     *                       until three people have taken it
      * @param yourScore      the caller's first score; null before their first go
      * @param mine           the caller wrote it, and may delete it
      */
