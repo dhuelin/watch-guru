@@ -27,9 +27,17 @@ Contact: **support@huelin.dev**.
 - If you join Friends, other users see the name and @handle you choose there,
   and who you follow. They see what you watch only if you turn on sharing,
   and then only the people who follow you.
-- No advertising, no analytics SDK, no crash-reporting SDK, no tracking across
-  other apps or websites, no advertising identifier, no location, no contacts.
-- Nothing is sold, and nothing is shared for anyone else's marketing.
+- The app is free and shows one small banner ad from Google AdMob. Google, not
+  Watch Guru, runs the ads, and it never receives your account, your email or
+  what you watch.
+- Where the law requires it (the EEA, the UK, Switzerland) you are asked before
+  ads are personalised, and you can change your answer at any time in
+  **Profile → Ad privacy settings**. On iPhone and iPad the ads are personalised
+  with your device's advertising identifier only if you allow tracking when iOS
+  asks.
+- No analytics SDK, no crash-reporting SDK, no precise location, no contacts.
+- Watch Guru does not sell your data, and what you watch is never used for
+  advertising.
 - You can delete your account, and everything in it, from inside the app.
 
 ## What is collected
@@ -76,13 +84,42 @@ applies if you delete your profile and make a new one.
 **Ordinary server logs.** Requests to the API are logged with their time, path
 and outcome, for diagnosing faults and detecting abuse.
 
+## Advertising
+
+Watch Guru is free, and a small banner from **Google AdMob** along the bottom
+of the screen pays for it. The banner is loaded by Google's software inside the
+app, which talks to Google directly. Watch Guru's own server is not involved
+and sends Google nothing: not your account, your email, your name, or anything
+you watch, search or rate.
+
+What Google's software collects to show and measure ads, according to Google:
+your IP address (from which it estimates an approximate location), your
+device's advertising identifier (on Android the advertising ID, which you can
+reset or delete in Android's settings; on iPhone and iPad only if you allow
+tracking), the app set ID, which ads were shown and tapped, and diagnostic
+information about how ads load and perform. Google uses this to deliver ads,
+measure them, limit how often you see the same one, and prevent fraud, and
+where you allow it, to personalise them. Google handles this as an independent
+controller under its own policy:
+[How Google uses information from sites or apps that use its services](https://policies.google.com/technologies/partner-sites).
+
+**Your choice.** In the EEA, the UK and Switzerland the app asks, with Google's
+consent form, before any ad is requested, and you can change your answer at any
+time in **Profile → Ad privacy settings**. If you decline, Google may still
+show non-personalised or limited ads, which do not use your past activity to
+choose the ad. On iPhone and iPad, iOS also asks whether the app may use your
+advertising identifier for tracking; if you say no, it is not used, and you see
+the same number of ads. You can change that later in iOS Settings → Privacy &
+Security → Tracking.
+
 ## What is not collected
 
-No advertising identifier. No location. No contacts, photos, calendar, or
-files. No microphone or camera. No analytics or crash-reporting library is
-built into either app — the Android build's dependencies are listed in
-`android/app/build.gradle.kts` and contain none. Nothing you watch is used to
-target advertising, because there is no advertising.
+No location beyond the approximate one Google's ads software estimates from
+your IP address. No contacts, photos, calendar, or files. No microphone or
+camera. No analytics or crash-reporting library is built into either app — the
+Android build's dependencies are listed in `android/app/build.gradle.kts` and
+contain none besides Google's ads and consent libraries. Nothing you watch is
+used to target advertising.
 
 ## Who else sees it
 
@@ -110,11 +147,17 @@ nor adult titles. Turning it off stops it at once. Your library, ratings,
 notes and the rest of your history are never shown to other users. Someone you block
 sees nothing of you, and a person you report is not told who reported them.
 
+**Google (AdMob)**, for the ads, as described under Advertising above. It
+receives what its ads software collects on your device, never anything from
+your Watch Guru account.
+
 **Your hosting and infrastructure providers**, in the ordinary way any online
 service's provider handles data passing through it.
 
-That is the complete list. Nothing is sold. Nothing is shared with a data
-broker, an advertising network, or anyone else's marketing.
+That is the complete list. Nothing is sold. Your account and what you watch
+are not shared with a data broker, an advertising network, or anyone else's
+marketing; the only advertising network involved is Google's, and it sees
+only what its own software collects for the banner.
 
 ## Where it is kept, and for how long
 
@@ -163,7 +206,9 @@ into the app. For anything else, write to **support@huelin.dev**.
 If you are in the EU or the UK: the lawful basis for handling your account and
 viewing history is performance of the contract between you and the service —
 it is the service. For server logs, and for reports and blocks in Friends, it
-is legitimate interest in keeping the service working, safe and unabused. You may complain to your national data protection
+is legitimate interest in keeping the service working, safe and unabused. For
+personalised ads it is your consent, which you can withdraw in **Profile → Ad
+privacy settings**. You may complain to your national data protection
 authority.
 
 ## Changes

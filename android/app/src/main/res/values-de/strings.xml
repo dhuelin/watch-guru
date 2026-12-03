@@ -317,6 +317,8 @@
     <string name="profile_my_services_detail">Deine abonnierten Dienste stehen ganz oben</string>
     <string name="profile_import_detail">Aus der Exportdatei einer anderen App</string>
     <string name="profile_notifications_detail">Wenn eine neue Folge einer Serie erscheint, die du schaust</string>
+    <string name="action_ad_privacy">Datenschutz bei Werbung</string>
+    <string name="profile_ad_privacy_detail">Ändere, wozu du bei Werbung zugestimmt hast</string>
     <string name="profile_connected">Verbunden</string>
     <string name="profile_not_connected">Nicht verbunden</string>
     <string name="profile_signed_in_with_google">Mit Google angemeldet</string>

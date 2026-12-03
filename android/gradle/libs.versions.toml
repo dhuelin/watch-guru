@@ -31,6 +31,14 @@ ksp = "2.1.21-2.0.1"
 security = "1.1.0-alpha06"
 credentials = "1.3.0"
 googleid = "1.1.1"
+# Google's Next-Gen Mobile Ads SDK, not play-services-ads: Google made it the
+# preferred Android SDK in July 2026 and put play-services-ads 25.x into
+# maintenance (deprecated June 2027, sunset June 2028). Starting on it saves a
+# migration a year after launch.
+adsNextGen = "1.7.0"
+# Google's consent tool (GDPR/UK/Swiss consent, privacy options). The version
+# the ads SDK itself depends on; named here because the app calls it directly.
+ump = "4.0.0"
 junit = "4.13.2"
 turbine = "1.2.0"
 
@@ -81,6 +89,9 @@ glance-material3 = { module = "androidx.glance:glance-material3", version.ref = 
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
 hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "hiltNavigation" }
+
+ads-nextgen = { module = "com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk", version.ref = "adsNextGen" }
+ump = { module = "com.google.android.ump:user-messaging-platform", version.ref = "ump" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }

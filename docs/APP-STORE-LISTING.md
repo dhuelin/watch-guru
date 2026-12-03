@@ -15,7 +15,8 @@ the project itself:
 |---|---|---|
 | Version and build number | `ios/project.yml`, `MARKETING_VERSION` (kept equal to the root `VERSION` file by CI) / `CURRENT_PROJECT_VERSION` | Now actually reach the Info.plist. Before, every build said 1.0 (1), and App Store Connect refuses a build number it has seen. A release workflow should pass `CURRENT_PROJECT_VERSION=${{ github.run_number }}`, as the Android one does for `versionCode`. |
 | Export compliance | `ITSAppUsesNonExemptEncryption = NO` in the Info.plist | The "does your app use encryption" question is not asked per build. HTTPS through the system is exempt. |
-| Privacy manifest | `ios/WatchGuru/Resources/PrivacyInfo.xcprivacy` | Declares no tracking and the three data types under App Privacy below. |
+| Privacy manifest | `ios/WatchGuru/Resources/PrivacyInfo.xcprivacy` | Declares what the app's own code collects (no tracking). Google's ads and consent packages ship their own manifests, which Xcode merges into the privacy report; the App Privacy form below covers both. |
+| Tracking prompt | `NSUserTrackingUsageDescription` in `project.yml`, translated in `InfoPlist.strings` | Shown once, after Google's consent form ([ADS.md](ADS.md)). Required because the App Privacy answers declare tracking. |
 | App icon | `ios/WatchGuru/Resources/Assets.xcassets/AppIcon.appiconset` | 1024×1024, no alpha. |
 
 ## Screenshots
@@ -122,7 +123,20 @@ the two differences explained below the table.
 | Contact Info → Name | Yes | No | App Functionality (the sign-in name, and the Friends name a user chooses) |
 | User Content → Other User Content | Yes | No | App Functionality (library and history; Friends handle, follows, blocks and reports; viewings shared with followers when the user turns that on) |
 | Identifiers → User ID | Yes | No | App Functionality |
-| Identifiers → Device ID | Yes | No | App Functionality |
+| Identifiers → Device ID | Yes | **Yes** | App Functionality (the push token, linked); Third-Party Advertising, Analytics (Google's ads SDK: the advertising identifier, only after "Allow" in the tracking prompt, and the vendor identifier) |
+| Location → Coarse Location | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK, estimated from the IP address) |
+| Usage Data → Product Interaction | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK: app launches, taps on ads) |
+| Usage Data → Advertising Data | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK: which ads were seen) |
+| Diagnostics → Crash Data | No | No | Third-Party Advertising, Analytics (Google's ads SDK) |
+| Diagnostics → Performance Data | No | No | Third-Party Advertising, Analytics (Google's ads SDK: load times, hang rate, energy use) |
+
+The ad rows follow Google's disclosure for the Mobile Ads SDK
+(<https://developers.google.com/admob/ios/privacy/data-disclosure>); compare it
+again whenever the SDK is updated. "Used for tracking" is Yes because Google
+may combine them with data from other companies' apps for advertising, which
+is Apple's definition, and it is why the app shows the tracking prompt.
+Device ID is one row in Apple's form: tick Linked and Tracking both, since the
+push token is linked and the advertising identifier is used for tracking.
 
 **User ID** is the account: the backend stores the stable subject Apple's or
 Google's sign-in hands over and its own account id, and Apple's definition of
@@ -143,8 +157,12 @@ search terms are only passed on to TMDB and held in a 60-second in-memory
 cache. Play asks the question differently ("processed ephemerally" is an
 answer it offers), which is why it appears in the Play table.
 
-Everything else, including Usage Data, Diagnostics and Location: **not
-collected**. The region is a setting, not a location reading.
+Everything else, including Precise Location, Browsing and Search History and
+Contacts: **not collected**. The region is a setting, not a location reading.
+
+The resulting label: **Data Used to Track You**: Identifiers, Location, Usage
+Data. **Data Linked to You**: Contact Info, User Content, Identifiers. **Data
+Not Linked to You**: Diagnostics, Location, Usage Data.
 
 ## Age rating
 
@@ -153,7 +171,8 @@ content the app displays: titles, synopses and posters from TMDB include
 mature films. Answering "Infrequent/Mild" for mature or suggestive themes is
 the honest answer and is expected to give **12+**; that is an inference from
 how the questionnaire scores, not something checked against App Store Connect.
-No web browsing, no gambling, no purchases.
+No web browsing, no gambling, no purchases. **Advertising: Yes** (the AdMob
+banner); this is its own question in the current questionnaire.
 
 **User-generated content: Yes**, since Friends (#90): other users see a
 person's chosen name and @handle, whom they follow, and, if they turn sharing
@@ -176,7 +195,9 @@ Notes for the reviewer:
 Watch Guru tracks the films and TV episodes you watch. Sign in with Apple
 creates an account on first use; any Apple ID works and no demo account is
 needed. Search for any title, add it to your library, and mark episodes
-watched to see Up Next. Account deletion is in Profile > Delete account.
+watched to see Up Next. The app shows a Google AdMob banner above the tab bar,
+after Google's consent form (EEA/UK/CH) and Apple's tracking prompt. In those
+regions, ad choices can be changed in Profile > Ad privacy settings. Account deletion is in Profile > Delete account.
 Connections to Plex, Jellyfin, Emby and Trakt are optional and need the
 reviewer's own server or account; nothing else depends on them.
 

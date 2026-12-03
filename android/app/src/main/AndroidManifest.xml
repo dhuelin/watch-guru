@@ -31,6 +31,15 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.WatchGuru">
 
+        <!--
+          The AdMob app id. Google's consent tool reads it from here; the ads
+          SDK is given it in code as well (AdsConsent). Set per build type in
+          build.gradle.kts: debug builds always carry Google's test id.
+        -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

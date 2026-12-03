@@ -11,6 +11,11 @@
   the user makes, which are the app. All linked to the account, none used for tracking
   or advertising, nothing shared.
 
+  The ads (Google Mobile Ads and its consent tool, docs/ADS.md) are declared
+  by Google's own packages in their own privacy manifests, which Xcode merges
+  into the app's privacy report; this file covers the app's own code only. The
+  App Privacy form in App Store Connect covers both.
+
   No required-reason API is called from the app's own code: tokens are in the
   Keychain rather than UserDefaults, and the offline store never reads file
   timestamps. If that changes, the reason goes in NSPrivacyAccessedAPITypes.

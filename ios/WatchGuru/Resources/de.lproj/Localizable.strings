@@ -414,3 +414,7 @@
 "Decline" = "Ablehnen";
 "More options" = "Weitere Optionen";
 "@%@" = "@%@";
+
+/* Ads */
+"Ad privacy settings" = "Datenschutz bei Werbung";
+"Change what you agreed to for ads." = "Ändere, wozu du bei Werbung zugestimmt hast.";

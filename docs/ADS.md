@@ -1,0 +1,114 @@
+# Ads
+
+Watch Guru is free and shows one small Google AdMob banner. This is how it
+works, where the ids go, and what has to be set up outside the code.
+
+## What the user sees
+
+- **Where:** one standard 320×50 banner along the bottom of the signed-in app,
+  above the navigation bar (Android) or tab bar (iOS), separated from the
+  content by a hairline. Nothing on the sign-in screen, nothing full-screen,
+  nothing between actions. The size is fixed on purpose: anchored *adaptive*
+  banners grow to as much as a fifth of the screen.
+- **No empty space:** the banner takes no room until an ad has arrived. Before
+  consent has settled, without network, behind an ad blocker or with no fill
+  there is no banner, not a grey box. Declining consent does not remove the
+  banner: Google then serves limited, non-personalised ads.
+- **Consent:** after sign-in, Google's consent form (UMP) where the law
+  requires it (EEA, UK, Switzerland), then on iOS Apple's tracking prompt if it
+  has never been answered. Ads are requested only once that has settled.
+- **Changing it later:** **Profile → Ad privacy settings**, shown only where
+  UMP says the user must be able to (the same regions, plus the US states
+  covered by a published US state regulations message). The privacy policy
+  points there.
+- **iPhone and iPad:** one banner per tab (each tab is its own view tree), so
+  the first visit to a tab loads its own. Android has a single banner outside
+  the navigation host. Hoisting iOS to one shared banner is a possible
+  follow-up.
+
+## Code
+
+| | Android | iOS |
+|---|---|---|
+| Consent and SDK start | `ads/AdsConsent.kt` | `Ads/AdsConsent.swift` |
+| Banner | `ads/AdBanner.kt`, placed in `ui/WatchGuruApp.kt` | `Ads/AdBanner.swift`, `.adBanner()` on each tab in `RootView.swift` |
+| Privacy options row | `ui/profile/ProfileScreen.kt` | `Features/Profile/ProfileView.swift` |
+| Ids | `android/app/build.gradle.kts` | `ios/project.yml` (`ADMOB_APP_ID`, `ADMOB_BANNER_ID` per configuration) |
+
+Android uses Google's **Next-Gen** Mobile Ads SDK
+(`com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk`), which Google
+made the preferred Android SDK in July 2026; `play-services-ads` is in
+maintenance (deprecated June 2027, sunset June 2028). iOS uses the Swift
+packages `GoogleMobileAds` and `UserMessagingPlatform`.
+
+Order on both: consent update → consent form if required → (iOS) tracking
+prompt if not determined → `MobileAds` start → banner. A returning user whose
+stored consent already allows ads gets the SDK started straight away, while
+this launch's consent update runs. Any failure ends in "no ads this launch".
+
+## Ids
+
+**Debug builds always use Google's test ids**, whatever else is set: tapping
+real ads on your own phone gets an AdMob account suspended for invalid traffic.
+Test ads are labelled "Test Ad". Debug builds also ask for consent as if in
+the EEA, so the form can be seen from anywhere (emulators and simulators are
+test devices by default; a physical phone needs its hashed id, which the SDK
+logs, added in `AdsConsent`).
+
+**Release builds use the real ids.** Until they exist, the release values are
+the test ids too, and the Android release workflow prints a warning. iOS has
+no release workflow yet: check `ADMOB_APP_ID` in `project.yml` before
+archiving. To switch:
+
+- Android, `android/app/build.gradle.kts`: `admobAppId` and `admobBannerId`.
+- iOS, `ios/project.yml`, target `WatchGuru`, `settings.configs.Release`:
+  `ADMOB_APP_ID` and `ADMOB_BANNER_ID`.
+
+The ids are not secrets: both are inside every installed app.
+
+## Setting up AdMob (by hand, once)
+
+Use the same AdMob account as Schüssele (publisher `pub-1722344576753068`), so
+the existing `https://huelin.dev/app-ads.txt` already covers Watch Guru.
+
+1. **Apps → Add app**, Android, "listed on a supported app store?" **No** (it is
+   not published yet), name **Watch Guru**. Note the **app id**
+   (`ca-app-pub-…~…`).
+2. In that app, **Ad units → Add ad unit → Banner**, name
+   `Watch Guru banner (Android)`, defaults otherwise. Note the **ad unit id**
+   (`ca-app-pub-…/…`).
+3. Repeat 1 and 2 for **iOS**.
+4. **Privacy & messaging → European regulations (GDPR)**: create a message (or
+   add the two Watch Guru apps to an existing one), privacy policy
+   `https://dhuelin.github.io/watch-guru/PRIVACY.html` (or its huelin.dev URL
+   once #99 moves it), languages English and German, and **publish** it.
+   Without a published message UMP answers "no form(s) configured" and the app
+   shows no ads at all in consent regions.
+5. **Privacy & messaging → US state regulations**: recommended. Under
+   California's and similar laws, ad data used for cross-app advertising
+   counts as "sharing", and this message gives those users an opt-out; the
+   Profile row then appears for them too.
+6. **Privacy & messaging → IDFA explainer** (iOS app): create and publish one.
+   Optional, but it shows Google's explanation before Apple's prompt, which
+   raises the opt-in rate; without it the app asks with Apple's prompt alone.
+7. Put the four ids into the files above (or hand them to Claude).
+8. After each store release: **Apps → the app → App settings → Add app store
+   details**, so AdMob links the listing and checks `app-ads.txt`. The store
+   listing's developer website must be on `huelin.dev` for that check.
+
+## Store forms
+
+- **Play Console**: App content → **Ads: Yes**; **Advertising ID: Yes**
+  (advertising, analytics, fraud prevention); Data safety per
+  [STORE-LISTING.md](STORE-LISTING.md#data-safety--answers-for-the-form).
+- **App Store Connect**: App Privacy per
+  [APP-STORE-LISTING.md](APP-STORE-LISTING.md#app-privacy--answers-for-the-form)
+  (tracking: yes), and age rating **Advertising: Yes**.
+
+## Testing
+
+| What | How |
+|---|---|
+| Banner and consent form | Any debug build on an emulator or simulator: the EEA form appears after sign-in, then (iOS) the tracking prompt, then a "Test Ad" banner |
+| Again from scratch | Uninstall, or reset the consent: Android clears it with the app's data; iOS by deleting the app |
+| No form, no ads, on one network | A DNS ad blocker (Pi-hole, AdGuard) also blocks Google's consent server. Try another network |

@@ -84,8 +84,8 @@ BUILT PROPERLY
 • Works offline — changes you make are queued and replayed when you are back.
 • Material 3 throughout, with dynamic color on Android 12 and later.
 • English and German.
-• No advertising. No analytics. No tracking. Delete your account, and
-  everything in it, from inside the app.
+• Free, with one small banner ad. No analytics. What you watch is never
+  used for ads. Delete your account, and everything in it, from inside the app.
 
 Catalog data from TMDB. Watch Guru is not endorsed or certified by TMDB.
 ```
@@ -148,8 +148,9 @@ ORDENTLICH GEBAUT
 • Funktioniert offline – Änderungen werden gespeichert und später übertragen.
 • Durchgehend Material 3, mit dynamischen Farben ab Android 12.
 • Deutsch und Englisch.
-• Keine Werbung. Keine Analyse. Kein Tracking. Dein Konto und alles darin
-  löschst du in der App.
+• Kostenlos, mit einem kleinen Werbebanner. Keine Analyse. Was du schaust,
+  wird nie für Werbung genutzt. Dein Konto und alles darin löschst du in der
+  App.
 
 Katalogdaten von TMDB. Watch Guru wird von TMDB weder unterstützt noch
 zertifiziert.
@@ -185,11 +186,15 @@ Derived from what the backend actually stores, not from a template. Sources:
 `LinkedStreamingAccount`, the Friends tables from V13 (`social_profile`,
 `follow`, `user_block`, `user_report`), `TitleController.search` / `CatalogService.search`
 for search, and the Android dependency list in
-`android/app/build.gradle.kts`, which contains no analytics, crash-reporting
-or advertising library.
+`android/app/build.gradle.kts`, which contains no analytics or crash-reporting
+library, and Google's own disclosure for the Mobile Ads SDK and its consent
+tool (<https://developers.google.com/admob/android/privacy/play-data-disclosure>),
+which the app has carried since ads were added ([ADS.md](ADS.md)). Compare
+that page again whenever the ads SDK is updated.
 
 **Does your app collect or share any of the required user data types?** Yes,
-collects. **Shares:** no.
+collects. **Shares:** yes, the ad rows below, which Google's ads SDK collects
+on the device and sends to Google. Nothing from the account is shared.
 
 | Category → type | Collected | Shared | Required | Ephemeral | Purpose |
 |---|---|---|---|---|---|
@@ -198,9 +203,12 @@ collects. **Shares:** no.
 | Personal info → User IDs | Yes | No | Required | No | Account management (the Google account id behind the sign-in, and the backend's own account id) |
 | App activity → Other user-generated content | Yes | No | Required | No | App functionality (the watchlist, history and ratings *are* the app; for people who join Friends, their @handle, follows, blocks and the reports they file, and what they watch if they turn on sharing) |
 | App activity → In-app search history | Yes | No | Required | **Yes** | App functionality. Search terms pass through the backend to TMDB. They are kept only in a 60-second in-memory cache keyed by the query, never linked to the account or written to disk |
-| App activity → App interactions | No | — | — | — | Nothing is logged for analytics |
-| Device or other IDs | **No, for v1** | — | — | — | See below |
-| Location | No | — | — | — | Country is a setting, not a location reading. A new account's country is seeded once from the device's locale (its language settings, not GPS or IP), and the user can change it in Profile |
+| App activity → App interactions | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK: ads shown and tapped, app launches. The app itself logs nothing for analytics) |
+| Device or other IDs | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK: the advertising ID and the app set ID). See below for the push token |
+| Location → Approximate location | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK estimates it from the IP address. The app's own country is a setting, not a location reading: seeded once from the device's locale, changeable in Profile) |
+| App info and performance → Diagnostics | Yes | **Yes** | Required | No | Analytics; Fraud prevention, security, and compliance (Google's ads SDK) |
+| App info and performance → Other app performance data | Yes | **Yes** | Required | No | Analytics; Fraud prevention, security, and compliance (Google's ads SDK: how ads load and perform) |
+| Location → Precise location | No | — | — | — | Never requested |
 | Financial, Health, Messages, Photos, Contacts, Files, Calendar, Audio | No | — | — | — | None are requested or received |
 
 **Friends does not make anything "shared".** Play counts as sharing a transfer
@@ -210,13 +218,21 @@ visibility setting they picked, is that. So is what a user watches, shown to
 their followers only after they switch sharing on. Nothing goes to
 another company.
 
-**Device or other IDs: No until push notifications ship.** The backend can
-store a push token, but the Android build never obtains one: FCM needs a
-Firebase project that does not exist yet (#37), so `PushTokens` returns null.
-Declaring a type the app cannot collect is as wrong as leaving out one it
-does. When #37 lands, change this row to **Yes, Optional, App functionality**
-(the push token, only while notifications are on, deleted when they are
-switched off or the user signs out) and re-import the form.
+**The ad rows are Required, not Optional.** Declining consent in the EEA, UK
+or Switzerland turns off personalisation, not data collection: Google still
+serves limited ads and processes the IP address, interactions and diagnostics
+to deliver them and to prevent fraud. Only uninstalling stops it.
+
+**Device or other IDs and the push token.** The Android build does not obtain
+a push token yet: FCM needs a Firebase project that does not exist (#37). When
+#37 lands, add **App functionality** to this row's collected purposes (the push
+token, only while notifications are on, deleted when they are switched off or
+the user signs out) and re-import the form.
+
+**Ads and Advertising ID declarations** (Policy → App content): **Contains
+ads: Yes**. **Advertising ID: Yes**, used by the Google Mobile Ads SDK, for
+**Advertising or marketing**, **Analytics** and **Fraud prevention, security
+and compliance**. The SDK adds the `AD_ID` permission to the manifest itself.
 
 The same answers, in the format Play's Data safety import takes, were kept
 outside the repository with the rest of the Play Console work. One trap in
@@ -381,7 +397,8 @@ the `android-release` environment makes the workflow do it.
 Store listing from this document, the two graphics from `docs/brand/`, the
 six phone screenshots from `docs/store/screenshots/framed/android-phone/`, Data
 safety from the table above, content rating, target audience, ads declaration
-(there are none), and the privacy policy URL.
+(**contains ads: yes**) and advertising ID declaration (see Data safety), and
+the privacy policy URL.
 
 > **Trap 2.** **App access.** The app is useless without signing in, so Google
 > asks how its reviewers get past that. Answer it: either give them

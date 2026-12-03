@@ -9,6 +9,7 @@ import SwiftUI
 struct RootView: View {
 
     @Environment(Session.self) private var session
+    @Environment(AdsConsent.self) private var ads
     @Environment(\.scenePhase) private var scenePhase
     @State private var pending = 0
 
@@ -30,6 +31,10 @@ struct RootView: View {
             _ = await session.offline.sync()
             pending = await session.offline.pendingCount()
         }
+        // Once signed in rather than at launch: a consent form in front of
+        // the sign-in screen would be the first thing a new user ever saw of
+        // the app. Only the first call in a launch does anything.
+        .task { await ads.gather() }
     }
 
     // The `Tab` builder and a sidebar on iOS 18, where an iPad shows the five
@@ -44,19 +49,19 @@ struct RootView: View {
                 // HomeView brings its own container: a split view at regular
                 // width.
                 Tab("Home", systemImage: "house") {
-                    HomeView()
+                    HomeView().adBanner()
                 }
                 Tab("Search", systemImage: "magnifyingglass") {
-                    NavigationStack { SearchView() }
+                    NavigationStack { SearchView() }.adBanner()
                 }
                 Tab("Library", systemImage: "books.vertical") {
-                    NavigationStack { LibraryView() }
+                    NavigationStack { LibraryView() }.adBanner()
                 }
                 Tab("Friends", systemImage: "person.2") {
-                    NavigationStack { FriendsView() }
+                    NavigationStack { FriendsView() }.adBanner()
                 }
                 Tab("Profile", systemImage: "person") {
-                    NavigationStack { ProfileView() }
+                    NavigationStack { ProfileView() }.adBanner()
                 }
             }
             // A tab bar on iPhone and in compact width, a sidebar on iPad at
@@ -65,14 +70,19 @@ struct RootView: View {
         } else {
             TabView {
                 HomeView()
+                    .adBanner()
                     .tabItem { Label("Home", systemImage: "house") }
                 NavigationStack { SearchView() }
+                    .adBanner()
                     .tabItem { Label("Search", systemImage: "magnifyingglass") }
                 NavigationStack { LibraryView() }
+                    .adBanner()
                     .tabItem { Label("Library", systemImage: "books.vertical") }
                 NavigationStack { FriendsView() }
+                    .adBanner()
                     .tabItem { Label("Friends", systemImage: "person.2") }
                 NavigationStack { ProfileView() }
+                    .adBanner()
                     .tabItem { Label("Profile", systemImage: "person") }
             }
         }
@@ -100,6 +110,7 @@ private struct PendingChangesBanner: View {
 
 #Preview {
     RootView()
+        .environment(AdsConsent())
         .environment(Session(tokens: InMemoryTokenStore(tokens: Tokens(
             accessToken: "preview",
             refreshToken: "preview",

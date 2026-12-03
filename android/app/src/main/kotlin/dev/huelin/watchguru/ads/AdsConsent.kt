@@ -1,0 +1,154 @@
+package dev.huelin.watchguru.ads
+
+import android.app.Activity
+import android.content.Context
+import android.util.Log
+import com.google.android.libraries.ads.mobile.sdk.MobileAds
+import com.google.android.libraries.ads.mobile.sdk.initialization.InitializationConfig
+import com.google.android.ump.ConsentDebugSettings
+import com.google.android.ump.ConsentInformation
+import com.google.android.ump.ConsentRequestParameters
+import com.google.android.ump.UserMessagingPlatform
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.huelin.watchguru.BuildConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * What the banner and the Profile screen need to know about ads.
+ *
+ * [canShowAds] is false until Google's consent step has run for this launch and
+ * said ads may be requested, and until the SDK has started: no request is made
+ * on a guess. [privacyOptionsRequired] is UMP's answer to "must this user be
+ * able to change their choice later?" -- true in the EEA, the UK and
+ * Switzerland, which is when Profile shows the row that reopens the form.
+ */
+data class AdsState(
+    val canShowAds: Boolean = false,
+    val privacyOptionsRequired: Boolean = false,
+)
+
+/**
+ * Google's consent flow (UMP) and the start of the Mobile Ads SDK, once per
+ * process.
+ *
+ * Consent first, then the SDK: the SDK may preload as it starts, and in a
+ * consent region nothing may be requested before the user has answered. Every
+ * failure path ends in "no ads this launch" rather than in a retry loop -- an
+ * ad blocker, no network or a misconfigured AdMob message all look the same
+ * here, and none of them is the user's problem.
+ *
+ * A singleton because consent is per app install, not per screen; the banner
+ * and Profile read the same [state].
+ */
+@Singleton
+class AdsConsent @Inject constructor(
+    @ApplicationContext private val context: Context,
+) {
+    private val consent: ConsentInformation = UserMessagingPlatform.getConsentInformation(context)
+    private val gathering = AtomicBoolean(false)
+    private val sdkStarted = AtomicBoolean(false)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _state = MutableStateFlow(AdsState())
+    val state: StateFlow<AdsState> = _state.asStateFlow()
+
+    /**
+     * Asks UMP for this launch's consent status and shows its form if the user
+     * has to answer one. Safe to call repeatedly: only the first call in a
+     * process does anything.
+     *
+     * Needs an Activity because the form is a dialog over it.
+     */
+    fun gather(activity: Activity) {
+        if (!gathering.compareAndSet(false, true)) return
+
+        val params = ConsentRequestParameters.Builder().apply {
+            // Debug builds are asked as if they were in the EEA, so the consent
+            // form can be seen from anywhere. Ignored on a device that is not a
+            // test device; emulators always are.
+            if (BuildConfig.DEBUG) {
+                setConsentDebugSettings(
+                    ConsentDebugSettings.Builder(activity)
+                        .setDebugGeography(ConsentDebugSettings.DebugGeography.DEBUG_GEOGRAPHY_EEA)
+                        .build(),
+                )
+            }
+        }.build()
+
+        consent.requestConsentInfoUpdate(
+            activity,
+            params,
+            {
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
+                    if (formError != null) Log.w(TAG, "Consent form: ${formError.message}")
+                    afterConsent()
+                }
+            },
+            { requestError ->
+                Log.w(TAG, "Consent status: ${requestError.message}")
+                // A previous launch's answer still counts when this one cannot
+                // reach Google: canRequestAds() reads it from storage.
+                afterConsent()
+            },
+        )
+
+        // Google's recommendation: a returning user who answered last time can
+        // have ads while this launch's update is still in flight.
+        if (consent.canRequestAds()) startSdk()
+    }
+
+    /** Reopens the consent form, for the row in Profile. */
+    fun showPrivacyOptions(activity: Activity, onDone: () -> Unit = {}) {
+        UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
+            if (formError != null) Log.w(TAG, "Privacy options: ${formError.message}")
+            afterConsent()
+            onDone()
+        }
+    }
+
+    private fun afterConsent() {
+        val required = consent.privacyOptionsRequirementStatus ==
+            ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+        _state.update { it.copy(privacyOptionsRequired = required) }
+        if (consent.canRequestAds()) {
+            startSdk()
+        } else {
+            // Consent withdrawn from the privacy options: the banner goes now,
+            // not at the next launch.
+            _state.update { it.copy(canShowAds = false) }
+        }
+    }
+
+    private fun startSdk() {
+        if (sdkStarted.get()) {
+            _state.update { it.copy(canShowAds = true) }
+            return
+        }
+        if (!sdkStarted.compareAndSet(false, true)) return
+        // Off the main thread: Google warns that initialising there can cause
+        // an ANR. The banner waits for canShowAds, which is set once the SDK
+        // reports it is ready, because ads must not be loaded before that.
+        scope.launch {
+            MobileAds.initialize(
+                context,
+                InitializationConfig.Builder(BuildConfig.ADMOB_APP_ID).build(),
+            ) {
+                _state.update { it.copy(canShowAds = consent.canRequestAds()) }
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "AdsConsent"
+    }
+}
