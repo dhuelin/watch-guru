@@ -638,9 +638,7 @@ public class SocialService {
 
     /** A note as sent: one line, filtered, at most NOTE_MAX characters; blank is none. */
     private String note(String raw) {
-        String value = raw == null ? "" : raw.replaceAll("\\p{Cf}", "")
-                .replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ")
-                .replaceAll("\\s+", " ").strip();
+        String value = oneLine(raw);
         if (value.isEmpty()) {
             return null;
         }
@@ -650,11 +648,27 @@ public class SocialService {
         }
         // No links: a note is about the title, and a link is how spam and
         // scams travel (the guidelines say so).
-        if (!filter.allows(value) || LINK.matcher(value).find()) {
+        if (!acceptable(value)) {
             throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.NOT_ALLOWED,
                     "That note is not allowed.");
         }
         return value;
+    }
+
+    /**
+     * Text as others will see it on one line: format characters (bidi
+     * overrides, zero-width spaces) out, control characters and line breaks
+     * to spaces, runs of spaces collapsed.
+     */
+    static String oneLine(String raw) {
+        return raw == null ? "" : raw.replaceAll("\\p{Cf}", "")
+                .replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ")
+                .replaceAll("\\s+", " ").strip();
+    }
+
+    /** Whether text people wrote may be shown to others: past the word filter, and no links. */
+    boolean acceptable(String text) {
+        return filter.allows(text) && !LINK.matcher(text).find();
     }
 
     // ---- rules ------------------------------------------------------------
@@ -664,7 +678,7 @@ public class SocialService {
                 p.guidelinesVersion() >= properties.guidelinesVersion(), store.unseenRecommendations(userId)));
     }
 
-    private void enabled() {
+    void enabled() {
         if (!properties.enabled()) {
             throw new SocialException(HttpStatus.NOT_FOUND, SocialException.DISABLED,
                     "Social features are not available.");
@@ -672,7 +686,7 @@ public class SocialService {
     }
 
     /** The caller's profile, which every action on other people needs. */
-    private SocialStore.Profile participant(AppUser user) {
+    SocialStore.Profile participant(AppUser user) {
         enabled();
         SocialStore.Profile profile = store.profile(user.getId()).orElseThrow(() ->
                 new SocialException(HttpStatus.CONFLICT, SocialException.PROFILE_REQUIRED,
@@ -688,7 +702,7 @@ public class SocialService {
      * The caller's profile, for actions that reach other people, which a
      * hidden user may not take.
      */
-    private SocialStore.Profile active(AppUser user) {
+    SocialStore.Profile active(AppUser user) {
         SocialStore.Profile profile = participant(user);
         if (profile.hidden()) {
             throw hidden();
@@ -696,7 +710,7 @@ public class SocialService {
         return profile;
     }
 
-    private static SocialException hidden() {
+    static SocialException hidden() {
         return new SocialException(HttpStatus.FORBIDDEN, SocialException.HIDDEN,
                 "A moderator has hidden this profile.");
     }

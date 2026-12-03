@@ -46,6 +46,12 @@ Class | Method | HTTP request | Description
 *NotificationControllerAPI* | [**unregisterDevice**](docs/NotificationControllerAPI.md#unregisterdevice) | **DELETE** /api/v1/me/devices/{token} | 
 *NotificationControllerAPI* | [**updateNotificationSettings**](docs/NotificationControllerAPI.md#updatenotificationsettings) | **PATCH** /api/v1/me/notifications | 
 *NotificationControllerAPI* | [**updateSeriesNotification**](docs/NotificationControllerAPI.md#updateseriesnotification) | **PUT** /api/v1/me/notifications/titles/{titleId} | 
+*QuizControllerAPI* | [**answerQuiz**](docs/QuizControllerAPI.md#answerquiz) | **POST** /api/v1/social/quizzes/{id}/attempts | 
+*QuizControllerAPI* | [**createQuiz**](docs/QuizControllerAPI.md#createquiz) | **POST** /api/v1/social/quizzes | 
+*QuizControllerAPI* | [**deleteQuiz**](docs/QuizControllerAPI.md#deletequiz) | **DELETE** /api/v1/social/quizzes/{id} | 
+*QuizControllerAPI* | [**getQuiz**](docs/QuizControllerAPI.md#getquiz) | **GET** /api/v1/social/quizzes/{id} | 
+*QuizControllerAPI* | [**listQuizzes**](docs/QuizControllerAPI.md#listquizzes) | **GET** /api/v1/social/quizzes | 
+*QuizControllerAPI* | [**reportQuiz**](docs/QuizControllerAPI.md#reportquiz) | **POST** /api/v1/social/quizzes/{id}/report | 
 *SocialControllerAPI* | [**acceptFollowRequest**](docs/SocialControllerAPI.md#acceptfollowrequest) | **POST** /api/v1/social/requests/{handle}/accept | 
 *SocialControllerAPI* | [**blockUser**](docs/SocialControllerAPI.md#blockuser) | **PUT** /api/v1/social/blocks/{handle} | 
 *SocialControllerAPI* | [**declineFollowRequest**](docs/SocialControllerAPI.md#declinefollowrequest) | **DELETE** /api/v1/social/requests/{handle} | 
@@ -102,12 +108,14 @@ Class | Method | HTTP request | Description
 ## Documentation For Models
 
  - [AddToWatchlist](docs/AddToWatchlist.md)
+ - [AnswerQuiz](docs/AnswerQuiz.md)
  - [AvailabilityResponse](docs/AvailabilityResponse.md)
  - [Bucket](docs/Bucket.md)
  - [BulkMarkResponse](docs/BulkMarkResponse.md)
  - [CommitImport](docs/CommitImport.md)
  - [CompleteTrakt](docs/CompleteTrakt.md)
  - [ConnectMediaServer](docs/ConnectMediaServer.md)
+ - [CreateQuiz](docs/CreateQuiz.md)
  - [EpisodeResponse](docs/EpisodeResponse.md)
  - [ExchangeToken](docs/ExchangeToken.md)
  - [FeedItemResponse](docs/FeedItemResponse.md)
@@ -131,6 +139,11 @@ Class | Method | HTTP request | Description
  - [NotificationSettingsResponse](docs/NotificationSettingsResponse.md)
  - [OwnSocialProfileResponse](docs/OwnSocialProfileResponse.md)
  - [PreviewImport](docs/PreviewImport.md)
+ - [QuizQuestion](docs/QuizQuestion.md)
+ - [QuizQuestionResponse](docs/QuizQuestionResponse.md)
+ - [QuizResponse](docs/QuizResponse.md)
+ - [QuizResultResponse](docs/QuizResultResponse.md)
+ - [QuizSummaryResponse](docs/QuizSummaryResponse.md)
  - [Recommend](docs/Recommend.md)
  - [RecommendationResponse](docs/RecommendationResponse.md)
  - [RefreshSession](docs/RefreshSession.md)
