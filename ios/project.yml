@@ -133,6 +133,11 @@ targets:
           ADMOB_BANNER_ID: ca-app-pub-1722344576753068/2722310649
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.huelin.watchguru
+        # The Apple team that signs. In here, not picked in Xcode, because the
+        # project is regenerated on every Xcode Cloud build and a team chosen
+        # in the UI would not survive. Not a secret.
+        DEVELOPMENT_TEAM: P46W22T3X8
+        CODE_SIGN_STYLE: Automatic
         # The deployed backend; see docs/DEPLOYMENT.md. Debug builds ignore it
         # and use localhost.
         WATCH_GURU_API_BASE_URL: https://watch-guru-api.fly.dev
@@ -194,6 +199,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.huelin.watchguru.widgets
+        # Same team as the app, or the extension cannot be embedded.
+        DEVELOPMENT_TEAM: P46W22T3X8
+        CODE_SIGN_STYLE: Automatic
         # Must match the app's, or the widget marks episodes on another host.
         WATCH_GURU_API_BASE_URL: https://watch-guru-api.fly.dev
         # Must match the app's, or the extension is rejected at install time
