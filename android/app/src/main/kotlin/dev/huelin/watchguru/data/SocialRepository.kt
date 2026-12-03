@@ -88,7 +88,7 @@ class SocialRepository(
         call { api.reportUser(handle, ReportUser(reason, note?.trim()?.ifEmpty { null })) }
 
     suspend fun recommend(to: List<String>, titleId: Long, note: String?): ApiResult<Unit> =
-        call { api.recommendTitle(Recommend(to, titleId, note?.trim()?.ifEmpty { null })) }
+        call { api.recommendTitle(Recommend(titleId = titleId, to = to, note = note?.trim()?.ifEmpty { null })) }
 
     suspend fun recommendations(page: Int): ApiResult<List<RecommendationResponse>> =
         call { api.listRecommendations(page) }
