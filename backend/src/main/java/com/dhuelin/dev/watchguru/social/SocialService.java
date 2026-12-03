@@ -53,11 +53,15 @@ public class SocialService {
 
     private static final Logger log = LoggerFactory.getLogger(SocialService.class);
 
-    /** Lower case letters, digits and underscores; at least one letter. */
-    /** Something that reads as a web address. */
+    /**
+     * Something that reads as a web address: a scheme, "www.", or a lower
+     * case name ending in a common shop or shortener domain. Lower case and
+     * those endings only, so "loved it.Me too" is not taken for a link.
+     */
     private static final Pattern LINK = Pattern.compile(
-            "(?i)(https?://|www\\.|\\b[a-z0-9-]+\\.(com|net|org|io|co|ly|me|app|xyz|shop|link|ru|de|ch)\\b)");
+            "(?i:https?://|www\\.)|\\b[a-z0-9-]{2,}\\.(com|net|org|io|ly|app|xyz|shop|link|ru)(/|\\b)");
 
+    /** Lower case letters, digits and underscores; at least one letter. */
     private static final Pattern HANDLE = Pattern.compile("^(?=.*[a-z])[a-z0-9_]{3,30}$");
 
     static final int NAME_MAX = 50;
@@ -622,7 +626,9 @@ public class SocialService {
         String titleName = titles.findById(recommendation.titleId()).map(Title::getPrimaryTitle).orElse("?");
         String content = ("title " + recommendation.titleId() + " (" + titleName + ")"
                 + (recommendation.note() == null ? "" : ": " + recommendation.note()));
-        content = content.length() > 500 ? content.substring(0, 500) : content;
+        if (content.codePointCount(0, content.length()) > 500) {
+            content = content.substring(0, content.offsetByCodePoints(0, 500));
+        }
         SocialStore.Profile sender = recommendation.sender();
         if (store.report(viewer, sender, reason, cleanNote, "RECOMMENDATION", content, now)) {
             log.warn("social report filed: recommendation from @{} reported for {}", sender.handle(), reason);
