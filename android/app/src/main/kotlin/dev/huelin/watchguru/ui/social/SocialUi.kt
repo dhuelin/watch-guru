@@ -167,6 +167,9 @@ fun socialFailureMessage(failure: ApiResult.Failure): String = when (failure.soc
     SocialCodes.TOO_MANY_RECOMMENDATIONS -> stringResource(R.string.social_error_too_many_recommendations)
     SocialCodes.NOTE_INVALID -> stringResource(R.string.social_error_note_invalid)
     SocialCodes.TITLE_NOT_FOUND -> stringResource(R.string.social_error_title_not_found)
+    SocialCodes.QUIZ_NOT_FOUND -> stringResource(R.string.social_error_quiz_not_found)
+    SocialCodes.QUIZ_INVALID -> stringResource(R.string.social_quiz_invalid)
+    SocialCodes.TOO_MANY_QUIZZES -> stringResource(R.string.social_error_too_many_quizzes)
     null -> failureMessage(failure)
     else -> stringResource(R.string.social_action_failed)
 }

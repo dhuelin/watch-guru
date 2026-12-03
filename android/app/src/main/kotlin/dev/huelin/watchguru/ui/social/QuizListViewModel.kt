@@ -1,0 +1,90 @@
+package dev.huelin.watchguru.ui.social
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.api.models.QuizSummaryResponse
+import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.SocialRepository
+import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.navigation.Routes
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+private const val QUIZ_PAGE_SIZE = 30
+
+/**
+ * Quizzes to take: every one the caller may see, or those about one title.
+ * Also used, about one title, by the title detail's quiz section.
+ */
+@HiltViewModel
+class QuizListViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val social: SocialRepository,
+) : ViewModel() {
+
+    /** The title the list is about; null for all of them. */
+    val titleId: Long? = savedStateHandle.get<Long>(Routes.ARG_TITLE_ID)?.takeIf { it > 0 }
+
+    private val _items = MutableStateFlow<UiState<List<QuizSummaryResponse>>>(UiState.Loading)
+    val items: StateFlow<UiState<List<QuizSummaryResponse>>> = _items.asStateFlow()
+
+    /** Whether the caller may write one: in Friends, up to date, not hidden. */
+    private val _canWrite = MutableStateFlow(false)
+    val canWrite: StateFlow<Boolean> = _canWrite.asStateFlow()
+
+    private var nextPage = 0
+    private var exhausted = false
+    private var loadingMore = false
+    private var generation = 0
+
+    init {
+        load()
+    }
+
+    /** Loads the first page again; what is shown stays until it is there, so a score taken meanwhile appears. */
+    fun load() {
+        val gen = ++generation
+        nextPage = 0
+        exhausted = false
+        loadingMore = false
+        if (_items.value is UiState.Error) _items.value = UiState.Loading
+        viewModelScope.launch {
+            val result = social.quizzes(titleId, 0)
+            if (gen != generation) return@launch
+            when (result) {
+                is ApiResult.Success -> {
+                    nextPage = 1
+                    exhausted = result.value.size < QUIZ_PAGE_SIZE
+                    _items.value = if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
+                }
+                is ApiResult.Failure -> if (_items.value !is UiState.Content) _items.value = UiState.Error(result)
+            }
+        }
+        viewModelScope.launch {
+            val own = (social.status() as? ApiResult.Success)?.value?.profile
+            _canWrite.value = own != null && own.guidelinesAccepted && !own.hidden
+        }
+    }
+
+    fun loadMore() {
+        val shown = (_items.value as? UiState.Content)?.value ?: return
+        if (exhausted || loadingMore) return
+        loadingMore = true
+        val gen = generation
+        viewModelScope.launch {
+            val result = social.quizzes(titleId, nextPage)
+            if (gen != generation) return@launch
+            if (result is ApiResult.Success) {
+                nextPage++
+                exhausted = result.value.size < QUIZ_PAGE_SIZE
+                _items.value = UiState.Content(shown + result.value.filter { new -> shown.none { it.id == new.id } })
+            }
+            loadingMore = false
+        }
+    }
+}

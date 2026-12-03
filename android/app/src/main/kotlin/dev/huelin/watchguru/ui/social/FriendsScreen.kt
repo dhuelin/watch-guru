@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PersonAddAlt
+import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -37,6 +38,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -101,6 +103,7 @@ fun FriendsScreen(
     onOpenBlocked: () -> Unit,
     onOpenTitle: (Long) -> Unit,
     onOpenRecommendations: () -> Unit,
+    onOpenQuizzes: () -> Unit,
     viewModel: FriendsViewModel = hiltViewModel(),
 ) {
     val status by viewModel.status.collectAsStateWithLifecycle()
@@ -190,7 +193,7 @@ fun FriendsScreen(
                     message = stringResource(R.string.social_unavailable),
                     modifier = modifier,
                 )
-                own == null -> Intro(current, onCreate = onEditProfile, modifier = modifier)
+                own == null -> Intro(current, onCreate = onEditProfile, onOpenQuizzes = onOpenQuizzes, modifier = modifier)
                 else -> ProfileAndSearch(
                     own = own,
                     query = query,
@@ -208,6 +211,7 @@ fun FriendsScreen(
                     onOpenFollowing = { onOpenFollowing(own.handle) },
                     onOpenRequests = onOpenRequests,
                     onOpenRecommendations = onOpenRecommendations,
+                    onOpenQuizzes = onOpenQuizzes,
                     modifier = modifier,
                 )
             }
@@ -232,7 +236,7 @@ fun FriendsScreen(
 }
 
 @Composable
-private fun Intro(status: SocialStatusResponse, onCreate: () -> Unit, modifier: Modifier) {
+private fun Intro(status: SocialStatusResponse, onCreate: () -> Unit, onOpenQuizzes: () -> Unit, modifier: Modifier) {
     val uriHandler = LocalUriHandler.current
     Column(
         modifier = modifier
@@ -268,6 +272,12 @@ private fun Intro(status: SocialStatusResponse, onCreate: () -> Unit, modifier: 
         TextButton(onClick = { uriHandler.openUri(status.guidelinesUrl) }) {
             Text(stringResource(R.string.social_guidelines))
         }
+        // Watch Guru's own quizzes need no profile.
+        OutlinedButton(onClick = onOpenQuizzes, modifier = Modifier.padding(top = 16.dp)) {
+            Icon(Icons.Outlined.Quiz, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.social_quizzes_take))
+        }
     }
 }
 
@@ -289,6 +299,7 @@ private fun ProfileAndSearch(
     onOpenFollowing: () -> Unit,
     onOpenRequests: () -> Unit,
     onOpenRecommendations: () -> Unit,
+    onOpenQuizzes: () -> Unit,
     modifier: Modifier,
 ) {
     LazyColumn(modifier = modifier) {
@@ -356,6 +367,19 @@ private fun ProfileAndSearch(
                         .semantics { if (unseenText != null) stateDescription = unseenText },
                 )
             }
+        }
+        item(key = "quizzes") {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.social_quizzes)) },
+                supportingContent = { Text(stringResource(R.string.social_quizzes_subtitle)) },
+                leadingContent = { Icon(Icons.Outlined.Quiz, contentDescription = null) },
+                trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
+                modifier = Modifier.clickable(
+                    onClickLabel = stringResource(R.string.social_quizzes_open),
+                    role = Role.Button,
+                    onClick = onOpenQuizzes,
+                ),
+            )
         }
         item(key = "search") {
             OutlinedTextField(

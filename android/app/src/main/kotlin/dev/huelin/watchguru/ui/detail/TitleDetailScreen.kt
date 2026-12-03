@@ -50,12 +50,16 @@ import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.social.RecommendAction
+import dev.huelin.watchguru.ui.social.TitleQuizzes
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TitleDetailScreen(
     onBack: () -> Unit,
+    onOpenQuiz: (Long) -> Unit = {},
+    onOpenQuizzes: (Long) -> Unit = {},
+    onWriteQuiz: (Long) -> Unit = {},
     viewModel: TitleDetailViewModel = hiltViewModel(),
 ) {
     val title by viewModel.title.collectAsStateWithLifecycle()
@@ -120,6 +124,14 @@ fun TitleDetailScreen(
                 notifyNewEpisodes = notifyNewEpisodes,
                 onNotifyNewEpisodes = viewModel::setNotifyNewEpisodes,
                 myServices = myServices,
+                quizzes = {
+                    TitleQuizzes(
+                        onOpenQuiz = onOpenQuiz,
+                        onOpenAll = onOpenQuizzes,
+                        onWrite = onWriteQuiz,
+                        modifier = Modifier.padding(top = 24.dp),
+                    )
+                },
                 modifier = Modifier.padding(padding),
             )
 
@@ -149,6 +161,7 @@ private fun TitleDetailContent(
     notifyNewEpisodes: Boolean?,
     onNotifyNewEpisodes: (Boolean) -> Unit,
     myServices: Set<Long>,
+    quizzes: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -238,6 +251,10 @@ private fun TitleDetailContent(
                 modifier = Modifier.padding(top = 24.dp),
                 mine = myServices,
             )
+
+            // After where to watch, before the episodes, which for a long
+            // series would bury it.
+            quizzes()
 
             // The episode list. This is the screen's real content for a series --
             // everything above it is context.

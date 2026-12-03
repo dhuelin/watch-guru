@@ -1,6 +1,13 @@
 package dev.huelin.watchguru.data
 
+import dev.huelin.watchguru.api.apis.QuizControllerApi
 import dev.huelin.watchguru.api.apis.SocialControllerApi
+import dev.huelin.watchguru.api.models.AnswerQuiz
+import dev.huelin.watchguru.api.models.CreateQuiz
+import dev.huelin.watchguru.api.models.QuizQuestion
+import dev.huelin.watchguru.api.models.QuizResponse
+import dev.huelin.watchguru.api.models.QuizResultResponse
+import dev.huelin.watchguru.api.models.QuizSummaryResponse
 import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.api.models.FeedPageResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
@@ -31,6 +38,7 @@ import retrofit2.Response
  */
 class SocialRepository(
     private val api: SocialControllerApi,
+    private val quizzes: QuizControllerApi,
     private val io: CoroutineDispatcher,
 ) {
 
@@ -101,6 +109,23 @@ class SocialRepository(
     suspend fun reportRecommendation(id: Long, reason: ReportReason, note: String?): ApiResult<Unit> =
         call { api.reportRecommendation(id, ReportUser(reason, note?.trim()?.ifEmpty { null })) }
 
+    /** Quizzes the caller may take, 30 a page; about one title when [titleId] is given. */
+    suspend fun quizzes(titleId: Long?, page: Int): ApiResult<List<QuizSummaryResponse>> =
+        call { quizzes.listQuizzes(titleId, page) }
+
+    suspend fun quiz(id: Long): ApiResult<QuizResponse> = call { quizzes.getQuiz(id) }
+
+    suspend fun answerQuiz(id: Long, answers: List<Int>): ApiResult<QuizResultResponse> =
+        call { quizzes.answerQuiz(id, AnswerQuiz(answers)) }
+
+    suspend fun createQuiz(titleId: Long, questions: List<QuizQuestion>): ApiResult<QuizResponse> =
+        call { quizzes.createQuiz(CreateQuiz(questions = questions, titleId = titleId)) }
+
+    suspend fun deleteQuiz(id: Long): ApiResult<Unit> = call { quizzes.deleteQuiz(id) }
+
+    suspend fun reportQuiz(id: Long, reason: ReportReason, note: String?): ApiResult<Unit> =
+        call { quizzes.reportQuiz(id, ReportUser(reason, note?.trim()?.ifEmpty { null })) }
+
     private suspend fun <T> call(block: suspend () -> Response<T>): ApiResult<T> =
         withContext(io) {
             try {
@@ -161,4 +186,7 @@ object SocialCodes {
     const val TOO_MANY_RECOMMENDATIONS = "too_many_recommendations"
     const val NOTE_INVALID = "note_invalid"
     const val TITLE_NOT_FOUND = "title_not_found"
+    const val QUIZ_NOT_FOUND = "quiz_not_found"
+    const val QUIZ_INVALID = "quiz_invalid"
+    const val TOO_MANY_QUIZZES = "too_many_quizzes"
 }

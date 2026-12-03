@@ -12,6 +12,7 @@ import dev.huelin.watchguru.api.apis.ImportControllerApi
 import dev.huelin.watchguru.api.apis.MeControllerApi
 import dev.huelin.watchguru.api.apis.MediaServerControllerApi
 import dev.huelin.watchguru.api.apis.NotificationControllerApi
+import dev.huelin.watchguru.api.apis.QuizControllerApi
 import dev.huelin.watchguru.api.apis.SocialControllerApi
 import dev.huelin.watchguru.api.apis.StreamingControllerApi
 import dev.huelin.watchguru.api.apis.TraktControllerApi
@@ -206,10 +207,12 @@ object NetworkModule {
     @Provides @Singleton
     fun notificationApi(retrofit: Retrofit): NotificationControllerApi = retrofit.create()
     @Provides @Singleton fun socialApi(retrofit: Retrofit): SocialControllerApi = retrofit.create()
+    @Provides @Singleton fun quizApi(retrofit: Retrofit): QuizControllerApi = retrofit.create()
 
     @Provides
     @Singleton
-    fun socialRepository(api: SocialControllerApi): SocialRepository = SocialRepository(api, ioDispatcher())
+    fun socialRepository(api: SocialControllerApi, quizzes: QuizControllerApi): SocialRepository =
+        SocialRepository(api, quizzes, ioDispatcher())
 
     @Provides
     @Singleton
