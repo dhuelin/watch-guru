@@ -28,6 +28,12 @@ cd ios
 # CURRENT_PROJECT_VERSION from the build settings (app and widget must agree).
 if [ -n "${CI_BUILD_NUMBER:-}" ]; then
   sed -i '' -E "s/^([[:space:]]*CURRENT_PROJECT_VERSION:).*/\1 \"$CI_BUILD_NUMBER\"/" project.yml
+  # The app and the widget must both carry it; a renamed key would otherwise
+  # pass silently and ship mismatched bundles.
+  if [ "$(grep -c "CURRENT_PROJECT_VERSION: \"$CI_BUILD_NUMBER\"" project.yml)" -ne 2 ]; then
+    echo "error: could not set CURRENT_PROJECT_VERSION on both targets in project.yml"
+    exit 1
+  fi
   echo "Build number $CI_BUILD_NUMBER"
 fi
 
@@ -37,7 +43,9 @@ export HOMEBREW_NO_INSTALL_CLEANUP=1
 brew install xcodegen
 xcodegen generate
 
-# Xcode Cloud builds with automatic package resolution turned off and expects
-# a committed Package.resolved. A generated project has none, so resolve here,
-# which writes one next to the project before Xcode Cloud's own build starts.
+# Xcode Cloud builds with automatic package resolution turned off and looks
+# for Package.resolved inside the project. A generated project has none, so
+# write it here, before Xcode Cloud's own resolve step. Apple would rather the
+# file were committed; project.yml pins every package to an exact version
+# instead, so this resolves to the same graph on every run.
 xcodebuild -resolvePackageDependencies -project WatchGuru.xcodeproj -scheme WatchGuru

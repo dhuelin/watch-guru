@@ -273,12 +273,19 @@ checks the tag against `VERSION`, writes Xcode Cloud's build number into
 
 Set the workflow up once, on the Mac:
 
-1. `cd ios && xcodegen generate && open WatchGuru.xcodeproj`.
+1. `cd ios && xcodegen generate && open WatchGuru.xcodeproj` (`brew install
+   xcodegen` first if needed).
 2. Report navigator (⌘9) → Cloud → Manage Workflows. Delete the existing
    **Default** workflow (it is the one building `WatchGuruAPI`).
 3. Add a workflow named **Release**:
-   - Start condition: delete *Branch Changes*, add **Tag Changes**, custom
-     tag `v*`. Auto-cancel builds off.
+   - General: the project is `ios/WatchGuru.xcodeproj`. If Xcode Cloud only
+     offers the `WatchGuruAPI` package, the Xcode Cloud product was created
+     from the package: remove it in App Store Connect (Xcode Cloud → Settings)
+     and create it again from this project.
+   - Start condition: delete *Branch Changes*, add **Tag Changes** → Custom
+     Tags, type `v` and choose **Tags beginning with v** (the field takes a
+     prefix, not a pattern: `v*` would mean a tag literally named `v*`).
+     Auto-cancel builds off.
    - Environment: latest release Xcode, Clean on.
    - Actions: **Archive**, platform iOS, scheme `WatchGuru`, deployment
      preparation **TestFlight and App Store**.
@@ -323,7 +330,7 @@ the same way the Schuessele app keeps it in `package.json`.
 |---|---|
 | Android `versionName`, iOS `MARKETING_VERSION` | `VERSION` (and its copy in `ios/project.yml`) |
 | Android `versionCode` | The Release Android run number, which only goes up |
-| iOS `CURRENT_PROJECT_VERSION` | Xcode Cloud's build number (`CI_BUILD_NUMBER`), written in by `ios/ci_scripts/ci_post_clone.sh`; the `1` in `ios/project.yml` is for local builds only |
+| iOS `CURRENT_PROJECT_VERSION` | Xcode Cloud's build number, which App Store Connect uses for every build Xcode Cloud uploads. `ios/ci_scripts/ci_post_clone.sh` also writes it into the project so the archive's own plists agree; the `1` in `ios/project.yml` is for local builds only |
 | Backend image tags | The release tag |
 
 If the `android-release` or `production` environment has deployment branch

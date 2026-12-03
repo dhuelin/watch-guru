@@ -25,11 +25,16 @@ packages:
   # AdMob (docs/ADS.md). The consent tool is named separately because the app
   # imports it directly, for the consent form and the privacy options row.
   GoogleMobileAds:
+    # Exact versions, not ranges: the project is generated, so no
+    # Package.resolved is committed, and a range would let each release tag
+    # ship whatever ads SDK is newest that day. Raise these deliberately.
+    # UserMessagingPlatform is also GoogleMobileAds' only dependency, so
+    # pinning it here pins the whole graph.
     url: https://github.com/googleads/swift-package-manager-google-mobile-ads
-    from: "13.13.0"
+    exactVersion: "13.13.0"
   UserMessagingPlatform:
     url: https://github.com/googleads/swift-package-manager-google-user-messaging-platform
-    from: "3.1.0"
+    exactVersion: "3.1.0"
 
 targets:
   WatchGuru:
