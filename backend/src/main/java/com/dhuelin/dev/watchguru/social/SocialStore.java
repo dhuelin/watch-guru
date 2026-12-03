@@ -121,6 +121,7 @@ public class SocialStore {
     public void deleteProfile(long userId) {
         jdbc.update("DELETE FROM follow WHERE follower_id = ? OR followee_id = ?", userId, userId);
         jdbc.update("DELETE FROM recommendation WHERE sender_id = ? OR recipient_id = ?", userId, userId);
+        jdbc.update("DELETE FROM quiz WHERE author_id = ?", userId);
         jdbc.update("DELETE FROM social_profile WHERE user_id = ?", userId);
     }
 

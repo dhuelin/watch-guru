@@ -19,6 +19,11 @@ struct TitleDetailView: View {
     /// What to say once the sheet has gone: an alert raised while it is
     /// still up would never appear.
     @State private var afterRecommend: String?
+    /// The quizzes about this title; nil until loaded, or when Friends is off.
+    @State private var quizzes: [QuizSummaryResponse]?
+    @State private var quizRoute: QuizRoute?
+    /// In Friends with a profile others can see: nobody else could see a quiz by "only me".
+    @State private var canWriteQuiz = false
 
     var body: some View {
         Group {
@@ -65,6 +70,9 @@ struct TitleDetailView: View {
                 }
             }
         }
+        .navigationDestination(item: $quizRoute) { QuizDestination(route: $quizRoute, value: $0) }
+        // Again on coming back from a quiz, so the score just taken shows.
+        .onAppear { Task { quizzes = try? await session.client.quizzes(titleId: titleId, page: 0) } }
         .alert(
             Text(verbatim: recommendNotice ?? ""),
             isPresented: Binding(get: { recommendNotice != nil }, set: { if !$0 { recommendNotice = nil } })
@@ -76,6 +84,7 @@ struct TitleDetailView: View {
             // has followers to send it to.
             if let own = try? await session.client.socialStatus().profile, own.guidelinesAccepted, !own.hidden {
                 ownHandle = own.handle
+                canWriteQuiz = own.visibility != .onlyMe
             }
         }
         .task {
@@ -199,6 +208,15 @@ struct TitleDetailView: View {
                     mine: session.myServices.selected
                 )
                 .buttonStyle(.borderless)
+
+                // After where to watch, before the episodes, which for a long
+                // series would bury it.
+                if let quizzes, !quizzes.isEmpty || canWriteQuiz {
+                    TitleQuizzesSection(titleId: titleId, quizzes: quizzes, canWrite: canWriteQuiz) {
+                        quizRoute = $0
+                    }
+                    .buttonStyle(.borderless)
+                }
 
                 // The episode list. For a series this is the screen's real
                 // content; everything above it is context.

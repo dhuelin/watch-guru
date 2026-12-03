@@ -35,6 +35,12 @@ public class SocialException extends RuntimeException {
     /** The title does not exist, or may not be recommended (adult titles). */
     public static final String TITLE_NOT_FOUND = "title_not_found";
     public static final String RECOMMENDATION_NOT_FOUND = "recommendation_not_found";
+    /** Writing a quiz needs a profile other people can see. */
+    public static final String PROFILE_PRIVATE = "profile_private";
+    public static final String QUIZ_NOT_FOUND = "quiz_not_found";
+    /** A quiz that is not three to fifteen well-formed questions. */
+    public static final String QUIZ_INVALID = "quiz_invalid";
+    public static final String TOO_MANY_QUIZZES = "too_many_quizzes";
 
     private final HttpStatus status;
     private final String code;

@@ -70,6 +70,23 @@ object Routes {
 
     fun mediaServer(service: String) = "server/$service"
 
+    /**
+     * Quizzes (#90), once per tab like title detail, since a title's quizzes
+     * open from its detail screen in whichever tab it is.
+     */
+    fun quizListPattern(tab: TopLevelDestination) = "${tab.route}/quizzes?$ARG_TITLE_ID={$ARG_TITLE_ID}"
+
+    fun quizList(tab: TopLevelDestination, titleId: Long? = null) =
+        if (titleId == null) "${tab.route}/quizzes" else "${tab.route}/quizzes?$ARG_TITLE_ID=$titleId"
+
+    fun quizPattern(tab: TopLevelDestination) = "${tab.route}/quiz/{$ARG_QUIZ_ID}"
+
+    fun quiz(tab: TopLevelDestination, quizId: Long) = "${tab.route}/quiz/$quizId"
+
+    fun writeQuizPattern(tab: TopLevelDestination) = "${tab.route}/quiz/new/{$ARG_TITLE_ID}"
+
+    fun writeQuiz(tab: TopLevelDestination, titleId: Long) = "${tab.route}/quiz/new/$titleId"
+
     /** Friends (#90). People are addressed by handle, which is URL-safe by construction. */
     const val SOCIAL_EDIT = "friends/edit"
     const val SOCIAL_USER = "friends/user/{handle}"
@@ -82,6 +99,7 @@ object Routes {
         if (handle == null) "friends/people/$list" else "friends/people/$list?handle=$handle"
 
     const val ARG_TITLE_ID = "titleId"
+    const val ARG_QUIZ_ID = "quizId"
     const val ARG_SERVICE = "service"
     const val ARG_HANDLE = "handle"
     const val ARG_LIST = "list"

@@ -286,7 +286,7 @@ live as soon as it merges (decided 2026-12-02).
 | 1 | Profiles, who can follow you, follow requests, block, report, name filter | Built ([`MODERATION.md`](MODERATION.md), [`COMMUNITY-GUIDELINES.md`](COMMUNITY-GUIDELINES.md)) |
 | 2 | What the people you follow watched recently: opt-in sharing, a feed on the Friends tab, recent watching on profiles | Built |
 | 3 | Recommending a title to one's own followers, with a filtered note; a list with a badge, dismiss and report | Built (push notification waits for #37) |
-| 4 | Quizzes people write and others take | Next. Largest: free text needs moderation beyond a word list |
+| 4 | Quizzes: Watch Guru's own for 46 well-known titles, and multiple-choice ones people write (filtered, no links, reportable); first score kept | Built |
 
 Reports are read by hand until there is an admin screen; somebody must check
 them daily (Apple asks for action within 24 hours).

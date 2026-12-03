@@ -667,4 +667,68 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) com.dhuelin.dev.watchguru.social.FollowState followState
     ) {
     }
+
+    /**
+     * A quiz as a list shows it.
+     *
+     * @param titleId        the title to open, once the catalogue has it; null
+     *                       until then, when {@code tmdbId} imports it
+     * @param official       one of the service's own; no author then
+     * @param takers         how many took it, not counting its author
+     * @param averagePercent how people did on their first go, 0 to 100; null
+     *                       until three people have taken it
+     * @param yourScore      the caller's first score; null before their first go
+     * @param mine           the caller wrote it, and may delete it
+     */
+    public record QuizSummaryResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long id,
+            Long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long tmdbId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            String posterUrl,
+            Integer year,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean official,
+            String authorHandle,
+            String authorName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int questionCount,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int takers,
+            Integer averagePercent,
+            Integer yourScore,
+            Integer yourTotal,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean mine
+    ) {
+    }
+
+    /** One question to answer. Which option is right is only told after an attempt. */
+    public record QuizQuestionResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String text,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> options
+    ) {
+    }
+
+    /** A quiz to take. */
+    public record QuizResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) QuizSummaryResponse quiz,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<QuizQuestionResponse> questions
+    ) {
+    }
+
+    /**
+     * How an attempt went.
+     *
+     * @param correct    for each question, the index of the right option
+     * @param first      this was the caller's first go, the one that counts
+     * @param firstScore the score that counts: this one on a first go, the
+     *                   first one's after that
+     */
+    public record QuizResultResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int score,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int total,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Integer> correct,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean first,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int firstScore
+    ) {
+    }
 }

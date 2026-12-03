@@ -24,7 +24,7 @@ import java.util.List;
 @ConfigurationProperties(prefix = "watch-guru.social")
 public record SocialProperties(
         @DefaultValue("true") boolean enabled,
-        @DefaultValue("1") int guidelinesVersion,
+        @DefaultValue("2") int guidelinesVersion,
         @DefaultValue("https://dhuelin.github.io/watch-guru/COMMUNITY-GUIDELINES.html") String guidelinesUrl,
         @DefaultValue({"admin", "administrator", "moderator", "mod", "support", "help", "staff", "team",
                 "official", "watchguru", "watch_guru", "system", "root", "me", "null", "undefined"})

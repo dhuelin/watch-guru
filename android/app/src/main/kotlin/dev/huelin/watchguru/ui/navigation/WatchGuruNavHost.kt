@@ -23,6 +23,9 @@ import dev.huelin.watchguru.ui.social.EditSocialProfileScreen
 import dev.huelin.watchguru.ui.social.FriendsScreen
 import dev.huelin.watchguru.ui.social.PeopleList
 import dev.huelin.watchguru.ui.social.PeopleListScreen
+import dev.huelin.watchguru.ui.social.QuizListScreen
+import dev.huelin.watchguru.ui.social.QuizScreen
+import dev.huelin.watchguru.ui.social.WriteQuizScreen
 import dev.huelin.watchguru.ui.social.RecommendationsScreen
 import dev.huelin.watchguru.ui.social.UserProfileScreen
 import dev.huelin.watchguru.ui.trakt.TraktScreen
@@ -98,11 +101,51 @@ private fun NavHostController.openTitle(tab: TopLevelDestination, titleId: Title
 }
 
 private fun NavGraphBuilder.titleDetail(tab: TopLevelDestination, navController: NavHostController) {
+    val openQuiz: (Long) -> Unit = { navController.navigate(Routes.quiz(tab, it)) }
+    val writeQuiz: (Long) -> Unit = { navController.navigate(Routes.writeQuiz(tab, it)) }
     composable(
         route = Routes.titleDetailPattern(tab),
         arguments = listOf(navArgument(Routes.ARG_TITLE_ID) { type = NavType.LongType }),
     ) {
-        TitleDetailScreen(onBack = { navController.popBackStack() })
+        TitleDetailScreen(
+            onBack = { navController.popBackStack() },
+            onOpenQuiz = openQuiz,
+            onOpenQuizzes = { navController.navigate(Routes.quizList(tab, it)) },
+            onWriteQuiz = writeQuiz,
+        )
+    }
+    composable(
+        route = Routes.quizListPattern(tab),
+        arguments = listOf(navArgument(Routes.ARG_TITLE_ID) {
+            type = NavType.LongType
+            defaultValue = -1L
+        }),
+    ) {
+        QuizListScreen(onBack = { navController.popBackStack() }, onOpenQuiz = openQuiz, onWriteQuiz = writeQuiz)
+    }
+    composable(
+        route = Routes.quizPattern(tab),
+        arguments = listOf(navArgument(Routes.ARG_QUIZ_ID) { type = NavType.LongType }),
+    ) {
+        QuizScreen(
+            onBack = { navController.popBackStack() },
+            onOpenTitle = { navController.openTitle(tab, TitleId(it)) },
+        )
+    }
+    composable(
+        route = Routes.writeQuizPattern(tab),
+        arguments = listOf(navArgument(Routes.ARG_TITLE_ID) { type = NavType.LongType }),
+    ) {
+        WriteQuizScreen(
+            onBack = { navController.popBackStack() },
+            // The quiz in place of the editor, so Back from it does not
+            // return to a form that has already been sent.
+            onSaved = { id ->
+                navController.navigate(Routes.quiz(tab, id)) {
+                    popUpTo(Routes.writeQuizPattern(tab)) { inclusive = true }
+                }
+            },
+        )
     }
 }
 
@@ -122,6 +165,7 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
             onOpenBlocked = { navController.navigate(Routes.socialPeople(PeopleList.BLOCKED.route)) },
             onOpenTitle = openTitle,
             onOpenRecommendations = { navController.navigate(Routes.SOCIAL_RECOMMENDATIONS) },
+            onOpenQuizzes = { navController.navigate(Routes.quizList(TopLevelDestination.FRIENDS)) },
         )
     }
     composable(Routes.SOCIAL_RECOMMENDATIONS) {

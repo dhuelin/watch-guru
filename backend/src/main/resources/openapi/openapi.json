@@ -1145,6 +1145,183 @@
         "tags" : [ "social-controller" ]
       }
     },
+    "/api/v1/social/quizzes" : {
+      "get" : {
+        "operationId" : "listQuizzes",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "titleId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/QuizSummaryResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "quiz-controller" ]
+      },
+      "post" : {
+        "operationId" : "createQuiz",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateQuiz"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuizResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "quiz-controller" ]
+      }
+    },
+    "/api/v1/social/quizzes/{id}" : {
+      "delete" : {
+        "operationId" : "deleteQuiz",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "quiz-controller" ]
+      },
+      "get" : {
+        "operationId" : "getQuiz",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuizResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "quiz-controller" ]
+      }
+    },
+    "/api/v1/social/quizzes/{id}/attempts" : {
+      "post" : {
+        "operationId" : "answerQuiz",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnswerQuiz"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuizResultResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "quiz-controller" ]
+      }
+    },
+    "/api/v1/social/quizzes/{id}/report" : {
+      "post" : {
+        "operationId" : "reportQuiz",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportUser"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "quiz-controller" ]
+      }
+    },
     "/api/v1/social/recommendations" : {
       "get" : {
         "operationId" : "listRecommendations",
@@ -1826,6 +2003,21 @@
         },
         "required" : [ "providerId", "titleType" ]
       },
+      "AnswerQuiz" : {
+        "type" : "object",
+        "properties" : {
+          "answers" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            },
+            "maxItems" : 30,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "answers" ]
+      },
       "AvailabilityResponse" : {
         "type" : "object",
         "properties" : {
@@ -1935,6 +2127,25 @@
             "minLength" : 0
           }
         }
+      },
+      "CreateQuiz" : {
+        "type" : "object",
+        "properties" : {
+          "questions" : {
+            "type" : "array",
+            "description" : "3 to 15 questions.",
+            "items" : {
+              "$ref" : "#/components/schemas/QuizQuestion"
+            },
+            "maxItems" : 30,
+            "minItems" : 0
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "questions", "titleId" ]
       },
       "EpisodeResponse" : {
         "type" : "object",
@@ -2503,6 +2714,160 @@
           }
         },
         "required" : [ "content" ]
+      },
+      "QuizQuestion" : {
+        "type" : "object",
+        "properties" : {
+          "correct" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Index in options of the right answer."
+          },
+          "options" : {
+            "type" : "array",
+            "description" : "2 to 4 answers, each 1 to 80 characters, all different.",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 500,
+              "minLength" : 0
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "text" : {
+            "type" : "string",
+            "description" : "1 to 200 characters, one line.",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "correct", "options", "text" ]
+      },
+      "QuizQuestionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "options" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "options", "text" ]
+      },
+      "QuizResponse" : {
+        "type" : "object",
+        "properties" : {
+          "questions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QuizQuestionResponse"
+            }
+          },
+          "quiz" : {
+            "$ref" : "#/components/schemas/QuizSummaryResponse"
+          }
+        },
+        "required" : [ "questions", "quiz" ]
+      },
+      "QuizResultResponse" : {
+        "type" : "object",
+        "properties" : {
+          "correct" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "firstScore" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "score" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "correct", "first", "firstScore", "score", "total" ]
+      },
+      "QuizSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "authorHandle" : {
+            "type" : "string"
+          },
+          "authorName" : {
+            "type" : "string"
+          },
+          "averagePercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mine" : {
+            "type" : "boolean"
+          },
+          "official" : {
+            "type" : "boolean"
+          },
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "questionCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "takers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "titleType" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV_SERIES" ]
+          },
+          "tmdbId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "yourScore" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "yourTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "createdAt", "id", "mine", "official", "questionCount", "takers", "title", "titleType", "tmdbId" ]
       },
       "Recommend" : {
         "type" : "object",

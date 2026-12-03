@@ -77,6 +77,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @WebMvcTest(controllers = {
         MeController.class,
         SocialController.class,
+        QuizController.class,
         TitleController.class,
         WatchlistController.class,
         WatchHistoryController.class,
@@ -168,6 +169,7 @@ class OpenApiSpecTest {
     @MockitoBean private TranslationService translationService;
     @MockitoBean private CatalogText catalogText;
     @MockitoBean private com.dhuelin.dev.watchguru.social.SocialService socialService;
+    @MockitoBean private com.dhuelin.dev.watchguru.social.QuizService quizService;
 
     /**
      * Fetches the document, insisting the endpoint actually served one.

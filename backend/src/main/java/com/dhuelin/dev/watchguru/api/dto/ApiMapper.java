@@ -333,6 +333,39 @@ public class ApiMapper {
                 r.seen());
     }
 
+    /** One quiz's card. Call {@link #prefetchTitles} with the cards' titles first for a list. */
+    public Responses.QuizSummaryResponse toQuizSummary(com.dhuelin.dev.watchguru.social.QuizService.Card card) {
+        var s = card.summary();
+        Title title = card.title();
+        java.time.LocalDate released = title == null ? null : title.primaryReleaseDate();
+        return new Responses.QuizSummaryResponse(
+                s.id(),
+                title == null ? null : title.getId(),
+                s.titleType(),
+                s.tmdbId(),
+                title == null ? s.titleName() : text.titleName(title),
+                title == null ? null : images.poster(title.getPosterPath()),
+                released == null ? null : released.getYear(),
+                s.official(),
+                s.authorHandle(),
+                s.authorName(),
+                s.questions(),
+                s.takers(),
+                // Not for one or two players, whose average would be their own score.
+                s.averageScore() == null || s.takers() < 3 ? null : (int) Math.round(s.averageScore() * 100),
+                s.yourScore(),
+                s.yourTotal(),
+                s.createdAt(),
+                card.mine());
+    }
+
+    public Responses.QuizResponse toQuiz(com.dhuelin.dev.watchguru.social.QuizService.Quiz quiz) {
+        return new Responses.QuizResponse(toQuizSummary(quiz.card()),
+                quiz.questions().stream()
+                        .map(q -> new Responses.QuizQuestionResponse(q.text(), q.options()))
+                        .toList());
+    }
+
     /** Loads the localised names of these titles in one go. */
     public void prefetchTitles(List<Title> titles) {
         text.prefetch(titles, List.of(), List.of());

@@ -324,4 +324,33 @@ public final class Requests {
             @Size(max = 500) String note
     ) {
     }
+
+    /**
+     * A quiz about a title. Limits looser than the schema states are on
+     * purpose, as for {@link Recommend}: what is too long is answered with
+     * quiz_invalid, which the apps explain.
+     */
+    public record CreateQuiz(
+            @NotNull Long titleId,
+            @Schema(description = "3 to 15 questions.")
+            @NotNull @Size(max = 30) List<@NotNull @Valid QuizQuestion> questions
+    ) {
+    }
+
+    /** One question of a new quiz: 2 to 4 answers, one of them right. */
+    public record QuizQuestion(
+            @Schema(description = "1 to 200 characters, one line.")
+            @NotNull @Size(max = 1000) String text,
+            @Schema(description = "2 to 4 answers, each 1 to 80 characters, all different.")
+            @NotNull @Size(max = 10) List<@NotNull @Size(max = 500) String> options,
+            @Schema(description = "Index in options of the right answer.", requiredMode = Schema.RequiredMode.REQUIRED)
+            int correct
+    ) {
+    }
+
+    /** An attempt: for each question in order, the index of the answer chosen, or null to skip it. */
+    public record AnswerQuiz(
+            @NotNull @Size(max = 30) List<Integer> answers
+    ) {
+    }
 }
