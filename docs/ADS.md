@@ -55,14 +55,21 @@ the EEA, so the form can be seen from anywhere (emulators and simulators are
 test devices by default; a physical phone needs its hashed id, which the SDK
 logs, added in `AdsConsent`).
 
-**Release builds use the real ids.** Until they exist, the release values are
-the test ids too, and the Android release workflow prints a warning. iOS has
-no release workflow yet: check `ADMOB_APP_ID` in `project.yml` before
-archiving. To switch:
+**Release builds use the real ids** (AdMob account `pub-1722344576753068`,
+the same as Schüssele's):
+
+| | App id | Banner unit id |
+|---|---|---|
+| Android | `ca-app-pub-1722344576753068~3209395800` | `ca-app-pub-1722344576753068/8984466660` |
+| iOS | `ca-app-pub-1722344576753068~1896314139` | `ca-app-pub-1722344576753068/2722310649` |
+
+They live in:
 
 - Android, `android/app/build.gradle.kts`: `admobAppId` and `admobBannerId`.
+  The release workflow warns if they are ever set back to the test ids.
 - iOS, `ios/project.yml`, target `WatchGuru`, `settings.configs.Release`:
-  `ADMOB_APP_ID` and `ADMOB_BANNER_ID`.
+  `ADMOB_APP_ID` and `ADMOB_BANNER_ID`. iOS has no release workflow yet, so
+  nothing checks this one automatically.
 
 The ids are not secrets: both are inside every installed app.
 
@@ -91,7 +98,7 @@ the existing `https://huelin.dev/app-ads.txt` already covers Watch Guru.
 6. **Privacy & messaging → IDFA explainer** (iOS app): create and publish one.
    Optional, but it shows Google's explanation before Apple's prompt, which
    raises the opt-in rate; without it the app asks with Apple's prompt alone.
-7. Put the four ids into the files above (or hand them to Claude).
+7. Put the four ids into the files above (done, 3 December 2026).
 8. After each store release: **Apps → the app → App settings → Add app store
    details**, so AdMob links the listing and checks `app-ads.txt`. The store
    listing's developer website must be on `huelin.dev` for that check.

@@ -122,11 +122,10 @@ targets:
         Debug:
           ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
           ADMOB_BANNER_ID: ca-app-pub-3940256099942544/2934735716
-        # The real ids. Until the AdMob app exists these are the test ids too
-        # (docs/ADS.md says where to get the real ones).
+        # The real ids (docs/ADS.md).
         Release:
-          ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
-          ADMOB_BANNER_ID: ca-app-pub-3940256099942544/2934735716
+          ADMOB_APP_ID: ca-app-pub-1722344576753068~1896314139
+          ADMOB_BANNER_ID: ca-app-pub-1722344576753068/2722310649
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.huelin.watchguru
         # The deployed backend; see docs/DEPLOYMENT.md. Debug builds ignore it
