@@ -671,6 +671,40 @@ actor WatchGuruClient {
         }
     }
 
+    // MARK: - Quizzes (#90)
+
+    func quizzes(titleId: Int64?, page: Int) async throws(APIFailure) -> [QuizSummaryResponse] {
+        try await run { try await QuizControllerAPI.listQuizzes(titleId: titleId, page: page, apiConfiguration: $0) }
+    }
+
+    func quiz(id: Int64) async throws(APIFailure) -> QuizResponse {
+        try await run { try await QuizControllerAPI.getQuiz(id: id, apiConfiguration: $0) }
+    }
+
+    func answerQuiz(id: Int64, answers: [Int]) async throws(APIFailure) -> QuizResultResponse {
+        try await run {
+            try await QuizControllerAPI.answerQuiz(id: id, answerQuiz: AnswerQuiz(answers: answers), apiConfiguration: $0)
+        }
+    }
+
+    func createQuiz(titleId: Int64, questions: [QuizQuestion]) async throws(APIFailure) -> QuizResponse {
+        try await run {
+            try await QuizControllerAPI.createQuiz(
+                createQuiz: CreateQuiz(questions: questions, titleId: titleId), apiConfiguration: $0
+            )
+        }
+    }
+
+    func deleteQuiz(id: Int64) async throws(APIFailure) {
+        try await runVoid { try await QuizControllerAPI.deleteQuiz(id: id, apiConfiguration: $0) }
+    }
+
+    func reportQuiz(id: Int64, reason: ReportReason, note: String?) async throws(APIFailure) {
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let request = ReportUser(note: trimmed?.isEmpty == false ? trimmed : nil, reason: reason)
+        try await runVoid { try await QuizControllerAPI.reportQuiz(id: id, reportUser: request, apiConfiguration: $0) }
+    }
+
     // MARK: - Failure mapping
 
     /// Runs one call, renewing the session once if the API says the access

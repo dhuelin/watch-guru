@@ -108,6 +108,14 @@ struct FriendsView: View {
             if let url = URL(string: status.guidelinesUrl) {
                 Button("Community guidelines") { openURL(url) }
             }
+            // Watch Guru's own quizzes need no profile.
+            NavigationLink {
+                QuizListView()
+            } label: {
+                Label("Take a quiz", systemImage: "questionmark.bubble")
+            }
+            .buttonStyle(.bordered)
+            .padding(.top, 8)
         }
     }
 
@@ -178,6 +186,21 @@ struct FriendsView: View {
                                 Text("\(own.unseenRecommendations) new")
                             }
                         }
+                    }
+                }
+            }
+            Section {
+                NavigationLink {
+                    QuizListView()
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Quizzes")
+                            Text("Test what you know about films and series")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "questionmark.bubble")
                     }
                 }
             }
