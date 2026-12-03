@@ -351,7 +351,7 @@ private fun ConfirmDialog(
  * a moderator has to guess at.
  */
 @Composable
-private fun ReportDialog(name: String, onSend: (ReportReason, String?) -> Unit, onDismiss: () -> Unit) {
+internal fun ReportDialog(name: String, onSend: (ReportReason, String?) -> Unit, onDismiss: () -> Unit) {
     var reason by rememberSaveable { mutableStateOf<ReportReason?>(null) }
     var note by rememberSaveable { mutableStateOf("") }
     AlertDialog(
@@ -403,7 +403,7 @@ private fun ReportDialog(name: String, onSend: (ReportReason, String?) -> Unit, 
     )
 }
 
-private fun reasonLabel(reason: ReportReason): Int = when (reason) {
+internal fun reasonLabel(reason: ReportReason): Int = when (reason) {
     ReportReason.ABUSE -> R.string.social_report_abuse
     ReportReason.INAPPROPRIATE -> R.string.social_report_inappropriate
     ReportReason.IMPERSONATION -> R.string.social_report_impersonation

@@ -1,0 +1,148 @@
+package dev.huelin.watchguru.ui.social
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.api.models.SocialUserResponse
+import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.SocialRepository
+import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.navigation.Routes
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/** The server's limits on one recommendation. */
+internal const val RECOMMEND_RECIPIENTS_MAX = 20
+internal const val RECOMMEND_NOTE_MAX = 200
+private const val PAGE_SIZE = 50
+
+/**
+ * Recommending the title on screen to some of one's followers.
+ *
+ * Lives beside the title detail rather than in Friends, because that is where
+ * one decides a title is worth passing on. Offered only to someone with a
+ * profile they may use: there is nobody to send it to otherwise.
+ */
+@HiltViewModel
+class RecommendViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val social: SocialRepository,
+) : ViewModel() {
+
+    private val titleId: Long = checkNotNull(savedStateHandle[Routes.ARG_TITLE_ID])
+
+    /** The caller's handle when they may recommend; null hides the action. */
+    private val _ownHandle = MutableStateFlow<String?>(null)
+    val ownHandle: StateFlow<String?> = _ownHandle.asStateFlow()
+
+    private val _followers = MutableStateFlow<UiState<List<SocialUserResponse>>>(UiState.Loading)
+    val followers: StateFlow<UiState<List<SocialUserResponse>>> = _followers.asStateFlow()
+    private var nextPage = 0
+    private var exhausted = false
+    private var loadingMore = false
+
+    private val _selected = MutableStateFlow<Set<String>>(emptySet())
+    val selected: StateFlow<Set<String>> = _selected.asStateFlow()
+
+    private val _note = MutableStateFlow("")
+    val note: StateFlow<String> = _note.asStateFlow()
+
+    private val _sending = MutableStateFlow(false)
+    val sending: StateFlow<Boolean> = _sending.asStateFlow()
+
+    /** How many people the last recommendation went to, reported once. */
+    private val _sent = MutableStateFlow<Int?>(null)
+    val sent: StateFlow<Int?> = _sent.asStateFlow()
+
+    private val _failure = MutableStateFlow<ApiResult.Failure?>(null)
+    val failure: StateFlow<ApiResult.Failure?> = _failure.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val own = (social.status() as? ApiResult.Success)?.value?.profile
+            _ownHandle.value = own?.takeIf { it.guidelinesAccepted && !it.hidden }?.handle
+        }
+    }
+
+    /** Called as the sheet opens: a fresh choice each time. */
+    fun start() {
+        _selected.value = emptySet()
+        _note.value = ""
+        loadFollowers()
+    }
+
+    fun loadFollowers() {
+        val handle = _ownHandle.value ?: return
+        nextPage = 0
+        exhausted = false
+        _followers.value = UiState.Loading
+        viewModelScope.launch {
+            _followers.value = when (val result = social.followers(handle, 0)) {
+                is ApiResult.Success -> {
+                    nextPage = 1
+                    exhausted = result.value.size < PAGE_SIZE
+                    if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
+                }
+                is ApiResult.Failure -> UiState.Error(result)
+            }
+        }
+    }
+
+    fun loadMoreFollowers() {
+        val handle = _ownHandle.value ?: return
+        val shown = (_followers.value as? UiState.Content)?.value ?: return
+        if (exhausted || loadingMore) return
+        loadingMore = true
+        viewModelScope.launch {
+            val result = social.followers(handle, nextPage)
+            if (result is ApiResult.Success) {
+                nextPage++
+                exhausted = result.value.size < PAGE_SIZE
+                _followers.value = UiState.Content(shown + result.value.filter { new -> shown.none { it.handle == new.handle } })
+            }
+            loadingMore = false
+        }
+    }
+
+    fun toggle(handle: String) {
+        val current = _selected.value
+        _selected.value = when {
+            handle in current -> current - handle
+            current.size >= RECOMMEND_RECIPIENTS_MAX -> current
+            else -> current + handle
+        }
+    }
+
+    fun setNote(value: String) {
+        _note.value = value.take(RECOMMEND_NOTE_MAX)
+    }
+
+    /** Sends it; [onDone] closes the sheet once the server has it. */
+    fun send(onDone: () -> Unit) {
+        val to = _selected.value.toList()
+        if (to.isEmpty() || _sending.value) return
+        _sending.value = true
+        viewModelScope.launch {
+            when (val result = social.recommend(to, titleId, _note.value)) {
+                is ApiResult.Success -> {
+                    _sent.value = to.size
+                    onDone()
+                }
+                is ApiResult.Failure -> _failure.value = result
+            }
+            _sending.value = false
+        }
+    }
+
+    fun dismissSent() {
+        _sent.value = null
+    }
+
+    fun dismissFailure() {
+        _failure.value = null
+    }
+}

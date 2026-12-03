@@ -57,6 +57,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -98,6 +100,7 @@ fun FriendsScreen(
     onOpenRequests: () -> Unit,
     onOpenBlocked: () -> Unit,
     onOpenTitle: (Long) -> Unit,
+    onOpenRecommendations: () -> Unit,
     viewModel: FriendsViewModel = hiltViewModel(),
 ) {
     val status by viewModel.status.collectAsStateWithLifecycle()
@@ -204,6 +207,7 @@ fun FriendsScreen(
                     onOpenFollowers = { onOpenFollowers(own.handle) },
                     onOpenFollowing = { onOpenFollowing(own.handle) },
                     onOpenRequests = onOpenRequests,
+                    onOpenRecommendations = onOpenRecommendations,
                     modifier = modifier,
                 )
             }
@@ -284,6 +288,7 @@ private fun ProfileAndSearch(
     onOpenFollowers: () -> Unit,
     onOpenFollowing: () -> Unit,
     onOpenRequests: () -> Unit,
+    onOpenRecommendations: () -> Unit,
     modifier: Modifier,
 ) {
     LazyColumn(modifier = modifier) {
@@ -318,6 +323,33 @@ private fun ProfileAndSearch(
                         }
                     },
                     modifier = Modifier.clickable(onClick = onOpenRequests),
+                )
+            }
+        }
+        // Always there once one may use Friends: recommendations come from
+        // the people one follows, and this is where they will be.
+        if (own.guidelinesAccepted) {
+            item(key = "recommendations") {
+                val unseen = own.unseenRecommendations
+                val unseenText = if (unseen > 0) {
+                    pluralStringResource(R.plurals.social_recommendations_unseen, unseen, unseen)
+                } else {
+                    null
+                }
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.social_recommendations)) },
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (unseen > 0) {
+                                Badge { Text(unseen.toString()) }
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                        }
+                    },
+                    modifier = Modifier
+                        .clickable(onClick = onOpenRecommendations)
+                        .semantics { if (unseenText != null) stateDescription = unseenText },
                 )
             }
         }

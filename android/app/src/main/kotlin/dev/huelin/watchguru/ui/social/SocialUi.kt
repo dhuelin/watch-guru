@@ -163,6 +163,9 @@ fun socialFailureMessage(failure: ApiResult.Failure): String = when (failure.soc
     SocialCodes.BANNED -> stringResource(R.string.social_error_banned)
     SocialCodes.CONNECTIONS_PRIVATE -> stringResource(R.string.social_error_connections_private)
     SocialCodes.DISABLED -> stringResource(R.string.social_unavailable)
+    SocialCodes.TOO_MANY_RECOMMENDATIONS -> stringResource(R.string.social_error_too_many_recommendations)
+    SocialCodes.NOTE_INVALID -> stringResource(R.string.social_error_note_invalid)
+    SocialCodes.TITLE_NOT_FOUND -> stringResource(R.string.social_error_title_not_found)
     null -> failureMessage(failure)
     else -> stringResource(R.string.social_action_failed)
 }
