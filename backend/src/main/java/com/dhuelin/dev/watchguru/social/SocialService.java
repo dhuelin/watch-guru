@@ -54,6 +54,10 @@ public class SocialService {
     private static final Logger log = LoggerFactory.getLogger(SocialService.class);
 
     /** Lower case letters, digits and underscores; at least one letter. */
+    /** Something that reads as a web address. */
+    private static final Pattern LINK = Pattern.compile(
+            "(?i)(https?://|www\\.|\\b[a-z0-9-]+\\.(com|net|org|io|co|ly|me|app|xyz|shop|link|ru|de|ch)\\b)");
+
     private static final Pattern HANDLE = Pattern.compile("^(?=.*[a-z])[a-z0-9_]{3,30}$");
 
     static final int NAME_MAX = 50;
@@ -529,9 +533,12 @@ public class SocialService {
     /**
      * Recommends a title to some of the caller's followers, with an optional
      * note. Only followers: a recommendation reaches people who chose to hear
-     * from the sender, never a stranger. All or nothing; sending the same
-     * title to the same person again while it waits in their list does
-     * nothing.
+     * from the sender, never a stranger. A handle that is not one (gone,
+     * blocked, stopped following since the list was read) is skipped, and
+     * the answer is the same either way, so it tells the sender nothing
+     * their own follower list does not; only when nobody is left is it 404.
+     * Sending the same title to the same person again does nothing, even
+     * after they dismissed it.
      */
     @Transactional
     public void recommend(AppUser user, List<String> handles, long titleId, String note) {
@@ -548,6 +555,7 @@ public class SocialService {
                     "Choose 1 to " + RECIPIENTS_MAX + " people.");
         }
         Instant now = clock.instant();
+        store.lockSender(sender);
         if (store.recommendationsSince(sender, now.minus(Duration.ofDays(1))) + wanted.size()
                 > RECOMMENDATIONS_PER_DAY) {
             throw new SocialException(HttpStatus.TOO_MANY_REQUESTS, SocialException.TOO_MANY_RECOMMENDATIONS,
@@ -555,15 +563,16 @@ public class SocialService {
         }
         List<Long> recipients = new ArrayList<>();
         for (String handle : wanted) {
-            SocialStore.Profile recipient = store.byHandle(handle).orElseThrow(SocialException::notFound);
-            // The one 404 again: whether someone does not exist, has blocked
-            // the sender or simply does not follow them is nobody's business.
-            if (recipient.userId() == sender
-                    || !"ACCEPTED".equals(store.followStatus(recipient.userId(), sender).orElse(null))
-                    || store.blocks(sender, recipient.userId()) || store.blocks(recipient.userId(), sender)) {
-                throw SocialException.notFound();
-            }
-            recipients.add(recipient.userId());
+            store.byHandle(handle)
+                    .filter(r -> r.userId() != sender
+                            && "ACCEPTED".equals(store.followStatus(r.userId(), sender).orElse(null))
+                            && !store.blocks(sender, r.userId()) && !store.blocks(r.userId(), sender))
+                    .ifPresent(r -> recipients.add(r.userId()));
+        }
+        if (recipients.isEmpty()) {
+            // The one 404: whether someone does not exist, has blocked the
+            // sender or simply does not follow them is nobody's business.
+            throw SocialException.notFound();
         }
         recipients.forEach(id -> store.recommend(sender, id, title.getId(), cleanNote, now));
     }
@@ -582,16 +591,16 @@ public class SocialService {
                 .toList();
     }
 
-    /** Clears the badge: everything received so far has been looked at. */
+    /** Clears the badge for what the caller was shown: up to {@code throughId}, or everything when null. */
     @Transactional
-    public void recommendationsSeen(AppUser user) {
-        store.markRecommendationsSeen(participant(user).userId(), clock.instant());
+    public void recommendationsSeen(AppUser user, Long throughId) {
+        store.markRecommendationsSeen(participant(user).userId(), throughId, clock.instant());
     }
 
     /** Removes one from the caller's list; idempotent. */
     @Transactional
     public void dismiss(AppUser user, long id) {
-        store.dismiss(participant(user).userId(), id);
+        store.dismiss(participant(user).userId(), id, clock.instant());
     }
 
     /**
@@ -610,13 +619,15 @@ public class SocialService {
                     "Too many reports today. Please try again tomorrow.");
         }
         String cleanNote = note == null || note.isBlank() ? null : note.strip();
-        String content = "title " + recommendation.titleId()
-                + (recommendation.note() == null ? "" : ": " + recommendation.note());
+        String titleName = titles.findById(recommendation.titleId()).map(Title::getPrimaryTitle).orElse("?");
+        String content = ("title " + recommendation.titleId() + " (" + titleName + ")"
+                + (recommendation.note() == null ? "" : ": " + recommendation.note()));
+        content = content.length() > 500 ? content.substring(0, 500) : content;
         SocialStore.Profile sender = recommendation.sender();
         if (store.report(viewer, sender, reason, cleanNote, "RECOMMENDATION", content, now)) {
             log.warn("social report filed: recommendation from @{} reported for {}", sender.handle(), reason);
         }
-        store.dismiss(viewer, id);
+        store.dismiss(viewer, id, now);
     }
 
     /** A note as sent: one line, filtered, at most NOTE_MAX characters; blank is none. */
@@ -631,7 +642,9 @@ public class SocialService {
             throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.NOTE_INVALID,
                     "A note is at most " + NOTE_MAX + " characters.");
         }
-        if (!filter.allows(value)) {
+        // No links: a note is about the title, and a link is how spam and
+        // scams travel (the guidelines say so).
+        if (!filter.allows(value) || LINK.matcher(value).find()) {
             throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.NOT_ALLOWED,
                     "That note is not allowed.");
         }

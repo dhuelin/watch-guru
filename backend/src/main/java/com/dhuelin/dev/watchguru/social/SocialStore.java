@@ -446,9 +446,9 @@ public class SocialStore {
      */
     private static final String RECEIVED = " FROM recommendation r"
             + " JOIN social_profile p ON p.user_id = r.sender_id" + SANCTION
-            + " WHERE r.recipient_id = ? AND s.hidden_at IS NULL AND" + NOT_BLOCKED;
+            + " WHERE r.recipient_id = ? AND r.dismissed_at IS NULL AND s.hidden_at IS NULL AND" + NOT_BLOCKED;
 
-    /** Sends one; false when the same title already waits in the recipient's list from this sender. */
+    /** Sends one; false when this sender already sent the recipient this title, dismissed or not. */
     public boolean recommend(long senderId, long recipientId, long titleId, String note, Instant now) {
         return jdbc.update("""
                         INSERT INTO recommendation (sender_id, recipient_id, title_id, note, created_at)
@@ -459,9 +459,6 @@ public class SocialStore {
 
     /** How many the sender has sent since {@code since}, dismissed or not. */
     public int recommendationsSince(long senderId, Instant since) {
-        // Dismissed ones are deleted, so a sender whose recommendations are
-        // all dismissed at once could send again; the cap is a brake, not a
-        // wall, and the recipients chose to follow them.
         Integer count = jdbc.queryForObject(
                 "SELECT count(*) FROM recommendation WHERE sender_id = ? AND created_at >= ?",
                 Integer.class, senderId, Timestamp.from(since));
@@ -488,14 +485,26 @@ public class SocialStore {
         return count == null ? 0 : count;
     }
 
-    public void markRecommendationsSeen(long recipientId, Instant now) {
-        jdbc.update("UPDATE recommendation SET seen_at = ? WHERE recipient_id = ? AND seen_at IS NULL",
-                Timestamp.from(now), recipientId);
+    /**
+     * Marks as seen what the recipient has been shown: everything up to
+     * {@code throughId}, so one that arrived after the list was read keeps
+     * its badge. Null marks everything.
+     */
+    public void markRecommendationsSeen(long recipientId, Long throughId, Instant now) {
+        jdbc.update("UPDATE recommendation SET seen_at = ? WHERE recipient_id = ? AND seen_at IS NULL"
+                        + " AND (CAST(? AS bigint) IS NULL OR id <= ?)",
+                Timestamp.from(now), recipientId, throughId, throughId);
     }
 
-    /** Deletes one of the recipient's own; anybody else's id does nothing. */
-    public void dismiss(long recipientId, long id) {
-        jdbc.update("DELETE FROM recommendation WHERE recipient_id = ? AND id = ?", recipientId, id);
+    /** Takes one out of the recipient's list; anybody else's id does nothing. */
+    public void dismiss(long recipientId, long id, Instant now) {
+        jdbc.update("UPDATE recommendation SET dismissed_at = ? WHERE recipient_id = ? AND id = ? AND dismissed_at IS NULL",
+                Timestamp.from(now), recipientId, id);
+    }
+
+    /** Serialises one sender's sends within the transaction, so two at once cannot both pass the daily cap. */
+    public void lockSender(long senderId) {
+        jdbc.queryForList("SELECT pg_advisory_xact_lock(?)", senderId);
     }
 
     /** Where a page of viewings ends, so the next can start after it. */

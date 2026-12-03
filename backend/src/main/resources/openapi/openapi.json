@@ -1198,6 +1198,15 @@
     "/api/v1/social/recommendations/seen" : {
       "post" : {
         "operationId" : "markRecommendationsSeen",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "through",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
         "responses" : {
           "204" : {
             "description" : "No Content"

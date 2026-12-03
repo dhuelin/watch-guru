@@ -616,11 +616,12 @@ open class SocialControllerAPI {
 
     /**
 
+     - parameter through: (query)  (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: Void
      */
-    open class func markRecommendationsSeen(apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) {
-        return try await markRecommendationsSeenWithRequestBuilder(apiConfiguration: apiConfiguration).execute().body
+    open class func markRecommendationsSeen(through: Int64? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) {
+        return try await markRecommendationsSeenWithRequestBuilder(through: through, apiConfiguration: apiConfiguration).execute().body
     }
 
     /**
@@ -628,15 +629,19 @@ open class SocialControllerAPI {
      - Bearer Token:
        - type: http
        - name: bearerAuth
+     - parameter through: (query)  (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<Void> 
      */
-    open class func markRecommendationsSeenWithRequestBuilder(apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<Void> {
+    open class func markRecommendationsSeenWithRequestBuilder(through: Int64? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<Void> {
         let localVariablePath = "/api/v1/social/recommendations/seen"
         let localVariableURLString = apiConfiguration.basePath + localVariablePath
         let localVariableParameters: [String: any Sendable]? = nil
 
-        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "through": (wrappedValue: through?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+        ])
 
         let localVariableNillableHeaders: [String: (any Sendable)?] = [
             :

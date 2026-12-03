@@ -220,12 +220,16 @@ public class SocialController {
         return received.stream().map(mapper::toRecommendation).toList();
     }
 
-    /** Marks everything received so far as seen, clearing the badge. */
+    /**
+     * Marks as seen what the app has shown: everything up to {@code through},
+     * the newest id in the list it read, so one that arrived meanwhile keeps
+     * its badge. Without it, everything.
+     */
     @PostMapping("/recommendations/seen")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(operationId = "markRecommendationsSeen")
-    public void recommendationsSeen() {
-        social.recommendationsSeen(currentUser.require());
+    public void recommendationsSeen(@RequestParam(name = "through", required = false) Long through) {
+        social.recommendationsSeen(currentUser.require(), through);
     }
 
     /** Removes one from the caller's list; idempotent. */

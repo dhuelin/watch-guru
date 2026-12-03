@@ -222,10 +222,11 @@ interface SocialControllerApi {
      * Responses:
      *  - 204: No Content
      *
+     * @param through  (optional)
      * @return [Unit]
      */
     @POST("api/v1/social/recommendations/seen")
-    suspend fun markRecommendationsSeen(): Response<Unit>
+    suspend fun markRecommendationsSeen(@Query("through") through: kotlin.Long? = null): Response<Unit>
 
     /**
      * POST api/v1/social/recommendations
