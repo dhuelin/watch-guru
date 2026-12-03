@@ -14,8 +14,10 @@ people means raising watch-guru.social.guidelines-version, so every app asks
 for agreement again; see docs/MODERATION.md. Fixing a typo does not.
 -->
 
-Friends in Watch Guru lets you find people, follow them and be followed. Other
-people see your **name** and **@handle**, and who you follow. These guidelines
+Friends in Watch Guru lets you find people, follow them, be followed, and
+recommend films and shows to your followers with a short note. Other people
+see your **name** and **@handle**, and who you follow; the followers you send a
+recommendation to see it and your note. These guidelines
 are what you agree to when you make a profile. They are short on purpose.
 
 There is **no tolerance for objectionable content or abusive users**. Breaking
@@ -27,12 +29,13 @@ when it is serious.
 - **No harassment, threats or hate.** Nothing that attacks people for who they
   are: race, ethnicity, nationality, religion, sex, gender identity, sexual
   orientation, disability, age, or anything like it.
-- **No sexual or obscene names.** A handle and a name are seen by strangers,
-  including people who did not choose to see them.
+- **No sexual or obscene names or notes.** A handle and a name are seen by
+  strangers, including people who did not choose to see them.
 - **Don't pretend to be someone else.** Not another person, not a brand, and not
   Watch Guru or its staff.
 - **No spam or scams.** No advertising, no links to sell things, no accounts that
-  exist only to follow everyone.
+  exist only to follow everyone, and no recommendations sent for anything but
+  the title.
 - **Nothing illegal**, and nothing that puts anyone's safety at risk, including
   sharing another person's private details.
 
@@ -46,7 +49,10 @@ allows it.
 - **Remove a follower** without telling them.
 - **Block** anyone. You won't see each other, can't follow each other, and any
   follows between you end. They are not told.
-- **Report** a profile from its menu if it breaks these guidelines.
+- **Report** a profile from its menu, or a recommendation from its own menu, if
+  it breaks these guidelines. Reporting a recommendation also removes it.
+- **Dismiss** any recommendation. Only people you follow can send you one, so
+  unfollowing someone stops theirs.
 - **Delete your Friends profile** at any time, which deletes it and every follow.
   Deleting your account deletes everything.
 
@@ -63,8 +69,8 @@ once, is removed from Friends for good. Deleting the profile and making a new
 one does not undo either. Reports are confidential:
 the person reported is not told who reported them.
 
-Names and handles are also checked automatically when they are saved, and some
-words are refused outright.
+Names, handles and recommendation notes are also checked automatically when
+they are saved, and some words are refused outright.
 
 ## Contact
 
