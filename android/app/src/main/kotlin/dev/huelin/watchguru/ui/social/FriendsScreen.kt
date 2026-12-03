@@ -348,7 +348,11 @@ private fun ProfileAndSearch(
                         }
                     },
                     modifier = Modifier
-                        .clickable(onClick = onOpenRecommendations)
+                        .clickable(
+                            onClickLabel = stringResource(R.string.social_recommendations_open),
+                            role = Role.Button,
+                            onClick = onOpenRecommendations,
+                        )
                         .semantics { if (unseenText != null) stateDescription = unseenText },
                 )
             }

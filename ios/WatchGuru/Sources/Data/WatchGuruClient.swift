@@ -652,8 +652,11 @@ actor WatchGuruClient {
         try await run { try await SocialControllerAPI.listRecommendations(page: page, apiConfiguration: $0) }
     }
 
-    func recommendationsSeen() async throws(APIFailure) {
-        try await runVoid { try await SocialControllerAPI.markRecommendationsSeen(apiConfiguration: $0) }
+    /// Marks as seen everything up to `throughId`, the newest one shown.
+    func recommendationsSeen(throughId: Int64) async throws(APIFailure) {
+        try await runVoid {
+            try await SocialControllerAPI.markRecommendationsSeen(through: throughId, apiConfiguration: $0)
+        }
     }
 
     func dismissRecommendation(id: Int64) async throws(APIFailure) {

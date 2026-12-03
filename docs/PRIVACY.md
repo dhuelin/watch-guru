@@ -139,8 +139,11 @@ themselves. With "only me" nobody else sees any of it.
 
 **A title you recommend**, and the note you add, is seen only by the followers
 you send it to, with your name and @handle. You can only send one to someone
-who follows you. It stays in their list until they dismiss it, and goes if
-either of you leaves Friends or one of you blocks the other.
+who follows you. Dismissing it takes it out of their list (the service keeps
+a note that it was sent, so the same title is not sent to them again); it is
+deleted when either of you leaves Friends, one of you blocks the other, or
+either account is deleted. If they report it, what it said is kept with the
+report, as with a reported profile, even after it is deleted.
 
 **What you watch, only if you turn on "Share what I watch"** (off unless you
 switch it on). The people who follow you then see the films and episodes you

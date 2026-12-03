@@ -392,6 +392,7 @@
 "This title can't be recommended." = "This title can't be recommended.";
 "When people you follow recommend something to you, it shows up here." = "When people you follow recommend something to you, it shows up here.";
 "You've sent a lot of recommendations today. Please try again tomorrow." = "You've sent a lot of recommendations today. Please try again tomorrow.";
+"You can choose up to %lld people." = "You can choose up to %lld people.";
 "Open %@'s profile" = "Open %@'s profile";
 "Share what you watch" = "Share what you watch";
 "Share what I watch" = "Share what I watch";
@@ -425,7 +426,7 @@
 "Report" = "Report";
 "Report %@" = "Report %@";
 "Harassment or hate" = "Harassment or hate";
-"Inappropriate name" = "Inappropriate name";
+"Inappropriate content" = "Inappropriate content";
 "Pretending to be someone else" = "Pretending to be someone else";
 "Spam or scam" = "Spam or scam";
 "Something else" = "Something else";

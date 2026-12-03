@@ -12,7 +12,9 @@ struct TitleDetailView: View {
     @State private var seenWatchRevision = 0
     /// The caller's Friends handle when they may recommend; nil hides the action.
     @State private var ownHandle: String?
-    @State private var recommending = false
+    /// The title's name while the Recommend sheet is up; kept here so a
+    /// reload of the screen underneath cannot empty the sheet.
+    @State private var recommending: RecommendTarget?
     @State private var recommendNotice: String?
     /// What to say once the sheet has gone: an alert raised while it is
     /// still up would never appear.
@@ -39,19 +41,23 @@ struct TitleDetailView: View {
         .toolbar {
             if ownHandle != nil, case .content = model?.state {
                 ToolbarItem(placement: .primaryAction) {
-                    Button { recommending = true } label: {
+                    Button {
+                        if case .content(let title) = model?.state {
+                            recommending = RecommendTarget(name: title.primaryTitle)
+                        }
+                    } label: {
                         Label("Recommend", systemImage: "paperplane")
                     }
                 }
             }
         }
-        .sheet(isPresented: $recommending, onDismiss: {
+        .sheet(item: $recommending, onDismiss: {
             recommendNotice = afterRecommend
             afterRecommend = nil
-        }) {
-            if let ownHandle, case .content(let title) = model?.state {
+        }) { target in
+            if let ownHandle {
                 NavigationStack {
-                    RecommendView(titleId: titleId, titleName: title.primaryTitle, ownHandle: ownHandle) { count in
+                    RecommendView(titleId: titleId, titleName: target.name, ownHandle: ownHandle) { count in
                         afterRecommend = count == 1
                             ? String(localized: "Recommended to 1 person")
                             : String(localized: "Recommended to \(count) people")
@@ -352,4 +358,10 @@ private struct EpisodeProgressView: View {
             }
         }
     }
+}
+
+/// What the Recommend sheet is for.
+private struct RecommendTarget: Identifiable {
+    let id = UUID()
+    let name: String
 }

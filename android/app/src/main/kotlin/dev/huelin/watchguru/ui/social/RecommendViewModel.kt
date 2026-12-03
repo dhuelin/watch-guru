@@ -54,10 +54,11 @@ class RecommendViewModel @Inject constructor(
     private val _sending = MutableStateFlow(false)
     val sending: StateFlow<Boolean> = _sending.asStateFlow()
 
-    /** How many people the last recommendation went to, reported once. */
+    /** How many people the last recommendation went to, reported once on the title screen. */
     private val _sent = MutableStateFlow<Int?>(null)
     val sent: StateFlow<Int?> = _sent.asStateFlow()
 
+    /** A failed send, shown in the sheet, which stays open so it can be tried again. */
     private val _failure = MutableStateFlow<ApiResult.Failure?>(null)
     val failure: StateFlow<ApiResult.Failure?> = _failure.asStateFlow()
 
@@ -72,6 +73,7 @@ class RecommendViewModel @Inject constructor(
     fun start() {
         _selected.value = emptySet()
         _note.value = ""
+        _failure.value = null
         loadFollowers()
     }
 
@@ -117,8 +119,13 @@ class RecommendViewModel @Inject constructor(
         }
     }
 
+    /** Kept to the server's limit, counted as it counts: in code points, never splitting one. */
     fun setNote(value: String) {
-        _note.value = value.take(RECOMMEND_NOTE_MAX)
+        _note.value = if (value.codePointCount(0, value.length) <= RECOMMEND_NOTE_MAX) {
+            value
+        } else {
+            value.substring(0, value.offsetByCodePoints(0, RECOMMEND_NOTE_MAX))
+        }
     }
 
     /** Sends it; [onDone] closes the sheet once the server has it. */
@@ -126,6 +133,7 @@ class RecommendViewModel @Inject constructor(
         val to = _selected.value.toList()
         if (to.isEmpty() || _sending.value) return
         _sending.value = true
+        _failure.value = null
         viewModelScope.launch {
             when (val result = social.recommend(to, titleId, _note.value)) {
                 is ApiResult.Success -> {

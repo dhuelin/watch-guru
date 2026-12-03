@@ -262,7 +262,7 @@ extension ReportReason {
     var label: LocalizedStringKey {
         switch self {
         case .abuse: "Harassment or hate"
-        case .inappropriate: "Inappropriate name"
+        case .inappropriate: "Inappropriate content"
         case .impersonation: "Pretending to be someone else"
         case .spam: "Spam or scam"
         case .other: "Something else"

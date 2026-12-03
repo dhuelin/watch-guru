@@ -66,8 +66,10 @@ ORDER BY blocked_by DESC;
 
 `reported_handle` and `reported_name` are what the profile said when it was
 reported, so a rename afterwards does not hide what was reported. For a
-recommendation, `content` is what it said: `title <id>: <note>`. Reporting it
-removed it from the reporter's list, so `content` is the only copy. A report
+recommendation, `content` is what it said: `title <id> (<name>): <note>`.
+Reporting it took it out of the reporter's list, and the sender may since have
+left Friends, so `content` is the copy to go by. Each reported recommendation
+is its own report, even from the same reporter about the same sender. A report
 outlives the account it is about (`reported_id` becomes null), so deleting an
 account does not wipe its history.
 

@@ -82,6 +82,7 @@ fun PersonRow(
     user: SocialUserResponse,
     onClick: (() -> Unit)?,
     trailing: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     ListItem(
         headlineContent = { Text(user.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -95,7 +96,7 @@ fun PersonRow(
         },
         leadingContent = { Avatar(user.name, user.handle) },
         trailingContent = trailing,
-        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+        modifier = if (onClick != null) modifier.clickable(onClick = onClick) else modifier,
     )
 }
 

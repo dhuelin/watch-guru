@@ -8,10 +8,12 @@ import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.ui.components.UiState
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 private const val PAGE_SIZE = 50
@@ -57,7 +59,11 @@ class RecommendationsViewModel @Inject constructor(
                 }
                 is ApiResult.Failure -> UiState.Error(result)
             }
-            if (_items.value is UiState.Content) social.recommendationsSeen()
+            // Finished even if the screen is left at once, so the badge the
+            // Friends tab reads on coming back is already cleared.
+            (_items.value as? UiState.Content)?.value?.firstOrNull()?.let { newest ->
+                withContext(NonCancellable) { social.recommendationsSeen(newest.id) }
+            }
         }
     }
 
@@ -96,10 +102,11 @@ class RecommendationsViewModel @Inject constructor(
         viewModelScope.launch {
             val result = action()
             if (result is ApiResult.Failure) {
-                // Back where it was, unless the list has moved on meanwhile.
+                // Back where it was, keeping anything loaded meanwhile.
                 val now = (_items.value as? UiState.Content)?.value.orEmpty()
                 if (now.none { it.id == item.id }) {
-                    _items.value = UiState.Content(before.filter { it.id == item.id || now.any { n -> n.id == it.id } })
+                    val at = before.indexOf(item).coerceIn(0, now.size)
+                    _items.value = UiState.Content(now.toMutableList().apply { add(at, item) })
                 }
                 _failure.value = result
             }

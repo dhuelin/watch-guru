@@ -384,6 +384,7 @@
 "This title can't be recommended." = "Dieser Titel kann nicht empfohlen werden.";
 "When people you follow recommend something to you, it shows up here." = "Wenn Leute, denen du folgst, dir etwas empfehlen, erscheint es hier.";
 "You've sent a lot of recommendations today. Please try again tomorrow." = "Du hast heute schon viele Empfehlungen verschickt. Versuch es bitte morgen wieder.";
+"You can choose up to %lld people." = "Du kannst bis zu %lld Personen auswählen.";
 "Open %@'s profile" = "Profil von %@ öffnen";
 "Share what you watch" = "Teile, was du schaust";
 "Share what I watch" = "Teilen, was ich schaue";
@@ -417,7 +418,7 @@
 "Report" = "Melden";
 "Report %@" = "%@ melden";
 "Harassment or hate" = "Belästigung oder Hass";
-"Inappropriate name" = "Unangemessener Name";
+"Inappropriate content" = "Unangemessener Inhalt";
 "Pretending to be someone else" = "Gibt sich als jemand anderes aus";
 "Spam or scam" = "Spam oder Betrug";
 "Something else" = "Etwas anderes";

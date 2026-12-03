@@ -35,7 +35,7 @@ when it is serious.
   Watch Guru or its staff.
 - **No spam or scams.** No advertising, no links to sell things, no accounts that
   exist only to follow everyone, and no recommendations sent for anything but
-  the title.
+  the title. Notes can't contain links.
 - **Nothing illegal**, and nothing that puts anyone's safety at risk, including
   sharing another person's private details.
 

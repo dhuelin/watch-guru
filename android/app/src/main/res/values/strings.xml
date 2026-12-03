@@ -438,6 +438,8 @@
     <string name="social_recommend_note">Add a note (optional)</string>
     <string name="social_recommend_no_followers">Nobody follows you yet. Once people follow you, you can recommend titles to them.</string>
     <string name="social_recommend_send">Send</string>
+    <string name="social_recommend_max">You can choose up to %1$d people.</string>
+    <string name="social_recommendations_open">Open recommendations</string>
     <string name="social_recommendations">Recommended to you</string>
     <string name="social_recommendations_empty">Nothing yet. When people you follow recommend something to you, it shows up here.</string>
     <string name="social_recommended_by">%1$s recommends %2$s</string>
@@ -492,7 +494,7 @@
     <string name="social_report">Report</string>
     <string name="social_report_title">Report %1$s</string>
     <string name="social_report_abuse">Harassment or hate</string>
-    <string name="social_report_inappropriate">Inappropriate name</string>
+    <string name="social_report_inappropriate">Inappropriate content</string>
     <string name="social_report_impersonation">Pretending to be someone else</string>
     <string name="social_report_spam">Spam or scam</string>
     <string name="social_report_other">Something else</string>

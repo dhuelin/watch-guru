@@ -93,7 +93,8 @@ class SocialRepository(
     suspend fun recommendations(page: Int): ApiResult<List<RecommendationResponse>> =
         call { api.listRecommendations(page) }
 
-    suspend fun recommendationsSeen(): ApiResult<Unit> = call { api.markRecommendationsSeen() }
+    /** Marks as seen everything up to [throughId], the newest one shown. */
+    suspend fun recommendationsSeen(throughId: Long): ApiResult<Unit> = call { api.markRecommendationsSeen(throughId) }
 
     suspend fun dismissRecommendation(id: Long): ApiResult<Unit> = call { api.dismissRecommendation(id) }
 

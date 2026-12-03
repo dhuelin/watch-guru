@@ -42,7 +42,9 @@ struct RecommendationsView: View {
                         RecommendationRow(
                             item: item,
                             openTitle: { openTitle = item.titleId },
-                            openPerson: { openUser = item.handle }
+                            openPerson: { openUser = item.handle },
+                            dismiss: { Task { await dismiss(item) } },
+                            report: { reporting = item }
                         )
                         .swipeActions {
                             Button("Dismiss", role: .destructive) { Task { await dismiss(item) } }
@@ -67,7 +69,8 @@ struct RecommendationsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openTitle) { TitleDetailView(titleId: $0) }
         .navigationDestination(item: $openUser) { UserProfileView(handle: $0) }
-        .task { await load() }
+        // Once: coming back from a title must not reset the paging.
+        .task { if case .loading = state { await load() } }
         .sheet(item: $reporting, onDismiss: {
             notice = afterReport
             afterReport = nil
@@ -92,8 +95,8 @@ struct RecommendationsView: View {
             nextPage = 1
             exhausted = page.count < 50
             state = page.isEmpty ? .empty : .content(page)
-            if !page.isEmpty {
-                try? await session.client.recommendationsSeen()
+            if let newest = page.first {
+                try? await session.client.recommendationsSeen(throughId: newest.id)
                 seen()
             }
         } catch {
@@ -144,11 +147,14 @@ struct RecommendationsView: View {
     }
 }
 
-/// Who recommended what, with their note.
+/// Who recommended what, with their note, and a visible menu to dismiss or
+/// report it (also a swipe and a context menu).
 private struct RecommendationRow: View {
     let item: RecommendationResponse
     let openTitle: () -> Void
     let openPerson: () -> Void
+    let dismiss: () -> Void
+    let report: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -178,6 +184,16 @@ private struct RecommendationRow: View {
                 .accessibilityElement(children: .combine)
             }
             .buttonStyle(.plain)
+            Menu {
+                Button("Dismiss", systemImage: "xmark", action: dismiss)
+                Button("Report", systemImage: "exclamationmark.bubble", role: .destructive, action: report)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(Text("More options"))
         }
     }
 

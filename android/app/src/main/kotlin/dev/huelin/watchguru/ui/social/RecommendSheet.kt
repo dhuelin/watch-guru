@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material3.Button
@@ -33,6 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,7 +47,8 @@ import dev.huelin.watchguru.ui.components.UiState
 /**
  * The title detail's Recommend action: an app bar button, and the sheet it
  * opens. Shows nothing for someone who is not in Friends, since they have no
- * followers to send it to. Outcomes go to the screen's [snackbar].
+ * followers to send it to. Success goes to the screen's [snackbar]; a failure
+ * is shown in the sheet, which a snackbar below it would be hidden behind.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,7 +59,6 @@ fun RecommendAction(
 ) {
     val ownHandle by viewModel.ownHandle.collectAsStateWithLifecycle()
     val sent by viewModel.sent.collectAsStateWithLifecycle()
-    val failure by viewModel.failure.collectAsStateWithLifecycle()
     var open by rememberSaveable { mutableStateOf(false) }
 
     val sentText = sent?.let { pluralStringResource(R.plurals.social_recommend_sent, it, it) }
@@ -63,14 +68,6 @@ fun RecommendAction(
             viewModel.dismissSent()
         }
     }
-    val failureText = failure?.let { socialFailureMessage(it) }
-    LaunchedEffect(failureText) {
-        if (failureText != null) {
-            snackbar.showSnackbar(failureText)
-            viewModel.dismissFailure()
-        }
-    }
-
     if (ownHandle == null) return
     IconButton(onClick = {
         viewModel.start()
@@ -90,6 +87,8 @@ private fun RecommendSheet(titleName: String, viewModel: RecommendViewModel, onC
     val selected by viewModel.selected.collectAsStateWithLifecycle()
     val note by viewModel.note.collectAsStateWithLifecycle()
     val sending by viewModel.sending.collectAsStateWithLifecycle()
+    val failure by viewModel.failure.collectAsStateWithLifecycle()
+    val full = selected.size >= RECOMMEND_RECIPIENTS_MAX
 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
@@ -107,7 +106,7 @@ private fun RecommendSheet(titleName: String, viewModel: RecommendViewModel, onC
                     value = note,
                     onValueChange = viewModel::setNote,
                     label = { Text(stringResource(R.string.social_recommend_note)) },
-                    supportingText = { Text("${note.length} / $RECOMMEND_NOTE_MAX") },
+                    supportingText = { Text("${note.codePointCount(0, note.length)} / $RECOMMEND_NOTE_MAX") },
                     singleLine = true,
                     enabled = !sending,
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -127,11 +126,18 @@ private fun RecommendSheet(titleName: String, viewModel: RecommendViewModel, onC
                                 LaunchedEffect(state.value.size) { viewModel.loadMoreFollowers() }
                             }
                             val chosen = user.handle in selected
+                            val enabled = !sending && (chosen || !full)
                             PersonRow(
                                 user = user,
-                                onClick = { viewModel.toggle(user.handle) }.takeIf { !sending },
+                                onClick = null,
                                 // The row is the control; the box only shows its state.
-                                trailing = { Checkbox(checked = chosen, onCheckedChange = null) },
+                                trailing = { Checkbox(checked = chosen, onCheckedChange = null, enabled = enabled) },
+                                modifier = Modifier.toggleable(
+                                    value = chosen,
+                                    enabled = enabled,
+                                    role = Role.Checkbox,
+                                    onValueChange = { viewModel.toggle(user.handle) },
+                                ),
                             )
                         }
                     }
@@ -141,6 +147,24 @@ private fun RecommendSheet(titleName: String, viewModel: RecommendViewModel, onC
                         modifier = Modifier.padding(16.dp),
                     )
                 }
+            }
+            if (full) {
+                Text(
+                    text = stringResource(R.string.social_recommend_max, RECOMMEND_RECIPIENTS_MAX),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            failure?.let {
+                Text(
+                    text = socialFailureMessage(it),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
             Row(
                 horizontalArrangement = Arrangement.End,

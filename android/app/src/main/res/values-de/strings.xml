@@ -391,6 +391,8 @@
     <string name="social_recommend_note">Notiz hinzufügen (optional)</string>
     <string name="social_recommend_no_followers">Noch folgt dir niemand. Sobald dir jemand folgt, kannst du ihm Titel empfehlen.</string>
     <string name="social_recommend_send">Senden</string>
+    <string name="social_recommend_max">Du kannst bis zu %1$d Personen auswählen.</string>
+    <string name="social_recommendations_open">Empfehlungen öffnen</string>
     <string name="social_recommendations">Für dich empfohlen</string>
     <string name="social_recommendations_empty">Noch nichts. Wenn Leute, denen du folgst, dir etwas empfehlen, erscheint es hier.</string>
     <string name="social_recommended_by">%1$s empfiehlt %2$s</string>
@@ -445,7 +447,7 @@
     <string name="social_report">Melden</string>
     <string name="social_report_title">%1$s melden</string>
     <string name="social_report_abuse">Belästigung oder Hass</string>
-    <string name="social_report_inappropriate">Unangemessener Name</string>
+    <string name="social_report_inappropriate">Unangemessener Inhalt</string>
     <string name="social_report_impersonation">Gibt sich als jemand anderes aus</string>
     <string name="social_report_spam">Spam oder Betrug</string>
     <string name="social_report_other">Etwas anderes</string>

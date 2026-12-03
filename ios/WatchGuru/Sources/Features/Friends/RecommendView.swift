@@ -32,11 +32,24 @@ struct RecommendView: View {
             Section {
                 TextField("Add a note (optional)", text: $note)
                     .onChange(of: note) { _, value in
-                        if value.count > Self.noteMax { note = String(value.prefix(Self.noteMax)) }
+                        // Counted as the server counts, in Unicode scalars,
+                        // and cut only between characters.
+                        if value.unicodeScalars.count > Self.noteMax {
+                            var cut = ""
+                            for character in value {
+                                if cut.unicodeScalars.count + character.unicodeScalars.count > Self.noteMax { break }
+                                cut.append(character)
+                            }
+                            note = cut
+                        }
                     }
                     .disabled(isSending)
             } footer: {
-                Text("Only people who follow you can receive it.")
+                HStack(alignment: .top) {
+                    Text("Only people who follow you can receive it.")
+                    Spacer()
+                    Text(verbatim: "\(note.unicodeScalars.count) / \(Self.noteMax)").monospacedDigit()
+                }
             }
             Section {
                 switch followers {
@@ -49,6 +62,10 @@ struct RecommendView: View {
                     Text("Nobody follows you yet. Once people follow you, you can recommend titles to them.")
                         .foregroundStyle(.secondary)
                 case .content(let people), .refreshing(let people):
+                    if selected.count >= Self.recipientsMax {
+                        Text("You can choose up to \(Self.recipientsMax) people.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     ForEach(Array(people.enumerated()), id: \.element.handle) { index, user in
                         Button { toggle(user.handle) } label: {
                             HStack {
@@ -61,7 +78,7 @@ struct RecommendView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .disabled(isSending)
+                        .disabled(isSending || (!selected.contains(user.handle) && selected.count >= Self.recipientsMax))
                         .accessibilityAddTraits(selected.contains(user.handle) ? .isSelected : [])
                         .onAppear {
                             if index >= people.count - 5 { Task { await loadMore() } }
@@ -86,6 +103,9 @@ struct RecommendView: View {
             }
         }
         .task { await load() }
+        // Not swiped away halfway through a send, whose outcome would then
+        // have nowhere to go.
+        .interactiveDismissDisabled(isSending)
         .alert(
             Text(verbatim: failure ?? ""),
             isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
