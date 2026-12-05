@@ -77,6 +77,16 @@ BRING YOUR HISTORY WITH YOU
   scrobbled by the dozen other apps that already write to it.
 • Import a viewing history from a CSV file.
 
+WATCH WITH FRIENDS
+
+• Follow friends and see what they watched lately, only if they choose to
+  share it.
+• Recommend a film or series to your followers with a short note.
+• Take a quiz on a famous series or film, or write your own for others to
+  take.
+• Friends is optional. Sharing what you watch stays off until you turn it on,
+  and you can block or report anyone.
+
 BUILT PROPERLY
 
 • A real home-screen widget that marks an episode watched without opening the
@@ -84,8 +94,9 @@ BUILT PROPERLY
 • Works offline — changes you make are queued and replayed when you are back.
 • Material 3 throughout, with dynamic color on Android 12 and later.
 • English and German.
-• Free, with one small banner ad. No analytics. What you watch is never
-  used for ads. Delete your account, and everything in it, from inside the app.
+• Free, with one small banner ad. Basic usage statistics help improve the
+  app, with no titles or searches attached. What you watch is never used for
+  ads. Delete your account, and everything in it, from inside the app.
 
 Catalog data from TMDB. Watch Guru is not endorsed or certified by TMDB.
 ```
@@ -141,6 +152,16 @@ BRING DEINEN VERLAUF MIT
   vielen anderen Apps dorthin schreiben.
 • Importiere einen Verlauf aus einer CSV-Datei.
 
+MIT FREUNDEN
+
+• Folge Freunden und sieh, was sie zuletzt geschaut haben – nur wenn sie es
+  teilen.
+• Empfiehl deinen Followern einen Film oder eine Serie mit einer kurzen Notiz.
+• Mach ein Quiz zu bekannten Serien und Filmen oder schreib selbst eins für
+  andere.
+• Freunde ist freiwillig. Teilen, was du schaust, bleibt aus, bis du es
+  einschaltest, und du kannst jede Person blockieren oder melden.
+
 ORDENTLICH GEBAUT
 
 • Ein echtes Widget, das eine Folge als gesehen markiert, ohne die App zu
@@ -148,7 +169,8 @@ ORDENTLICH GEBAUT
 • Funktioniert offline – Änderungen werden gespeichert und später übertragen.
 • Durchgehend Material 3, mit dynamischen Farben ab Android 12.
 • Deutsch und Englisch.
-• Kostenlos, mit einem kleinen Werbebanner. Keine Analyse. Was du schaust,
+• Kostenlos, mit einem kleinen Werbebanner. Einfache Nutzungsstatistiken
+  helfen, die App zu verbessern, ohne Titel oder Suchbegriffe. Was du schaust,
   wird nie für Werbung genutzt. Dein Konto und alles darin löschst du in der
   App.
 
