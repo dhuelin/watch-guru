@@ -133,12 +133,15 @@ targets:
         # this launch, so nothing is sent before a person in the EEA has
         # answered. Never used for advertising: the ad consent types are
         # denied for everyone, and the vendor id is not collected either.
+        # Screens are reported by the app (.screenView), so Firebase's own
+        # per-view-controller reporting is off.
         FIREBASE_ANALYTICS_COLLECTION_ENABLED: false
         GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS_STORAGE: false
         GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE: false
         GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA: false
         GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS: false
         GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED: false
+        FirebaseAutomaticScreenReportingEnabled: false
         # Firebase swaps the app delegate's methods by default. PushDelegate
         # handles the APNs token itself and Analytics needs none of it.
         FirebaseAppDelegateProxyEnabled: false

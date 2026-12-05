@@ -90,7 +90,7 @@ struct UserProfileView: View {
         ) {
             Button("OK", role: .cancel) {}
         }
-        .screenView("friends/user")
+        .screenView(.friendsUser)
     }
 
     private var displayName: String { state.value?.name ?? handle }

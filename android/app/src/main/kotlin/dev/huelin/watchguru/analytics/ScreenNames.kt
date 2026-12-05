@@ -8,7 +8,7 @@ package dev.huelin.watchguru.analytics
  * screens carry, because they sit in every tab's graph, is dropped: "title"
  * opened from Home and from Search is one screen in the reports, which is
  * what "how often is it opened" wants. iOS reports the same names
- * (ScreenNames.swift).
+ * (ScreenName in UsageAnalytics.swift).
  *
  *   home/root               -> home
  *   search/title/{titleId}  -> title

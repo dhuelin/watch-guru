@@ -57,7 +57,7 @@ struct TraktView: View {
         } message: {
             Text(model?.failureMessage ?? "")
         }
-        .screenView("trakt")
+        .screenView(.trakt)
     }
 
     /// Opens Trakt in a browser session and finishes with what it hands back.

@@ -23,7 +23,7 @@ struct SearchView: View {
                 await fresh.loadTrending()
             }
         }
-        .screenView("search")
+        .screenView(.search)
     }
 
     @ViewBuilder

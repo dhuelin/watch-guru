@@ -99,7 +99,7 @@ struct QuizView: View {
         ) {
             Button("OK", role: .cancel) {}
         }
-        .screenView("quiz")
+        .screenView(.quiz)
     }
 
     // MARK: - Asking

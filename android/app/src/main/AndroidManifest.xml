@@ -44,14 +44,22 @@
           Google Analytics for Firebase (docs/ANALYTICS.md). Off until
           Analytics.applyConsent has read Google's consent answer for this
           launch, so nothing is sent before a person in the EEA has answered.
-          Analytics is never used for advertising here: the advertising id is
-          not collected by it and the ad consent types are denied for everyone.
+          Analytics is never used for advertising here: neither the advertising
+          id nor the Android ID is collected by it, and the ad consent types are
+          denied for everyone. Screens are reported by the app itself, by route
+          (ScreenNames), so Firebase's per-Activity reporting is off.
         -->
         <meta-data
             android:name="firebase_analytics_collection_enabled"
             android:value="false" />
         <meta-data
             android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_ssaid_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_automatic_screen_reporting_enabled"
             android:value="false" />
         <meta-data
             android:name="google_analytics_default_allow_analytics_storage"

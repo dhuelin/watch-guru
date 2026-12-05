@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The names screens are reported under. They must match iOS (ScreenNames.swift). */
+/** The names screens are reported under. They must match iOS (ScreenName in UsageAnalytics.swift). */
 class ScreenNamesTest {
 
     @Test
@@ -34,6 +34,50 @@ class ScreenNamesTest {
         assertEquals("friends/people", ScreenNames.forRoute(Routes.SOCIAL_PEOPLE))
         assertEquals("friends/edit", ScreenNames.forRoute(Routes.SOCIAL_EDIT))
         assertEquals("friends/recommendations", ScreenNames.forRoute(Routes.SOCIAL_RECOMMENDATIONS))
+    }
+
+    /**
+     * Every route the app has, against the list in docs/ANALYTICS.md that the
+     * iOS ScreenNameTests checks too, so the two apps report the same names.
+     */
+    @Test
+    fun `names match the documented list`() {
+        val routes = TopLevelDestination.entries.flatMap { tab ->
+            listOf(
+                tab.rootRoute,
+                Routes.titleDetailPattern(tab),
+                Routes.quizListPattern(tab),
+                Routes.quizPattern(tab),
+                Routes.writeQuizPattern(tab),
+            )
+        } + listOf(
+            Routes.HISTORY, Routes.STATS, Routes.MEDIA_SERVER, Routes.TRAKT, Routes.IMPORT,
+            Routes.NOTIFICATIONS, Routes.MY_SERVICES, Routes.SOCIAL_EDIT, Routes.SOCIAL_USER,
+            Routes.SOCIAL_PEOPLE, Routes.SOCIAL_RECOMMENDATIONS,
+        )
+        val documented = setOf(
+            "home",
+            "search",
+            "library",
+            "friends",
+            "profile",
+            "title",
+            "quizzes",
+            "quiz",
+            "quiz/new",
+            "friends/user",
+            "friends/people",
+            "friends/edit",
+            "friends/recommendations",
+            "history",
+            "stats",
+            "server",
+            "trakt",
+            "import",
+            "notifications",
+            "my-services",
+        )
+        assertEquals(documented, routes.mapNotNull(ScreenNames::forRoute).toSet())
     }
 
     @Test

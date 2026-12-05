@@ -108,6 +108,12 @@ final class AdsConsent {
         }
     }
 
+    /// The consent status UMP stored on a previous launch, for analytics to
+    /// start from before this launch's update (docs/ANALYTICS.md).
+    static func storedAnalyticsStatus() -> AnalyticsConsent.Status {
+        analyticsStatus(ConsentInformation.shared.consentStatus)
+    }
+
     private static func analyticsStatus(_ status: ConsentStatus) -> AnalyticsConsent.Status {
         switch status {
         case .notRequired: .notRequired

@@ -77,7 +77,7 @@ struct FriendsView: View {
         ) {
             Button("OK", role: .cancel) {}
         }
-        .screenView("friends")
+        .screenView(.friends)
     }
 
     @ToolbarContentBuilder

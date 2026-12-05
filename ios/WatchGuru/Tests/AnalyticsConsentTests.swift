@@ -27,3 +27,34 @@ struct AnalyticsConsentTests {
         #expect(!AnalyticsConsent.allows(status: .unknown, gdprApplies: nil, purposeConsents: nil))
     }
 }
+
+/// The screen names, against the list in docs/ANALYTICS.md that Android's
+/// ScreenNamesTest checks too, so the two apps report the same names.
+struct ScreenNameTests {
+
+    @Test func namesMatchTheDocumentedList() {
+        let documented: Set<String> = [
+            "home",
+            "search",
+            "library",
+            "friends",
+            "profile",
+            "title",
+            "quizzes",
+            "quiz",
+            "quiz/new",
+            "friends/user",
+            "friends/people",
+            "friends/edit",
+            "friends/recommendations",
+            "history",
+            "stats",
+            "server",
+            "trakt",
+            "import",
+            "notifications",
+            "my-services",
+        ]
+        #expect(Set(ScreenName.allCases.map(\.rawValue)) == documented)
+    }
+}

@@ -8,9 +8,11 @@ import SwiftUI
 /// `Analytics` class.
 ///
 /// Collection starts switched off (FIREBASE_ANALYTICS_COLLECTION_ENABLED in
-/// project.yml) and is switched on by `applyConsent()` once Google's consent
-/// step has settled for this launch, so nothing is sent before a person in the
-/// EEA has answered. The ad consent types stay denied for everyone: Analytics
+/// project.yml). Firebase remembers the last `applyConsent()` across launches,
+/// so `configure(storedConsent:)` applies the answer UMP stored last time
+/// before anything can be logged, and `applyConsent()` runs again once this
+/// launch's consent step has settled. A person in the EEA who has not answered
+/// is never counted. The ad consent types stay denied for everyone: Analytics
 /// here measures the app and is never linked to advertising.
 ///
 /// Every call is a no-op until `configure()` has found a Firebase config, and
@@ -36,10 +38,12 @@ enum UsageAnalytics {
 
     nonisolated(unsafe) private static var configured = false
 
-    /// Starts Firebase if this build carries a GoogleService-Info.plist. Called
-    /// once, as the app starts, before anything can log.
+    /// Starts Firebase if this build carries a GoogleService-Info.plist, and
+    /// applies the consent UMP stored on a previous launch. Called once, as
+    /// the app starts, before anything can log; signed-out launches never
+    /// reach the consent step, so this is their only check.
     @MainActor
-    static func configure() {
+    static func configure(storedConsent: AnalyticsConsent.Status) {
         #if DEBUG
         return
         #else
@@ -48,6 +52,7 @@ enum UsageAnalytics {
         else { return }
         FirebaseApp.configure()
         configured = true
+        applyConsent(storedConsent)
         #endif
     }
 
@@ -72,6 +77,9 @@ enum UsageAnalytics {
             .adPersonalization: .denied,
         ])
         Analytics.setAnalyticsCollectionEnabled(allowed)
+        // Consent to keep an identifier on the device is gone (or was never
+        // given), so the one Firebase holds goes too.
+        if !allowed { Analytics.resetAnalyticsData() }
     }
 
     /// A screen_view, under the same names Android reports (ScreenNames.kt).
@@ -127,11 +135,37 @@ enum AnalyticsConsent {
     }
 }
 
+/// The names screens are reported under. The same as Android's, which come
+/// from its route patterns (ScreenNames.kt); both apps test against the list
+/// in docs/ANALYTICS.md, so a screen renamed on one side fails a test.
+enum ScreenName: String, CaseIterable, Sendable {
+    case home
+    case search
+    case library
+    case friends
+    case profile
+    case title
+    case quizzes
+    case quiz
+    case writeQuiz = "quiz/new"
+    case friendsUser = "friends/user"
+    case friendsPeople = "friends/people"
+    case friendsEdit = "friends/edit"
+    case friendsRecommendations = "friends/recommendations"
+    case history
+    case stats
+    case server
+    case trakt
+    case importHistory = "import"
+    case notifications
+    case myServices = "my-services"
+}
+
 extension View {
     /// Reports this screen to Analytics each time it appears, returning to it
     /// from a pushed screen included, the way Android reports a back stack
-    /// entry. `name` matches Android's route-based name for the same screen.
-    func screenView(_ name: String) -> some View {
-        onAppear { UsageAnalytics.screen(name) }
+    /// entry.
+    func screenView(_ name: ScreenName) -> some View {
+        onAppear { UsageAnalytics.screen(name.rawValue) }
     }
 }

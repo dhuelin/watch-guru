@@ -96,7 +96,7 @@ struct QuizListView: View {
         .navigationDestination(item: $route) { QuizDestination(route: $route, value: $0) }
         // Again on coming back, so a score just taken shows.
         .onAppear { Task { await load() } }
-        .screenView("quizzes")
+        .screenView(.quizzes)
     }
 
     private func load() async {

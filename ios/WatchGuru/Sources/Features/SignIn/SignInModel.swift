@@ -189,6 +189,8 @@ final class SignInModel {
     /// tokens are already cleared by then; this is what moves the UI.
     func sessionExpired() {
         guard state == .signedIn else { return }
+        // As on sign-out: the next person to sign in is not counted as this one.
+        UsageAnalytics.signedOut()
         state = .failed("Your session expired. Please sign in again.")
     }
 

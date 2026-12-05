@@ -47,7 +47,7 @@ struct ImportView: View {
         } message: {
             Text(model?.failureMessage ?? "")
         }
-        .screenView("import")
+        .screenView(.importHistory)
     }
 
     /// What the picker will let through.

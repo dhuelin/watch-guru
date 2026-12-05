@@ -51,7 +51,7 @@ struct NotificationSettingsView: View {
         } message: {
             Text(model?.failureMessage ?? "")
         }
-        .screenView("notifications")
+        .screenView(.notifications)
     }
 
     private func form(

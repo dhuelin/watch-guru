@@ -134,8 +134,9 @@ The ad rows follow Google's disclosure for the Mobile Ads SDK
 (<https://developers.google.com/admob/ios/privacy/data-disclosure>); compare it
 again whenever the SDK is updated. Google Analytics for Firebase
 ([ANALYTICS.md](ANALYTICS.md)) adds no row: what it collects is already
-declared for Analytics, it is not linked to the account, and with the ad
-consent types denied and no AdSupport link it is not tracking; Google's
+declared for Analytics, and it is not linked to the account. It is not
+tracking: the ads SDK links AdSupport, but with ad_storage denied Analytics
+does not use the IDFA, and its vendor-id collection is switched off; Google's
 disclosure is <https://support.google.com/analytics/answer/10285841>. "Used for tracking" is Yes because Google
 may combine them with data from other companies' apps for advertising, which
 is Apple's definition, and it is why the app shows the tracking prompt.

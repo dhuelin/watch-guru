@@ -156,7 +156,7 @@ struct WriteQuizView: View {
         ) {
             Button("OK", role: .cancel) {}
         }
-        .screenView("quiz/new")
+        .screenView(.writeQuiz)
     }
 
     private func remove(option: Int, from question: inout Draft) {

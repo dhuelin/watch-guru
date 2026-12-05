@@ -25,7 +25,7 @@ struct LibraryView: View {
                 await created.load()
             }
         }
-        .screenView("library")
+        .screenView(.library)
     }
 
     @ViewBuilder

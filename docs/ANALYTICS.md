@@ -8,8 +8,9 @@ where do they stop", nothing more. The privacy policy describes it under
 ## What is sent
 
 **Screens.** A `screen_view` each time a screen opens, named the same on both
-platforms, from the Android route pattern (`ScreenNames.kt`; iOS passes the
-same names to `.screenView(_:)`): `home`, `search`, `library`, `friends`,
+platforms: Android derives them from its route patterns (`ScreenNames.kt`),
+iOS lists them in `ScreenName` (`UsageAnalytics.swift`), and both apps' unit
+tests check them against this list: `home`, `search`, `library`, `friends`,
 `profile`, `title`, `quizzes`, `quiz`, `quiz/new`, `friends/user`,
 `friends/people`, `friends/edit`, `friends/recommendations`, `history`,
 `stats`, `server`, `trakt`, `import`, `notifications`, `my-services`. Never an
@@ -21,7 +22,7 @@ id, a handle or a title.
 |---|---|
 | `login` (Google's standard event, `method` = `google` or `apple`) | A sign-in that reached the backend |
 | `title_added` | A title added to the library, sent or queued offline |
-| `episode_watched` | One episode marked, from anywhere |
+| `episode_watched` | One episode marked: Up Next, a title screen, a swipe; on Android also the home-screen widget (on iOS the widget writes without the app, so its marks are not counted) |
 | `episodes_caught_up` | "Mark everything up to here" |
 | `film_watched` | A film logged |
 | `quiz_completed` / `quiz_published` | A quiz answered / written |
@@ -35,19 +36,29 @@ counted in `SocialRepository` / `WatchGuruClient` after the server accepted
 them.
 
 Firebase adds its own automatic events (`first_open`, `session_start`,
-`app_update` and so on).
+`app_update` and so on). Its automatic screen reporting is off on both
+(`google_analytics_automatic_screen_reporting_enabled`,
+`FirebaseAutomaticScreenReportingEnabled`), so each screen is counted once,
+under the names above.
+
+On iPad, Up Next shows the first series beside the list without being asked,
+so iPad reports a `title` view that phones and Android only report on a tap.
 
 **Never sent:** a user id, the account, an email, search terms, which title or
 episode, a handle. No `setUserId` call exists, and the app-instance id is reset
-on sign-out (`resetAnalyticsData`), so on a shared device one person's use is
-not counted as another's.
+on sign-out and when a session expires (`resetAnalyticsData`), so on a shared
+device one person's use is not counted as another's.
 
 ## Consent
 
-Collection is **off at launch** (`firebase_analytics_collection_enabled` in
-`AndroidManifest.xml`, `FIREBASE_ANALYTICS_COLLECTION_ENABLED` in
-`ios/project.yml`) and is switched on only once Google's consent step (UMP,
-the same form as the ads, [ADS.md](ADS.md)) has settled for this launch:
+Collection is **off on a fresh install** (`firebase_analytics_collection_enabled`
+in `AndroidManifest.xml`, `FIREBASE_ANALYTICS_COLLECTION_ENABLED` in
+`ios/project.yml`). Firebase remembers the last setting across launches, so
+the app sets it again **as the process starts** (`WatchGuruApplication`,
+`UsageAnalytics.configure`) from the answer Google's consent tool (UMP, the
+same form as the ads, [ADS.md](ADS.md)) stored last time, and **again** once
+this launch's consent step has settled. Signed-out launches never reach the
+consent step, so the start-up check is theirs. The rule:
 
 - UMP says consent is **not required** (outside the EEA, UK, Switzerland):
   analytics on.
@@ -60,17 +71,31 @@ the same form as the ads, [ADS.md](ADS.md)) has settled for this launch:
 
 The rule is `AnalyticsConsent` on both platforms, with the same unit tests.
 It runs after every consent update, including a change from **Profile → Ad
-privacy settings**, so withdrawing stops collection immediately.
+privacy settings**, so withdrawing stops collection immediately. Whenever it
+says no, `resetAnalyticsData` also deletes the identifier Firebase kept.
+
+**Why Purpose 1, deliberately.** UMP's GDPR message is an IAB TCF form about
+ads; it does not name usage statistics. Purpose 1 ("Store and/or access
+information on a device") is the closest signal it gives and the one that
+covers the app-instance id, and the privacy policy says that this answer also
+decides statistics. The stricter alternative is to switch on publisher
+purposes in the AdMob GDPR message, if AdMob offers it for the message, and
+read `IABTCF_PublisherConsent` instead (Purpose 1, plus 8 or 9 for
+measurement). Revisit this if a regulator's guidance or a complaint asks for
+a separate analytics choice.
 
 Consent mode: `ad_storage`, `ad_user_data` and `ad_personalization` are denied
 for everyone, always. Analytics here is never used for advertising. Android
-also sets `google_analytics_adid_collection_enabled=false`; iOS sets
-`GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED=false` and links only the
-`FirebaseAnalytics` product.
+also turns off the advertising ID and the Android ID
+(`google_analytics_adid_collection_enabled`,
+`google_analytics_ssaid_collection_enabled`); iOS turns off the vendor id
+(`GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED`). The ads SDK links AdSupport on
+iOS, but with `ad_storage` denied Analytics does not use the IDFA. What is left
+is Firebase's app-instance id, which the reset above and sign-out delete.
 
 Because of this, people in the EEA who decline are not in the numbers at all,
-and nothing is counted before the consent step, which runs after sign-in: a
-new user's first sign-in is not counted, only later ones. Read the reports
+and on a fresh install nothing is counted before the consent step, which runs
+after sign-in: a new user's first sign-in is not counted, only later ones. Read the reports
 with that in mind.
 
 ## Debug builds send nothing
@@ -108,12 +133,13 @@ committed so that tag releases (Release Android, Xcode Cloud) pick them up.
 5. Release. Nothing appears until a release build has run on a device whose
    consent allows it.
 
-To check events arrive, use **DebugView** with a release build (from internal
-testing or TestFlight): on Android
-`adb shell setprop debug.firebase.analytics.app dev.huelin.watchguru`; on iOS
-add `-FIRDebugEnabled` to the scheme's launch arguments of an archived build
-run from Xcode, or look at the **Realtime** report, which shows events within
-a minute.
+To check events arrive, use **DebugView**: on Android, install a release build
+(internal testing) and run
+`adb shell setprop debug.firebase.analytics.app dev.huelin.watchguru`; on iOS,
+in Xcode set the Run scheme's build configuration to **Release** (with the
+real `GoogleService-Info.plist` in place) and add `-FIRDebugEnabled` to its
+launch arguments. A TestFlight build cannot take launch arguments; the
+**Realtime** report shows its events within a minute.
 
 The same Firebase project is the one #37 (Android push through FCM) needs.
 

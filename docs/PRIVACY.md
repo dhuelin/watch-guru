@@ -35,7 +35,7 @@ Contact: **support@huelin.dev**.
   **Profile → Ad privacy settings**. On iPhone and iPad the ads are personalised
   with your device's advertising identifier only if you allow tracking when iOS
   asks.
-- Anonymous usage statistics (which screens are opened, how often an episode
+- Usage statistics (which screens are opened, how often an episode
   is marked) through Google Analytics for Firebase, so we can see what to
   improve. Where the law requires it, only if you agree on the same consent
   form as the ads. Never linked to your account or used for advertising.
@@ -149,7 +149,9 @@ any time in **Profile → Ad privacy settings**, and collection stops at once if
 you withdraw it. Elsewhere they are collected without asking. Google processes
 this data on our behalf, as described in
 [Safeguarding your data](https://support.google.com/analytics/answer/6004245),
-and keeps it for 2 months, after which only aggregated reports remain.
+and keeps it for 2 months, after which only aggregated reports remain. Google
+may process it in the United States, under the EU–US Data Privacy Framework
+and the standard contractual clauses in its data processing terms.
 
 ## What is not collected
 
@@ -258,8 +260,10 @@ If you are in the EU or the UK: the lawful basis for handling your account and
 viewing history is performance of the contract between you and the service —
 it is the service. For server logs, and for reports and blocks in Friends, it
 is legitimate interest in keeping the service working, safe and unabused. For
-personalised ads it is your consent, which you can withdraw in **Profile → Ad
-privacy settings**. You may complain to your national data protection
+personalised ads, and for usage statistics in the EEA, the UK and Switzerland,
+it is your consent, which you can withdraw in **Profile → Ad privacy
+settings**; elsewhere, usage statistics rest on legitimate interest in
+improving the app. You may complain to your national data protection
 authority.
 
 ## Changes

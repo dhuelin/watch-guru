@@ -202,7 +202,7 @@ struct ProfileView: View {
         } message: {
             Text(session.signIn.accountError ?? "")
         }
-        .screenView("profile")
+        .screenView(.profile)
     }
 
     private var appearancePicker: some View {

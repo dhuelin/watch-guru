@@ -3,6 +3,7 @@ package dev.huelin.watchguru.analytics
 import android.content.Context
 import android.os.Bundle
 import com.google.android.ump.ConsentInformation
+import com.google.android.ump.UserMessagingPlatform
 import com.google.firebase.FirebaseApp
 import com.google.firebase.analytics.FirebaseAnalytics
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -14,9 +15,11 @@ import javax.inject.Singleton
  * Google Analytics for Firebase, behind the consent the ads already ask for
  * (docs/ANALYTICS.md).
  *
- * Collection starts switched off (AndroidManifest.xml) and is switched on by
- * [applyConsent] once Google's consent step has settled for this launch, so
- * nothing is sent before a person in the EEA has answered. Ad storage, ad user
+ * Collection starts switched off (AndroidManifest.xml). Firebase remembers
+ * the last [applyConsent] across launches, so [applyStoredConsent] runs as the
+ * process starts, from the answer UMP stored last time, before any screen can
+ * be counted; [applyConsent] runs again once this launch's consent step has
+ * settled. A person in the EEA who has not answered is never counted. Ad storage, ad user
  * data and ad personalisation stay denied for everyone: Analytics here
  * measures the app and is never linked to advertising.
  *
@@ -30,6 +33,16 @@ class Analytics @Inject constructor(
 ) {
     private val firebase: FirebaseAnalytics? by lazy {
         if (FirebaseApp.getApps(context).isEmpty()) null else FirebaseAnalytics.getInstance(context)
+    }
+
+    /**
+     * From the answer UMP kept from the last launch, before anything can be
+     * logged (WatchGuruApplication). Covers signed-out launches too, which
+     * never reach this launch's consent step.
+     */
+    fun applyStoredConsent() {
+        if (firebase == null) return
+        applyConsent(UserMessagingPlatform.getConsentInformation(context))
     }
 
     /**
@@ -61,6 +74,9 @@ class Analytics @Inject constructor(
             ),
         )
         analytics.setAnalyticsCollectionEnabled(allowed)
+        // Consent to keep an identifier on the device is gone (or was never
+        // given), so the one Firebase holds goes too.
+        if (!allowed) analytics.resetAnalyticsData()
     }
 
     /** A screen_view, named by [ScreenNames] from the route pattern. */

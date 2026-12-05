@@ -87,6 +87,9 @@ class SignInViewModel @Inject constructor(
         viewModelScope.launch {
             sessionEvents.expired.collect { expired ->
                 if (expired && _state.value == AuthState.SignedIn) {
+                    // As on sign-out: the next person to sign in here is
+                    // not counted as this one.
+                    analytics.signedOut()
                     _state.value = AuthState.Failed("Your session expired. Please sign in again.")
                     sessionEvents.acknowledge()
                 }
