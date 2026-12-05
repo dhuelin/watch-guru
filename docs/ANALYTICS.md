@@ -112,7 +112,14 @@ with that in mind.
   (`ios/WatchGuru/Resources/`).
 
 Neither file is a secret: both ship inside every installed app. They are
-committed so that tag releases (Release Android, Xcode Cloud) pick them up.
+committed (the .gitignore files make an exception for exactly these paths) so
+that tag releases (Release Android, Xcode Cloud) pick them up. The Firebase
+project is `watchguru-5cc22`.
+
+The console writes `IS_ANALYTICS_ENABLED = false` into the iOS plist. That key
+is legacy and does not control Analytics; collection is decided by
+`FIREBASE_ANALYTICS_COLLECTION_ENABLED` and the consent code above, so leave
+the file as downloaded.
 
 ## Setting it up (once)
 

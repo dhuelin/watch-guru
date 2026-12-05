@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "779214592222",
+    "project_id": "watchguru-5cc22",
+    "storage_bucket": "watchguru-5cc22.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:779214592222:android:cf662d3eaf492456fbca4f",
+        "android_client_info": {
+          "package_name": "dev.huelin.watchguru"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAQUN_HILfgXAiqU-U4OcfSBfWqJXMRGXk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

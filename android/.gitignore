@@ -30,7 +30,10 @@ lint/tmp/
 *.jks
 *.keystore
 keystore.properties
+# Committed on purpose for release builds only (docs/ANALYTICS.md): it ships
+# inside every installed app, so it is not a secret.
 google-services.json
+!app/src/release/google-services.json
 
 ### Gradle wrapper: the jar is intentionally committed so a fresh clone can build.
 !gradle/wrapper/gradle-wrapper.jar
