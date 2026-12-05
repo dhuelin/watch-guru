@@ -7,6 +7,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.huelin.watchguru.BuildConfig
+import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.api.apis.AuthenticationApi
 import dev.huelin.watchguru.api.apis.ImportControllerApi
 import dev.huelin.watchguru.api.apis.MeControllerApi
@@ -211,8 +212,11 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun socialRepository(api: SocialControllerApi, quizzes: QuizControllerApi): SocialRepository =
-        SocialRepository(api, quizzes, ioDispatcher())
+    fun socialRepository(
+        api: SocialControllerApi,
+        quizzes: QuizControllerApi,
+        analytics: Analytics,
+    ): SocialRepository = SocialRepository(api, quizzes, ioDispatcher(), onUsage = analytics::log)
 
     @Provides
     @Singleton

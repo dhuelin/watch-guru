@@ -134,6 +134,7 @@ final class SignInModel {
             _ = try? await client.updateProfile(UpdateProfile(displayName: formatted))
         }
 
+        UsageAnalytics.signedIn(method: "apple")
         state = .signedIn
         await onSignedIn?()
     }
@@ -149,6 +150,7 @@ final class SignInModel {
         // needs the session it is ending. Nothing on the sign-in screen makes a
         // request, so the user waits for nothing.
         URLCache.shared.removeAllCachedResponses()
+        UsageAnalytics.signedOut()
         onSignedOut?()
         state = .signedOut
 

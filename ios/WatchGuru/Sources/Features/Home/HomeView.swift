@@ -103,6 +103,7 @@ struct HomeView: View {
             guard phase == .active, let model else { return }
             Task { await model.load() }
         }
+        .screenView("home")
     }
 
     @ViewBuilder

@@ -35,6 +35,13 @@ packages:
   UserMessagingPlatform:
     url: https://github.com/googleads/swift-package-manager-google-user-messaging-platform
     exactVersion: "3.1.0"
+  # Google Analytics for Firebase (docs/ANALYTICS.md). Only the
+  # FirebaseAnalytics product; exact for the same reason as the ads SDK.
+  # The 12 line, not 13: Firebase 13 needs Xcode 26.2, and CI's macos-15
+  # image builds with Xcode 16.4. Move to 13 when CI moves to macos-26.
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    exactVersion: "12.19.3"
 
 targets:
   WatchGuru:
@@ -53,6 +60,8 @@ targets:
       # provides, and what the code imports, is UserMessagingPlatform.
       - package: UserMessagingPlatform
         product: GoogleUserMessagingPlatform
+      - package: Firebase
+        product: FirebaseAnalytics
       # Embeds the extension in the app bundle. Without this the widget builds
       # and is then nowhere to be found on the device, which looks like a
       # WidgetKit problem and is not.
@@ -119,6 +128,20 @@ targets:
         # its ads without the advertising identifier.
         SKAdNetworkItems:
           - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
+        # Google Analytics for Firebase (docs/ANALYTICS.md). Off until
+        # UsageAnalytics.applyConsent has read Google's consent answer for
+        # this launch, so nothing is sent before a person in the EEA has
+        # answered. Never used for advertising: the ad consent types are
+        # denied for everyone, and the vendor id is not collected either.
+        FIREBASE_ANALYTICS_COLLECTION_ENABLED: false
+        GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS_STORAGE: false
+        GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE: false
+        GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA: false
+        GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS: false
+        GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED: false
+        # Firebase swaps the app delegate's methods by default. PushDelegate
+        # handles the APNs token itself and Analytics needs none of it.
+        FirebaseAppDelegateProxyEnabled: false
     settings:
       configs:
         # Google's published test ids serve labelled test ads and earn

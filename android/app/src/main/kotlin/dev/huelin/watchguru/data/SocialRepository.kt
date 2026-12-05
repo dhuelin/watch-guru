@@ -40,6 +40,8 @@ class SocialRepository(
     private val api: SocialControllerApi,
     private val quizzes: QuizControllerApi,
     private val io: CoroutineDispatcher,
+    /** Told about what is worth counting, once it has succeeded (docs/ANALYTICS.md). */
+    private val onUsage: (UsageEvent) -> Unit = {},
 ) {
 
     suspend fun status(): ApiResult<SocialStatusResponse> = call { api.getSocialStatus() }
@@ -74,7 +76,7 @@ class SocialRepository(
         call { api.listSocialFollowing(handle, page) }
 
     suspend fun follow(handle: String): ApiResult<FollowState> =
-        call { api.followUser(handle) }.map { it.followState }
+        call { api.followUser(handle) }.counted(UsageEvent.USER_FOLLOWED).map { it.followState }
 
     suspend fun unfollow(handle: String): ApiResult<Unit> = call { api.unfollowUser(handle) }
 
@@ -97,6 +99,7 @@ class SocialRepository(
 
     suspend fun recommend(to: List<String>, titleId: Long, note: String?): ApiResult<Unit> =
         call { api.recommendTitle(Recommend(titleId = titleId, to = to, note = note?.trim()?.ifEmpty { null })) }
+            .counted(UsageEvent.RECOMMENDATION_SENT)
 
     suspend fun recommendations(page: Int): ApiResult<List<RecommendationResponse>> =
         call { api.listRecommendations(page) }
@@ -116,15 +119,19 @@ class SocialRepository(
     suspend fun quiz(id: Long): ApiResult<QuizResponse> = call { quizzes.getQuiz(id) }
 
     suspend fun answerQuiz(id: Long, answers: List<Int>): ApiResult<QuizResultResponse> =
-        call { quizzes.answerQuiz(id, AnswerQuiz(answers)) }
+        call { quizzes.answerQuiz(id, AnswerQuiz(answers)) }.counted(UsageEvent.QUIZ_COMPLETED)
 
     suspend fun createQuiz(titleId: Long, questions: List<QuizQuestion>): ApiResult<QuizResponse> =
         call { quizzes.createQuiz(CreateQuiz(questions = questions, titleId = titleId)) }
+            .counted(UsageEvent.QUIZ_PUBLISHED)
 
     suspend fun deleteQuiz(id: Long): ApiResult<Unit> = call { quizzes.deleteQuiz(id) }
 
     suspend fun reportQuiz(id: Long, reason: ReportReason, note: String?): ApiResult<Unit> =
         call { quizzes.reportQuiz(id, ReportUser(reason, note?.trim()?.ifEmpty { null })) }
+
+    private fun <T> ApiResult<T>.counted(event: UsageEvent): ApiResult<T> =
+        also { if (it is ApiResult.Success) onUsage(event) }
 
     private suspend fun <T> call(block: suspend () -> Response<T>): ApiResult<T> =
         withContext(io) {

@@ -58,6 +58,7 @@ struct PeopleListView: View {
         ) {
             Button("OK", role: .cancel) {}
         }
+        .screenView("friends/people")
     }
 
     @ViewBuilder

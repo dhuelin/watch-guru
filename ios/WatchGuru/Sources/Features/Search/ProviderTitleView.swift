@@ -65,6 +65,7 @@ struct ProviderTitleView: View {
                 await created.resolve()
             }
         }
+        .screenView("title")
     }
 }
 

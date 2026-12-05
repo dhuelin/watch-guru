@@ -128,6 +128,10 @@ jobs:
           if grep -Eq '^val admob(AppId|BannerId) = admobTest' app/build.gradle.kts; then
             echo "::warning::This release still uses Google's AdMob test ids. Put the real ones in android/app/build.gradle.kts (docs/ADS.md)."
           fi
+          # Also a warning: without it the app works and sends no analytics.
+          if [ ! -f app/src/release/google-services.json ]; then
+            echo "::warning::No android/app/src/release/google-services.json, so this release sends no analytics (docs/ANALYTICS.md)."
+          fi
           exit $fail
 
       - name: Build App Bundle

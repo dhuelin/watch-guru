@@ -118,7 +118,7 @@ actor OfflineClient {
         case .sent, .queued: advanceWidget(past: episodeId)
         case .failed: break
         }
-        return written
+        return counted(written, .episodeWatched)
     }
 
     /// Logs a film, on the date the user says they watched it.
@@ -129,12 +129,13 @@ actor OfflineClient {
     /// film the user watched twice.
     func logFilmWatched(titleId: Int64, watchedAt: Date) async -> Written {
         let clientRef = Self.newClientRef()
-        return await write {
+        let written = await write {
             _ = try await client.logFilmWatched(
                 titleId: titleId, watchedAt: watchedAt, clientRef: clientRef)
         } queueing: { id in
             .logFilmWatched(id: id, titleId: titleId, watchedAt: watchedAt, clientRef: clientRef)
         }
+        return counted(written, .filmWatched)
     }
 
     func unmarkEpisode(episodeId: Int64) async -> Written {
@@ -146,15 +147,16 @@ actor OfflineClient {
     }
 
     func markWatchedUpTo(episodeId: Int64) async -> Written {
-        await write {
+        let written = await write {
             _ = try await client.markWatchedUpTo(episodeId: episodeId)
         } queueing: { id in
             .markWatchedUpTo(id: id, episodeId: episodeId)
         }
+        return counted(written, .episodesCaughtUp)
     }
 
     func addToLibrary(_ request: AddToWatchlist) async -> Written {
-        await write {
+        let written = await write {
             _ = try await client.addToLibrary(request)
         } queueing: { id in
             .addToLibrary(
@@ -164,6 +166,17 @@ actor OfflineClient {
                 status: request.status?.rawValue
             )
         }
+        return counted(written, .titleAdded)
+    }
+
+    /// Reports a write to analytics once it is sent or queued (docs/ANALYTICS.md).
+    /// Not on a replay from the queue: that is the same action, counted once.
+    private func counted(_ written: Written, _ event: UsageAnalytics.Event) -> Written {
+        switch written {
+        case .sent, .queued: UsageAnalytics.log(event)
+        case .failed: break
+        }
+        return written
     }
 
     /// Changes what the user has recorded about a title they added.

@@ -589,7 +589,11 @@ actor WatchGuruClient {
     }
 
     func follow(handle: String) async throws(APIFailure) -> FollowState {
-        try await run { try await SocialControllerAPI.followUser(handle: handle, apiConfiguration: $0) }.followState
+        let state = try await run {
+            try await SocialControllerAPI.followUser(handle: handle, apiConfiguration: $0)
+        }.followState
+        UsageAnalytics.log(.userFollowed)
+        return state
     }
 
     func unfollow(handle: String) async throws(APIFailure) {
@@ -646,6 +650,7 @@ actor WatchGuruClient {
         let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
         let request = Recommend(note: trimmed?.isEmpty == false ? trimmed : nil, titleId: titleId, to: handles)
         try await runVoid { try await SocialControllerAPI.recommendTitle(recommend: request, apiConfiguration: $0) }
+        UsageAnalytics.log(.recommendationSent)
     }
 
     func recommendations(page: Int) async throws(APIFailure) -> [RecommendationResponse] {
@@ -682,17 +687,21 @@ actor WatchGuruClient {
     }
 
     func answerQuiz(id: Int64, answers: [Int]) async throws(APIFailure) -> QuizResultResponse {
-        try await run {
+        let result = try await run {
             try await QuizControllerAPI.answerQuiz(id: id, answerQuiz: AnswerQuiz(answers: answers), apiConfiguration: $0)
         }
+        UsageAnalytics.log(.quizCompleted)
+        return result
     }
 
     func createQuiz(titleId: Int64, questions: [QuizQuestion]) async throws(APIFailure) -> QuizResponse {
-        try await run {
+        let quiz = try await run {
             try await QuizControllerAPI.createQuiz(
                 createQuiz: CreateQuiz(questions: questions, titleId: titleId), apiConfiguration: $0
             )
         }
+        UsageAnalytics.log(.quizPublished)
+        return quiz
     }
 
     func deleteQuiz(id: Int64) async throws(APIFailure) {

@@ -11,6 +11,7 @@ import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.huelin.watchguru.BuildConfig
+import dev.huelin.watchguru.analytics.Analytics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,6 +54,7 @@ data class AdsState(
 @Singleton
 class AdsConsent @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val analytics: Analytics,
 ) {
     private val consent: ConsentInformation = UserMessagingPlatform.getConsentInformation(context)
     private val gathering = AtomicBoolean(false)
@@ -120,6 +122,9 @@ class AdsConsent @Inject constructor(
         val required = consent.privacyOptionsRequirementStatus ==
             ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
         _state.update { it.copy(privacyOptionsRequired = required) }
+        // The same answer decides analytics (docs/ANALYTICS.md), on every
+        // path here: first launch, a failed update, and a change from Profile.
+        analytics.applyConsent(consent)
         if (consent.canRequestAds()) {
             startSdk()
         } else {

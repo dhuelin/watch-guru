@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.DeviceRegistrar
 import dev.huelin.watchguru.data.GoogleSignIn
@@ -55,6 +56,7 @@ class SignInViewModel @Inject constructor(
     private val sessionEvents: SessionEvents,
     private val localData: LocalDataCleaner,
     private val devices: DeviceRegistrar,
+    private val analytics: Analytics,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<AuthState>(AuthState.Checking)
@@ -136,6 +138,7 @@ class SignInViewModel @Inject constructor(
             is ApiResult.Success -> {
                 tokens.save(result.value)
                 registerDevice()
+                analytics.signedIn(method = "google")
                 AuthState.SignedIn
             }
             // Google accepted the user, we did not. Almost always a
@@ -163,6 +166,7 @@ class SignInViewModel @Inject constructor(
         // on the sign-in screen makes a request, so the user waits for nothing
         // -- and the one call below genuinely needs the session it is ending.
         _state.value = AuthState.SignedOut
+        analytics.signedOut()
         viewModelScope.launch {
             // Before the token is cleared, because forgetting this device is an
             // authenticated call about the caller's own device. It matters on a

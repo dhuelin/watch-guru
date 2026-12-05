@@ -8,6 +8,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.huelin.watchguru.BuildConfig
+import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.data.CoilDataCleaner
 import dev.huelin.watchguru.data.GoogleSignIn
 import dev.huelin.watchguru.data.LocalDataCleaner
@@ -85,7 +86,8 @@ object AuthModule {
         cache: SnapshotCache,
         queue: MutationQueue,
         @ApplicationContext context: Context,
-    ): OfflineRepository = OfflineRepository(network, cache, queue) {
+        analytics: Analytics,
+    ): OfflineRepository = OfflineRepository(network, cache, queue, onUsage = analytics::log) {
         // Fire and forget, on a scope that outlives whichever screen made the
         // write: the user may well be leaving the app at that moment, and a
         // redraw cancelled by their own navigation is the widget going stale

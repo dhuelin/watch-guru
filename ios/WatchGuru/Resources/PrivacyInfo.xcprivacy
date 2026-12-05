@@ -11,14 +11,17 @@
   the user makes, which are the app. All linked to the account, none used for tracking
   or advertising, nothing shared.
 
-  The ads (Google Mobile Ads and its consent tool, docs/ADS.md) are declared
-  by Google's own packages in their own privacy manifests, which Xcode merges
-  into the app's privacy report; this file covers the app's own code only. The
-  App Privacy form in App Store Connect covers both.
+  The ads (Google Mobile Ads and its consent tool, docs/ADS.md) and Google
+  Analytics for Firebase (docs/ANALYTICS.md) are declared by Google's own
+  packages in their own privacy manifests, which Xcode merges into the app's
+  privacy report; this file covers the app's own code only. The App Privacy
+  form in App Store Connect covers both.
 
-  No required-reason API is called from the app's own code: tokens are in the
-  Keychain rather than UserDefaults, and the offline store never reads file
-  timestamps. If that changes, the reason goes in NSPrivacyAccessedAPITypes.
+  One required-reason API is called from the app's own code, UserDefaults,
+  only for the app's own values (CA92.1): the appearance setting through
+  @AppStorage, and the consent answers Google's consent tool stored there
+  (IABTCF_*), which UsageAnalytics reads. Tokens are in the Keychain, and the
+  offline store never reads file timestamps.
 -->
 <plist version="1.0">
 <dict>
@@ -90,6 +93,15 @@
 		</dict>
 	</array>
 	<key>NSPrivacyAccessedAPITypes</key>
-	<array/>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

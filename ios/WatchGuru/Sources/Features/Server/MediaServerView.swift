@@ -51,6 +51,7 @@ struct MediaServerView: View {
         } message: {
             Text("Check the username and try again.")
         }
+        .screenView("server")
     }
 
     private func form(status: MediaServerStatusResponse, model: MediaServerModel) -> some View {

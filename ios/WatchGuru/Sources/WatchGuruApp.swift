@@ -15,6 +15,12 @@ struct WatchGuruApp: App {
     @State private var ads = AdsConsent()
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
 
+    init() {
+        // Before anything can log. Collection itself waits for consent
+        // (AdsConsent), and Debug builds never start Firebase at all.
+        UsageAnalytics.configure()
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {

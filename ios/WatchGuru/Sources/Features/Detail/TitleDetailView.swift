@@ -125,6 +125,7 @@ struct TitleDetailView: View {
             seenWatchRevision = session.watchRevision
             await model.refreshWatched()
         }
+        .screenView("title")
     }
 
     private func detail(title: TitleResponse, model: TitleDetailModel) -> some View {

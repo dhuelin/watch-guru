@@ -4,7 +4,7 @@ title: Watch Guru — Privacy Policy
 
 # Watch Guru — Privacy Policy
 
-**Last updated: 3 December 2026**
+**Last updated: 5 December 2026**
 
 <!--
 Published at https://dhuelin.github.io/watch-guru/PRIVACY.html, which is the
@@ -35,7 +35,11 @@ Contact: **support@huelin.dev**.
   **Profile → Ad privacy settings**. On iPhone and iPad the ads are personalised
   with your device's advertising identifier only if you allow tracking when iOS
   asks.
-- No analytics SDK, no crash-reporting SDK, no precise location, no contacts.
+- Anonymous usage statistics (which screens are opened, how often an episode
+  is marked) through Google Analytics for Firebase, so we can see what to
+  improve. Where the law requires it, only if you agree on the same consent
+  form as the ads. Never linked to your account or used for advertising.
+- No crash-reporting SDK, no precise location, no contacts.
 - Watch Guru does not sell your data, and what you watch is never used for
   advertising.
 - You can delete your account, and everything in it, from inside the app.
@@ -120,13 +124,40 @@ advertising identifier for tracking; if you say no, it is not used, and you see
 the same number of ads. You can change that later in iOS Settings → Privacy &
 Security → Tracking.
 
+## Usage statistics
+
+To see which parts of the app are used and what to improve, the app counts
+how it is used with **Google Analytics for Firebase**: which screens are
+opened, and how often things like adding a title, marking an episode watched,
+taking a quiz or following someone happen. It records *that* something
+happened, never which title, which episode, what you searched or who you
+followed. Along with that, Google's software records the device model,
+operating system and app version, an approximate location it derives from
+your IP address (Google does not store the IP address itself), and a random
+identifier for this installation of the app.
+
+It is **not** linked to your Watch Guru account: no account id, email or
+name is sent, and the identifier is reset when you sign out. It is not used
+for advertising: the advertising identifier is not collected for it, it is
+not linked to Google's advertising products, and personalised advertising is
+switched off for it.
+
+**Your choice.** In the EEA, the UK and Switzerland, statistics are collected
+only if you agree, on Google's consent form that also covers the ads, to
+"Store and/or access information on a device"; you can change your answer at
+any time in **Profile → Ad privacy settings**, and collection stops at once if
+you withdraw it. Elsewhere they are collected without asking. Google processes
+this data on our behalf, as described in
+[Safeguarding your data](https://support.google.com/analytics/answer/6004245),
+and keeps it for 2 months, after which only aggregated reports remain.
+
 ## What is not collected
 
-No location beyond the approximate one Google's ads software estimates from
-your IP address. No contacts, photos, calendar, or files. No microphone or
-camera. No analytics or crash-reporting library is built into either app — the
-Android build's dependencies are listed in `android/app/build.gradle.kts` and
-contain none besides Google's ads and consent libraries. Nothing you watch is
+No location beyond the approximate one Google's software estimates from your
+IP address. No contacts, photos, calendar, or files. No microphone or camera.
+No crash-reporting library is built into either app — the Android build's
+dependencies are listed in `android/app/build.gradle.kts` and contain none
+besides Google's ads, consent and analytics libraries. Nothing you watch is
 used to target advertising.
 
 ## Who else sees it
@@ -166,6 +197,10 @@ sees nothing of you, and a person you report is not told who reported them.
 **Google (AdMob)**, for the ads, as described under Advertising above. It
 receives what its ads software collects on your device, never anything from
 your Watch Guru account.
+
+**Google (Firebase)**, for the usage statistics described above, as a
+processor working on our behalf. It never receives anything from your Watch
+Guru account.
 
 **Your hosting and infrastructure providers**, in the ordinary way any online
 service's provider handles data passing through it.
