@@ -262,8 +262,8 @@ it is the service. For server logs, and for reports and blocks in Friends, it
 is legitimate interest in keeping the service working, safe and unabused. For
 personalised ads, and for usage statistics in the EEA, the UK and Switzerland,
 it is your consent, which you can withdraw in **Profile → Ad privacy
-settings**; elsewhere, usage statistics rest on legitimate interest in
-improving the app. You may complain to your national data protection
+settings**. (Outside the EEA, the UK and Switzerland, usage statistics rest
+on legitimate interest in improving the app.) You may complain to your national data protection
 authority.
 
 ## Changes

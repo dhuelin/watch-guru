@@ -58,7 +58,9 @@ the app sets it again **as the process starts** (`WatchGuruApplication`,
 `UsageAnalytics.configure`) from the answer Google's consent tool (UMP, the
 same form as the ads, [ADS.md](ADS.md)) stored last time, and **again** once
 this launch's consent step has settled. Signed-out launches never reach the
-consent step, so the start-up check is theirs. The rule:
+consent step, so the start-up check is theirs; if their stored answer has
+expired under TCF, UMP only finds out at the next signed-in launch, until
+which the last answer stands. The rule:
 
 - UMP says consent is **not required** (outside the EEA, UK, Switzerland):
   analytics on.

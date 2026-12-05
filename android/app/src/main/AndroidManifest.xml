@@ -41,9 +41,10 @@
             android:value="${admobAppId}" />
 
         <!--
-          Google Analytics for Firebase (docs/ANALYTICS.md). Off until
-          Analytics.applyConsent has read Google's consent answer for this
-          launch, so nothing is sent before a person in the EEA has answered.
+          Google Analytics for Firebase (docs/ANALYTICS.md). Off on a fresh
+          install. Firebase keeps the last setting across launches, so the app
+          sets it again at process start from the answer UMP stored, and again
+          once this launch's consent step settles.
           Analytics is never used for advertising here: neither the advertising
           id nor the Android ID is collected by it, and the ad consent types are
           denied for everyone. Screens are reported by the app itself, by route

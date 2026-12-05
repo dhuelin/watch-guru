@@ -19,9 +19,10 @@ import javax.inject.Singleton
  * the last [applyConsent] across launches, so [applyStoredConsent] runs as the
  * process starts, from the answer UMP stored last time, before any screen can
  * be counted; [applyConsent] runs again once this launch's consent step has
- * settled. A person in the EEA who has not answered is never counted. Ad storage, ad user
- * data and ad personalisation stay denied for everyone: Analytics here
- * measures the app and is never linked to advertising.
+ * settled. A person in the EEA who has not answered is never counted.
+ *
+ * Ad storage, ad user data and ad personalisation stay denied for everyone:
+ * Analytics here measures the app and is never linked to advertising.
  *
  * Every call is a no-op when Firebase is not configured, which is every debug
  * build: the google-services.json lives in src/release only, so testing never

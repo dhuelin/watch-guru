@@ -128,10 +128,10 @@ targets:
         # its ads without the advertising identifier.
         SKAdNetworkItems:
           - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
-        # Google Analytics for Firebase (docs/ANALYTICS.md). Off until
-        # UsageAnalytics.applyConsent has read Google's consent answer for
-        # this launch, so nothing is sent before a person in the EEA has
-        # answered. Never used for advertising: the ad consent types are
+        # Google Analytics for Firebase (docs/ANALYTICS.md). Off on a fresh
+        # install. Firebase keeps the last setting across launches, so the app
+        # sets it again at start-up from the answer UMP stored, and again once
+        # this launch's consent step settles. Never used for advertising: the ad consent types are
         # denied for everyone, and the vendor id is not collected either.
         # Screens are reported by the app (.screenView), so Firebase's own
         # per-view-controller reporting is off.
