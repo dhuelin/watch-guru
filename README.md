@@ -45,6 +45,9 @@ same for App Store Connect, and the screenshots for both stores are in
 [`docs/PRIVACY.md`](docs/PRIVACY.md) is the privacy policy Play
 requires at a public URL; it has two placeholders to fill in before it is
 published.
+The banner ad and its consent form are in [`docs/ADS.md`](docs/ADS.md), and
+usage statistics (Google Analytics for Firebase, behind the same consent) in
+[`docs/ANALYTICS.md`](docs/ANALYTICS.md).
 
 ## Artwork
 

@@ -73,6 +73,9 @@ final class AdsConsent {
     private func settle() async {
         privacyOptionsRequired =
             ConsentInformation.shared.privacyOptionsRequirementStatus == .required
+        // The same answer decides analytics (docs/ANALYTICS.md), on every
+        // path here: first launch, a failed update, and a change from Profile.
+        UsageAnalytics.applyConsent(Self.analyticsStatus(ConsentInformation.shared.consentStatus))
         guard ConsentInformation.shared.canRequestAds else {
             // Consent withdrawn from the privacy options: the banner goes
             // now, not at the next launch.
@@ -102,6 +105,21 @@ final class AdsConsent {
         Task {
             _ = await MobileAds.shared.start()
             self.canShowAds = ConsentInformation.shared.canRequestAds
+        }
+    }
+
+    /// The consent status UMP stored on a previous launch, for analytics to
+    /// start from before this launch's update (docs/ANALYTICS.md).
+    static func storedAnalyticsStatus() -> AnalyticsConsent.Status {
+        analyticsStatus(ConsentInformation.shared.consentStatus)
+    }
+
+    private static func analyticsStatus(_ status: ConsentStatus) -> AnalyticsConsent.Status {
+        switch status {
+        case .notRequired: .notRequired
+        case .obtained: .obtained
+        case .required: .required
+        default: .unknown
         }
     }
 }

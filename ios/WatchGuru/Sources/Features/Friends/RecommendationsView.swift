@@ -87,6 +87,7 @@ struct RecommendationsView: View {
         ) {
             Button("OK", role: .cancel) {}
         }
+        .screenView(.friendsRecommendations)
     }
 
     private func load() async {

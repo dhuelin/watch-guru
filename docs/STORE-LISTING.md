@@ -186,11 +186,20 @@ Derived from what the backend actually stores, not from a template. Sources:
 `LinkedStreamingAccount`, the Friends tables from V13 (`social_profile`,
 `follow`, `user_block`, `user_report`, `recommendation` from V15, and `quiz`, `quiz_question`, `quiz_attempt` from V16), `TitleController.search` / `CatalogService.search`
 for search, and the Android dependency list in
-`android/app/build.gradle.kts`, which contains no analytics or crash-reporting
-library, and Google's own disclosure for the Mobile Ads SDK and its consent
-tool (<https://developers.google.com/admob/android/privacy/play-data-disclosure>),
-which the app has carried since ads were added ([ADS.md](ADS.md)). Compare
-that page again whenever the ads SDK is updated.
+`android/app/build.gradle.kts`, which contains no crash-reporting library,
+Google's own disclosure for the Mobile Ads SDK and its consent tool
+(<https://developers.google.com/admob/android/privacy/play-data-disclosure>),
+which the app has carried since ads were added ([ADS.md](ADS.md)), and
+Google's disclosure for Google Analytics for Firebase
+(<https://support.google.com/analytics/answer/11582702>), added in
+[ANALYTICS.md](ANALYTICS.md). Compare those pages again whenever either SDK is
+updated.
+
+Analytics changed no answer below, only the reasons: every type it collects
+(app interactions, the app-instance id, approximate location from the IP
+address) was already declared, for Analytics among other purposes, because of
+the ads SDK. Firebase processes it on Watch Guru's behalf, so it is collected,
+not shared.
 
 **Does your app collect or share any of the required user data types?** Yes,
 collects. **Shares:** yes, the ad rows below, which Google's ads SDK collects
@@ -203,9 +212,9 @@ on the device and sends to Google. Nothing from the account is shared.
 | Personal info → User IDs | Yes | No | Required | No | Account management (the Google account id behind the sign-in, and the backend's own account id) |
 | App activity → Other user-generated content | Yes | No | Required | No | App functionality (the watchlist, history and ratings *are* the app; for people who join Friends, their @handle, follows, blocks, the titles and notes they recommend to followers, the quizzes they write, the reports they file, and what they watch if they turn on sharing; for everybody, the score of their first go at a quiz) |
 | App activity → In-app search history | Yes | No | Required | **Yes** | App functionality. Search terms pass through the backend to TMDB. They are kept only in a 60-second in-memory cache keyed by the query, never linked to the account or written to disk |
-| App activity → App interactions | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK: ads shown and tapped, app launches. The app itself logs nothing for analytics) |
-| Device or other IDs | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK: the advertising ID and the app set ID). See below for the push token |
-| Location → Approximate location | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK estimates it from the IP address. The app's own country is a setting, not a location reading: seeded once from the device's locale, changeable in Profile) |
+| App activity → App interactions | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK: ads shown and tapped, app launches. Analytics: Google Analytics for Firebase, screens opened and a few counted actions, with no title, search or account attached) |
+| Device or other IDs | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK: the advertising ID and the app set ID. Analytics: Firebase's app-instance id; it does not collect the advertising ID). See below for the push token |
+| Location → Approximate location | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK and Google Analytics for Firebase estimate it from the IP address. The app's own country is a setting, not a location reading: seeded once from the device's locale, changeable in Profile) |
 | App info and performance → Diagnostics | Yes | **Yes** | Required | No | Analytics; Fraud prevention, security, and compliance (Google's ads SDK) |
 | App info and performance → Other app performance data | Yes | **Yes** | Required | No | Analytics; Fraud prevention, security, and compliance (Google's ads SDK: how ads load and perform) |
 | Location → Precise location | No | — | — | — | Never requested |

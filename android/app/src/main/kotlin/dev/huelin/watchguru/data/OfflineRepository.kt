@@ -37,6 +37,12 @@ class OfflineRepository(
     private val queue: MutationQueue,
     private val clock: () -> Instant = Instant::now,
     /**
+     * Told what the user did, once a write has been sent or queued, for
+     * analytics. Not on a replay from the queue: that is the same action,
+     * reported once already.
+     */
+    private val onUsage: (UsageEvent) -> Unit = {},
+    /**
      * Called after any write, sent or queued.
      *
      * The home-screen widget draws the same Up Next this repository serves, and
@@ -126,7 +132,7 @@ class OfflineRepository(
             )
         )
         if (result is ApiResult.Success) onSent(result.value.id)
-        return write(result) { id ->
+        return write(result, UsageEvent.EPISODE_WATCHED) { id ->
             PendingMutation.MarkEpisodeWatched(
                 id = id,
                 episodeId = episodeId,
@@ -154,7 +160,8 @@ class OfflineRepository(
                     titleId = titleId,
                     watchedAt = watchedAt.atOffset(ZoneOffset.UTC),
                 )
-            )
+            ),
+            UsageEvent.FILM_WATCHED,
         ) { id ->
             PendingMutation.LogFilmWatched(
                 id = id,
@@ -169,10 +176,12 @@ class OfflineRepository(
         write(network.unmarkEpisode(episodeId)) { id -> PendingMutation.UnmarkEpisode(id, episodeId) }
 
     suspend fun markWatchedUpTo(episodeId: Long): Written =
-        write(network.markWatchedUpTo(episodeId)) { id -> PendingMutation.MarkWatchedUpTo(id, episodeId) }
+        write(network.markWatchedUpTo(episodeId), UsageEvent.EPISODES_CAUGHT_UP) { id ->
+            PendingMutation.MarkWatchedUpTo(id, episodeId)
+        }
 
     suspend fun addToLibrary(request: AddToWatchlist): Written =
-        write(network.addToLibrary(request)) { id ->
+        write(network.addToLibrary(request), UsageEvent.TITLE_ADDED) { id ->
             PendingMutation.AddToLibrary(
                 id, request.providerId, request.titleType.name, request.status?.name,
             )
@@ -219,15 +228,21 @@ class OfflineRepository(
         // empty screen on a train, and the UI says how old it is.
         cache.get(key, serializer)?.value
 
-    private fun write(result: ApiResult<*>, build: (Long) -> PendingMutation): Written =
+    private fun write(
+        result: ApiResult<*>,
+        usage: UsageEvent? = null,
+        build: (Long) -> PendingMutation,
+    ): Written =
         when (result) {
             is ApiResult.Success -> {
                 onWrite()
+                usage?.let(onUsage)
                 Written.Sent
             }
             is ApiResult.Failure.Offline -> {
                 queue.enqueue(build)
                 onWrite()
+                usage?.let(onUsage)
                 Written.Queued
             }
             // Anything the server actually answered is a real failure. Queueing

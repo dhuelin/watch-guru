@@ -15,6 +15,14 @@ struct WatchGuruApp: App {
     @State private var ads = AdsConsent()
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
 
+    init() {
+        // Before anything can log. Firebase keeps the last launch's collection
+        // switch, so it is set again here from the consent answer UMP stored,
+        // and once more when this launch's consent step settles (AdsConsent).
+        // Debug builds never start Firebase at all.
+        UsageAnalytics.configure(storedConsent: AdsConsent.storedAnalyticsStatus())
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {

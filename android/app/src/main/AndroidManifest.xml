@@ -40,6 +40,41 @@
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="${admobAppId}" />
 
+        <!--
+          Google Analytics for Firebase (docs/ANALYTICS.md). Off on a fresh
+          install. Firebase keeps the last setting across launches, so the app
+          sets it again at process start from the answer UMP stored, and again
+          once this launch's consent step settles.
+          Analytics is never used for advertising here: neither the advertising
+          id nor the Android ID is collected by it, and the ad consent types are
+          denied for everyone. Screens are reported by the app itself, by route
+          (ScreenNames), so Firebase's per-Activity reporting is off.
+        -->
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_ssaid_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_automatic_screen_reporting_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_analytics_storage"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_storage"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_user_data"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_personalization_signals"
+            android:value="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

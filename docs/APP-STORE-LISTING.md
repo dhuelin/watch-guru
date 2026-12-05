@@ -123,16 +123,21 @@ the two differences explained below the table.
 | Contact Info → Name | Yes | No | App Functionality (the sign-in name, and the Friends name a user chooses) |
 | User Content → Other User Content | Yes | No | App Functionality (library and history; Friends handle, follows, blocks and reports; recommendations and their notes; quizzes they write and their first score on each quiz they take; viewings shared with followers when the user turns that on) |
 | Identifiers → User ID | Yes | No | App Functionality |
-| Identifiers → Device ID | Yes | **Yes** | App Functionality (the push token, linked); Third-Party Advertising, Analytics (Google's ads SDK: the advertising identifier, only after "Allow" in the tracking prompt, and the vendor identifier) |
-| Location → Coarse Location | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK, estimated from the IP address) |
-| Usage Data → Product Interaction | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK: app launches, taps on ads) |
+| Identifiers → Device ID | Yes | **Yes** | App Functionality (the push token, linked); Third-Party Advertising, Analytics (Google's ads SDK: the advertising identifier, only after "Allow" in the tracking prompt, and the vendor identifier; Google Analytics for Firebase: its app-instance id) |
+| Location → Coarse Location | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK and Google Analytics for Firebase, estimated from the IP address) |
+| Usage Data → Product Interaction | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK: app launches, taps on ads; Google Analytics for Firebase: screens opened and a few counted actions) |
 | Usage Data → Advertising Data | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK: which ads were seen) |
 | Diagnostics → Crash Data | No | No | Third-Party Advertising, Analytics (Google's ads SDK) |
 | Diagnostics → Performance Data | No | No | Third-Party Advertising, Analytics (Google's ads SDK: load times, hang rate, energy use) |
 
 The ad rows follow Google's disclosure for the Mobile Ads SDK
 (<https://developers.google.com/admob/ios/privacy/data-disclosure>); compare it
-again whenever the SDK is updated. "Used for tracking" is Yes because Google
+again whenever the SDK is updated. Google Analytics for Firebase
+([ANALYTICS.md](ANALYTICS.md)) adds no row: what it collects is already
+declared for Analytics, and it is not linked to the account. It is not
+tracking: the ads SDK links AdSupport, but with ad_storage denied Analytics
+does not use the IDFA, and its vendor-id collection is switched off; Google's
+disclosure is <https://support.google.com/analytics/answer/10285841>. "Used for tracking" is Yes because Google
 may combine them with data from other companies' apps for advertising, which
 is Apple's definition, and it is why the app shows the tracking prompt.
 Device ID is one row in Apple's form: tick Linked and Tracking both, since the

@@ -40,6 +40,7 @@ struct MyServicesView: View {
         .navigationTitle("My services")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .screenView(.myServices)
     }
 
     private func list(_ services: [StreamingServiceResponse]) -> some View {

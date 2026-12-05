@@ -61,6 +61,7 @@ struct EditSocialProfileView: View {
             }
         }
         .task { await load() }
+        .screenView(.friendsEdit)
     }
 
     private func form(_ status: SocialStatusResponse) -> some View {

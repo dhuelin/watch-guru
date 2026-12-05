@@ -5,6 +5,17 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.google.services)
+}
+
+// Google Analytics for Firebase (docs/ANALYTICS.md). The config lives in
+// src/release/google-services.json only, so debug builds have no Firebase app
+// and send nothing: testing never shows up in the numbers. WARN rather than
+// the default ERROR so that debug builds, and any build before the file is
+// added, still build; Analytics checks for a configured app before every call.
+googleServices {
+    missingGoogleServicesStrategy =
+        com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy.WARN
 }
 
 // AdMob ids (docs/ADS.md). Not secrets: both are in every installed app.
@@ -142,6 +153,9 @@ dependencies {
 
     implementation(libs.ads.nextgen)
     implementation(libs.ump)
+
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.analytics)
 
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.coroutines)

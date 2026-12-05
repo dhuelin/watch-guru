@@ -42,6 +42,7 @@ struct StatsView: View {
                 await created.load()
             }
         }
+        .screenView(.stats)
     }
 
     private func content(stats: WatchStats, model: StatsModel) -> some View {

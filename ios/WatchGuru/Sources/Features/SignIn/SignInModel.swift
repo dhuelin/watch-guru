@@ -134,6 +134,7 @@ final class SignInModel {
             _ = try? await client.updateProfile(UpdateProfile(displayName: formatted))
         }
 
+        UsageAnalytics.signedIn(method: "apple")
         state = .signedIn
         await onSignedIn?()
     }
@@ -149,6 +150,7 @@ final class SignInModel {
         // needs the session it is ending. Nothing on the sign-in screen makes a
         // request, so the user waits for nothing.
         URLCache.shared.removeAllCachedResponses()
+        UsageAnalytics.signedOut()
         onSignedOut?()
         state = .signedOut
 
@@ -187,6 +189,8 @@ final class SignInModel {
     /// tokens are already cleared by then; this is what moves the UI.
     func sessionExpired() {
         guard state == .signedIn else { return }
+        // As on sign-out: the next person to sign in is not counted as this one.
+        UsageAnalytics.signedOut()
         state = .failed("Your session expired. Please sign in again.")
     }
 

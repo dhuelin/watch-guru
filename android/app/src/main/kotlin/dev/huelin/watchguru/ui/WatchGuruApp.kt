@@ -42,6 +42,7 @@ import androidx.navigation.compose.rememberNavController
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.ads.AdBanner
 import dev.huelin.watchguru.ads.AdsViewModel
+import dev.huelin.watchguru.analytics.AnalyticsViewModel
 import dev.huelin.watchguru.ui.navigation.TopLevelDestination
 import dev.huelin.watchguru.ui.navigation.WatchGuruNavHost
 import dev.huelin.watchguru.ui.signin.AuthState
@@ -125,6 +126,12 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+
+    // One screen_view per screen opened: keyed on the back stack entry, so
+    // recomposing does not repeat it. Named from the route pattern, so no id
+    // from the filled-in route ever reaches Analytics.
+    val analytics: AnalyticsViewModel = hiltViewModel()
+    LaunchedEffect(backStackEntry?.id) { analytics.screen(currentDestination?.route) }
 
     Scaffold(
         // No insets of its own. Every screen inside draws its own top bar, and

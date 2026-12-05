@@ -36,6 +36,7 @@ struct HistoryView: View {
                 }
             }
         }
+        .screenView(.history)
     }
 
     @ViewBuilder
