@@ -40,8 +40,11 @@ adsNextGen = "1.7.0"
 # the ads SDK itself depends on; named here because the app calls it directly.
 ump = "4.0.0"
 # Google Analytics for Firebase (docs/ANALYTICS.md). The BoM picks the
-# analytics version; 35.x needs minSdk 24, which the app is above.
-firebaseBom = "35.2.0"
+# analytics version. Not 35.x: its analytics (24.0.0) is compiled with Kotlin
+# 2.4, whose metadata this project's Kotlin 2.1 compiler refuses ("Module was
+# compiled with an incompatible version of Kotlin"). 34.10.0 maps to analytics
+# 23.0.0. Move up together with Kotlin.
+firebaseBom = "34.10.0"
 # Turns google-services.json into the resources Firebase reads at start-up.
 googleServices = "4.6.0"
 junit = "4.13.2"
