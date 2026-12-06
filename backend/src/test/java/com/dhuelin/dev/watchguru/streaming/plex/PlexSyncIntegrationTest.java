@@ -184,6 +184,28 @@ class PlexSyncIntegrationTest {
     }
 
     @Test
+    @DisplayName("when the lookup budget runs out, the cursor stops before the first title it did not reach")
+    void holdsTheCursorWhenOutOfLookups() {
+        LinkedStreamingAccount account = connect();
+        PlexResponses.HistoryItem[] history = new PlexResponses.HistoryItem[31];
+        for (int i = 0; i < 30; i++) {
+            history[i] = new PlexResponses.HistoryItem("u" + i, "u" + i, "movie",
+                    "Nobody Has Heard Of " + seed + " part " + i, null, null, null, 1977, null,
+                    WATCHED + i, 1L);
+        }
+        history[30] = movieAt("101", WATCHED + 100);
+        givenHistory(SERVER, null, history);
+
+        PlexSyncService.Result result = sync.sync(account).orElseThrow();
+
+        // 25 looked up and not found; the 26th and everything after it,
+        // including a film the catalogue does hold, wait for the next run.
+        assertThat(result.failed()).isEqualTo(25);
+        assertThat(result.imported()).isZero();
+        assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 25 - 1));
+    }
+
+    @Test
     @DisplayName("a sign-in started by one account cannot be finished by another")
     void refusesASignInForwardedToSomebodyElse() {
         AppUser sender = users.save(new AppUser("sender-" + System.nanoTime() + "@example.com", "Sender"));

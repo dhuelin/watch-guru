@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -53,6 +54,7 @@ public class PlexConnectionService {
     private final PlexClient plex;
     private final PlexProperties properties;
     private final PublicUrlProperties urls;
+    private final Clock clock;
 
     public PlexConnectionService(LinkedStreamingAccountRepository accounts,
                                  StreamingServiceRepository services,
@@ -60,7 +62,8 @@ public class PlexConnectionService {
                                  EncryptedCredentialStore credentials,
                                  PlexClient plex,
                                  PlexProperties properties,
-                                 PublicUrlProperties urls) {
+                                 PublicUrlProperties urls,
+                                 Clock clock) {
         this.accounts = accounts;
         this.services = services;
         this.oauthStates = oauthStates;
@@ -68,6 +71,7 @@ public class PlexConnectionService {
         this.plex = plex;
         this.properties = properties;
         this.urls = urls;
+        this.clock = clock;
     }
 
     /** Raised when a sign-in cannot start or cannot finish as asked. */
@@ -130,9 +134,14 @@ public class PlexConnectionService {
             // Already finished by an earlier call -- an app that asked twice,
             // or was interrupted after the answer -- is not a failure: the
             // link it made is the answer.
+            // Only a link made within this sign-in's lifetime: an older one is
+            // not what this state finished, and answering with it would turn a
+            // failed sign-in to another Plex account into a false success.
             Optional<LinkedStreamingAccount> existing = find(caller)
                     .filter(a -> a.getCredentialRef() != null && a.getStatus() != LinkStatus.DISCONNECTED)
-                    .filter(a -> !PlexSyncService.signInExpired(a));
+                    .filter(a -> !PlexSyncService.signInExpired(a))
+                    .filter(a -> a.getUpdatedAt() != null
+                            && a.getUpdatedAt().isAfter(clock.instant().minus(properties.pinTtl())));
             if (existing.isPresent()) {
                 return existing;
             }

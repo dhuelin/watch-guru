@@ -49,8 +49,9 @@ public class PlexSyncService {
     /**
      * Metadata-provider lookups one run may spend, across every server and
      * page. A first sync of years of viewing names hundreds of titles the
-     * catalogue has never held; past this budget they come back unmatched and
-     * a later run, or a manual sync, finds them.
+     * catalogue has never held; when the budget runs out, reading that server
+     * stops just before the first title it could not look up, and the next run
+     * starts there. A long history thus fills in over a few runs, without gaps.
      */
     private static final int PROVIDER_LOOKUPS_PER_RUN = 25;
 
@@ -269,7 +270,12 @@ public class PlexSyncService {
                 wanted.add(item);
                 rows.add(row.get());
             }
-            record(account, wanted, rows, tally);
+            int stoppedAt = record(account, wanted, rows, tally);
+            if (stoppedAt >= 0) {
+                // Out of lookups: hold the cursor just before the first title
+                // that could not be looked up, so the next run reads it again.
+                return wanted.get(stoppedAt).viewedAt() - 1;
+            }
 
             if (items.size() < properties.pageSize()) {
                 break;
@@ -279,16 +285,22 @@ public class PlexSyncService {
         return newest;
     }
 
-    /** Matches a page in one go, so a series watched ten times is looked up once. */
-    private void record(LinkedStreamingAccount account, List<PlexResponses.HistoryItem> items,
-                        List<ImportRow> rows, Tally tally) {
+    /**
+     * Matches a page in one go, so a series watched ten times is looked up once.
+     *
+     * @return the index of the first row the lookup budget did not reach, or -1;
+     *         rows from there on are left for the next run
+     */
+    private int record(LinkedStreamingAccount account, List<PlexResponses.HistoryItem> items,
+                       List<ImportRow> rows, Tally tally) {
         if (rows.isEmpty()) {
-            return;
+            return -1;
         }
         ImportMatcher.Counted counted = matcher.matchCounting(rows, tally.lookupsLeft);
         tally.lookupsLeft -= counted.lookupsSpent();
+        int end = counted.firstRefused() >= 0 ? counted.firstRefused() : rows.size();
 
-        for (int i = 0; i < rows.size(); i++) {
+        for (int i = 0; i < end; i++) {
             MatchedRow match = counted.rows().get(i);
             if (match.status() != MatchStatus.MATCHED || match.titleId() == null) {
                 unmatched(rows.get(i), tally);
@@ -309,6 +321,7 @@ public class PlexSyncService {
                 tally.skipped++;
             }
         }
+        return counted.firstRefused();
     }
 
     private static void unmatched(ImportRow row, Tally tally) {

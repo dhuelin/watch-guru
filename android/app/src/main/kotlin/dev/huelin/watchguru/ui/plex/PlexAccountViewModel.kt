@@ -52,6 +52,9 @@ class PlexAccountViewModel @Inject constructor(
     private var loading: Job? = null
     private var finishing: Job? = null
 
+    /** Whether the pending sign-in has had its full round of checks already. */
+    private var checkedPending = false
+
     /**
      * The sign-in the user left to approve, kept until it succeeds or Plex's
      * PIN would have expired. Kept in saved state, because the browser is
@@ -114,6 +117,7 @@ class PlexAccountViewModel @Inject constructor(
                     // trust.
                     if (isPlexSignInUrl(result.value.authorizeUrl)) {
                         pending = Pending(result.value.state, result.value.pinId, result.value.code)
+                        checkedPending = false
                         _authorizeUrl.value = result.value.authorizeUrl
                     } else {
                         _error.value = R.string.plex_unavailable
@@ -137,7 +141,12 @@ class PlexAccountViewModel @Inject constructor(
         finishing = viewModelScope.launch {
             _busy.value = true
             try {
-                repeat(ATTEMPTS) { attempt ->
+                // The first check after the browser waits a while for the
+                // approval to land; later returns to the screen ask once, so a
+                // sign-in left unapproved does not keep the screen busy.
+                val attempts = if (checkedPending) 1 else ATTEMPTS
+                checkedPending = true
+                repeat(attempts) { attempt ->
                     if (attempt > 0) delay(RETRY_MILLIS)
                     when (val result = repository.completePlexAccount(
                         authorization.state, authorization.pinId, authorization.code,
