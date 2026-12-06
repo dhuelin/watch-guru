@@ -204,6 +204,23 @@
 "Sync now" = "Jetzt synchronisieren";
 "Trakt" = "Trakt";
 
+/* MARK: Plex sign-in */
+"Plex" = "Plex";
+"Plex cannot be connected from this server right now." = "Plex kann von diesem Server aus gerade nicht verbunden werden.";
+"Plex did not finish connecting. Start again from here." = "Plex wurde nicht fertig verbunden. Starte hier noch einmal.";
+"Sign in with Plex" = "Mit Plex anmelden";
+"Sign in with Plex and every episode or film you finish on your own Plex server is marked watched here. No Plex Pass needed." = "Melde dich mit Plex an, und jede Folge und jeder Film, die du auf deinem eigenen Plex-Server zu Ende schaust, wird hier als gesehen markiert. Kein Plex Pass nötig.";
+"Signed in. Your history arrives with the first sync." = "Angemeldet. Dein Verlauf kommt mit der ersten Synchronisierung.";
+"Signed in as %@" = "Angemeldet als %@";
+"That did not work. Try again." = "Das hat nicht geklappt. Versuch es noch einmal.";
+"That sync did not work. Try again." = "Diese Synchronisierung hat nicht geklappt. Versuch es noch einmal.";
+"Syncing also runs by itself every 15 minutes." = "Die Synchronisierung läuft außerdem alle 15 Minuten von selbst.";
+"Remote Access must be on in your Plex server's settings, so Watch Guru can reach it." = "In den Einstellungen deines Plex-Servers muss der Fernzugriff an sein, damit Watch Guru ihn erreicht.";
+"Use a webhook instead" = "Stattdessen einen Webhook nutzen";
+"Watch Guru keeps the access Plex gives it encrypted, reads only your own viewing history, and never your password. Disconnecting signs it out at Plex as well as here." = "Watch Guru speichert den Zugang, den Plex vergibt, verschlüsselt, liest nur deinen eigenen Verlauf und nie dein Passwort. Beim Trennen wird es auch bei Plex abgemeldet.";
+"With Plex Pass, your server can tell Watch Guru the moment you finish something, and Watch Guru holds no Plex sign-in at all." = "Mit Plex Pass meldet dein Server Watch Guru sofort, wenn du etwas zu Ende geschaut hast, und Watch Guru braucht gar keine Plex-Anmeldung.";
+"You sign in on plex.tv in your browser; Watch Guru never sees your Plex password." = "Du meldest dich in deinem Browser auf plex.tv an; Watch Guru sieht dein Plex-Passwort nie.";
+
 /* MARK: Notifications */
 "Allow notifications" = "Benachrichtigungen erlauben";
 "New episodes" = "Neue Folgen";

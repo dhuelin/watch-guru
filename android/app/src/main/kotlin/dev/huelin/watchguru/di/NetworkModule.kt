@@ -16,6 +16,7 @@ import dev.huelin.watchguru.api.apis.NotificationControllerApi
 import dev.huelin.watchguru.api.apis.QuizControllerApi
 import dev.huelin.watchguru.api.apis.SocialControllerApi
 import dev.huelin.watchguru.api.apis.StreamingControllerApi
+import dev.huelin.watchguru.api.apis.PlexAccountControllerApi
 import dev.huelin.watchguru.api.apis.TraktControllerApi
 import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
@@ -204,6 +205,8 @@ object NetworkModule {
     @Provides @Singleton
     fun streamingApi(retrofit: Retrofit): StreamingControllerApi = retrofit.create()
     @Provides @Singleton fun traktApi(retrofit: Retrofit): TraktControllerApi = retrofit.create()
+    @Provides @Singleton
+    fun plexAccountApi(retrofit: Retrofit): PlexAccountControllerApi = retrofit.create()
     @Provides @Singleton fun importApi(retrofit: Retrofit): ImportControllerApi = retrofit.create()
     @Provides @Singleton
     fun notificationApi(retrofit: Retrofit): NotificationControllerApi = retrofit.create()
@@ -228,10 +231,11 @@ object NetworkModule {
         servers: MediaServerControllerApi,
         streaming: StreamingControllerApi,
         trakt: TraktControllerApi,
+        plex: PlexAccountControllerApi,
         imports: ImportControllerApi,
         notifications: NotificationControllerApi,
     ): WatchGuruRepository = WatchGuruRepository(
-        titles, watchlist, history, me, servers, streaming, trakt, imports, notifications,
+        titles, watchlist, history, me, servers, streaming, trakt, plex, imports, notifications,
         ioDispatcher(),
     )
 

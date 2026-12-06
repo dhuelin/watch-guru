@@ -467,6 +467,97 @@
         "tags" : [ "streaming-controller" ]
       }
     },
+    "/api/v1/me/streaming-accounts/plex-account" : {
+      "delete" : {
+        "operationId" : "disconnectPlexAccount",
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "plex-account-controller" ]
+      },
+      "get" : {
+        "operationId" : "getPlexAccountStatus",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlexAccountStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "plex-account-controller" ]
+      }
+    },
+    "/api/v1/me/streaming-accounts/plex-account/authorize" : {
+      "post" : {
+        "operationId" : "authorizePlexAccount",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlexAuthorizationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "plex-account-controller" ]
+      }
+    },
+    "/api/v1/me/streaming-accounts/plex-account/complete" : {
+      "post" : {
+        "operationId" : "completePlexAccount",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CompletePlex"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlexAccountStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "plex-account-controller" ]
+      }
+    },
+    "/api/v1/me/streaming-accounts/plex-account/sync" : {
+      "post" : {
+        "operationId" : "syncPlexAccount",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SyncResultResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "plex-account-controller" ]
+      }
+    },
     "/api/v1/me/streaming-accounts/servers/{service}" : {
       "delete" : {
         "operationId" : "disconnectMediaServer",
@@ -2102,6 +2193,27 @@
         },
         "required" : [ "rows" ]
       },
+      "CompletePlex" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 0
+          },
+          "pinId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "exclusiveMinimum" : 0
+          },
+          "state" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "code", "pinId", "state" ]
+      },
       "CompleteTrakt" : {
         "type" : "object",
         "properties" : {
@@ -2703,6 +2815,46 @@
           }
         },
         "required" : [ "followers", "following", "guidelinesAccepted", "handle", "hidden", "name", "pendingRequests", "shareWatching", "unseenRecommendations", "visibility" ]
+      },
+      "PlexAccountStatusResponse" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "$ref" : "#/components/schemas/LinkedAccountResponse"
+          },
+          "connected" : {
+            "type" : "boolean"
+          },
+          "recentRuns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SyncRunResponse"
+            }
+          }
+        },
+        "required" : [ "connected", "recentRuns" ]
+      },
+      "PlexAuthorizationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "authorizeUrl" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "instructions" : {
+            "type" : "string"
+          },
+          "pinId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "state" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "authorizeUrl", "code", "instructions", "pinId", "state" ]
       },
       "PreviewImport" : {
         "type" : "object",

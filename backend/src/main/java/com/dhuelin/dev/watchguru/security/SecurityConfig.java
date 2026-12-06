@@ -104,6 +104,11 @@ public class SecurityConfig {
                         // the user who started the flow; without a valid one
                         // the callback connects nothing.
                         .requestMatchers(HttpMethod.GET, "/api/v1/streaming/trakt/callback").permitAll()
+                        // Where plex.tv sends the browser after a sign-in. It
+                        // takes no parameters and changes nothing: it only
+                        // hands the browser back to the app, which finishes
+                        // with its own session.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/streaming/plex/callback").permitAll()
                         // Rewrites the shared streaming-service table and spends
                         // TMDB calls; with no roles, "authenticated" would mean
                         // anybody who has ever signed in. Neither app calls it,

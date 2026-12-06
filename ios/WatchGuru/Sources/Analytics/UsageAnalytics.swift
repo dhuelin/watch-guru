@@ -156,6 +156,7 @@ enum ScreenName: String, CaseIterable, Sendable {
     case stats
     case server
     case trakt
+    case plexAccount = "plex-account"
     case importHistory = "import"
     case notifications
     case myServices = "my-services"

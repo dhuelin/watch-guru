@@ -2,6 +2,7 @@ package com.dhuelin.dev.watchguru.api;
 
 import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
+import com.dhuelin.dev.watchguru.streaming.plex.PlexConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
@@ -29,8 +30,9 @@ class MeControllerDeleteAccountTest {
     private final AppUserRepository users = mock(AppUserRepository.class);
     private final ApiMapper mapper = mock(ApiMapper.class);
     private final TraktConnectionService trakt = mock(TraktConnectionService.class);
+    private final PlexConnectionService plex = mock(PlexConnectionService.class);
 
-    private final MeController controller = new MeController(currentUser, users, mapper, trakt);
+    private final MeController controller = new MeController(currentUser, users, mapper, trakt, plex);
 
     private final AppUser user = new AppUser("someone@example.test", "Someone");
 
@@ -45,6 +47,19 @@ class MeControllerDeleteAccountTest {
         // after the delete there is nothing left to read it from.
         InOrder order = inOrder(trakt, currentUser);
         order.verify(trakt).disconnect(user);
+        order.verify(currentUser).deleteCurrentUser();
+    }
+
+    @Test
+    @DisplayName("the Plex token is signed out before the row holding it is deleted, even if Trakt fails")
+    void signsOutOfPlexBeforeDeleting() {
+        when(currentUser.require()).thenReturn(user);
+        doThrow(new IllegalStateException("trakt is down")).when(trakt).disconnect(user);
+
+        controller.deleteAccount();
+
+        InOrder order = inOrder(plex, currentUser);
+        order.verify(plex).disconnect(user);
         order.verify(currentUser).deleteCurrentUser();
     }
 

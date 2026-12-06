@@ -187,6 +187,14 @@ watch-guru:
     # Where the browser callback hands the code to the app, which finishes the
     # flow with its own session. Both apps register this scheme.
     app-callback-uri: watchguru://trakt/callback
+  plex:
+    # Signing in with Plex, for people without Plex Pass (whose servers cannot
+    # send webhooks). Nothing to register: Plex knows this application by its
+    # client identifier, which must never change once users have signed in.
+    client-identifier: ${WATCH_GURU_PLEX_CLIENT_IDENTIFIER:watch-guru-api-3f6c2a9e-plex}
+    # How often signed-in accounts' servers are read.
+    cron: "0 */15 * * * *"
+    app-callback-uri: watchguru://plex/callback
   credentials:
     # Base64 of at least 32 random bytes (`openssl rand -base64 32`), the
     # AES-GCM key that seals third-party access tokens. No generated fallback:

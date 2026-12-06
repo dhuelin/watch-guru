@@ -17,6 +17,11 @@ import javax.inject.Inject
  * account that started the flow, so a link forwarded to somebody else ends
  * here on their phone and connects nothing.
  *
+ * Plex's sign-in lands here as well, at `watchguru://plex/callback`. That one
+ * carries nothing to hand over -- [TraktCallback.parse] ignores it -- and only
+ * brings the app back to the Plex screen, which then asks the server whether
+ * the sign-in was approved.
+ *
  * A separate activity rather than an intent filter on [MainActivity], so the
  * main activity keeps its launch mode and its back stack, and a stray link
  * cannot start a second copy of the whole app on top of the first.

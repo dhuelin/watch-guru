@@ -120,13 +120,14 @@ class WatchGuruApplicationTests {
      * <p>V2 claimed Netflix and Disney+ could be; V8 corrected it. Neither
      * offers any public API for viewing activity, and a flag saying otherwise
      * puts a dead "Connect" button in front of everybody. Plex, Jellyfin, Emby
-     * and Trakt can, which is what #39 built.
+     * and Trakt can, which is what #39 built; a Plex sign-in (plex-account)
+     * can too, for servers without Plex Pass.
      */
     @Test
     void onlyServicesThatCanActuallySyncAreMarkedSyncable() {
         var slugs = jdbcTemplate.queryForList(
                 "select slug from streaming_service where supports_sync = true order by slug", String.class);
 
-        assertThat(slugs).containsExactly("emby", "jellyfin", "plex", "trakt");
+        assertThat(slugs).containsExactly("emby", "jellyfin", "plex", "plex-account", "trakt");
     }
 }

@@ -5,6 +5,7 @@ import dev.huelin.watchguru.api.apis.MeControllerApi
 import dev.huelin.watchguru.api.apis.MediaServerControllerApi
 import dev.huelin.watchguru.api.apis.NotificationControllerApi
 import dev.huelin.watchguru.api.apis.StreamingControllerApi
+import dev.huelin.watchguru.api.apis.PlexAccountControllerApi
 import dev.huelin.watchguru.api.apis.TraktControllerApi
 import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
@@ -14,6 +15,7 @@ import dev.huelin.watchguru.api.models.BulkMarkResponse
 import dev.huelin.watchguru.api.models.LogEpisodeWatched
 import dev.huelin.watchguru.api.models.LogMovieWatched
 import dev.huelin.watchguru.api.models.CommitImport
+import dev.huelin.watchguru.api.models.CompletePlex
 import dev.huelin.watchguru.api.models.CompleteTrakt
 import dev.huelin.watchguru.api.models.ConnectMediaServer
 import dev.huelin.watchguru.api.models.ImportPreviewResponse
@@ -27,6 +29,8 @@ import dev.huelin.watchguru.api.models.RegisterDevice
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.SyncResultResponse
 import dev.huelin.watchguru.api.models.UpdateWatchEvent
+import dev.huelin.watchguru.api.models.PlexAccountStatusResponse
+import dev.huelin.watchguru.api.models.PlexAuthorizationResponse
 import dev.huelin.watchguru.api.models.TraktAuthorizationResponse
 import dev.huelin.watchguru.api.models.TraktStatusResponse
 import dev.huelin.watchguru.api.models.SeasonsResponse
@@ -68,6 +72,7 @@ class WatchGuruRepository(
     private val servers: MediaServerControllerApi,
     private val streaming: StreamingControllerApi,
     private val trakt: TraktControllerApi,
+    private val plex: PlexAccountControllerApi,
     private val imports: ImportControllerApi,
     private val notifications: NotificationControllerApi,
     private val io: CoroutineDispatcher,
@@ -292,6 +297,26 @@ class WatchGuruRepository(
     suspend fun syncTrakt(): ApiResult<SyncResultResponse> = call { trakt.syncTrakt() }
 
     suspend fun disconnectTrakt(): ApiResult<Unit> = call { trakt.disconnectTrakt() }
+
+    /** Whether a Plex account is signed in, and what its last few syncs did. */
+    suspend fun plexAccountStatus(): ApiResult<PlexAccountStatusResponse> =
+        call { plex.getPlexAccountStatus() }
+
+    /** Starts a Plex sign-in and returns where to approve it. */
+    suspend fun authorizePlexAccount(): ApiResult<PlexAuthorizationResponse> =
+        call { plex.authorizePlexAccount() }
+
+    /**
+     * Finishes a Plex sign-in if the user approved it; `connected` is false
+     * while they have not. Under this app's session, so the server finishes it
+     * only for the account that started it.
+     */
+    suspend fun completePlexAccount(state: String, pinId: Long, code: String): ApiResult<PlexAccountStatusResponse> =
+        call { plex.completePlexAccount(CompletePlex(code = code, pinId = pinId, state = state)) }
+
+    suspend fun syncPlexAccount(): ApiResult<SyncResultResponse> = call { plex.syncPlexAccount() }
+
+    suspend fun disconnectPlexAccount(): ApiResult<Unit> = call { plex.disconnectPlexAccount() }
 
     /**
      * Says what a file would do, without doing any of it.

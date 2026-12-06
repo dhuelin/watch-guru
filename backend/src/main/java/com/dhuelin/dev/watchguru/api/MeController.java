@@ -4,6 +4,7 @@ import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
+import com.dhuelin.dev.watchguru.streaming.plex.PlexConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
@@ -39,15 +40,18 @@ public class MeController {
     private final AppUserRepository users;
     private final ApiMapper mapper;
     private final TraktConnectionService trakt;
+    private final PlexConnectionService plex;
 
     public MeController(CurrentUserService currentUser,
                         AppUserRepository users,
                         ApiMapper mapper,
-                        TraktConnectionService trakt) {
+                        TraktConnectionService trakt,
+                        PlexConnectionService plex) {
         this.currentUser = currentUser;
         this.users = users;
         this.mapper = mapper;
         this.trakt = trakt;
+        this.plex = plex;
     }
 
     @GetMapping
@@ -130,6 +134,13 @@ public class MeController {
         } catch (RuntimeException e) {
             log.warn("Could not revoke the Trakt token for account {} before deleting it. "
                     + "Deleting anyway; the token will expire on Trakt's schedule.",
+                    user.getId(), e);
+        }
+        try {
+            plex.disconnect(user);
+        } catch (RuntimeException e) {
+            log.warn("Could not sign out the Plex token for account {} before deleting it. "
+                    + "Deleting anyway; it can be removed under Authorized Devices at plex.tv.",
                     user.getId(), e);
         }
     }

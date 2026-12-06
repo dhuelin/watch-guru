@@ -1,0 +1,184 @@
+package dev.huelin.watchguru.ui.plex
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.PlexAccountStatusResponse
+import dev.huelin.watchguru.api.models.PlexAuthorizationResponse
+import dev.huelin.watchguru.api.models.SyncResultResponse
+import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.ui.components.UiState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/**
+ * Signing in with Plex, so the server's watch history syncs without Plex Pass.
+ *
+ * Plex's sign-in is a PIN the user approves on plex.tv in the browser. Nothing
+ * comes back through the browser, so when the screen resumes with a sign-in
+ * pending, [load] asks the server whether it was approved -- a few times,
+ * because the approval can land a moment after the user is back.
+ */
+@HiltViewModel
+class PlexAccountViewModel @Inject constructor(
+    private val repository: WatchGuruRepository,
+) : ViewModel() {
+
+    private val _status = MutableStateFlow<UiState<PlexAccountStatusResponse>>(UiState.Loading)
+    val status: StateFlow<UiState<PlexAccountStatusResponse>> = _status.asStateFlow()
+
+    /** Where to send the user to sign in; consumed by the screen once opened. */
+    private val _authorizeUrl = MutableStateFlow<String?>(null)
+    val authorizeUrl: StateFlow<String?> = _authorizeUrl.asStateFlow()
+
+    private val _lastSync = MutableStateFlow<SyncResultResponse?>(null)
+    val lastSync: StateFlow<SyncResultResponse?> = _lastSync.asStateFlow()
+
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    /** A string resource to show once, or null. */
+    private val _error = MutableStateFlow<Int?>(null)
+    val error: StateFlow<Int?> = _error.asStateFlow()
+
+    /** The sign-in the user left to approve, until it is finished or abandoned. */
+    private var pending: PlexAuthorizationResponse? = null
+    private var loading: Job? = null
+
+    init {
+        load()
+    }
+
+    fun load() {
+        pending?.let {
+            finish(it)
+            return
+        }
+        loading?.cancel()
+        loading = viewModelScope.launch { refresh() }
+    }
+
+    private suspend fun refresh() {
+        _status.value = when (val current = _status.value) {
+            is UiState.Content -> UiState.Refreshing(current.value)
+            else -> UiState.Loading
+        }
+        _status.value = when (val result = repository.plexAccountStatus()) {
+            is ApiResult.Success -> UiState.Content(result.value)
+            is ApiResult.Failure -> UiState.Error(result)
+        }
+    }
+
+    fun signIn() {
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            when (val result = repository.authorizePlexAccount()) {
+                is ApiResult.Success ->
+                    // Whatever the server sent, the app only ever sends the
+                    // user to Plex: a sign-in page anywhere else is not one to
+                    // trust.
+                    if (isPlexSignInUrl(result.value.authorizeUrl)) {
+                        pending = result.value
+                        _authorizeUrl.value = result.value.authorizeUrl
+                    } else {
+                        _error.value = R.string.plex_unavailable
+                    }
+                is ApiResult.Failure -> _error.value = R.string.plex_unavailable
+            }
+            _busy.value = false
+        }
+    }
+
+    /** Called once the browser has been opened, so it is not opened twice. */
+    fun authorizeUrlOpened() {
+        _authorizeUrl.value = null
+    }
+
+    private fun finish(authorization: PlexAuthorizationResponse) {
+        loading?.cancel()
+        loading = viewModelScope.launch {
+            _busy.value = true
+            try {
+                repeat(ATTEMPTS) { attempt ->
+                    if (attempt > 0) delay(RETRY_MILLIS)
+                    when (val result = repository.completePlexAccount(
+                        authorization.state, authorization.pinId, authorization.code,
+                    )) {
+                        is ApiResult.Success -> if (result.value.connected) {
+                            pending = null
+                            _status.value = UiState.Content(result.value)
+                            return@launch
+                        }
+                        is ApiResult.Failure -> {
+                            pending = null
+                            _error.value = R.string.plex_finish_failed
+                            refresh()
+                            return@launch
+                        }
+                    }
+                }
+                // Not approved: coming back without signing in is an answer,
+                // not a fault, so nothing is shown.
+                pending = null
+                refresh()
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    fun syncNow() {
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            when (val result = repository.syncPlexAccount()) {
+                is ApiResult.Success -> {
+                    _lastSync.value = result.value
+                    refresh()
+                }
+                is ApiResult.Failure -> _error.value = R.string.plex_sync_failed
+            }
+            _busy.value = false
+        }
+    }
+
+    fun disconnect() {
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            when (repository.disconnectPlexAccount()) {
+                is ApiResult.Success -> {
+                    _lastSync.value = null
+                    refresh()
+                }
+                is ApiResult.Failure -> _error.value = R.string.plex_action_failed
+            }
+            _busy.value = false
+        }
+    }
+
+    fun dismissError() {
+        _error.value = null
+    }
+
+    private companion object {
+        const val ATTEMPTS = 6
+        const val RETRY_MILLIS = 2_000L
+    }
+}
+
+/** Only an https page on plex.tv is somewhere to sign in to Plex. */
+internal fun isPlexSignInUrl(url: String): Boolean {
+    val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+    if (!uri.scheme.equals("https", ignoreCase = true)) return false
+    val host = uri.host?.lowercase() ?: return false
+    return host == "plex.tv" || host.endsWith(".plex.tv")
+}

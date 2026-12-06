@@ -70,6 +70,29 @@ public class OAuthStateService {
                 .map(OAuthState::getUserId);
     }
 
+    /**
+     * Who started this flow, without spending it.
+     *
+     * <p>For a flow that is finished by polling rather than by a single
+     * callback -- signing in with Plex, where the app asks "has the user
+     * approved yet?" until they have. Spending the state on the first "not
+     * yet" would end the flow before it could succeed, so the caller looks
+     * here while waiting and {@link #redeem}s once it is done.
+     *
+     * @return the user who started it, or empty when it is unknown, expired,
+     *         or for a different provider
+     */
+    @Transactional(readOnly = true)
+    public Optional<Long> peek(String state, String provider) {
+        if (state == null || state.isBlank()) {
+            return Optional.empty();
+        }
+        return states.findById(hash(state))
+                .filter(row -> row.getProvider().equals(provider))
+                .filter(row -> row.getExpiresAt().isAfter(clock.instant()))
+                .map(OAuthState::getUserId);
+    }
+
     /** Clears out flows nobody finished. */
     @Transactional
     public int purgeExpired() {

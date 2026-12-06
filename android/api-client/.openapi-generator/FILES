@@ -8,6 +8,7 @@ docs/AvailabilityResponse.md
 docs/Bucket.md
 docs/BulkMarkResponse.md
 docs/CommitImport.md
+docs/CompletePlex.md
 docs/CompleteTrakt.md
 docs/ConnectMediaServer.md
 docs/CreateQuiz.md
@@ -37,6 +38,9 @@ docs/MonthBucket.md
 docs/NotificationControllerApi.md
 docs/NotificationSettingsResponse.md
 docs/OwnSocialProfileResponse.md
+docs/PlexAccountControllerApi.md
+docs/PlexAccountStatusResponse.md
+docs/PlexAuthorizationResponse.md
 docs/PreviewImport.md
 docs/QuizControllerApi.md
 docs/QuizQuestion.md
@@ -96,6 +100,7 @@ src/main/kotlin/dev/huelin/watchguru/api/apis/ImportControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/MeControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/MediaServerControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/NotificationControllerApi.kt
+src/main/kotlin/dev/huelin/watchguru/api/apis/PlexAccountControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/QuizControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/SocialControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/StreamingControllerApi.kt
@@ -126,6 +131,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/AvailabilityResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/Bucket.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/BulkMarkResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CommitImport.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/CompletePlex.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CompleteTrakt.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ConnectMediaServer.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CreateQuiz.kt
@@ -151,6 +157,8 @@ src/main/kotlin/dev/huelin/watchguru/api/models/MediaServerStatusResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/MonthBucket.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/NotificationSettingsResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/OwnSocialProfileResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/PlexAccountStatusResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/PlexAuthorizationResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PreviewImport.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/QuizQuestion.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/QuizQuestionResponse.kt
@@ -197,6 +205,7 @@ src/test/kotlin/dev/huelin/watchguru/api/apis/ImportControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/MeControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/MediaServerControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/NotificationControllerApiTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/apis/PlexAccountControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/QuizControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/SocialControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/StreamingControllerApiTest.kt
@@ -210,6 +219,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/AvailabilityResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/BucketTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/BulkMarkResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CommitImportTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/CompletePlexTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CompleteTraktTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ConnectMediaServerTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CreateQuizTest.kt
@@ -235,6 +245,8 @@ src/test/kotlin/dev/huelin/watchguru/api/models/MediaServerStatusResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/MonthBucketTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/NotificationSettingsResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/OwnSocialProfileResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/PlexAccountStatusResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/PlexAuthorizationResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PreviewImportTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/QuizQuestionResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/QuizQuestionTest.kt

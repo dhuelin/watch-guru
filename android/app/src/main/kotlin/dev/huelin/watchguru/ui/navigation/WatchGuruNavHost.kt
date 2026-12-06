@@ -28,6 +28,7 @@ import dev.huelin.watchguru.ui.social.QuizScreen
 import dev.huelin.watchguru.ui.social.WriteQuizScreen
 import dev.huelin.watchguru.ui.social.RecommendationsScreen
 import dev.huelin.watchguru.ui.social.UserProfileScreen
+import dev.huelin.watchguru.ui.plex.PlexAccountScreen
 import dev.huelin.watchguru.ui.trakt.TraktScreen
 import dev.huelin.watchguru.ui.search.SearchScreen
 import dev.huelin.watchguru.ui.signin.SignInViewModel
@@ -212,6 +213,7 @@ private fun NavGraphBuilder.profileGraph(navController: NavHostController, signI
             onOpenStats = { navController.navigate(Routes.STATS) },
             onOpenServer = { navController.navigate(Routes.mediaServer(it)) },
             onOpenTrakt = { navController.navigate(Routes.TRAKT) },
+            onOpenPlex = { navController.navigate(Routes.PLEX_ACCOUNT) },
             onOpenImport = { navController.navigate(Routes.IMPORT) },
             onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
             onOpenMyServices = { navController.navigate(Routes.MY_SERVICES) },
@@ -232,6 +234,12 @@ private fun NavGraphBuilder.profileGraph(navController: NavHostController, signI
     }
     composable(Routes.TRAKT) {
         TraktScreen(onBack = { navController.popBackStack() })
+    }
+    composable(Routes.PLEX_ACCOUNT) {
+        PlexAccountScreen(
+            onBack = { navController.popBackStack() },
+            onUseWebhook = { navController.navigate(Routes.mediaServer("plex")) },
+        )
     }
     composable(Routes.IMPORT) {
         ImportScreen(onBack = { navController.popBackStack() })

@@ -1,0 +1,124 @@
+package com.dhuelin.dev.watchguru.api;
+
+import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
+import com.dhuelin.dev.watchguru.api.dto.Requests;
+import com.dhuelin.dev.watchguru.api.dto.Responses;
+import com.dhuelin.dev.watchguru.security.CurrentUserService;
+import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
+import com.dhuelin.dev.watchguru.streaming.plex.PlexConnectionService;
+import com.dhuelin.dev.watchguru.streaming.plex.PlexSyncService;
+import com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Signing in with Plex, for anybody without Plex Pass.
+ *
+ * <p>The flow is: {@code authorize} starts a PIN at plex.tv and returns where
+ * to approve it; the app opens that in a browser session; once approved, Plex
+ * sends the browser to {@code /api/v1/streaming/plex/callback}, which hands it
+ * back to the app; the app calls {@code complete} until it reports connected.
+ * {@code complete} is safe to call early and often: until the user approves it
+ * answers "not yet" and spends nothing.
+ *
+ * <p>From then on the server's history is read every fifteen minutes, and
+ * {@code sync} reads it now.
+ */
+@RestController
+@RequestMapping("/api/v1/me/streaming-accounts/plex-account")
+public class PlexAccountController {
+
+    private final PlexConnectionService connections;
+    private final PlexSyncService sync;
+    private final SyncRunRepository syncRuns;
+    private final CurrentUserService currentUser;
+    private final ApiMapper mapper;
+
+    public PlexAccountController(PlexConnectionService connections,
+                                 PlexSyncService sync,
+                                 SyncRunRepository syncRuns,
+                                 CurrentUserService currentUser,
+                                 ApiMapper mapper) {
+        this.connections = connections;
+        this.sync = sync;
+        this.syncRuns = syncRuns;
+        this.currentUser = currentUser;
+        this.mapper = mapper;
+    }
+
+    @PostMapping("/authorize")
+    @Operation(operationId = "authorizePlexAccount")
+    public Responses.PlexAuthorizationResponse authorize() {
+        PlexConnectionService.Authorization authorization = connections.authorize(
+                currentUser.require(),
+                ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString());
+        return new Responses.PlexAuthorizationResponse(authorization.authorizeUrl(),
+                authorization.state(), authorization.pinId(), authorization.code(),
+                "Sign in to Plex in your browser and allow Watch Guru. You come straight back here.");
+    }
+
+    /**
+     * Finishes the sign-in if the user has approved it.
+     *
+     * <p>Answers with {@code connected: false} while they have not, so the app
+     * can ask again. Completed only for the account that started the sign-in.
+     */
+    @PostMapping("/complete")
+    @Operation(operationId = "completePlexAccount")
+    public Responses.PlexAccountStatusResponse complete(@Valid @RequestBody Requests.CompletePlex request) {
+        Optional<LinkedStreamingAccount> connected = connections.complete(
+                currentUser.require(), request.state(), request.pinId(), request.code());
+        if (connected.isPresent()) {
+            // The first sync now rather than in up to fifteen minutes: the
+            // reason somebody connects is to see their history arrive.
+            sync.sync(connected.get());
+        }
+        return status();
+    }
+
+    @GetMapping
+    @Operation(operationId = "getPlexAccountStatus")
+    public Responses.PlexAccountStatusResponse status() {
+        Optional<LinkedStreamingAccount> account = connections.find(currentUser.require());
+        List<Responses.SyncRunResponse> runs = account
+                .map(a -> syncRuns.findTop10ByLinkedAccountIdOrderByStartedAtDesc(a.getId()).stream()
+                        .map(mapper::toSyncRun)
+                        .toList())
+                .orElseGet(List::of);
+        return new Responses.PlexAccountStatusResponse(
+                account.map(a -> a.getCredentialRef() != null).orElse(false),
+                account.map(mapper::toLinkedAccount).orElse(null),
+                runs);
+    }
+
+    @PostMapping("/sync")
+    @Operation(operationId = "syncPlexAccount")
+    public Responses.SyncResultResponse syncNow() {
+        LinkedStreamingAccount account = connections.find(currentUser.require())
+                .orElseThrow(() -> new PlexConnectionService.NotAvailableException(
+                        "Plex is not signed in."));
+        return sync.sync(account)
+                .map(result -> new Responses.SyncResultResponse(
+                        result.imported(), result.skipped(), result.failed(), result.problems()))
+                .orElseGet(() -> new Responses.SyncResultResponse(0, 0, 0, List.of()));
+    }
+
+    /** Signs out at plex.tv and forgets the token here. */
+    @DeleteMapping
+    @Operation(operationId = "disconnectPlexAccount")
+    public ResponseEntity<Void> disconnect() {
+        connections.disconnect(currentUser.require());
+        return ResponseEntity.noContent().build();
+    }
+}

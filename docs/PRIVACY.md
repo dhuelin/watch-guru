@@ -68,7 +68,9 @@ sign out.
 Jellyfin, Emby) the service stores the webhook address it calls, which is
 secret and should be treated as one. If you connect Trakt, the service stores
 an access token for your Trakt account, encrypted with AES-GCM under a key held
-in the server's configuration and not in its database.
+in the server's configuration and not in its database. If you sign in with Plex, the
+service stores the access token Plex issues the same way, and uses it only to
+list the Plex servers you own and read your own viewing history on them.
 
 **What you type into search.** It is sent to the service and passed on to TMDB
 to find matching titles, without your identity. It is not stored: the service
@@ -172,6 +174,10 @@ or your history, so TMDB cannot see who asked or what you watched.
 **Trakt**, only if you connect it, and only your own account there. The
 connection reads your Trakt history into Watch Guru.
 
+**Plex**, only if you sign in with Plex, and only your own account there. The
+service asks plex.tv which servers you own and reads your own viewing history
+from them; it does not read anybody else's history on those servers.
+
 **Other Watch Guru users, only if you join Friends**, and only what the
 setting you chose allows: your @handle, your name, how many people follow you
 and whom you follow, and — to people allowed to see them — those lists
@@ -222,8 +228,8 @@ account exists. Delete your account and it goes with it.
 In the app: **Profile → Delete account**. This removes your account record,
 your watchlist, your entire viewing history, your ratings, your notification
 tokens, and any connection you had set up. Third-party tokens are revoked with
-the provider before they are deleted here, so disconnecting at Trakt does not
-depend on you remembering to do it separately.
+the provider before they are deleted here, so disconnecting at Trakt or Plex
+does not depend on you remembering to do it separately.
 
 To stop taking part in Friends without deleting your account: **Friends → ⋯ →
 Delete Friends profile**. Your profile, followers and follows are deleted at

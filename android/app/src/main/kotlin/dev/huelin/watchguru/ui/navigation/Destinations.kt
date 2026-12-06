@@ -53,6 +53,7 @@ object Routes {
     /** One route for every media server; the slug says which. */
     const val MEDIA_SERVER = "server/{service}"
     const val TRAKT = "trakt"
+    const val PLEX_ACCOUNT = "plex-account"
     const val IMPORT = "import"
     const val NOTIFICATIONS = "notifications"
     const val MY_SERVICES = "my-services"
