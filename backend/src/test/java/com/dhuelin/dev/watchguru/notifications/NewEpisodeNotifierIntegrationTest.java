@@ -172,8 +172,17 @@ class NewEpisodeNotifierIntegrationTest {
         return episodes.save(episode);
     }
 
+    /**
+     * Sequential rather than one clock reading per series: dailyCap makes five
+     * in a row, and five independent {@code nanoTime() % 100_000} readings
+     * could repeat and collide on uq_title_tmdb, which once failed CI.
+     */
+    private static final java.util.concurrent.atomic.AtomicLong NEXT_OTHER =
+            new java.util.concurrent.atomic.AtomicLong(System.nanoTime() % 100_000);
+
     private Title followedSeries(String name) {
-        Title other = titles.save(new Title(7_500_000L + System.nanoTime() % 100_000, TitleType.TV_SERIES, name));
+        Title other = titles.save(new Title(7_500_000L + NEXT_OTHER.getAndIncrement() % 100_000,
+                TitleType.TV_SERIES, name));
         items.save(new WatchlistItem(user, other, WatchStatus.WATCHING));
         return other;
     }
