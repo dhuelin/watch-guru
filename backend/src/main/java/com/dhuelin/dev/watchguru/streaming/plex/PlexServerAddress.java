@@ -96,20 +96,35 @@ final class PlexServerAddress {
             if ((first & 0xfe) == 0xfc) {
                 return false;
             }
-            // An IPv4-mapped address is as private as the address it maps.
-            boolean mapped = true;
+            // An address that carries an IPv4 address is as private as that
+            // address: IPv4-mapped (::ffff:0:0/96), IPv4-compatible (::/96),
+            // NAT64 (64:ff9b::/96) and 6to4 (2002::/16).
+            boolean zeros = true;
             for (int i = 0; i < 10; i++) {
-                mapped &= bytes[i] == 0;
+                zeros &= bytes[i] == 0;
             }
-            if (mapped && (bytes[10] & 0xff) == 0xff && (bytes[11] & 0xff) == 0xff) {
-                try {
-                    return isPublic(InetAddress.getByAddress(
-                            new byte[]{bytes[12], bytes[13], bytes[14], bytes[15]}));
-                } catch (UnknownHostException e) {
-                    return false;
-                }
+            boolean mapped = zeros && (bytes[10] & 0xff) == 0xff && (bytes[11] & 0xff) == 0xff;
+            boolean compatible = zeros && bytes[10] == 0 && bytes[11] == 0;
+            boolean nat64 = (bytes[0] & 0xff) == 0x00 && (bytes[1] & 0xff) == 0x64
+                    && (bytes[2] & 0xff) == 0xff && (bytes[3] & 0xff) == 0x9b;
+            for (int i = 4; nat64 && i < 12; i++) {
+                nat64 = bytes[i] == 0;
+            }
+            if (mapped || compatible || nat64) {
+                return isPublic(v4(bytes[12], bytes[13], bytes[14], bytes[15]));
+            }
+            if ((bytes[0] & 0xff) == 0x20 && (bytes[1] & 0xff) == 0x02) {
+                return isPublic(v4(bytes[2], bytes[3], bytes[4], bytes[5]));
             }
         }
         return true;
+    }
+
+    private static InetAddress v4(byte a, byte b, byte c, byte d) {
+        try {
+            return InetAddress.getByAddress(new byte[]{a, b, c, d});
+        } catch (UnknownHostException e) {
+            throw new IllegalStateException("Four bytes are always an IPv4 address", e);
+        }
     }
 }

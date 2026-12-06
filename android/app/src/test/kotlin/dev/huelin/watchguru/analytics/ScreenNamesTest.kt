@@ -51,7 +51,7 @@ class ScreenNamesTest {
                 Routes.writeQuizPattern(tab),
             )
         } + listOf(
-            Routes.HISTORY, Routes.STATS, Routes.MEDIA_SERVER, Routes.TRAKT, Routes.IMPORT,
+            Routes.HISTORY, Routes.STATS, Routes.MEDIA_SERVER, Routes.TRAKT, Routes.PLEX_ACCOUNT, Routes.IMPORT,
             Routes.NOTIFICATIONS, Routes.MY_SERVICES, Routes.SOCIAL_EDIT, Routes.SOCIAL_USER,
             Routes.SOCIAL_PEOPLE, Routes.SOCIAL_RECOMMENDATIONS,
         )
@@ -73,6 +73,7 @@ class ScreenNamesTest {
             "stats",
             "server",
             "trakt",
+            "plex-account",
             "import",
             "notifications",
             "my-services",

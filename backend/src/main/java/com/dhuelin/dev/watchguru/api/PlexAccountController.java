@@ -79,11 +79,10 @@ public class PlexAccountController {
     public Responses.PlexAccountStatusResponse complete(@Valid @RequestBody Requests.CompletePlex request) {
         Optional<LinkedStreamingAccount> connected = connections.complete(
                 currentUser.require(), request.state(), request.pinId(), request.code());
-        if (connected.isPresent()) {
-            // The first sync now rather than in up to fifteen minutes: the
-            // reason somebody connects is to see their history arrive.
-            sync.sync(connected.get());
-        }
+        // The first sync now rather than in up to fifteen minutes -- the reason
+        // somebody connects is to see their history arrive -- but in the
+        // background, so the sign-in answers at once whatever the server does.
+        connected.ifPresent(account -> sync.syncSoon(account.getId()));
         return status();
     }
 
@@ -98,6 +97,7 @@ public class PlexAccountController {
                 .orElseGet(List::of);
         return new Responses.PlexAccountStatusResponse(
                 account.map(a -> a.getCredentialRef() != null).orElse(false),
+                account.map(PlexSyncService::signInExpired).orElse(false),
                 account.map(mapper::toLinkedAccount).orElse(null),
                 runs);
     }

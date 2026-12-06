@@ -154,6 +154,9 @@ private fun PlexContent(
     modifier: Modifier = Modifier,
 ) {
     val connected = status?.connected == true
+    // An expired sign-in is still a link, but the way forward is signing in
+    // again, which replaces it, so that is what is offered.
+    val usable = connected && status?.signInExpired != true
 
     Column(
         modifier = modifier
@@ -178,7 +181,7 @@ private fun PlexContent(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(top = 16.dp),
         ) {
-            if (connected) {
+            if (usable) {
                 Button(onClick = onSync, enabled = !busy) {
                     Text(stringResource(R.string.action_trakt_sync))
                 }
@@ -197,7 +200,7 @@ private fun PlexContent(
         }
         Text(
             text = stringResource(
-                if (connected) R.string.plex_schedule_note else R.string.plex_remote_access_hint,
+                if (usable) R.string.plex_schedule_note else R.string.plex_remote_access_hint,
             ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

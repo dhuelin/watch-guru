@@ -516,10 +516,13 @@ public final class Responses {
     /**
      * Whether a Plex account is signed in, and what its last few syncs did.
      *
-     * @param connected false while a sign-in is still waiting for approval
+     * @param connected       false while a sign-in is still waiting for approval
+     * @param signInExpired   Plex no longer accepts the sign-in; the app offers
+     *                        "Sign in with Plex" again, which replaces it
      */
     public record PlexAccountStatusResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean connected,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean signInExpired,
             LinkedAccountResponse account,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SyncRunResponse> recentRuns
     ) {

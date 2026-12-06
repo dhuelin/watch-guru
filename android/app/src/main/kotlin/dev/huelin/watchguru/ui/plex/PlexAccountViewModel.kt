@@ -1,11 +1,11 @@
 package dev.huelin.watchguru.ui.plex
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.PlexAccountStatusResponse
-import dev.huelin.watchguru.api.models.PlexAuthorizationResponse
 import dev.huelin.watchguru.api.models.SyncResultResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.WatchGuruRepository
@@ -29,6 +29,7 @@ import javax.inject.Inject
 @HiltViewModel
 class PlexAccountViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
+    private val saved: SavedStateHandle,
 ) : ViewModel() {
 
     private val _status = MutableStateFlow<UiState<PlexAccountStatusResponse>>(UiState.Loading)
@@ -48,9 +49,35 @@ class PlexAccountViewModel @Inject constructor(
     private val _error = MutableStateFlow<Int?>(null)
     val error: StateFlow<Int?> = _error.asStateFlow()
 
-    /** The sign-in the user left to approve, until it is finished or abandoned. */
-    private var pending: PlexAuthorizationResponse? = null
     private var loading: Job? = null
+    private var finishing: Job? = null
+
+    /**
+     * The sign-in the user left to approve, kept until it succeeds or Plex's
+     * PIN would have expired. Kept in saved state, because the browser is
+     * exactly where Android is likely to reclaim this process -- and coming
+     * back before approving, then approving, must still work.
+     */
+    private var pending: Pending?
+        get() {
+            val state = saved.get<String>(KEY_STATE) ?: return null
+            val pinId = saved.get<Long>(KEY_PIN) ?: return null
+            val code = saved.get<String>(KEY_CODE) ?: return null
+            val started = saved.get<Long>(KEY_STARTED) ?: return null
+            if (System.currentTimeMillis() - started > PIN_LIFETIME_MILLIS) {
+                pending = null
+                return null
+            }
+            return Pending(state, pinId, code)
+        }
+        set(value) {
+            saved[KEY_STATE] = value?.state
+            saved[KEY_PIN] = value?.pinId
+            saved[KEY_CODE] = value?.code
+            saved[KEY_STARTED] = value?.let { System.currentTimeMillis() }
+        }
+
+    private data class Pending(val state: String, val pinId: Long, val code: String)
 
     init {
         load()
@@ -86,7 +113,7 @@ class PlexAccountViewModel @Inject constructor(
                     // user to Plex: a sign-in page anywhere else is not one to
                     // trust.
                     if (isPlexSignInUrl(result.value.authorizeUrl)) {
-                        pending = result.value
+                        pending = Pending(result.value.state, result.value.pinId, result.value.code)
                         _authorizeUrl.value = result.value.authorizeUrl
                     } else {
                         _error.value = R.string.plex_unavailable
@@ -102,9 +129,12 @@ class PlexAccountViewModel @Inject constructor(
         _authorizeUrl.value = null
     }
 
-    private fun finish(authorization: PlexAuthorizationResponse) {
+    private fun finish(authorization: Pending) {
+        // A second resume while one check is running must not restart it:
+        // the restarted call could arrive after the first had finished.
+        if (finishing?.isActive == true) return
         loading?.cancel()
-        loading = viewModelScope.launch {
+        finishing = viewModelScope.launch {
             _busy.value = true
             try {
                 repeat(ATTEMPTS) { attempt ->
@@ -125,9 +155,10 @@ class PlexAccountViewModel @Inject constructor(
                         }
                     }
                 }
-                // Not approved: coming back without signing in is an answer,
-                // not a fault, so nothing is shown.
-                pending = null
+                // Not approved yet. Coming back without signing in is an
+                // answer, not a fault, so nothing is shown -- and the sign-in
+                // stays pending, so approving it later and returning still
+                // finishes it.
                 refresh()
             } finally {
                 _busy.value = false
@@ -172,6 +203,12 @@ class PlexAccountViewModel @Inject constructor(
     private companion object {
         const val ATTEMPTS = 6
         const val RETRY_MILLIS = 2_000L
+        /** Plex's PIN lives as long as the server's pin-ttl, 15 minutes. */
+        const val PIN_LIFETIME_MILLIS = 15 * 60 * 1000L
+        const val KEY_STATE = "plex.pending.state"
+        const val KEY_PIN = "plex.pending.pin"
+        const val KEY_CODE = "plex.pending.code"
+        const val KEY_STARTED = "plex.pending.started"
     }
 }
 

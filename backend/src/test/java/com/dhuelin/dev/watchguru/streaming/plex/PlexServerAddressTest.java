@@ -13,7 +13,8 @@ class PlexServerAddressTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"127.0.0.1", "10.0.0.5", "172.16.3.4", "192.168.1.2", "169.254.169.254",
-            "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "::ffff:10.1.2.3"})
+            "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "::ffff:10.1.2.3",
+            "::10.1.2.3", "64:ff9b::a00:1", "2002:a00:1::1", "2002:7f00:1::1"})
     @DisplayName("private, loopback and link-local addresses are never called")
     void refusesPrivateAddresses(String address) throws Exception {
         assertThat(PlexServerAddress.isPublic(InetAddress.getByName(address))).isFalse();

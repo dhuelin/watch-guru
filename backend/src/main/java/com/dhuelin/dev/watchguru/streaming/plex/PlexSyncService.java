@@ -46,15 +46,13 @@ public class PlexSyncService {
 
     private static final Logger log = LoggerFactory.getLogger(PlexSyncService.class);
 
-    /** Metadata-provider lookups one run may spend; see TraktSyncService. */
-    private static final int PROVIDER_LOOKUPS_PER_RUN = 25;
-
     /**
-     * How far each server's cursor steps back. Plex's filter is strictly
-     * "after", in whole seconds, and two viewings can share a second; reading
-     * a minute twice costs a few duplicates the unique index discards.
+     * Metadata-provider lookups one run may spend, across every server and
+     * page. A first sync of years of viewing names hundreds of titles the
+     * catalogue has never held; past this budget they come back unmatched and
+     * a later run, or a manual sync, finds them.
      */
-    private static final long OVERLAP_SECONDS = 60;
+    private static final int PROVIDER_LOOKUPS_PER_RUN = 25;
 
     static final String EXPIRED = "Your Plex sign-in has expired. Sign in with Plex again to resume syncing.";
     static final String NO_SERVER = "This Plex account owns no server, so there is no history to read. "
@@ -91,6 +89,29 @@ public class PlexSyncService {
         this.properties = properties;
         this.json = json;
         this.clock = clock;
+    }
+
+    /**
+     * The first sync after signing in, without holding up the request.
+     *
+     * <p>A first sync can be many pages and several slow addresses, and the app
+     * is waiting on the sign-in it just finished; it reloads the status to see
+     * the history arrive. Reloaded by id because the caller's entity belongs to
+     * a finished transaction.
+     */
+    public void syncSoon(Long accountId) {
+        Thread.ofVirtual().name("plex-first-sync-" + accountId).start(() -> {
+            try {
+                accounts.findWithUserAndServiceById(accountId).ifPresent(this::sync);
+            } catch (RuntimeException e) {
+                log.warn("First Plex sync failed for link {}: {}", accountId, e.toString());
+            }
+        });
+    }
+
+    /** Whether the link's sign-in has stopped working, so the app offers it again. */
+    public static boolean signInExpired(LinkedStreamingAccount account) {
+        return account.getStatus() == LinkStatus.ERROR && EXPIRED.equals(account.getLastSyncError());
     }
 
     /** What one run did. */
@@ -176,6 +197,7 @@ public class PlexSyncService {
         int imported;
         int skipped;
         int failed;
+        int lookupsLeft = PROVIDER_LOOKUPS_PER_RUN;
         final List<String> problems = new ArrayList<>();
     }
 
@@ -188,7 +210,11 @@ public class PlexSyncService {
                                String serverToken, Map<String, Long> cursors, Tally tally) {
         String key = server.clientIdentifier() == null ? "unknown" : server.clientIdentifier();
         Long cursor = cursors.get(key);
-        Long after = cursor == null ? null : cursor - OVERLAP_SECONDS;
+        // Plex's filter is strictly "after", in whole seconds, and two
+        // viewings can share a second. Asking from the second before re-reads
+        // only the cursor's own second, whose duplicates the unique index
+        // discards.
+        Long after = cursor == null ? null : cursor - 1;
 
         for (URI address : addresses(server)) {
             try {
@@ -206,7 +232,12 @@ public class PlexSyncService {
         return false;
     }
 
-    /** @return the newest viewing read, in epoch seconds, or null when none */
+    /**
+     * Reads one address, oldest first from the cursor, so a run that stops at
+     * its page limit is continued by the next one rather than leaving a gap.
+     *
+     * @return the newest viewing read, in epoch seconds, or null when none
+     */
     private Long readFrom(LinkedStreamingAccount account, URI address, String serverToken, Long after,
                           Tally tally) {
         Long newest = null;
@@ -215,20 +246,31 @@ public class PlexSyncService {
             PlexResponses.HistoryContainer container = plex.history(address, serverToken, after, start);
             List<PlexResponses.HistoryItem> items = container == null || container.items() == null
                     ? List.of() : container.items();
+
+            List<PlexResponses.HistoryItem> wanted = new ArrayList<>();
+            List<ImportRow> rows = new ArrayList<>();
             for (PlexResponses.HistoryItem item : items) {
                 if (item.viewedAt() == null || (after != null && item.viewedAt() <= after)) {
                     continue;
+                }
+                if (newest == null || item.viewedAt() > newest) {
+                    newest = item.viewedAt();
                 }
                 if (item.accountID() != null && item.accountID() != 1L) {
                     // The filter asked for the owner only; a server that
                     // ignored it does not get to put a housemate's viewing here.
                     continue;
                 }
-                record(account, item, tally);
-                if (newest == null || item.viewedAt() > newest) {
-                    newest = item.viewedAt();
+                Optional<ImportRow> row = PlexHistory.asRow(item, account.getUser().zone());
+                if (row.isEmpty()) {
+                    tally.skipped++;
+                    continue;
                 }
+                wanted.add(item);
+                rows.add(row.get());
             }
+            record(account, wanted, rows, tally);
+
             if (items.size() < properties.pageSize()) {
                 break;
             }
@@ -237,29 +279,35 @@ public class PlexSyncService {
         return newest;
     }
 
-    private void record(LinkedStreamingAccount account, PlexResponses.HistoryItem item, Tally tally) {
-        Optional<ImportRow> row = PlexHistory.asRow(item, account.getUser().zone());
-        if (row.isEmpty()) {
-            tally.skipped++;
+    /** Matches a page in one go, so a series watched ten times is looked up once. */
+    private void record(LinkedStreamingAccount account, List<PlexResponses.HistoryItem> items,
+                        List<ImportRow> rows, Tally tally) {
+        if (rows.isEmpty()) {
             return;
         }
-        MatchedRow match = matcher.match(List.of(row.get()), PROVIDER_LOOKUPS_PER_RUN).getFirst();
-        if (match.status() != MatchStatus.MATCHED || match.titleId() == null) {
-            unmatched(row.get(), tally);
-            return;
-        }
-        try {
-            boolean written = writer.write(account.getUser(), match,
-                    account.getStreamingService().getId(), PlexHistory.watchedAt(item));
-            if (written) {
-                tally.imported++;
-            } else {
-                unmatched(row.get(), tally);
+        ImportMatcher.Counted counted = matcher.matchCounting(rows, tally.lookupsLeft);
+        tally.lookupsLeft -= counted.lookupsSpent();
+
+        for (int i = 0; i < rows.size(); i++) {
+            MatchedRow match = counted.rows().get(i);
+            if (match.status() != MatchStatus.MATCHED || match.titleId() == null) {
+                unmatched(rows.get(i), tally);
+                continue;
             }
-        } catch (DataIntegrityViolationException e) {
-            // Already recorded -- by an earlier run, or by the Plex webhook,
-            // which produces the same identity for the same viewing.
-            tally.skipped++;
+            try {
+                boolean written = writer.write(account.getUser(), match,
+                        account.getStreamingService().getId(), PlexHistory.watchedAt(items.get(i)));
+                if (written) {
+                    tally.imported++;
+                } else {
+                    unmatched(rows.get(i), tally);
+                }
+            } catch (DataIntegrityViolationException e) {
+                // Already recorded -- by an earlier run, or by the Plex
+                // webhook, which produces the same identity for the same
+                // viewing.
+                tally.skipped++;
+            }
         }
     }
 

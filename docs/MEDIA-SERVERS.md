@@ -58,7 +58,14 @@ This is the opposite direction, and the trade is stated plainly in the app:
   network.
 - A viewing gets the same identity (`plex:<item>:<day>`) as the webhook gives
   it, so connecting both records each viewing once.
-- The first sync reads up to 2,000 of your most recent viewings per server.
+- History is read oldest first from where the last run stopped, up to 2,000
+  viewings per server per run, so a long history arrives over a few runs
+  without gaps. Each run may look up at most 25 titles the catalogue has never
+  held; the rest are reported and picked up by later runs.
+- Plex's sign-in has one weakness every app using it shares: whoever gets you
+  to approve *their* plex.tv sign-in page gets your history. Only approve a
+  sign-in you started yourself, and check the app shows your own Plex account
+  under *Signed in as*.
 
 ### Jellyfin and Emby need your username
 

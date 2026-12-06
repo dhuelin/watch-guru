@@ -94,13 +94,22 @@ struct PlexAccountView: View {
 
             Section {
                 PlexStatusRow(status: status)
+                if model.isConnecting {
+                    // The sheet has closed and the app is asking Plex whether
+                    // the sign-in was approved, which can take a few seconds.
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text("Checking with Plex…")
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 if let result = model.lastSync {
                     PlexLastSyncRow(result: result)
                 }
             }
 
             Section {
-                if status.connected {
+                if status.connected && !status.signInExpired {
                     Button("Sync now") {
                         Task { await model.syncNow() }
                     }
@@ -114,6 +123,12 @@ struct PlexAccountView: View {
                         Task { await connect(model: model) }
                     }
                     .disabled(model.isBusy)
+                    if status.signInExpired {
+                        Button("Disconnect", role: .destructive) {
+                            Task { await model.disconnect() }
+                        }
+                        .disabled(model.isBusy)
+                    }
                 }
             } footer: {
                 Text(status.connected

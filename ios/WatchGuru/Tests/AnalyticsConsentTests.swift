@@ -50,7 +50,7 @@ struct ScreenNameTests {
             "history",
             "stats",
             "server",
-            "trakt",
+            "trakt", "plex-account",
             "import",
             "notifications",
             "my-services",

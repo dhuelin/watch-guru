@@ -130,7 +130,8 @@ public class PlexClient {
     }
 
     /**
-     * One page of the server owner's own viewing, newest first.
+     * One page of the server owner's own viewing, oldest first, so paging
+     * forward from a cursor never leaves a gap behind it.
      *
      * @param server     an address {@link PlexServerAddress} has accepted
      * @param after      only viewings after this many epoch seconds, or null
@@ -139,7 +140,7 @@ public class PlexClient {
     public PlexResponses.HistoryContainer history(URI server, String serverToken, Long after, int start) {
         UriComponentsBuilder uri = UriComponentsBuilder.fromUri(server)
                 .path("/status/sessions/history/all")
-                .queryParam("sort", "viewedAt:desc")
+                .queryParam("sort", "viewedAt:asc")
                 // On a server you own, your own account is always 1. Anybody
                 // else in a Plex Home, or a friend it is shared with, has a
                 // different id, and their evenings are not this user's.

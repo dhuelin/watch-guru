@@ -12,17 +12,20 @@ public struct PlexAccountStatusResponse: Sendable, Codable, Hashable {
     public var account: LinkedAccountResponse?
     public var connected: Bool
     public var recentRuns: [SyncRunResponse]
+    public var signInExpired: Bool
 
-    public init(account: LinkedAccountResponse? = nil, connected: Bool, recentRuns: [SyncRunResponse]) {
+    public init(account: LinkedAccountResponse? = nil, connected: Bool, recentRuns: [SyncRunResponse], signInExpired: Bool) {
         self.account = account
         self.connected = connected
         self.recentRuns = recentRuns
+        self.signInExpired = signInExpired
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case account
         case connected
         case recentRuns
+        case signInExpired
     }
 
     // Encodable protocol methods
@@ -32,6 +35,7 @@ public struct PlexAccountStatusResponse: Sendable, Codable, Hashable {
         try container.encodeIfPresent(account, forKey: .account)
         try container.encode(connected, forKey: .connected)
         try container.encode(recentRuns, forKey: .recentRuns)
+        try container.encode(signInExpired, forKey: .signInExpired)
     }
 }
 

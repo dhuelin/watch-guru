@@ -114,14 +114,31 @@ public class PlexConnectionService {
      * @return the connected account, or empty while the user has not approved
      *         yet -- the app asks again
      * @throws NotAvailableException when the state does not name this caller
-     *         and this PIN, or the PIN has expired. A state presented by the
-     *         wrong account is spent on the spot, so a sign-in link forwarded
-     *         to somebody else cannot be finished by either of them
+     *         and this PIN, or the PIN has expired. A state presented by
+     *         another Watch Guru account is spent on the spot, so it cannot be
+     *         finished by either of them. What this cannot stop is the PIN
+     *         flow's own weakness, shared by every app that uses it: somebody
+     *         who sends a victim their own plex.tv approval page and gets it
+     *         approved reads the victim's history. Plex's page names the app
+     *         asking, and the app shows which Plex account is signed in.
      */
     @Transactional(noRollbackFor = NotAvailableException.class)
     public Optional<LinkedStreamingAccount> complete(AppUser caller, String state, long pinId, String code) {
         String provider = STATE_PREFIX + pinId;
-        Long userId = oauthStates.peek(state, provider).orElseThrow(PlexConnectionService::restart);
+        Optional<Long> started = oauthStates.peek(state, provider);
+        if (started.isEmpty()) {
+            // Already finished by an earlier call -- an app that asked twice,
+            // or was interrupted after the answer -- is not a failure: the
+            // link it made is the answer.
+            Optional<LinkedStreamingAccount> existing = find(caller)
+                    .filter(a -> a.getCredentialRef() != null && a.getStatus() != LinkStatus.DISCONNECTED)
+                    .filter(a -> !PlexSyncService.signInExpired(a));
+            if (existing.isPresent()) {
+                return existing;
+            }
+            throw restart();
+        }
+        Long userId = started.get();
         if (!userId.equals(caller.getId())) {
             oauthStates.redeem(state, provider);
             log.warn("A Plex sign-in started by user {} was presented by user {}", userId, caller.getId());

@@ -209,6 +209,7 @@
 "Plex cannot be connected from this server right now." = "Plex kann von diesem Server aus gerade nicht verbunden werden.";
 "Plex did not finish connecting. Start again from here." = "Plex wurde nicht fertig verbunden. Starte hier noch einmal.";
 "Sign in with Plex" = "Mit Plex anmelden";
+"Checking with Plex…" = "Wird bei Plex geprüft …";
 "Sign in with Plex and every episode or film you finish on your own Plex server is marked watched here. No Plex Pass needed." = "Melde dich mit Plex an, und jede Folge und jeder Film, die du auf deinem eigenen Plex-Server zu Ende schaust, wird hier als gesehen markiert. Kein Plex Pass nötig.";
 "Signed in. Your history arrives with the first sync." = "Angemeldet. Dein Verlauf kommt mit der ersten Synchronisierung.";
 "Signed in as %@" = "Angemeldet als %@";

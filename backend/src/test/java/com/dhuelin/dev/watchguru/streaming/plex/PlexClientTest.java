@@ -35,10 +35,10 @@ class PlexClientTest {
     }
 
     @Test
-    @DisplayName("history asks for the owner's viewing after the cursor, newest first, and reads it")
+    @DisplayName("history asks for the owner's viewing after the cursor, oldest first, and reads it")
     void readsHistory() {
         server.expect(requestTo("https://1-2-3-4.abc.plex.direct:32400/status/sessions/history/all"
-                        + "?sort=viewedAt:desc&accountID=1&viewedAt%3E=1700000000"))
+                        + "?sort=viewedAt:asc&accountID=1&viewedAt%3E=1700000000"))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header("X-Plex-Token", "server-token"))
                 .andExpect(header("X-Plex-Container-Start", "0"))
@@ -66,7 +66,7 @@ class PlexClientTest {
     @DisplayName("an empty history has no Metadata at all, which is not an error")
     void readsAnEmptyHistory() {
         server.expect(requestTo("https://1-2-3-4.abc.plex.direct/status/sessions/history/all"
-                        + "?sort=viewedAt:desc&accountID=1"))
+                        + "?sort=viewedAt:asc&accountID=1"))
                 .andRespond(withSuccess("{\"MediaContainer\":{\"size\":0}}", MediaType.APPLICATION_JSON));
 
         assertThat(client.history(URI.create("https://1-2-3-4.abc.plex.direct"), "t", null, 0).items())

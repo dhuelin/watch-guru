@@ -2830,9 +2830,12 @@
             "items" : {
               "$ref" : "#/components/schemas/SyncRunResponse"
             }
+          },
+          "signInExpired" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "connected", "recentRuns" ]
+        "required" : [ "connected", "recentRuns", "signInExpired" ]
       },
       "PlexAuthorizationResponse" : {
         "type" : "object",

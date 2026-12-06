@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  *
  * @param connected 
  * @param recentRuns 
+ * @param signInExpired 
  * @param account 
  */
 @Serializable
@@ -46,6 +47,9 @@ data class PlexAccountStatusResponse (
 
     @SerialName(value = "recentRuns")
     val recentRuns: kotlin.collections.List<SyncRunResponse>,
+
+    @SerialName(value = "signInExpired")
+    val signInExpired: kotlin.Boolean,
 
     @SerialName(value = "account")
     val account: LinkedAccountResponse? = null

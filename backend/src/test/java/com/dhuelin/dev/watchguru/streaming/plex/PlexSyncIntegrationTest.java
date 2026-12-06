@@ -147,6 +147,43 @@ class PlexSyncIntegrationTest {
     }
 
     @Test
+    @DisplayName("asking again after the sign-in finished answers with the link, not an error")
+    void completeIsSafeToRepeat() {
+        PlexConnectionService.Authorization authorization = connections.authorize(user, null);
+        LinkedStreamingAccount first = approveAndComplete(authorization);
+
+        assertThat(connections.complete(user, authorization.state(), pinId, "pin-code"))
+                .get().extracting(LinkedStreamingAccount::getId).isEqualTo(first.getId());
+    }
+
+    @Test
+    @DisplayName("an expired sign-in is flagged so the app offers signing in again, which replaces it")
+    void expiredSignInCanBeReplaced() {
+        LinkedStreamingAccount account = connect();
+        when(plex.resources("plex-token")).thenThrow(new PlexException("401", true));
+        sync.sync(account);
+        assertThat(PlexSyncService.signInExpired(reload(account))).isTrue();
+
+        LinkedStreamingAccount again = connect();
+
+        assertThat(again.getId()).isEqualTo(account.getId());
+        assertThat(PlexSyncService.signInExpired(again)).isFalse();
+        assertThat(again.getStatus()).isEqualTo(LinkStatus.CONNECTED);
+    }
+
+    @Test
+    @DisplayName("a run reads oldest first and its cursor continues where the page limit stopped it")
+    void continuesALongHistory() {
+        LinkedStreamingAccount account = connect();
+        givenHistory(SERVER, null, movie("101"));
+        sync.sync(account);
+        givenHistory(SERVER, WATCHED - 1, movieAt("104", WATCHED + 86_400));
+
+        assertThat(sync.sync(reload(account)).orElseThrow().imported()).isEqualTo(1);
+        assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 86_400));
+    }
+
+    @Test
     @DisplayName("a sign-in started by one account cannot be finished by another")
     void refusesASignInForwardedToSomebodyElse() {
         AppUser sender = users.save(new AppUser("sender-" + System.nanoTime() + "@example.com", "Sender"));
@@ -215,7 +252,7 @@ class PlexSyncIntegrationTest {
         LinkedStreamingAccount after = reload(account);
         assertThat(after.getLastSyncCursor()).contains("\"server-1\":" + WATCHED);
 
-        givenHistory(SERVER, WATCHED - 60, movie("101"));
+        givenHistory(SERVER, WATCHED - 1, movie("101"));
         PlexSyncService.Result second = sync.sync(after).orElseThrow();
         assertThat(second.imported()).isZero();
         assertThat(eventsOf(user)).hasSize(1);
@@ -302,8 +339,12 @@ class PlexSyncIntegrationTest {
     }
 
     private PlexResponses.HistoryItem movie(String ratingKey) {
+        return movieAt(ratingKey, WATCHED);
+    }
+
+    private PlexResponses.HistoryItem movieAt(String ratingKey, long viewedAt) {
         return new PlexResponses.HistoryItem("h" + ratingKey, ratingKey, "movie", film.getPrimaryTitle(),
-                null, null, null, 1995, null, WATCHED, 1L);
+                null, null, null, 1995, null, viewedAt, 1L);
     }
 
     private PlexResponses.HistoryItem episode(String ratingKey) {
