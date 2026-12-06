@@ -272,9 +272,10 @@ public class PlexSyncService {
             }
             int stoppedAt = record(account, wanted, rows, tally);
             if (stoppedAt >= 0) {
-                // Out of lookups: hold the cursor just before the first title
-                // that could not be looked up, so the next run reads it again.
-                return wanted.get(stoppedAt).viewedAt() - 1;
+                // Out of lookups: hold the cursor at the first title that could
+                // not be looked up. The next run asks from the second before
+                // it, so it is read again.
+                return wanted.get(stoppedAt).viewedAt();
             }
 
             if (items.size() < properties.pageSize()) {

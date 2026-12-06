@@ -4,6 +4,7 @@ import com.dhuelin.dev.watchguru.common.NotFoundException;
 import com.dhuelin.dev.watchguru.config.PlexProperties;
 import com.dhuelin.dev.watchguru.config.PublicUrlProperties;
 import com.dhuelin.dev.watchguru.security.credentials.EncryptedCredentialStore;
+import com.dhuelin.dev.watchguru.security.credentials.StoredCredentialRepository;
 import com.dhuelin.dev.watchguru.security.oauth.OAuthStateService;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -55,6 +57,7 @@ public class PlexConnectionService {
     private final PlexProperties properties;
     private final PublicUrlProperties urls;
     private final Clock clock;
+    private final StoredCredentialRepository storedCredentials;
 
     public PlexConnectionService(LinkedStreamingAccountRepository accounts,
                                  StreamingServiceRepository services,
@@ -63,7 +66,8 @@ public class PlexConnectionService {
                                  PlexClient plex,
                                  PlexProperties properties,
                                  PublicUrlProperties urls,
-                                 Clock clock) {
+                                 Clock clock,
+                                 StoredCredentialRepository storedCredentials) {
         this.accounts = accounts;
         this.services = services;
         this.oauthStates = oauthStates;
@@ -72,6 +76,7 @@ public class PlexConnectionService {
         this.properties = properties;
         this.urls = urls;
         this.clock = clock;
+        this.storedCredentials = storedCredentials;
     }
 
     /** Raised when a sign-in cannot start or cannot finish as asked. */
@@ -134,14 +139,18 @@ public class PlexConnectionService {
             // Already finished by an earlier call -- an app that asked twice,
             // or was interrupted after the answer -- is not a failure: the
             // link it made is the answer.
-            // Only a link made within this sign-in's lifetime: an older one is
-            // not what this state finished, and answering with it would turn a
-            // failed sign-in to another Plex account into a false success.
+            // Only a token stored within this sign-in's lifetime: an older one
+            // is not what this state finished, and answering with it would
+            // turn a failed sign-in to another Plex account into a false
+            // success. The credential's own time, because the link's changes
+            // with every sync and the token's only when a sign-in stores it.
+            Instant since = clock.instant().minus(properties.pinTtl());
             Optional<LinkedStreamingAccount> existing = find(caller)
                     .filter(a -> a.getCredentialRef() != null && a.getStatus() != LinkStatus.DISCONNECTED)
                     .filter(a -> !PlexSyncService.signInExpired(a))
-                    .filter(a -> a.getUpdatedAt() != null
-                            && a.getUpdatedAt().isAfter(clock.instant().minus(properties.pinTtl())));
+                    .filter(a -> storedCredentials.findByCredentialRef(a.getCredentialRef())
+                            .map(c -> c.getUpdatedAt() != null && c.getUpdatedAt().isAfter(since))
+                            .orElse(false));
             if (existing.isPresent()) {
                 return existing;
             }

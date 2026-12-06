@@ -90,6 +90,8 @@ class PlexSyncIntegrationTest {
     private LinkedStreamingAccountRepository accounts;
     @Autowired
     private StoredCredentialRepository credentials;
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private AppUser user;
     private Title film;
@@ -157,6 +159,22 @@ class PlexSyncIntegrationTest {
     }
 
     @Test
+    @DisplayName("a failed new sign-in is not answered with an older link")
+    void doesNotPassOffAnOldLinkAsANewSignIn() {
+        LinkedStreamingAccount old = connect();
+        jdbc.update("update streaming_credential set updated_at = now() - interval '1 hour' "
+                + "where credential_ref = ?", old.getCredentialRef());
+
+        PlexConnectionService.Authorization again = connections.authorize(user, null);
+        when(plex.checkPin(pinId, "pin-code")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> connections.complete(user, again.state(), pinId, "pin-code"))
+                .isInstanceOf(PlexConnectionService.NotAvailableException.class);
+
+        assertThatThrownBy(() -> connections.complete(user, again.state(), pinId, "pin-code"))
+                .isInstanceOf(PlexConnectionService.NotAvailableException.class);
+    }
+
+    @Test
     @DisplayName("an expired sign-in is flagged so the app offers signing in again, which replaces it")
     void expiredSignInCanBeReplaced() {
         LinkedStreamingAccount account = connect();
@@ -202,7 +220,7 @@ class PlexSyncIntegrationTest {
         // including a film the catalogue does hold, wait for the next run.
         assertThat(result.failed()).isEqualTo(25);
         assertThat(result.imported()).isZero();
-        assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 25 - 1));
+        assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 25));
     }
 
     @Test
