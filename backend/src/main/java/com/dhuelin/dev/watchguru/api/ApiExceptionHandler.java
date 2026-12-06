@@ -9,6 +9,8 @@ import com.dhuelin.dev.watchguru.security.RequestBodyLimitFilter;
 import com.dhuelin.dev.watchguru.security.session.SessionService;
 import com.dhuelin.dev.watchguru.streaming.mediaserver.MediaServerLinkService;
 import com.dhuelin.dev.watchguru.streaming.mediaserver.WebhookAuthenticationException;
+import com.dhuelin.dev.watchguru.streaming.plex.PlexConnectionService;
+import com.dhuelin.dev.watchguru.streaming.plex.PlexException;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktException;
 import org.slf4j.Logger;
@@ -112,6 +114,23 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MediaServerLinkService.NotAvailableException.class)
     ProblemDetail onMediaServerRefused(MediaServerLinkService.NotAvailableException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    /** A Plex sign-in that cannot start or finish; 409 for Trakt's reason. */
+    @ExceptionHandler(PlexConnectionService.NotAvailableException.class)
+    ProblemDetail onPlexUnavailable(PlexConnectionService.NotAvailableException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    /** plex.tv refused or could not be reached. */
+    @ExceptionHandler(PlexException.class)
+    ProblemDetail onPlexFailure(PlexException e) {
+        log.warn("Plex call failed: {}", e.getMessage());
+        return e.isAuthFailure()
+                ? ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                        "Your Plex sign-in has expired. Sign in with Plex again.")
+                : ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
+                        "Plex could not be reached. Try again in a few minutes.");
     }
 
     /** Trakt itself refused or could not be reached. */

@@ -74,8 +74,11 @@ struct ProfileView: View {
                         // One entry per server rather than a list behind
                         // another tap: somebody who runs Jellyfin does not want
                         // to read about Plex.
+                        // Sign-in first, because it works without Plex Pass;
+                        // the webhook is one tap further in for those who
+                        // have it.
                         NavigationLink("Connect Plex") {
-                            MediaServerView(service: "plex")
+                            PlexAccountView()
                         }
                         NavigationLink("Connect Jellyfin") {
                             MediaServerView(service: "jellyfin")

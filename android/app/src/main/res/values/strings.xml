@@ -576,4 +576,20 @@
         <item quantity="one">%d player</item>
         <item quantity="other">%d players</item>
     </plurals>
+    <!-- Signing in with Plex, for servers without Plex Pass. -->
+    <string name="title_plex">Plex</string>
+    <string name="plex_explainer">Sign in with Plex and every episode or film you finish on your own Plex server is marked watched here. No Plex Pass needed. You sign in on plex.tv in your browser; Watch Guru never sees your Plex password.</string>
+    <string name="action_plex_sign_in">Sign in with Plex</string>
+    <string name="plex_waiting">Signed in. Your history arrives with the first sync.</string>
+    <string name="plex_signed_in_as">Signed in as %1$s</string>
+    <string name="plex_remote_access_hint">Remote Access must be on in your Plex server\'s settings, so Watch Guru can reach it.</string>
+    <string name="plex_schedule_note">Syncing also runs by itself every 15 minutes.</string>
+    <string name="plex_no_browser">No browser is available to open the Plex sign-in page.</string>
+    <string name="plex_unavailable">Plex cannot be connected from this server right now.</string>
+    <string name="plex_finish_failed">Plex did not finish connecting. Start again from here.</string>
+    <string name="plex_sync_failed">That sync did not work. Try again.</string>
+    <string name="plex_action_failed">That did not work. Try again.</string>
+    <string name="action_plex_use_webhook">Use a webhook instead</string>
+    <string name="plex_webhook_note">With Plex Pass, your server can tell Watch Guru the moment you finish something, and Watch Guru holds no Plex sign-in at all.</string>
+    <string name="plex_privacy_note">Watch Guru keeps the access Plex gives it encrypted, reads only your own viewing history, and never your password. Disconnecting signs it out at Plex as well as here.</string>
 </resources>

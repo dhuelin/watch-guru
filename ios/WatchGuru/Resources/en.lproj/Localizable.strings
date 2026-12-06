@@ -212,6 +212,24 @@
 "Sync now" = "Sync now";
 "Trakt" = "Trakt";
 
+/* MARK: Plex sign-in */
+"Plex" = "Plex";
+"Plex cannot be connected from this server right now." = "Plex cannot be connected from this server right now.";
+"Plex did not finish connecting. Start again from here." = "Plex did not finish connecting. Start again from here.";
+"Sign in with Plex" = "Sign in with Plex";
+"Checking with Plex…" = "Checking with Plex…";
+"Sign in with Plex and every episode or film you finish on your own Plex server is marked watched here. No Plex Pass needed." = "Sign in with Plex and every episode or film you finish on your own Plex server is marked watched here. No Plex Pass needed.";
+"Signed in. Your history arrives with the first sync." = "Signed in. Your history arrives with the first sync.";
+"Signed in as %@" = "Signed in as %@";
+"That did not work. Try again." = "That did not work. Try again.";
+"That sync did not work. Try again." = "That sync did not work. Try again.";
+"Syncing also runs by itself every 15 minutes." = "Syncing also runs by itself every 15 minutes.";
+"Remote Access must be on in your Plex server's settings, so Watch Guru can reach it." = "Remote Access must be on in your Plex server's settings, so Watch Guru can reach it.";
+"Use a webhook instead" = "Use a webhook instead";
+"Watch Guru keeps the access Plex gives it encrypted, reads only your own viewing history, and never your password. Disconnecting signs it out at Plex as well as here." = "Watch Guru keeps the access Plex gives it encrypted, reads only your own viewing history, and never your password. Disconnecting signs it out at Plex as well as here.";
+"With Plex Pass, your server can tell Watch Guru the moment you finish something, and Watch Guru holds no Plex sign-in at all." = "With Plex Pass, your server can tell Watch Guru the moment you finish something, and Watch Guru holds no Plex sign-in at all.";
+"You sign in on plex.tv in your browser; Watch Guru never sees your Plex password." = "You sign in on plex.tv in your browser; Watch Guru never sees your Plex password.";
+
 /* MARK: Notifications */
 "Allow notifications" = "Allow notifications";
 "New episodes" = "New episodes";

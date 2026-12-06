@@ -449,6 +449,38 @@ actor WatchGuruClient {
         try await runVoid { try await TraktControllerAPI.disconnectTrakt(apiConfiguration: $0) }
     }
 
+    // MARK: - Plex sign-in
+
+    /// Whether a Plex account is signed in, and what its last few syncs did.
+    func plexAccountStatus() async throws(APIFailure) -> PlexAccountStatusResponse {
+        try await run { try await PlexAccountControllerAPI.getPlexAccountStatus(apiConfiguration: $0) }
+    }
+
+    /// Starts a Plex sign-in and returns where to approve it.
+    func authorizePlexAccount() async throws(APIFailure) -> PlexAuthorizationResponse {
+        try await run { try await PlexAccountControllerAPI.authorizePlexAccount(apiConfiguration: $0) }
+    }
+
+    /// Finishes a Plex sign-in if the user approved it; `connected` is false
+    /// while they have not.
+    func completePlexAccount(state: String, pinId: Int64, code: String)
+        async throws(APIFailure) -> PlexAccountStatusResponse {
+        try await run {
+            try await PlexAccountControllerAPI.completePlexAccount(
+                completePlex: CompletePlex(code: code, pinId: pinId, state: state),
+                apiConfiguration: $0
+            )
+        }
+    }
+
+    func syncPlexAccount() async throws(APIFailure) -> SyncResultResponse {
+        try await run { try await PlexAccountControllerAPI.syncPlexAccount(apiConfiguration: $0) }
+    }
+
+    func disconnectPlexAccount() async throws(APIFailure) {
+        try await runVoid { try await PlexAccountControllerAPI.disconnectPlexAccount(apiConfiguration: $0) }
+    }
+
     // MARK: - Import
 
     /// Says what a file would do, without doing any of it.

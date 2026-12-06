@@ -32,6 +32,41 @@ Then watch something. The app's connection screen shows when your server last
 called and what came of it — an integration that silently stops is worse than
 one that was never offered.
 
+### Plex without Plex Pass: sign in with Plex
+
+Plex only sends webhooks for Plex Pass subscribers. Everybody else can
+**sign in with Plex** instead, which is what **Profile → Connect Plex** now
+offers first; the webhook is one tap further in, under *Use a webhook instead*.
+
+This is the opposite direction, and the trade is stated plainly in the app:
+
+- You approve Watch Guru on plex.tv in your browser. Watch Guru never sees your
+  Plex password; it holds the access token Plex issues, encrypted like the
+  Trakt token, and signs it out at plex.tv when you disconnect or delete your
+  account.
+- Every 15 minutes (and when you press *Sync now*) Watch Guru asks plex.tv
+  which servers **you own**, and reads each one's history since the last run.
+  Only your own account's viewing is read: on a server you own you are always
+  account 1, and a Plex Home member or a friend you share with is not.
+  Servers shared *with* you by friends cannot be read; Plex does not let a
+  guest read a server's history.
+- The server has to be reachable from the internet, which is Plex's
+  **Remote Access** setting. Watch Guru tries the direct address first and
+  Plex's relay second, and never a LAN address. It only calls https addresses
+  under `plex.direct` that resolve to public IPs, and never follows a redirect,
+  so a server's custom connection URLs cannot point this service at its own
+  network.
+- A viewing gets the same identity (`plex:<item>:<day>`) as the webhook gives
+  it, so connecting both records each viewing once.
+- History is read oldest first from where the last run stopped, up to 2,000
+  viewings per server per run, so a long history arrives over a few runs
+  without gaps. Each run may look up at most 25 titles the catalogue has never
+  held; the rest are reported and picked up by later runs.
+- Plex's sign-in has one weakness every app using it shares: whoever gets you
+  to approve *their* plex.tv sign-in page gets your history. Only approve a
+  sign-in you started yourself, and check the app shows your own Plex account
+  under *Signed in as*.
+
 ### Jellyfin and Emby need your username
 
 Their webhook is configured once for the whole server by whoever administers

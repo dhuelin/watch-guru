@@ -16,6 +16,8 @@ import com.dhuelin.dev.watchguru.security.CurrentUserService;
 import com.dhuelin.dev.watchguru.security.SecurityConfig;
 import com.dhuelin.dev.watchguru.streaming.mediaserver.MediaServerLinkService;
 import com.dhuelin.dev.watchguru.streaming.mediaserver.MediaServers;
+import com.dhuelin.dev.watchguru.streaming.plex.PlexConnectionService;
+import com.dhuelin.dev.watchguru.streaming.plex.PlexSyncService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktSyncService;
 import com.dhuelin.dev.watchguru.streaming.repository.LinkedStreamingAccountRepository;
@@ -86,6 +88,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         ImportController.class,
         MediaServerController.class,
         TraktController.class,
+        PlexAccountController.class,
         AuthController.class})
 @Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class,
         OpenApiConfig.class, OpenApiSpecTest.SpecTestConfig.class})
@@ -163,6 +166,8 @@ class OpenApiSpecTest {
     @MockitoBean private MediaServers mediaServers;
     @MockitoBean private TraktConnectionService traktConnectionService;
     @MockitoBean private TraktSyncService traktSyncService;
+    @MockitoBean private PlexConnectionService plexConnectionService;
+    @MockitoBean private PlexSyncService plexSyncService;
     @MockitoBean private SyncRunRepository syncRunRepository;
     @MockitoBean private ImportService importService;
     @MockitoBean private ContentLanguage contentLanguage;

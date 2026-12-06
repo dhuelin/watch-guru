@@ -46,6 +46,11 @@ Class | Method | HTTP request | Description
 *NotificationControllerAPI* | [**unregisterDevice**](docs/NotificationControllerAPI.md#unregisterdevice) | **DELETE** /api/v1/me/devices/{token} | 
 *NotificationControllerAPI* | [**updateNotificationSettings**](docs/NotificationControllerAPI.md#updatenotificationsettings) | **PATCH** /api/v1/me/notifications | 
 *NotificationControllerAPI* | [**updateSeriesNotification**](docs/NotificationControllerAPI.md#updateseriesnotification) | **PUT** /api/v1/me/notifications/titles/{titleId} | 
+*PlexAccountControllerAPI* | [**authorizePlexAccount**](docs/PlexAccountControllerAPI.md#authorizeplexaccount) | **POST** /api/v1/me/streaming-accounts/plex-account/authorize | 
+*PlexAccountControllerAPI* | [**completePlexAccount**](docs/PlexAccountControllerAPI.md#completeplexaccount) | **POST** /api/v1/me/streaming-accounts/plex-account/complete | 
+*PlexAccountControllerAPI* | [**disconnectPlexAccount**](docs/PlexAccountControllerAPI.md#disconnectplexaccount) | **DELETE** /api/v1/me/streaming-accounts/plex-account | 
+*PlexAccountControllerAPI* | [**getPlexAccountStatus**](docs/PlexAccountControllerAPI.md#getplexaccountstatus) | **GET** /api/v1/me/streaming-accounts/plex-account | 
+*PlexAccountControllerAPI* | [**syncPlexAccount**](docs/PlexAccountControllerAPI.md#syncplexaccount) | **POST** /api/v1/me/streaming-accounts/plex-account/sync | 
 *QuizControllerAPI* | [**answerQuiz**](docs/QuizControllerAPI.md#answerquiz) | **POST** /api/v1/social/quizzes/{id}/attempts | 
 *QuizControllerAPI* | [**createQuiz**](docs/QuizControllerAPI.md#createquiz) | **POST** /api/v1/social/quizzes | 
 *QuizControllerAPI* | [**deleteQuiz**](docs/QuizControllerAPI.md#deletequiz) | **DELETE** /api/v1/social/quizzes/{id} | 
@@ -113,6 +118,7 @@ Class | Method | HTTP request | Description
  - [Bucket](docs/Bucket.md)
  - [BulkMarkResponse](docs/BulkMarkResponse.md)
  - [CommitImport](docs/CommitImport.md)
+ - [CompletePlex](docs/CompletePlex.md)
  - [CompleteTrakt](docs/CompleteTrakt.md)
  - [ConnectMediaServer](docs/ConnectMediaServer.md)
  - [CreateQuiz](docs/CreateQuiz.md)
@@ -138,6 +144,8 @@ Class | Method | HTTP request | Description
  - [MonthBucket](docs/MonthBucket.md)
  - [NotificationSettingsResponse](docs/NotificationSettingsResponse.md)
  - [OwnSocialProfileResponse](docs/OwnSocialProfileResponse.md)
+ - [PlexAccountStatusResponse](docs/PlexAccountStatusResponse.md)
+ - [PlexAuthorizationResponse](docs/PlexAuthorizationResponse.md)
  - [PreviewImport](docs/PreviewImport.md)
  - [QuizQuestion](docs/QuizQuestion.md)
  - [QuizQuestionResponse](docs/QuizQuestionResponse.md)

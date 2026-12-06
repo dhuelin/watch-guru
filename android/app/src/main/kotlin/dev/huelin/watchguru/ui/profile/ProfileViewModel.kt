@@ -88,9 +88,13 @@ class ProfileViewModel @Inject constructor(
                     async { slug to repository.mediaServerStatus(slug).valueOrNull()?.connected }
                 }
                 val trakt = async { TRAKT to repository.traktStatus().valueOrNull()?.connected }
-                (servers.map { it.await() } + trakt.await())
+                val plexAccount = async { repository.plexAccountStatus().valueOrNull()?.connected }
+                val known = (servers.map { it.await() } + trakt.await())
                     .mapNotNull { (slug, connected) -> connected?.let { slug to it } }
                     .toMap()
+                // The Plex row stands for both ways of connecting Plex: signed
+                // in, or a webhook.
+                if (plexAccount.await() == true) known + ("plex" to true) else known
             }
         }
     }

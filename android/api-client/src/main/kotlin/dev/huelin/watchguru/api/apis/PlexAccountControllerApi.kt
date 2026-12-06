@@ -1,0 +1,77 @@
+package dev.huelin.watchguru.api.apis
+
+import dev.huelin.watchguru.api.infrastructure.CollectionFormats.*
+import retrofit2.http.*
+import retrofit2.Response
+import okhttp3.RequestBody
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+import dev.huelin.watchguru.api.models.CompletePlex
+import dev.huelin.watchguru.api.models.PlexAccountStatusResponse
+import dev.huelin.watchguru.api.models.PlexAuthorizationResponse
+import dev.huelin.watchguru.api.models.SyncResultResponse
+
+interface PlexAccountControllerApi {
+    /**
+     * POST api/v1/me/streaming-accounts/plex-account/authorize
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [PlexAuthorizationResponse]
+     */
+    @POST("api/v1/me/streaming-accounts/plex-account/authorize")
+    suspend fun authorizePlexAccount(): Response<PlexAuthorizationResponse>
+
+    /**
+     * POST api/v1/me/streaming-accounts/plex-account/complete
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param completePlex 
+     * @return [PlexAccountStatusResponse]
+     */
+    @POST("api/v1/me/streaming-accounts/plex-account/complete")
+    suspend fun completePlexAccount(@Body completePlex: CompletePlex): Response<PlexAccountStatusResponse>
+
+    /**
+     * DELETE api/v1/me/streaming-accounts/plex-account
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [Unit]
+     */
+    @DELETE("api/v1/me/streaming-accounts/plex-account")
+    suspend fun disconnectPlexAccount(): Response<Unit>
+
+    /**
+     * GET api/v1/me/streaming-accounts/plex-account
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [PlexAccountStatusResponse]
+     */
+    @GET("api/v1/me/streaming-accounts/plex-account")
+    suspend fun getPlexAccountStatus(): Response<PlexAccountStatusResponse>
+
+    /**
+     * POST api/v1/me/streaming-accounts/plex-account/sync
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [SyncResultResponse]
+     */
+    @POST("api/v1/me/streaming-accounts/plex-account/sync")
+    suspend fun syncPlexAccount(): Response<SyncResultResponse>
+
+}

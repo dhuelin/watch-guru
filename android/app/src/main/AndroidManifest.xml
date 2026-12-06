@@ -109,6 +109,20 @@
                     android:host="trakt"
                     android:path="/callback" />
             </intent-filter>
+            <!--
+              Plex's sign-in ends here too. It carries nothing: the activity
+              only brings the app back, and the Plex screen then asks the
+              server whether the sign-in was approved.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="watchguru"
+                    android:host="plex"
+                    android:path="/callback" />
+            </intent-filter>
         </activity>
 
         <!--

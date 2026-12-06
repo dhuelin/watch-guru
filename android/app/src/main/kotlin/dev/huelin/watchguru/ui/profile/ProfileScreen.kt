@@ -95,6 +95,7 @@ fun ProfileScreen(
     onOpenStats: () -> Unit,
     onOpenServer: (String) -> Unit,
     onOpenTrakt: () -> Unit,
+    onOpenPlex: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenMyServices: () -> Unit,
@@ -226,7 +227,9 @@ fun ProfileScreen(
                         icon = Icons.Outlined.Dns,
                         title = stringResource(serverName(slug)),
                         supporting = connectionLabel(connections[slug]),
-                        onClick = { onOpenServer(slug) },
+                        // Plex opens its sign-in screen, which works without
+                        // Plex Pass and offers the webhook one tap further in.
+                        onClick = { if (slug == "plex") onOpenPlex() else onOpenServer(slug) },
                     )
                 }
                 NavRow(

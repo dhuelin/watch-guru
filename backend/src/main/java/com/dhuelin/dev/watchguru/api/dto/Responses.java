@@ -495,6 +495,39 @@ public final class Responses {
     ) {
     }
 
+    /**
+     * A Plex sign-in in progress.
+     *
+     * @param authorizeUrl where the user approves, on app.plex.tv
+     * @param state        what {@code complete} needs to prove this caller
+     *                     started it
+     * @param pinId        the PIN on plex.tv the sign-in waits on
+     * @param code         that PIN's code
+     */
+    public record PlexAuthorizationResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String authorizeUrl,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String state,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long pinId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String code,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String instructions
+    ) {
+    }
+
+    /**
+     * Whether a Plex account is signed in, and what its last few syncs did.
+     *
+     * @param connected       false while a sign-in is still waiting for approval
+     * @param signInExpired   Plex no longer accepts the sign-in; the app offers
+     *                        "Sign in with Plex" again, which replaces it
+     */
+    public record PlexAccountStatusResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean connected,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean signInExpired,
+            LinkedAccountResponse account,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SyncRunResponse> recentRuns
+    ) {
+    }
+
     /** Whether Trakt is connected, and what its last few syncs did. */
     public record TraktStatusResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean connected,

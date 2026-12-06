@@ -88,6 +88,19 @@ public final class Requests {
             @NotBlank @Size(max = 128) String state) {
     }
 
+    /**
+     * Asks whether a Plex sign-in has been approved yet, and finishes it if so.
+     *
+     * @param state the value issued when the sign-in started
+     * @param pinId the PIN on plex.tv the sign-in is waiting on
+     * @param code  that PIN's code
+     */
+    public record CompletePlex(
+            @NotBlank @Size(max = 128) String state,
+            @NotNull @Positive Long pinId,
+            @NotBlank @Size(max = 128) String code) {
+    }
+
     /** Adds a title by its provider id, importing it into the catalog first. */
     public record AddToWatchlist(
             @NotNull TitleType titleType,

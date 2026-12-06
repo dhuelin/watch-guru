@@ -1,0 +1,138 @@
+import Foundation
+import Observation
+import WatchGuruAPI
+
+/// Signing in with Plex, so the server's watch history syncs without Plex Pass.
+///
+/// Plex's sign-in is a PIN the user approves on plex.tv. The browser carries
+/// nothing back: once it closes, ``finish()`` asks the server whether the PIN
+/// was approved, a few times, because the approval can land a moment after the
+/// browser hands control back. The server only finishes the sign-in for the
+/// account that started it.
+@Observable
+@MainActor
+final class PlexAccountModel {
+
+    private let client: WatchGuruClient
+
+    var state: ViewState<PlexAccountStatusResponse> = .loading
+    var lastSync: SyncResultResponse?
+    var isBusy = false
+    /// From starting a sign-in until the server has answered for it.
+    var isConnecting = false
+    var failureMessage: String?
+
+    /// The sign-in in progress, if any.
+    private var pending: PlexAuthorizationResponse?
+
+    init(client: WatchGuruClient) {
+        self.client = client
+    }
+
+    func load() async {
+        if let current = state.value {
+            state = .refreshing(current)
+        } else {
+            state = .loading
+        }
+        do {
+            let status = try await client.plexAccountStatus()
+            state = .content(status)
+        } catch {
+            state = .failed(error)
+        }
+    }
+
+    /// - Returns: where to send the user to sign in, or nil if it could not start.
+    func start() async -> URL? {
+        guard !isBusy else { return nil }
+        isBusy = true
+        defer { isBusy = false }
+
+        do {
+            let authorization = try await client.authorizePlexAccount()
+            guard let url = URL(string: authorization.authorizeUrl),
+                  Self.isPlexSignInURL(url) else {
+                // Whatever the server sent, the app only ever sends the user to
+                // Plex: a sign-in page anywhere else is not one to trust.
+                failureMessage = String(localized: "Plex cannot be connected from this server right now.")
+                return nil
+            }
+            pending = authorization
+            return url
+        } catch {
+            failureMessage = String(localized: "Plex cannot be connected from this server right now.")
+            return nil
+        }
+    }
+
+    /// Asks whether the sign-in was approved, for up to about ten seconds.
+    func finish() async {
+        guard let authorization = pending else { return }
+        isBusy = true
+        defer {
+            isBusy = false
+            pending = nil
+        }
+
+        for attempt in 0..<6 {
+            if attempt > 0 {
+                try? await Task.sleep(for: .seconds(2))
+            }
+            do {
+                let status = try await client.completePlexAccount(
+                    state: authorization.state, pinId: authorization.pinId, code: authorization.code)
+                if status.connected {
+                    state = .content(status)
+                    return
+                }
+            } catch {
+                failureMessage = String(localized: "Plex did not finish connecting. Start again from here.")
+                return
+            }
+        }
+        // Not approved: closing the browser without signing in is an answer,
+        // not a fault, so nothing is shown.
+        await load()
+    }
+
+    /// The scheme the server's callback redirects to, which closes the sheet.
+    nonisolated static let callbackScheme = "watchguru"
+
+    /// Only an https page on plex.tv is somewhere to sign in to Plex.
+    nonisolated static func isPlexSignInURL(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased() else {
+            return false
+        }
+        return host == "plex.tv" || host.hasSuffix(".plex.tv")
+    }
+
+    func syncNow() async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+
+        do {
+            // Hoisted for the region based isolation checker; see TraktModel.
+            let result = try await client.syncPlexAccount()
+            lastSync = result
+            await load()
+        } catch {
+            failureMessage = String(localized: "That sync did not work. Try again.")
+        }
+    }
+
+    func disconnect() async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+
+        do {
+            try await client.disconnectPlexAccount()
+            lastSync = nil
+            await load()
+        } catch {
+            failureMessage = String(localized: "That did not work. Try again.")
+        }
+    }
+}

@@ -72,8 +72,29 @@ public class ImportMatcher {
      */
     @Transactional
     public List<MatchedRow> match(List<ImportRow> rows, int providerLookups) {
+        return matchCounting(rows, providerLookups).rows();
+    }
+
+    /**
+     * What {@link #matchCounting} matched, and how many provider lookups it
+     * spent doing so -- for a caller that holds one budget across several
+     * calls, such as a sync reading history a page at a time.
+     */
+    /**
+     * @param firstRefused index of the first row left unmatched only because
+     *                     the budget was spent, or -1. A caller that reads a
+     *                     history in order stops there, so the row is read
+     *                     again once there is budget, rather than passed over
+     */
+    public record Counted(List<MatchedRow> rows, int lookupsSpent, int firstRefused) {
+    }
+
+    /** {@link #match}, also saying how much of the budget it used. */
+    @Transactional
+    public Counted matchCounting(List<ImportRow> rows, int providerLookups) {
         List<MatchedRow> matched = new ArrayList<>(rows.size());
-        int budget = providerLookups;
+        int budget = Math.max(providerLookups, 0);
+        int firstRefused = -1;
         // A Netflix history is one row per episode, so the same series name
         // arrives hundreds of times. Without this, a file of ten thousand rows
         // is ten thousand catalogue searches for a few hundred distinct names.
@@ -94,6 +115,9 @@ public class ImportMatcher {
 
             if (local == null) {
                 if (budget <= 0) {
+                    if (firstRefused < 0) {
+                        firstRefused = matched.size();
+                    }
                     // Two different situations, and saying which is the whole
                     // point: one is worth re-running the file for, the other
                     // means this deployment never looks anything up.
@@ -129,7 +153,7 @@ public class ImportMatcher {
             }
             matched.add(withEpisode(row, local));
         }
-        return matched;
+        return new Counted(matched, Math.max(providerLookups, 0) - budget, firstRefused);
     }
 
     /** Resolves the episode as well, where the row names one. */

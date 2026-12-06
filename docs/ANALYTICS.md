@@ -13,8 +13,8 @@ iOS lists them in `ScreenName` (`UsageAnalytics.swift`), and both apps' unit
 tests check them against this list: `home`, `search`, `library`, `friends`,
 `profile`, `title`, `quizzes`, `quiz`, `quiz/new`, `friends/user`,
 `friends/people`, `friends/edit`, `friends/recommendations`, `history`,
-`stats`, `server`, `trakt`, `import`, `notifications`, `my-services`. Never an
-id, a handle or a title.
+`stats`, `server`, `trakt`, `plex-account`, `import`, `notifications`,
+`my-services`. Never an id, a handle or a title.
 
 **Events**, with no parameters:
 
