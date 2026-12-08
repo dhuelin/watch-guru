@@ -37,36 +37,15 @@ struct LibraryView: View {
             if let items = model.state.value {
                 grid(items, model: model)
             } else {
-                switch model.state {
-                case .loading:
-                    SkeletonList()
-                case .failed(let failure):
-                    FailureView(failure: failure) { Task { await model.load() } }
-                default:
-                    if let filter = model.filter {
-                        // The library is not empty, the filter is. Saying
-                        // "nothing tracked yet" here told someone with ten
-                        // titles to go and add one.
-                        ContentUnavailableView {
-                            Label(emptyTitle(for: filter), systemImage: "line.3.horizontal.decrease.circle")
-                        } actions: {
-                            Button("Show all") { model.filter = nil }
-                        }
-                    } else {
-                        ContentUnavailableView(
-                            "Nothing tracked yet",
-                        systemImage: "books.vertical",
-                            description: Text("Search for a film or series to get started.")
-                        )
-                    }
+                // No scrolling content here, so the chips simply sit under
+                // the large title, where the grid's pinned header puts them.
+                VStack(spacing: 0) {
+                    filterChips(model)
+                    placeholder(model)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                .background(Color.screenBackground)
             }
-        }
-        // The filters as a row of chips over the shelf rather than a menu
-        // behind an icon: what is being shown is always on screen, and
-        // switching is one tap instead of three.
-        .safeAreaInset(edge: .top, spacing: 0) {
-            filterChips(model)
         }
         .navigationDestination(for: Int64.self) { titleId in
             TitleDetailView(titleId: titleId)
@@ -91,36 +70,80 @@ struct LibraryView: View {
         }
     }
 
+    @ViewBuilder
+    private func placeholder(_ model: LibraryModel) -> some View {
+        switch model.state {
+        case .loading:
+            SkeletonList()
+        case .failed(let failure):
+            FailureView(failure: failure) { Task { await model.load() } }
+        default:
+            if let filter = model.filter {
+                // The library is not empty, the filter is. Saying "nothing
+                // tracked yet" here told someone with ten titles to go and
+                // add one.
+                ContentUnavailableView {
+                    Label(emptyTitle(for: filter), systemImage: "line.3.horizontal.decrease.circle")
+                } actions: {
+                    Button("Show all") { model.filter = nil }
+                }
+            } else {
+                ContentUnavailableView(
+                    "Nothing tracked yet",
+                    systemImage: "books.vertical",
+                    description: Text("Search for a film or series to get started.")
+                )
+            }
+        }
+    }
+
     /// The library as a shelf of posters at every width: three across on a
     /// phone, as many as fit on an iPad. Posters are what people recognise a
     /// title by. Removal is in each poster's context menu, with the same
     /// confirmation the swipe used to ask.
     private func grid(_ items: [WatchlistItemResponse], model: LibraryModel) -> some View {
+        // The chips are the grid's pinned section header, inside the scroll
+        // view, the way Apple Music, the TV app and the App Store put filters
+        // under a large title. As a safe-area inset over the scroll view they
+        // sat where the large title belongs and hid it until a pull to
+        // refresh. Here the title shows, collapses into the bar as the shelf
+        // scrolls, and the chips stay pinned just under it.
         ScrollView {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
-                ForEach(items, id: \.id) { item in
-                    NavigationLink(value: item.title.id) {
-                        LibraryPosterCell(item: item)
-                    }
-                    .buttonStyle(.plain)
-                    // VoiceOver reaches removal directly, without the
-                    // long press the context menu needs.
-                    .accessibilityAction(named: Text("Remove from library")) {
-                        pendingRemoval = item
-                    }
-                    .contextMenu {
-                        Button(role: .destructive) {
-                            pendingRemoval = item
-                        } label: {
-                            Label("Remove from library", systemImage: "trash")
-                        }
-                    }
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                Section {
+                    shelf(items)
+                } header: {
+                    filterChips(model)
                 }
             }
-            .padding()
         }
         .background(Color.screenBackground)
         .refreshable { await model.load() }
+    }
+
+    private func shelf(_ items: [WatchlistItemResponse]) -> some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
+            ForEach(items, id: \.id) { item in
+                NavigationLink(value: item.title.id) {
+                    LibraryPosterCell(item: item)
+                }
+                .buttonStyle(.plain)
+                // VoiceOver reaches removal directly, without the
+                // long press the context menu needs.
+                .accessibilityAction(named: Text("Remove from library")) {
+                    pendingRemoval = item
+                }
+                .contextMenu {
+                    Button(role: .destructive) {
+                        pendingRemoval = item
+                    } label: {
+                        Label("Remove from library", systemImage: "trash")
+                    }
+                }
+            }
+        }
+        .padding([.horizontal, .bottom])
+        .padding(.top, 4)
     }
 
     /// Three columns on a phone, two at accessibility text sizes so a title
