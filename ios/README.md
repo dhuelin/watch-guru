@@ -186,7 +186,7 @@ things are shared deliberately and nothing else is:
 | The session | Keychain group `$(AppIdentifierPrefix)dev.huelin.watchguru` | So one POST can be authenticated |
 | The pending queue | The same App Group | So a mark the widget could not send is not lost |
 
-Both entitlements files must agree. A mismatch is **not a build error**: the
+Both targets' entitlements (the `entitlements:` blocks in `project.yml`, from which XcodeGen writes the files) must agree. A mismatch is **not a build error**: the
 container lookup returns nil, the Keychain query finds nothing, and the widget is
 simply empty — which reads as a WidgetKit problem and is not one.
 

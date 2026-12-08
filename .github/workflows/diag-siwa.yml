@@ -2,7 +2,7 @@ name: Diagnose Sign in with Apple (temporary)
 on:
   push:
     branches: [bugfix/sign-in-with-apple]
-    paths: ['.github/workflows/diag-siwa.yml']
+    paths: ['.github/workflows/diag-siwa.yml', 'ios/**']
 permissions:
   contents: read
 jobs:
@@ -62,41 +62,3 @@ jobs:
       - name: Remove key
         if: always()
         run: rm -f "$RUNNER_TEMP/AuthKey.p8"
-  diag:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: List App ID capabilities and App Store profiles
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: |
-          pip install -q pyjwt cryptography requests
-          python3 - <<'PY'
-          import base64, os, re, time, plistlib, jwt, requests
-          key = os.environ["ASC_KEY_P8"]
-          tok = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": int(time.time()), "exp": int(time.time()) + 600, "aud": "appstoreconnect-v1"},
-                           key, algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"})
-          H = {"Authorization": f"Bearer {tok}"}
-          A = "https://api.appstoreconnect.apple.com/v1"
-          def get(u, **p):
-              r = requests.get(A + u, headers=H, params=p); print(u, r.status_code)
-              if r.status_code >= 400: print(r.text[:500])
-              r.raise_for_status(); return r.json()
-          for ident in ["dev.huelin.watchguru", "dev.huelin.watchguru.widgets"]:
-              b = get("/bundleIds", **{"filter[identifier]": ident, "include": "bundleIdCapabilities,profiles", "limit": 5})
-              for d in b["data"]:
-                  a = d["attributes"]; print("BUNDLE", ident, d["id"], a.get("identifier"), a.get("platform"), a.get("seedId"), a.get("name"))
-              for inc in b.get("included", []):
-                  if inc["type"] == "bundleIdCapabilities":
-                      print("  CAP", inc["attributes"].get("capabilityType"), inc["attributes"].get("settings"))
-                  elif inc["type"] == "profiles":
-                      pa = inc["attributes"]
-                      print("  PROFILE", pa.get("name"), pa.get("profileType"), pa.get("profileState"), pa.get("createdDate"), pa.get("expirationDate"))
-                      raw = base64.b64decode(pa.get("profileContent") or "")
-                      m = re.search(rb"<\?xml.*?</plist>", raw, re.S)
-                      if m:
-                          ent = plistlib.loads(m.group(0)).get("Entitlements", {})
-                          print("    ENTITLEMENTS", {k: v for k, v in ent.items() if k != "keychain-access-groups"})
-          PY

@@ -146,6 +146,36 @@ jobs:
             CURRENT_PROJECT_VERSION="$(( ${{ github.run_number }} + 100 ))" \
             | xcbeautify
 
+      # Build 102 went out with no entitlements at all (XcodeGen had written
+      # an empty file), and nothing failed until Sign in with Apple did on a
+      # phone. The archive is signed with exactly what the build put in, and
+      # the export keeps it, so check here before anything is uploaded.
+      - name: Check the app's entitlements
+        run: |
+          app="$RUNNER_TEMP/WatchGuru.xcarchive/Products/Applications/WatchGuru.app"
+          codesign -d --entitlements - --xml "$app" > "$RUNNER_TEMP/app.entitlements"
+          codesign -d --entitlements - --xml "$app/PlugIns/WatchGuruWidgets.appex" > "$RUNNER_TEMP/widget.entitlements"
+          # plistlib, not plutil: plutil reads the dots in these keys as a path.
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import plistlib, sys
+          need = {
+              "app": ["com.apple.developer.applesignin", "aps-environment",
+                      "com.apple.security.application-groups", "keychain-access-groups"],
+              "widget": ["com.apple.security.application-groups", "keychain-access-groups"],
+          }
+          missing = []
+          for name, keys in need.items():
+              with open(f"{sys.argv[1]}/{name}.entitlements", "rb") as f:
+                  data = f.read()
+              found = plistlib.loads(data) if data.strip() else {}
+              missing += [f"{name}:{k}" for k in keys if k not in found]
+          if missing:
+              print("::error::The signed archive lacks entitlements: " + ", ".join(missing)
+                    + ". Check the entitlements: blocks in ios/project.yml.")
+              sys.exit(1)
+          print("Entitlements present in the app and the widget.")
+          PY
+
       - name: Sign and upload to App Store Connect
         run: |
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
