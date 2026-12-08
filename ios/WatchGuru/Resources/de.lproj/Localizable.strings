@@ -515,3 +515,12 @@
 "by %@ (@%@)" = "von %1$@ (@%2$@)";
 "Block @%@" = "@%@ blockieren";
 "%lld of %lld right" = "%1$lld von %2$lld richtig";
+
+/* MARK: Poster-first redesign (Dec 2026)
+
+   Up Next's shelves and the labels VoiceOver reads on its cards. */
+"Continue watching" = "Weiterschauen";
+"Your queue" = "Deine Warteschlange";
+"Mark %@ of %@ watched" = "%1$@ von %2$@ als gesehen markieren";
+"%lld of %lld episodes watched" = "%1$lld von %2$lld Folgen gesehen";
+"Region" = "Region";

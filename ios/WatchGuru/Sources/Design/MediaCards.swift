@@ -1,0 +1,173 @@
+import SwiftUI
+
+/// The building blocks of the poster-first screens: artwork leads, text
+/// follows. Up Next, Library, Search and Profile are built from these, so a
+/// card, a chip or a progress strip looks the same wherever it appears.
+
+/// A screen section's title: bigger and bolder than a list's grouped header,
+/// because on these screens a section is a shelf, not a group of settings.
+struct ShelfTitle: View {
+    let title: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey) {
+        self.title = title
+    }
+
+    var body: some View {
+        Text(title)
+            .font(.title3.bold())
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A thin progress bar laid along the bottom edge of artwork, the way a
+/// streaming app shows how far into something you are.
+///
+/// Decoration: whoever shows it also says the same in words, which is what
+/// VoiceOver reads.
+struct ProgressStrip: View {
+    let fraction: Double
+    var height: CGFloat = 4
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(.black.opacity(0.45))
+                Rectangle()
+                    .fill(Color.accentColor)
+                    .frame(width: proxy.size.width * min(max(fraction, 0), 1))
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+}
+
+/// An episode still at 16:9, the hero artwork on Up Next.
+///
+/// TMDB has no still for many episodes, especially new ones, so the poster
+/// stands in, cropped to fill; with neither, a tinted surface with the
+/// title's initials, as `PosterView` does.
+struct StillView: View {
+    let url: URL?
+    let fallbackURL: URL?
+    let title: String
+
+    var body: some View {
+        Rectangle()
+            .fill(Color.accentColor.opacity(0.25))
+            .aspectRatio(Artwork.backdropAspectRatio, contentMode: .fit)
+            .overlay {
+                if let source = url ?? fallbackURL {
+                    AsyncImage(url: source) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        ProgressView()
+                    }
+                } else {
+                    Text(PosterView.initials(of: title))
+                        .font(.largeTitle.bold())
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .clipped()
+            .accessibilityHidden(true)
+    }
+}
+
+/// One filter in a horizontal row of choices: filled when chosen, outlined
+/// when not. A real button with the selected trait, so VoiceOver says which
+/// filter is on.
+struct FilterChip: View {
+    /// A `Text`, so a caller can pass a key or a label it has already
+    /// looked up.
+    let title: Text
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            title
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                .foregroundStyle(isSelected ? Color.onAccent : Color.primary)
+                .background {
+                    Capsule().fill(isSelected ? Color.accentColor : Color.cardBackground)
+                }
+                .overlay {
+                    Capsule().strokeBorder(isSelected ? Color.clear : Color.secondary.opacity(0.3))
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// A settings row's label with a coloured icon tile in front, as in the
+/// system's own Settings app: the tile's colour lets the eye find a row
+/// before reading it.
+struct SettingsLabel: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let tint: Color
+
+    init(_ title: LocalizedStringKey, systemImage: String, tint: Color) {
+        self.title = title
+        self.systemImage = systemImage
+        self.tint = tint
+    }
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: systemImage)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(tint, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+    }
+}
+
+/// The round "mark watched" control: filled on artwork, where it has to
+/// stand out from a busy still, outlined in a list, where a column of filled
+/// circles would shout.
+struct CheckCircleButton: View {
+    enum Style { case filled, outlined }
+
+    let style: Style
+    let busy: Bool
+    let accessibilityLabel: Text
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if busy {
+                    ProgressView()
+                        .tint(style == .filled ? Color.onAccent : Color.accentColor)
+                } else {
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.bold))
+                }
+            }
+            .frame(width: 44, height: 44)
+            .foregroundStyle(style == .filled ? Color.onAccent : Color.accentColor)
+            .background {
+                if style == .filled {
+                    Circle().fill(Color.accentColor)
+                } else {
+                    Circle().strokeBorder(Color.accentColor.opacity(0.45), lineWidth: 1.5)
+                }
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
+        .accessibilityLabel(accessibilityLabel)
+    }
+}

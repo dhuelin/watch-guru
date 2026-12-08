@@ -95,6 +95,9 @@ LITERAL_PATTERNS = [
     # This project's own wrapper around the empty and signed-out states. It takes
     # a LocalizedStringKey, so its argument is a key like any other.
     r'\bMessage\("([^"\\]+)"\)',
+    # The Profile screen's rows with an icon tile, which take a key too.
+    r'\bSettingsLabel\("([^"\\]+)"',
+    r'\bShelfTitle\("([^"\\]+)"\)',
 ]
 
 ENTRY = re.compile(r'^\s*"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;\s*$')
