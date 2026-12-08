@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.data
 
+import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.LinkedAccountResponse
 import dev.huelin.watchguru.api.models.SyncRunResponse
 
@@ -10,7 +11,8 @@ import dev.huelin.watchguru.api.models.SyncRunResponse
  * is the part worth testing: an integration that silently stops is worse than
  * one never offered, and the whole difference between "working" and "stopped"
  * is which of these sentences the user is shown. Holds no Android types, so it
- * runs on a plain JVM.
+ * runs on a plain JVM: it answers with a [Sentence], and the screen supplies the
+ * words.
  *
  * The two services differ in exactly one place -- what a connection that has
  * never heard anything should say -- so that sentence is passed in rather than
@@ -56,12 +58,12 @@ object ConnectionActivity {
      * reading it -- "open the series once so its episodes are fetched" is
      * something they can act on, which "PARTIAL" is not.
      */
-    fun describe(run: SyncRunResponse): String = when {
-        run.itemsImported > 0 -> "Recorded ${run.itemsImported}"
-        run.itemsSkipped > 0 -> "Nothing new"
-        !run.errorMessage.isNullOrBlank() -> run.errorMessage!!
-        run.status == SyncRunResponse.Status.RUNNING -> "In progress"
-        else -> "Nothing to record"
+    fun describe(run: SyncRunResponse): Sentence = when {
+        run.itemsImported > 0 -> Sentence.Text(R.string.connection_run_recorded, listOf(run.itemsImported))
+        run.itemsSkipped > 0 -> Sentence.Text(R.string.connection_run_nothing_new)
+        !run.errorMessage.isNullOrBlank() -> Sentence.Verbatim(run.errorMessage!!)
+        run.status == SyncRunResponse.Status.RUNNING -> Sentence.Text(R.string.connection_run_in_progress)
+        else -> Sentence.Text(R.string.connection_run_nothing_to_record)
     }
 
     /**
@@ -69,6 +71,8 @@ object ConnectionActivity {
      *
      * Takes the last error verbatim where there is one: a generic "something
      * went wrong" would hide the only part that tells the user what to do.
+     * The server writes it in English only, which is the one known exception
+     * to the app being fully translated (docs/LOCALISATION.md).
      *
      * @param waiting what to say when nothing has arrived yet, which is the
      *   one sentence that differs between a webhook and a scheduled sync
@@ -77,12 +81,12 @@ object ConnectionActivity {
         connected: Boolean,
         account: LinkedAccountResponse?,
         waiting: String,
-    ): String = when (health(connected, account)) {
-        Health.NOT_CONNECTED -> "Not connected."
-        Health.WAITING -> waiting
-        Health.WORKING -> "Connected and recording."
+    ): Sentence = when (health(connected, account)) {
+        Health.NOT_CONNECTED -> Sentence.Text(R.string.connection_not_connected)
+        Health.WAITING -> Sentence.Verbatim(waiting)
+        Health.WORKING -> Sentence.Text(R.string.connection_working)
         Health.NEEDS_ATTENTION ->
-            account?.lastSyncError?.takeIf { it.isNotBlank() }
-                ?: "Connected, but the last attempt could not be completed."
+            account?.lastSyncError?.takeIf { it.isNotBlank() }?.let { Sentence.Verbatim(it) }
+                ?: Sentence.Text(R.string.connection_needs_attention)
     }
 }

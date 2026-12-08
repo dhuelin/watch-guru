@@ -70,15 +70,34 @@ object MonthlyBreakdown {
      *
      * A chart owes its readers a table; on a phone this sentence is it.
      */
-    fun spokenSummary(months: List<MonthBucket>, locale: Locale = Locale.getDefault()): String {
+    fun spokenSummary(
+        months: List<MonthBucket>,
+        words: SpokenWords,
+        locale: Locale = Locale.getDefault(),
+    ): String {
         if (months.isEmpty()) {
-            return "No viewing recorded in this period."
+            return words.empty
         }
         return months.joinToString(
-            prefix = "Hours watched by month: ",
+            prefix = words.prefix,
             separator = ", ",
-        ) { "${label(it, locale)}, ${hours(it.minutes, locale)} hours" }
+        ) { words.month(label(it, locale), hours(it.minutes, locale)) }
     }
+
+    /**
+     * The words of [spokenSummary], from the screen's string resources.
+     *
+     * Passed in rather than written here, because this object runs on a plain
+     * JVM and cannot read resources -- and the English literals it used to hold
+     * were read out by TalkBack on a German phone.
+     *
+     * @param month one month's entry, from its label and its hours
+     */
+    class SpokenWords(
+        val empty: String,
+        val prefix: String,
+        val month: (label: String, hours: String) -> String,
+    )
 
     /** The month with the most watched, or null when nothing was. */
     fun busiest(months: List<MonthBucket>): MonthBucket? =

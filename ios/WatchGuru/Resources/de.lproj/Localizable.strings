@@ -515,3 +515,72 @@
 "by %@ (@%@)" = "von %1$@ (@%2$@)";
 "Block @%@" = "@%@ blockieren";
 "%lld of %lld right" = "%1$lld von %2$lld richtig";
+
+/* MARK: Copy that reached a screen without an entry
+   Found by the stricter check in tools/check-ios-strings.py (any literal that
+   looks like copy, not only one already in a localising position). Several were
+   shown through Text(String), a ternary or a `+`, which SwiftUI shows verbatim,
+   so the call sites changed as well as this file. */
+"Poster for %@" = "Poster von %@";
+"Collapse %@" = "%@ einklappen";
+"Expand %@" = "%@ ausklappen";
+"Mark %@ unwatched" = "%@ als ungesehen markieren";
+"Mark %@ watched" = "%@ als gesehen markieren";
+"Airs %@" = "Läuft am %@";
+"Not yet aired" = "Noch nicht ausgestrahlt";
+"Watched %lld times" = "%lld-mal gesehen";
+"%lld min" = "%lld Min.";
+"%lld h" = "%lld h";
+"IMDb %@" = "IMDb %@";
+"%lld of %lld episodes" = "%1$lld von %2$lld Folgen";
+"%lld of %lld episodes watched" = "%1$lld von %2$lld Folgen gesehen";
+"Next: %@ · %@" = "Als Nächstes: %1$@ · %2$@";
+"Next: %@" = "Als Nächstes: %@";
+"Mark %@ of %@ watched" = "%1$@ von %2$@ als gesehen markieren";
+"See all watch options" = "Alle Optionen ansehen";
+"Checked %@" = "Geprüft %@";
+"Marking an episode will show it here." = "Sobald du eine Folge markierst, erscheint sie hier.";
+"No viewing matches that search." = "Keine Sichtung passt zu dieser Suche.";
+"That did not work" = "Das hat nicht geklappt";
+"That could not be saved. Please try again." = "Das konnte nicht gespeichert werden. Bitte versuch es noch einmal.";
+"Last synced %@" = "Zuletzt synchronisiert %@";
+"Recorded 1 viewing." = "1 Sichtung erfasst.";
+"Recorded %lld viewings." = "%lld Sichtungen erfasst.";
+"Could not be matched: %@" = "Konnte nicht zugeordnet werden: %@";
+"Region" = "Region";
+"App language" = "App-Sprache";
+"Time zone" = "Zeitzone";
+"Delete your account?" = "Konto löschen?";
+"Couldn't change your region" = "Deine Region konnte nicht geändert werden";
+"Couldn't delete your account" = "Dein Konto konnte nicht gelöscht werden";
+"Copy it now: it is shown once and cannot be shown again." = "Kopier sie jetzt: Sie wird nur einmal angezeigt und kann nicht erneut angezeigt werden.";
+"%@ username" = "%@-Benutzername";
+"%@ username (optional)" = "%@-Benutzername (optional)";
+"Issue a new URL" = "Neue URL ausstellen";
+"Connect" = "Verbinden";
+"Waiting for your %@ server. Paste the webhook URL into it, then watch something." = "Warte auf deinen %@-Server. Füge die Webhook-URL dort ein und schaue dann etwas.";
+"Last heard from your server %@" = "Zuletzt von deinem Server gehört %@";
+"That sign-in could not be completed. Please try again." = "Diese Anmeldung konnte nicht abgeschlossen werden. Bitte versuch es noch einmal.";
+"Apple did not return an identity token." = "Apple hat kein Identitäts-Token zurückgegeben.";
+"Signed in with Apple, but Watch Guru couldn't start a session. Please try again." = "Mit Apple angemeldet, aber Watch Guru konnte keine Sitzung starten. Bitte versuch es noch einmal.";
+"Your session expired. Please sign in again." = "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.";
+"By month" = "Nach Monat";
+"Most watched" = "Am meisten gesehen";
+"By genre" = "Nach Genre";
+"By service" = "Nach Dienst";
+"%lld titles · %lld films · %lld episodes" = "%1$lld Titel · %2$lld Filme · %3$lld Folgen";
+"Day streak" = "Tage in Folge";
+"Longest streak" = "Längste Serie";
+"A streak counts consecutive days with at least one viewing. Yesterday still counts, so it does not break before the day is out." = "Gezählt werden aufeinanderfolgende Tage mit mindestens einer Sichtung. Gestern zählt noch mit, die Serie reißt also nicht, bevor der Tag vorbei ist.";
+"Busiest month: %@ · %lld h" = "Aktivster Monat: %1$@ · %2$lld Std.";
+"Month" = "Monat";
+"%@, %lld hours" = "%1$@, %2$lld Stunden";
+"Trakt cannot be connected from this server right now." = "Trakt kann von diesem Server gerade nicht verbunden werden.";
+"Trakt did not finish connecting. Try again." = "Trakt wurde nicht fertig verbunden. Versuch es noch einmal.";
+"Trakt did not finish connecting. Start again from here." = "Trakt wurde nicht fertig verbunden. Fang hier noch einmal an.";
+"You approve it on trakt.tv in your browser; Watch Guru never sees your Trakt password." = "Du bestätigst es auf trakt.tv in deinem Browser; Watch Guru sieht dein Trakt-Passwort nie.";
+"Syncing also runs by itself every couple of hours." = "Die Synchronisierung läuft außerdem alle paar Stunden von selbst.";
+"This opens trakt.tv. Approve there and you come straight back here." = "Das öffnet trakt.tv. Bestätige dort, und du kommst direkt hierher zurück.";
+"Approve the connection in your browser, then come back here." = "Bestätige die Verbindung in deinem Browser und komm dann hierher zurück.";
+"1 change waiting to sync" = "1 Änderung wartet auf Synchronisierung";
+"%lld changes waiting to sync" = "%lld Änderungen warten auf Synchronisierung";

@@ -1,6 +1,12 @@
 package dev.huelin.watchguru.ui.profile
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -19,6 +25,7 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Public
@@ -67,6 +74,7 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.ads.AdsViewModel
 import dev.huelin.watchguru.api.models.UserResponse
 import dev.huelin.watchguru.data.AccountIdentity
+import dev.huelin.watchguru.data.AppLanguage
 import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.data.Regions
 import dev.huelin.watchguru.ui.components.ErrorView
@@ -80,9 +88,9 @@ import dev.huelin.watchguru.ui.signin.SignInViewModel
  * Region is editable here, and this is the only place it can be changed. It is
  * not a cosmetic preference: it decides which streaming offers the title screen
  * shows, and every account starts on the server's default, which is the wrong
- * country for most people. Language and time zone are not shown: they are
- * not editable yet, and as raw codes ("en-US · UTC") they read as debugging
- * output rather than as settings.
+ * country for most people. The account's stored language and time zone are not
+ * shown: as raw codes ("en-US · UTC") they read as debugging output. The app's
+ * own language is, as a row into Android's per-app language setting.
  *
  * [signIn] is the Activity-scoped instance passed down from `WatchGuruApp`, not
  * one resolved here: signing out has to change the state the whole app is gated
@@ -260,6 +268,21 @@ fun ProfileScreen(
                     supporting = stringResource(R.string.profile_notifications_detail),
                     onClick = onOpenNotifications,
                 )
+
+                // Android 13 and up keep a language per app in system
+                // settings, and that is where this row goes: one answer the
+                // system and the app share, rather than a second picker here
+                // that could disagree with it. Below 13 there is no such
+                // setting and the phone's language decides, so no row.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    GroupHeader(stringResource(R.string.profile_group_language))
+                    NavRow(
+                        icon = Icons.Outlined.Language,
+                        title = stringResource(R.string.profile_app_language),
+                        supporting = AppLanguage.name(stringResource(R.string.content_language)),
+                        onClick = { openAppLanguageSettings(context) },
+                    )
+                }
 
                 AppearanceSection(
                     appearance = appearance,
@@ -508,4 +531,20 @@ private fun connectionLabel(connected: Boolean?): String? = when (connected) {
     true -> stringResource(R.string.profile_connected)
     false -> stringResource(R.string.profile_not_connected)
     null -> null
+}
+
+/**
+ * Opens this app's page under Settings, App languages.
+ *
+ * Falls back to the app's details page, which links to the same setting, on
+ * the rare build that does not answer the direct intent.
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun openAppLanguageSettings(context: Context) {
+    val app = Uri.fromParts("package", context.packageName, null)
+    try {
+        context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, app))
+    } catch (e: ActivityNotFoundException) {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
+    }
 }

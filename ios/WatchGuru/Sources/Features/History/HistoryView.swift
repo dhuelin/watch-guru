@@ -91,9 +91,9 @@ struct HistoryView: View {
                     ContentUnavailableView(
                         "Nothing here",
                         systemImage: "clock.arrow.circlepath",
-                        description: Text(model.query.isEmpty
-                            ? "Marking an episode will show it here."
-                            : "No viewing matches that search.")
+                        description: model.query.isEmpty
+                            ? Text("Marking an episode will show it here.")
+                            : Text("No viewing matches that search.")
                     )
                 }
             }

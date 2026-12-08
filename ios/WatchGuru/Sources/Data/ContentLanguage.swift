@@ -19,7 +19,7 @@ enum ContentLanguage {
     static let header = "Accept-Language"
 
     /// Xcode's language-neutral folder, which is not a language to ask for.
-    private static let baseLocalisation = "Base"
+    private static let baseLocalisation = "Base" // not copy
 
     static func current(bundle: Bundle = .main) -> String {
         code(from: bundle.preferredLocalizations)

@@ -592,4 +592,33 @@
     <string name="action_plex_use_webhook">Use a webhook instead</string>
     <string name="plex_webhook_note">With Plex Pass, your server can tell Watch Guru the moment you finish something, and Watch Guru holds no Plex sign-in at all.</string>
     <string name="plex_privacy_note">Watch Guru keeps the access Plex gives it encrypted, reads only your own viewing history, and never your password. Disconnecting signs it out at Plex as well as here.</string>
+
+    <!-- Sentences that used to be Kotlin literals in view models and in
+         ConnectionActivity, so they were shown in English on a German phone.
+         ConnectionActivity now answers with a Sentence and the screen looks the
+         words up; the view models hold a resource id, as Plex's already did. -->
+    <string name="connection_not_connected">Not connected.</string>
+    <string name="connection_working">Connected and recording.</string>
+    <string name="connection_needs_attention">Connected, but the last attempt could not be completed.</string>
+    <string name="connection_run_recorded">Recorded %1$d</string>
+    <string name="connection_run_nothing_new">Nothing new</string>
+    <string name="connection_run_in_progress">In progress</string>
+    <string name="connection_run_nothing_to_record">Nothing to record</string>
+    <string name="trakt_unavailable">Trakt cannot be connected from this server right now.</string>
+    <string name="trakt_finish_failed">Trakt did not finish connecting. Start again from here.</string>
+    <string name="trakt_sync_failed">That sync did not work. Try again.</string>
+    <string name="trakt_action_failed">That did not work. Try again.</string>
+    <string name="server_connect_failed">That did not work. Check the username and try again.</string>
+    <string name="server_action_failed">That did not work. Try again.</string>
+    <string name="signin_session_expired">Your session expired. Please sign in again.</string>
+    <string name="signin_google_unavailable">Google sign-in isn\'t working in this version of Watch Guru. Please update the app or try again later.</string>
+    <string name="signin_google_failed">Couldn\'t sign in with Google. Please try again.</string>
+    <string name="signin_google_no_session">Signed in with Google, but Watch Guru couldn\'t start a session. Please try again.</string>
+    <!-- The profile row that opens Android's own per-app language setting. -->
+    <string name="profile_app_language">App language</string>
+    <!-- What TalkBack reads for the monthly chart: every month and its hours. -->
+    <string name="stats_chart_spoken_empty">No viewing recorded in this period.</string>
+    <string name="stats_chart_spoken_prefix">Hours watched by month:\u0020</string>
+    <string name="stats_chart_spoken_month">%1$s, %2$s hours</string>
+    <string name="profile_group_language">Language</string>
 </resources>

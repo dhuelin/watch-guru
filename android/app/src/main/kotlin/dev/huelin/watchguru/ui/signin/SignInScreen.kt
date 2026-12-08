@@ -85,7 +85,7 @@ fun SignInScreen(
 
         if (state is AuthState.Failed) {
             Text(
-                text = state.message,
+                text = stringResource(state.message),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center,
