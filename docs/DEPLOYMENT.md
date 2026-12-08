@@ -1,8 +1,8 @@
 # Build, test and deployment
 
-Seven GitHub workflows. The build ones are path-filtered so a change to one component does not spin up
-another's toolchain — which matters most for iOS, since macOS runner
-minutes cost several times a Linux minute.
+Seven GitHub workflows. The build ones are path-filtered so a change to
+one component does not spin up another's toolchain, which matters most for
+iOS, since macOS runner minutes cost several times a Linux minute.
 
 | Workflow | Trigger | Does |
 |---|---|---|
@@ -265,7 +265,7 @@ the console, then delete the variable once the app is out of draft.
 `release-ios.yml` archives the app on a GitHub macOS runner, signs it with
 Xcode's cloud signing and an App Store Connect API key, and uploads it, the
 same way the Schuessele app does. Nothing to set up on a Mac, no certificate
-or profile stored anywhere, and the repository is public, so the macOS
+or profile stored in the repository, and the repository is public, so the macOS
 minutes are free. It runs on:
 
 - a merge to `dev` that touches `ios/`, `tools/` or `VERSION`: uploaded as
@@ -291,12 +291,25 @@ it sends no failure e-mails.
 3. Actions → **Release iOS** → Run workflow on `dev`. About 15 minutes to
    build, up to 30 more for Apple's processing, then the build is under
    TestFlight → Internal Testing.
+4. TestFlight → Internal Testing → your group: builds reach the phone on
+   their own only if the group has **automatic distribution** on. Otherwise
+   add each build under the group's Builds → **+**. Your Apple ID must be a
+   tester in the group. Export compliance is already answered
+   (`ITSAppUsesNonExemptEncryption` in `ios/project.yml`).
+
+The archive step signs with automatic signing on a fresh runner, which can
+leave an "Apple Development" certificate behind per run (only the
+distribution certificate is cloud-managed). Every few months, revoke stale
+ones under developer.apple.com → Certificates. Re-running a run reuses its
+build number, which App Store Connect rejects; start a new run instead.
 
 Xcode Cloud is not used. If App Store Connect shows an Xcode Cloud product
 (the old "WatchGuruAPI | Default" workflow that only ever failed), remove it:
 App Store Connect → Apps → Watch Guru → Xcode Cloud → Settings → Remove
 product, or GitHub → Settings → Applications → Xcode Cloud → remove access
-to `watch-guru`. Either stops its failure e-mails.
+to `watch-guru`. Either stops its failure e-mails. After that,
+`ios/ci_scripts/` can be deleted; until then it stays so a leftover Xcode
+Cloud workflow does not fail differently.
 
 ## Branches
 
