@@ -132,6 +132,7 @@ jobs:
       # held equal to VERSION.
       - name: Archive
         run: |
+          set -o pipefail
           xcodebuild archive \
             -project WatchGuru.xcodeproj \
             -scheme WatchGuru \
