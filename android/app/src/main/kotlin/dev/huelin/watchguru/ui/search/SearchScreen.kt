@@ -1,16 +1,22 @@
 package dev.huelin.watchguru.ui.search
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -24,9 +30,9 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -36,7 +42,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -46,11 +55,12 @@ import dev.huelin.watchguru.api.models.LibraryEntry
 import dev.huelin.watchguru.api.models.SearchHit
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
-import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
-import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
@@ -128,24 +138,40 @@ fun SearchScreen(
 
             val content = state.contentOrNull()
             when {
+                // Trending is a shelf of posters: nobody is scanning it for a
+                // name they typed, so the artwork leads. Results for a query
+                // stay rows, where the year and rating beside each name tell
+                // two matches apart.
+                content != null && !isSearching -> LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 104.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    // Labelled, because an unlabelled shelf of films on a
+                    // search screen reads as results for something the user
+                    // did not type.
+                    item(key = "trending-header", span = { GridItemSpan(maxLineSpan) }) {
+                        ShelfTitle(text = stringResource(R.string.trending_this_week))
+                    }
+                    gridItems(content, key = { it.providerId }) { hit ->
+                        TrendingPosterCell(
+                            hit = hit,
+                            addedAs = added[hit.providerId] ?: hit.library?.let(::libraryStatus),
+                            adding = hit.providerId in adding,
+                            opening = opening == hit.providerId,
+                            onOpen = { viewModel.open(hit) },
+                            onAdd = { viewModel.addToLibrary(hit) },
+                        )
+                    }
+                }
+
                 content != null -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = RowCardList.contentPadding,
                     verticalArrangement = RowCardList.spacing,
                 ) {
-                    if (!isSearching) {
-                        // Labelled, because an unlabelled list of films on a
-                        // search screen reads as results for something the
-                        // user did not type.
-                        item(key = "trending-header") {
-                            Text(
-                                text = stringResource(R.string.trending_this_week),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-                            )
-                        }
-                    }
                     items(content, key = { it.providerId }) { hit ->
                         SearchResultRow(
                             hit = hit,
@@ -262,6 +288,56 @@ private fun SearchResultRow(
 }
 
 /**
+ * One trending title on the shelf: the poster, with the add control on its
+ * corner, and the name under it. The poster and name open the title; the
+ * control adds it without opening anything.
+ */
+@Composable
+private fun TrendingPosterCell(
+    hit: SearchHit,
+    addedAs: WatchlistItemResponse.Status?,
+    adding: Boolean,
+    opening: Boolean,
+    onOpen: () -> Unit,
+    onAdd: () -> Unit,
+) {
+    Box {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.small)
+                .clickable(enabled = !opening, onClick = onOpen)
+                .semantics(mergeDescendants = true) {},
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Poster(url = hit.posterUrl, title = hit.title, modifier = Modifier.fillMaxWidth())
+                if (opening) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
+            }
+            Text(
+                text = hit.title,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            if (addedAs != null) {
+                AddedBadge(addedAs)
+            }
+        }
+        AddControl(
+            title = hit.title,
+            added = addedAs != null,
+            adding = adding,
+            onAdd = onAdd,
+            modifier = Modifier.align(Alignment.TopEnd),
+        )
+    }
+}
+
+/**
  * The status a result was added with, drawn the way every other status is.
  *
  * Icon and label together: a bare check mark said "something happened" but
@@ -302,8 +378,9 @@ private fun AddControl(
     added: Boolean,
     adding: Boolean,
     onAdd: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.size(48.dp), contentAlignment = Alignment.Center) {
         when {
             adding -> CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             added -> Icon(

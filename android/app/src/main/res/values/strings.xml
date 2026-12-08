@@ -592,4 +592,8 @@
     <string name="action_plex_use_webhook">Use a webhook instead</string>
     <string name="plex_webhook_note">With Plex Pass, your server can tell Watch Guru the moment you finish something, and Watch Guru holds no Plex sign-in at all.</string>
     <string name="plex_privacy_note">Watch Guru keeps the access Plex gives it encrypted, reads only your own viewing history, and never your password. Disconnecting signs it out at Plex as well as here.</string>
+    <!-- Poster-first redesign (Dec 2026): Up Next's shelves and the line under a library poster. -->
+    <string name="shelf_continue_watching">Continue watching</string>
+    <string name="shelf_your_queue">Your queue</string>
+    <string name="library_progress_short">%1$d of %2$d watched</string>
 </resources>

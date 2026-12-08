@@ -1,23 +1,27 @@
 package dev.huelin.watchguru.ui.library
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -26,10 +30,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -38,11 +42,10 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.ui.components.ErrorView
-import dev.huelin.watchguru.ui.components.RowCard
-import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.FullScreenMessage
-import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.ProgressStrip
+import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.navigation.TitleId
@@ -84,13 +87,17 @@ fun LibraryScreen(
 
             val content = items.contentOrNull()
             when {
-                content != null -> LazyColumn(
+                // A shelf of posters: about three across on a phone, as many
+                // as fit on a tablet. Posters are what people recognise a title by.
+                content != null -> LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 104.dp),
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = RowCardList.contentPadding,
-                    verticalArrangement = RowCardList.spacing,
+                    contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     items(content, key = { it.id }) { item ->
-                        LibraryRow(item = item, onOpen = { onOpenTitle(TitleId(item.title.id)) })
+                        LibraryPosterCell(item = item, onOpen = { onOpenTitle(TitleId(item.title.id)) })
                     }
                 }
 
@@ -110,72 +117,71 @@ fun LibraryScreen(
     }
 }
 
+/**
+ * One title on the shelf: its poster with how far in along the bottom edge,
+ * then its name and where it stands. One node for TalkBack.
+ */
 @Composable
-private fun LibraryRow(item: WatchlistItemResponse, onOpen: () -> Unit) {
+private fun LibraryPosterCell(item: WatchlistItemResponse, onOpen: () -> Unit) {
     val style = item.status.style()
+    val completed = item.status == WatchlistItemResponse.Status.COMPLETED
 
-    RowCard(onClick = onOpen) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Poster(url = item.title.posterUrl, title = item.title.primaryTitle, modifier = Modifier.width(64.dp))
-
-            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(
-                    text = item.title.primaryTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onOpen)
+            .semantics(mergeDescendants = true) {},
+    ) {
+        Box {
+            Poster(url = item.title.posterUrl, title = item.title.primaryTitle, modifier = Modifier.fillMaxWidth())
+            val progress = item.progress
+            if (progress != null && progress.airedEpisodes > 0 && !completed) {
+                ProgressStrip(
+                    fraction = progress.watchedEpisodes.toFloat() / progress.airedEpisodes,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)),
                 )
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Icon and label alongside the colour: status is never conveyed
-                    // by colour alone.
-                    Icon(
-                        imageVector = style.icon,
-                        contentDescription = null,
-                        tint = style.color,
-                        modifier = Modifier.width(16.dp),
-                    )
-                    Text(
-                        text = stringResource(style.label),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = style.color,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-                }
-
-                // Progress now arrives with the list itself, gathered for the
-                // whole page in one query, so this costs no extra request. It is
-                // null for films, which have no episode progress -- a bar there
-                // would be meaningless rather than merely empty.
-                item.progress?.let { progress ->
-                    val progressLabel = pluralStringResource(
-                        R.plurals.cd_progress,
-                        progress.airedEpisodes,
-                        progress.watchedEpisodes,
-                        progress.airedEpisodes,
-                    )
-                    LinearProgressIndicator(
-                        progress = { progress.watchedEpisodes.toFloat() / progress.airedEpisodes.coerceAtLeast(1) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp)
-                            // Read as a sentence rather than a percentage a screen
-                            // reader has to interpret.
-                            .semantics { contentDescription = progressLabel },
-                    )
-                    Text(
-                        text = "${progress.watchedEpisodes} / ${progress.airedEpisodes}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
             }
+        }
+
+        Text(
+            text = item.title.primaryTitle,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+
+        // Icon and label alongside the colour: status is never conveyed by
+        // colour alone.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+            Icon(
+                imageVector = style.icon,
+                contentDescription = null,
+                tint = style.color,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = stringResource(style.label),
+                style = MaterialTheme.typography.labelSmall,
+                color = style.color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+
+        // Null for films, which have no episode progress.
+        item.progress?.takeIf { !completed }?.let { progress ->
+            Text(
+                text = stringResource(R.string.library_progress_short, progress.watchedEpisodes, progress.airedEpisodes),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 1.dp),
+            )
         }
     }
 }

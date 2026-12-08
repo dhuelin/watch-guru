@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -50,11 +51,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -70,6 +74,8 @@ import dev.huelin.watchguru.data.AccountIdentity
 import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.data.Regions
 import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.IconTile
+import dev.huelin.watchguru.ui.components.InitialsAvatar
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.findActivity
 import dev.huelin.watchguru.ui.signin.SignInViewModel
@@ -169,12 +175,14 @@ fun ProfileScreen(
                     title = stringResource(R.string.action_view_history),
                     supporting = stringResource(R.string.profile_history_detail),
                     onClick = onOpenHistory,
+                    tint = TileColors.violet,
                 )
                 NavRow(
                     icon = Icons.Outlined.BarChart,
                     title = stringResource(R.string.action_view_stats),
                     supporting = stringResource(R.string.profile_stats_detail),
                     onClick = onOpenStats,
+                    tint = TileColors.blue,
                 )
 
                 GroupHeader(stringResource(R.string.where_to_watch))
@@ -191,7 +199,7 @@ fun ProfileScreen(
                             ),
                         )
                     },
-                    leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                    leadingContent = { IconTile(icon = Icons.Outlined.Public, tint = TileColors.green) },
                     trailingContent = {
                         if (savingRegion) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -206,6 +214,7 @@ fun ProfileScreen(
                     title = stringResource(R.string.action_my_services),
                     supporting = stringResource(R.string.profile_my_services_detail),
                     onClick = onOpenMyServices,
+                    tint = TileColors.orange,
                 )
 
                 if (choosingRegion) {
@@ -230,6 +239,7 @@ fun ProfileScreen(
                         // Plex opens its sign-in screen, which works without
                         // Plex Pass and offers the webhook one tap further in.
                         onClick = { if (slug == "plex") onOpenPlex() else onOpenServer(slug) },
+                        tint = if (slug == "plex") TileColors.amber else TileColors.indigo,
                     )
                 }
                 NavRow(
@@ -237,6 +247,7 @@ fun ProfileScreen(
                     title = stringResource(R.string.title_trakt),
                     supporting = connectionLabel(connections[TRAKT]),
                     onClick = onOpenTrakt,
+                    tint = TileColors.red,
                 )
 
                 // Below the connections rather than above them: a live
@@ -248,6 +259,7 @@ fun ProfileScreen(
                     title = stringResource(R.string.action_import_history),
                     supporting = stringResource(R.string.profile_import_detail),
                     onClick = onOpenImport,
+                    tint = TileColors.teal,
                 )
 
                 // Its own row rather than a switch here: there is a global
@@ -259,6 +271,7 @@ fun ProfileScreen(
                     title = stringResource(R.string.notifications_new_episodes),
                     supporting = stringResource(R.string.profile_notifications_detail),
                     onClick = onOpenNotifications,
+                    tint = TileColors.pink,
                 )
 
                 AppearanceSection(
@@ -278,6 +291,7 @@ fun ProfileScreen(
                         title = stringResource(R.string.action_ad_privacy),
                         supporting = stringResource(R.string.profile_ad_privacy_detail),
                         onClick = { ads.showPrivacyOptions(context.findActivity()) },
+                        tint = TileColors.grey,
                     )
                 }
 
@@ -382,17 +396,23 @@ fun ProfileScreen(
  */
 @Composable
 private fun AccountHeader(user: UserResponse) {
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(user.displayName, style = MaterialTheme.typography.headlineSmall)
-        Text(
-            text = if (AccountIdentity.isRelayAddress(user.email)) {
-                stringResource(R.string.profile_signed_in_with_google)
-            } else {
-                user.email
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Row(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        InitialsAvatar(name = user.displayName, modifier = Modifier.clearAndSetSemantics {})
+        Column(modifier = Modifier.padding(start = 14.dp)) {
+            Text(user.displayName, style = MaterialTheme.typography.headlineSmall)
+            Text(
+                text = if (AccountIdentity.isRelayAddress(user.email)) {
+                    stringResource(R.string.profile_signed_in_with_google)
+                } else {
+                    user.email
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -483,16 +503,36 @@ private fun NavRow(
     title: String,
     supporting: String?,
     onClick: () -> Unit,
+    tint: Color = TileColors.violet,
 ) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = supporting?.let { { Text(it) } },
-        leadingContent = { Icon(icon, contentDescription = null) },
+        // A coloured tile rather than a bare outline icon, as in the system's
+        // own Settings: the colour lets the eye find a row before reading it.
+        leadingContent = { IconTile(icon = icon, tint = tint) },
         trailingContent = {
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
         },
         modifier = Modifier.clickable(onClick = onClick),
     )
+}
+
+/**
+ * The icon tiles' colours: mid-tones that hold white icons at 3:1 or better in
+ * both light and dark, fixed rather than themed so a row keeps its colour.
+ */
+private object TileColors {
+    val violet = Color(0xFF7A35E8)
+    val blue = Color(0xFF2F6FD0)
+    val green = Color(0xFF1F8A55)
+    val orange = Color(0xFFC25A12)
+    val amber = Color(0xFF9A6A00)
+    val indigo = Color(0xFF5546C8)
+    val red = Color(0xFFC62E44)
+    val teal = Color(0xFF117A80)
+    val pink = Color(0xFFB8336A)
+    val grey = Color(0xFF5F5A66)
 }
 
 @StringRes

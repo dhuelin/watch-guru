@@ -97,20 +97,28 @@ roles clears WCAG AA in both themes. The current weakest pair is
 
 ## Surfaces
 
-What a list looks like, on both platforms: **cards on the tinted screen**, not
-flat rows on white. Up Next, Library and Search draw each item as a rounded
-`card` with a gap between them; a flat row on a white page read as a page of
-text, and looked generic next to every other tracker.
+**Artwork first.** The main screens lead with posters and stills, the way a
+streaming app does, and text follows. Rows of text with a thumbnail at the
+edge read as a settings page, however nicely they are carded.
 
 | | iOS | Android |
 |---|---|---|
-| A list of titles | `.cardList()`, each item a `CardRow` (its own inset-grouped section) | `LazyColumn` of `RowCard`s with `RowCardList` padding |
-| Title screen header | `BackdropView`, 240pt tall and full width; only the poster overlaps its faded lower edge, the title and details sit on `screen` beside it (below it at accessibility sizes) | `Backdrop` and `DetailHeader`, the same at 240dp, stacking at font scale 1.5 and up |
-| Other screens (forms, settings) | System grouped style, unchanged | Material defaults on `background` |
+| Up Next | "Continue watching": the 5 most recent series as 16:9 cards of the next episode's still (`StillView`, poster as fallback), swiped sideways, then "Your queue" as compact rows in one card | The same: `Still`, a `LazyRow` of hero cards, then queue rows sharing one card |
+| Library, trending Search | A poster shelf at every width: 3 columns on a phone (2 at accessibility sizes), adaptive on iPad, a `ProgressStrip` along each poster's bottom edge | `LazyVerticalGrid` with 104dp minimum cells, the same strip |
+| Filters | `FilterChip` row, always visible; no filter menu behind an icon | Material `FilterChip` row |
+| Search results for a query | Rows (`CardRow`): year, type and rating tell two matches apart | `RowCard`s |
+| Profile | Initials avatar; rows with a coloured `SettingsLabel` icon tile | `InitialsAvatar`; `IconTile` in each `NavRow` |
+| Title screen header | `BackdropView`, 240pt, poster over its faded lower edge | `Backdrop` and `DetailHeader`, 240dp |
+| Other screens (forms, settings) | System grouped style | Material defaults on `background` |
 
-The backdrop fades into `screen`, so a title without one simply has no
-header image rather than a placeholder. **No text on artwork**: text over an
-image is only as legible as the image allows, which no contrast ratio covers.
+**Text on artwork only over a scrim.** A hero card's title and episode sit on
+a gradient that reaches 85% black, so white text clears 4.5:1 whatever the
+still is; the episode code badge sits on its own 55% black chip. At iOS
+accessibility sizes the words move below the still. Nowhere else does text go
+on an image.
+
+**Mark watched stays a visible button** on every card and queue row: filled
+on artwork, outlined in a list, 44pt / 48dp.
 
 ## Ratings
 
@@ -242,8 +250,7 @@ shifts sideways as it counts from 9 to 10 looks broken.
 
 | Context | Layout |
 |---|---|
-| Library grid | Posters, 2–3 columns depending on width |
-| Library list | Row: poster thumbnail, title, progress bar, next episode |
+| Library | Poster grid, 3 columns on a phone, adaptive on tablets |
 | Search results | Row: poster thumbnail, title, year, type badge |
 | Episode row | Number, name, air date, watched control |
 
