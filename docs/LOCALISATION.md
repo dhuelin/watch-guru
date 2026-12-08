@@ -40,7 +40,8 @@ take under a second and a full build takes minutes.
 
 Specifiers may be *reordered* — that is what `%1$s` is for, and some languages
 need it — but not lost or gained. German happens to want English's order in
-every interpolated string here, so none of them are numbered.
+every interpolated string here; values with more than one specifier are
+numbered anyway (`%1$lld`, `%2$lld`) so a translator can reorder them.
 
 ## Decisions worth knowing about
 
@@ -153,6 +154,70 @@ neither platform localises it:
 review. On iOS the fix is `String(localized:)` — Foundation's own, not a
 project helper — and on Android `stringResource`, hoisted out of `buildString`
 because it is a composable and that lambda is not.
+
+## The third pass: any literal that looks like copy
+
+Two December 2026 findings showed the first two passes were still not enough.
+A German build had about 65 iOS strings and 15 Android strings in English,
+and every checker passed. The copy reached the screen through routes neither
+pass looks at:
+
+- **A ternary or a `+` inside `Text(...)`.** `Text(a ? "x" : "y")` and
+  `Text("half " + "half")` are String expressions, and `Text(String)` shows a
+  String verbatim. The fix is `a ? Text("x") : Text("y")`, and one literal per
+  sentence.
+- **A String parameter of the project's own views.** `SectionHeading("By
+  month")`, `StatTile(label: "Day streak")` and `Breakdown(heading:)` took
+  `String`, so the whole Statistics screen's headings were English.
+- **A model's message.** `failureMessage = "..."` and `.failed("...")` in
+  sign-in, Trakt and notification settings on iOS; `_error.value = "..."`,
+  `AuthState.Failed("...")` and `ConnectionActivity` on Android.
+- **`.alert`, `.confirmationDialog`, `LabeledContent`, `Link`, `TextField` and
+  Charts' `.value` titles**, which take a `LocalizedStringKey` but were not in
+  the first pass's list of positions.
+
+`check-ios-strings.py` now has a third pass that is deliberately blunt: any
+literal outside a comment that looks like copy must be a catalogue key.
+Interpolations are compared as placeholders, so `"Next: \(code)"` matches the
+key `"Next: %@"` whatever type `code` has. Being a key is necessary but not
+sufficient (a key passed as a `String` is still shown verbatim), so the call
+site still needs a look; but a literal that is not a key is untranslatable for
+certain. A literal that is not copy, such as a header name or an asset name,
+is marked `// not copy` on its line.
+
+On Android the rule is the one Plex's screen already followed: a view model
+holds a `@StringRes Int`, not a `String`, and the screen calls
+`stringResource`. Logic that runs on a plain JVM (`ConnectionActivity`)
+answers with a `Sentence` (a resource id with its arguments, a plural, or the
+server's own words verbatim), and the screen resolves it with `.words()`.
+
+## Choosing the app's language
+
+Both apps follow the system's **per-app language** rather than offering a
+picker of their own, which is what Instagram and Spotify do on both
+platforms: one answer shared with the system, not two that can disagree.
+
+- **iOS** lists the app's languages under Settings, Watch Guru, Language,
+  but only when the phone has more than one preferred language set (General,
+  Language & Region); the row's footer says so. Profile, Preferences has an
+  **App language** row naming the current one in itself ("Deutsch") and
+  opening that page. It replaced a row that showed the account's stored
+  language, which the screens do not use and which said "English (United
+  States)" on a German phone.
+- **Android 13 and up** lists the languages in `locales_config.xml` under
+  Settings, Apps, Watch Guru, Language. Profile has the same **App language**
+  row, opening `ACTION_APP_LOCALE_SETTINGS`. Below 13 there is no such
+  setting, the phone's language decides, and the row is not shown.
+
+## Pseudo-localisation
+
+Debug builds on Android enable the platform's pseudolocales. With Developer
+options on, add **English (XA)** to see every string accented and about a
+third longer (which shows truncation, and any text not coming from a
+resource), or **Arabic (XB)** to see the layout mirrored right to left. On iOS
+the same check is Xcode's scheme option Run, Options, App Language, *Double-Length
+Pseudolanguage* (or *Right-to-Left Pseudolanguage*); it is not set in the
+shared scheme because it would apply to every debug run.
 
 ## Adding a language
 

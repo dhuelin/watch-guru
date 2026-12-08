@@ -1,10 +1,10 @@
 package dev.huelin.watchguru.data
 
+import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.LinkedAccountResponse
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.SyncRunResponse
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -31,7 +31,7 @@ class ConnectionActivityTest {
             ConnectionActivity.health(connected = false, account = null),
         )
         assertEquals(
-            "Not connected.",
+            Sentence.Text(R.string.connection_not_connected),
             ConnectionActivity.summary(false, null, plexWaiting),
         )
     }
@@ -45,8 +45,8 @@ class ConnectionActivityTest {
         val account = account(lastSyncAt = null)
 
         assertEquals(ConnectionActivity.Health.WAITING, ConnectionActivity.health(true, account))
-        assertEquals(plexWaiting, ConnectionActivity.summary(true, account, plexWaiting))
-        assertEquals(traktWaiting, ConnectionActivity.summary(true, account, traktWaiting))
+        assertEquals(Sentence.Verbatim(plexWaiting), ConnectionActivity.summary(true, account, plexWaiting))
+        assertEquals(Sentence.Verbatim(traktWaiting), ConnectionActivity.summary(true, account, traktWaiting))
     }
 
     @Test
@@ -55,7 +55,7 @@ class ConnectionActivityTest {
 
         assertEquals(ConnectionActivity.Health.WORKING, ConnectionActivity.health(true, account))
         assertEquals(
-            "Connected and recording.",
+            Sentence.Text(R.string.connection_working),
             ConnectionActivity.summary(true, account, traktWaiting),
         )
     }
@@ -69,7 +69,7 @@ class ConnectionActivityTest {
             ConnectionActivity.Health.NEEDS_ATTENTION,
             ConnectionActivity.health(true, account),
         )
-        assertEquals(note, ConnectionActivity.summary(true, account, traktWaiting))
+        assertEquals(Sentence.Verbatim(note), ConnectionActivity.summary(true, account, traktWaiting))
     }
 
     @Test
@@ -80,21 +80,36 @@ class ConnectionActivityTest {
             ConnectionActivity.Health.NEEDS_ATTENTION,
             ConnectionActivity.health(true, account),
         )
-        assertTrue(ConnectionActivity.summary(true, account, traktWaiting).isNotBlank())
+        assertEquals(
+            Sentence.Text(R.string.connection_needs_attention),
+            ConnectionActivity.summary(true, account, traktWaiting),
+        )
     }
 
     @Test
     fun `a run describes what became of it`() {
-        assertEquals("Recorded 1", ConnectionActivity.describe(run(imported = 1)))
-        assertEquals("Recorded 12", ConnectionActivity.describe(run(imported = 12)))
-        assertEquals("Nothing new", ConnectionActivity.describe(run(skipped = 3)))
         assertEquals(
-            "Nothing in your catalogue matches \"Heat\".",
+            Sentence.Text(R.string.connection_run_recorded, listOf(1)),
+            ConnectionActivity.describe(run(imported = 1)),
+        )
+        assertEquals(
+            Sentence.Text(R.string.connection_run_recorded, listOf(12)),
+            ConnectionActivity.describe(run(imported = 12)),
+        )
+        assertEquals(
+            Sentence.Text(R.string.connection_run_nothing_new),
+            ConnectionActivity.describe(run(skipped = 3)),
+        )
+        assertEquals(
+            Sentence.Verbatim("Nothing in your catalogue matches \"Heat\"."),
             ConnectionActivity.describe(
                 run(failed = 1, error = "Nothing in your catalogue matches \"Heat\"."),
             ),
         )
-        assertEquals("Nothing to record", ConnectionActivity.describe(run()))
+        assertEquals(
+            Sentence.Text(R.string.connection_run_nothing_to_record),
+            ConnectionActivity.describe(run()),
+        )
     }
 
     private fun account(

@@ -11,6 +11,10 @@ import SwiftUI
 extension Color {
     static let screenBackground = Color("ScreenBackground")
     static let cardBackground = Color("CardBackground")
+    /// Text and icons drawn on a fill of the accent: white on the deep
+    /// violet of light mode, a dark violet on the pale one of dark mode,
+    /// where white would all but vanish.
+    static let onAccent = Color("OnAccent")
 }
 
 extension View {

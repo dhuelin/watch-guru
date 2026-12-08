@@ -523,3 +523,79 @@
 "by %@ (@%@)" = "by %1$@ (@%2$@)";
 "Block @%@" = "Block @%@";
 "%lld of %lld right" = "%1$lld of %2$lld right";
+
+/* MARK: Poster-first redesign (Dec 2026)
+
+   Up Next's shelves. */
+"Continue watching" = "Continue watching";
+"Your queue" = "Your queue";
+
+/* MARK: Copy that reached a screen without an entry
+   Found by the stricter check in tools/check-ios-strings.py (any literal that
+   looks like copy, not only one already in a localising position). Several were
+   shown through Text(String), a ternary or a `+`, which SwiftUI shows verbatim,
+   so the call sites changed as well as this file. */
+"Poster for %@" = "Poster for %@";
+"Collapse %@" = "Collapse %@";
+"Expand %@" = "Expand %@";
+"Mark %@ unwatched" = "Mark %@ unwatched";
+"Mark %@ watched" = "Mark %@ watched";
+"Airs %@" = "Airs %@";
+"Not yet aired" = "Not yet aired";
+"Watched %lld times" = "Watched %lld times";
+"%lld min" = "%lld min";
+"%lld h" = "%lld h";
+"IMDb %@" = "IMDb %@";
+"%lld of %lld episodes" = "%1$lld of %2$lld episodes";
+"%lld of %lld episodes watched" = "%1$lld of %2$lld episodes watched";
+"Next: %@ · %@" = "Next: %1$@ · %2$@";
+"Next: %@" = "Next: %@";
+"Mark %@ of %@ watched" = "Mark %1$@ of %2$@ watched";
+"See all watch options" = "See all watch options";
+"Checked %@" = "Checked %@";
+"Marking an episode will show it here." = "Marking an episode will show it here.";
+"No viewing matches that search." = "No viewing matches that search.";
+"That did not work" = "That did not work";
+"That could not be saved. Please try again." = "That could not be saved. Please try again.";
+"Last synced %@" = "Last synced %@";
+"Recorded 1 viewing." = "Recorded 1 viewing.";
+"Recorded %lld viewings." = "Recorded %lld viewings.";
+"Could not be matched: %@" = "Could not be matched: %@";
+"Region" = "Region";
+"App language" = "App language";
+"Opens Settings. If Language is missing there, add a second language under General > Language & Region." = "Opens Settings. If Language is missing there, add a second language under General > Language & Region.";
+"Time zone" = "Time zone";
+"Delete your account?" = "Delete your account?";
+"Couldn't change your region" = "Couldn't change your region";
+"Couldn't delete your account" = "Couldn't delete your account";
+"Copy it now: it is shown once and cannot be shown again." = "Copy it now: it is shown once and cannot be shown again.";
+"%@ username" = "%@ username";
+"%@ username (optional)" = "%@ username (optional)";
+"Issue a new URL" = "Issue a new URL";
+"Connect" = "Connect";
+"Waiting for your %@ server. Paste the webhook URL into it, then watch something." = "Waiting for your %@ server. Paste the webhook URL into it, then watch something.";
+"Last heard from your server %@" = "Last heard from your server %@";
+"That sign-in could not be completed. Please try again." = "That sign-in could not be completed. Please try again.";
+"Apple did not return an identity token." = "Apple did not return an identity token.";
+"Signed in with Apple, but Watch Guru couldn't start a session. Please try again." = "Signed in with Apple, but Watch Guru couldn't start a session. Please try again.";
+"Your session expired. Please sign in again." = "Your session expired. Please sign in again.";
+"By month" = "By month";
+"Most watched" = "Most watched";
+"By genre" = "By genre";
+"By service" = "By service";
+"%lld titles · %lld films · %lld episodes" = "%1$lld titles · %2$lld films · %3$lld episodes";
+"Day streak" = "Day streak";
+"Longest streak" = "Longest streak";
+"A streak counts consecutive days with at least one viewing. Yesterday still counts, so it does not break before the day is out." = "A streak counts consecutive days with at least one viewing. Yesterday still counts, so it does not break before the day is out.";
+"Busiest month: %@ · %lld h" = "Busiest month: %1$@ · %2$lld h";
+"Month" = "Month";
+"%@, %lld hours" = "%1$@, %2$lld hours";
+"Trakt cannot be connected from this server right now." = "Trakt cannot be connected from this server right now.";
+"Trakt did not finish connecting. Try again." = "Trakt did not finish connecting. Try again.";
+"Trakt did not finish connecting. Start again from here." = "Trakt did not finish connecting. Start again from here.";
+"You approve it on trakt.tv in your browser; Watch Guru never sees your Trakt password." = "You approve it on trakt.tv in your browser; Watch Guru never sees your Trakt password.";
+"Syncing also runs by itself every couple of hours." = "Syncing also runs by itself every couple of hours.";
+"This opens trakt.tv. Approve there and you come straight back here." = "This opens trakt.tv. Approve there and you come straight back here.";
+"Approve the connection in your browser, then come back here." = "Approve the connection in your browser, then come back here.";
+"1 change waiting to sync" = "1 change waiting to sync";
+"%lld changes waiting to sync" = "%lld changes waiting to sync";

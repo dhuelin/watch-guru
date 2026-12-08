@@ -18,6 +18,12 @@ class MonthlyBreakdownTest {
 
     private val english = Locale.ENGLISH
 
+    private val words = MonthlyBreakdown.SpokenWords(
+        empty = "No viewing recorded in this period.",
+        prefix = "Hours watched by month: ",
+        month = { label, hours -> "$label, $hours hours" },
+    )
+
     private fun month(year: Int, month: Int, minutes: Long) =
         MonthBucket(year = year, month = month, viewings = 1, minutes = minutes)
 
@@ -25,6 +31,7 @@ class MonthlyBreakdownTest {
     fun `the summary reads every month in order, with its value in hours`() {
         val spoken = MonthlyBreakdown.spokenSummary(
             listOf(month(2026, 1, 120), month(2026, 2, 45)),
+            words,
             english,
         )
 
@@ -36,7 +43,7 @@ class MonthlyBreakdownTest {
 
     @Test
     fun `an empty period says so rather than reading an empty list`() {
-        assertTrue(MonthlyBreakdown.spokenSummary(emptyList(), english).contains("No viewing"))
+        assertTrue(MonthlyBreakdown.spokenSummary(emptyList(), words, english).contains("No viewing"))
     }
 
     @Test

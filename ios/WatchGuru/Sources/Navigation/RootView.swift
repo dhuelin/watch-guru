@@ -99,7 +99,7 @@ private struct PendingChangesBanner: View {
     let count: Int
 
     var body: some View {
-        Text(count == 1 ? "1 change waiting to sync" : "\(count) changes waiting to sync")
+        (count == 1 ? Text("1 change waiting to sync") : Text("\(count) changes waiting to sync"))
             .font(.footnote)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)

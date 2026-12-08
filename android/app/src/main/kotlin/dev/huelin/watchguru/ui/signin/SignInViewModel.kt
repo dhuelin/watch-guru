@@ -1,9 +1,11 @@
 package dev.huelin.watchguru.ui.signin
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.R
 import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.DeviceRegistrar
@@ -32,7 +34,7 @@ sealed interface AuthState {
 
     data object SignedIn : AuthState
 
-    data class Failed(val message: String) : AuthState
+    data class Failed(@StringRes val message: Int) : AuthState
 }
 
 /**
@@ -90,7 +92,7 @@ class SignInViewModel @Inject constructor(
                     // As on sign-out: the next person to sign in here is
                     // not counted as this one.
                     analytics.signedOut()
-                    _state.value = AuthState.Failed("Your session expired. Please sign in again.")
+                    _state.value = AuthState.Failed(R.string.signin_session_expired)
                     sessionEvents.acknowledge()
                 }
             }
@@ -117,14 +119,11 @@ class SignInViewModel @Inject constructor(
                 // Not "no account": Google's own sheet deals with that. This is
                 // a build Google does not recognise, which the user cannot fix.
                 GoogleSignIn.Result.Unavailable ->
-                    AuthState.Failed(
-                        "Google sign-in isn't working in this version of Watch Guru. " +
-                            "Please update the app or try again later.",
-                    )
+                    AuthState.Failed(R.string.signin_google_unavailable)
                 // The reason is already in the log; Play Services text is not
                 // something to show a user.
                 is GoogleSignIn.Result.Failed ->
-                    AuthState.Failed("Couldn't sign in with Google. Please try again.")
+                    AuthState.Failed(R.string.signin_google_failed)
             }
         }
     }
@@ -148,9 +147,7 @@ class SignInViewModel @Inject constructor(
             // configuration mismatch -- the web client id the app was built
             // with is not in the backend's audience list -- so the message says
             // "couldn't sign you in", not "wrong password".
-            is ApiResult.Failure -> AuthState.Failed(
-                "Signed in with Google, but Watch Guru couldn't start a session. Please try again.",
-            )
+            is ApiResult.Failure -> AuthState.Failed(R.string.signin_google_no_session)
         }
 
     /**

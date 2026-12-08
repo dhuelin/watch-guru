@@ -52,6 +52,7 @@ import dev.huelin.watchguru.data.ConnectionActivity
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
+import dev.huelin.watchguru.ui.words
 
 /**
  * Connecting Plex.
@@ -266,7 +267,7 @@ private fun StatusLine(status: PlexAccountStatusResponse, modifier: Modifier = M
                     connected = status.connected,
                     account = status.account,
                     waiting = stringResource(R.string.plex_waiting),
-                ),
+                ).words(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (accountName != null) {
@@ -325,7 +326,7 @@ private fun SyncRun(run: SyncRunResponse) {
         verticalAlignment = Alignment.Top,
     ) {
         Text(
-            text = ConnectionActivity.describe(run),
+            text = ConnectionActivity.describe(run).words(),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
         )

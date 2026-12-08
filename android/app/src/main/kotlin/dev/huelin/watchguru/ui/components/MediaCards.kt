@@ -1,0 +1,211 @@
+package dev.huelin.watchguru.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+
+/*
+ * The building blocks of the poster-first screens: artwork leads, text
+ * follows. Up Next, Library, Search and Profile are built from these, so a
+ * card, a strip of progress or an icon tile looks the same wherever it is.
+ */
+
+/**
+ * A section's title on a screen of shelves: bigger and bolder than a list's
+ * group header, because a section here is a row of artwork, not settings.
+ */
+@Composable
+fun ShelfTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        modifier = modifier.semantics { heading() },
+    )
+}
+
+/**
+ * A thin bar of progress along the bottom edge of artwork, the way streaming
+ * apps show how far into something you are. Decoration: whoever shows it says
+ * the same in words for TalkBack.
+ */
+@Composable
+fun ProgressStrip(fraction: Float, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(4.dp)
+            .background(Color.Black.copy(alpha = 0.45f)),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.primary),
+        )
+    }
+}
+
+/**
+ * An episode still at 16:9, the hero artwork on Up Next. TMDB has no still
+ * for many episodes, new ones above all, so the poster stands in, cropped to
+ * fill; with neither, a tinted surface with the title's initials, as
+ * [Poster] does.
+ */
+@Composable
+fun Still(
+    url: String?,
+    fallbackUrl: String?,
+    title: String,
+    modifier: Modifier = Modifier,
+) {
+    val source = url?.takeIf { it.isNotBlank() } ?: fallbackUrl?.takeIf { it.isNotBlank() }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(BACKDROP_ASPECT_RATIO)
+            .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (source == null) {
+            Text(
+                text = initialsOf(title),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        } else {
+            AsyncImage(
+                model = source,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+/**
+ * The round "mark watched" control: filled on artwork, where it has to stand
+ * out from a busy still, outlined in a list, where a column of filled circles
+ * would shout.
+ */
+@Composable
+fun CheckCircleButton(
+    filled: Boolean,
+    busy: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val described = modifier.semantics { contentDescription = label }
+    val content: @Composable () -> Unit = {
+        if (busy) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = if (filled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+            )
+        } else {
+            Icon(Icons.Filled.Check, contentDescription = null)
+        }
+    }
+    if (filled) {
+        IconButton(
+            onClick = onClick,
+            enabled = !busy,
+            modifier = described.size(48.dp),
+            colors = IconButtonDefaults.iconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                disabledContainerColor = MaterialTheme.colorScheme.primary,
+                disabledContentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            content = content,
+        )
+    } else {
+        OutlinedIconButton(
+            onClick = onClick,
+            enabled = !busy,
+            modifier = described.size(48.dp),
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+            colors = IconButtonDefaults.outlinedIconButtonColors(
+                contentColor = MaterialTheme.colorScheme.primary,
+            ),
+            content = content,
+        )
+    }
+}
+
+/**
+ * A coloured tile with a white icon, in front of a settings row: the colour
+ * lets the eye find a row before reading it.
+ */
+@Composable
+fun IconTile(icon: ImageVector, tint: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(32.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(tint),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+/** The initials on the brand colour: an avatar without asking for a photo. */
+@Composable
+fun InitialsAvatar(name: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(60.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = initialsOf(name),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.padding(4.dp),
+        )
+    }
+}

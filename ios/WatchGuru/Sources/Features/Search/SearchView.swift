@@ -5,6 +5,7 @@ struct SearchView: View {
 
     @Environment(Session.self) private var session
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: SearchModel?
 
     var body: some View {
@@ -31,21 +32,14 @@ struct SearchView: View {
         @Bindable var model = model
 
         Group {
-            if let hits = model.visible.value, sizeClass == .regular {
+            // Trending is a shelf of posters at every width: nobody is
+            // scanning it for a name they typed, so the artwork leads.
+            // Results for a query stay rows on a phone, where the year and
+            // rating beside each name are what tells two matches apart.
+            if let hits = model.visible.value, sizeClass == .regular || !model.isSearching {
                 grid(hits, model: model)
             } else if let hits = model.visible.value {
                 List {
-                    if !model.isSearching {
-                        // Named, because an unlabelled list of films on a
-                        // search screen reads as results for something the user
-                        // did not type. A header with no rows of its own: each
-                        // result is a card, and a card is a section, which
-                        // cannot sit inside another one.
-                        Section {} header: {
-                            Text("Trending this week")
-                                .accessibilityAddTraits(.isHeader)
-                        }
-                    }
                     rows(hits, model: model)
                 }
                 .cardList()
@@ -81,52 +75,70 @@ struct SearchView: View {
     private func grid(_ hits: [SearchHit], model: SearchModel) -> some View {
         ScrollView {
             if !model.isSearching {
-                Text("Trending this week")
-                    .font(.title3.bold())
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                ShelfTitle("Trending this week")
                     .padding(.horizontal)
-                    .accessibilityAddTraits(.isHeader)
             }
-            LazyVGrid(columns: PosterGrid.columns, spacing: PosterGrid.spacing) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
                 ForEach(hits, id: \.providerId) { hit in
                     let alreadyAdded = hit.library != nil || model.added.contains(hit.providerId)
-                    VStack(alignment: .leading, spacing: 4) {
+                    // The add control on the poster's corner, beside the
+                    // link rather than inside it, so a tap on it adds instead
+                    // of opening; 44pt, on a material so it reads on any art.
+                    ZStack(alignment: .topTrailing) {
                         NavigationLink(value: ProviderTitle(hit)) {
                             PosterCell(url: hit.posterUrl.flatMap(URL.init(string:)), title: hit.title) {
-                                Text(hit.subtitle)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                if alreadyAdded {
+                                    Text("In your library")
+                                        .font(.caption)
+                                        .foregroundStyle(.tint)
+                                } else {
+                                    Text(hit.subtitle)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                         }
                         .buttonStyle(.plain)
 
-                        if alreadyAdded {
-                            Label("In your library", systemImage: "checkmark.circle.fill")
-                                .font(.caption)
+                        Group {
+                            if alreadyAdded {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 16, weight: .bold))
+                                    .foregroundStyle(.tint)
+                                    .accessibilityHidden(true)
+                            } else if model.adding.contains(hit.providerId) {
+                                ProgressView()
+                            } else {
+                                Button {
+                                    Task { await model.addToLibrary(hit) }
+                                } label: {
+                                    Image(systemName: "plus")
+                                        .font(.system(size: 16, weight: .bold))
+                                        .frame(width: 44, height: 44)
+                                        .contentShape(Circle())
+                                }
+                                .buttonStyle(.plain)
                                 .foregroundStyle(.tint)
-                        } else if model.adding.contains(hit.providerId) {
-                            // Said while it happens, so a second tap is not
-                            // made on a button that seems to have done nothing.
-                            ProgressView()
-                                .controlSize(.small)
-                                .frame(minHeight: 28)
-                        } else {
-                            Button {
-                                Task { await model.addToLibrary(hit) }
-                            } label: {
-                                Label("Add", systemImage: "plus.circle")
-                                    .font(.caption.weight(.semibold))
+                                .accessibilityLabel("Add \(hit.title) to your library")
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .accessibilityLabel("Add \(hit.title) to your library")
                         }
+                        .frame(width: 44, height: 44)
+                        .background(.regularMaterial, in: Circle())
+                        .padding(4)
                     }
                 }
             }
             .padding()
         }
         .background(Color.screenBackground)
+    }
+
+    /// Three columns on a phone, two at accessibility text sizes; the
+    /// adaptive grid on an iPad.
+    private var columns: [GridItem] {
+        if sizeClass == .regular { return PosterGrid.columns }
+        let count = typeSize.isAccessibilitySize ? 2 : 3
+        return Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: count)
     }
 
     /// One row builder for both lists, so a result and a trending row are the

@@ -35,7 +35,7 @@ struct SeasonSection: View {
             }
             .buttonStyle(.plain)
             .padding(.vertical, 10)
-            .accessibilityLabel(isExpanded ? "Collapse \(title)" : "Expand \(title)")
+            .accessibilityLabel(isExpanded ? Text("Collapse \(title)") : Text("Expand \(title)"))
             .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
 
             if isExpanded {
@@ -104,8 +104,8 @@ private struct EpisodeRow: View {
             .disabled(!episode.aired || isMarking)
             .accessibilityLabel(
                 episode.watched
-                    ? "Mark \(episode.code) unwatched"
-                    : "Mark \(episode.code) watched"
+                    ? Text("Mark \(episode.code) unwatched")
+                    : Text("Mark \(episode.code) watched")
             )
 
             VStack(alignment: .leading, spacing: 2) {
@@ -115,8 +115,10 @@ private struct EpisodeRow: View {
                     .foregroundStyle(episode.aired ? .primary : .secondary)
 
                 if !episode.aired {
-                    Text(episode.airDate.map { "Airs \($0.formatted(.dateTime.day().month().year()))" }
-                         ?? "Not yet aired")
+                    // A String built here, so it is looked up here: Text(String)
+                    // would show it verbatim, in English, in every language.
+                    Text(episode.airDate.map { String(localized: "Airs \($0.formatted(.dateTime.day().month().year()))") }
+                         ?? String(localized: "Not yet aired"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 } else if episode.watchCount > 1 {

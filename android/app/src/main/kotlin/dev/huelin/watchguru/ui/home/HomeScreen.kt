@@ -1,19 +1,26 @@
 package dev.huelin.watchguru.ui.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -28,13 +35,20 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -42,18 +56,22 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.UpNextResponse
+import dev.huelin.watchguru.ui.components.CheckCircleButton
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.ProgressStrip
 import dev.huelin.watchguru.ui.components.RowCard
-import dev.huelin.watchguru.ui.components.RowCardList
+import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
+import dev.huelin.watchguru.ui.components.Still
 import dev.huelin.watchguru.ui.components.SwipeToMark
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.components.markAction
 import dev.huelin.watchguru.ui.navigation.TitleId
+import dev.huelin.watchguru.ui.theme.card
 
 /**
  * Up Next: what to put on now.
@@ -120,20 +138,13 @@ fun HomeScreen(
     ) { padding ->
         val content = upNext.contentOrNull()
         when {
-            content != null -> LazyColumn(
+            content != null -> UpNextShelves(
+                entries = content,
+                marking = marking,
+                onOpen = { onOpenTitle(TitleId(it.titleId)) },
+                onMarkWatched = viewModel::markWatched,
                 modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = RowCardList.contentPadding,
-                verticalArrangement = RowCardList.spacing,
-            ) {
-                items(content, key = { it.titleId }) { entry ->
-                    UpNextCard(
-                        entry = entry,
-                        busy = entry.titleId in marking,
-                        onOpen = { onOpenTitle(TitleId(entry.titleId)) },
-                        onMarkWatched = { viewModel.markWatched(entry) },
-                    )
-                }
-            }
+            )
 
             upNext is UiState.Loading -> SkeletonList(
                 modifier = Modifier.padding(padding),
@@ -155,38 +166,218 @@ fun HomeScreen(
     }
 }
 
+/** How many series get a large card: enough to swipe through, few enough that the queue is in reach. */
+private const val HERO_COUNT = 5
+
+/**
+ * The series most recently watched as a row of large episode stills to swipe
+ * through, then the rest as a compact queue in one card. Artwork first,
+ * because people find a show by its picture faster than by its name, and the
+ * still is of the very episode the card offers.
+ */
 @Composable
-private fun UpNextCard(
+private fun UpNextShelves(
+    entries: List<UpNextResponse>,
+    marking: Set<Long>,
+    onOpen: (UpNextResponse) -> Unit,
+    onMarkWatched: (UpNextResponse) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hero = entries.take(HERO_COUNT)
+    val queue = entries.drop(HERO_COUNT)
+
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
+    ) {
+        item(key = "hero-title") {
+            ShelfTitle(
+                text = stringResource(R.string.shelf_continue_watching),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        item(key = "hero") {
+            // One card and a slice of the next, so it is plain that the row
+            // scrolls; capped, so a tablet or landscape phone does not get a
+            // card taller than the screen. Measured here because
+            // fillParentMaxWidth ignores any cap put before it.
+            BoxWithConstraints {
+                val share = if (hero.size == 1) 1f else 0.84f
+                val cardWidth = min((maxWidth - 32.dp) * share, 480.dp)
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(hero, key = { it.titleId }) { entry ->
+                        UpNextHeroCard(
+                            entry = entry,
+                            busy = entry.titleId in marking,
+                            onOpen = { onOpen(entry) },
+                            onMarkWatched = { onMarkWatched(entry) },
+                            modifier = Modifier.width(cardWidth),
+                        )
+                    }
+                }
+            }
+        }
+        if (queue.isNotEmpty()) {
+            item(key = "queue-title") {
+                ShelfTitle(
+                    text = stringResource(R.string.shelf_your_queue),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
+                )
+            }
+            itemsIndexed(queue, key = { _, entry -> entry.titleId }) { index, entry ->
+                UpNextQueueRow(
+                    entry = entry,
+                    busy = entry.titleId in marking,
+                    first = index == 0,
+                    last = index == queue.lastIndex,
+                    onOpen = { onOpen(entry) },
+                    onMarkWatched = { onMarkWatched(entry) },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * One series as a large card: the next episode's still, the series and the
+ * episode over its darkened lower edge, a strip of progress along the bottom,
+ * and the button that records the episode.
+ */
+@Composable
+private fun UpNextHeroCard(
     entry: UpNextResponse,
     busy: Boolean,
     onOpen: () -> Unit,
     onMarkWatched: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val markLabel = stringResource(
-        R.string.cd_mark_next_episode,
-        entry.nextEpisodeCode,
-        entry.primaryTitle,
+    val markLabel = stringResource(R.string.cd_mark_next_episode, entry.nextEpisodeCode, entry.primaryTitle)
+    RowCard(
+        onClick = onOpen,
+        modifier = modifier.markAction(enabled = !busy, label = markLabel, onAction = onMarkWatched),
+    ) {
+        Box {
+            Still(url = entry.nextEpisodeStillUrl, fallbackUrl = entry.posterUrl, title = entry.primaryTitle)
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.35f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.85f),
+                        ),
+                    ),
+            )
+            Text(
+                text = entry.nextEpisodeCode,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    // Said once, in the episode line, not twice.
+                    .clearAndSetSemantics {}
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 14.dp, end = 72.dp, bottom = 14.dp),
+            ) {
+                Text(
+                    text = entry.primaryTitle,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = queueEpisodeLine(entry),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            CheckCircleButton(
+                filled = true,
+                busy = busy,
+                label = markLabel,
+                onClick = onMarkWatched,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(12.dp),
+            )
+        }
+        if (entry.airedEpisodes > 0) {
+            val progressLabel = pluralStringResource(
+                R.plurals.cd_progress,
+                entry.airedEpisodes,
+                entry.watchedEpisodes,
+                entry.airedEpisodes,
+            )
+            ProgressStrip(
+                fraction = entry.watchedEpisodes.toFloat() / entry.airedEpisodes,
+                modifier = Modifier.semantics { contentDescription = progressLabel },
+            )
+        }
+    }
+}
+
+/**
+ * One series in the queue under the cards: a small poster, the episode, how
+ * far in, and the same Mark watched button, outlined. The rows share one card,
+ * so only the first and last round their outer corners.
+ */
+@Composable
+private fun UpNextQueueRow(
+    entry: UpNextResponse,
+    busy: Boolean,
+    first: Boolean,
+    last: Boolean,
+    onOpen: () -> Unit,
+    onMarkWatched: () -> Unit,
+) {
+    val markLabel = stringResource(R.string.cd_mark_next_episode, entry.nextEpisodeCode, entry.primaryTitle)
+    val corner = 18.dp
+    val shape = RoundedCornerShape(
+        topStart = if (first) corner else 0.dp,
+        topEnd = if (first) corner else 0.dp,
+        bottomStart = if (last) corner else 0.dp,
+        bottomEnd = if (last) corner else 0.dp,
     )
     // A swipe from the start edge marks the episode too, through the same
     // call as the button, so it gets the same undo snackbar.
     SwipeToMark(
         enabled = !busy,
         onSwipe = onMarkWatched,
-        shape = MaterialTheme.shapes.large,
+        shape = shape,
+        modifier = Modifier.padding(horizontal = 16.dp),
     ) {
-        RowCard(
-            onClick = onOpen,
-            // On the node TalkBack focuses, the clickable card.
-            modifier = Modifier.markAction(enabled = !busy, label = markLabel, onAction = onMarkWatched),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.card)
+                .clickable(onClick = onOpen)
+                .markAction(enabled = !busy, label = markLabel, onAction = onMarkWatched),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(12.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Poster(url = entry.posterUrl, title = entry.primaryTitle, modifier = Modifier.width(80.dp))
+                Poster(url = entry.posterUrl, title = entry.primaryTitle, modifier = Modifier.width(48.dp))
 
-                Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(
                         text = entry.primaryTitle,
                         style = MaterialTheme.typography.titleMedium,
@@ -194,16 +385,12 @@ private fun UpNextCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = buildString {
-                            append(entry.nextEpisodeCode)
-                            entry.nextEpisodeName?.let { append(" · $it") }
-                        },
+                        text = queueEpisodeLine(entry),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-
                     if (entry.airedEpisodes > 0) {
                         val progressLabel = pluralStringResource(
                             R.plurals.cd_progress,
@@ -219,24 +406,23 @@ private fun UpNextCard(
                                 .semantics { contentDescription = progressLabel },
                         )
                     }
-
-                    FilledTonalButton(
-                        onClick = onMarkWatched,
-                        enabled = !busy,
-                        modifier = Modifier
-                            .padding(top = 8.dp)
-                            .semantics { contentDescription = markLabel },
-                    ) {
-                        // A check, not a play arrow: the button records a viewing, and
-                        // play would promise it starts one.
-                        Icon(Icons.Outlined.CheckCircle, contentDescription = null)
-                        Text(
-                            text = stringResource(R.string.action_mark_watched),
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
                 }
+
+                CheckCircleButton(
+                    filled = false,
+                    busy = busy,
+                    label = markLabel,
+                    onClick = onMarkWatched,
+                )
+            }
+            if (!last) {
+                HorizontalDivider(modifier = Modifier.padding(start = 72.dp))
             }
         }
     }
+}
+
+private fun queueEpisodeLine(entry: UpNextResponse): String = buildString {
+    append(entry.nextEpisodeCode)
+    entry.nextEpisodeName?.let { append(" · $it") }
 }

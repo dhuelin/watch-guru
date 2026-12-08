@@ -83,6 +83,13 @@ android {
             // which permits it for 10.0.2.2 (the emulator's host loopback) only.
             buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
             applicationIdSuffix = ".debug"
+            // Pseudo-localisation, as Netflix and Airbnb run it before any
+            // translator sees a string: in Developer options pick English
+            // (XA) to get every string accented and about a third longer,
+            // [Ţĥîš ţéxţ one two], which shows truncation and any text that
+            // is not coming from a resource; Arabic (XB) mirrors the layout
+            // right to left. Debug builds only, so it never ships.
+            isPseudoLocalesEnabled = true
             manifestPlaceholders["admobAppId"] = admobTestAppId
             buildConfigField("String", "ADMOB_APP_ID", "\"$admobTestAppId\"")
             buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobTestBannerId\"")

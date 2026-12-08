@@ -81,8 +81,13 @@ struct MediaServerView: View {
                 } header: {
                     Text("Your webhook URL")
                 } footer: {
-                    Text(model.setUpHint
-                        ?? "Copy it now: it is shown once and cannot be shown again.")
+                    // The server's hint is English-only and shown verbatim; the
+                    // fallback is ours, so it goes through the catalogue.
+                    if let hint = model.setUpHint {
+                        Text(hint)
+                    } else {
+                        Text("Copy it now: it is shown once and cannot be shown again.")
+                    }
                 }
             }
 
@@ -90,13 +95,13 @@ struct MediaServerView: View {
                 if !status.connected {
                     TextField(
                         status.requiresAccountName
-                            ? "\(status.serviceName) username"
-                            : "\(status.serviceName) username (optional)",
+                            ? String(localized: "\(status.serviceName) username")
+                            : String(localized: "\(status.serviceName) username (optional)"),
                         text: $accountName)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 }
-                Button(status.connected ? "Issue a new URL" : "Connect") {
+                Button(status.connected ? String(localized: "Issue a new URL") : String(localized: "Connect")) {
                     Task { await model.connect(accountName: accountName) }
                 }
                 .disabled(model.isBusy || (status.requiresAccountName
@@ -167,14 +172,12 @@ private struct StatusRow: View {
                 Text(ConnectionActivity.summary(
                     connected: status.connected,
                     account: status.account,
-                    waiting: "Waiting for your \(status.serviceName) server. Paste the webhook "
-                        + "URL into it, then watch something."))
+                    waiting: String(localized: "Waiting for your \(status.serviceName) server. Paste the webhook URL into it, then watch something.")))
             } icon: {
                 Image(systemName: icon).foregroundStyle(tint)
             }
             if let lastSyncAt = status.account?.lastSyncAt {
-                Text("Last heard from your server "
-                    + lastSyncAt.formatted(.relative(presentation: .named)))
+                Text("Last heard from your server \(lastSyncAt.formatted(.relative(presentation: .named)))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
