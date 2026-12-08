@@ -149,7 +149,8 @@ jobs:
       # Build 102 went out with no entitlements at all (XcodeGen had written
       # an empty file), and nothing failed until Sign in with Apple did on a
       # phone. The archive is signed with exactly what the build put in, and
-      # the export keeps it, so check here before anything is uploaded.
+      # the export keeps these keys (it only swaps aps-environment for
+      # production), so check here before anything is uploaded.
       - name: Check the app's entitlements
         run: |
           app="$RUNNER_TEMP/WatchGuru.xcarchive/Products/Applications/WatchGuru.app"
@@ -158,19 +159,25 @@ jobs:
           # plistlib, not plutil: plutil reads the dots in these keys as a path.
           python3 - "$RUNNER_TEMP" <<'PY'
           import plistlib, sys
+          group = ["group.dev.huelin.watchguru"]
           need = {
-              "app": ["com.apple.developer.applesignin", "aps-environment",
-                      "com.apple.security.application-groups", "keychain-access-groups"],
-              "widget": ["com.apple.security.application-groups", "keychain-access-groups"],
+              "app": {"com.apple.developer.applesignin": ["Default"],
+                      "aps-environment": None,
+                      "com.apple.security.application-groups": group,
+                      "keychain-access-groups": ["P46W22T3X8.dev.huelin.watchguru"]},
+              "widget": {"com.apple.security.application-groups": group,
+                         "keychain-access-groups": ["P46W22T3X8.dev.huelin.watchguru"]},
           }
           missing = []
           for name, keys in need.items():
               with open(f"{sys.argv[1]}/{name}.entitlements", "rb") as f:
                   data = f.read()
               found = plistlib.loads(data) if data.strip() else {}
-              missing += [f"{name}:{k}" for k in keys if k not in found]
+              for key, want in keys.items():
+                  if key not in found or (want is not None and found[key] != want):
+                      missing.append(f"{name}:{key}={found.get(key)!r}")
           if missing:
-              print("::error::The signed archive lacks entitlements: " + ", ".join(missing)
+              print("::error::Wrong or missing entitlements in the signed archive: " + ", ".join(missing)
                     + ". Check the entitlements: blocks in ios/project.yml.")
               sys.exit(1)
           print("Entitlements present in the app and the widget.")

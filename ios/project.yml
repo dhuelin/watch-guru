@@ -99,10 +99,9 @@ targets:
         com.apple.security.application-groups:
           - group.dev.huelin.watchguru
         # So the widget can read the session this app saved. An item saved
-        # with no explicit access group lands in the first group listed here
-        # rather than in the app's default one, so a build that predates this
-        # entitlement keeps a session the app can no longer see, and asks to
-        # sign in once.
+        # with no explicit access group lands in the first group listed here.
+        # That is the app's own default group too (its application
+        # identifier), so sessions saved by earlier builds stay visible.
         keychain-access-groups:
           - $(AppIdentifierPrefix)dev.huelin.watchguru
     # An explicit Info.plist rather than INFOPLIST_KEY_* build settings.
