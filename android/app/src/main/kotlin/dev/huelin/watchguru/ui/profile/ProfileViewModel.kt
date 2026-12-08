@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.models.UpdateProfile
 import dev.huelin.watchguru.api.models.UserResponse
+import dev.huelin.watchguru.data.AccountIdentity
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.data.AppearanceStore
@@ -125,6 +126,31 @@ class ProfileViewModel @Inject constructor(
             }
             _savingRegion.value = false
         }
+    }
+
+    private val _nameError = MutableStateFlow(false)
+    val nameError: StateFlow<Boolean> = _nameError.asStateFlow()
+
+    /**
+     * Renames the account. Like the region, not optimistic: the header shows
+     * the server's answer, and a rejected PATCH keeps the old name and says so.
+     */
+    fun setDisplayName(name: String) {
+        val current = (_profile.value as? UiState.Content)?.value ?: return
+        val clean = AccountIdentity.cleanName(name) ?: return
+        if (clean == current.displayName) return
+
+        viewModelScope.launch {
+            when (val result = repository.updateProfile(UpdateProfile(displayName = clean))) {
+                is ApiResult.Success -> _profile.value = UiState.Content(result.value)
+                is ApiResult.Failure -> _nameError.value = true
+            }
+        }
+    }
+
+    /** Acknowledges the snackbar shown after a failed rename. */
+    fun dismissNameError() {
+        _nameError.value = false
     }
 
     /** Acknowledges the snackbar shown after a failed region change. */

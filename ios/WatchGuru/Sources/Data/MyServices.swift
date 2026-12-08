@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WatchGuruAPI
 
 /// Which streaming services the user says they pay for.
 ///
@@ -29,6 +30,24 @@ import Observation
 final class MyServices {
 
     private static let fileName = "my-services.json"
+
+    /// Rows the server lists that are not something you subscribe to: the
+    /// media servers and Trakt are connections, and are on the service list
+    /// only so a watch event can say where it came from. Plex is there twice,
+    /// once for its webhook and once for signing in, which is how it showed
+    /// up twice in the picker.
+    nonisolated static let connectionSlugs: Set<String> = [
+        "plex", "plex-account", "jellyfin", "emby", "trakt", // not copy
+    ]
+
+    /// The services worth offering in "My services": the server's list
+    /// without the connections, sorted by name because the server's order is
+    /// its seeding order and means nothing to a reader looking for one.
+    nonisolated static func pickable(_ services: [StreamingServiceResponse]) -> [StreamingServiceResponse] {
+        services
+            .filter { !connectionSlugs.contains($0.slug.lowercased()) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
 
     private let store: OfflineStore
 

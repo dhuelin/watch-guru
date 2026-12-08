@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WatchGuruAPI
 @testable import WatchGuru
 
 /// The services the user says they pay for, and the three things that must hold
@@ -58,5 +59,23 @@ struct MyServicesTests {
 
         #expect(MyServices(store: store).selected.isEmpty)
         #expect(store.read("my-services.json") == Data("[]".utf8))
+    }
+
+    @Test("connections are not offered as services, so Plex is not listed twice")
+    func pickableDropsConnections() {
+        func service(_ id: Int64, _ slug: String, _ name: String) -> StreamingServiceResponse {
+            StreamingServiceResponse(id: id, name: name, slug: slug, supportsSync: false)
+        }
+        let all = [
+            service(1, "netflix", "Netflix"),
+            service(2, "plex", "Plex"),
+            service(3, "plex-account", "Plex"),
+            service(4, "jellyfin", "Jellyfin"),
+            service(5, "emby", "Emby"),
+            service(6, "trakt", "Trakt"),
+            service(7, "apple-tv-plus", "Apple TV Plus"),
+        ]
+
+        #expect(MyServices.pickable(all).map(\.name) == ["Apple TV Plus", "Netflix"])
     }
 }

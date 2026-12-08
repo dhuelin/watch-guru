@@ -15,6 +15,10 @@ struct ProfileView: View {
     @State private var confirmingDelete = false
     @State private var regionFailed = false
     @State private var isSavingRegion = false
+    @State private var choosingRegion = false
+    @State private var editingName = false
+    @State private var nameDraft = ""
+    @State private var nameFailed = false
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
     @Environment(\.openURL) private var openURL
 
@@ -24,26 +28,16 @@ struct ProfileView: View {
             case .content(let user), .refreshing(let user):
                 List {
                     Section {
-                        HStack(spacing: 14) {
-                            // The initials on the brand colour: an avatar
-                            // without asking for a photo.
-                            Text(PosterView.initials(of: user.displayName))
-                                .font(.system(size: 24, weight: .bold))
-                                .foregroundStyle(Color.onAccent)
-                                .frame(width: 60, height: 60)
-                                .background(Color.accentColor, in: Circle())
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(user.displayName).font(.title3.bold())
-                                // A synthetic relay address is not shown: it is
-                                // not something anyone can write to, and under the
-                                // name it read as who the user is.
-                                if let email = AccountIdentity.visibleEmail(user.email) {
-                                    Text(email).font(.subheadline).foregroundStyle(.secondary)
-                                }
-                            }
+                        // The whole card is the way to change the name: Sign
+                        // in with Apple hands it over only once, and when that
+                        // moment is missed there is no other way to fix it.
+                        Button {
+                            nameDraft = AccountIdentity.isPlaceholderName(user.displayName) ? "" : user.displayName
+                            editingName = true
+                        } label: {
+                            accountHeader(user)
                         }
-                        .padding(.vertical, 4)
+                        .accessibilityHint("Changes your name")
                     }
                     // Grouped by what each row is about, rather than one card
                     // of nine unrelated links.
@@ -63,17 +57,24 @@ struct ProfileView: View {
                         // The region is the one preference here that changes
                         // what the app shows, so it is a control rather than a
                         // line of text.
-                        NavigationLink {
-                            RegionPickerView(currentRegion: user.region) { code in
-                                Task { await setRegion(code) }
-                            }
+                        Button {
+                            choosingRegion = true
                         } label: {
                             LabeledContent {
-                                Text(Regions.displayName(user.region))
+                                HStack(spacing: 6) {
+                                    Text(verbatim: Regions.flag(user.region))
+                                        .accessibilityHidden(true)
+                                    Text(Regions.displayName(user.region))
+                                    Image(systemName: "chevron.up.chevron.down")
+                                        .font(.footnote.weight(.semibold))
+                                        .accessibilityHidden(true)
+                                }
+                                .foregroundStyle(.secondary)
                             } label: {
                                 SettingsLabel("Region", systemImage: "globe.europe.africa.fill", tint: .green)
                             }
                         }
+                        .foregroundStyle(.primary)
                         // Closed while a change is in flight. Two picks in a
                         // row would be two PATCHes that can answer out of
                         // order, leaving the server, this screen and the
@@ -247,6 +248,30 @@ struct ProfileView: View {
         } message: {
             Text("This removes your library, progress and history permanently. It cannot be undone.")
         }
+        // On the screen rather than the row: a sheet hung on a List row can
+        // lose its presenter when the row scrolls out of the lazy list.
+        .sheet(isPresented: $choosingRegion) {
+            RegionPickerView(currentRegion: state.value?.region ?? "") { code in
+                Task { await setRegion(code) }
+            }
+        }
+        .alert("Your name", isPresented: $editingName) {
+            TextField("Name", text: $nameDraft)
+                .textContentType(.name)
+                .textInputAutocapitalization(.words)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                Task { await setName(nameDraft) }
+            }
+            .disabled(AccountIdentity.cleanName(nameDraft) == nil)
+        } message: {
+            Text("Shown on your profile. Your Friends profile has its own name.")
+        }
+        .alert("Couldn't change your name", isPresented: $nameFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your name is unchanged. Please try again.")
+        }
         .alert("Couldn't change your region", isPresented: $regionFailed) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -274,6 +299,56 @@ struct ProfileView: View {
             ForEach(Appearance.allCases) { option in
                 Text(option.label).tag(option)
             }
+        }
+    }
+
+    private func accountHeader(_ user: UserResponse) -> some View {
+        let placeholder = AccountIdentity.isPlaceholderName(user.displayName)
+        return HStack(spacing: 14) {
+            // The initials on the brand colour: an avatar without asking for
+            // a photo.
+            Text(PosterView.initials(of: user.displayName))
+                .font(.system(size: 24, weight: .bold))
+                .foregroundStyle(Color.onAccent)
+                .frame(width: 60, height: 60)
+                .background(Color.accentColor, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                // An account Apple never gave a name to says so and invites
+                // one, rather than greeting the user as "Watch Guru user".
+                Text(placeholder ? String(localized: "Add your name") : user.displayName)
+                    .font(.title3.bold())
+                    .foregroundStyle(placeholder ? Color.accentColor : Color.primary)
+                // A relay address is not shown: it is not something the user
+                // recognises, and under the name it read as who they are.
+                // How they signed in is what they would recognise instead.
+                Text(AccountIdentity.visibleEmail(user.email) ?? String(localized: "Signed in with Apple"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "pencil")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+    }
+
+    /// Saves a new display name; on failure the old one stays and an alert
+    /// says so, the same as a rejected region change.
+    private func setName(_ draft: String) async {
+        guard let name = AccountIdentity.cleanName(draft),
+              let user = state.value,
+              name != user.displayName else { return }
+        state = .refreshing(user)
+        do {
+            let updated = try await session.client.updateProfile(UpdateProfile(displayName: name))
+            state = .content(updated)
+        } catch {
+            state = .content(user)
+            nameFailed = true
         }
     }
 

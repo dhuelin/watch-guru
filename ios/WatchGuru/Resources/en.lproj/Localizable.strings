@@ -599,3 +599,12 @@
 "Approve the connection in your browser, then come back here." = "Approve the connection in your browser, then come back here.";
 "1 change waiting to sync" = "1 change waiting to sync";
 "%lld changes waiting to sync" = "%lld changes waiting to sync";
+"Suggested" = "Suggested";
+"All countries" = "All countries";
+"Add your name" = "Add your name";
+"Signed in with Apple" = "Signed in with Apple";
+"Your name" = "Your name";
+"Changes your name" = "Changes your name";
+"Shown on your profile. Your Friends profile has its own name." = "Shown on your profile. Your Friends profile has its own name.";
+"Couldn't change your name" = "Couldn't change your name";
+"Your name is unchanged. Please try again." = "Your name is unchanged. Please try again.";

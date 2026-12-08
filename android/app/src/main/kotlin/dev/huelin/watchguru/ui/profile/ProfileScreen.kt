@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
@@ -40,6 +43,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -68,6 +72,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -128,6 +134,8 @@ fun ProfileScreen(
     val wallpaperColours by viewModel.wallpaperColours.collectAsStateWithLifecycle()
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     var choosingRegion by rememberSaveable { mutableStateOf(false) }
+    var editingName by rememberSaveable { mutableStateOf(false) }
+    val nameError by viewModel.nameError.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -159,6 +167,14 @@ fun ProfileScreen(
         }
     }
 
+    val nameErrorMessage = stringResource(R.string.error_name_update)
+    LaunchedEffect(nameError) {
+        if (nameError) {
+            snackbarHostState.showSnackbar(nameErrorMessage)
+            viewModel.dismissNameError()
+        }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_profile)) }) },
@@ -171,7 +187,20 @@ fun ProfileScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = 8.dp),
             ) {
-                AccountHeader(state.value)
+                // The whole header is the way to change the name: Google
+                // and Apple hand one over only at sign-in, and when that one
+                // is wrong or missing there is no other place to fix it.
+                AccountHeader(state.value, onClick = { editingName = true })
+                if (editingName) {
+                    EditNameDialog(
+                        current = state.value.displayName,
+                        onDismiss = { editingName = false },
+                        onSave = { name ->
+                            editingName = false
+                            viewModel.setDisplayName(name)
+                        },
+                    )
+                }
 
                 // Settings-screen grouping rather than a column of links: each
                 // header names the question its rows answer, and Region sits
@@ -411,22 +440,35 @@ fun ProfileScreen(
 }
 
 /**
- * Who is signed in.
+ * Who is signed in, and the way in to changing their name.
  *
  * The address is shown only when it is one the person would recognise. A
  * synthetic or relay address is a long string of hex under the name, which
  * reads as a bug, so it is replaced by how they signed in -- on Android that
- * is always Google, the only sign-in this app offers.
+ * is always Google, the only sign-in this app offers. An account the server
+ * has no name for invites one instead of greeting the user as a stand-in.
  */
 @Composable
-private fun AccountHeader(user: UserResponse) {
+private fun AccountHeader(user: UserResponse, onClick: () -> Unit) {
+    val placeholder = AccountIdentity.isPlaceholderName(user.displayName)
     Row(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                onClickLabel = stringResource(R.string.profile_edit_name),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         InitialsAvatar(name = user.displayName, modifier = Modifier.clearAndSetSemantics {})
-        Column(modifier = Modifier.padding(start = 14.dp)) {
-            Text(user.displayName, style = MaterialTheme.typography.headlineSmall)
+        Column(modifier = Modifier.padding(start = 14.dp).weight(1f)) {
+            Text(
+                if (placeholder) stringResource(R.string.profile_add_name) else user.displayName,
+                style = MaterialTheme.typography.headlineSmall,
+                color = if (placeholder) MaterialTheme.colorScheme.primary else Color.Unspecified,
+            )
             Text(
                 text = if (AccountIdentity.isRelayAddress(user.email)) {
                     stringResource(R.string.profile_signed_in_with_google)
@@ -437,7 +479,58 @@ private fun AccountHeader(user: UserResponse) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Icon(
+            Icons.Outlined.Edit,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
+}
+
+/**
+ * Changes the account's name. Prefilled with the current one so a typo is a
+ * small fix, but empty for the server's stand-in, which nobody wants to edit
+ * around. Save stays off for a blank or over-long name.
+ */
+@Composable
+private fun EditNameDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var draft by rememberSaveable {
+        mutableStateOf(if (AccountIdentity.isPlaceholderName(current)) "" else current)
+    }
+    val clean = AccountIdentity.cleanName(draft)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.edit_name_title)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.edit_name_explainer),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    label = { Text(stringResource(R.string.edit_name_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { clean?.let(onSave) }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { clean?.let(onSave) }, enabled = clean != null) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }
 
 @Composable
