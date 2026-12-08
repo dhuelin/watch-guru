@@ -327,7 +327,8 @@ bugfix/<topic>  ─┴─▶ dev ──(release PR)──▶ main ──(tag v1.
                       └─▶ TestFlight (Xcode Cloud "Dev" workflow)
 ```
 
-- **dev** is the default branch (Settings → General → Default branch). All work branches off it and merges back
+- **dev** is the default branch (Settings → General → Default branch).
+  All work branches off it and merges back
   into it, named `feature/<topic>` or `bugfix/<topic>`; the *Branch name*
   check (`.github/workflows/branch-name.yml`) fails any other name.
   Squash-merging into `dev` is fine.
@@ -356,8 +357,9 @@ and **Squash** for `dev` (two rulesets if one cannot hold both).
 One version for both apps, in [`VERSION`](../VERSION) at the repository root,
 the same way the Schuessele app keeps it in `package.json`.
 
-1. Bump `VERSION` (e.g. `1.1.0`) and `MARKETING_VERSION` in `ios/project.yml`
-   (both targets) to the same value. XcodeGen cannot read a file, so iOS keeps
+1. Make sure `VERSION` (e.g. `1.1.0`, usually already bumped by step 4 of
+   the last release) and `MARKETING_VERSION` in `ios/project.yml` (both
+   targets) name the version you are releasing. XcodeGen cannot read a file, so iOS keeps
    a copy; `tools/check-version.py` fails CI when the two disagree. Merge that
    to `dev`, then open a pull request from `dev` into `main` and merge it
    with a merge commit.
