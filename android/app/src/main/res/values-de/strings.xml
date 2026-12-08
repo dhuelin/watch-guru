@@ -112,12 +112,12 @@
     </plurals>
     <string name="stats_hero_detail">%1$s · %2$s · %3$s</string>
     <string name="stats_current_streak">Tage in Folge</string>
-    <string name="stats_longest_streak">Längste Serie</string>
-    <string name="stats_streak_rule">Gezählt werden aufeinanderfolgende Tage mit mindestens einer Sichtung. Gestern zählt noch mit, die Serie reißt also nicht, bevor der Tag vorbei ist.</string>
+    <string name="stats_longest_streak">Längste Strähne</string>
+    <string name="stats_streak_rule">Gezählt werden aufeinanderfolgende Tage mit mindestens einer Sichtung. Gestern zählt noch mit, die Strähne reißt also nicht, bevor der Tag vorbei ist.</string>
     <string name="stats_by_month">Nach Monat</string>
     <string name="stats_by_genre">Nach Genre</string>
     <string name="stats_by_service">Nach Dienst</string>
-    <string name="stats_top_titles">Am meisten gesehen</string>
+    <string name="stats_top_titles">Meistgesehen</string>
     <string name="stats_hours">%1$d h</string>
 
     <string name="action_back">Zurück</string>
@@ -133,8 +133,8 @@
     <string name="action_server_disconnect">Trennen</string>
     <string name="server_reconnect_explainer">Eine neue URL setzt die alte außer Kraft — der Ausweg, falls deine irgendwo öffentlich gelandet ist.</string>
     <string name="server_url_heading">Deine Webhook-URL</string>
-    <string name="server_waiting">Warte auf deinen %1$s-Server. Füge die Webhook-URL dort ein und schaue dann etwas.</string>
-    <string name="server_last_heard">Zuletzt von deinem Server gehört %1$s</string>
+    <string name="server_waiting">Watch Guru wartet auf deinen %1$s-Server. Füge die Webhook-URL dort ein und schau dann etwas.</string>
+    <string name="server_last_heard">Letzte Meldung deines Servers: %1$s</string>
     <string name="server_recent_deliveries">Letzte Zustellungen</string>
     <string name="server_other_services">Netflix, Prime Video und Apple TV können das nicht: keiner von ihnen bietet eine Möglichkeit zu erfragen, was du gesehen hast. Importiere stattdessen deren Export — ein erneuter Import erzeugt keine Duplikate.</string>
 
@@ -181,7 +181,7 @@
 
     <string name="cd_mark_episode_watched">%1$s als gesehen markieren</string>
     <string name="cd_mark_episode_unwatched">%1$s als ungesehen markieren</string>
-    <string name="cd_poster">Poster von %1$s</string>
+    <string name="cd_poster">Poster zu %1$s</string>
     <plurals name="cd_progress">
         <item quantity="one">%1$d von %2$d Folge gesehen</item>
         <item quantity="other">%1$d von %2$d Folgen gesehen</item>

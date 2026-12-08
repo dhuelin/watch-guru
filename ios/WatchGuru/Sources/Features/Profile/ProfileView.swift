@@ -112,15 +112,20 @@ struct ProfileView: View {
                         // The language the app is actually showing, and a way
                         // to change it. iOS keeps a per-app language in the
                         // app's own page in Settings (since iOS 13), which is
-                        // where Instagram, Spotify and Duolingo send people
-                        // too: one system-wide answer, not a second picker
+                        // where Instagram and Spotify send people too: one system-wide answer, not a second picker
                         // here that could disagree with it. The account's
                         // stored language was shown before, but it is the
                         // server's default and not what the screens use.
                         Button {
                             openURL(URL(string: UIApplication.openSettingsURLString)!)
                         } label: {
-                            LabeledContent("App language", value: AppLanguage.displayName())
+                            HStack {
+                                LabeledContent("App language", value: AppLanguage.displayName())
+                                // It leaves the app, so it says so.
+                                Image(systemName: "arrow.up.forward.app")
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
+                            }
                         }
                         .tint(.primary)
                         // Read-only, and named rather than coded: "UTC" is
@@ -132,6 +137,11 @@ struct ProfileView: View {
                         appearancePicker
                     } header: {
                         Text("Preferences")
+                    } footer: {
+                        // iOS shows the Language row on the app's Settings
+                        // page only when the phone has more than one preferred
+                        // language, so the way to get it is said here.
+                        Text("Opens Settings. If Language is missing there, add a second language under General > Language & Region.")
                     }
                     // Only where the law gives the user a say over ad consent
                     // after the first answer (EEA, UK, Switzerland): Google's

@@ -545,6 +545,6 @@ private fun openAppLanguageSettings(context: Context) {
     try {
         context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, app))
     } catch (e: ActivityNotFoundException) {
-        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
+        runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)) }
     }
 }

@@ -557,6 +557,7 @@
 "Could not be matched: %@" = "Could not be matched: %@";
 "Region" = "Region";
 "App language" = "App language";
+"Opens Settings. If Language is missing there, add a second language under General > Language & Region." = "Opens Settings. If Language is missing there, add a second language under General > Language & Region.";
 "Time zone" = "Time zone";
 "Delete your account?" = "Delete your account?";
 "Couldn't change your region" = "Couldn't change your region";

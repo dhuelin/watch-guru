@@ -40,7 +40,8 @@ take under a second and a full build takes minutes.
 
 Specifiers may be *reordered* — that is what `%1$s` is for, and some languages
 need it — but not lost or gained. German happens to want English's order in
-every interpolated string here, so none of them are numbered.
+every interpolated string here; values with more than one specifier are
+numbered anyway (`%1$lld`, `%2$lld`) so a translator can reorder them.
 
 ## Decisions worth knowing about
 
@@ -193,11 +194,12 @@ server's own words verbatim), and the screen resolves it with `.words()`.
 ## Choosing the app's language
 
 Both apps follow the system's **per-app language** rather than offering a
-picker of their own, which is what Instagram, Spotify and Duolingo do on both
+picker of their own, which is what Instagram and Spotify do on both
 platforms: one answer shared with the system, not two that can disagree.
 
-- **iOS** lists the app's languages under Settings, Watch Guru, Language as
-  soon as it ships more than one localisation. Profile, Preferences has an
+- **iOS** lists the app's languages under Settings, Watch Guru, Language,
+  but only when the phone has more than one preferred language set (General,
+  Language & Region); the row's footer says so. Profile, Preferences has an
   **App language** row naming the current one in itself ("Deutsch") and
   opening that page. It replaced a row that showed the account's stored
   language, which the screens do not use and which said "English (United
