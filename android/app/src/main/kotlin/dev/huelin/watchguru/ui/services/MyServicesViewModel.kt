@@ -7,6 +7,7 @@ import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.MyServices
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.data.pickableServices
 import dev.huelin.watchguru.ui.components.UiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,14 +46,10 @@ class MyServicesViewModel @Inject constructor(
     fun load() {
         viewModelScope.launch {
             _all.value = when (val result = repository.streamingServices()) {
-                is ApiResult.Success ->
-                    if (result.value.isEmpty()) {
-                        UiState.Empty
-                    } else {
-                        // By name, because the server's order is its seeding
-                        // order and means nothing to a reader looking for one.
-                        UiState.Content(result.value.sortedBy { it.name.lowercase() })
-                    }
+                is ApiResult.Success -> {
+                    val pickable = pickableServices(result.value)
+                    if (pickable.isEmpty()) UiState.Empty else UiState.Content(pickable)
+                }
                 is ApiResult.Failure -> UiState.Error(result)
             }
         }

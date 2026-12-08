@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.data
 
+import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.data.offline.FileStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -83,3 +84,21 @@ class MyServices @Inject constructor(
         val Serializer = ListSerializer(Long.serializer())
     }
 }
+
+/**
+ * Rows the server lists that are not something you subscribe to: the media
+ * servers and Trakt are connections, on the service list only so a watch event
+ * can say where it came from. Plex is there twice, once for its webhook and
+ * once for signing in, which is how it showed up twice in the picker.
+ */
+internal val ConnectionSlugs = setOf("plex", "plex-account", "jellyfin", "emby", "trakt")
+
+/**
+ * The services worth offering in "My services": the server's list without the
+ * connections, sorted by name because the server's order is its seeding order
+ * and means nothing to a reader looking for one.
+ */
+fun pickableServices(services: List<StreamingServiceResponse>): List<StreamingServiceResponse> =
+    services
+        .filterNot { it.slug.lowercase() in ConnectionSlugs }
+        .sortedBy { it.name.lowercase() }

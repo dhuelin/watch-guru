@@ -316,4 +316,26 @@ class CurrentUserServiceTest {
 
         assertThat(user.getDisplayName()).hasSize(128);
     }
+
+    @Test
+    @DisplayName("an Apple private relay address is not turned into a name")
+    void relayAddressGetsDefaultName() {
+        when(users.findByAuthSubject(any())).thenReturn(Optional.empty());
+        when(users.findByEmail(any())).thenReturn(Optional.empty());
+
+        AppUser user = service.resolve(jwt(APPLE, "a-relay", "pkjpjp5p8z@privaterelay.appleid.com", true, null));
+
+        assertThat(user.getDisplayName()).isEqualTo("Watch Guru user");
+    }
+
+    @Test
+    @DisplayName("a token with no email and no name gets the default name")
+    void missingEmailGetsDefaultName() {
+        when(users.findByAuthSubject(any())).thenReturn(Optional.empty());
+        when(users.findByEmail(any())).thenReturn(Optional.empty());
+
+        AppUser user = service.resolve(jwt(APPLE, "a-nomail-2", null, null, null));
+
+        assertThat(user.getDisplayName()).isEqualTo("Watch Guru user");
+    }
 }

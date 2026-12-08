@@ -77,4 +77,21 @@ struct RegionsTests {
         // for it, its own placeholder, "Unknown Region".
         #expect(Regions.displayName("QQ", locale: english) == "QQ")
     }
+
+    @Test("a code becomes its flag, and anything else becomes nothing")
+    func flags() {
+        #expect(Regions.flag("CH") == "\u{1F1E8}\u{1F1ED}")
+        #expect(Regions.flag("us") == "\u{1F1FA}\u{1F1F8}")
+        #expect(Regions.flag("150").isEmpty)
+        #expect(Regions.flag("").isEmpty)
+    }
+
+    @Test("suggestions are the current region, then the phone's when it differs")
+    func suggestions() {
+        let regions = Regions.all(locale: english)
+
+        #expect(Regions.suggested(in: regions, current: "us", device: "DE").map(\.code) == ["US", "DE"])
+        #expect(Regions.suggested(in: regions, current: "DE", device: "de").map(\.code) == ["DE"])
+        #expect(Regions.suggested(in: regions, current: "DE", device: nil).map(\.code) == ["DE"])
+    }
 }

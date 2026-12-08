@@ -69,4 +69,21 @@ class RegionsTest {
         // name for it, its own placeholder, "Unknown Region".
         assertEquals("QQ", Regions.displayName("QQ", english))
     }
+
+    @Test
+    fun `a code becomes its flag, and anything else becomes nothing`() {
+        assertEquals("\uD83C\uDDE8\uD83C\uDDED", Regions.flag("CH"))
+        assertEquals("\uD83C\uDDFA\uD83C\uDDF8", Regions.flag("us"))
+        assertEquals("", Regions.flag("150"))
+        assertEquals("", Regions.flag(""))
+    }
+
+    @Test
+    fun `suggestions are the current region, then the phone's when it differs`() {
+        val regions = Regions.all(english)
+
+        assertEquals(listOf("US", "DE"), Regions.suggested(regions, "us", "DE").map { it.code })
+        assertEquals(listOf("DE"), Regions.suggested(regions, "DE", "de").map { it.code })
+        assertEquals(listOf("DE"), Regions.suggested(regions, "DE", null).map { it.code })
+    }
 }

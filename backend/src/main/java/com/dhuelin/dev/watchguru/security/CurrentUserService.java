@@ -39,6 +39,12 @@ public class CurrentUserService {
     private static final int MAX_EMAIL_LENGTH = 320;
     private static final int MAX_DISPLAY_NAME_LENGTH = 128;
 
+    /**
+     * The name an account gets when the provider gave none we can use. Kept
+     * in step with V18, which moved earlier relay-derived names onto it.
+     */
+    static final String DEFAULT_DISPLAY_NAME = "Watch Guru user";
+
     private final AppUserRepository users;
     private final AuthProperties authProperties;
     private final AccessTokenIssuer accessTokens;
@@ -268,12 +274,25 @@ public class CurrentUserService {
         if (name == null || name.isBlank()) {
             // Apple sends the name only in the initial authorisation response,
             // not in the token, so most Apple sign-ins land here. The apps are
-            // expected to PATCH a real name straight after first sign-in.
-            name = email != null ? email.substring(0, email.indexOf('@') < 0 ? email.length() : email.indexOf('@'))
-                    : "Watch Guru user";
+            // expected to PATCH a real name straight after first sign-in, and
+            // let the user change it on Profile when that PATCH never landed.
+            name = isAnonymousAddress(email)
+                    ? DEFAULT_DISPLAY_NAME
+                    : email.substring(0, email.indexOf('@') < 0 ? email.length() : email.indexOf('@'));
         }
         name = name.trim();
         return name.length() > MAX_DISPLAY_NAME_LENGTH ? name.substring(0, MAX_DISPLAY_NAME_LENGTH) : name;
+    }
+
+    /**
+     * Whether an address says nothing about who owns it.
+     *
+     * <p>Apple's "Hide My Email" relay gives {@code pkjpjp5p8z@privaterelay.appleid.com}:
+     * a random local part that, used as a name, greets the user with a string
+     * of noise on their own profile. Same for no address at all.
+     */
+    static boolean isAnonymousAddress(String email) {
+        return email == null || email.endsWith("@privaterelay.appleid.com");
     }
 
     /**

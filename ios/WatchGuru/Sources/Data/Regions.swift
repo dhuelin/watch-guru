@@ -48,6 +48,31 @@ enum Regions {
         }
     }
 
+    /// The country's flag, built from its two letters as regional indicator
+    /// symbols ("CH" -> 🇨🇭). Every platform font draws these, so there is no
+    /// image set to ship or keep in step with ISO. Empty for anything that is
+    /// not two ASCII letters, rather than a broken glyph.
+    static func flag(_ code: String) -> String {
+        let upper = code.uppercased()
+        guard upper.count == 2, upper.unicodeScalars.allSatisfy({ (0x41...0x5A).contains($0.value) }) else {
+            return ""
+        }
+        return String(String.UnicodeScalarView(upper.unicodeScalars.compactMap {
+            Unicode.Scalar(0x1F1E6 + $0.value - 0x41)
+        }))
+    }
+
+    /// The short list shown above every country: the one in use, then the
+    /// one the phone is set to when that differs. Most people want one of
+    /// these two, and both are otherwise somewhere in two hundred rows.
+    static func suggested(in regions: [Region], current: String, device: String?) -> [Region] {
+        var codes = [current.uppercased()]
+        if let device = device?.uppercased(), device != codes[0] {
+            codes.append(device)
+        }
+        return codes.compactMap { code in regions.first { $0.code == code } }
+    }
+
     /// The country's name, or the code itself when the platform has no name
     /// for it — never blank, because an empty row reads as a failed load.
     static func displayName(_ code: String, locale: Locale = .current) -> String {

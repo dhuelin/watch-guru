@@ -19,9 +19,28 @@ enum AccountIdentity {
         let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         let lowered = trimmed.lowercased()
-        if lowered.hasSuffix(".invalid") || lowered.contains("noreply") || lowered.contains("no-reply") {
+        if lowered.hasSuffix(".invalid") || lowered.hasSuffix("@privaterelay.appleid.com")
+            || lowered.contains("noreply") || lowered.contains("no-reply") {
             return nil
         }
+        return trimmed
+    }
+
+    /// The name the server gives an account it has no real name for. Kept
+    /// in step with the backend's CurrentUserService.DEFAULT_DISPLAY_NAME.
+    static let placeholderName = "Watch Guru user" // not copy
+
+    /// Whether the profile should invite a name instead of showing this one.
+    static func isPlaceholderName(_ name: String) -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed == placeholderName
+    }
+
+    /// A typed name ready to save, or nil when there is nothing to save:
+    /// blank, or longer than the server's 128 characters.
+    static func cleanName(_ draft: String) -> String? {
+        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 128 else { return nil }
         return trimmed
     }
 

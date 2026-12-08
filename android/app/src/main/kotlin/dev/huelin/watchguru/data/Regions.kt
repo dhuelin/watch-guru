@@ -45,6 +45,33 @@ object Regions {
         }
     }
 
+    /**
+     * The country's flag, built from its two letters as regional indicator
+     * symbols ("CH" -> two symbols that render as the Swiss flag). Every
+     * platform font draws these, so there is no image set to ship. Empty for
+     * anything that is not two ASCII letters, rather than a broken glyph.
+     */
+    fun flag(code: String): String {
+        val upper = code.uppercase(Locale.ROOT)
+        if (upper.length != 2 || !upper.all { it in 'A'..'Z' }) return ""
+        return buildString {
+            upper.forEach { appendCodePoint(0x1F1E6 + (it - 'A')) }
+        }
+    }
+
+    /**
+     * The short list shown above every country: the one in use, then the one
+     * the phone is set to when that differs. Most people want one of these
+     * two, and both are otherwise somewhere in two hundred rows.
+     */
+    fun suggested(regions: List<Region>, current: String, device: String?): List<Region> {
+        val codes = buildList {
+            add(current.uppercase(Locale.ROOT))
+            device?.uppercase(Locale.ROOT)?.takeIf { it.isNotBlank() && it != first() }?.let(::add)
+        }
+        return codes.mapNotNull { code -> regions.firstOrNull { it.code == code } }
+    }
+
     /** The country's name, or the code itself when the platform has no name for it. */
     fun displayName(code: String, locale: Locale = Locale.getDefault()): String =
         Locale.Builder().setRegion(code).build().getDisplayCountry(locale).ifBlank { code }
