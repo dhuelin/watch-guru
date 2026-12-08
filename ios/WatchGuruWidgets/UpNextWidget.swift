@@ -60,13 +60,13 @@ extension WidgetFeed {
         WidgetFeed(
             entries: [
                 Episode(
-                    titleId: 1, episodeId: 1, title: "Severance",
-                    episodeCode: "S2E4", episodeName: "Woe's Hollow",
+                    titleId: 1, episodeId: 1, title: "Severance", // not copy
+                    episodeCode: "S2E4", episodeName: "Woe's Hollow", // not copy
                     watchedEpisodes: 13, airedEpisodes: 19
                 ),
                 Episode(
-                    titleId: 2, episodeId: 2, title: "Andor",
-                    episodeCode: "S1E9", episodeName: "Nobody's Listening!",
+                    titleId: 2, episodeId: 2, title: "Andor", // not copy
+                    episodeCode: "S1E9", episodeName: "Nobody's Listening!", // not copy
                     watchedEpisodes: 8, airedEpisodes: 12
                 ),
             ],

@@ -112,12 +112,12 @@
     </plurals>
     <string name="stats_hero_detail">%1$s · %2$s · %3$s</string>
     <string name="stats_current_streak">Tage in Folge</string>
-    <string name="stats_longest_streak">Längste Serie</string>
-    <string name="stats_streak_rule">Gezählt werden aufeinanderfolgende Tage mit mindestens einer Sichtung. Gestern zählt noch mit, die Serie reißt also nicht, bevor der Tag vorbei ist.</string>
+    <string name="stats_longest_streak">Längste Strähne</string>
+    <string name="stats_streak_rule">Gezählt werden aufeinanderfolgende Tage mit mindestens einer Sichtung. Gestern zählt noch mit, die Strähne reißt also nicht, bevor der Tag vorbei ist.</string>
     <string name="stats_by_month">Nach Monat</string>
     <string name="stats_by_genre">Nach Genre</string>
     <string name="stats_by_service">Nach Dienst</string>
-    <string name="stats_top_titles">Am meisten gesehen</string>
+    <string name="stats_top_titles">Meistgesehen</string>
     <string name="stats_hours">%1$d h</string>
 
     <string name="action_back">Zurück</string>
@@ -133,8 +133,8 @@
     <string name="action_server_disconnect">Trennen</string>
     <string name="server_reconnect_explainer">Eine neue URL setzt die alte außer Kraft — der Ausweg, falls deine irgendwo öffentlich gelandet ist.</string>
     <string name="server_url_heading">Deine Webhook-URL</string>
-    <string name="server_waiting">Warte auf deinen %1$s-Server. Füge die Webhook-URL dort ein und schaue dann etwas.</string>
-    <string name="server_last_heard">Zuletzt von deinem Server gehört %1$s</string>
+    <string name="server_waiting">Watch Guru wartet auf deinen %1$s-Server. Füge die Webhook-URL dort ein und schau dann etwas.</string>
+    <string name="server_last_heard">Letzte Meldung deines Servers: %1$s</string>
     <string name="server_recent_deliveries">Letzte Zustellungen</string>
     <string name="server_other_services">Netflix, Prime Video und Apple TV können das nicht: keiner von ihnen bietet eine Möglichkeit zu erfragen, was du gesehen hast. Importiere stattdessen deren Export — ein erneuter Import erzeugt keine Duplikate.</string>
 
@@ -181,7 +181,7 @@
 
     <string name="cd_mark_episode_watched">%1$s als gesehen markieren</string>
     <string name="cd_mark_episode_unwatched">%1$s als ungesehen markieren</string>
-    <string name="cd_poster">Poster von %1$s</string>
+    <string name="cd_poster">Poster zu %1$s</string>
     <plurals name="cd_progress">
         <item quantity="one">%1$d von %2$d Folge gesehen</item>
         <item quantity="other">%1$d von %2$d Folgen gesehen</item>
@@ -545,4 +545,27 @@
     <string name="action_plex_use_webhook">Stattdessen einen Webhook nutzen</string>
     <string name="plex_webhook_note">Mit Plex Pass meldet dein Server Watch Guru sofort, wenn du etwas zu Ende geschaut hast, und Watch Guru braucht gar keine Plex-Anmeldung.</string>
     <string name="plex_privacy_note">Watch Guru speichert den Zugang, den Plex vergibt, verschlüsselt, liest nur deinen eigenen Verlauf und nie dein Passwort. Beim Trennen wird es auch bei Plex abgemeldet.</string>
+
+    <string name="connection_not_connected">Nicht verbunden.</string>
+    <string name="connection_working">Verbunden und zeichnet auf.</string>
+    <string name="connection_needs_attention">Verbunden, aber der letzte Versuch konnte nicht abgeschlossen werden.</string>
+    <string name="connection_run_recorded">%1$d erfasst</string>
+    <string name="connection_run_nothing_new">Nichts Neues</string>
+    <string name="connection_run_in_progress">Läuft</string>
+    <string name="connection_run_nothing_to_record">Nichts zu erfassen</string>
+    <string name="trakt_unavailable">Trakt kann von diesem Server gerade nicht verbunden werden.</string>
+    <string name="trakt_finish_failed">Trakt wurde nicht fertig verbunden. Fang hier noch einmal an.</string>
+    <string name="trakt_sync_failed">Diese Synchronisierung hat nicht geklappt. Versuch es noch einmal.</string>
+    <string name="trakt_action_failed">Das hat nicht geklappt. Versuch es noch einmal.</string>
+    <string name="server_connect_failed">Das hat nicht geklappt. Prüf den Benutzernamen und versuch es noch einmal.</string>
+    <string name="server_action_failed">Das hat nicht geklappt. Versuch es noch einmal.</string>
+    <string name="signin_session_expired">Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.</string>
+    <string name="signin_google_unavailable">Die Google-Anmeldung funktioniert in dieser Version von Watch Guru nicht. Bitte aktualisiere die App oder versuch es später noch einmal.</string>
+    <string name="signin_google_failed">Die Anmeldung mit Google hat nicht geklappt. Bitte versuch es noch einmal.</string>
+    <string name="signin_google_no_session">Mit Google angemeldet, aber Watch Guru konnte keine Sitzung starten. Bitte versuch es noch einmal.</string>
+    <string name="profile_app_language">App-Sprache</string>
+    <string name="stats_chart_spoken_empty">In diesem Zeitraum keine Sichtung erfasst.</string>
+    <string name="stats_chart_spoken_prefix">Gesehene Stunden nach Monat:\u0020</string>
+    <string name="stats_chart_spoken_month">%1$s, %2$s Stunden</string>
+    <string name="profile_group_language">Sprache</string>
 </resources>

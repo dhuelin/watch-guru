@@ -54,14 +54,14 @@ final class TraktModel {
                   Self.isTraktAuthorizationURL(url) else {
                 // Whatever the server sent, the app only ever sends the user
                 // to Trakt: a sign-in page anywhere else is not one to trust.
-                failureMessage = "Trakt cannot be connected from this server right now."
+                failureMessage = String(localized: "Trakt cannot be connected from this server right now.")
                 return nil
             }
             return url
         } catch {
             // A 409 here is the honest case: this server has no Trakt
             // application configured, and retrying changes nothing.
-            failureMessage = "Trakt cannot be connected from this server right now."
+            failureMessage = String(localized: "Trakt cannot be connected from this server right now.")
             return nil
         }
     }
@@ -73,7 +73,7 @@ final class TraktModel {
     /// Completes an authorisation from the URL the browser session returned.
     func finish(callback: URL) async {
         guard let parameters = Self.callbackParameters(callback) else {
-            failureMessage = "Trakt did not finish connecting. Try again."
+            failureMessage = String(localized: "Trakt did not finish connecting. Try again.")
             return
         }
         isBusy = true
@@ -84,7 +84,7 @@ final class TraktModel {
             let status = try await client.completeTrakt(code: parameters.code, state: parameters.state)
             state = .content(status)
         } catch {
-            failureMessage = "Trakt did not finish connecting. Start again from here."
+            failureMessage = String(localized: "Trakt did not finish connecting. Start again from here.")
         }
     }
 

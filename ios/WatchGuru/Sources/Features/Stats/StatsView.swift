@@ -75,13 +75,13 @@ struct StatsView: View {
                     // pretending to be one.
                     let months = MonthlyBreakdown.filled(stats.byMonth)
                     if months.count > 1 {
-                        SectionHeading("By month")
+                        SectionHeading(String(localized: "By month"))
                         MonthlyChart(months: months)
                     }
 
-                    Breakdown(heading: "Most watched", buckets: stats.topTitles)
-                    Breakdown(heading: "By genre", buckets: stats.byGenre)
-                    Breakdown(heading: "By service", buckets: stats.byService)
+                    Breakdown(heading: String(localized: "Most watched"), buckets: stats.topTitles)
+                    Breakdown(heading: String(localized: "By genre"), buckets: stats.byGenre)
+                    Breakdown(heading: String(localized: "By service"), buckets: stats.byService)
                 }
             }
             .padding()
@@ -105,13 +105,14 @@ private struct HeroTime: View {
             Text("Time watched")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            Text(stats.totalMinutes >= 60
-                 ? "\(stats.totalMinutes / 60) h"
-                 : "\(stats.totalMinutes) min")
+            (stats.totalMinutes >= 60
+                 ? Text("\(stats.totalMinutes / 60) h")
+                 : Text("\(stats.totalMinutes) min"))
                 .font(.system(.largeTitle, design: .default).weight(.semibold))
 
-            Text("\(stats.distinctTitles) titles · \(stats.totalMovieViewings) films · "
-                 + "\(stats.totalEpisodeViewings) episodes")
+            // One key, not two halves joined with +: a String sum is shown
+            // verbatim, and a translator cannot reorder half a sentence.
+            Text("\(stats.distinctTitles) titles · \(stats.totalMovieViewings) films · \(stats.totalEpisodeViewings) episodes")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -124,13 +125,12 @@ private struct StreakTiles: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                StatTile(value: "\(stats.currentStreakDays)", label: "Day streak")
-                StatTile(value: "\(stats.longestStreakDays)", label: "Longest streak")
+                StatTile(value: "\(stats.currentStreakDays)", label: String(localized: "Day streak"))
+                StatTile(value: "\(stats.longestStreakDays)", label: String(localized: "Longest streak"))
             }
             // The rule, stated. A streak whose arithmetic is a mystery feels
             // arbitrary, and an arbitrary streak is worse than none.
-            Text("A streak counts consecutive days with at least one viewing. "
-                 + "Yesterday still counts, so it does not break before the day is out.")
+            Text("A streak counts consecutive days with at least one viewing. Yesterday still counts, so it does not break before the day is out.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }

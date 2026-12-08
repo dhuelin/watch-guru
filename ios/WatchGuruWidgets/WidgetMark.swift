@@ -88,7 +88,7 @@ enum WidgetMark {
         var request = URLRequest(
             url: WidgetSharing.defaultBaseURL.appending(path: "api/v1/me/watch-events/episode")
         )
-        request.httpMethod = "POST"
+        request.httpMethod = "POST" // not copy
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(current.accessToken)", forHTTPHeaderField: "Authorization")
         // A widget's whole run is short-lived; a request that hangs is worse

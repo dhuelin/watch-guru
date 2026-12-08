@@ -216,9 +216,9 @@ private struct PlexLastSyncRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(result.imported == 1
-                ? "Recorded 1 viewing."
-                : "Recorded \(result.imported) viewings.")
+            result.imported == 1
+                ? Text("Recorded 1 viewing.")
+                : Text("Recorded \(result.imported) viewings.")
             if !result.problems.isEmpty {
                 Text("Could not be matched: \(result.problems.joined(separator: ", "))")
                     .font(.caption)

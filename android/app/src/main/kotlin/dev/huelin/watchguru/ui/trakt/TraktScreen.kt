@@ -51,6 +51,7 @@ import dev.huelin.watchguru.data.ConnectionActivity
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
+import dev.huelin.watchguru.ui.words
 
 /**
  * Connecting Trakt.
@@ -91,8 +92,10 @@ fun TraktScreen(
         }
     }
 
-    LaunchedEffect(error) {
-        error?.let {
+    val errorText = error?.let { stringResource(it) }
+
+    LaunchedEffect(errorText) {
+        errorText?.let {
             snackbarHostState.showSnackbar(it)
             viewModel.dismissError()
         }
@@ -240,7 +243,7 @@ private fun StatusLine(status: TraktStatusResponse, modifier: Modifier = Modifie
                     connected = status.connected,
                     account = status.account,
                     waiting = stringResource(R.string.trakt_waiting),
-                ),
+                ).words(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (lastSyncAt != null) {
@@ -298,7 +301,7 @@ private fun SyncRun(run: SyncRunResponse) {
         verticalAlignment = Alignment.Top,
     ) {
         Text(
-            text = ConnectionActivity.describe(run),
+            text = ConnectionActivity.describe(run).words(),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
         )

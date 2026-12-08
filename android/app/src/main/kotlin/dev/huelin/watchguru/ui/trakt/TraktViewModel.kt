@@ -3,6 +3,7 @@ package dev.huelin.watchguru.ui.trakt
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.SyncResultResponse
 import dev.huelin.watchguru.api.models.TraktStatusResponse
 import dev.huelin.watchguru.data.ApiResult
@@ -47,8 +48,9 @@ class TraktViewModel @Inject constructor(
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
+    /** A string resource, looked up by the screen, so it follows the app's language. */
+    private val _error = MutableStateFlow<Int?>(null)
+    val error: StateFlow<Int?> = _error.asStateFlow()
 
     private var loading: Job? = null
 
@@ -86,12 +88,12 @@ class TraktViewModel @Inject constructor(
                     if (isTraktAuthorizeUrl(result.value.authorizeUrl)) {
                         _authorizeUrl.value = result.value.authorizeUrl
                     } else {
-                        _error.value = "Trakt cannot be connected from this server right now."
+                        _error.value = R.string.trakt_unavailable
                     }
                 // A 409 here is the honest case: this server has no Trakt
                 // application, and no amount of retrying changes that.
                 is ApiResult.Failure -> _error.value =
-                    "Trakt cannot be connected from this server right now."
+                    R.string.trakt_unavailable
             }
             _busy.value = false
         }
@@ -104,7 +106,7 @@ class TraktViewModel @Inject constructor(
             when (val result = repository.completeTrakt(callback.code, callback.state)) {
                 is ApiResult.Success -> _status.value = UiState.Content(result.value)
                 is ApiResult.Failure -> {
-                    _error.value = "Trakt did not finish connecting. Start again from here."
+                    _error.value = R.string.trakt_finish_failed
                     _status.value = when (val status = repository.traktStatus()) {
                         is ApiResult.Success -> UiState.Content(status.value)
                         is ApiResult.Failure -> UiState.Error(status)
@@ -129,7 +131,7 @@ class TraktViewModel @Inject constructor(
                     _lastSync.value = result.value
                     load()
                 }
-                is ApiResult.Failure -> _error.value = "That sync did not work. Try again."
+                is ApiResult.Failure -> _error.value = R.string.trakt_sync_failed
             }
             _busy.value = false
         }
@@ -144,7 +146,7 @@ class TraktViewModel @Inject constructor(
                     _lastSync.value = null
                     load()
                 }
-                is ApiResult.Failure -> _error.value = "That did not work. Try again."
+                is ApiResult.Failure -> _error.value = R.string.trakt_action_failed
             }
             _busy.value = false
         }

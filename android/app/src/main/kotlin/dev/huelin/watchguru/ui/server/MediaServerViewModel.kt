@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.MediaServerStatusResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.WatchGuruRepository
@@ -53,8 +54,9 @@ class MediaServerViewModel @Inject constructor(
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
+    /** A string resource, looked up by the screen, so it follows the app's language. */
+    private val _error = MutableStateFlow<Int?>(null)
+    val error: StateFlow<Int?> = _error.asStateFlow()
 
     private var loading: Job? = null
 
@@ -90,7 +92,7 @@ class MediaServerViewModel @Inject constructor(
                 // connect without the username whose viewing counts, because
                 // their webhook fires for everybody on the server.
                 is ApiResult.Failure -> _error.value =
-                    "That did not work. Check the username and try again."
+                    R.string.server_connect_failed
             }
             _busy.value = false
         }
@@ -106,7 +108,7 @@ class MediaServerViewModel @Inject constructor(
                     _setUpHint.value = null
                     load()
                 }
-                is ApiResult.Failure -> _error.value = "That did not work. Try again."
+                is ApiResult.Failure -> _error.value = R.string.server_action_failed
             }
             _busy.value = false
         }
