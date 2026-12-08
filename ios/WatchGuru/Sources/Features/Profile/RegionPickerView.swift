@@ -74,7 +74,9 @@ struct RegionPickerView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        // Full height: the search field is always open, and at half height
+        // the keyboard would leave room for two rows.
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 

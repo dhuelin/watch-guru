@@ -232,7 +232,7 @@ fun ProfileScreen(
                         Text(
                             stringResource(
                                 R.string.profile_region_value,
-                                "${Regions.flag(state.value.region)} ${Regions.displayName(state.value.region)}".trim(),
+                                Regions.displayName(state.value.region),
                             ),
                         )
                     },

@@ -40,7 +40,9 @@ enum AccountIdentity {
     /// blank, or longer than the server's 128 characters.
     static func cleanName(_ draft: String) -> String? {
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.count <= 128 else { return nil }
+        // UTF-16 units, as the server's @Size counts, so an emoji-heavy name
+        // is refused here rather than by a 400.
+        guard !trimmed.isEmpty, trimmed.utf16.count <= 128 else { return nil }
         return trimmed
     }
 

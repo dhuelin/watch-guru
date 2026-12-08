@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -73,6 +75,7 @@ fun RegionPickerDialog(
         Regions.suggested(regions, currentRegion, deviceRegion)
     }
     val listState = rememberLazyListState()
+    val keyboard = LocalSoftwareKeyboardController.current
     // Back to the top when the query changes, so a search never opens
     // scrolled past its own first result.
     LaunchedEffect(query) { listState.scrollToItem(0) }
@@ -101,6 +104,7 @@ fun RegionPickerDialog(
                 }
             },
             singleLine = true,
+            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
             shape = MaterialTheme.shapes.extraLarge,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Words,

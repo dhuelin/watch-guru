@@ -62,7 +62,9 @@ struct ProfileView: View {
                         } label: {
                             LabeledContent {
                                 HStack(spacing: 6) {
-                                    Text(verbatim: "\(Regions.flag(user.region)) \(Regions.displayName(user.region))")
+                                    Text(verbatim: Regions.flag(user.region))
+                                        .accessibilityHidden(true)
+                                    Text(Regions.displayName(user.region))
                                     Image(systemName: "chevron.up.chevron.down")
                                         .font(.footnote.weight(.semibold))
                                         .accessibilityHidden(true)
