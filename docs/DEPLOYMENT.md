@@ -8,7 +8,7 @@ minutes cost several times a Linux minute.
 |---|---|---|
 | `backend.yml` | push/PR touching `backend/**` | Build, full test suite against a Testcontainers Postgres, OpenAPI drift check |
 | `android.yml` | push/PR touching `android/**`, `tools/**` or `VERSION` | `assembleDebug` and unit tests |
-| `ios.yml` | push/PR touching `ios/**`, `tools/**` or `VERSION` | XcodeGen, build and test on a simulator |
+| `ios.yml` | PR touching `ios/**`, `tools/**` or `VERSION` (not again on merge; or by hand) | XcodeGen, build and test on a simulator |
 | `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag | Test → build image → publish to GHCR → deploy |
 | `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag | Signed App Bundle; on a tag, a GitHub release with the `.aab` attached, and uploaded to Play when configured |
 
