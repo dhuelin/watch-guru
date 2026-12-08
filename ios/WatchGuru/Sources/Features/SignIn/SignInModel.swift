@@ -83,7 +83,7 @@ final class SignInModel {
         switch result {
         case .success(let authorization):
             guard let nonce else {
-                state = .failed("That sign-in could not be completed. Please try again.")
+                state = .failed(String(localized: "That sign-in could not be completed. Please try again."))
                 return
             }
             await store(authorization, nonce: nonce)
@@ -103,7 +103,7 @@ final class SignInModel {
             let data = credential.identityToken,
             let token = String(data: data, encoding: .utf8)
         else {
-            state = .failed("Apple did not return an identity token.")
+            state = .failed(String(localized: "Apple did not return an identity token."))
             return
         }
 
@@ -119,7 +119,7 @@ final class SignInModel {
             // configuration mismatch — the bundle id is not in the backend's
             // audience list — so the message says the session failed rather
             // than blaming the sign-in.
-            state = .failed("Signed in with Apple, but Watch Guru couldn't start a session. Please try again.")
+            state = .failed(String(localized: "Signed in with Apple, but Watch Guru couldn't start a session. Please try again."))
             return
         }
 
@@ -191,7 +191,7 @@ final class SignInModel {
         guard state == .signedIn else { return }
         // As on sign-out: the next person to sign in is not counted as this one.
         UsageAnalytics.signedOut()
-        state = .failed("Your session expired. Please sign in again.")
+        state = .failed(String(localized: "Your session expired. Please sign in again."))
     }
 
     private static func format(_ name: PersonNameComponents) -> String? {

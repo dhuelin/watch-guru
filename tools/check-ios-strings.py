@@ -291,6 +291,103 @@ def unlocalised_copy(bundle: Bundle) -> list[str]:
                 )
     return found
 
+
+# The third pass, and the widest. The two above only see a literal in a
+# position they already know to be localising, or returned from a
+# String-producing body. Copy also reaches a screen through a ternary
+# (`Text(a ? "x" : "y")`), a `+` that splits a sentence for line length, a
+# String-typed parameter of the project's own views, a model's failure
+# message, or an `.alert` title -- and every one of those was found in a German
+# build, still in English, by reading screens rather than by a check.
+#
+# So this one is deliberately blunt: any literal that looks like copy must be a
+# catalogue key. Interpolations are compared as placeholders, because the key
+# SwiftUI builds from "Next: \(code)" is "Next: %@" and which specifier it
+# picks depends on a type this script cannot see. Being a key is necessary,
+# not sufficient -- Text(String) still shows a String verbatim -- but a literal
+# that is not a key is untranslatable for certain, and that is the half a
+# script can decide.
+#
+# A literal that is not copy (a header name, an asset name, a plist key) is
+# marked on its line with `// not copy`, which says so to the next reader too.
+NOT_COPY_MARKER = "// not copy"
+
+# Calls whose literal is never shown to a user.
+NEVER_SHOWN = re.compile(
+    r"\b(?:Logger|logger|precondition|preconditionFailure|fatalError|assert|"
+    r"assertionFailure|print|os_log|Image|Color|systemImage|UserDefaults|"
+    r"AppStorage|SceneStorage|Notification\.Name|accessibilityIdentifier|"
+    r"forHTTPHeaderField|URL)\b"
+)
+
+TRIPLE_QUOTED = re.compile(r'"""(.*?)"""', re.S)
+
+
+def as_placeholders(literal: str) -> str:
+    """Interpolations and format specifiers both become a bare `%`."""
+    out: list[str] = []
+    index = 0
+    while index < len(literal):
+        if literal.startswith("\\(", index):
+            depth = 0
+            end = index + 1
+            while end < len(literal):
+                if literal[end] == "(":
+                    depth += 1
+                elif literal[end] == ")":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                end += 1
+            out.append("%")
+            index = end + 1
+        else:
+            out.append(literal[index])
+            index += 1
+    return re.sub(r"%(?:\d\$)?(?:lld|ld|d|@|lf|f|\.\d+f)", "%", "".join(out))
+
+
+def looks_like_copy(literal: str) -> bool:
+    shape = as_placeholders(literal)
+    words = shape.replace("%", "")
+    if not re.search(r"[A-Za-z]{2,}", words):
+        return False
+    if not (shape[:1].isupper() or " " in shape):
+        return False
+    # Identifiers, paths, reverse-DNS names and URLs.
+    if re.fullmatch(r"[A-Za-z0-9_.\-/:]+", shape) and " " not in shape:
+        return not re.fullmatch(r"[A-Za-z0-9_\-.]*[._\-/:][A-Za-z0-9_\-./:]*", shape) \
+            and not re.fullmatch(r"[A-Z][a-z]+(?:[A-Z][a-z0-9]*)+", shape)
+    return "://" not in shape
+
+
+def copy_without_entry(bundle: Bundle, keys: set[str]) -> list[str]:
+    shapes = {as_placeholders(key) for key in keys}
+    found: list[str] = []
+    for path in swift_files(bundle):
+        real = path.read_text()
+        raw_lines = real.splitlines()
+        text = without_comments(real)
+        # A multi-line literal is one key that no single-line pattern sees
+        # whole; the first pass matches those where they are keys.
+        text = TRIPLE_QUOTED.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+        for number, line in enumerate(text.splitlines(), start=1):
+            if NOT_COPY_MARKER in raw_lines[number - 1] or NEVER_SHOWN.search(line):
+                continue
+            for literal in LITERAL.finditer(line):
+                value = literal.group(1)
+                if not looks_like_copy(value):
+                    continue
+                if value in keys or as_placeholders(value) in shapes:
+                    continue
+                found.append(
+                    f"{path.relative_to(ROOT)}:{number}: {value!r} looks like copy "
+                    f"but is not in {bundle.name}'s catalogue — add it (and check "
+                    f"the call site localises it), or mark the line {NOT_COPY_MARKER!r}"
+                )
+    return found
+
+
 def main() -> int:
     problems: list[str] = []
     notes: list[str] = []
@@ -300,6 +397,8 @@ def main() -> int:
         found, said, keys, files = check(bundle)
         problems += found
         problems += unlocalised_copy(bundle)
+        if bundle.catalogue.exists():
+            problems += copy_without_entry(bundle, set(entries_in(bundle.catalogue)[0]))
         notes += said
         summary.append(f"{bundle.name}: {keys} keys over {files} source files")
 

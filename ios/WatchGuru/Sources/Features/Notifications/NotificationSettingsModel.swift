@@ -139,7 +139,7 @@ final class NotificationSettingsModel {
             // global switch and the list cannot drift apart.
             state = .content(try await request())
         } catch {
-            failureMessage = "That could not be saved. Please try again."
+            failureMessage = String(localized: "That could not be saved. Please try again.")
         }
     }
 }

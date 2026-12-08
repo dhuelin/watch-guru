@@ -50,6 +50,7 @@ import dev.huelin.watchguru.data.ConnectionActivity
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
+import dev.huelin.watchguru.ui.words
 
 /**
  * Connecting a media server.
@@ -76,8 +77,10 @@ fun MediaServerScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(error) {
-        error?.let {
+    val errorText = error?.let { stringResource(it) }
+
+    LaunchedEffect(errorText) {
+        errorText?.let {
             snackbarHostState.showSnackbar(it)
             viewModel.dismissError()
         }
@@ -277,7 +280,7 @@ private fun StatusLine(status: MediaServerStatusResponse, modifier: Modifier = M
                     connected = status.connected,
                     account = status.account,
                     waiting = stringResource(R.string.server_waiting, status.serviceName),
-                ),
+                ).words(),
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (lastSyncAt != null) {
@@ -355,7 +358,7 @@ private fun Delivery(run: SyncRunResponse) {
         verticalAlignment = Alignment.Top,
     ) {
         Text(
-            text = ConnectionActivity.describe(run),
+            text = ConnectionActivity.describe(run).words(),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
         )

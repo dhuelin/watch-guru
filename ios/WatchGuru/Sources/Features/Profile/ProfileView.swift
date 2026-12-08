@@ -16,6 +16,7 @@ struct ProfileView: View {
     @State private var regionFailed = false
     @State private var isSavingRegion = false
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         Group {
@@ -141,10 +142,27 @@ struct ProfileView: View {
                         }
                     }
                     Section {
-                        // Read-only, and named rather than coded: "en-US" and
-                        // "UTC" are what the server stores, not what a reader
-                        // recognises.
-                        LabeledContent("Language", value: AccountIdentity.languageName(user.language))
+                        // The language the app is actually showing, and a way
+                        // to change it. iOS keeps a per-app language in the
+                        // app's own page in Settings (since iOS 13), which is
+                        // where Instagram and Spotify send people too: one system-wide answer, not a second picker
+                        // here that could disagree with it. The account's
+                        // stored language was shown before, but it is the
+                        // server's default and not what the screens use.
+                        Button {
+                            openURL(URL(string: UIApplication.openSettingsURLString)!)
+                        } label: {
+                            HStack {
+                                LabeledContent("App language", value: AppLanguage.displayName())
+                                // It leaves the app, so it says so.
+                                Image(systemName: "arrow.up.forward.app")
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .tint(.primary)
+                        // Read-only, and named rather than coded: "UTC" is
+                        // what the server stores, not what a reader recognises.
                         LabeledContent("Time zone", value: AccountIdentity.timeZoneName(user.timeZone))
                         // The one preference here kept on the phone rather
                         // than the account, which is why it is a control
@@ -152,6 +170,11 @@ struct ProfileView: View {
                         appearancePicker
                     } header: {
                         Text("Preferences")
+                    } footer: {
+                        // iOS shows the Language row on the app's Settings
+                        // page only when the phone has more than one preferred
+                        // language, so the way to get it is said here.
+                        Text("Opens Settings. If Language is missing there, add a second language under General > Language & Region.")
                     }
                     // Only where the law gives the user a say over ad consent
                     // after the first answer (EEA, UK, Switzerland): Google's

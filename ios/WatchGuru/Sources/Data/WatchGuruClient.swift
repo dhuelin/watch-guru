@@ -53,9 +53,9 @@ actor WatchGuruClient {
     /// client.
     private func applyAuthorization() {
         if let session = tokens.tokens() {
-            configuration.customHeaders["Authorization"] = "Bearer \(session.accessToken)"
+            configuration.customHeaders["Authorization"] = "Bearer \(session.accessToken)" // not copy
         } else {
-            configuration.customHeaders.removeValue(forKey: "Authorization")
+            configuration.customHeaders.removeValue(forKey: "Authorization") // not copy
         }
     }
 

@@ -103,8 +103,7 @@ struct TraktView: View {
                 )
                 .font(.subheadline)
             } footer: {
-                Text("You approve it on trakt.tv in your browser; Watch Guru never sees your "
-                    + "Trakt password.")
+                Text("You approve it on trakt.tv in your browser; Watch Guru never sees your Trakt password.")
             }
 
             Section {
@@ -131,9 +130,9 @@ struct TraktView: View {
                     .disabled(model.isBusy)
                 }
             } footer: {
-                Text(status.connected
-                    ? "Syncing also runs by itself every couple of hours."
-                    : "This opens trakt.tv. Approve there and you come straight back here.")
+                status.connected
+                    ? Text("Syncing also runs by itself every couple of hours.")
+                    : Text("This opens trakt.tv. Approve there and you come straight back here.")
             }
 
             if !status.recentRuns.isEmpty {
@@ -168,7 +167,7 @@ private struct StatusRow: View {
                 Text(ConnectionActivity.summary(
                     connected: status.connected,
                     account: status.account,
-                    waiting: "Approve the connection in your browser, then come back here."))
+                    waiting: String(localized: "Approve the connection in your browser, then come back here.")))
             } icon: {
                 Image(systemName: icon).foregroundStyle(tint)
             }
@@ -212,9 +211,9 @@ private struct LastSyncRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(result.imported == 1
-                ? "Recorded 1 viewing."
-                : "Recorded \(result.imported) viewings.")
+            result.imported == 1
+                ? Text("Recorded 1 viewing.")
+                : Text("Recorded \(result.imported) viewings.")
             if !result.problems.isEmpty {
                 Text("Could not be matched: \(result.problems.joined(separator: ", "))")
                     .font(.caption)
