@@ -33,20 +33,26 @@ struct LibraryView: View {
     private func content(_ model: LibraryModel) -> some View {
         @Bindable var model = model
 
-        Group {
-            if let items = model.state.value {
-                grid(items, model: model)
-            } else {
-                // No scrolling content here, so the chips simply sit under
-                // the large title, where the grid's pinned header puts them.
-                VStack(spacing: 0) {
-                    filterChips(model)
+        // One scroll view in every state, the chips as its first row. They
+        // used to be a safe-area inset over the content, which took the
+        // place of the large title and hid it until a pull to refresh. Now
+        // the title shows, the chips sit under it and scroll away with the
+        // shelf, the way Apple Music's library and the TV app do it, and
+        // the title collapses into the bar on scroll in every state.
+        ScrollView {
+            // Lazy, so the posters below the fold still load as they scroll in.
+            LazyVStack(alignment: .leading, spacing: 0) {
+                filterChips(model)
+                if let items = model.state.value {
+                    shelf(items)
+                } else {
                     placeholder(model)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .background(Color.screenBackground)
             }
         }
+        .background(Color.screenBackground)
+        .refreshable { await model.load() }
+        .sensoryFeedback(.selection, trigger: model.filter)
         .navigationDestination(for: Int64.self) { titleId in
             TitleDetailView(titleId: titleId)
         }
@@ -74,9 +80,10 @@ struct LibraryView: View {
     private func placeholder(_ model: LibraryModel) -> some View {
         switch model.state {
         case .loading:
-            SkeletonList()
+            skeletonShelf
         case .failed(let failure):
             FailureView(failure: failure) { Task { await model.load() } }
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
         default:
             if let filter = model.filter {
                 // The library is not empty, the filter is. Saying "nothing
@@ -87,40 +94,44 @@ struct LibraryView: View {
                 } actions: {
                     Button("Show all") { model.filter = nil }
                 }
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
             } else {
                 ContentUnavailableView(
                     "Nothing tracked yet",
                     systemImage: "books.vertical",
                     description: Text("Search for a film or series to get started.")
                 )
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
             }
         }
+    }
+
+    /// Grey posters in the shelf's own grid while it loads, so the screen
+    /// does not change shape when the real one arrives.
+    private var skeletonShelf: some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
+            ForEach(0..<9, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 6) {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.secondary.opacity(0.15))
+                        .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Color.secondary.opacity(0.15))
+                        .frame(height: 12)
+                        .padding(.trailing, 16)
+                }
+            }
+        }
+        .padding([.horizontal, .bottom])
+        .padding(.top, 4)
+        .accessibilityElement()
+        .accessibilityLabel(Text("Loading"))
     }
 
     /// The library as a shelf of posters at every width: three across on a
     /// phone, as many as fit on an iPad. Posters are what people recognise a
     /// title by. Removal is in each poster's context menu, with the same
     /// confirmation the swipe used to ask.
-    private func grid(_ items: [WatchlistItemResponse], model: LibraryModel) -> some View {
-        // The chips are the grid's pinned section header, inside the scroll
-        // view, the way Apple Music, the TV app and the App Store put filters
-        // under a large title. As a safe-area inset over the scroll view they
-        // sat where the large title belongs and hid it until a pull to
-        // refresh. Here the title shows, collapses into the bar as the shelf
-        // scrolls, and the chips stay pinned just under it.
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                Section {
-                    shelf(items)
-                } header: {
-                    filterChips(model)
-                }
-            }
-        }
-        .background(Color.screenBackground)
-        .refreshable { await model.load() }
-    }
-
     private func shelf(_ items: [WatchlistItemResponse]) -> some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
             ForEach(items, id: \.id) { item in
@@ -167,10 +178,12 @@ struct LibraryView: View {
                     }
                 }
             }
-            .padding(.horizontal)
             .padding(.vertical, 8)
         }
-        .background(Color.screenBackground)
+        // Margins on the scroll content rather than padding, so the first
+        // chip lines up with the posters and the title yet still scrolls to
+        // the screen edge.
+        .contentMargins(.horizontal, 16, for: .scrollContent)
     }
 
     /// One sentence per status rather than "Nothing %@": German declines what
