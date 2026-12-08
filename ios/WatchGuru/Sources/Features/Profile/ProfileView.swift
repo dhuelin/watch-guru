@@ -24,24 +24,39 @@ struct ProfileView: View {
             case .content(let user), .refreshing(let user):
                 List {
                     Section {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(user.displayName).font(.headline)
-                            // A synthetic relay address is not shown: it is
-                            // not something anyone can write to, and under the
-                            // name it read as who the user is.
-                            if let email = AccountIdentity.visibleEmail(user.email) {
-                                Text(email).font(.subheadline).foregroundStyle(.secondary)
+                        HStack(spacing: 14) {
+                            // The initials on the brand colour: an avatar
+                            // without asking for a photo.
+                            Text(PosterView.initials(of: user.displayName))
+                                .font(.system(size: 24, weight: .bold))
+                                .foregroundStyle(Color.onAccent)
+                                .frame(width: 60, height: 60)
+                                .background(Color.accentColor, in: Circle())
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(user.displayName).font(.title3.bold())
+                                // A synthetic relay address is not shown: it is
+                                // not something anyone can write to, and under the
+                                // name it read as who the user is.
+                                if let email = AccountIdentity.visibleEmail(user.email) {
+                                    Text(email).font(.subheadline).foregroundStyle(.secondary)
+                                }
                             }
                         }
+                        .padding(.vertical, 4)
                     }
                     // Grouped by what each row is about, rather than one card
                     // of nine unrelated links.
                     Section("Your viewing") {
-                        NavigationLink("Viewing history") {
+                        NavigationLink {
                             HistoryView()
+                        } label: {
+                            SettingsLabel("Viewing history", systemImage: "clock.arrow.circlepath", tint: .purple)
                         }
-                        NavigationLink("Statistics") {
+                        NavigationLink {
                             StatsView()
+                        } label: {
+                            SettingsLabel("Statistics", systemImage: "chart.bar.fill", tint: .blue)
                         }
                     }
                     Section {
@@ -53,7 +68,11 @@ struct ProfileView: View {
                                 Task { await setRegion(code) }
                             }
                         } label: {
-                            LabeledContent("Region", value: Regions.displayName(user.region))
+                            LabeledContent {
+                                Text(Regions.displayName(user.region))
+                            } label: {
+                                SettingsLabel("Region", systemImage: "globe.europe.africa.fill", tint: .green)
+                            }
                         }
                         // Closed while a change is in flight. Two picks in a
                         // row would be two PATCHes that can answer out of
@@ -63,8 +82,10 @@ struct ProfileView: View {
                         // Beside Region, because together they answer one
                         // question: region decides which offers exist, this
                         // decides which of them the user can already watch.
-                        NavigationLink("My services") {
+                        NavigationLink {
                             MyServicesView()
+                        } label: {
+                            SettingsLabel("My services", systemImage: "play.tv.fill", tint: .brown)
                         }
                     } header: {
                         Text("Where to watch")
@@ -78,17 +99,25 @@ struct ProfileView: View {
                         // Sign-in first, because it works without Plex Pass;
                         // the webhook is one tap further in for those who
                         // have it.
-                        NavigationLink("Connect Plex") {
+                        NavigationLink {
                             PlexAccountView()
+                        } label: {
+                            SettingsLabel("Connect Plex", systemImage: "server.rack", tint: .orange)
                         }
-                        NavigationLink("Connect Jellyfin") {
+                        NavigationLink {
                             MediaServerView(service: "jellyfin")
+                        } label: {
+                            SettingsLabel("Connect Jellyfin", systemImage: "externaldrive.connected.to.line.below", tint: .indigo)
                         }
-                        NavigationLink("Connect Emby") {
+                        NavigationLink {
                             MediaServerView(service: "emby")
+                        } label: {
+                            SettingsLabel("Connect Emby", systemImage: "externaldrive.fill", tint: .mint)
                         }
-                        NavigationLink("Connect Trakt") {
+                        NavigationLink {
                             TraktView()
+                        } label: {
+                            SettingsLabel("Connect Trakt", systemImage: "arrow.triangle.2.circlepath", tint: .red)
                         }
                     }
                     Section("Data") {
@@ -96,16 +125,20 @@ struct ProfileView: View {
                         // connection is the better answer for anyone who has
                         // one, and a file import is what is left for everybody
                         // else.
-                        NavigationLink("Import a watch history") {
+                        NavigationLink {
                             ImportView()
+                        } label: {
+                            SettingsLabel("Import a watch history", systemImage: "square.and.arrow.down.fill", tint: .teal)
                         }
                     }
                     Section {
                         // Its own screen rather than a switch here: there is a
                         // global setting and one per series, and a list of
                         // series does not belong on the profile screen.
-                        NavigationLink("Notifications") {
+                        NavigationLink {
                             NotificationSettingsView()
+                        } label: {
+                            SettingsLabel("Notifications", systemImage: "bell.badge.fill", tint: .pink)
                         }
                     }
                     Section {
@@ -170,6 +203,7 @@ struct ProfileView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                .screenBackground()
             case .failed(let failure):
                 // Appearance stays reachable when the profile cannot load: it
                 // is kept on the phone, and being offline is no reason to be

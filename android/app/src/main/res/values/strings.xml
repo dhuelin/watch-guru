@@ -621,4 +621,8 @@
     <string name="stats_chart_spoken_prefix">Hours watched by month:\u0020</string>
     <string name="stats_chart_spoken_month">%1$s, %2$s hours</string>
     <string name="profile_group_language">Language</string>
+    <!-- Poster-first redesign (Dec 2026): Up Next's shelves and the line under a library poster. -->
+    <string name="shelf_continue_watching">Continue watching</string>
+    <string name="shelf_your_queue">Your queue</string>
+    <string name="library_progress_short">%1$d of %2$d watched</string>
 </resources>

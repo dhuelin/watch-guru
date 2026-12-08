@@ -116,12 +116,9 @@ struct HomeView: View {
                 .cardList()
                 .refreshable { await model.load() }
             } else {
-                List {
-                    rows(entries, model: model)
-                }
-                .cardList()
-                .refreshable { await model.load() }
-                .navigationDestination(for: Int64.self) { TitleDetailView(titleId: $0) }
+                UpNextShelves(entries: entries, model: model)
+                    .refreshable { await model.load() }
+                    .navigationDestination(for: Int64.self) { TitleDetailView(titleId: $0) }
             }
         } else {
             switch model.state {
@@ -293,5 +290,250 @@ private struct UpNextRow: View {
         } else {
             entry.nextEpisodeCode
         }
+    }
+}
+
+/// Up Next at compact width: the series most recently watched as a row of
+/// large episode stills to swipe through, then the rest as a compact queue.
+///
+/// Artwork first, because people find a show by its picture faster than by
+/// its name, and the still is of the very episode the card offers. Each card
+/// and each queue row keeps its own Mark watched button; a swipe on a row of
+/// a scroll view is not a thing, and the button was always the way people
+/// found the action anyway.
+private struct UpNextShelves: View {
+    let entries: [UpNextResponse]
+    let model: HomeModel
+
+    /// How many series get a large card. Enough to swipe through, few enough
+    /// that the queue below is still in reach.
+    static let heroCount = 5
+
+    var body: some View {
+        let hero = Array(entries.prefix(Self.heroCount))
+        let queue = Array(entries.dropFirst(Self.heroCount))
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                ShelfTitle("Continue watching")
+                    .padding(.horizontal)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        ForEach(hero, id: \.titleId) { entry in
+                            UpNextHeroCard(
+                                entry: entry,
+                                busy: model.marking.contains(entry.titleId)
+                            ) {
+                                Task { await model.markWatched(entry) }
+                            }
+                            // One card and a slice of the next, so it is plain
+                            // that the row scrolls.
+                            // Capped, so a phone in landscape does not get a
+                            // card taller than the screen.
+                            .containerRelativeFrame(.horizontal) { width, _ in
+                                min(hero.count == 1 ? width : width * 0.82, 480)
+                            }
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .contentMargins(.horizontal, 16, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+
+                if !queue.isEmpty {
+                    ShelfTitle("Your queue")
+                        .padding(.horizontal)
+                        .padding(.top, 12)
+
+                    LazyVStack(spacing: 0) {
+                        ForEach(queue, id: \.titleId) { entry in
+                            UpNextQueueRow(
+                                entry: entry,
+                                busy: model.marking.contains(entry.titleId)
+                            ) {
+                                Task { await model.markWatched(entry) }
+                            }
+                            if entry.titleId != queue.last?.titleId {
+                                Divider().padding(.leading, 72)
+                            }
+                        }
+                    }
+                    .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding(.horizontal)
+                }
+            }
+            .padding(.vertical, 8)
+        }
+        .background(Color.screenBackground)
+    }
+}
+
+/// One series as a large card: the next episode's still, the series and
+/// episode over its darkened lower edge, a strip of progress along the
+/// bottom, and the button that records the episode.
+private struct UpNextHeroCard: View {
+    let entry: UpNextResponse
+    let busy: Bool
+    let markWatched: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // At accessibility sizes the words go under the picture rather than
+        // over it, where they would cover the still and still not fit.
+        let textBelow = typeSize.isAccessibilitySize
+
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .bottomTrailing) {
+                NavigationLink(value: entry.titleId) {
+                    // Scrim and words as overlays on the still, so they take
+                    // its size: as ZStack siblings inside two scroll views the
+                    // gradient got no height and shrank to a thin band.
+                    StillView(
+                        url: entry.nextEpisodeStillUrl.flatMap(URL.init(string:)),
+                        fallbackURL: entry.posterUrl.flatMap(URL.init(string:)),
+                        title: entry.primaryTitle
+                    )
+                    .overlay {
+                        if !textBelow {
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0.35),
+                                    .init(color: .black.opacity(0.85), location: 1),
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        }
+                    }
+                    .overlay(alignment: .bottomLeading) {
+                        if !textBelow {
+                            labels
+                                .foregroundStyle(.white)
+                                .padding(.leading, 14)
+                                .padding(.trailing, 68)
+                                .padding(.bottom, 14)
+                        }
+                    }
+                    .overlay(alignment: .topLeading) {
+                        Text(entry.nextEpisodeCode)
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+                            .padding(12)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(accessibilityText)
+                .accessibilityAddTraits(.isButton)
+
+                CheckCircleButton(
+                    style: .filled,
+                    busy: busy,
+                    accessibilityLabel: Text("Mark \(entry.nextEpisodeCode) of \(entry.primaryTitle) watched")
+                ) {
+                    markWatched()
+                }
+                .padding(12)
+                .sensoryFeedback(.success, trigger: entry.watchedEpisodes)
+            }
+
+            if entry.airedEpisodes > 0 {
+                ProgressStrip(fraction: Double(entry.watchedEpisodes) / Double(entry.airedEpisodes))
+            }
+
+            if textBelow {
+                labels
+                    .padding(14)
+                    .accessibilityHidden(true)
+            }
+        }
+        .background(Color.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private var labels: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(entry.primaryTitle)
+                .font(.title3.bold())
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            Text(episodeLine)
+                .font(.subheadline)
+                .opacity(0.85)
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+        }
+    }
+
+    private var episodeLine: String {
+        entry.nextEpisodeName.map { "\(entry.nextEpisodeCode) · \($0)" } ?? entry.nextEpisodeCode
+    }
+
+    private var accessibilityText: Text {
+        var text = Text(entry.primaryTitle) + Text(verbatim: ", ") + Text(episodeLine)
+        if entry.airedEpisodes > 0 {
+            text = text + Text(verbatim: ", ")
+                + Text("\(entry.watchedEpisodes) of \(entry.airedEpisodes) episodes watched")
+        }
+        return text
+    }
+}
+
+/// One series in the queue under the cards: a small poster, the episode,
+/// how far in, and the same Mark watched button, outlined.
+private struct UpNextQueueRow: View {
+    let entry: UpNextResponse
+    let busy: Bool
+    let markWatched: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        HStack(spacing: 12) {
+            NavigationLink(value: entry.titleId) {
+                HStack(spacing: 12) {
+                    PosterView(url: entry.posterUrl.flatMap(URL.init(string:)), title: entry.primaryTitle)
+                        .frame(width: typeSize.isAccessibilitySize ? 64 : 46)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(entry.primaryTitle)
+                            .font(.headline)
+                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                        Text(entry.nextEpisodeName.map { "\(entry.nextEpisodeCode) · \($0)" } ?? entry.nextEpisodeCode)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                        if entry.airedEpisodes > 0 {
+                            ProgressView(
+                                value: Double(entry.watchedEpisodes),
+                                total: Double(entry.airedEpisodes)
+                            )
+                            .accessibilityLabel(
+                                "\(entry.watchedEpisodes) of \(entry.airedEpisodes) episodes watched"
+                            )
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            CheckCircleButton(
+                style: .outlined,
+                busy: busy,
+                accessibilityLabel: Text("Mark \(entry.nextEpisodeCode) of \(entry.primaryTitle) watched")
+            ) {
+                markWatched()
+            }
+            .sensoryFeedback(.success, trigger: entry.watchedEpisodes)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
     }
 }

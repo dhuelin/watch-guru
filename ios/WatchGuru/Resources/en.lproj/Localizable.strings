@@ -524,6 +524,12 @@
 "Block @%@" = "Block @%@";
 "%lld of %lld right" = "%1$lld of %2$lld right";
 
+/* MARK: Poster-first redesign (Dec 2026)
+
+   Up Next's shelves. */
+"Continue watching" = "Continue watching";
+"Your queue" = "Your queue";
+
 /* MARK: Copy that reached a screen without an entry
    Found by the stricter check in tools/check-ios-strings.py (any literal that
    looks like copy, not only one already in a localising position). Several were

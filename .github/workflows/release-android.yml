@@ -40,6 +40,9 @@ permissions:
 jobs:
   bundle:
     name: Build signed App Bundle
+    # dev is the default branch, so "Run workflow" starts on it. Only main
+    # and release tags ever ship; a manual run from any other ref stops here.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
