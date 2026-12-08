@@ -1,6 +1,6 @@
 # Build, test and deployment
 
-Six GitHub workflows, plus Xcode Cloud for iOS builds (below). Each is path-filtered so a change to one component does not
+Six GitHub workflows, plus Xcode Cloud for iOS builds (below). The build ones are path-filtered so a change to one component does not
 spin up another's toolchain — which matters most for iOS, since macOS runner
 minutes cost several times a Linux minute.
 
