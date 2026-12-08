@@ -6,3 +6,5 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Updates go through dev like everything else.
+    target-branch: dev
