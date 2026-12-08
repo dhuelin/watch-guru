@@ -160,7 +160,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.huelin.watchguru
         # The Apple team that signs. In here, not picked in Xcode, because the
-        # project is regenerated on every Xcode Cloud build and a team chosen
+        # project is regenerated on every CI build and a team chosen
         # in the UI would not survive. Not a secret.
         DEVELOPMENT_TEAM: P46W22T3X8
         CODE_SIGN_STYLE: Automatic

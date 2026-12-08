@@ -1,0 +1,178 @@
+name: Release iOS
+
+# Archives the iPhone/iPad app, signs it and uploads it to App Store Connect,
+# where it shows up in TestFlight for the internal group after Apple's
+# processing (5 to 30 minutes). Uploading publishes nothing: a build reaches
+# the App Store only when it is submitted for review by hand.
+#
+#   - every merge to dev that touches the iOS app -> TestFlight
+#   - a v* tag on main                             -> TestFlight (the release build)
+#   - "Run workflow" from dev or main
+#
+# Same approach as the Schuessele app: a GitHub macOS runner with Xcode's
+# cloud signing and an App Store Connect API key, so no certificate or
+# profile is stored anywhere. Xcode Cloud is not used (see docs/DEPLOYMENT.md).
+# This repository is public, so the macOS minutes cost nothing.
+#
+# Repository secrets (docs/DEPLOYMENT.md#ios-testflight-from-github-actions):
+#   ASC_KEY_ID      the Team key's id (10 characters)
+#   ASC_ISSUER_ID   the issuer id shown above the Team Keys list
+#   ASC_KEY_P8      the whole AuthKey_<id>.p8 file
+# Until they exist the workflow skips with a notice instead of failing, so
+# it sends no failure e-mails.
+on:
+  push:
+    branches: [dev]
+    tags: ['v*']
+    # GitHub ignores path filters for tags: a tag always builds.
+    paths:
+      - 'ios/**'
+      - 'tools/**'
+      - 'VERSION'
+      - '.github/workflows/release-ios.yml'
+  workflow_dispatch:
+
+# Two quick merges to dev: the second build replaces the first, so only the
+# newest code is built. A tag build is never cancelled.
+concurrency:
+  group: release-ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/dev' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # On a cheap Linux runner: are the signing secrets there at all? Without
+  # them the macOS job is skipped, not failed, so no failure e-mail.
+  secrets:
+    name: Check the signing secrets
+    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          missing=""
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::TestFlight upload skipped: secrets not set:$missing (docs/DEPLOYMENT.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  upload:
+    name: Archive and upload to TestFlight
+    needs: secrets
+    if: needs.secrets.outputs.ready == 'true'
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    defaults:
+      run:
+        working-directory: ios
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, so a tag can be checked against main below.
+          fetch-depth: ${{ startsWith(github.ref, 'refs/tags/') && '0' || '1' }}
+
+      # A tag on a commit that never reached main would ship unreviewed code.
+      - name: Check the tag is on main
+        if: startsWith(github.ref, 'refs/tags/')
+        working-directory: .
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main. Merge dev into main first, then tag main."
+            exit 1
+          fi
+
+      - name: Check the version
+        working-directory: .
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            python3 tools/check-version.py --tag "$GITHUB_REF_NAME"
+          else
+            python3 tools/check-version.py
+          fi
+
+      # App Store Connect only takes builds made with a current SDK: use the
+      # newest stable Xcode on the runner, not the image default.
+      - name: Newest Xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -v -i -E 'beta|rc' | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Write the API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+
+      # Build number = run number + 100. It only goes up, and the offset
+      # keeps it clear of builds uploaded by hand from Xcode (1, 2, ...).
+      # The version comes from project.yml, which check-version.py has just
+      # held equal to VERSION.
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project WatchGuru.xcodeproj \
+            -scheme WatchGuru \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/WatchGuru.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CURRENT_PROJECT_VERSION="$(( ${{ github.run_number }} + 100 ))" \
+            | xcbeautify
+
+      - name: Sign and upload to App Store Connect
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>testFlightInternalTestingOnly</key><${{ github.ref == 'refs/heads/dev' && 'true' || 'false' }}/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/WatchGuru.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "::notice::Uploaded $(cat ../VERSION) build $(( ${{ github.run_number }} + 100 )) to App Store Connect."
+
+      - name: Remove the API key
+        if: always()
+        working-directory: ${{ runner.temp }}
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"

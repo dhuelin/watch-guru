@@ -35,8 +35,8 @@ Carthage/Build/
 ### Secrets ###
 *.xcconfig.local
 # The Firebase config for analytics is committed on purpose (docs/ANALYTICS.md):
-# it ships inside every installed app, so it is not a secret, and Xcode Cloud
-# builds from the repository.
+# it ships inside every installed app, so it is not a secret, and the release
+# workflow builds from the repository.
 GoogleService-Info.plist
 !WatchGuru/Resources/GoogleService-Info.plist
 
