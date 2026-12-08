@@ -33,41 +33,26 @@ struct LibraryView: View {
     private func content(_ model: LibraryModel) -> some View {
         @Bindable var model = model
 
-        Group {
-            if let items = model.state.value {
-                grid(items, model: model)
-            } else {
-                switch model.state {
-                case .loading:
-                    SkeletonList()
-                case .failed(let failure):
-                    FailureView(failure: failure) { Task { await model.load() } }
-                default:
-                    if let filter = model.filter {
-                        // The library is not empty, the filter is. Saying
-                        // "nothing tracked yet" here told someone with ten
-                        // titles to go and add one.
-                        ContentUnavailableView {
-                            Label(emptyTitle(for: filter), systemImage: "line.3.horizontal.decrease.circle")
-                        } actions: {
-                            Button("Show all") { model.filter = nil }
-                        }
-                    } else {
-                        ContentUnavailableView(
-                            "Nothing tracked yet",
-                        systemImage: "books.vertical",
-                            description: Text("Search for a film or series to get started.")
-                        )
-                    }
+        // One scroll view in every state, the chips as its first row. They
+        // used to be a safe-area inset over the content, which took the
+        // place of the large title and hid it until a pull to refresh. Now
+        // the title shows, the chips sit under it and scroll away with the
+        // shelf, the way Apple Music's library and the TV app do it, and
+        // the title collapses into the bar on scroll in every state.
+        ScrollView {
+            // Lazy, so the posters below the fold still load as they scroll in.
+            LazyVStack(alignment: .leading, spacing: 0) {
+                filterChips(model)
+                if let items = model.state.value {
+                    shelf(items)
+                } else {
+                    placeholder(model)
                 }
             }
         }
-        // The filters as a row of chips over the shelf rather than a menu
-        // behind an icon: what is being shown is always on screen, and
-        // switching is one tap instead of three.
-        .safeAreaInset(edge: .top, spacing: 0) {
-            filterChips(model)
-        }
+        .background(Color.screenBackground)
+        .refreshable { await model.load() }
+        .sensoryFeedback(.selection, trigger: model.filter)
         .navigationDestination(for: Int64.self) { titleId in
             TitleDetailView(titleId: titleId)
         }
@@ -91,36 +76,85 @@ struct LibraryView: View {
         }
     }
 
+    @ViewBuilder
+    private func placeholder(_ model: LibraryModel) -> some View {
+        switch model.state {
+        case .loading:
+            skeletonShelf
+        case .failed(let failure):
+            FailureView(failure: failure) { Task { await model.load() } }
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
+        default:
+            if let filter = model.filter {
+                // The library is not empty, the filter is. Saying "nothing
+                // tracked yet" here told someone with ten titles to go and
+                // add one.
+                ContentUnavailableView {
+                    Label(emptyTitle(for: filter), systemImage: "line.3.horizontal.decrease.circle")
+                } actions: {
+                    Button("Show all") { model.filter = nil }
+                }
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
+            } else {
+                ContentUnavailableView(
+                    "Nothing tracked yet",
+                    systemImage: "books.vertical",
+                    description: Text("Search for a film or series to get started.")
+                )
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
+            }
+        }
+    }
+
+    /// Grey posters in the shelf's own grid while it loads, so the screen
+    /// does not change shape when the real one arrives.
+    private var skeletonShelf: some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
+            ForEach(0..<9, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 6) {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.secondary.opacity(0.15))
+                        .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Color.secondary.opacity(0.15))
+                        .frame(height: 12)
+                        .padding(.trailing, 16)
+                }
+            }
+        }
+        .padding([.horizontal, .bottom])
+        .padding(.top, 4)
+        .accessibilityElement()
+        .accessibilityLabel(Text("Loading"))
+    }
+
     /// The library as a shelf of posters at every width: three across on a
     /// phone, as many as fit on an iPad. Posters are what people recognise a
     /// title by. Removal is in each poster's context menu, with the same
     /// confirmation the swipe used to ask.
-    private func grid(_ items: [WatchlistItemResponse], model: LibraryModel) -> some View {
-        ScrollView {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
-                ForEach(items, id: \.id) { item in
-                    NavigationLink(value: item.title.id) {
-                        LibraryPosterCell(item: item)
-                    }
-                    .buttonStyle(.plain)
-                    // VoiceOver reaches removal directly, without the
-                    // long press the context menu needs.
-                    .accessibilityAction(named: Text("Remove from library")) {
+    private func shelf(_ items: [WatchlistItemResponse]) -> some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
+            ForEach(items, id: \.id) { item in
+                NavigationLink(value: item.title.id) {
+                    LibraryPosterCell(item: item)
+                }
+                .buttonStyle(.plain)
+                // VoiceOver reaches removal directly, without the
+                // long press the context menu needs.
+                .accessibilityAction(named: Text("Remove from library")) {
+                    pendingRemoval = item
+                }
+                .contextMenu {
+                    Button(role: .destructive) {
                         pendingRemoval = item
-                    }
-                    .contextMenu {
-                        Button(role: .destructive) {
-                            pendingRemoval = item
-                        } label: {
-                            Label("Remove from library", systemImage: "trash")
-                        }
+                    } label: {
+                        Label("Remove from library", systemImage: "trash")
                     }
                 }
             }
-            .padding()
         }
-        .background(Color.screenBackground)
-        .refreshable { await model.load() }
+        .padding([.horizontal, .bottom])
+        .padding(.top, 4)
     }
 
     /// Three columns on a phone, two at accessibility text sizes so a title
@@ -144,10 +178,12 @@ struct LibraryView: View {
                     }
                 }
             }
-            .padding(.horizontal)
             .padding(.vertical, 8)
         }
-        .background(Color.screenBackground)
+        // Margins on the scroll content rather than padding, so the first
+        // chip lines up with the posters and the title yet still scrolls to
+        // the screen edge.
+        .contentMargins(.horizontal, 16, for: .scrollContent)
     }
 
     /// One sentence per status rather than "Nothing %@": German declines what
