@@ -92,7 +92,18 @@ class GoogleSignIn(private val webClientId: String) {
                 Result.Failed("Unexpected credential type: ${credential.type}")
             }
         } catch (e: GetCredentialCancellationException) {
-            Result.Cancelled
+            // Not always the user. When the installed build's signing
+            // certificate is not registered on the Android OAuth client (the
+            // Play App Signing SHA-1, docs/STORE-LISTING.md Trap 1), the user
+            // picks an account and Play Services answers "[16] Account reauth
+            // failed" -- as a *cancellation*. Treated as one, the sheet closed
+            // and the app said nothing at all.
+            if (isMisconfiguration(e.message)) {
+                Log.w(TAG, "Google sign-in refused this build: ${e.message}")
+                Result.Unavailable
+            } else {
+                Result.Cancelled
+            }
         } catch (e: NoCredentialException) {
             // The only trace of the real reason (e.g. "[28433] Cannot find a
             // matching credential" for an unregistered SHA-1) is this message.
@@ -107,7 +118,16 @@ class GoogleSignIn(private val webClientId: String) {
         }
     }
 
-    private companion object {
-        const val TAG = "GoogleSignIn"
+    companion object {
+        private const val TAG = "GoogleSignIn"
+
+        /**
+         * Whether a cancellation is really Play Services refusing the app.
+         * "Account reauth failed" is what an unregistered signing certificate
+         * produces. Not the bare "[16]": that is Play Services' general
+         * CANCELED code, which a real dismissal can carry too.
+         */
+        internal fun isMisconfiguration(message: String?): Boolean =
+            message.orEmpty().contains("reauth", ignoreCase = true)
     }
 }
