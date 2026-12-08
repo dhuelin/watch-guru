@@ -123,12 +123,11 @@ class GoogleSignIn(private val webClientId: String) {
 
         /**
          * Whether a cancellation is really Play Services refusing the app.
-         * Status 16 with "reauth" in the text is what an unregistered signing
-         * certificate produces; a user closing the sheet has no such text.
+         * "Account reauth failed" is what an unregistered signing certificate
+         * produces. Not the bare "[16]": that is Play Services' general
+         * CANCELED code, which a real dismissal can carry too.
          */
-        internal fun isMisconfiguration(message: String?): Boolean {
-            val text = message.orEmpty()
-            return text.contains("[16]") || text.contains("reauth", ignoreCase = true)
-        }
+        internal fun isMisconfiguration(message: String?): Boolean =
+            message.orEmpty().contains("reauth", ignoreCase = true)
     }
 }

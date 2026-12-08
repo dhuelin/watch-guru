@@ -16,6 +16,7 @@ class GoogleSignInTest {
     @Test
     fun `a plain cancellation stays a cancellation`() {
         assertFalse(GoogleSignIn.isMisconfiguration("activity is cancelled by the user."))
+        assertFalse(GoogleSignIn.isMisconfiguration("[16] Cancelled by user."))
         assertFalse(GoogleSignIn.isMisconfiguration(null))
     }
 }
