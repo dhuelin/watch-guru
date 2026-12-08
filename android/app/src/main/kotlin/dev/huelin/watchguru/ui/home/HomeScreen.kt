@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -196,24 +197,26 @@ private fun UpNextShelves(
             )
         }
         item(key = "hero") {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(hero, key = { it.titleId }) { entry ->
-                    UpNextHeroCard(
-                        entry = entry,
-                        busy = entry.titleId in marking,
-                        onOpen = { onOpen(entry) },
-                        onMarkWatched = { onMarkWatched(entry) },
-                        // One card and a slice of the next, so it is plain that
-                        // the row scrolls.
-                        // Capped first, so a tablet or landscape phone does not get
-                        // a card taller than the screen.
-                        modifier = Modifier
-                            .widthIn(max = 480.dp)
-                            .fillParentMaxWidth(if (hero.size == 1) 1f else 0.84f),
-                    )
+            // One card and a slice of the next, so it is plain that the row
+            // scrolls; capped, so a tablet or landscape phone does not get a
+            // card taller than the screen. Measured here because
+            // fillParentMaxWidth ignores any cap put before it.
+            BoxWithConstraints {
+                val share = if (hero.size == 1) 1f else 0.84f
+                val cardWidth = min((maxWidth - 32.dp) * share, 480.dp)
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(hero, key = { it.titleId }) { entry ->
+                        UpNextHeroCard(
+                            entry = entry,
+                            busy = entry.titleId in marking,
+                            onOpen = { onOpen(entry) },
+                            onMarkWatched = { onMarkWatched(entry) },
+                            modifier = Modifier.width(cardWidth),
+                        )
+                    }
                 }
             }
         }
