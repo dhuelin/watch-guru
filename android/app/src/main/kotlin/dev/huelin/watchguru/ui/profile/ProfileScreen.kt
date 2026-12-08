@@ -294,6 +294,7 @@ fun ProfileScreen(
                         title = stringResource(R.string.profile_app_language),
                         supporting = AppLanguage.name(stringResource(R.string.content_language)),
                         onClick = { openAppLanguageSettings(context) },
+                        tint = TileColors.teal,
                     )
                 }
 

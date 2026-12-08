@@ -152,12 +152,16 @@ struct ProfileView: View {
                         Button {
                             openURL(URL(string: UIApplication.openSettingsURLString)!)
                         } label: {
-                            HStack {
-                                LabeledContent("App language", value: AppLanguage.displayName())
-                                // It leaves the app, so it says so.
-                                Image(systemName: "arrow.up.forward.app")
-                                    .foregroundStyle(.secondary)
-                                    .accessibilityHidden(true)
+                            // A tile like the rows above, from the redesign, and
+                            // an arrow out of the app: it leaves for Settings.
+                            LabeledContent {
+                                HStack(spacing: 6) {
+                                    Text(AppLanguage.displayName())
+                                    Image(systemName: "arrow.up.forward.app")
+                                        .accessibilityHidden(true)
+                                }
+                            } label: {
+                                SettingsLabel("App language", systemImage: "character.bubble.fill", tint: .teal)
                             }
                         }
                         .tint(.primary)
