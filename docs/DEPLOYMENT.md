@@ -1,16 +1,18 @@
 # Build, test and deployment
 
-Five workflows. Each is path-filtered so a change to one component does not
-spin up another's toolchain — which matters most for iOS, since macOS runner
+Six GitHub workflows, plus Xcode Cloud for iOS builds (below). The build
+ones are path-filtered so a change to one component does not spin up
+another's toolchain — which matters most for iOS, since macOS runner
 minutes cost several times a Linux minute.
 
 | Workflow | Trigger | Does |
 |---|---|---|
-| `backend.yml` | push/PR touching `backend/**` | Build, full test suite against a Testcontainers Postgres, OpenAPI drift check |
-| `android.yml` | push/PR touching `android/**`, `tools/**` or `VERSION` | `assembleDebug` and unit tests |
-| `ios.yml` | push/PR touching `ios/**`, `tools/**` or `VERSION` | XcodeGen, build and test on a simulator |
+| `backend.yml` | push to `main`/`dev` or PR, touching `backend/**` | Build, full test suite against a Testcontainers Postgres, OpenAPI drift check |
+| `android.yml` | push to `main`/`dev` or PR, touching `android/**`, `tools/**` or `VERSION` | `assembleDebug` and unit tests |
+| `ios.yml` | push to `main`/`dev` or PR, touching `ios/**`, `tools/**` or `VERSION` | XcodeGen, build and test on a simulator |
 | `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag | Test → build image → publish to GHCR → deploy |
 | `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag | Signed App Bundle; on a tag, a GitHub release with the `.aab` attached, and uploaded to Play when configured |
+| `branch-name.yml` | every PR | Into `dev`: branch must be `feature/…` or `bugfix/…`; into `main`: only from `dev` (see Branches) |
 
 ## Backend image
 
@@ -296,15 +298,71 @@ A tag now builds, signs and uploads the iOS app to TestFlight on its own. Xcode
 Cloud includes 25 compute hours a month, and one archive takes about 15
 minutes.
 
+Add a second workflow named **Dev** (Duplicate the Release workflow, then):
+
+- Start condition: delete *Tag Changes*, add **Branch Changes** → Custom
+  Branches → `dev`. Files and Folders → Custom: `ios/`, `tools/`, `VERSION`
+  (the paths `ios.yml` watches), so a backend-only merge spends no build
+  hours. Auto-cancel builds on, so a quick second merge replaces the first
+  build instead of queueing behind it.
+- Archive action: deployment preparation **TestFlight (Internal Testing
+  Only)**, so a dev build can never be sent to App Review by mistake.
+- Post-action: **TestFlight Internal Testing**, with your internal group.
+
+A merge to `dev` that touches the iOS app then lands in TestFlight for the
+internal group about 15 minutes later, carrying the version in `VERSION` and
+Xcode Cloud's next build number (shared with Release, so the two never
+collide). `ci_post_clone.sh` needs no change for it: without a tag it only
+checks that `VERSION` and `ios/project.yml` agree. Once a version is approved
+in App Store Connect, its build train closes and uploads for it are refused,
+so bump the version on `dev` right after each release (step 4 under
+Releasing).
+
+## Branches
+
+```
+feature/<topic> ─┐
+bugfix/<topic>  ─┴─▶ dev ──(release PR)──▶ main ──(tag v1.2.0)──▶ stores
+                      │
+                      └─▶ TestFlight (Xcode Cloud "Dev" workflow)
+```
+
+- **dev** is the default branch (Settings → General → Default branch).
+  All work branches off it and merges back
+  into it, named `feature/<topic>` or `bugfix/<topic>`; the *Branch name*
+  check (`.github/workflows/branch-name.yml`) fails any other name.
+  Squash-merging into `dev` is fine.
+- **main** only takes pull requests from `dev`, merged with a **merge
+  commit** (not squash or rebase), so `dev` and `main` keep the same history
+  and the next release pull request has no conflicts. A merge to `main`
+  ships the backend (`deploy-backend.yml`); a `v*` tag on `main` ships both
+  apps as described under Releasing.
+- Branches are deleted automatically on merge (Settings → General →
+  *Automatically delete head branches*). `dev` and `main` are never deleted
+  that way: a ruleset forbids deleting them, and the default branch can never
+  be auto-deleted.
+- There is no hotfix shortcut to `main`: an urgent fix goes into `dev` as a
+  `bugfix/…` branch and reaches `main` with the next release pull request.
+- Manual runs ("Run workflow") of *Deploy backend* and *Release Android* do
+  nothing unless started from `main` or a `v*` tag, because the branch picker
+  starts on `dev`.
+
+Settings to keep in place (Settings → Rules → Rulesets), one ruleset for
+`dev` and `main`: restrict deletions, block force pushes, require the
+*Branch name* status check, and allowed merge methods **Merge** for `main`
+and **Squash** for `dev` (two rulesets if one cannot hold both).
+
 ## Releasing
 
 One version for both apps, in [`VERSION`](../VERSION) at the repository root,
 the same way the Schuessele app keeps it in `package.json`.
 
-1. Bump `VERSION` (e.g. `1.1.0`) and `MARKETING_VERSION` in `ios/project.yml`
-   (both targets) to the same value. XcodeGen cannot read a file, so iOS keeps
-   a copy; `tools/check-version.py` fails CI when the two disagree. Merge to
-   `main`.
+1. Make sure `VERSION` (e.g. `1.1.0`, usually already bumped by step 4 of
+   the last release) and `MARKETING_VERSION` in `ios/project.yml` (both
+   targets) name the version you are releasing. XcodeGen cannot read a file, so iOS keeps
+   a copy; `tools/check-version.py` fails CI when the two disagree. Merge that
+   to `dev`, then open a pull request from `dev` into `main` and merge it
+   with a merge commit.
 2. Tag that commit and push the tag:
 
    ```bash
@@ -325,6 +383,10 @@ the same way the Schuessele app keeps it in `package.json`.
    to Play's internal track too, so a tag reaches testers on both stores with
    no clicking. Sending a build to review stays a deliberate step in each
    console.
+4. Right away, bump `VERSION` and `MARKETING_VERSION` on `dev` to the next
+   version (a `feature/…` pull request). App Store Connect refuses new builds
+   for a version once it is approved, so until then Dev builds stop reaching
+   TestFlight.
 
 | Number | Comes from |
 |---|---|
