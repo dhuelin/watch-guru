@@ -103,6 +103,11 @@ struct LibraryView: View {
                         LibraryPosterCell(item: item)
                     }
                     .buttonStyle(.plain)
+                    // VoiceOver reaches removal directly, without the
+                    // long press the context menu needs.
+                    .accessibilityAction(named: Text("Remove from library")) {
+                        pendingRemoval = item
+                    }
                     .contextMenu {
                         Button(role: .destructive) {
                             pendingRemoval = item

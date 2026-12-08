@@ -27,7 +27,7 @@ struct ProfileView: View {
                             // The initials on the brand colour: an avatar
                             // without asking for a photo.
                             Text(PosterView.initials(of: user.displayName))
-                                .font(.title2.bold())
+                                .font(.system(size: 24, weight: .bold))
                                 .foregroundStyle(Color.onAccent)
                                 .frame(width: 60, height: 60)
                                 .background(Color.accentColor, in: Circle())
@@ -84,7 +84,7 @@ struct ProfileView: View {
                         NavigationLink {
                             MyServicesView()
                         } label: {
-                            SettingsLabel("My services", systemImage: "play.tv.fill", tint: .orange)
+                            SettingsLabel("My services", systemImage: "play.tv.fill", tint: .brown)
                         }
                     } header: {
                         Text("Where to watch")
@@ -101,7 +101,7 @@ struct ProfileView: View {
                         NavigationLink {
                             PlexAccountView()
                         } label: {
-                            SettingsLabel("Connect Plex", systemImage: "server.rack", tint: .yellow)
+                            SettingsLabel("Connect Plex", systemImage: "server.rack", tint: .orange)
                         }
                         NavigationLink {
                             MediaServerView(service: "jellyfin")
@@ -111,7 +111,7 @@ struct ProfileView: View {
                         NavigationLink {
                             MediaServerView(service: "emby")
                         } label: {
-                            SettingsLabel("Connect Emby", systemImage: "externaldrive.fill", tint: .green)
+                            SettingsLabel("Connect Emby", systemImage: "externaldrive.fill", tint: .mint)
                         }
                         NavigationLink {
                             TraktView()

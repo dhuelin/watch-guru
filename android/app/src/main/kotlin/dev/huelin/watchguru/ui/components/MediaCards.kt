@@ -80,12 +80,14 @@ fun ProgressStrip(fraction: Float, modifier: Modifier = Modifier) {
 /**
  * An episode still at 16:9, the hero artwork on Up Next. TMDB has no still
  * for many episodes, new ones above all, so the poster stands in, cropped to
- * fill; with neither, a tinted surface.
+ * fill; with neither, a tinted surface with the title's initials, as
+ * [Poster] does.
  */
 @Composable
 fun Still(
     url: String?,
     fallbackUrl: String?,
+    title: String,
     modifier: Modifier = Modifier,
 ) {
     val source = url?.takeIf { it.isNotBlank() } ?: fallbackUrl?.takeIf { it.isNotBlank() }
@@ -94,8 +96,16 @@ fun Still(
             .fillMaxWidth()
             .aspectRatio(BACKDROP_ASPECT_RATIO)
             .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
     ) {
-        if (source != null) {
+        if (source == null) {
+            Text(
+                text = initialsOf(title),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        } else {
             AsyncImage(
                 model = source,
                 contentDescription = null,

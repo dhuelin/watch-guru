@@ -319,7 +319,7 @@ private struct UpNextShelves: View {
                     .padding(.horizontal)
 
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 12) {
+                    LazyHStack(alignment: .top, spacing: 12) {
                         ForEach(hero, id: \.titleId) { entry in
                             UpNextHeroCard(
                                 entry: entry,
@@ -329,8 +329,10 @@ private struct UpNextShelves: View {
                             }
                             // One card and a slice of the next, so it is plain
                             // that the row scrolls.
+                            // Capped, so a phone in landscape does not get a
+                            // card taller than the screen.
                             .containerRelativeFrame(.horizontal) { width, _ in
-                                hero.count == 1 ? width - 32 : width * 0.82
+                                min(hero.count == 1 ? width : width * 0.82, 480)
                             }
                         }
                     }
@@ -344,7 +346,7 @@ private struct UpNextShelves: View {
                         .padding(.horizontal)
                         .padding(.top, 12)
 
-                    VStack(spacing: 0) {
+                    LazyVStack(spacing: 0) {
                         ForEach(queue, id: \.titleId) { entry in
                             UpNextQueueRow(
                                 entry: entry,
@@ -385,12 +387,15 @@ private struct UpNextHeroCard: View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomTrailing) {
                 NavigationLink(value: entry.titleId) {
-                    ZStack(alignment: .bottomLeading) {
-                        StillView(
-                            url: entry.nextEpisodeStillUrl.flatMap(URL.init(string:)),
-                            fallbackURL: entry.posterUrl.flatMap(URL.init(string:)),
-                            title: entry.primaryTitle
-                        )
+                    // Scrim and words as overlays on the still, so they take
+                    // its size: as ZStack siblings inside two scroll views the
+                    // gradient got no height and shrank to a thin band.
+                    StillView(
+                        url: entry.nextEpisodeStillUrl.flatMap(URL.init(string:)),
+                        fallbackURL: entry.posterUrl.flatMap(URL.init(string:)),
+                        title: entry.primaryTitle
+                    )
+                    .overlay {
                         if !textBelow {
                             LinearGradient(
                                 stops: [
@@ -400,6 +405,10 @@ private struct UpNextHeroCard: View {
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
+                        }
+                    }
+                    .overlay(alignment: .bottomLeading) {
+                        if !textBelow {
                             labels
                                 .foregroundStyle(.white)
                                 .padding(.leading, 14)

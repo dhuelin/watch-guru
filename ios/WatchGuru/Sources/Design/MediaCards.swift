@@ -113,6 +113,8 @@ struct SettingsLabel: View {
     let title: LocalizedStringKey
     let systemImage: String
     let tint: Color
+    /// Grows with the text beside it, as the system's own tiles do.
+    @ScaledMetric(relativeTo: .body) private var tile: CGFloat = 28
 
     init(_ title: LocalizedStringKey, systemImage: String, tint: Color) {
         self.title = title
@@ -125,10 +127,10 @@ struct SettingsLabel: View {
             Text(title)
         } icon: {
             Image(systemName: systemImage)
-                .font(.footnote.weight(.semibold))
+                .font(.system(size: tile * 0.5, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background(tint, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .frame(width: tile, height: tile)
+                .background(tint, in: RoundedRectangle(cornerRadius: tile / 4, style: .continuous))
         }
     }
 }
@@ -151,8 +153,10 @@ struct CheckCircleButton: View {
                     ProgressView()
                         .tint(style == .filled ? Color.onAccent : Color.accentColor)
                 } else {
+                    // A fixed size: the circle is fixed too, and a glyph
+                    // that grew with Dynamic Type would spill out of it.
                     Image(systemName: "checkmark")
-                        .font(.body.weight(.bold))
+                        .font(.system(size: 17, weight: .bold))
                 }
             }
             .frame(width: 44, height: 44)

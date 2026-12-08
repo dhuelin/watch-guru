@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.search
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Add
@@ -143,7 +145,7 @@ fun SearchScreen(
                 // stay rows, where the year and rating beside each name tell
                 // two matches apart.
                 content != null && !isSearching -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 104.dp),
+                    columns = GridCells.Adaptive(minSize = 96.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -327,12 +329,25 @@ private fun TrendingPosterCell(
                 AddedBadge(addedAs)
             }
         }
+        // On artwork every state needs its own backdrop, or the check and
+        // the spinner are only as legible as the poster lets them be.
         AddControl(
             title = hit.title,
             added = addedAs != null,
             adding = adding,
             onAdd = onAdd,
-            modifier = Modifier.align(Alignment.TopEnd),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(4.dp)
+                .then(
+                    if (addedAs != null || adding) {
+                        Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
+                    } else {
+                        Modifier
+                    },
+                ),
         )
     }
 }

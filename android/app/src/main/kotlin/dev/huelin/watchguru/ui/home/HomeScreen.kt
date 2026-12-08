@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -206,7 +208,11 @@ private fun UpNextShelves(
                         onMarkWatched = { onMarkWatched(entry) },
                         // One card and a slice of the next, so it is plain that
                         // the row scrolls.
-                        modifier = Modifier.fillParentMaxWidth(if (hero.size == 1) 1f else 0.84f),
+                        // Capped first, so a tablet or landscape phone does not get
+                        // a card taller than the screen.
+                        modifier = Modifier
+                            .widthIn(max = 480.dp)
+                            .fillParentMaxWidth(if (hero.size == 1) 1f else 0.84f),
                     )
                 }
             }
@@ -251,7 +257,7 @@ private fun UpNextHeroCard(
         modifier = modifier.markAction(enabled = !busy, label = markLabel, onAction = onMarkWatched),
     ) {
         Box {
-            Still(url = entry.nextEpisodeStillUrl, fallbackUrl = entry.posterUrl)
+            Still(url = entry.nextEpisodeStillUrl, fallbackUrl = entry.posterUrl, title = entry.primaryTitle)
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -269,6 +275,8 @@ private fun UpNextHeroCard(
                 color = Color.White,
                 modifier = Modifier
                     .align(Alignment.TopStart)
+                    // Said once, in the episode line, not twice.
+                    .clearAndSetSemantics {}
                     .padding(12.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(Color.Black.copy(alpha = 0.55f))
