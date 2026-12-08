@@ -17,7 +17,7 @@ enum WidgetSharing {
     /// The App Group both targets are entitled to.
     ///
     /// Must match `com.apple.security.application-groups` in *both*
-    /// entitlements files. A mismatch is not a build error: the container
+    /// targets' `entitlements:` blocks in project.yml. A mismatch is not a build error: the container
     /// lookup simply returns nil and the widget quietly has no data.
     static let appGroup = "group.dev.huelin.watchguru"
 
