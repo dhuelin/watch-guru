@@ -737,4 +737,5 @@
     <string name="favourites_full">Vier gewählt. Entferne einen, um einen anderen zu wählen.</string>
     <string name="detail_cast">Besetzung</string>
     <string name="detail_cast_as">%1$s als %2$s</string>
+    <string name="title_settings">Einstellungen</string>
 </resources>

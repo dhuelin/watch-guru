@@ -790,4 +790,5 @@
     <string name="favourites_full">Four chosen. Remove one to pick another.</string>
     <string name="detail_cast">Cast</string>
     <string name="detail_cast_as">%1$s as %2$s</string>
+    <string name="title_settings">Settings</string>
 </resources>

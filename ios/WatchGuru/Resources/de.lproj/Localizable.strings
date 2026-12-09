@@ -732,3 +732,5 @@
 /* Cast row */
 "Cast" = "Besetzung";
 "%@ as %@" = "%@ als %@";
+/* Settings screen */
+"Settings" = "Einstellungen";
