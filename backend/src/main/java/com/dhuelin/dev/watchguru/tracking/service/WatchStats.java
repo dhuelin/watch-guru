@@ -5,6 +5,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -13,6 +14,11 @@ import java.util.Map;
  *
  * @param currentStreakDays consecutive days up to today with at least one viewing
  * @param longestStreakDays longest such run in the whole history
+ * @param byDay             every day with a viewing in the last
+ *                          {@value StatsService#DAYS_OF_ACTIVITY} days, oldest first,
+ *                          whatever the period: the activity grid always shows
+ *                          the same half year. Optional in the schema so a client
+ *                          built against a server without it still decodes
  */
 public record WatchStats(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long totalMinutes,
@@ -29,7 +35,8 @@ public record WatchStats(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Bucket> byGenre,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Bucket> byService,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Bucket> topTitles,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<MonthBucket> byMonth
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<MonthBucket> byMonth,
+        @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) List<DayBucket> byDay
 ) {
     /** A named slice of the history. */
     public record Bucket(
@@ -42,6 +49,13 @@ public record WatchStats(
     public record MonthBucket(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int year,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int month,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long viewings,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long minutes) {
+    }
+
+    /** One local calendar day of viewing. */
+    public record DayBucket(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate date,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long viewings,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long minutes) {
     }

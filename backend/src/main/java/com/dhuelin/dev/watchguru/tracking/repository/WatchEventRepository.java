@@ -197,6 +197,25 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
     List<java.time.LocalDate> distinctWatchDays(@Param("userId") Long userId, @Param("zone") String zone);
 
     /**
+     * Rows of {@code [localDate, viewings, minutes]} per day with any viewing
+     * since {@code from}, oldest first, days taken in the user's time zone.
+     *
+     * <p>Only days with a viewing come back; the client fills the gaps, which
+     * keeps a half-year of mostly empty days off the wire.
+     */
+    @Query(value = """
+            select cast(e.watched_at at time zone :zone as date) as day,
+                   count(*) as viewings,
+                   coalesce(sum(e.minutes_watched), 0) as minutes
+            from watch_event e
+            where e.user_id = :userId and e.watched_at >= :from
+            group by day
+            order by day
+            """, nativeQuery = true)
+    List<Object[]> dailyTotals(@Param("userId") Long userId, @Param("zone") String zone,
+                               @Param("from") Instant from);
+
+    /**
      * Which of these import references this user already has.
      *
      * <p>Asked once for a whole file rather than per row: an import is

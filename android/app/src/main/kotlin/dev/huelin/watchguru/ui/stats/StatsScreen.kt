@@ -1,5 +1,21 @@
 package dev.huelin.watchguru.ui.stats
 
+import android.content.Intent
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import dev.huelin.watchguru.api.models.DayBucket
+import java.time.LocalDate
+import java.time.temporal.WeekFields
+import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -134,11 +150,14 @@ private fun StatsContent(
                 modifier = Modifier.padding(top = 24.dp),
             )
             Streaks(stats, modifier = Modifier.padding(top = 24.dp))
+            stats.byDay?.let { ActivityGrid(it, modifier = Modifier.padding(top = 32.dp)) }
             return@Column
         }
 
-        HeroTime(stats, modifier = Modifier.padding(top = 24.dp))
+        HeroCard(stats, period, modifier = Modifier.padding(top = 24.dp))
         Streaks(stats, modifier = Modifier.padding(top = 24.dp))
+        // Null from a server that predates the grid.
+        stats.byDay?.let { ActivityGrid(it, modifier = Modifier.padding(top = 32.dp)) }
 
         // One month of data is not a shape, and drawing a single bar would be
         // a chart pretending to be one.
@@ -174,67 +193,124 @@ private fun PeriodSelector(period: StatsPeriod, onPeriod: (StatsPeriod) -> Unit)
 }
 
 /**
- * The headline: how much of their life this is.
+ * The headline, as a card people want to share: how much of their life this
+ * is, in one big number.
  *
  * Hours, not minutes, past a day's worth -- "12,480 minutes" is a number
- * nobody can feel. Proportional figures rather than tabular: equal-width
- * digits make a large standalone number look loose.
+ * nobody can feel -- and days past that. Proportional figures rather than
+ * tabular: equal-width digits make a large standalone number look loose.
  */
 @Composable
-private fun HeroTime(stats: WatchStats, modifier: Modifier = Modifier) {
+private fun HeroCard(stats: WatchStats, period: StatsPeriod, modifier: Modifier = Modifier) {
     val hours = stats.totalMinutes / 60
     val minutes = stats.totalMinutes % 60
+    val days = stats.totalMinutes / (24 * 60)
+    val context = LocalContext.current
+    val shareText = pluralStringResource(R.plurals.stats_share_text, hours.toInt(), hours)
+    val shareTitle = stringResource(R.string.stats_share)
 
-    Column(modifier = modifier) {
-        Text(
-            text = if (hours > 0) {
-                stringResource(R.string.stats_hero_hours, hours)
-            } else {
-                stringResource(R.string.stats_hero_minutes, minutes)
-            },
-            style = MaterialTheme.typography.displayMedium,
-        )
-        Text(
-            // Three counts cannot be one plural, so each is resolved on its
-            // own and the separator string joins them -- which also lets a
-            // translator reorder the three without touching this file.
-            text = stringResource(
-                R.string.stats_hero_detail,
-                // The counts are Long and the quantity selector takes an Int,
-                // so only the selector is narrowed -- the Long is still what
-                // gets formatted, and nothing in the visible number is lost.
-                pluralStringResource(
-                    R.plurals.stats_hero_titles,
-                    stats.distinctTitles.toInt(),
-                    stats.distinctTitles),
-                pluralStringResource(
-                    R.plurals.stats_hero_films,
-                    stats.totalMovieViewings.toInt(),
-                    stats.totalMovieViewings),
-                pluralStringResource(
-                    R.plurals.stats_hero_episodes,
-                    stats.totalEpisodeViewings.toInt(),
-                    stats.totalEpisodeViewings),
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Surface(
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+        shape = RoundedCornerShape(22.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            // Named, because "30 h" on its own could be anything: a streak, a
+            // goal, a single title.
+            Text(
+                text = stringResource(R.string.stats_hero_label, stringResource(period.label())).uppercase(),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = if (hours > 0) {
+                    stringResource(R.string.stats_hero_hours, hours)
+                } else {
+                    stringResource(R.string.stats_hero_minutes, minutes)
+                },
+                style = MaterialTheme.typography.displayLarge,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            if (days >= 1) {
+                Text(
+                    text = pluralStringResource(R.plurals.stats_hero_days, days.toInt(), days),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            Text(
+                // Three counts cannot be one plural, so each is resolved on its
+                // own and the separator string joins them -- which also lets a
+                // translator reorder the three without touching this file.
+                text = stringResource(
+                    R.string.stats_hero_detail,
+                    // The counts are Long and the quantity selector takes an Int,
+                    // so only the selector is narrowed -- the Long is still what
+                    // gets formatted, and nothing in the visible number is lost.
+                    pluralStringResource(
+                        R.plurals.stats_hero_titles,
+                        stats.distinctTitles.toInt(),
+                        stats.distinctTitles),
+                    pluralStringResource(
+                        R.plurals.stats_hero_films,
+                        stats.totalMovieViewings.toInt(),
+                        stats.totalMovieViewings),
+                    pluralStringResource(
+                        R.plurals.stats_hero_episodes,
+                        stats.totalEpisodeViewings.toInt(),
+                        stats.totalEpisodeViewings),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            if (hours > 0) {
+                FilledTonalButton(
+                    onClick = {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, shareText)
+                        }
+                        context.startActivity(Intent.createChooser(send, shareTitle))
+                    },
+                    modifier = Modifier.padding(top = 12.dp),
+                ) {
+                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(shareTitle, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun Streaks(stats: WatchStats, modifier: Modifier = Modifier) {
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        StatTile(
-            value = stats.currentStreakDays.toString(),
-            label = stringResource(R.string.stats_current_streak),
-            modifier = Modifier.weight(1f),
-        )
-        StatTile(
-            value = stats.longestStreakDays.toString(),
-            label = stringResource(R.string.stats_longest_streak),
-            modifier = Modifier.weight(1f),
-        )
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatTile(
+                value = stats.totalEpisodeViewings.toString(),
+                label = stringResource(R.string.stats_tile_episodes),
+                modifier = Modifier.weight(1f),
+            )
+            StatTile(
+                value = stats.totalMovieViewings.toString(),
+                label = stringResource(R.string.stats_tile_films),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatTile(
+                value = stats.currentStreakDays.toString(),
+                label = stringResource(R.string.stats_current_streak),
+                modifier = Modifier.weight(1f),
+            )
+            StatTile(
+                value = stats.longestStreakDays.toString(),
+                label = stringResource(R.string.stats_longest_streak),
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
     Text(
         text = stringResource(R.string.stats_streak_rule),
@@ -242,6 +318,89 @@ private fun Streaks(stats: WatchStats, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 8.dp),
     )
+}
+
+/**
+ * Every day of the last 26 weeks, darker where more was watched.
+ *
+ * One hue in four steps of opacity, so it reads in both themes and without
+ * colour vision: the steps differ in lightness. TalkBack gets one sentence
+ * instead of 182 cells.
+ */
+@Composable
+private fun ActivityGrid(byDay: List<DayBucket>, modifier: Modifier = Modifier) {
+    val firstDay = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
+    val columns = remember(byDay) { DailyActivity.columns(byDay, LocalDate.now(), firstDay) }
+    val summary = stringResource(
+        R.string.cd_stats_activity,
+        DailyActivity.activeDays(columns),
+        DailyActivity.totalDays(columns),
+    )
+    val empty = MaterialTheme.colorScheme.surfaceVariant
+    val accent = MaterialTheme.colorScheme.primary
+    val levels = listOf(empty, accent.copy(alpha = 0.35f), accent.copy(alpha = 0.65f), accent)
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            SectionHeading(stringResource(R.string.stats_activity_title), Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.stats_activity_span),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp)
+                .clearAndSetSemantics { contentDescription = summary },
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            columns.forEach { week ->
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    week.forEach { cell ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (cell.day == null) Color.Transparent else levels[cell.level]),
+                        )
+                    }
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .clearAndSetSemantics {},
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.stats_activity_less),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            levels.forEach { colour ->
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(colour),
+                )
+            }
+            Text(
+                text = stringResource(R.string.stats_activity_more),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 /** A number is the chart, where there is only one number. */

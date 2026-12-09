@@ -30,6 +30,8 @@ public class StatsService {
     private static final int TOP_TITLE_LIMIT = 10;
     private static final Duration THIRTY_DAYS = Duration.ofDays(30);
     private static final Duration ONE_YEAR = Duration.ofDays(365);
+    /** 26 weeks: the span of the activity grid on the Stats screen. */
+    static final int DAYS_OF_ACTIVITY = 182;
 
     private final WatchEventRepository events;
     private final WatchlistItemRepository items;
@@ -93,7 +95,10 @@ public class StatsService {
                 toGenreBuckets(events.totalsByGenre(userId, from)),
                 toBuckets(events.totalsByService(userId, from)),
                 toTitleBuckets(events.topTitles(userId, from, PageRequest.of(0, TOP_TITLE_LIMIT))),
-                toMonthBuckets(events.monthlyTotals(userId, monthlyFrom)));
+                toMonthBuckets(events.monthlyTotals(userId, monthlyFrom)),
+                toDayBuckets(events.dailyTotals(userId, user.getTimeZone(),
+                        LocalDate.now(user.zone()).minusDays(DAYS_OF_ACTIVITY - 1L)
+                                .atStartOfDay(user.zone()).toInstant())));
     }
 
     /**
@@ -173,6 +178,17 @@ public class StatsService {
                 .map(row -> new WatchStats.MonthBucket(
                         (int) asLong(row[0]), (int) asLong(row[1]), asLong(row[2]), asLong(row[3])))
                 .toList();
+    }
+
+    private static List<WatchStats.DayBucket> toDayBuckets(List<Object[]> rows) {
+        return rows.stream()
+                .map(row -> new WatchStats.DayBucket(asLocalDate(row[0]), asLong(row[1]), asLong(row[2])))
+                .toList();
+    }
+
+    /** A native {@code date} column arrives as java.sql.Date or LocalDate depending on the driver. */
+    private static LocalDate asLocalDate(Object value) {
+        return value instanceof java.sql.Date date ? date.toLocalDate() : (LocalDate) value;
     }
 
     /** Aggregate results arrive as Integer, Long or BigDecimal depending on the function. */

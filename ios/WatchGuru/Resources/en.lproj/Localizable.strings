@@ -337,7 +337,15 @@
 /* History */
 "Rewatch" = "Rewatch";
 /* Stats */
-"Time watched" = "Time watched";
+"Time watched · %@" = "Time watched · %@";
+"That's %lld days of stories." = "That's %lld days of stories.";
+"%lld hours of films and series, tracked with Watch Guru." = "%lld hours of films and series, tracked with Watch Guru.";
+"Share" = "Share";
+"Every day you watched" = "Every day you watched";
+"Last 26 weeks" = "Last 26 weeks";
+"Less" = "Less";
+"More" = "More";
+"Watched on %lld of the last %lld days" = "Watched on %lld of the last %lld days";
 "Hours" = "Hours";
 /* Failures */
 "Offline" = "Offline";

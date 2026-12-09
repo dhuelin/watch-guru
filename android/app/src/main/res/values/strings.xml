@@ -126,6 +126,23 @@
     <string name="stats_hero_detail">%1$s · %2$s · %3$s</string>
     <string name="stats_current_streak">Day streak</string>
     <string name="stats_longest_streak">Longest streak</string>
+    <string name="stats_hero_label">Time watched · %1$s</string>
+    <plurals name="stats_hero_days">
+        <item quantity="one">That\'s %1$d day of stories.</item>
+        <item quantity="other">That\'s %1$d days of stories.</item>
+    </plurals>
+    <string name="stats_share">Share</string>
+    <plurals name="stats_share_text">
+        <item quantity="one">%1$d hour of films and series, tracked with Watch Guru.</item>
+        <item quantity="other">%1$d hours of films and series, tracked with Watch Guru.</item>
+    </plurals>
+    <string name="stats_tile_episodes">Episodes</string>
+    <string name="stats_tile_films">Films</string>
+    <string name="stats_activity_title">Every day you watched</string>
+    <string name="stats_activity_span">Last 26 weeks</string>
+    <string name="stats_activity_less">Less</string>
+    <string name="stats_activity_more">More</string>
+    <string name="cd_stats_activity">Watched on %1$d of the last %2$d days</string>
     <string name="stats_streak_rule">A streak counts consecutive days with at least one viewing. Yesterday still counts, so it does not break before the day is out.</string>
     <string name="stats_by_month">By month</string>
     <string name="stats_by_genre">By genre</string>

@@ -67,9 +67,16 @@ struct StatsView: View {
                         .font(.body)
                         .foregroundStyle(.secondary)
                     StreakTiles(stats: stats)
+                    if let byDay = stats.byDay {
+                        ActivityGrid(byDay: byDay)
+                    }
                 } else {
-                    HeroTime(stats: stats)
+                    HeroCard(stats: stats, period: model.period)
                     StreakTiles(stats: stats)
+
+                    if let byDay = stats.byDay {
+                        ActivityGrid(byDay: byDay)
+                    }
 
                     // One month is not a shape, and a single bar is a chart
                     // pretending to be one.
@@ -90,32 +97,116 @@ struct StatsView: View {
     }
 }
 
-/// The headline: how much of their life this is.
+/// The headline, as a card people want to share: how much of their life
+/// this is, in one big number.
 ///
 /// Hours past a day's worth, because "12,480 minutes" is a number nobody can
-/// feel. No `monospacedDigit` — equal-width digits make a large standalone
-/// figure look loose.
-private struct HeroTime: View {
+/// feel, and days past that. No `monospacedDigit` — equal-width digits make a
+/// large standalone figure look loose.
+private struct HeroCard: View {
     let stats: WatchStats
+    let period: StatsPeriod
+
+    @State private var shareImage: Image?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             // Named, because "30 h" on its own could be anything: a streak, a
             // goal, a single title.
-            Text("Time watched")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            (stats.totalMinutes >= 60
-                 ? Text("\(stats.totalMinutes / 60) h")
-                 : Text("\(stats.totalMinutes) min"))
-                .font(.system(.largeTitle, design: .default).weight(.semibold))
+            Text("Time watched · \(period.label)")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .textCase(.uppercase)
+
+            HeroFigure(minutes: stats.totalMinutes)
+
+            // From two days up, so the sentence never needs a singular.
+            if stats.totalMinutes >= 2 * 24 * 60 {
+                Text("That's \(stats.totalMinutes / (24 * 60)) days of stories.")
+                    .font(.subheadline)
+            }
 
             // One key, not two halves joined with +: a String sum is shown
             // verbatim, and a translator cannot reorder half a sentence.
             Text("\(stats.distinctTitles) titles · \(stats.totalMovieViewings) films · \(stats.totalEpisodeViewings) episodes")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+
+            if let shareImage {
+                ShareLink(
+                    item: shareImage,
+                    message: Text(shareMessage),
+                    preview: SharePreview(Text(shareMessage), image: shareImage)
+                ) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(.background, in: Capsule())
+                }
+                .padding(.top, 8)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background(Color.accentColor.opacity(0.16), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        // Rendered once per figure, not on every redraw.
+        .task(id: "\(stats.totalMinutes)-\(period.rawValue)") {
+            let renderer = ImageRenderer(content: ShareCard(stats: stats, period: period))
+            renderer.scale = 3
+            if let image = renderer.uiImage {
+                shareImage = Image(uiImage: image)
+            }
+        }
+    }
+
+    private var shareMessage: String {
+        String(localized: "\(stats.totalMinutes / 60) hours of films and series, tracked with Watch Guru.")
+    }
+}
+
+/// "312 h", or minutes under an hour.
+private struct HeroFigure: View {
+    let minutes: Int64
+
+    var body: some View {
+        (minutes >= 60 ? Text("\(minutes / 60) h") : Text("\(minutes) min"))
+            .font(.system(size: 56, weight: .heavy))
+            .minimumScaleFactor(0.6)
+            .lineLimit(1)
+    }
+}
+
+/// What goes into the share sheet: the hero figure on the brand's colours,
+/// at a fixed size, whatever the phone's appearance or text size.
+private struct ShareCard: View {
+    let stats: WatchStats
+    let period: StatsPeriod
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Time watched · \(period.label)")
+                .font(.system(size: 15, weight: .semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(Color.accentColor)
+            HeroFigure(minutes: stats.totalMinutes)
+            Text("\(stats.distinctTitles) titles · \(stats.totalMovieViewings) films · \(stats.totalEpisodeViewings) episodes")
+                .font(.system(size: 15))
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 16)
+            HStack(spacing: 10) {
+                Image("WatchGuruLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 44)
+                Spacer()
+            }
+        }
+        .padding(28)
+        .frame(width: 360, height: 300, alignment: .topLeading)
+        .background(Color.screenBackground)
+        .environment(\.colorScheme, .dark)
+        .environment(\.dynamicTypeSize, .large)
     }
 }
 
@@ -124,15 +215,87 @@ private struct StreakTiles: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                StatTile(value: "\(stats.currentStreakDays)", label: String(localized: "Day streak"))
-                StatTile(value: "\(stats.longestStreakDays)", label: String(localized: "Longest streak"))
+            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                GridRow {
+                    StatTile(value: "\(stats.totalEpisodeViewings)", label: String(localized: "Episodes"))
+                    StatTile(value: "\(stats.totalMovieViewings)", label: String(localized: "Films"))
+                }
+                GridRow {
+                    StatTile(value: "\(stats.currentStreakDays)", label: String(localized: "Day streak"))
+                    StatTile(value: "\(stats.longestStreakDays)", label: String(localized: "Longest streak"))
+                }
             }
             // The rule, stated. A streak whose arithmetic is a mystery feels
             // arbitrary, and an arbitrary streak is worse than none.
             Text("A streak counts consecutive days with at least one viewing. Yesterday still counts, so it does not break before the day is out.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Every day of the last 26 weeks, darker where more was watched.
+///
+/// One hue in four steps of opacity, so it reads in both appearances and
+/// without colour vision: the steps differ in lightness. VoiceOver gets one
+/// sentence instead of 182 cells.
+private struct ActivityGrid: View {
+    let byDay: [DayBucket]
+
+    var body: some View {
+        let columns = DailyActivity.columns(byDay: byDay, today: .now, calendar: .current)
+
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                SectionHeading(String(localized: "Every day you watched"))
+                Spacer()
+                Text("Last 26 weeks")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 3) {
+                ForEach(Array(columns.enumerated()), id: \.offset) { _, week in
+                    VStack(spacing: 3) {
+                        ForEach(Array(week.enumerated()), id: \.offset) { _, cell in
+                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .fill(fill(cell))
+                                .aspectRatio(1, contentMode: .fit)
+                        }
+                    }
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                "Watched on \(DailyActivity.activeDays(columns)) of the last \(DailyActivity.totalDays(columns)) days"
+            )
+
+            HStack(spacing: 4) {
+                Spacer()
+                Text("Less")
+                ForEach(0..<4) { level in
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(fill(level: level))
+                        .frame(width: 10, height: 10)
+                }
+                Text("More")
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func fill(_ cell: DailyActivity.Cell) -> AnyShapeStyle {
+        cell.day == nil ? AnyShapeStyle(Color.clear) : fill(level: cell.level)
+    }
+
+    private func fill(level: Int) -> AnyShapeStyle {
+        switch level {
+        case 0: AnyShapeStyle(.quaternary)
+        case 1: AnyShapeStyle(Color.accentColor.opacity(0.35))
+        case 2: AnyShapeStyle(Color.accentColor.opacity(0.65))
+        default: AnyShapeStyle(Color.accentColor)
         }
     }
 }
