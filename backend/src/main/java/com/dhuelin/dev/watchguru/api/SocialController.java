@@ -142,6 +142,20 @@ public class SocialController {
         return page(social.watching(currentUser.require(), handle, cursor));
     }
 
+    /**
+     * People the caller follows who watched this title, newest first, on the
+     * feed's terms. Empty for somebody not in Friends.
+     */
+    @GetMapping("/titles/{titleId}/watchers")
+    @Operation(operationId = "getTitleWatchers")
+    public Responses.TitleWatchersResponse titleWatchers(@PathVariable long titleId) {
+        SocialService.Watchers found = social.titleWatchers(currentUser.require(), titleId);
+        return new Responses.TitleWatchersResponse(found.total(), found.people().stream()
+                .map(w -> new Responses.TitleWatcherResponse(
+                        w.person().handle(), w.person().name(), w.lastWatchedAt(), w.episodes()))
+                .toList());
+    }
+
     private Responses.FeedPageResponse page(SocialService.Viewings viewings) {
         mapper.prefetchEvents(viewings.items().stream().map(SocialService.Viewing::latest).toList());
         return new Responses.FeedPageResponse(viewings.items().stream().map(mapper::toFeedItem).toList(),

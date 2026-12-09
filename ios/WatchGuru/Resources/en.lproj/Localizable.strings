@@ -754,3 +754,10 @@
 "%@ as %@" = "%@ as %@";
 /* Settings screen */
 "Settings" = "Settings";
+
+/* Friends who watched (title screen) */
+"Friends who watched" = "Friends who watched";
+"%@ watched this" = "%@ watched this";
+"%@ and %@ watched this" = "%1$@ and %2$@ watched this";
+"%@ and %lld others watched this" = "%1$@ and %2$lld others watched this";
+"1 episode" = "1 episode";

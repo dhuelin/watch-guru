@@ -406,6 +406,46 @@ open class SocialControllerAPI {
 
     /**
 
+     - parameter titleId: (path)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: TitleWatchersResponse
+     */
+    open class func getTitleWatchers(titleId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> TitleWatchersResponse {
+        return try await getTitleWatchersWithRequestBuilder(titleId: titleId, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - GET /api/v1/social/titles/{titleId}/watchers
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter titleId: (path)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<TitleWatchersResponse> 
+     */
+    open class func getTitleWatchersWithRequestBuilder(titleId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<TitleWatchersResponse> {
+        var localVariablePath = "/api/v1/social/titles/{titleId}/watchers"
+        let titleIdPreEscape = "\(APIHelper.mapValueToPathItem(titleId))"
+        let titleIdPostEscape = titleIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{titleId}", with: titleIdPostEscape, options: .literal, range: nil)
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<TitleWatchersResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
      - parameter page: (query)  (optional, default to 0)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: [SocialUserResponse]

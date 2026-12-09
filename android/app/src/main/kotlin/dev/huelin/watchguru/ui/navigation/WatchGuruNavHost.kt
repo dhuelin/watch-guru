@@ -109,6 +109,11 @@ private fun NavHostController.openTitle(tab: TopLevelDestination, titleId: Title
 private fun NavGraphBuilder.titleDetail(tab: TopLevelDestination, navController: NavHostController) {
     val openQuiz: (Long) -> Unit = { navController.navigate(Routes.quiz(tab, it)) }
     val writeQuiz: (Long) -> Unit = { navController.navigate(Routes.writeQuiz(tab, it)) }
+    val openUser: (String) -> Unit = {
+        navController.navigate(
+            if (tab == TopLevelDestination.FRIENDS) Routes.socialUser(it) else Routes.titlePerson(tab, it),
+        )
+    }
     composable(
         route = Routes.titleDetailPattern(tab),
         arguments = listOf(navArgument(Routes.ARG_TITLE_ID) { type = NavType.LongType }),
@@ -118,7 +123,39 @@ private fun NavGraphBuilder.titleDetail(tab: TopLevelDestination, navController:
             onOpenQuiz = openQuiz,
             onOpenQuizzes = { navController.navigate(Routes.quizList(tab, it)) },
             onWriteQuiz = writeQuiz,
+            onOpenUser = openUser,
         )
+    }
+    // Friends registers its own profile and people routes; every other tab
+    // gets copies here, so a person opened from a title stays in that tab.
+    if (tab != TopLevelDestination.FRIENDS) {
+        composable(
+            route = Routes.titlePersonPattern(tab),
+            arguments = listOf(navArgument(Routes.ARG_HANDLE) { type = NavType.StringType }),
+        ) {
+            UserProfileScreen(
+                onBack = { navController.popBackStack() },
+                // Only reachable for one's own profile through a followers
+                // list; editing it belongs to Friends.
+                onEditOwn = { navController.navigate(Routes.SOCIAL_EDIT) },
+                onOpenFollowers = { navController.navigate(Routes.titlePeople(tab, PeopleList.FOLLOWERS.route, it)) },
+                onOpenFollowing = { navController.navigate(Routes.titlePeople(tab, PeopleList.FOLLOWING.route, it)) },
+                onOpenTitle = { navController.openTitle(tab, TitleId(it)) },
+            )
+        }
+        composable(
+            route = Routes.titlePeoplePattern(tab),
+            arguments = listOf(
+                navArgument(Routes.ARG_LIST) { type = NavType.StringType },
+                navArgument(Routes.ARG_HANDLE) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+            ),
+        ) {
+            PeopleListScreen(onBack = { navController.popBackStack() }, onOpenUser = openUser)
+        }
     }
     composable(
         route = Routes.quizListPattern(tab),

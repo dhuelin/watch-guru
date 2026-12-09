@@ -1833,6 +1833,33 @@
         "tags" : [ "social-controller" ]
       }
     },
+    "/api/v1/social/titles/{titleId}/watchers" : {
+      "get" : {
+        "operationId" : "getTitleWatchers",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "titleId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TitleWatchersResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
     "/api/v1/social/users" : {
       "get" : {
         "operationId" : "searchSocialUsers",
@@ -4206,6 +4233,42 @@
           }
         },
         "required" : [ "availability", "genres", "id", "primaryTitle", "providerId", "titleType" ]
+      },
+      "TitleWatcherResponse" : {
+        "type" : "object",
+        "properties" : {
+          "episodes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "handle" : {
+            "type" : "string"
+          },
+          "lastWatchedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "episodes", "handle", "lastWatchedAt", "name" ]
+      },
+      "TitleWatchersResponse" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "watchers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TitleWatcherResponse"
+            }
+          }
+        },
+        "required" : [ "total", "watchers" ]
       },
       "TraktAuthorizationResponse" : {
         "type" : "object",

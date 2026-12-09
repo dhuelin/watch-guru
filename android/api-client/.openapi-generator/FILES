@@ -88,6 +88,8 @@ docs/TasteSwipeResponse.md
 docs/TitleControllerApi.md
 docs/TitleProgress.md
 docs/TitleResponse.md
+docs/TitleWatcherResponse.md
+docs/TitleWatchersResponse.md
 docs/TraktAuthorizationResponse.md
 docs/TraktControllerApi.md
 docs/TraktStatusResponse.md
@@ -217,6 +219,8 @@ src/main/kotlin/dev/huelin/watchguru/api/models/TasteSwipe.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/TasteSwipeResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/TitleProgress.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/TitleResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/TitleWatcherResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/TitleWatchersResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/TraktAuthorizationResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/TraktStatusResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/UpNextResponse.kt
@@ -320,6 +324,8 @@ src/test/kotlin/dev/huelin/watchguru/api/models/TasteSwipeResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/TasteSwipeTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/TitleProgressTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/TitleResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/TitleWatcherResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/TitleWatchersResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/TraktAuthorizationResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/TraktStatusResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/UpNextResponseTest.kt

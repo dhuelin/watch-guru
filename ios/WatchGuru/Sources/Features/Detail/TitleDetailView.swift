@@ -26,6 +26,9 @@ struct TitleDetailView: View {
     @State private var quizRoute: QuizRoute?
     /// In Friends with a profile others can see: nobody else could see a quiz by "only me".
     @State private var canWriteQuiz = false
+    /// People the caller follows who watched this title; empty outside Friends.
+    @State private var watchers: TitleWatchersResponse?
+    @State private var openUser: String?
 
     var body: some View {
         Group {
@@ -101,8 +104,13 @@ struct TitleDetailView: View {
             }
         }
         .navigationDestination(item: $quizRoute) { QuizDestination(route: $quizRoute, value: $0) }
+        .navigationDestination(item: $openUser) { UserProfileView(handle: $0) }
         // Again on coming back from a quiz, so the score just taken shows.
-        .onAppear { Task { quizzes = try? await session.client.quizzes(titleId: titleId, page: 0) } }
+        .onAppear {
+            Task { quizzes = try? await session.client.quizzes(titleId: titleId, page: 0) }
+            // Again too, so someone followed meanwhile shows up.
+            Task { if let found = try? await session.client.titleWatchers(titleId: titleId) { watchers = found } }
+        }
         .alert(
             Text(verbatim: recommendNotice ?? ""),
             isPresented: Binding(get: { recommendNotice != nil }, set: { if !$0 { recommendNotice = nil } })
@@ -245,6 +253,12 @@ struct TitleDetailView: View {
 
                 if let cast, !cast.isEmpty {
                     CastRow(cast: cast)
+                }
+
+                // Who you follow has seen it: the strongest reason to start
+                // something, so above the quizzes and the episode list.
+                if let watchers, !watchers.watchers.isEmpty {
+                    FriendsWatchedSection(found: watchers) { openUser = $0 }
                 }
 
                 // After where to watch, before the episodes, which for a long
