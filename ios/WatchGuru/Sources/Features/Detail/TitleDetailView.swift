@@ -6,6 +6,7 @@ struct TitleDetailView: View {
     let titleId: Int64
 
     @Environment(Session.self) private var session
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: TitleDetailModel?
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
@@ -316,7 +317,9 @@ struct TitleDetailView: View {
             return new > old
         }
         .readableWidth()
-        .overlay(alignment: .bottom) {
+        // An inset rather than an overlay, so the last rows can still be
+        // scrolled clear of it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if let offer = model.catchUpOffer {
                 CatchUpBanner(
                     offer: offer,
@@ -324,10 +327,10 @@ struct TitleDetailView: View {
                     accept: { Task { await model.acceptCatchUp() } },
                     dismiss: { model.catchUpOffer = nil }
                 )
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.snappy, value: model.catchUpOffer)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy, value: model.catchUpOffer)
         .navigationTitle(title.primaryTitle)
     }
 

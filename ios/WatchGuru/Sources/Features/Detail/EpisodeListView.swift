@@ -179,27 +179,37 @@ struct CatchUpBanner: View {
     let dismiss: () -> Void
 
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 12) {
+        // Side by side until the text is large enough to be squeezed into a
+        // sliver beside the buttons; then the buttons go underneath.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+
+        layout {
             Text(message)
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            Button("Mark watched", action: accept)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .disabled(isMarking)
+            HStack(spacing: 4) {
+                Button("Mark", action: accept)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(isMarking)
+                    .accessibilityLabel(Text(message))
 
-            Button(action: dismiss) {
-                Image(systemName: "xmark")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, height: 44)
+                Button(action: dismiss) {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Close"))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Close"))
         }
         .padding(.leading, 16)
         .padding(.vertical, 4)
@@ -209,13 +219,20 @@ struct CatchUpBanner: View {
         .frame(maxWidth: 560)
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
-        // Restarts for each new offer, so ticking another episode gives the
-        // new question its full time on screen.
-        .task(id: offer) {
+        // Restarts for each new offer, and when VoiceOver is switched, so
+        // ticking another episode gives the new question its full time.
+        .task(id: TimerKey(offer: offer, voiceOver: voiceOver)) {
+            // Said aloud, since VoiceOver would otherwise never find it.
+            if voiceOver { AccessibilityNotification.Announcement(message).post() }
             guard !voiceOver else { return }
             try? await Task.sleep(for: .seconds(8))
             if !Task.isCancelled { dismiss() }
         }
+    }
+
+    private struct TimerKey: Equatable {
+        let offer: TitleDetailModel.CatchUpOffer
+        let voiceOver: Bool
     }
 
     private var message: String {

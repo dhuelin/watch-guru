@@ -78,6 +78,7 @@
 "Add to library" = "Zur Bibliothek hinzufügen";
 "Episodes" = "Folgen";
 "Mark all up to here" = "Alle bis hierhin als gesehen markieren";
+"Mark" = "Markieren";
 "Also mark the episode before %@?" = "Auch die Folge vor %@ als gesehen markieren?";
 "Also mark the %lld episodes before %@?" = "Auch die %lld Folgen vor %@ als gesehen markieren?";
 "Mark unwatched" = "Als ungesehen markieren";

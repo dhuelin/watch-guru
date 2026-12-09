@@ -47,6 +47,7 @@
 "Add to library" = "Add to library";
 "Episodes" = "Episodes";
 "Mark all up to here" = "Mark all up to here";
+"Mark" = "Mark";
 "Also mark the episode before %@?" = "Also mark the episode before %@?";
 "Also mark the %lld episodes before %@?" = "Also mark the %lld episodes before %@?";
 "Mark unwatched" = "Mark unwatched";

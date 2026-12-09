@@ -198,6 +198,7 @@ class TitleDetailViewModel @Inject constructor(
         if (_marking.value) return
         viewModelScope.launch {
             _marking.value = true
+            var offer: CatchUpOffer? = null
             val result = if (currentlyWatched) {
                 _catchUpOffer.value = null
                 offline.unmarkEpisode(episodeId)
@@ -209,7 +210,7 @@ class TitleDetailViewModel @Inject constructor(
                     .firstOrNull { it.id == episodeId }
                 val earlier = episode?.let { earlierUnwatched(it, _seasons.value?.seasons.orEmpty()) } ?: 0
                 offline.markEpisodeWatched(episodeId, titleId).also { written ->
-                    _catchUpOffer.value = if (written !is OfflineRepository.Written.Failed && episode != null && earlier > 0) {
+                    offer = if (written !is OfflineRepository.Written.Failed && episode != null && earlier > 0) {
                         CatchUpOffer(episodeId = episode.id, code = episode.code, earlier = earlier)
                     } else {
                         null
@@ -223,6 +224,9 @@ class TitleDetailViewModel @Inject constructor(
                 refreshProgress()
                 refreshSeasons()
             }
+            // Only now, with the write finished: offered any earlier, a quick
+            // tap on it would find the screen still busy and mark nothing.
+            if (!currentlyWatched) _catchUpOffer.value = offer
             _marking.value = false
         }
     }
@@ -236,6 +240,8 @@ class TitleDetailViewModel @Inject constructor(
      */
     fun markUpTo(episodeId: Long) {
         if (_marking.value) return
+        // Whatever gap the offer was about, this fills it or moves it.
+        _catchUpOffer.value = null
         viewModelScope.launch {
             _marking.value = true
             if (offline.markWatchedUpTo(episodeId) is OfflineRepository.Written.Sent) {
@@ -372,6 +378,7 @@ class TitleDetailViewModel @Inject constructor(
         val progress = _progress.value ?: return
         val next = progress.nextEpisodeId ?: return
         if (_marking.value) return
+        _catchUpOffer.value = null
 
         viewModelScope.launch {
             _marking.value = true

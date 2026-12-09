@@ -101,21 +101,24 @@ fun TitleDetailScreen(
     // A snackbar rather than a dialog: someone who skipped a recap on purpose
     // should be able to ignore it. Keyed on the offer, so ticking another
     // episode replaces the question rather than queueing a second one.
-    val markWatchedLabel = stringResource(R.string.action_mark_watched)
+    val markWatchedLabel = stringResource(R.string.action_mark)
     val catchUpMessage = catchUpOffer?.let {
         pluralStringResource(R.plurals.catch_up_offer, it.earlier, it.earlier, it.code)
     }
     LaunchedEffect(catchUpOffer) {
         val offer = catchUpOffer ?: return@LaunchedEffect
-        val result = snackbar.showSnackbar(
-            message = catchUpMessage.orEmpty(),
-            actionLabel = markWatchedLabel,
-            withDismissAction = true,
-            duration = SnackbarDuration.Long,
-        )
-        when (result) {
-            SnackbarResult.ActionPerformed -> viewModel.acceptCatchUp(offer)
-            SnackbarResult.Dismissed -> viewModel.dismissCatchUp(offer)
+        try {
+            val result = snackbar.showSnackbar(
+                message = catchUpMessage.orEmpty(),
+                actionLabel = markWatchedLabel,
+                withDismissAction = true,
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.acceptCatchUp(offer)
+        } finally {
+            // Also when the screen is left or rotated mid-offer: the question
+            // was asked once, and coming back should not ask it again.
+            viewModel.dismissCatchUp(offer)
         }
     }
 

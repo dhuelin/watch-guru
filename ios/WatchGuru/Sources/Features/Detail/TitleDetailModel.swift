@@ -123,6 +123,7 @@ final class TitleDetailModel {
         defer { isMarking = false }
 
         let succeeded: Bool
+        var offer: CatchUpOffer?
         if episode.watched {
             catchUpOffer = nil
             succeeded = await offline.unmarkEpisode(episodeId: episode.id) == .sent
@@ -135,7 +136,7 @@ final class TitleDetailModel {
             if case .failed = written {
                 catchUpOffer = nil
             } else {
-                catchUpOffer = earlier > 0 ? CatchUpOffer(episode: episode, earlier: earlier) : nil
+                offer = earlier > 0 ? CatchUpOffer(episode: episode, earlier: earlier) : nil
             }
         }
 
@@ -144,6 +145,9 @@ final class TitleDetailModel {
             await refreshProgress()
             await refreshSeasons()
         }
+        // Only now, with the write finished, so the offer never shows while
+        // its button would be disabled.
+        if !episode.watched { catchUpOffer = offer }
     }
 
     /// Marks everything up to and including one episode.
@@ -152,6 +156,8 @@ final class TitleDetailModel {
     /// One request, idempotent on the server, so a mis-tap costs nothing.
     func markUpTo(_ episode: EpisodeResponse) async {
         guard episode.aired, !isMarking else { return }
+        // Whatever gap the offer was about, this fills it or moves it.
+        catchUpOffer = nil
 
         isMarking = true
         defer { isMarking = false }
@@ -319,6 +325,7 @@ final class TitleDetailModel {
     /// "next" means, and the two must not disagree.
     func markNextEpisodeWatched() async {
         guard let progress, let next = progress.nextEpisodeId, !isMarking else { return }
+        catchUpOffer = nil
 
         isMarking = true
         // Read before the mark: afterwards progress points at the episode
