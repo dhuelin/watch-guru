@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -41,14 +42,21 @@ public class QuizController {
     }
 
     /**
-     * Quizzes the caller may take, 30 a page: the service's own first, then
-     * the most taken. About one title when {@code titleId} is given.
+     * Quizzes the caller may take, 30 a page. About one title when
+     * {@code titleId} is given, best rated first unless {@code sort} says
+     * otherwise; else the service's own first, then the most taken. Of one
+     * difficulty when {@code difficulty} is given: what players say once
+     * enough have, else what the author said.
      */
     @GetMapping
     @Operation(operationId = "listQuizzes")
     public List<Responses.QuizSummaryResponse> list(@RequestParam(name = "titleId", required = false) Long titleId,
-                                                    @RequestParam(name = "page", defaultValue = "0") int page) {
-        List<QuizService.Card> cards = quizzes.list(currentUser.require(), titleId, page);
+                                                    @RequestParam(name = "page", defaultValue = "0") int page,
+                                                    @RequestParam(name = "sort", required = false)
+                                                    QuizStore.Sort sort,
+                                                    @RequestParam(name = "difficulty", required = false)
+                                                    QuizStore.Difficulty difficulty) {
+        List<QuizService.Card> cards = quizzes.list(currentUser.require(), titleId, difficulty, sort, page);
         mapper.prefetchTitles(cards.stream().map(QuizService.Card::title).filter(Objects::nonNull)
                 .toList());
         return cards.stream().map(mapper::toQuizSummary).toList();
@@ -82,7 +90,37 @@ public class QuizController {
         List<QuizStore.Question> questions = request.questions().stream()
                 .map(q -> new QuizStore.Question(q.text(), q.options(), q.correct()))
                 .toList();
-        return mapper.toQuiz(quizzes.create(currentUser.require(), request.titleId(), questions));
+        return mapper.toQuiz(quizzes.create(currentUser.require(), request.titleId(), request.difficulty(),
+                request.upToSeason(), questions));
+    }
+
+    /** Changes one of the caller's own quizzes (#151). Changed questions start again without flags. */
+    @PutMapping("/{id}")
+    @Operation(operationId = "updateQuiz")
+    public Responses.QuizResponse update(@PathVariable long id, @Valid @RequestBody Requests.UpdateQuiz request) {
+        List<QuizStore.Question> questions = request.questions().stream()
+                .map(q -> new QuizStore.Question(q.text(), q.options(), q.correct()))
+                .toList();
+        return mapper.toQuiz(quizzes.update(currentUser.require(), id, request.difficulty(), request.upToSeason(),
+                questions));
+    }
+
+    /** Rates a quiz the caller took: stars, how hard it felt, or both (#151). */
+    @PutMapping("/{id}/rating")
+    @Operation(operationId = "rateQuiz")
+    public Responses.QuizSummaryResponse rate(@PathVariable long id, @Valid @RequestBody Requests.RateQuiz request) {
+        return mapper.toQuizSummary(quizzes.rate(currentUser.require(), id, request.stars(), request.difficulty()));
+    }
+
+    /**
+     * Flags a quiz, or one question of it (#151). Enough players' flags hide
+     * it; offensive and spam also reach the moderators.
+     */
+    @PostMapping("/{id}/flags")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "flagQuiz")
+    public void flag(@PathVariable long id, @Valid @RequestBody Requests.FlagQuiz request) {
+        quizzes.flag(currentUser.require(), id, request.questionId(), request.reason(), request.note());
     }
 
     /** Deletes one of the caller's own quizzes, with everybody's scores on it; idempotent. */

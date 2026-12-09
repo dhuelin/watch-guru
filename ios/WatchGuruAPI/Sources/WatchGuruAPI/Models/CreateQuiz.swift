@@ -9,27 +9,42 @@ import Foundation
 
 public struct CreateQuiz: Sendable, Codable, Hashable {
 
+    public enum Difficulty: String, Sendable, Codable, CaseIterable {
+        case easy = "EASY"
+        case medium = "MEDIUM"
+        case hard = "HARD"
+    }
     public static let questionsRule = ArrayRule(minItems: 0, maxItems: 30, uniqueItems: false)
+    /** How hard the author says it is; MEDIUM when left out. */
+    public var difficulty: Difficulty?
     /** 3 to 15 questions. */
     public var questions: [QuizQuestion]
     public var titleId: Int64
+    /** Series only: the quiz is about seasons 1 to this. Left out for the whole series. */
+    public var upToSeason: Int?
 
-    public init(questions: [QuizQuestion], titleId: Int64) {
+    public init(difficulty: Difficulty? = nil, questions: [QuizQuestion], titleId: Int64, upToSeason: Int? = nil) {
+        self.difficulty = difficulty
         self.questions = questions
         self.titleId = titleId
+        self.upToSeason = upToSeason
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
+        case difficulty
         case questions
         case titleId
+        case upToSeason
     }
 
     // Encodable protocol methods
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(difficulty, forKey: .difficulty)
         try container.encode(questions, forKey: .questions)
         try container.encode(titleId, forKey: .titleId)
+        try container.encodeIfPresent(upToSeason, forKey: .upToSeason)
     }
 }
 

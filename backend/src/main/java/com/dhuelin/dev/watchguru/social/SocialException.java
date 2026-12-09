@@ -41,6 +41,10 @@ public class SocialException extends RuntimeException {
     /** A quiz that is not three to fifteen well-formed questions. */
     public static final String QUIZ_INVALID = "quiz_invalid";
     public static final String TOO_MANY_QUIZZES = "too_many_quizzes";
+    /** Rating or flagging one's own quiz. */
+    public static final String QUIZ_OWN = "quiz_own";
+    /** Rating or flagging a quiz before taking it. */
+    public static final String QUIZ_NOT_TAKEN = "quiz_not_taken";
 
     private final HttpStatus status;
     private final String code;

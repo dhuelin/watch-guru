@@ -423,6 +423,17 @@ class SocialOverHttpTest {
     }
 
     @Test
+    @DisplayName("the guidelines link follows the app's language where a translation exists")
+    void guidelinesInGerman() throws Exception {
+        as(alice, get("/api/v1/social/me").header(HttpHeaders.ACCEPT_LANGUAGE, "de-CH"))
+                .andExpect(jsonPath("$.guidelinesUrl").value(org.hamcrest.Matchers.endsWith("COMMUNITY-GUIDELINES.de.html")));
+        as(alice, get("/api/v1/social/me").header(HttpHeaders.ACCEPT_LANGUAGE, "fr"))
+                .andExpect(jsonPath("$.guidelinesUrl").value(org.hamcrest.Matchers.endsWith("COMMUNITY-GUIDELINES.html")));
+        as(alice, get("/api/v1/social/me"))
+                .andExpect(jsonPath("$.guidelinesUrl").value(org.hamcrest.Matchers.endsWith("COMMUNITY-GUIDELINES.html")));
+    }
+
+    @Test
     @DisplayName("a handle can be checked while typed, with the same answers saving would give")
     void checkingAHandle() throws Exception {
         profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
@@ -581,6 +592,59 @@ class SocialOverHttpTest {
         // LIKE wildcards in the query are literal.
         as(alice, get("/api/v1/social/users").param("query", "%%"))
                 .andExpect(jsonPath("$", hasSize(0)));
+
+        // The start of any word in a name, in any alphabet and case.
+        profile(carol, carolHandle, "Zoë Çelik " + seed, "EVERYONE").andExpect(status().isOk());
+        as(alice, get("/api/v1/social/users").param("query", "çeli " + seed))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].handle").value(carolHandle));
+        as(alice, get("/api/v1/social/users").param("query", "ZOË " + seed.substring(0, 3)))
+                .andExpect(jsonPath("$[0].handle").value(carolHandle));
+        // Inside a word is not the start of one.
+        as(alice, get("/api/v1/social/users").param("query", "elik " + seed))
+                .andExpect(jsonPath("$", hasSize(0)));
+        // Combining marks belong to the word: an Indic name, and an accent
+        // typed as a separate mark.
+        profile(bob, bobHandle, "\u092A\u094D\u0930\u093F\u092F\u093E Ame\u0301lie " + seed, "EVERYONE")
+                .andExpect(status().isOk());
+        as(alice, get("/api/v1/social/users").param("query", "\u092A\u094D\u0930\u093F " + seed))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].handle").value(bobHandle));
+        as(alice, get("/api/v1/social/users").param("query", "Am\u00E9l " + seed))
+                .andExpect(jsonPath("$[0].handle").value(bobHandle));
+        // Odd characters make neither a broken query nor a match-all.
+        as(alice, get("/api/v1/social/users").param("query", "!& |:*"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    @DisplayName("somebody blocked who has since left Friends stays on the blocked list and can be unblocked")
+    void blockedWhoLeft() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        as(alice, put("/api/v1/social/blocks/" + bobHandle)).andExpect(status().isNoContent());
+        as(bob, delete("/api/v1/social/me")).andExpect(status().isNoContent());
+
+        as(alice, get("/api/v1/social/blocks"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].handle").value(bobHandle))
+                .andExpect(jsonPath("$[0].name").value("Bob"));
+
+        // The handle passes to Carol, whom Alice blocks too: unblocking by
+        // the handle lifts Carol's block only, and Bob's stays.
+        jdbc.update("DELETE FROM social_handle_hold WHERE handle = ?", bobHandle);
+        profile(carol, bobHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+        as(alice, put("/api/v1/social/blocks/" + bobHandle)).andExpect(status().isNoContent());
+        as(alice, get("/api/v1/social/blocks")).andExpect(jsonPath("$", hasSize(2)));
+        as(alice, delete("/api/v1/social/blocks/" + bobHandle)).andExpect(status().isNoContent());
+        as(alice, get("/api/v1/social/blocks"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].name").value("Bob"));
+        // Carol changes handle; now the old one names only Bob, who has left.
+        profile(carol, carolHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+        as(alice, delete("/api/v1/social/blocks/" + bobHandle)).andExpect(status().isNoContent());
+        as(alice, get("/api/v1/social/blocks")).andExpect(jsonPath("$", hasSize(0)));
     }
 
     // ---- watching (step 2) --------------------------------------------------

@@ -51,6 +51,27 @@ public class QuizService {
     /** New quizzes a day: more than anybody writes by hand. */
     static final int QUIZZES_PER_DAY = 10;
 
+    /** Different players' open flags that hide a question until it is fixed (#151). */
+    static final int QUESTION_HIDE_FLAGS = 3;
+    /** Different players' open flags that hide a whole quiz until it is reviewed (#151). */
+    static final int QUIZ_HIDE_FLAGS = 5;
+    /** Flags a player may file a day. */
+    static final int FLAGS_PER_DAY = 30;
+    static final int FLAG_NOTE_MAX = 200;
+    static final int SEASON_MAX = 100;
+
+    /** Reasons that fit a flag on one question. */
+    static final Set<QuizStore.FlagReason> QUESTION_REASONS = java.util.EnumSet.of(
+            QuizStore.FlagReason.WRONG_ANSWER, QuizStore.FlagReason.UNCLEAR, QuizStore.FlagReason.SPOILER,
+            QuizStore.FlagReason.OFFENSIVE, QuizStore.FlagReason.OTHER);
+    /** Reasons that fit a flag on a whole quiz. */
+    static final Set<QuizStore.FlagReason> QUIZ_REASONS = java.util.EnumSet.of(
+            QuizStore.FlagReason.OFFENSIVE, QuizStore.FlagReason.SPAM, QuizStore.FlagReason.SPOILER,
+            QuizStore.FlagReason.WRONG_TITLE, QuizStore.FlagReason.DUPLICATE, QuizStore.FlagReason.OTHER);
+    /** Reasons a moderator must see, not only the author: also filed as a report. */
+    static final Set<QuizStore.FlagReason> REPORTED = java.util.EnumSet.of(
+            QuizStore.FlagReason.OFFENSIVE, QuizStore.FlagReason.SPAM);
+
     private final SocialService social;
     private final SocialStore people;
     private final QuizStore store;
@@ -75,8 +96,16 @@ public class QuizService {
     public record Card(QuizStore.Summary summary, Title title, boolean mine) {
     }
 
-    /** A quiz to take: its card and its questions. The apps are never sent the answers. */
-    public record Quiz(Card card, List<QuizStore.Question> questions) {
+    /**
+     * A quiz to take: its card and its questions. Players are never sent the
+     * answers, nor the questions players' flags have hidden; its author gets
+     * both, and what was flagged, to fix it.
+     *
+     * @param quizFlags          for the author: open flags on the quiz as a whole, by reason
+     * @param questionFlagReason for the author: the reason most given on each flagged question, by its id
+     */
+    public record Quiz(Card card, List<QuizStore.Stored> questions, Map<QuizStore.FlagReason, Integer> quizFlags,
+                       Map<Long, QuizStore.FlagReason> questionFlagReason) {
     }
 
     /**
@@ -91,16 +120,18 @@ public class QuizService {
 
     /** Quizzes the caller may take, about one title when {@code titleId} is given. */
     @Transactional(readOnly = true)
-    public List<Card> list(AppUser user, Long titleId, int page) {
+    public List<Card> list(AppUser user, Long titleId, QuizStore.Difficulty difficulty, QuizStore.Sort sort,
+                           int page) {
         social.enabled();
         int offset = Math.max(0, Math.min(page, 1_000)) * PAGE_SIZE;
         List<QuizStore.Summary> found;
         if (titleId == null) {
-            found = store.visible(user.getId(), reachesOthers(user), null, null, PAGE_SIZE, offset);
+            found = store.visible(user.getId(), reachesOthers(user), null, null, difficulty, sort, PAGE_SIZE,
+                    offset);
         } else {
             Title title = titles.findById(titleId).orElseThrow(QuizService::titleNotFound);
             found = store.visible(user.getId(), reachesOthers(user), title.getTitleType(), title.getTmdbId(),
-                    PAGE_SIZE, offset);
+                    difficulty, sort == null ? QuizStore.Sort.TOP : sort, PAGE_SIZE, offset);
         }
         Map<Long, Title> byId = new HashMap<>();
         titles.findAllById(found.stream().map(QuizStore.Summary::titleId).filter(Objects::nonNull).toList())
@@ -112,14 +143,24 @@ public class QuizService {
     public Quiz get(AppUser user, long id) {
         QuizStore.Summary summary = visible(user, id);
         Title title = summary.titleId() == null ? null : titles.findById(summary.titleId()).orElse(null);
-        return new Quiz(card(user, summary, title), store.questions(id));
+        Card card = card(user, summary, title);
+        if (card.mine()) {
+            return new Quiz(card, store.stored(id), store.openQuizFlags(id), store.topQuestionReasons(id));
+        }
+        return new Quiz(card, shown(id), Map.of(), Map.of());
+    }
+
+    /** The questions players are shown, in order. */
+    private List<QuizStore.Stored> shown(long quizId) {
+        return store.stored(quizId).stream().filter(q -> !q.hidden()).toList();
     }
 
     /** Scores an attempt. The first one is kept; any later one is scored and shown, not kept. */
     @Transactional
     public Result answer(AppUser user, long id, List<Integer> answers) {
-        QuizStore.Summary summary = visible(user, id);
-        List<QuizStore.Question> questions = store.questions(id);
+        visible(user, id);
+        // What the caller was shown: the author answers their own as players see it.
+        List<QuizStore.Stored> questions = shown(id);
         if (answers == null || answers.size() != questions.size()) {
             throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.QUIZ_INVALID,
                     "Answer each of the " + questions.size() + " questions.");
@@ -142,15 +183,11 @@ public class QuizService {
 
     /** Writes a quiz about a title. Only someone who may reach other people can. */
     @Transactional
-    public Quiz create(AppUser user, long titleId, List<QuizStore.Question> raw) {
-        SocialStore.Profile profile = social.active(user);
-        if (profile.visibility() == Visibility.ONLY_ME) {
-            // Nobody else could see it, or who wrote it.
-            throw new SocialException(HttpStatus.CONFLICT, SocialException.PROFILE_PRIVATE,
-                    "Quizzes need a profile other people can see.");
-        }
-        long author = profile.userId();
+    public Quiz create(AppUser user, long titleId, QuizStore.Difficulty difficulty, Integer upToSeason,
+                       List<QuizStore.Question> raw) {
+        long author = author(user);
         Title title = titles.findById(titleId).filter(t -> !t.isAdult()).orElseThrow(QuizService::titleNotFound);
+        Integer season = season(title.getTitleType(), upToSeason);
         List<QuizStore.Question> questions = clean(raw);
         Instant now = clock.instant();
         people.lockSender(author);
@@ -160,8 +197,184 @@ public class QuizService {
         }
         String language = Optional.ofNullable(user.getLanguage()).map(l -> l.split("-")[0]).orElse("en");
         long id = store.create(author, title.getTitleType(), title.getTmdbId(), title.getPrimaryTitle(),
-                language.toLowerCase(Locale.ROOT), questions, now);
+                language.toLowerCase(Locale.ROOT), difficulty == null ? QuizStore.Difficulty.MEDIUM : difficulty,
+                season, questions, now);
         return get(user, id);
+    }
+
+    /**
+     * Changes one of the caller's own quizzes. A question changed is a new
+     * one: its flags are settled and it shows again. The flags on the quiz as
+     * a whole that an edit can fix are settled too; offensive and spam stay
+     * for a moderator. First scores stay as they were.
+     */
+    @Transactional
+    public Quiz update(AppUser user, long id, QuizStore.Difficulty difficulty, Integer upToSeason,
+                       List<QuizStore.Question> raw) {
+        long author = author(user);
+        QuizStore.Summary summary = store.visible(user.getId(), true, id)
+                .filter(s -> Objects.equals(s.authorId(), author))
+                .orElseThrow(QuizService::quizNotFound);
+        Integer season = season(summary.titleType(), upToSeason);
+        List<QuizStore.Question> questions = clean(raw);
+        Instant now = clock.instant();
+        QuizStore.Edit edit = store.update(author, id, difficulty == null ? summary.difficulty() : difficulty,
+                season, questions, now);
+        if (edit == QuizStore.Edit.NOT_FOUND) {
+            throw quizNotFound();
+        }
+        if (edit == QuizStore.Edit.CHANGED) {
+            store.resolveFixableQuizFlags(id, now);
+            store.settleQuiz(id, QUIZ_HIDE_FLAGS, now);
+        }
+        return get(user, id);
+    }
+
+    /**
+     * Rates a quiz the caller took: stars, how hard it felt, or both. Each
+     * may be changed any time; a null leaves it as it was.
+     */
+    @Transactional
+    public Card rate(AppUser user, long id, Integer stars, QuizStore.Difficulty difficulty) {
+        QuizStore.Summary summary = visible(user, id);
+        if (user.getId().equals(summary.authorId())) {
+            throw new SocialException(HttpStatus.CONFLICT, SocialException.QUIZ_OWN,
+                    "You can't rate your own quiz.");
+        }
+        if (summary.yourScore() == null) {
+            throw new SocialException(HttpStatus.CONFLICT, SocialException.QUIZ_NOT_TAKEN,
+                    "Take the quiz before rating it.");
+        }
+        if (stars == null && difficulty == null) {
+            throw invalid("Give stars, a difficulty, or both.");
+        }
+        if (stars != null && (stars < 1 || stars > 5)) {
+            throw invalid("Stars are 1 to 5.");
+        }
+        store.rate(user.getId(), id, stars, difficulty, clock.instant());
+        QuizStore.Summary after = visible(user, id);
+        Title title = after.titleId() == null ? null : titles.findById(after.titleId()).orElse(null);
+        return card(user, after, title);
+    }
+
+    /**
+     * Flags a quiz, or one question of it when {@code questionId} is given.
+     * Enough players' flags hide it (QUESTION_HIDE_FLAGS, QUIZ_HIDE_FLAGS);
+     * offensive and spam are also reported to the moderators. Only a player
+     * who took the quiz may flag, except a whole quiz as offensive or spam,
+     * which shows before anybody answers.
+     */
+    @Transactional
+    public void flag(AppUser user, long id, Long questionId, QuizStore.FlagReason reason, String note) {
+        // Locks first, so an edit committed meanwhile can't change the question under the flag,
+        // and flags on one quiz are counted one after another.
+        people.lockSender(user.getId());
+        store.lockQuiz(id);
+        QuizStore.Summary summary = visible(user, id);
+        if (reason == null) {
+            throw invalid("Say what is wrong.");
+        }
+        if (user.getId().equals(summary.authorId())) {
+            throw new SocialException(HttpStatus.CONFLICT, SocialException.QUIZ_OWN,
+                    "You can't flag your own quiz.");
+        }
+        boolean question = questionId != null;
+        if (!(question ? QUESTION_REASONS : QUIZ_REASONS).contains(reason)) {
+            throw invalid("That reason doesn't fit a " + (question ? "question." : "quiz."));
+        }
+        if (summary.yourScore() == null && (question || !REPORTED.contains(reason))) {
+            throw new SocialException(HttpStatus.CONFLICT, SocialException.QUIZ_NOT_TAKEN,
+                    "Take the quiz before flagging it.");
+        }
+        QuizStore.Stored flagged = null;
+        if (question) {
+            flagged = store.question(id, questionId).filter(q -> !q.hidden()).orElseThrow(QuizService::quizNotFound);
+        }
+        String cleanNote = note == null ? null : SocialService.oneLine(note);
+        if (cleanNote != null && cleanNote.isEmpty()) {
+            cleanNote = null;
+        }
+        if (cleanNote != null && (length(cleanNote) > FLAG_NOTE_MAX || !social.acceptable(cleanNote))) {
+            throw invalid("The note is 1 to " + FLAG_NOTE_MAX + " characters, without links.");
+        }
+        Instant now = clock.instant();
+        if (store.flagsSince(user.getId(), now.minus(Duration.ofDays(1))) >= FLAGS_PER_DAY) {
+            throw new SocialException(HttpStatus.TOO_MANY_REQUESTS, SocialException.TOO_MANY_REPORTS,
+                    "Too many flags today. Please try again tomorrow.");
+        }
+        if (!store.flag(user.getId(), id, questionId, reason, cleanNote, now)) {
+            return; // already flagged and still open: nothing new
+        }
+        if (question) {
+            store.settleQuestion(questionId, QUESTION_HIDE_FLAGS, now);
+        } else {
+            store.settleQuiz(id, QUIZ_HIDE_FLAGS, now);
+        }
+        log.info("quiz flag: quiz {} question {} flagged {}", id, questionId, reason);
+        if (REPORTED.contains(reason) && !summary.official()) {
+            reportToModerators(user, summary, flagged, reason, cleanNote, now);
+        }
+    }
+
+    /** Files a moderator report alongside an offensive or spam flag, when the flagger is in Friends. */
+    private void reportToModerators(AppUser user, QuizStore.Summary summary, QuizStore.Stored question,
+                                    QuizStore.FlagReason reason, String note, Instant now) {
+        long viewer;
+        try {
+            viewer = social.active(user).userId();
+        } catch (SocialException e) {
+            return; // the flag still counts towards hiding it
+        }
+        SocialStore.Profile author = people.profile(summary.authorId()).orElse(null);
+        if (author == null
+                || people.reportsSince(viewer, now.minus(Duration.ofDays(1))) >= SocialService.REPORTS_PER_DAY) {
+            return; // the flag still counts; the report queue keeps its own daily cap
+        }
+        String text = "quiz " + summary.id() + " on " + summary.titleName() + ":"
+                + (question == null ? quizText(summary.id())
+                : "\n" + question.text() + " [" + String.join(" | ", question.options()) + "]");
+        if (people.report(viewer, author, reason == QuizStore.FlagReason.SPAM ? ReportReason.SPAM
+                : ReportReason.INAPPROPRIATE, note, "QUIZ", cap(text), now)) {
+            log.warn("social report filed: quiz {} by @{} flagged {}", summary.id(), author.handle(), reason);
+        }
+    }
+
+    private String quizText(long id) {
+        StringBuilder content = new StringBuilder();
+        for (QuizStore.Question q : store.questions(id)) {
+            content.append("\n").append(q.text()).append(" [").append(String.join(" | ", q.options())).append("]");
+        }
+        return content.toString();
+    }
+
+    private static String cap(String text) {
+        return text.codePointCount(0, text.length()) > 4000 ? text.substring(0, text.offsetByCodePoints(0, 4000))
+                : text;
+    }
+
+    /** The caller as an author: in Friends, with a profile others may see. */
+    private long author(AppUser user) {
+        SocialStore.Profile profile = social.active(user);
+        if (profile.visibility() == Visibility.ONLY_ME) {
+            // Nobody else could see it, or who wrote it.
+            throw new SocialException(HttpStatus.CONFLICT, SocialException.PROFILE_PRIVATE,
+                    "Quizzes need a profile other people can see.");
+        }
+        return profile.userId();
+    }
+
+    /** How far into a series a quiz goes: for series only, null for all of it. */
+    private static Integer season(com.dhuelin.dev.watchguru.catalog.domain.TitleType type, Integer upToSeason) {
+        if (upToSeason == null) {
+            return null;
+        }
+        if (type != com.dhuelin.dev.watchguru.catalog.domain.TitleType.TV_SERIES) {
+            throw invalid("Only a series quiz covers seasons.");
+        }
+        if (upToSeason < 1 || upToSeason > SEASON_MAX) {
+            throw invalid("Seasons are 1 to " + SEASON_MAX + ".");
+        }
+        return upToSeason;
     }
 
     /** Deletes one of the caller's own quizzes; idempotent. */
@@ -184,14 +397,7 @@ public class QuizService {
                     "Too many reports today. Please try again tomorrow.");
         }
         SocialStore.Profile author = people.profile(summary.authorId()).orElseThrow(QuizService::quizNotFound);
-        StringBuilder content = new StringBuilder("quiz " + id + " on " + summary.titleName() + ":");
-        for (QuizStore.Question q : store.questions(id)) {
-            content.append("\n").append(q.text()).append(" [").append(String.join(" | ", q.options())).append("]");
-        }
-        String text = content.toString();
-        if (text.codePointCount(0, text.length()) > 4000) {
-            text = text.substring(0, text.offsetByCodePoints(0, 4000));
-        }
+        String text = cap("quiz " + id + " on " + summary.titleName() + ":" + quizText(id));
         String cleanNote = note == null || note.isBlank() ? null : note.strip();
         // A second report on the same quiz by the same person, while the first
         // is open, does nothing (ux_user_report_open_quiz).

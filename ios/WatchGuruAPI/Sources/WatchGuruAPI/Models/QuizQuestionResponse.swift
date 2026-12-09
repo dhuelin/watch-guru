@@ -9,15 +9,44 @@ import Foundation
 
 public struct QuizQuestionResponse: Sendable, Codable, Hashable {
 
+    public enum FlagReason: String, Sendable, Codable, CaseIterable {
+        case wrongAnswer = "WRONG_ANSWER"
+        case unclear = "UNCLEAR"
+        case spoiler = "SPOILER"
+        case offensive = "OFFENSIVE"
+        case spam = "SPAM"
+        case wrongTitle = "WRONG_TITLE"
+        case duplicate = "DUPLICATE"
+        case other = "OTHER"
+    }
+    /** Author only: index of the right option. */
+    public var correct: Int?
+    /** Author only: players with an open flag on it. */
+    public var flagCount: Int?
+    /** Author only: the reason most of them gave. */
+    public var flagReason: FlagReason?
+    /** Author only: hidden from players by their flags. */
+    public var hidden: Bool?
+    public var id: Int64
     public var options: [String]
     public var text: String
 
-    public init(options: [String], text: String) {
+    public init(correct: Int? = nil, flagCount: Int? = nil, flagReason: FlagReason? = nil, hidden: Bool? = nil, id: Int64, options: [String], text: String) {
+        self.correct = correct
+        self.flagCount = flagCount
+        self.flagReason = flagReason
+        self.hidden = hidden
+        self.id = id
         self.options = options
         self.text = text
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
+        case correct
+        case flagCount
+        case flagReason
+        case hidden
+        case id
         case options
         case text
     }
@@ -26,8 +55,15 @@ public struct QuizQuestionResponse: Sendable, Codable, Hashable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(correct, forKey: .correct)
+        try container.encodeIfPresent(flagCount, forKey: .flagCount)
+        try container.encodeIfPresent(flagReason, forKey: .flagReason)
+        try container.encodeIfPresent(hidden, forKey: .hidden)
+        try container.encode(id, forKey: .id)
         try container.encode(options, forKey: .options)
         try container.encode(text, forKey: .text)
     }
 }
 
+
+extension QuizQuestionResponse: Identifiable {}

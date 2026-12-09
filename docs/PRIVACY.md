@@ -101,7 +101,14 @@ applies if you delete your profile and make a new one.
 **Quizzes.** When you take a quiz — Watch Guru's own, which anybody signed in
 can take, or one somebody wrote — the service stores the score of your first
 go and when you took it. It is not shown to anyone else as yours: a quiz shows
-only how many people took it and their average.
+only how many people took it and their average. If you rate a quiz (stars,
+and how hard it felt), your rating is stored and counted in the quiz's average,
+never shown as yours. If you flag a quiz or a question, the flag (its reason,
+your optional note and when) is stored with your account so that one person
+can't flag the same thing twice; the quiz's author sees how many players
+flagged what and why, never who. To warn you about spoilers, a quiz is compared
+with what you have marked watched of that title; nothing about that leaves your
+account.
 
 **Ordinary server logs.** Requests to the API are logged with their time, path
 and outcome, for diagnosing faults and detecting abuse.
@@ -243,7 +250,10 @@ To stop taking part in Friends without deleting your account: **Friends → ⋯ 
 Delete Friends profile**. Your profile, followers and follows are deleted at
 once, and so are the recommendations you sent and received and the quizzes you wrote (with everybody's scores on them); your library and history stay, and so do the people you blocked and any
 moderator's decision about you, so that leaving and returning is not a way
-around either.
+around either. People who had blocked you keep seeing the handle and name your
+profile had when you left, on their own blocked list only, so that they can
+still undo the block; it goes when they unblock you or either account is
+deleted.
 
 Deleting your account removes the Friends profile with everything else,
 including blocks and any moderator's decision, with two exceptions that stop
@@ -283,7 +293,8 @@ into the app. For anything else, write to **support@huelin.dev**.
 
 If you are in the EU or the UK: the lawful basis for handling your account and
 viewing history is performance of the contract between you and the service —
-it is the service. For server logs, and for reports, blocks, a ban kept after
+it is the service. For server logs, and for reports, blocks (including the
+handle and name kept on a blocked list after you leave Friends), a ban kept after
 an account is deleted and a released handle's 14-day hold in Friends, it is
 legitimate interest in keeping the service working, safe and unabused, which
 you may object to by writing to support. For

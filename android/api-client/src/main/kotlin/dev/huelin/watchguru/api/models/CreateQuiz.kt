@@ -34,6 +34,8 @@ import kotlinx.serialization.Contextual
  *
  * @param questions 3 to 15 questions.
  * @param titleId 
+ * @param difficulty How hard the author says it is; MEDIUM when left out.
+ * @param upToSeason Series only: the quiz is about seasons 1 to this. Left out for the whole series.
  */
 @Serializable
 
@@ -44,10 +46,29 @@ data class CreateQuiz (
     val questions: kotlin.collections.List<QuizQuestion>,
 
     @SerialName(value = "titleId")
-    val titleId: kotlin.Long
+    val titleId: kotlin.Long,
+
+    /* How hard the author says it is; MEDIUM when left out. */
+    @SerialName(value = "difficulty")
+    val difficulty: CreateQuiz.Difficulty? = null,
+
+    /* Series only: the quiz is about seasons 1 to this. Left out for the whole series. */
+    @SerialName(value = "upToSeason")
+    val upToSeason: kotlin.Int? = null
 
 ) {
 
+    /**
+     * How hard the author says it is; MEDIUM when left out.
+     *
+     * Values: EASY,MEDIUM,HARD
+     */
+    @Serializable
+    enum class Difficulty(val value: kotlin.String) {
+        @SerialName(value = "EASY") EASY("EASY"),
+        @SerialName(value = "MEDIUM") MEDIUM("MEDIUM"),
+        @SerialName(value = "HARD") HARD("HARD");
+    }
 
 }
 

@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.models.QuizQuestion
+import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.QuizLevel
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.navigation.Routes
@@ -52,7 +54,26 @@ class WriteQuizViewModel @Inject constructor(
         const val OPTION_MAX = 80
     }
 
-    private val titleId: Long = checkNotNull(savedStateHandle[Routes.ARG_TITLE_ID])
+    /** The quiz being changed (#151); null when writing a new one. */
+    val quizId: Long? = savedStateHandle.get<Long>(Routes.ARG_QUIZ_ID)?.takeIf { it > 0 }
+
+    /** The title a new quiz is about; from the quiz itself when editing. */
+    private var titleId: Long? = savedStateHandle.get<Long>(Routes.ARG_TITLE_ID)?.takeIf { it > 0 }
+
+    private val _difficulty = MutableStateFlow(QuizLevel.MEDIUM)
+    val difficulty: StateFlow<QuizLevel> = _difficulty.asStateFlow()
+
+    /** Seasons 1 to this; null for the whole series. */
+    private val _upToSeason = MutableStateFlow<Int?>(null)
+    val upToSeason: StateFlow<Int?> = _upToSeason.asStateFlow()
+
+    /** The series' seasons to choose from; null for a film. */
+    private val _seasons = MutableStateFlow<Int?>(null)
+    val seasons: StateFlow<Int?> = _seasons.asStateFlow()
+
+    /** Editing: the quiz is in the form. Nothing can be saved before. */
+    private val _loaded = MutableStateFlow(quizId == null)
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
     private val _titleName = MutableStateFlow<String?>(null)
     val titleName: StateFlow<String?> = _titleName.asStateFlow()
@@ -70,10 +91,45 @@ class WriteQuizViewModel @Inject constructor(
     private val _saved = MutableStateFlow<Long?>(null)
     val saved: StateFlow<Long?> = _saved.asStateFlow()
 
+    /** Editing: the form as loaded, to tell whether anything changed. */
+    private var original: List<Any?> = emptyList()
+
     init {
         viewModelScope.launch {
-            (catalog.title(titleId) as? ApiResult.Success)?.value?.let { _titleName.value = it.primaryTitle }
+            if (quizId != null) {
+                when (val quiz = social.quiz(quizId)) {
+                    is ApiResult.Success -> {
+                        val q = quiz.value
+                        _questions.value = q.questions.map {
+                            DraftQuestion(text = it.text, options = it.options, correct = it.correct ?: 0)
+                        }
+                        _difficulty.value = q.quiz.level
+                        _upToSeason.value = q.quiz.upToSeason
+                        _titleName.value = q.quiz.title
+                        titleId = q.quiz.titleId
+                        original = snapshot()
+                        _loaded.value = true
+                    }
+                    is ApiResult.Failure -> {
+                        _failure.value = quiz
+                        return@launch
+                    }
+                }
+            }
+            val id = titleId ?: return@launch
+            (catalog.title(id) as? ApiResult.Success)?.value?.let {
+                _titleName.value = it.primaryTitle
+                if (it.titleType == TitleResponse.TitleType.TV_SERIES) _seasons.value = maxOf(it.numberOfSeasons ?: 1, 1)
+            }
         }
+    }
+
+    fun setDifficulty(level: QuizLevel) {
+        _difficulty.value = level
+    }
+
+    fun setUpToSeason(season: Int?) {
+        _upToSeason.value = season
     }
 
     fun setText(index: Int, text: String) = edit(index) { it.copy(text = cut(text, QUESTION_MAX)) }
@@ -118,13 +174,20 @@ class WriteQuizViewModel @Inject constructor(
 
     fun save() {
         val drafts = _questions.value
-        if (_saving.value || drafts.any { problem(it) != null }) return
+        if (_saving.value || !_loaded.value || drafts.any { problem(it) != null }) return
+        val questions = drafts.map {
+            QuizQuestion(correct = it.correct, options = it.options.map(String::trim), text = it.text.trim())
+        }
+        val editing = quizId
+        val about = titleId
+        if (editing == null && about == null) return
         _saving.value = true
         viewModelScope.launch {
-            val sent = social.createQuiz(
-                titleId,
-                drafts.map { QuizQuestion(correct = it.correct, options = it.options.map(String::trim), text = it.text.trim()) },
-            )
+            val sent = if (editing != null) {
+                social.updateQuiz(editing, questions, _difficulty.value, _upToSeason.value)
+            } else {
+                social.createQuiz(checkNotNull(about), questions, _difficulty.value, _upToSeason.value)
+            }
             when (sent) {
                 is ApiResult.Success -> _saved.value = sent.value.quiz.id
                 is ApiResult.Failure -> _failure.value = sent
@@ -134,7 +197,12 @@ class WriteQuizViewModel @Inject constructor(
     }
 
     /** Whether leaving would throw something away. */
-    fun hasEdits(): Boolean = _questions.value.any { !it.blank }
+    fun hasEdits(): Boolean =
+        if (quizId != null) _loaded.value && snapshot() != original else _questions.value.any { !it.blank }
+
+    /** Everything the form holds, without the drafts' own ids. */
+    private fun snapshot(): List<Any?> =
+        listOf(_difficulty.value, _upToSeason.value) + _questions.value.map { Triple(it.text, it.options, it.correct) }
 
     fun dismissFailure() {
         _failure.value = null

@@ -11,15 +11,19 @@ public struct QuizResponse: Sendable, Codable, Hashable {
 
     public var questions: [QuizQuestionResponse]
     public var quiz: QuizSummaryResponse
+    /** Author only: open flags on the quiz as a whole. */
+    public var quizFlags: [QuizFlagCount]?
 
-    public init(questions: [QuizQuestionResponse], quiz: QuizSummaryResponse) {
+    public init(questions: [QuizQuestionResponse], quiz: QuizSummaryResponse, quizFlags: [QuizFlagCount]? = nil) {
         self.questions = questions
         self.quiz = quiz
+        self.quizFlags = quizFlags
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case questions
         case quiz
+        case quizFlags
     }
 
     // Encodable protocol methods
@@ -28,6 +32,7 @@ public struct QuizResponse: Sendable, Codable, Hashable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(questions, forKey: .questions)
         try container.encode(quiz, forKey: .quiz)
+        try container.encodeIfPresent(quizFlags, forKey: .quizFlags)
     }
 }
 
