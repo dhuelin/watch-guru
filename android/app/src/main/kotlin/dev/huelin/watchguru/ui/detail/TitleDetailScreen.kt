@@ -69,6 +69,9 @@ import dev.huelin.watchguru.ui.social.RecommendAction
 import dev.huelin.watchguru.ui.social.FriendsWatched
 import dev.huelin.watchguru.ui.social.TitleQuizzes
 import java.time.LocalDate
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.runtime.LaunchedEffect
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,7 +94,30 @@ fun TitleDetailScreen(
     val myServices by viewModel.myServices.collectAsStateWithLifecycle()
     val loggedEpisode by viewModel.loggedEpisode.collectAsStateWithLifecycle()
 
+    val catchUpOffer by viewModel.catchUpOffer.collectAsStateWithLifecycle()
+
     val snackbar = remember { SnackbarHostState() }
+
+    // A snackbar rather than a dialog: someone who skipped a recap on purpose
+    // should be able to ignore it. Keyed on the offer, so ticking another
+    // episode replaces the question rather than queueing a second one.
+    val markWatchedLabel = stringResource(R.string.action_mark_watched)
+    val catchUpMessage = catchUpOffer?.let {
+        pluralStringResource(R.plurals.catch_up_offer, it.earlier, it.earlier, it.code)
+    }
+    LaunchedEffect(catchUpOffer) {
+        val offer = catchUpOffer ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(
+            message = catchUpMessage.orEmpty(),
+            actionLabel = markWatchedLabel,
+            withDismissAction = true,
+            duration = SnackbarDuration.Long,
+        )
+        when (result) {
+            SnackbarResult.ActionPerformed -> viewModel.acceptCatchUp(offer)
+            SnackbarResult.Dismissed -> viewModel.dismissCatchUp(offer)
+        }
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },

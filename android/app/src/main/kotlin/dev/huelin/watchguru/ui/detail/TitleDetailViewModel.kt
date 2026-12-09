@@ -8,6 +8,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.CastMemberResponse
+import dev.huelin.watchguru.api.models.EpisodeResponse
+import dev.huelin.watchguru.api.models.SeasonResponse
 import dev.huelin.watchguru.api.models.SeasonsResponse
 import dev.huelin.watchguru.api.models.TitleProgress
 import dev.huelin.watchguru.api.models.TitleResponse
@@ -88,6 +90,17 @@ class TitleDetailViewModel @Inject constructor(
      */
     private val _loggedEpisode = MutableStateFlow<LoggedEpisode?>(null)
     val loggedEpisode: StateFlow<LoggedEpisode?> = _loggedEpisode.asStateFlow()
+
+    /**
+     * The offer to fill in the gap before an episode just ticked, or null.
+     *
+     * Set when someone marks an episode with unwatched ones before it: most
+     * often they started tracking mid-series and saw the rest elsewhere. An
+     * offer rather than a silent sweep, because skipping episodes on purpose
+     * is real too (a filler arc, a recap).
+     */
+    private val _catchUpOffer = MutableStateFlow<CatchUpOffer?>(null)
+    val catchUpOffer: StateFlow<CatchUpOffer?> = _catchUpOffer.asStateFlow()
 
     /** The main cast; empty until read, and when it could not be. */
     private val _cast = MutableStateFlow<List<CastMemberResponse>>(emptyList())
@@ -186,9 +199,22 @@ class TitleDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _marking.value = true
             val result = if (currentlyWatched) {
+                _catchUpOffer.value = null
                 offline.unmarkEpisode(episodeId)
             } else {
-                offline.markEpisodeWatched(episodeId, titleId)
+                // Counted before the write, from the list on screen: a queued
+                // mark has no fresh list to count from afterwards.
+                val episode = _seasons.value?.seasons.orEmpty()
+                    .flatMap { it.episodes }
+                    .firstOrNull { it.id == episodeId }
+                val earlier = episode?.let { earlierUnwatched(it, _seasons.value?.seasons.orEmpty()) } ?: 0
+                offline.markEpisodeWatched(episodeId, titleId).also { written ->
+                    _catchUpOffer.value = if (written !is OfflineRepository.Written.Failed && episode != null && earlier > 0) {
+                        CatchUpOffer(episodeId = episode.id, code = episode.code, earlier = earlier)
+                    } else {
+                        null
+                    }
+                }
             }
             // Sent refreshes from the server. Queued does not: there is no
             // network to refresh from, and the local state already reflects
@@ -218,6 +244,17 @@ class TitleDetailViewModel @Inject constructor(
             }
             _marking.value = false
         }
+    }
+
+    /** Takes up the offer: marks everything before the episode just ticked. */
+    fun acceptCatchUp(offer: CatchUpOffer) {
+        if (_catchUpOffer.value == offer) _catchUpOffer.value = null
+        markUpTo(offer.episodeId)
+    }
+
+    /** Lets the offer go, unless a newer one has already replaced it. */
+    fun dismissCatchUp(offer: CatchUpOffer) {
+        if (_catchUpOffer.value == offer) _catchUpOffer.value = null
     }
 
     /**
@@ -490,6 +527,30 @@ class TitleDetailViewModel @Inject constructor(
         _progress.value = when (val result = repository.progress(titleId)) {
             is ApiResult.Success -> result.value
             is ApiResult.Failure -> null
+        }
+    }
+
+    /** An episode just ticked, and how many before it are still unwatched. */
+    data class CatchUpOffer(val episodeId: Long, val code: String, val earlier: Int)
+
+    companion object {
+        /**
+         * How many aired, unwatched episodes of the main run come before this one.
+         *
+         * The same set "mark all up to here" fills on the server: specials are
+         * left out, both as the episode ticked and among those before it, and
+         * order is season then episode number rather than air date.
+         */
+        fun earlierUnwatched(episode: EpisodeResponse, seasons: List<SeasonResponse>): Int {
+            if (episode.seasonNumber <= 0) return 0
+            return seasons
+                .filter { it.seasonNumber > 0 }
+                .flatMap { it.episodes }
+                .count { other ->
+                    other.aired && !other.watched &&
+                        (other.seasonNumber < episode.seasonNumber ||
+                            (other.seasonNumber == episode.seasonNumber && other.episodeNumber < episode.episodeNumber))
+                }
         }
     }
 

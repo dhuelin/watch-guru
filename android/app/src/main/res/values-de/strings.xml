@@ -34,6 +34,11 @@
 
     <string name="action_mark_watched">Als gesehen markieren</string>
     <string name="action_mark_up_to_here">Alle bis hierhin als gesehen markieren</string>
+    <!-- After ticking an episode with unwatched ones before it. %1$d = how many, %2$s = the episode ticked, e.g. S02E03. -->
+    <plurals name="catch_up_offer">
+        <item quantity="one">Auch die Folge vor %2$s als gesehen markieren?</item>
+        <item quantity="other">Auch die %1$d Folgen vor %2$s als gesehen markieren?</item>
+    </plurals>
     <string name="action_add_to_library">Zur Bibliothek hinzufügen</string>
     <string name="action_retry">Erneut versuchen</string>
     <string name="action_ok">OK</string>

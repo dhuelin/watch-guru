@@ -24,6 +24,11 @@
 
     <string name="action_mark_watched">Mark watched</string>
     <string name="action_mark_up_to_here">Mark all up to here</string>
+    <!-- After ticking an episode with unwatched ones before it. %1$d = how many, %2$s = the episode ticked, e.g. S02E03. -->
+    <plurals name="catch_up_offer">
+        <item quantity="one">Also mark the episode before %2$s?</item>
+        <item quantity="other">Also mark the %1$d episodes before %2$s?</item>
+    </plurals>
     <string name="action_add_to_library">Add to library</string>
     <string name="action_retry">Retry</string>
     <string name="action_ok">OK</string>

@@ -316,6 +316,18 @@ struct TitleDetailView: View {
             return new > old
         }
         .readableWidth()
+        .overlay(alignment: .bottom) {
+            if let offer = model.catchUpOffer {
+                CatchUpBanner(
+                    offer: offer,
+                    isMarking: model.isMarking,
+                    accept: { Task { await model.acceptCatchUp() } },
+                    dismiss: { model.catchUpOffer = nil }
+                )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: model.catchUpOffer)
         .navigationTitle(title.primaryTitle)
     }
 

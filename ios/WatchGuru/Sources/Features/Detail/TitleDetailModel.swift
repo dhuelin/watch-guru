@@ -19,6 +19,13 @@ final class TitleDetailModel {
     /// The episode just marked with the big button, for the sheet that
     /// follows it. Nil when no sheet should show.
     var loggedEpisode: LoggedEpisode?
+    /// The offer to fill in the gap before an episode just ticked, or nil.
+    ///
+    /// Set when someone marks an episode with unwatched ones before it: most
+    /// often they started tracking mid-series and saw the rest elsewhere.
+    /// An offer rather than a silent sweep, because skipping episodes on
+    /// purpose is real too (a filler arc, a recap).
+    var catchUpOffer: CatchUpOffer?
 
     /// Whether new episodes of this series are announced, or nil for no switch.
     ///
@@ -117,9 +124,19 @@ final class TitleDetailModel {
 
         let succeeded: Bool
         if episode.watched {
+            catchUpOffer = nil
             succeeded = await offline.unmarkEpisode(episodeId: episode.id) == .sent
         } else {
-            succeeded = await offline.markEpisodeWatched(episodeId: episode.id, titleId: titleId) == .sent
+            // Counted before the write, from the list the user is looking at:
+            // a queued mark has no fresh list to count from afterwards.
+            let earlier = Self.earlierUnwatched(before: episode, in: seasons?.seasons ?? [])
+            let written = await offline.markEpisodeWatched(episodeId: episode.id, titleId: titleId)
+            succeeded = written == .sent
+            if case .failed = written {
+                catchUpOffer = nil
+            } else {
+                catchUpOffer = earlier > 0 ? CatchUpOffer(episode: episode, earlier: earlier) : nil
+            }
         }
 
         if succeeded {
@@ -144,6 +161,35 @@ final class TitleDetailModel {
             await refreshProgress()
             await refreshSeasons()
         }
+    }
+
+    /// Takes up the offer: marks everything before the episode just ticked.
+    func acceptCatchUp() async {
+        guard let offer = catchUpOffer else { return }
+        catchUpOffer = nil
+        await markUpTo(offer.episode)
+    }
+
+    /// How many aired, unwatched episodes of the main run come before this one.
+    ///
+    /// The same set "mark all up to here" fills on the server: specials are
+    /// left out, both as the episode ticked and among those before it, and
+    /// order is season then episode number rather than air date.
+    nonisolated static func earlierUnwatched(
+        before episode: EpisodeResponse,
+        in seasons: [SeasonResponse]
+    ) -> Int {
+        guard episode.seasonNumber > 0 else { return 0 }
+        return seasons
+            .filter { $0.seasonNumber > 0 }
+            .flatMap(\.episodes)
+            .filter { other in
+                other.aired && !other.watched
+                    && (other.seasonNumber < episode.seasonNumber
+                        || (other.seasonNumber == episode.seasonNumber
+                            && other.episodeNumber < episode.episodeNumber))
+            }
+            .count
     }
 
     /// Records a film as watched, on the day the user names.
@@ -424,6 +470,12 @@ extension TitleDetailModel {
         case queued(Date)
         /// The server refused it, and the user needs to know.
         case failed(APIFailure)
+    }
+
+    /// An episode just ticked, and how many before it are still unwatched.
+    struct CatchUpOffer: Equatable {
+        let episode: EpisodeResponse
+        let earlier: Int
     }
 
     /// One episode just logged, as the sheet after the big button shows it.
