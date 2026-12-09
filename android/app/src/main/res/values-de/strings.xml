@@ -735,4 +735,6 @@
     <string name="favourites_move_down">%1$s nach unten verschieben</string>
     <string name="favourites_remove">%1$s entfernen</string>
     <string name="favourites_full">Vier gewählt. Entferne einen, um einen anderen zu wählen.</string>
+    <string name="detail_cast">Besetzung</string>
+    <string name="detail_cast_as">%1$s als %2$s</string>
 </resources>

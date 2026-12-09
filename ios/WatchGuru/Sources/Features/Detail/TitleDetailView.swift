@@ -21,6 +21,8 @@ struct TitleDetailView: View {
     @State private var afterRecommend: String?
     /// The quizzes about this title; nil until loaded, or when Friends is off.
     @State private var quizzes: [QuizSummaryResponse]?
+    /// The main cast; nil until loaded, empty when the provider had none.
+    @State private var cast: [CastMemberResponse]?
     @State private var quizRoute: QuizRoute?
     /// In Friends with a profile others can see: nobody else could see a quiz by "only me".
     @State private var canWriteQuiz = false
@@ -107,6 +109,10 @@ struct TitleDetailView: View {
                 ownHandle = own.handle
                 canWriteQuiz = own.visibility != .onlyMe
             }
+        }
+        .task {
+            // Allowed to fail on its own: the screen is complete without it.
+            cast = try? await session.client.cast(titleId: titleId)
         }
         .task {
             // The country the offers below are for, so the section can name
@@ -228,6 +234,10 @@ struct TitleDetailView: View {
                             .accessibilityAddTraits(.isHeader)
                         Text(overview).font(.body).foregroundStyle(.secondary)
                     }
+                }
+
+                if let cast, !cast.isEmpty {
+                    CastRow(cast: cast)
                 }
 
                 // After where to watch, before the episodes, which for a long

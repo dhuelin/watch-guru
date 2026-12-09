@@ -6,6 +6,7 @@ import com.dhuelin.dev.watchguru.provider.MetadataProvider;
 import com.dhuelin.dev.watchguru.provider.MetadataProviderException;
 import com.dhuelin.dev.watchguru.provider.MetadataProviderNotConfiguredException;
 import com.dhuelin.dev.watchguru.provider.resilience.ResilientCaller;
+import com.dhuelin.dev.watchguru.provider.model.ProviderCastMember;
 import com.dhuelin.dev.watchguru.provider.model.ProviderEpisode;
 import com.dhuelin.dev.watchguru.provider.model.ProviderGenre;
 import com.dhuelin.dev.watchguru.provider.model.ProviderOffer;
@@ -246,6 +247,44 @@ public class TmdbMetadataProvider implements MetadataProvider {
                 .map(result -> toSummary(result, titleType))
                 .filter(Objects::nonNull)
                 .toList();
+    }
+
+    @Override
+    public List<ProviderCastMember> cast(TitleType titleType, long providerId, String language, int limit) {
+        requireToken();
+        // A series' plain credits list only its latest season; the aggregate
+        // covers the whole run, which is what the title screen is about.
+        String path = titleType == TitleType.MOVIE ? "/{type}/{id}/credits" : "/{type}/{id}/aggregate_credits";
+        TmdbResponses.Credits credits = get(uriBuilder -> uriBuilder
+                        .path(path)
+                        .queryParam("language", language(language))
+                        .build(titleType.tmdbPath(), providerId),
+                TmdbResponses.Credits.class,
+                "credits");
+        if (credits == null || credits.cast() == null) {
+            return List.of();
+        }
+        return credits.cast().stream()
+                .filter(c -> c.id() != null && c.name() != null && !c.name().isBlank())
+                .sorted(java.util.Comparator.comparing(
+                        (TmdbResponses.CastCredit c) -> c.order() == null ? Integer.MAX_VALUE : c.order()))
+                .limit(Math.max(limit, 0))
+                .map(c -> new ProviderCastMember(c.id(), c.name(), character(c), c.profilePath()))
+                .toList();
+    }
+
+    /** The role, or for a series the role with the most episodes. */
+    private static String character(TmdbResponses.CastCredit credit) {
+        String character = credit.character();
+        if ((character == null || character.isBlank()) && credit.roles() != null) {
+            character = credit.roles().stream()
+                    .filter(r -> r.character() != null && !r.character().isBlank())
+                    .max(java.util.Comparator.comparing(
+                            (TmdbResponses.Role r) -> r.episodeCount() == null ? 0 : r.episodeCount()))
+                    .map(TmdbResponses.Role::character)
+                    .orElse(null);
+        }
+        return character == null || character.isBlank() ? null : character;
     }
 
     @Override

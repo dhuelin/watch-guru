@@ -825,4 +825,13 @@ public final class Responses {
             Integer year
     ) {
     }
+
+    /** One person in a title's cast, for the title screen's cast row. */
+    public record CastMemberResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long personId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            String character,
+            String profileUrl
+    ) {
+    }
 }
