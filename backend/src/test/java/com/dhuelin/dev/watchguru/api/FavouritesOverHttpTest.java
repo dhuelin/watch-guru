@@ -41,6 +41,8 @@ class FavouritesOverHttpTest {
     private AppUserRepository users;
     @Autowired
     private TitleRepository titles;
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private String bearer;
     private String otherBearer;
@@ -111,6 +113,40 @@ class FavouritesOverHttpTest {
         mvc.perform(put("/api/v1/me/favourites").header(HttpHeaders.AUTHORIZATION, bearer)
                         .contentType(MediaType.APPLICATION_JSON).content(body(Long.MAX_VALUE)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("names come in the request's language, like the library's")
+    void translatedNames() throws Exception {
+        jdbc.update("insert into title_translation (title_id, language, primary_title, fetched_at) values (?, 'de', ?, now())",
+                a.getId(), "Alpha auf Deutsch");
+        mvc.perform(put("/api/v1/me/favourites").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(a.getId())))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/me/favourites").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "de-DE"))
+                .andExpect(jsonPath("$[0].title").value("Alpha auf Deutsch"));
+        mvc.perform(get("/api/v1/me/favourites").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "en-US"))
+                .andExpect(jsonPath("$[0].title").value(a.getPrimaryTitle()));
+    }
+
+    @Test
+    @DisplayName("an empty list clears them, and a deleted title drops out")
+    void clearsAndFollowsDeletes() throws Exception {
+        mvc.perform(put("/api/v1/me/favourites").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(body(a.getId(), b.getId())))
+                .andExpect(status().isOk());
+        titles.deleteById(a.getId());
+        mvc.perform(get("/api/v1/me/favourites").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].titleId").value(b.getId()));
+
+        mvc.perform(put("/api/v1/me/favourites").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(body()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test

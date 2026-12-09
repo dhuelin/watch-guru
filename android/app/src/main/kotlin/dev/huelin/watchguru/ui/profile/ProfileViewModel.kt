@@ -8,6 +8,7 @@ import dev.huelin.watchguru.api.models.FavouriteTitleResponse
 import dev.huelin.watchguru.api.models.UpdateProfile
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.api.models.WatchStats
+import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.api.models.UserResponse
 import dev.huelin.watchguru.data.AccountIdentity
 import dev.huelin.watchguru.data.ApiResult
@@ -18,6 +19,7 @@ import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.valueOrNull
 import dev.huelin.watchguru.ui.components.UiState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -205,22 +207,36 @@ class ProfileViewModel @Inject constructor(
         loadFavouriteChoices()
     }
 
+    private var choicesJob: Job? = null
+
     /**
      * The library, as titles to pick from: one entry per title, by name.
-     * The largest page the server gives, since the picker searches what it
-     * holds rather than paging.
+     * Every page, since the picker searches what it holds: a title on a later
+     * page would otherwise look missing.
      */
     fun loadFavouriteChoices() {
         _editor.value = _editor.value?.copy(library = UiState.Loading) ?: return
-        viewModelScope.launch {
-            val library = when (val result = repository.library(size = LIBRARY_PAGE)) {
-                is ApiResult.Success -> result.value
-                    .distinctBy { it.title.id }
-                    .map { FavouriteChoice(it.title.id, it.title.primaryTitle, it.title.posterUrl, it.title.releaseDate?.year) }
-                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-                    .let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
-                is ApiResult.Failure -> UiState.Error(result)
+        choicesJob?.cancel()
+        choicesJob = viewModelScope.launch {
+            val items = mutableListOf<WatchlistItemResponse>()
+            var failure: ApiResult.Failure? = null
+            for (page in 0 until LIBRARY_MAX_PAGES) {
+                when (val result = repository.library(page = page, size = LIBRARY_PAGE)) {
+                    is ApiResult.Success -> {
+                        items += result.value
+                        if (result.value.size < LIBRARY_PAGE) break
+                    }
+                    is ApiResult.Failure -> {
+                        failure = result
+                        break
+                    }
+                }
             }
+            val library = failure?.let { UiState.Error(it) } ?: items
+                .distinctBy { it.title.id }
+                .map { FavouriteChoice(it.title.id, it.title.primaryTitle, it.title.posterUrl, it.title.releaseDate?.year) }
+                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+                .let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
             _editor.value = _editor.value?.copy(library = library)
         }
     }
@@ -250,6 +266,7 @@ class ProfileViewModel @Inject constructor(
 
     fun closeFavouritesEditor() {
         if (_editor.value?.saving == true) return
+        choicesJob?.cancel()
         _editor.value = null
     }
 
@@ -298,6 +315,9 @@ internal const val MAX_FAVOURITES = 4
 
 /** The server's largest library page. */
 private const val LIBRARY_PAGE = 100
+
+/** A bound on the pages read, so a fault cannot loop forever. */
+private const val LIBRARY_MAX_PAGES = 20
 
 /** The media servers Profile offers, in the order it lists them. */
 internal val MEDIA_SERVERS = listOf("plex", "jellyfin", "emby")

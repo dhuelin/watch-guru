@@ -190,9 +190,12 @@ actor WatchGuruClient {
 
     func library(
         status: WatchlistControllerAPI.Status_listWatchlist? = nil,
+        page: Int? = nil,
         size: Int? = nil
     ) async throws(APIFailure) -> [WatchlistItemResponse] {
-        try await run { try await WatchlistControllerAPI.listWatchlist(status: status, size: size, apiConfiguration: $0) }
+        try await run {
+            try await WatchlistControllerAPI.listWatchlist(status: status, page: page, size: size, apiConfiguration: $0)
+        }
     }
 
     /// The profile's favourite four, in the order the user chose.

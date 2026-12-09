@@ -1,6 +1,7 @@
 package com.dhuelin.dev.watchguru.api;
 
 import com.dhuelin.dev.watchguru.api.dto.ImageUrls;
+import com.dhuelin.dev.watchguru.catalog.translation.CatalogText;
 import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
@@ -34,11 +35,14 @@ public class FavouritesController {
     private final CurrentUserService currentUser;
     private final FavouriteStore store;
     private final ImageUrls images;
+    private final CatalogText text;
 
-    public FavouritesController(CurrentUserService currentUser, FavouriteStore store, ImageUrls images) {
+    public FavouritesController(CurrentUserService currentUser, FavouriteStore store, ImageUrls images,
+                                CatalogText text) {
         this.currentUser = currentUser;
         this.store = store;
         this.images = images;
+        this.text = text;
     }
 
     @GetMapping
@@ -66,11 +70,13 @@ public class FavouritesController {
         return toResponses(store.list(userId));
     }
 
+    /** Names in the request's language, like the library the titles were picked from. */
     private List<Responses.FavouriteTitleResponse> toResponses(List<FavouriteStore.Favourite> favourites) {
+        text.prefetchTitleIds(favourites.stream().map(FavouriteStore.Favourite::titleId).toList());
         return favourites.stream()
                 .map(f -> new Responses.FavouriteTitleResponse(
                         f.titleId(),
-                        f.primaryTitle(),
+                        text.titleName(f.titleId(), f.primaryTitle()),
                         f.titleType(),
                         images.poster(f.posterPath()),
                         year(f.releaseDate() != null ? f.releaseDate() : f.firstAirDate())))

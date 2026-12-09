@@ -59,9 +59,15 @@ public class FavouriteStore {
         return found == null ? 0 : found;
     }
 
-    /** Replaces the whole list in one transaction, so a reader never sees half of it. */
+    /**
+     * Replaces the whole list in one transaction, so a reader never sees half
+     * of it. The user's row is locked first: two saves at once (two devices)
+     * then run one after the other, instead of both inserting position 0 and
+     * the second failing on the key.
+     */
     @Transactional
     public void replace(long userId, List<Long> titleIds) {
+        jdbc.queryForList("select id from app_user where id = ? for update", Long.class, userId);
         jdbc.update("delete from favourite_title where user_id = ?", userId);
         for (int i = 0; i < titleIds.size(); i++) {
             jdbc.update("insert into favourite_title (user_id, position, title_id) values (?, ?, ?)",

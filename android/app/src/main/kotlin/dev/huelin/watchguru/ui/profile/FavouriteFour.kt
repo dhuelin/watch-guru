@@ -50,6 +50,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -84,15 +88,23 @@ fun FavouriteFourRow(
             val favourite = favourites.getOrNull(index)
             val slot = Modifier.weight(1f)
             if (favourite != null) {
+                val openLabel = stringResource(R.string.social_feed_open_title)
+                // Named by the title itself: without a poster, the tile shows
+                // initials, which TalkBack would otherwise read out.
                 Poster(
                     url = favourite.posterUrl,
                     title = favourite.title,
                     modifier = slot
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable(
-                            role = Role.Button,
-                            onClickLabel = stringResource(R.string.social_feed_open_title),
-                        ) { onOpenTitle(favourite.titleId) },
+                        .clickable(role = Role.Button, onClickLabel = openLabel) { onOpenTitle(favourite.titleId) }
+                        .clearAndSetSemantics {
+                            contentDescription = favourite.title
+                            role = Role.Button
+                            onClick(label = openLabel) {
+                                onOpenTitle(favourite.titleId)
+                                true
+                            }
+                        },
                 )
             } else {
                 val label = stringResource(R.string.profile_favourites_add)
@@ -283,7 +295,11 @@ private fun ChoiceRow(
             .heightIn(min = 56.dp)
             .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
     ) {
-        Poster(url = choice.posterUrl, title = choice.title, modifier = Modifier.width(34.dp))
+        Poster(
+            url = choice.posterUrl,
+            title = choice.title,
+            modifier = Modifier.width(34.dp).clearAndSetSemantics { },
+        )
         Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(choice.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             choice.year?.let {

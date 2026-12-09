@@ -718,21 +718,21 @@
     <string name="social_feed_recommends">%1$s empfiehlt dir</string>
     <string name="social_feed_quote">„%1$s“</string>
     <string name="social_feed_see_all_recommendations">Alle Empfehlungen ansehen</string>
-    <string name="profile_favourites">Lieblings-Vier</string>
+    <string name="profile_favourites">Meine Top 4</string>
     <string name="profile_favourites_edit">Bearbeiten</string>
-    <string name="profile_favourites_edit_label">Deine Lieblings-Vier bearbeiten</string>
+    <string name="profile_favourites_edit_label">Deine Top 4 bearbeiten</string>
     <string name="profile_favourites_add">Favorit hinzufügen</string>
-    <string name="favourites_yours">Deine Vier</string>
+    <string name="favourites_yours">Deine Top 4</string>
     <string name="favourites_pick_hint">Wähle bis zu vier Titel aus deiner Bibliothek.</string>
     <string name="favourites_order_hint">Mit den Pfeilen änderst du die Reihenfolge.</string>
     <string name="favourites_from_library">Aus deiner Bibliothek</string>
     <string name="favourites_search">Bibliothek durchsuchen</string>
-    <string name="favourites_no_match">Nichts in deiner Bibliothek passt.</string>
+    <string name="favourites_no_match">Keine Treffer in deiner Bibliothek.</string>
     <string name="favourites_library_empty">Deine Bibliothek ist leer. Füge zuerst Titel hinzu und wähle dann deine Favoriten.</string>
     <string name="favourites_save_failed_title">Favoriten konnten nicht gespeichert werden</string>
     <string name="favourites_save_failed_body">Deine Favoriten sind unverändert. Bitte versuch es noch einmal.</string>
-    <string name="favourites_move_up">%1$s nach oben</string>
-    <string name="favourites_move_down">%1$s nach unten</string>
+    <string name="favourites_move_up">%1$s nach oben verschieben</string>
+    <string name="favourites_move_down">%1$s nach unten verschieben</string>
     <string name="favourites_remove">%1$s entfernen</string>
     <string name="favourites_full">Vier gewählt. Entferne einen, um einen anderen zu wählen.</string>
 </resources>

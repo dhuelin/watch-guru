@@ -719,12 +719,12 @@
 "Add a favourite" = "Favorit hinzufügen";
 "Drag to change the order." = "Ziehen, um die Reihenfolge zu ändern.";
 "Edit" = "Bearbeiten";
-"Favourite four" = "Lieblings-Vier";
+"Favourite four" = "Meine Top 4";
 "From your library" = "Aus deiner Bibliothek";
-"Nothing in your library matches." = "Nichts in deiner Bibliothek passt.";
+"Nothing in your library matches." = "Keine Treffer in deiner Bibliothek.";
 "Pick up to four titles from your library." = "Wähle bis zu vier Titel aus deiner Bibliothek.";
 "Search your library" = "Bibliothek durchsuchen";
 "Your favourites are unchanged. Please try again." = "Deine Favoriten sind unverändert. Bitte versuch es noch einmal.";
-"Your four" = "Deine Vier";
+"Your four" = "Deine Top 4";
 "Your library is empty. Add titles first, then pick your favourites." = "Deine Bibliothek ist leer. Füge zuerst Titel hinzu und wähle dann deine Favoriten.";
 "Couldn't save your favourites" = "Favoriten konnten nicht gespeichert werden";

@@ -56,6 +56,17 @@ struct FavouritesEditor: View {
     @State private var saving = false
     @State private var failed = false
 
+    private static let pageSize = 100
+    private static let maxPages = 20
+
+    /// Release dates arrive as midnight UTC; read in UTC, a 1 January
+    /// release stays in its own year west of Greenwich.
+    private static let utc: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")! // not copy
+        return calendar
+    }()
+
     /// A title as the editor handles it, whichever list it came from.
     struct Choice: Identifiable, Hashable {
         let id: Int64
@@ -90,7 +101,7 @@ struct FavouritesEditor: View {
                         Text("Nothing in your library matches.").foregroundStyle(.secondary)
                     }
                     ForEach(shown) { choice in
-                        let picked = chosen.contains(choice)
+                        let picked = chosen.contains { $0.id == choice.id }
                         Button {
                             toggle(choice)
                         } label: {
@@ -167,7 +178,7 @@ struct FavouritesEditor: View {
     }
 
     private func toggle(_ choice: Choice) {
-        if let index = chosen.firstIndex(of: choice) {
+        if let index = chosen.firstIndex(where: { $0.id == choice.id }) {
             chosen.remove(at: index)
         } else if chosen.count < 4 {
             chosen.append(choice)
@@ -176,7 +187,14 @@ struct FavouritesEditor: View {
 
     private func loadLibrary() async {
         do {
-            let items = try await session.client.library(size: 100)
+            // Every page, not only the first: search filters what is loaded,
+            // so a title on page three would otherwise look missing.
+            var items: [WatchlistItemResponse] = []
+            for page in 0..<Self.maxPages {
+                let batch = try await session.client.library(page: page, size: Self.pageSize)
+                items += batch
+                if batch.count < Self.pageSize { break }
+            }
             var seen = Set<Int64>()
             let choices = items
                 .sorted { $0.title.primaryTitle.localizedCaseInsensitiveCompare($1.title.primaryTitle) == .orderedAscending }
@@ -187,7 +205,7 @@ struct FavouritesEditor: View {
                         id: item.title.id,
                         title: item.title.primaryTitle,
                         posterUrl: item.title.posterUrl,
-                        year: date.map { Calendar.current.component(.year, from: $0) })
+                        year: date.map { Self.utc.component(.year, from: $0) })
                 }
             library = choices.isEmpty ? .empty : .content(choices)
         } catch {
