@@ -271,7 +271,9 @@ private fun LibraryRow(item: WatchlistItemResponse, onOpen: () -> Unit) {
                 Text(
                     text = item.title.primaryTitle,
                     style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
+                    // More lines at the largest font sizes, where one line
+                    // holds two words.
+                    maxLines = TitleRowMetrics.titleMaxLines(),
                     overflow = TextOverflow.Ellipsis,
                 )
 
@@ -322,6 +324,7 @@ private fun LibraryRow(item: WatchlistItemResponse, onOpen: () -> Unit) {
                         style = MaterialTheme.typography.labelMedium,
                         color = style.color,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 4.dp).weight(1f),
                     )
                     val runtime = item.title.runtimeMinutes?.takeIf { it > 0 && item.title.titleType == TitleResponse.TitleType.MOVIE }

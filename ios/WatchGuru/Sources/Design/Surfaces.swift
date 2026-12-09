@@ -65,26 +65,32 @@ struct CardRow<Content: View>: View {
     }
 }
 
-/// A whole card that darkens while a finger is on it, for a `NavigationLink`
-/// that fills a `CardRow`.
+/// A whole card that darkens while a finger is on it, for a `Button` that
+/// fills a `CardRow` and opens the next screen.
 ///
-/// The card's background covers the list's own selection highlight, so
-/// without this a tap gave no sign until the next screen slid in. Pair it with
-/// `.listRowInsets(EdgeInsets())` and `TitleRowMetrics.padding` inside the
-/// label, so the tint reaches the card's edges rather than stopping at the
-/// row's insets. Also drops the disclosure chevron: the whole card is the
-/// target, as in SBB's connection list.
+/// A `NavigationLink` row is drawn by the list's cell, and the card's own
+/// background covers the cell's highlight, so a tap gave no sign until the
+/// next screen slid in. A button with its own style gets its own pressed
+/// state. Pair it with `.listRowInsets(EdgeInsets())` and
+/// `TitleRowMetrics.padding` inside the label, so the tint reaches the card's
+/// edges, and with `navigationDestination(item:)` for where it goes. No
+/// disclosure chevron: the whole card is the target, as in SBB's list.
 struct PressableCardStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .contentShape(Rectangle())
-            .background(Color.primary.opacity(configuration.isPressed ? 0.10 : 0))
+            .background(
+                Color.primary.opacity(configuration.isPressed ? 0.10 : 0),
+                // The inset-grouped card's own corners, so the tint does not
+                // show square corners past it.
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
-/// The sizes every same-height title row shares, so Library, Search and the
-/// Up Next queue line up row for row.
+/// The sizes every same-height title row shares, so Library and Search line
+/// up row for row.
 ///
 /// A row is a 2:3 poster 56 wide (84 tall) beside three lines that are
 /// always there, each one line high, so a long name, a film without

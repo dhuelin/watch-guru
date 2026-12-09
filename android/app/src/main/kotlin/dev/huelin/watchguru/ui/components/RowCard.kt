@@ -8,7 +8,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.ui.theme.card
 
@@ -62,6 +64,15 @@ object TitleRowMetrics {
     val posterWidth = 56.dp
     val padding = PaddingValues(12.dp)
     val lineSpacing = 6.dp
+
+    /**
+     * One line for a name, so rows stay one height; three from 130% font
+     * scale up, where one line holds only a word or two and reading the name
+     * matters more than an even list.
+     */
+    @Composable
+    @ReadOnlyComposable
+    fun titleMaxLines(): Int = if (LocalDensity.current.fontScale >= 1.3f) 3 else 1
 
     /** Even-width digits, so counts and years line up down the list. */
     const val TABULAR_DIGITS = "tnum"

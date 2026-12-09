@@ -287,7 +287,7 @@ private fun SearchResultRow(
                 Text(
                     text = hit.title,
                     style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
+                    maxLines = TitleRowMetrics.titleMaxLines(),
                     overflow = TextOverflow.Ellipsis,
                 )
                 // Read before buildString, not inside it: stringResource is a

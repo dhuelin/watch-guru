@@ -13,6 +13,9 @@ struct LibraryView: View {
     @AppStorage(CollectionLayout.libraryKey) private var layout = CollectionLayout.grid
     /// The last `watchRevision` this screen has loaded after.
     @State private var seenWatchRevision = 0
+    /// The title a list row opened. A button rather than a link, so the card
+    /// can show it is pressed (see `PressableCardStyle`).
+    @State private var opened: Int64?
 
     var body: some View {
         Group {
@@ -78,6 +81,9 @@ struct LibraryView: View {
         }
         .sensoryFeedback(.selection, trigger: model.filter)
         .navigationDestination(for: Int64.self) { titleId in
+            TitleDetailView(titleId: titleId)
+        }
+        .navigationDestination(item: $opened) { titleId in
             TitleDetailView(titleId: titleId)
         }
         // A swipe is easy to make by accident, and a removal takes the rating
@@ -205,7 +211,9 @@ struct LibraryView: View {
                 .listSectionSeparator(.hidden)
             ForEach(items, id: \.id) { item in
                 CardRow {
-                    NavigationLink(value: item.title.id) {
+                    Button {
+                        opened = item.title.id
+                    } label: {
                         LibraryRow(item: item)
                     }
                     // The whole card darkens under the finger, edge to edge.
@@ -371,9 +379,14 @@ private struct LibraryRow: View {
 
                 middleLine
 
-                HStack(spacing: 8) {
+                // Stacked at accessibility sizes, so the status is not cut
+                // short to make room for the fact beside it.
+                let factLayout = large
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    : AnyLayout(HStackLayout(spacing: 8))
+                factLayout {
                     LibraryStatusLabel(item: item)
-                    Spacer(minLength: 0)
+                    if !large { Spacer(minLength: 0) }
                     trailingFact
                 }
             }
@@ -422,7 +435,8 @@ private struct LibraryRow: View {
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
         } else if item.title.titleType == .movie, let minutes = item.title.runtimeMinutes, minutes > 0 {
-            Text(Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))
+            // Minutes, as the title screen and Android show it.
+            Text("\(minutes) min")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()

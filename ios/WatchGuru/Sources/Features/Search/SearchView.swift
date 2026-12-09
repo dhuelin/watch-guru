@@ -7,6 +7,9 @@ struct SearchView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: SearchModel?
+    /// The result a list row opened. A button rather than a link, so the card
+    /// can show it is pressed (see `PressableCardStyle`).
+    @State private var opened: ProviderTitle?
     /// Posters or rows, once chosen on this device; empty until then, so the
     /// screen keeps its own default (see `layout(for:)`).
     @AppStorage(CollectionLayout.searchKey) private var chosenLayout = ""
@@ -78,6 +81,9 @@ struct SearchView: View {
         // A provider title, never a bare number: a hit's id is TMDB's, and the
         // detail screen takes ours. ProviderTitleView turns one into the other.
         .navigationDestination(for: ProviderTitle.self) { title in
+            ProviderTitleView(title: title)
+        }
+        .navigationDestination(item: $opened) { title in
             ProviderTitleView(title: title)
         }
     }
@@ -178,6 +184,7 @@ struct SearchView: View {
                     hit: hit,
                     alreadyAdded: alreadyAdded,
                     isAdding: model.adding.contains(hit.providerId),
+                    open: { opened = ProviderTitle(hit) },
                     add: { Task { await model.addToLibrary(hit) } }
                 )
                 // The row pads itself, so the pressed tint reaches the card's
@@ -204,17 +211,17 @@ private struct SearchResultRow: View {
     let hit: SearchHit
     let alreadyAdded: Bool
     let isAdding: Bool
+    let open: () -> Void
     let add: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 0) {
-            // The link and the add button side by side rather than one inside
-            // the other: a button nested in a link's label never sees its tap
-            // once the link has a style of its own, and the style is what
-            // lets the card darken under the finger.
-            NavigationLink(value: ProviderTitle(hit)) {
+            // Opening and adding side by side rather than one inside the
+            // other, so each keeps its own tap and only the opening part
+            // darkens under the finger.
+            Button(action: open) {
                 details
                     .padding(EdgeInsets(top: TitleRowMetrics.padding.top, leading: TitleRowMetrics.padding.leading,
                                         bottom: TitleRowMetrics.padding.bottom, trailing: 8))
@@ -242,7 +249,7 @@ private struct SearchResultRow: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 // Words as well as the check, which on its own reads as
                 // "selected" as easily as "tracked".
                 Text("In your library")
