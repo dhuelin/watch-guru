@@ -44,6 +44,7 @@ import dev.huelin.watchguru.ui.signin.SignInViewModel
 fun WatchGuruNavHost(
     navController: NavHostController,
     signIn: SignInViewModel,
+    onOpenTaste: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     NavHost(
@@ -92,7 +93,7 @@ fun WatchGuruNavHost(
             startDestination = TopLevelDestination.PROFILE.rootRoute,
             route = TopLevelDestination.PROFILE.route,
         ) {
-            profileGraph(navController, signIn)
+            profileGraph(navController, signIn, onOpenTaste)
         }
     }
 }
@@ -206,7 +207,11 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
     }
 }
 
-private fun NavGraphBuilder.profileGraph(navController: NavHostController, signIn: SignInViewModel) {
+private fun NavGraphBuilder.profileGraph(
+    navController: NavHostController,
+    signIn: SignInViewModel,
+    onOpenTaste: () -> Unit,
+) {
     composable(TopLevelDestination.PROFILE.rootRoute) {
         ProfileScreen(
             onOpenHistory = { navController.navigate(Routes.HISTORY) },
@@ -217,6 +222,7 @@ private fun NavGraphBuilder.profileGraph(navController: NavHostController, signI
             onOpenImport = { navController.navigate(Routes.IMPORT) },
             onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
             onOpenMyServices = { navController.navigate(Routes.MY_SERVICES) },
+            onOpenTaste = onOpenTaste,
             signIn = signIn,
         )
     }

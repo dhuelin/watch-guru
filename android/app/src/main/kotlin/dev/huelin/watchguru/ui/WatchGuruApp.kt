@@ -49,6 +49,8 @@ import dev.huelin.watchguru.ui.signin.AuthState
 import dev.huelin.watchguru.ui.signin.SignInScreen
 import dev.huelin.watchguru.ui.signin.SignInViewModel
 import dev.huelin.watchguru.ui.sync.SyncViewModel
+import dev.huelin.watchguru.ui.taste.TasteSetupOverlay
+import dev.huelin.watchguru.ui.taste.TasteViewModel
 
 /**
  * The whole app, gated on having a token.
@@ -123,6 +125,13 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // The swipe taste setup (#120): a new account sees it once after
+    // signing in, asked of the server so it is once per account rather than
+    // once per install. Drawn over everything, bottom bar included.
+    val taste: TasteViewModel = hiltViewModel()
+    val tasteOpen by taste.open.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { taste.checkOnboarding() }
+
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -133,79 +142,85 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     val analytics: AnalyticsViewModel = hiltViewModel()
     LaunchedEffect(backStackEntry?.id) { analytics.screen(currentDestination?.route) }
 
-    Scaffold(
-        // No insets of its own. Every screen inside draws its own top bar, and
-        // that bar already pads for the status bar; when this outer Scaffold
-        // padded for it too, every screen opened with about 100dp of blank
-        // space above its title. The bottom is covered by the NavigationBar,
-        // which pads for the gesture area itself.
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            Column {
-                // Above the navigation bar, so the bar stays where thumbs expect
-                // it and keeps handling the gesture inset itself.
-                AdBanner(canShowAds = adsState.canShowAds)
-                NavigationBar {
-                    TopLevelDestination.entries.forEach { destination ->
-                        // Works for sub-screens too, because each one sits in its
-                        // tab's nested graph: title detail opened from Library is
-                        // under "library" in the hierarchy.
-                        val selected =
-                            currentDestination?.hierarchy?.any { it.route == destination.route } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (selected) {
-                                    // Reselecting the tab you are on goes to its
-                                    // root. Restoring saved state here would return
-                                    // to whatever sub-screen was last open, which
-                                    // is the opposite of what the tap asks for.
-                                    navController.popBackStack(destination.rootRoute, inclusive = false)
-                                } else {
-                                    navController.navigate(destination.route) {
-                                        // Standard bottom-bar behaviour: switching
-                                        // tabs keeps each tab's own stack, and does
-                                        // not grow one long back stack across them.
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            // No insets of its own. Every screen inside draws its own top bar, and
+            // that bar already pads for the status bar; when this outer Scaffold
+            // padded for it too, every screen opened with about 100dp of blank
+            // space above its title. The bottom is covered by the NavigationBar,
+            // which pads for the gesture area itself.
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            bottomBar = {
+                Column {
+                    // Above the navigation bar, so the bar stays where thumbs expect
+                    // it and keeps handling the gesture inset itself.
+                    AdBanner(canShowAds = adsState.canShowAds)
+                    NavigationBar {
+                        TopLevelDestination.entries.forEach { destination ->
+                            // Works for sub-screens too, because each one sits in its
+                            // tab's nested graph: title detail opened from Library is
+                            // under "library" in the hierarchy.
+                            val selected =
+                                currentDestination?.hierarchy?.any { it.route == destination.route } == true
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    if (selected) {
+                                        // Reselecting the tab you are on goes to its
+                                        // root. Restoring saved state here would return
+                                        // to whatever sub-screen was last open, which
+                                        // is the opposite of what the tap asks for.
+                                        navController.popBackStack(destination.rootRoute, inclusive = false)
+                                    } else {
+                                        navController.navigate(destination.route) {
+                                            // Standard bottom-bar behaviour: switching
+                                            // tabs keeps each tab's own stack, and does
+                                            // not grow one long back stack across them.
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
                                         }
-                                        launchSingleTop = true
-                                        restoreState = true
                                     }
-                                }
-                            },
-                            icon = { Icon(destination.icon, contentDescription = null) },
-                            label = { Text(stringResource(destination.label)) },
-                        )
+                                },
+                                icon = { Icon(destination.icon, contentDescription = null) },
+                                label = { Text(stringResource(destination.label)) },
+                            )
+                        }
                     }
                 }
+            },
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .padding(padding)
+                    // Tells the inner Scaffolds the bottom bar has already taken
+                    // the bottom inset, so they do not pad for it a second time.
+                    .consumeWindowInsets(padding),
+            ) {
+                // Only when there is something to say. A permanent "synced" badge
+                // is noise; "3 changes waiting" is information, and it is the
+                // honest answer to "did my taps on the train count?".
+                if (pending > 0) {
+                    PendingChangesBanner(count = pending)
+                }
+                WatchGuruNavHost(
+                    navController = navController,
+                    signIn = signIn,
+                    onOpenTaste = taste::openFromProfile,
+                    // With the banner on top it has already cleared the status bar,
+                    // so the screen below must not clear it again.
+                    modifier = if (pending > 0) {
+                        Modifier.consumeWindowInsets(WindowInsets.statusBars)
+                    } else {
+                        Modifier
+                    },
+                )
             }
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                // Tells the inner Scaffolds the bottom bar has already taken
-                // the bottom inset, so they do not pad for it a second time.
-                .consumeWindowInsets(padding),
-        ) {
-            // Only when there is something to say. A permanent "synced" badge
-            // is noise; "3 changes waiting" is information, and it is the
-            // honest answer to "did my taps on the train count?".
-            if (pending > 0) {
-                PendingChangesBanner(count = pending)
-            }
-            WatchGuruNavHost(
-                navController = navController,
-                signIn = signIn,
-                // With the banner on top it has already cleared the status bar,
-                // so the screen below must not clear it again.
-                modifier = if (pending > 0) {
-                    Modifier.consumeWindowInsets(WindowInsets.statusBars)
-                } else {
-                    Modifier
-                },
-            )
+        }
+        if (tasteOpen) {
+            TasteSetupOverlay(viewModel = taste)
         }
     }
 }
