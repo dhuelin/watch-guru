@@ -9,6 +9,8 @@ struct LibraryView: View {
     @State private var pendingRemoval: WatchlistItemResponse?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Posters or rows, as last chosen on this device; posters until then.
+    @AppStorage(CollectionLayout.libraryKey) private var layout = CollectionLayout.grid
 
     var body: some View {
         Group {
@@ -38,20 +40,32 @@ struct LibraryView: View {
         // place of the large title and hid it until a pull to refresh. Now
         // the title shows, the chips sit under it and scroll away with the
         // shelf, the way Apple Music's library and the TV app do it, and
-        // the title collapses into the bar on scroll in every state.
-        ScrollView {
-            // Lazy, so the posters below the fold still load as they scroll in.
-            LazyVStack(alignment: .leading, spacing: 0) {
-                filterChips(model)
-                if let items = model.state.value {
-                    shelf(items)
-                } else {
-                    placeholder(model)
+        // the title collapses into the bar on scroll in every state. The
+        // rows are a List of their own, with the chips as its first row.
+        Group {
+            if let items = model.state.value, layout == .list {
+                rows(items, model: model)
+            } else {
+                ScrollView {
+                    // Lazy, so the posters below the fold still load as they scroll in.
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        filterChips(model)
+                        if let items = model.state.value {
+                            shelf(items)
+                        } else {
+                            placeholder(model)
+                        }
+                    }
                 }
+                .background(Color.screenBackground)
             }
         }
-        .background(Color.screenBackground)
         .pullToRefresh { await model.load() }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                CollectionLayoutButton(layout: layout) { layout = $0 }
+            }
+        }
         .sensoryFeedback(.selection, trigger: model.filter)
         .navigationDestination(for: Int64.self) { titleId in
             TitleDetailView(titleId: titleId)
@@ -80,7 +94,14 @@ struct LibraryView: View {
     private func placeholder(_ model: LibraryModel) -> some View {
         switch model.state {
         case .loading:
-            skeletonShelf
+            // The shape of the layout that will arrive, so nothing jumps.
+            if layout == .list {
+                SkeletonList(style: .insetGrouped)
+                    .scrollContentBackground(.hidden)
+                    .containerRelativeFrame(.vertical) { height, _ in height * 0.8 }
+            } else {
+                skeletonShelf
+            }
         case .failed(let failure):
             FailureView(failure: failure) { Task { await model.load() } }
                 .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
@@ -157,6 +178,53 @@ struct LibraryView: View {
         .padding(.top, 4)
     }
 
+    /// The library as rows: a small poster, the name, where it stands and how
+    /// far in. For scanning a long library by name, where a shelf makes you
+    /// look at every cover. A list rather than the shelf's scroll view, so a
+    /// row has the swipe to remove that a poster cannot.
+    private func rows(_ items: [WatchlistItemResponse], model: LibraryModel) -> some View {
+        List {
+            // The chips as the list's first row, so they scroll away with it
+            // exactly as they do above the shelf.
+            // No margin of their own: the list's section inset already
+            // lines the first chip up with the cards.
+            filterChips(model, margin: 0)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listSectionSeparator(.hidden)
+            ForEach(items, id: \.id) { item in
+                CardRow {
+                    NavigationLink(value: item.title.id) {
+                        LibraryRow(item: item)
+                    }
+                    // Not destructive-roled: that removes the row the moment
+                    // the swipe ends, before the dialog has asked anything.
+                    // VoiceOver offers the swipe as an action of its own, so
+                    // the row needs no separate accessibility action.
+                    .swipeActions(edge: .trailing) {
+                        Button {
+                            pendingRemoval = item
+                        } label: {
+                            Label("Remove from library", systemImage: "trash")
+                        }
+                        .tint(.red)
+                    }
+                    .contextMenu {
+                        Button(role: .destructive) {
+                            pendingRemoval = item
+                        } label: {
+                            Label("Remove from library", systemImage: "trash")
+                        }
+                    }
+                }
+            }
+        }
+        .cardList()
+        // On an iPad, rows a readable width rather than 1,000pt long.
+        .contentMargins(.horizontal, sizeClass == .regular ? ListWidth.regularMargin : 0, for: .scrollContent)
+    }
+
     /// Three columns on a phone, two at accessibility text sizes so a title
     /// under a poster still has room for a few words; the adaptive grid on
     /// an iPad.
@@ -166,7 +234,7 @@ struct LibraryView: View {
         return Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: count)
     }
 
-    private func filterChips(_ model: LibraryModel) -> some View {
+    private func filterChips(_ model: LibraryModel, margin: CGFloat = 16) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 FilterChip(title: Text("All"), isSelected: model.filter == nil) {
@@ -183,7 +251,7 @@ struct LibraryView: View {
         // Margins on the scroll content rather than padding, so the first
         // chip lines up with the posters and the title yet still scrolls to
         // the screen edge.
-        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .contentMargins(.horizontal, margin, for: .scrollContent)
     }
 
     /// One sentence per status rather than "Nothing %@": German declines what
@@ -247,6 +315,55 @@ private struct LibraryPosterCell: View {
             LibraryStatusCaption(item: item)
         }
         // One element for VoiceOver: the title, its status and its progress.
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One title as a row: a small poster beside its name, its status and, for
+/// a series, a bar of how far in.
+private struct LibraryRow: View {
+    let item: WatchlistItemResponse
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // At accessibility sizes the poster goes above the text rather than
+        // beside it: beside, it squeezed a title into "Saltwater Ki…".
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+
+        layout {
+            PosterView(
+                url: item.title.posterUrl.flatMap(URL.init(string:)),
+                title: item.title.primaryTitle
+            )
+            .frame(width: typeSize.isAccessibilitySize ? 96 : 56)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.title.primaryTitle)
+                    .font(.headline)
+                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+
+                LibraryStatusCaption(item: item)
+
+                if let progress = item.progress, progress.airedEpisodes > 0, item.status != .completed {
+                    ProgressView(value: Double(progress.watchedEpisodes), total: Double(progress.airedEpisodes))
+                        .padding(.top, 2)
+                        // The caption above says the same in words.
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if item.status == .completed, !typeSize.isAccessibilitySize {
+                Image(systemName: "checkmark.circle.fill")
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.white, .green)
+                    .font(.title3)
+                    .accessibilityHidden(true)
+            }
+        }
         .accessibilityElement(children: .combine)
     }
 }

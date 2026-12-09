@@ -323,6 +323,8 @@
     <string name="error_session">Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.</string>
     <string name="error_server">Beim Watch-Guru-Server ist ein Problem aufgetreten. Versuch es gleich noch einmal.</string>
     <string name="action_clear_search">Suche leeren</string>
+    <string name="action_show_as_list">Als Liste anzeigen</string>
+    <string name="action_show_as_grid">Als Raster anzeigen</string>
     <string name="cd_in_library">%1$s ist in deiner Bibliothek</string>
     <string name="cd_add_title_to_library">%1$s zu deiner Bibliothek hinzufügen</string>
     <string name="title_up_next">Als Nächstes</string>

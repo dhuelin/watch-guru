@@ -370,6 +370,8 @@
     <string name="error_session">Your session has ended. Please sign in again.</string>
     <string name="error_server">The Watch Guru server ran into a problem. Try again in a moment.</string>
     <string name="action_clear_search">Clear search</string>
+    <string name="action_show_as_list">Show as list</string>
+    <string name="action_show_as_grid">Show as grid</string>
     <string name="cd_in_library">%1$s is in your library</string>
     <string name="cd_add_title_to_library">Add %1$s to your library</string>
     <string name="title_up_next">Up Next</string>

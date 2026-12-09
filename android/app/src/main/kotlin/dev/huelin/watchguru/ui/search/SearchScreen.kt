@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -56,8 +58,10 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.LibraryEntry
 import dev.huelin.watchguru.api.models.SearchHit
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
+import dev.huelin.watchguru.data.CollectionLayout
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.LayoutToggle
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
@@ -83,6 +87,7 @@ fun SearchScreen(
     val adding by viewModel.adding.collectAsStateWithLifecycle()
     val opening by viewModel.opening.collectAsStateWithLifecycle()
     val actionFailure by viewModel.actionFailure.collectAsStateWithLifecycle()
+    val chosenLayout by viewModel.layout.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Collected here rather than handed down as state: each id is one
@@ -103,48 +108,64 @@ fun SearchScreen(
     // than by whichever finished loading last.
     val state = if (isSearching) results else trending
 
+    // Until a layout is chosen, trending is a shelf of posters -- nobody is
+    // scanning it for a name they typed, so the artwork leads -- and results
+    // for a query are rows, where the year and rating beside each name tell
+    // two matches apart. Once chosen, both follow the choice.
+    val layout = chosenLayout ?: if (isSearching) CollectionLayout.LIST else CollectionLayout.GRID
+
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            SearchBar(
-                inputField = {
-                    SearchBarDefaults.InputField(
-                        query = query,
-                        onQueryChange = viewModel::onQueryChanged,
-                        onSearch = {},
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // In a box that takes the space, so the toggle stays at the
+                // trailing edge on a tablet, where the bar stops growing.
+                Box(modifier = Modifier.weight(1f)) {
+                    SearchBar(
+                        inputField = {
+                            SearchBarDefaults.InputField(
+                                query = query,
+                                onQueryChange = viewModel::onQueryChanged,
+                                onSearch = {},
+                                expanded = false,
+                                onExpandedChange = {},
+                                placeholder = { Text(stringResource(R.string.search_hint)) },
+                                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                                // Only once there is something to clear: an x in an
+                                // empty box is a control that does nothing.
+                                trailingIcon = if (query.isNotEmpty()) {
+                                    {
+                                        IconButton(onClick = viewModel::clearQuery) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Close,
+                                                contentDescription = stringResource(R.string.action_clear_search),
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
+                        },
                         expanded = false,
                         onExpandedChange = {},
-                        placeholder = { Text(stringResource(R.string.search_hint)) },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                        // Only once there is something to clear: an x in an
-                        // empty box is a control that does nothing.
-                        trailingIcon = if (query.isNotEmpty()) {
-                            {
-                                IconButton(onClick = viewModel::clearQuery) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = stringResource(R.string.action_clear_search),
-                                    )
-                                }
-                            }
-                        } else {
-                            null
-                        },
-                    )
-                },
-                expanded = false,
-                onExpandedChange = {},
-                // The screen's Scaffold has already cleared the status bar.
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            ) {}
+                        // The screen's Scaffold has already cleared the status bar.
+                        windowInsets = WindowInsets(0, 0, 0, 0),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {}
+                }
+                LayoutToggle(
+                    layout = layout,
+                    onChange = viewModel::setLayout,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
 
             val content = state.contentOrNull()
             when {
-                // Trending is a shelf of posters: nobody is scanning it for a
-                // name they typed, so the artwork leads. Results for a query
-                // stay rows, where the year and rating beside each name tell
-                // two matches apart.
-                content != null && !isSearching -> LazyVerticalGrid(
+                content != null && layout == CollectionLayout.GRID -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 96.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
@@ -154,8 +175,10 @@ fun SearchScreen(
                     // Labelled, because an unlabelled shelf of films on a
                     // search screen reads as results for something the user
                     // did not type.
-                    item(key = "trending-header", span = { GridItemSpan(maxLineSpan) }) {
-                        ShelfTitle(text = stringResource(R.string.trending_this_week))
+                    if (!isSearching) {
+                        item(key = "trending-header", span = { GridItemSpan(maxLineSpan) }) {
+                            ShelfTitle(text = stringResource(R.string.trending_this_week))
+                        }
                     }
                     gridItems(content, key = { it.providerId }) { hit ->
                         TrendingPosterCell(
@@ -170,10 +193,16 @@ fun SearchScreen(
                 }
 
                 content != null -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    // A readable width on a tablet, centred.
+                    modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
                     contentPadding = RowCardList.contentPadding,
                     verticalArrangement = RowCardList.spacing,
                 ) {
+                    if (!isSearching) {
+                        item(key = "trending-header") {
+                            ShelfTitle(text = stringResource(R.string.trending_this_week))
+                        }
+                    }
                     items(content, key = { it.providerId }) { hit ->
                         SearchResultRow(
                             hit = hit,
