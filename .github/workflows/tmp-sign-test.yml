@@ -1,0 +1,66 @@
+name: TEMP signing test
+on:
+  push:
+    branches: [bugfix/ios-no-certificate-churn]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -v -i -E 'beta|rc' | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          brew install xcodegen
+          xcodegen generate
+      - env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+      - name: Archive ad-hoc signed
+        run: |
+          set -o pipefail
+          xcodebuild archive -project WatchGuru.xcodeproj -scheme WatchGuru -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/W.xcarchive" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- PROVISIONING_PROFILE_SPECIFIER= \
+            CURRENT_PROJECT_VERSION=1 | xcbeautify
+      - name: Archive entitlements
+        if: always()
+        run: |
+          app="$RUNNER_TEMP/W.xcarchive/Products/Applications/WatchGuru.app"
+          codesign -dvv "$app" 2>&1 | head -20 || true
+          codesign -d --entitlements - --xml "$app" | plutil -p - || true
+          codesign -d --entitlements - --xml "$app/PlugIns/WatchGuruWidgets.appex" | plutil -p - || true
+      - name: Export (local ipa, no upload)
+        run: |
+          cat > "$RUNNER_TEMP/E.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>P46W22T3X8</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/W.xcarchive" -exportPath "$RUNNER_TEMP/out" \
+            -exportOptionsPlist "$RUNNER_TEMP/E.plist" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Exported entitlements
+        run: |
+          cd "$RUNNER_TEMP/out" && unzip -q *.ipa
+          app=$(ls -d Payload/*.app)
+          codesign -dvv "$app" 2>&1 | grep -E "Authority|TeamIdentifier" || true
+          codesign -d --entitlements - --xml "$app" | plutil -p -
+          codesign -d --entitlements - --xml "$app/PlugIns/WatchGuruWidgets.appex" | plutil -p -
+          security find-identity -v -p codesigning
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
