@@ -15,6 +15,7 @@ import WatchGuruAPI
 struct LogSheetView: View {
     let logged: TitleDetailModel.LoggedEpisode
     let isMarking: Bool
+    let isRating: Bool
     let setRating: (Int?) -> Void
     let markNext: () -> Void
 
@@ -29,7 +30,7 @@ struct LogSheetView: View {
                         .transition(.opacity)
                 }
                 if logged.itemId != nil {
-                    RatingBlock(rating: logged.rating, isMarking: isMarking, setRating: setRating)
+                    RatingBlock(rating: logged.rating, isBusy: isRating, setRating: setRating)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -82,18 +83,18 @@ struct LogSheetView: View {
     /// nothing.
     private var actions: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { doneButton; nextButton }
-            VStack(spacing: 10) { nextButton; doneButton }
+            HStack(spacing: 10) { doneButton(fills: logged.next == nil); nextButton }
+            VStack(spacing: 10) { nextButton; doneButton(fills: true) }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .background(.bar)
     }
 
-    private var doneButton: some View {
+    private func doneButton(fills: Bool) -> some View {
         Button { dismiss() } label: {
             Text("Done")
-                .frame(maxWidth: logged.next == nil ? .infinity : nil)
+                .frame(maxWidth: fills ? .infinity : nil)
         }
         .buttonStyle(.bordered)
         .controlSize(.large)
@@ -157,12 +158,14 @@ private struct StreakLine: View {
 /// precise tap; tapping the current value again takes the rating back.
 private struct RatingBlock: View {
     let rating: Int?
-    let isMarking: Bool
+    let isBusy: Bool
     let setRating: (Int?) -> Void
 
     @ScaledMetric(relativeTo: .largeTitle) private var starSize: CGFloat = 34
-    /// The value under the finger while it is down, nil otherwise.
-    @State private var dragging: Int?
+    /// The value under the finger while it is down, nil otherwise. Gesture
+    /// state, so it resets itself when the scroll view or the sheet takes the
+    /// touch over and the drag never ends.
+    @GestureState private var dragging: Int?
 
     private var shown: Int? { dragging ?? rating }
 
@@ -185,7 +188,7 @@ private struct RatingBlock: View {
             }
 
             stars
-                .disabled(isMarking)
+                .disabled(isBusy)
                 .accessibilityElement()
                 .accessibilityLabel("Your rating out of ten")
                 .accessibilityValue(rating.map { Text("\($0) out of 10") } ?? Text("Not rated"))
@@ -221,13 +224,12 @@ private struct RatingBlock: View {
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 0)
-                .onChanged { drag in
-                    guard !isMarking else { return }
-                    dragging = value(at: drag.location.x, cell: cell)
+                .updating($dragging) { drag, state, _ in
+                    guard !isBusy else { return }
+                    state = value(at: drag.location.x, cell: cell)
                 }
                 .onEnded { drag in
                     let picked = value(at: drag.location.x, cell: cell)
-                    dragging = nil
                     // A tap barely moves; a slide is a deliberate choice, so
                     // only a tap takes the rating back.
                     let tapped = abs(drag.translation.width) < 8
@@ -257,7 +259,7 @@ private struct RatingBlock: View {
     }
 
     private func commit(_ value: Int?, toggles: Bool = true) {
-        guard !isMarking else { return }
+        guard !isBusy else { return }
         let next = toggles && value == rating ? nil : value
         guard next != rating else { return }
         setRating(next)

@@ -275,28 +275,34 @@ final class TitleDetailModel {
         guard let progress, let next = progress.nextEpisodeId, !isMarking else { return }
 
         isMarking = true
-        defer { isMarking = false }
-
         // Read before the mark: afterwards progress points at the episode
         // after this one.
         let code = progress.nextEpisodeCode
         let name = progress.nextEpisodeName
         let outcome = await offline.markEpisodeWatched(episodeId: next, titleId: titleId)
+        // Busy only for the write itself: the reads below fill in the sheet,
+        // and the rating on it must answer while they run.
+        isMarking = false
         if case .failed = outcome { return }
 
         // The sheet opens as soon as the mark is in, and holds its own copy
         // of the title's name and rating: the screen behind it reloads after
         // a rating, and a reload that fails offline must not empty the sheet.
+        // From the sheet's last copy when one is open, so a failed reload in
+        // between cannot blank it on Next either.
+        let previous = loggedEpisode
         let title = state.value
         let sent = outcome == .sent
         loggedEpisode = LoggedEpisode(
             code: code,
             name: name,
-            titleName: title?.primaryTitle ?? "",
-            itemId: title?.library?.itemId,
-            rating: title?.library?.rating.map { Int($0.rounded()) },
+            titleName: previous?.titleName ?? title?.primaryTitle ?? "",
+            itemId: previous?.itemId ?? title?.library?.itemId,
+            rating: previous.map(\.rating) ?? title?.library?.rating.map { Int($0.rounded()) },
             watchedAt: .now,
-            queued: !sent)
+            queued: !sent,
+            // Kept until the new figure arrives, so the line does not blink.
+            streak: previous?.streak)
 
         guard sent else { return }
         onWatched?()
@@ -307,17 +313,29 @@ final class TitleDetailModel {
             progress.nextEpisodeCode.map { LoggedEpisode.Next(code: $0, name: progress.nextEpisodeName) }
         }
         await refreshSeasons()
-        loggedEpisode?.streak = await streak()
+        if let streak = await streak() { loggedEpisode?.streak = streak }
     }
+
+    /// Whether a rating from the sheet is on its way.
+    private(set) var isRating = false
 
     /// Rates the series from the sheet after a mark.
     ///
     /// The sheet shows the new value at once rather than after the reload
-    /// behind it, which offline would never come.
+    /// behind it, which offline would never come, and puts the old one back
+    /// if the write is refused.
     func rateFromSheet(_ rating: Int?) async {
-        guard let itemId = loggedEpisode?.itemId, !isMarking else { return }
+        guard let itemId = loggedEpisode?.itemId, !isRating else { return }
+        let previous = loggedEpisode?.rating
         loggedEpisode?.rating = rating
-        await setRating(itemId: itemId, rating: rating)
+
+        isRating = true
+        defer { isRating = false }
+        if case .failed = await offline.updateLibraryItem(itemId: itemId, Self.ratingUpdate(rating)) {
+            loggedEpisode?.rating = previous
+            return
+        }
+        await load()
     }
 
     /// The streak the sheet congratulates, or nil when it could not be read.

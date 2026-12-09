@@ -331,51 +331,68 @@ class TitleDetailViewModel @Inject constructor(
             val code = progress.nextEpisodeCode
             val name = progress.nextEpisodeName
             val written = offline.markEpisodeWatched(next, titleId)
-            if (written !is OfflineRepository.Written.Failed) {
-                // The sheet opens as soon as the mark is in, and holds its own
-                // copy of the title's name and rating: the screen behind it
-                // reloads after a rating, and a reload that fails offline
-                // must not take the sheet with it.
-                val title = _title.value.contentOrNull()
-                val sent = written is OfflineRepository.Written.Sent
-                _loggedEpisode.value = LoggedEpisode(
-                    code = code,
-                    name = name,
-                    titleName = title?.primaryTitle.orEmpty(),
-                    itemId = title?.library?.itemId,
-                    rating = title?.library?.rating?.toDouble()?.roundToInt(),
-                    watchedAt = LocalTime.now(),
-                    queued = !sent,
-                )
-                if (sent) {
-                    refreshProgress()
-                    val after = _progress.value
-                    _loggedEpisode.update { logged ->
-                        logged?.copy(
-                            next = after?.nextEpisodeCode?.let {
-                                LoggedEpisode.Next(it, after.nextEpisodeName)
-                            },
-                        )
-                    }
-                    val streak = streak()
-                    _loggedEpisode.update { it?.copy(streak = streak) }
-                }
-            }
+            // Busy only for the write itself: the reads below fill in the
+            // sheet, and the rating on it must answer while they run.
             _marking.value = false
+            if (written is OfflineRepository.Written.Failed) return@launch
+
+            // The sheet opens as soon as the mark is in, and holds its own
+            // copy of the title's name and rating: the screen behind it
+            // reloads after a rating, and a reload that fails offline must not
+            // take the sheet with it. From the sheet's last copy when one is
+            // open, so a failed reload in between cannot blank it on Next.
+            val previous = _loggedEpisode.value
+            val title = _title.value.contentOrNull()
+            val sent = written is OfflineRepository.Written.Sent
+            _loggedEpisode.value = LoggedEpisode(
+                code = code,
+                name = name,
+                titleName = previous?.titleName ?: title?.primaryTitle.orEmpty(),
+                itemId = previous?.itemId ?: title?.library?.itemId,
+                rating = if (previous != null) previous.rating else title?.library?.rating?.toDouble()?.roundToInt(),
+                watchedAt = LocalTime.now(),
+                queued = !sent,
+                // Kept until the new figure arrives, so the line does not blink.
+                streak = previous?.streak,
+            )
+            if (!sent) return@launch
+
+            refreshProgress()
+            val after = _progress.value
+            _loggedEpisode.update { logged ->
+                logged?.copy(
+                    next = after?.nextEpisodeCode?.let { LoggedEpisode.Next(it, after.nextEpisodeName) },
+                )
+            }
+            streak()?.let { streak -> _loggedEpisode.update { it?.copy(streak = streak) } }
         }
     }
+
+    /** Whether a rating from the sheet is on its way. */
+    private val _ratingBusy = MutableStateFlow(false)
+    val ratingBusy: StateFlow<Boolean> = _ratingBusy.asStateFlow()
 
     /**
      * Rates the series from the sheet after a mark.
      *
      * The sheet shows the new value at once rather than after the reload
-     * behind it, which offline would never come.
+     * behind it, which offline would never come, and puts the old one back if
+     * the write is refused.
      */
     fun rateFromSheet(rating: Int?) {
         val itemId = _loggedEpisode.value?.itemId ?: return
-        if (_marking.value) return
+        if (_ratingBusy.value) return
+        val previous = _loggedEpisode.value?.rating
         _loggedEpisode.update { it?.copy(rating = rating) }
-        setRating(itemId, rating)
+        viewModelScope.launch {
+            _ratingBusy.value = true
+            if (offline.updateLibraryItem(itemId, ratingUpdate(rating)) is OfflineRepository.Written.Failed) {
+                _loggedEpisode.update { it?.copy(rating = previous) }
+            } else {
+                load()
+            }
+            _ratingBusy.value = false
+        }
     }
 
     /** Closes the sheet after a mark. */

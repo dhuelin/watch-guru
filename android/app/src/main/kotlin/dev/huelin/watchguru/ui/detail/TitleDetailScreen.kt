@@ -86,6 +86,7 @@ fun TitleDetailScreen(
     val notifyNewEpisodes by viewModel.notifyNewEpisodes.collectAsStateWithLifecycle()
     val myServices by viewModel.myServices.collectAsStateWithLifecycle()
     val loggedEpisode by viewModel.loggedEpisode.collectAsStateWithLifecycle()
+    val ratingBusy by viewModel.ratingBusy.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
 
@@ -158,7 +159,8 @@ fun TitleDetailScreen(
     loggedEpisode?.let { logged ->
         LogSheet(
             logged = logged,
-            busy = marking,
+            marking = marking,
+            ratingBusy = ratingBusy,
             onRating = viewModel::rateFromSheet,
             onMarkNext = viewModel::markNextEpisodeWatched,
             onDismiss = viewModel::dismissLoggedEpisode,

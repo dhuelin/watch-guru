@@ -65,6 +65,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 
 /**
  * The sheet after "Mark ... watched": what was logged, the streak it kept
@@ -83,7 +86,10 @@ import kotlin.math.ceil
 @Composable
 fun LogSheet(
     logged: TitleDetailViewModel.LoggedEpisode,
-    busy: Boolean,
+    /** The mark itself is being written: Next waits. */
+    marking: Boolean,
+    /** A rating is on its way: the stars wait. */
+    ratingBusy: Boolean,
     onRating: (Int?) -> Unit,
     onMarkNext: () -> Unit,
     onDismiss: () -> Unit,
@@ -108,27 +114,51 @@ fun LogSheet(
         ) {
             Header(logged)
             logged.streak?.takeIf { it.current >= 2 }?.let { StreakLine(it) }
-            if (logged.itemId != null) RatingBlock(logged.rating, busy, onRating)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                val next = logged.next
-                OutlinedButton(
-                    onClick = close,
-                    modifier = if (next == null) Modifier.weight(1f) else Modifier,
-                ) { Text(stringResource(R.string.action_done)) }
-                if (next != null) {
-                    Button(onClick = onMarkNext, enabled = !busy, modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (next.name != null) {
-                                stringResource(R.string.log_next, next.code, next.name)
-                            } else {
-                                stringResource(R.string.cd_mark_episode_watched, next.code)
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+            if (logged.itemId != null) RatingBlock(logged.rating, ratingBusy, onRating)
+            Actions(next = logged.next, marking = marking, onDone = close, onMarkNext = onMarkNext)
+        }
+    }
+}
+
+/**
+ * Done and Next side by side, or stacked at large font scales, where a
+ * one-line "Next: S01E04 Name" beside Done would be cut to nothing.
+ */
+@Composable
+private fun Actions(
+    next: TitleDetailViewModel.LoggedEpisode.Next?,
+    marking: Boolean,
+    onDone: () -> Unit,
+    onMarkNext: () -> Unit,
+) {
+    val stacked = LocalDensity.current.fontScale >= 1.5f
+    val done: @Composable (Modifier) -> Unit = { modifier ->
+        OutlinedButton(onClick = onDone, modifier = modifier) { Text(stringResource(R.string.action_done)) }
+    }
+    val nextButton: @Composable (Modifier) -> Unit = { modifier ->
+        if (next != null) {
+            Button(onClick = onMarkNext, enabled = !marking, modifier = modifier) {
+                Text(
+                    text = if (next.name != null) {
+                        stringResource(R.string.log_next, next.code, next.name)
+                    } else {
+                        stringResource(R.string.cd_mark_episode_watched, next.code)
+                    },
+                    maxLines = if (stacked) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
+        }
+    }
+    if (stacked) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            nextButton(Modifier.fillMaxWidth())
+            done(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            done(if (next == null) Modifier.weight(1f) else Modifier)
+            if (next != null) nextButton(Modifier.weight(1f))
         }
     }
 }
@@ -252,7 +282,14 @@ private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
         return true
     }
 
-    fun valueAt(x: Float): Int = ceil(x / (width / 10f)).toInt().coerceIn(1, 10)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
+    // Touches are measured from the left edge; in a right-to-left layout the
+    // first star is on the right.
+    fun valueAt(x: Float): Int {
+        val fromStart = if (rtl) width - x else x
+        return ceil(fromStart / (width / 10f)).toInt().coerceIn(1, 10)
+    }
 
     fun preview(x: Float) {
         val value = valueAt(x)

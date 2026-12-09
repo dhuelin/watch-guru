@@ -78,6 +78,7 @@ struct TitleDetailView: View {
                 LogSheetView(
                     logged: logged,
                     isMarking: model.isMarking,
+                    isRating: model.isRating,
                     setRating: { rating in Task { await model.rateFromSheet(rating) } },
                     markNext: { Task { await model.markNextEpisodeWatched() } }
                 )
