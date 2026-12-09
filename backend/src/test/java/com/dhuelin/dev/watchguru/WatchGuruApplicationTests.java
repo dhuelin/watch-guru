@@ -45,6 +45,7 @@ class WatchGuruApplicationTests {
                 "episode",
                 "episode_translation",
                 "episode_watch",
+                "favourite_title",
                 "flyway_schema_history",
                 "follow",
                 "genre",

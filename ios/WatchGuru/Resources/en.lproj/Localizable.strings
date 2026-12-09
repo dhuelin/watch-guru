@@ -723,3 +723,17 @@
 "%@ recommends to you" = "%@ recommends to you";
 "“%@”" = "“%@”";
 "Add to watchlist" = "Add to watchlist";
+
+/* Favourite four */
+"Add a favourite" = "Add a favourite";
+"Drag to change the order." = "Drag to change the order.";
+"Edit" = "Edit";
+"Favourite four" = "Favourite four";
+"From your library" = "From your library";
+"Nothing in your library matches." = "Nothing in your library matches.";
+"Pick up to four titles from your library." = "Pick up to four titles from your library.";
+"Search your library" = "Search your library";
+"Your favourites are unchanged. Please try again." = "Your favourites are unchanged. Please try again.";
+"Your four" = "Your four";
+"Your library is empty. Add titles first, then pick your favourites." = "Your library is empty. Add titles first, then pick your favourites.";
+"Couldn't save your favourites" = "Couldn't save your favourites";

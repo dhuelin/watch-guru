@@ -26,6 +26,7 @@
     <string name="action_mark_up_to_here">Mark all up to here</string>
     <string name="action_add_to_library">Add to library</string>
     <string name="action_retry">Retry</string>
+    <string name="action_ok">OK</string>
 
     <string name="empty_up_next">Nothing on the go. Start a series and it will show up here.</string>
     <string name="title_history">History</string>
@@ -770,4 +771,21 @@
     <string name="social_feed_recommends">%1$s recommends to you</string>
     <string name="social_feed_quote">“%1$s”</string>
     <string name="social_feed_see_all_recommendations">See all recommendations</string>
+    <string name="profile_favourites">Favourite four</string>
+    <string name="profile_favourites_edit">Edit</string>
+    <string name="profile_favourites_edit_label">Edit your favourite four</string>
+    <string name="profile_favourites_add">Add a favourite</string>
+    <string name="favourites_yours">Your four</string>
+    <string name="favourites_pick_hint">Pick up to four titles from your library.</string>
+    <string name="favourites_order_hint">Use the arrows to change the order.</string>
+    <string name="favourites_from_library">From your library</string>
+    <string name="favourites_search">Search your library</string>
+    <string name="favourites_no_match">Nothing in your library matches.</string>
+    <string name="favourites_library_empty">Your library is empty. Add titles first, then pick your favourites.</string>
+    <string name="favourites_save_failed_title">Couldn\'t save your favourites</string>
+    <string name="favourites_save_failed_body">Your favourites are unchanged. Please try again.</string>
+    <string name="favourites_move_up">Move %1$s up</string>
+    <string name="favourites_move_down">Move %1$s down</string>
+    <string name="favourites_remove">Remove %1$s</string>
+    <string name="favourites_full">Four chosen. Remove one to pick another.</string>
 </resources>

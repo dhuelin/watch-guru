@@ -193,6 +193,56 @@
         "tags" : [ "notification-controller" ]
       }
     },
+    "/api/v1/me/favourites" : {
+      "get" : {
+        "operationId" : "getFavourites",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FavouriteTitleResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "favourites-controller" ]
+      },
+      "put" : {
+        "operationId" : "setFavourites",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SetFavourites"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FavouriteTitleResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "favourites-controller" ]
+      }
+    },
     "/api/v1/me/history" : {
       "get" : {
         "operationId" : "getHistory",
@@ -2485,6 +2535,30 @@
         },
         "required" : [ "nonce", "providerToken" ]
       },
+      "FavouriteTitleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "titleType" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV_SERIES" ]
+          },
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "title", "titleId", "titleType" ]
+      },
       "FeedItemResponse" : {
         "type" : "object",
         "properties" : {
@@ -3513,6 +3587,22 @@
           }
         },
         "required" : [ "accessToken", "expiresIn", "refreshToken", "refreshTokenExpiresAt", "tokenType" ]
+      },
+      "SetFavourites" : {
+        "type" : "object",
+        "properties" : {
+          "titleIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64",
+              "exclusiveMinimum" : 0
+            },
+            "maxItems" : 4,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "titleIds" ]
       },
       "SocialProfileResponse" : {
         "type" : "object",

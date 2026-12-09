@@ -189,9 +189,26 @@ actor WatchGuruClient {
     // MARK: - Library
 
     func library(
-        status: WatchlistControllerAPI.Status_listWatchlist? = nil
+        status: WatchlistControllerAPI.Status_listWatchlist? = nil,
+        page: Int? = nil,
+        size: Int? = nil
     ) async throws(APIFailure) -> [WatchlistItemResponse] {
-        try await run { try await WatchlistControllerAPI.listWatchlist(status: status, apiConfiguration: $0) }
+        try await run {
+            try await WatchlistControllerAPI.listWatchlist(status: status, page: page, size: size, apiConfiguration: $0)
+        }
+    }
+
+    /// The profile's favourite four, in the order the user chose.
+    func favourites() async throws(APIFailure) -> [FavouriteTitleResponse] {
+        try await run { try await FavouritesControllerAPI.getFavourites(apiConfiguration: $0) }
+    }
+
+    /// Replaces the favourites as a whole: at most four titles, each once.
+    func setFavourites(_ titleIds: [Int64]) async throws(APIFailure) -> [FavouriteTitleResponse] {
+        try await run {
+            try await FavouritesControllerAPI.setFavourites(
+                setFavourites: SetFavourites(titleIds: titleIds), apiConfiguration: $0)
+        }
     }
 
     func addToLibrary(_ request: AddToWatchlist) async throws(APIFailure) -> WatchlistItemResponse {

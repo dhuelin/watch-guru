@@ -815,4 +815,14 @@ public final class Responses {
             /** Liked genres, strongest first. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<TasteGenreShare> topGenres) {
     }
+
+    /** One of the user's favourite four, as a poster tile needs it. */
+    public record FavouriteTitleResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            String posterUrl,
+            Integer year
+    ) {
+    }
 }

@@ -23,6 +23,10 @@ struct ProfileView: View {
     @State private var stats: WatchStats?
     /// The last few viewings, newest first; nil until read.
     @State private var diary: [WatchEventResponse]?
+    /// The favourite four; nil until read, or when they could not be.
+    @State private var favourites: [FavouriteTitleResponse]?
+    @State private var editingFavourites = false
+    @State private var openFavourite: Int64?
     @State private var tuningTaste = false
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
     @Environment(\.openURL) private var openURL
@@ -61,6 +65,24 @@ struct ProfileView: View {
                                 StatsView()
                             } label: {
                                 SettingsLabel("Statistics", systemImage: "chart.bar.fill", tint: .blue)
+                            }
+                        }
+                    }
+                    if let favourites {
+                        Section {
+                            FavouriteFourRow(
+                                favourites: favourites,
+                                open: { openFavourite = $0 },
+                                edit: { editingFavourites = true }
+                            )
+                            .padding(.vertical, 4)
+                        } header: {
+                            HStack {
+                                Text("Favourite four")
+                                Spacer()
+                                Button("Edit") { editingFavourites = true }
+                                    .font(.subheadline.weight(.semibold))
+                                    .textCase(nil)
                             }
                         }
                     }
@@ -277,6 +299,12 @@ struct ProfileView: View {
         }
         .navigationTitle("Profile")
         .task { await load() }
+        .navigationDestination(item: $openFavourite) { TitleDetailView(titleId: $0) }
+        .sheet(isPresented: $editingFavourites) {
+            NavigationStack {
+                FavouritesEditor(initial: favourites ?? []) { favourites = $0 }
+            }
+        }
         // Irreversible and cascading, so it asks first.
         .confirmationDialog(
             "Delete your account?",
@@ -448,7 +476,9 @@ struct ProfileView: View {
         let client = session.client
         async let freshStats = try? await client.stats(months: 1, period: .allTime)
         async let freshDiary = try? await client.history(page: 0, size: 5)
+        async let freshFavourites = try? await client.favourites()
         if let fresh = await freshStats { stats = fresh }
         if let fresh = await freshDiary { diary = fresh }
+        if let fresh = await freshFavourites { favourites = fresh }
     }
 }

@@ -71,6 +71,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -137,6 +138,8 @@ fun ProfileScreen(
     val wallpaperColours by viewModel.wallpaperColours.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val diary by viewModel.diary.collectAsStateWithLifecycle()
+    val favourites by viewModel.favourites.collectAsStateWithLifecycle()
+    val favouritesEditor by viewModel.editor.collectAsStateWithLifecycle()
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     var choosingRegion by rememberSaveable { mutableStateOf(false) }
     var editingName by rememberSaveable { mutableStateOf(false) }
@@ -230,6 +233,24 @@ fun ProfileScreen(
                         supporting = stringResource(R.string.profile_stats_detail),
                         onClick = onOpenStats,
                         tint = TileColors.blue,
+                    )
+                }
+
+                // Hidden until read, so a slow or failed load shows nothing
+                // rather than four empty slots that suggest none were chosen.
+                favourites?.let { chosen ->
+                    FavouritesHeader(onEdit = viewModel::editFavourites)
+                    FavouriteFourRow(chosen, onOpenTitle = onOpenTitle, onEdit = viewModel::editFavourites)
+                }
+                favouritesEditor?.let { editor ->
+                    FavouritesEditorDialog(
+                        state = editor,
+                        onToggle = viewModel::toggleFavourite,
+                        onMove = viewModel::moveFavourite,
+                        onRetry = viewModel::loadFavouriteChoices,
+                        onSave = viewModel::saveFavourites,
+                        onClose = viewModel::closeFavouritesEditor,
+                        onDismissError = viewModel::dismissFavouritesError,
                     )
                 }
 
@@ -562,6 +583,31 @@ private fun EditNameDialog(current: String, onDismiss: () -> Unit, onSave: (Stri
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
+}
+
+/** The favourites' group header, with Edit at its end like a settings section's action. */
+@Composable
+private fun FavouritesHeader(onEdit: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 4.dp, top = 12.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.profile_favourites),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .weight(1f)
+                .padding(bottom = 12.dp)
+                .semantics { heading() },
+        )
+        val label = stringResource(R.string.profile_favourites_edit_label)
+        TextButton(onClick = onEdit, modifier = Modifier.semantics { contentDescription = label }) {
+            Text(stringResource(R.string.profile_favourites_edit))
+        }
+    }
 }
 
 @Composable
