@@ -20,22 +20,33 @@ final class HomeModel {
         self.offline = offline
     }
 
+    /// Counts loads, so only the newest one may change what is shown. Up
+    /// Next reloads from many places (a quiet timer, coming back to the app,
+    /// a mark anywhere, a pull), and an older answer landing last would offer
+    /// an episode that was just marked: the accidental rewatch again.
+    private var loadGeneration = 0
+
     func load() async {
-        if let current = state.value {
-            state = .refreshing(current)
+        loadGeneration += 1
+        let generation = loadGeneration
+        let previous = state.value
+        if let previous {
+            state = .refreshing(previous)
         } else {
             state = .loading
         }
 
         do {
             let entries = try await offline.upNext()
+            guard generation == loadGeneration else { return }
             state = entries.isEmpty ? .empty : .content(entries)
         } catch {
+            guard generation == loadGeneration else { return }
             // A failed refresh keeps the cards on screen: this also runs
             // quietly every few minutes, and a blip on the network must not
             // swap Up Next for an error page.
-            if case .refreshing(let current) = state {
-                state = .content(current)
+            if let previous {
+                state = .content(previous)
             } else {
                 state = .failed(error)
             }

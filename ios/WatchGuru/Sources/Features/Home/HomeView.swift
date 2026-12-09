@@ -163,7 +163,8 @@ struct HomeView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.quietRefreshInterval)
                 guard !Task.isCancelled, let model else { return }
-                await model.load()
+                // Coming Up is air dates, which move in days, not minutes.
+                if section == .upNext { await model.load() }
             }
         }
         .screenView(.home)

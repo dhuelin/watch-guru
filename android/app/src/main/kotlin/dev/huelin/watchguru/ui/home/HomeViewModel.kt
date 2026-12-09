@@ -9,6 +9,7 @@ import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.contentOrNull
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -85,20 +86,17 @@ class HomeViewModel @Inject constructor(
         // otherwise run two, and the slower one would land last.
         loading?.cancel()
         loading = viewModelScope.launch {
-            _upNext.value = when (val current = _upNext.value) {
-                is UiState.Content -> UiState.Refreshing(current.value)
-                else -> UiState.Loading
-            }
+            // Content shown so far stays, also when this cancelled a refresh
+            // still in flight, so overlapping reloads never flash the skeleton.
+            val previous = _upNext.value.contentOrNull()
+            _upNext.value = previous?.let { UiState.Refreshing(it) } ?: UiState.Loading
             _upNext.value = when (val result = repository.upNext()) {
                 is ApiResult.Success ->
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
                 // A failed refresh keeps the cards on screen: this also runs
                 // quietly every few minutes, and a blip on the network must
                 // not swap Up Next for an error page.
-                is ApiResult.Failure -> when (val current = _upNext.value) {
-                    is UiState.Refreshing -> UiState.Content(current.stale)
-                    else -> UiState.Error(result)
-                }
+                is ApiResult.Failure -> previous?.let { UiState.Content(it) } ?: UiState.Error(result)
             }
         }
     }

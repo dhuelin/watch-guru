@@ -86,6 +86,18 @@ class PlexAccountViewModel @Inject constructor(
     private data class Pending(val state: String, val pinId: Long, val code: String)
 
     init {
+        // Whatever loaded the status (following the run, coming back to the
+        // screen, a sync now), a run that was running and is not any more is
+        // a finished sync: Up Next and the library reload on it.
+        viewModelScope.launch {
+            var runningId: Long? = null
+            _status.collect { state ->
+                val status = (state as? UiState.Content)?.value ?: return@collect
+                val now = status.syncInProgress()?.id
+                if (runningId != null && now != runningId) profileEvents.watchesChanged()
+                runningId = now
+            }
+        }
         load()
     }
 
@@ -129,10 +141,7 @@ class PlexAccountViewModel @Inject constructor(
                     is ApiResult.Success -> {
                         failures = 0
                         _status.value = UiState.Content(result.value)
-                        if (result.value.syncInProgress() == null) {
-                            profileEvents.watchesChanged()
-                            break
-                        }
+                        if (result.value.syncInProgress() == null) break
                     }
                     is ApiResult.Failure -> failures++
                 }

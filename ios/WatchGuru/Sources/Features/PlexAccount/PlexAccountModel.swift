@@ -15,7 +15,11 @@ final class PlexAccountModel {
 
     private let client: WatchGuruClient
 
-    var state: ViewState<PlexAccountStatusResponse> = .loading
+    var state: ViewState<PlexAccountStatusResponse> = .loading {
+        didSet { noticeFinishedSync() }
+    }
+    /// The run last seen running, until a status shows it ended.
+    private var runningId: Int64?
     var lastSync: SyncResultResponse?
     var isBusy = false
     /// From starting a sign-in until the server has answered for it.
@@ -62,7 +66,6 @@ final class PlexAccountModel {
     /// seconds so the progress bar moves. Returns once the run has ended; the
     /// view runs it in a task tied to the screen, so leaving stops it.
     func followRunningSync() async {
-        guard running != nil else { return }
         while running != nil, !Task.isCancelled {
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
@@ -70,7 +73,16 @@ final class PlexAccountModel {
                 state = .content(status)
             }
         }
-        if !Task.isCancelled { onSyncFinished?() }
+    }
+
+    /// Whatever loaded the status (following the run, coming back to the
+    /// app, reopening the screen), a run that was running and is not any
+    /// more is a finished sync.
+    private func noticeFinishedSync() {
+        guard case .content(let status) = state else { return }
+        let nowRunning = status.recentRuns.first.flatMap { $0.status == .running ? $0.id : nil }
+        if runningId != nil, nowRunning != runningId { onSyncFinished?() }
+        runningId = nowRunning
     }
 
     /// - Returns: where to send the user to sign in, or nil if it could not start.

@@ -51,6 +51,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -134,11 +135,13 @@ fun HomeScreen(
     // it re-reads quietly every couple of minutes, so a synced episode leaves
     // the queue without a pull to refresh. Stops whenever the screen is
     // covered or the app is in the background, and starts again on return.
+    val currentSection by rememberUpdatedState(section)
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 delay(QUIET_REFRESH_MILLIS)
-                viewModel.refresh()
+                // Coming Up is air dates, which move in days, not minutes.
+                if (currentSection == HomeSection.UP_NEXT) viewModel.refresh()
             }
         }
     }
