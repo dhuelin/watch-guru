@@ -93,10 +93,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -479,6 +477,7 @@ private fun DeckStep(viewModel: TasteViewModel) {
             }
             // Said out loud each time: a live region only speaks when its
             // text changes, so two "seen" in a row would be announced once.
+            @Suppress("DEPRECATION") // Still the only one-shot announcement for a View-less moment like this.
             if (viewModel.swipe(verdict, key)) view.announceForAccessibility(announcements.getValue(verdict))
             leaving = null
         }
@@ -595,6 +594,13 @@ private fun DeckStep(viewModel: TasteViewModel) {
                                         }
                                     }
                                 },
+                                onDragCancel = {
+                                    armed = null
+                                    settle = scope.launch {
+                                        launch { animate(dragX, 0f) { value, _ -> dragX = value } }
+                                        animate(dragY, 0f) { value, _ -> dragY = value }
+                                    }
+                                },
                                 onDragEnd = {
                                     val fling = velocity.calculateVelocity()
                                     val verdict = verdictFor(
@@ -690,10 +696,7 @@ private fun DeckStep(viewModel: TasteViewModel) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 4.dp)
-                // Read out after each swipe, for TalkBack users who cannot
-                // see the caption change.
-                .semantics { liveRegion = LiveRegionMode.Polite },
+                .padding(top = 8.dp, bottom = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (canMarkStillWatching) {

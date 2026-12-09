@@ -44,7 +44,10 @@ struct TasteDeckStep: View {
                 details = nil
                 // Sorts the card the sheet was opened for, and only if it is
                 // still on top.
-                if model.swipe(verdict, cardKey: open.id) { announce(verdict) }
+                let sorted = withAnimation(reduceMotion ? nil : .snappy) {
+                    model.swipe(verdict, cardKey: open.id)
+                }
+                if sorted { announce(verdict) }
             }
         }
     }
@@ -114,8 +117,8 @@ struct TasteDeckStep: View {
         ZStack {
             if let next = model.cards.dropFirst().first {
                 TasteCardView(card: next, drag: .zero, onDetails: {})
-                    .scaleEffect(leaving == nil ? 0.94 : 1)
-                    .offset(y: leaving == nil ? 14 : 0)
+                    .scaleEffect(leaving == nil || reduceMotion ? 0.94 : 1)
+                    .offset(y: leaving == nil || reduceMotion ? 14 : 0)
                     .opacity(0.7)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -135,8 +138,9 @@ struct TasteDeckStep: View {
                     .accessibilityAction(named: Text("Show details")) { details = OpenCard(card: card) }
                     .id(TasteSetupModel.key(card))
                     .zIndex(1)
-                    .transition(.asymmetric(insertion: reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity),
-                                            removal: .identity))
+                    // The card behind has already grown to full size while
+                    // this one left, so it only needs to fade in.
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
             } else if model.isLoading {
                 ProgressView()
             } else if let failure = model.failure {
