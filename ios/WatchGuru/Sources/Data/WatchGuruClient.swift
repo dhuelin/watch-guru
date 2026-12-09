@@ -814,8 +814,19 @@ actor WatchGuruClient {
         try await run { try await SocialControllerAPI.getTitleWatchers(titleId: titleId, apiConfiguration: $0) }
     }
 
-    func quizzes(titleId: Int64?, page: Int) async throws(APIFailure) -> [QuizSummaryResponse] {
-        try await run { try await QuizControllerAPI.listQuizzes(titleId: titleId, page: page, apiConfiguration: $0) }
+    func quizzes(
+        titleId: Int64?,
+        page: Int,
+        sort: QuizControllerAPI.Sort_listQuizzes? = nil,
+        difficulty: QuizLevel? = nil
+    ) async throws(APIFailure) -> [QuizSummaryResponse] {
+        try await run {
+            try await QuizControllerAPI.listQuizzes(
+                titleId: titleId, page: page, sort: sort,
+                difficulty: difficulty.flatMap { QuizControllerAPI.Difficulty_listQuizzes(rawValue: $0.rawValue) },
+                apiConfiguration: $0
+            )
+        }
     }
 
     func quiz(id: Int64) async throws(APIFailure) -> QuizResponse {
@@ -830,14 +841,48 @@ actor WatchGuruClient {
         return result
     }
 
-    func createQuiz(titleId: Int64, questions: [QuizQuestion]) async throws(APIFailure) -> QuizResponse {
+    func createQuiz(
+        titleId: Int64,
+        questions: [QuizQuestion],
+        difficulty: QuizLevel,
+        upToSeason: Int?
+    ) async throws(APIFailure) -> QuizResponse {
+        let request = CreateQuiz(
+            difficulty: CreateQuiz.Difficulty(rawValue: difficulty.rawValue),
+            questions: questions, titleId: titleId, upToSeason: upToSeason
+        )
         let quiz = try await run {
-            try await QuizControllerAPI.createQuiz(
-                createQuiz: CreateQuiz(questions: questions, titleId: titleId), apiConfiguration: $0
-            )
+            try await QuizControllerAPI.createQuiz(createQuiz: request, apiConfiguration: $0)
         }
         UsageAnalytics.log(.quizPublished)
         return quiz
+    }
+
+    /// Changes one of the caller's own quizzes (#151).
+    func updateQuiz(
+        id: Int64,
+        questions: [QuizQuestion],
+        difficulty: QuizLevel,
+        upToSeason: Int?
+    ) async throws(APIFailure) -> QuizResponse {
+        let request = UpdateQuiz(
+            difficulty: UpdateQuiz.Difficulty(rawValue: difficulty.rawValue),
+            questions: questions, upToSeason: upToSeason
+        )
+        return try await run { try await QuizControllerAPI.updateQuiz(id: id, updateQuiz: request, apiConfiguration: $0) }
+    }
+
+    /// Rates a quiz the caller took: stars, how hard it felt, or both (#151).
+    func rateQuiz(id: Int64, stars: Int?, difficulty: QuizLevel?) async throws(APIFailure) -> QuizSummaryResponse {
+        let request = RateQuiz(difficulty: difficulty.flatMap { RateQuiz.Difficulty(rawValue: $0.rawValue) }, stars: stars)
+        return try await run { try await QuizControllerAPI.rateQuiz(id: id, rateQuiz: request, apiConfiguration: $0) }
+    }
+
+    /// Flags a quiz, or one question of it (#151).
+    func flagQuiz(id: Int64, questionId: Int64?, reason: FlagQuiz.Reason, note: String?) async throws(APIFailure) {
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let request = FlagQuiz(note: trimmed?.isEmpty == false ? trimmed : nil, questionId: questionId, reason: reason)
+        try await runVoid { try await QuizControllerAPI.flagQuiz(id: id, flagQuiz: request, apiConfiguration: $0) }
     }
 
     func deleteQuiz(id: Int64) async throws(APIFailure) {

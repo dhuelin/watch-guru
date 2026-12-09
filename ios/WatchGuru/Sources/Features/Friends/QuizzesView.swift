@@ -8,6 +8,7 @@ enum QuizRoute: Hashable, Identifiable {
     case quiz(Int64)
     case list(titleId: Int64)
     case write(titleId: Int64)
+    case edit(quizId: Int64)
 
     var id: Self { self }
 }
@@ -27,6 +28,9 @@ struct QuizDestination: View {
             // The quiz in place of the editor, so Back from it does not
             // return to a form that has already been sent.
             WriteQuizView(titleId: titleId) { route = .quiz($0) }
+        case .edit(let quizId):
+            // Back to the quiz it came from, which loads it again.
+            WriteQuizView(editing: quizId) { _ in route = nil }
         }
     }
 }
@@ -44,6 +48,8 @@ struct QuizListView: View {
     @State private var exhausted = false
     @State private var canWrite = false
     @State private var route: QuizRoute?
+    @State private var sort: QuizControllerAPI.Sort_listQuizzes = .top
+    @State private var level: QuizLevel?
 
     private static let pageSize = 30
 
@@ -58,7 +64,9 @@ struct QuizListView: View {
                 ContentUnavailableView {
                     Label("No quizzes yet", systemImage: "questionmark.bubble")
                 } description: {
-                    if titleId != nil, canWrite {
+                    if level != nil {
+                        Text("No quizzes of this difficulty.")
+                    } else if titleId != nil, canWrite {
                         Text("No quizzes about this title yet. Write the first one.")
                     }
                 } actions: {
@@ -85,6 +93,9 @@ struct QuizListView: View {
         .navigationTitle("Quizzes")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if titleId != nil {
+                ToolbarItem(placement: .topBarTrailing) { sortMenu }
+            }
             if let titleId, canWrite, state.value?.isEmpty == false {
                 ToolbarItem(placement: .primaryAction) {
                     Button { route = .write(titleId: titleId) } label: {
@@ -96,7 +107,27 @@ struct QuizListView: View {
         .navigationDestination(item: $route) { QuizDestination(route: $route, value: $0) }
         // Again on coming back, so a score just taken shows.
         .onAppear { Task { await load() } }
+        .onChange(of: sort) { Task { await load() } }
+        .onChange(of: level) { Task { await load() } }
         .screenView(.quizzes)
+    }
+
+    /// Order and difficulty, as on Sporcle or Kahoot: best rated first by default.
+    private var sortMenu: some View {
+        Menu {
+            Picker("Sort by", selection: $sort) {
+                Text("Top rated").tag(QuizControllerAPI.Sort_listQuizzes.top)
+                Text("Most played").tag(QuizControllerAPI.Sort_listQuizzes.popular)
+                Text("Newest").tag(QuizControllerAPI.Sort_listQuizzes.new)
+            }
+            Picker("Difficulty", selection: $level) {
+                Text("Any difficulty").tag(QuizLevel?.none)
+                ForEach(QuizLevel.allCases) { Text(verbatim: $0.label).tag(Optional($0)) }
+            }
+        } label: {
+            Label("Sort and filter", systemImage: level == nil
+                ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+        }
     }
 
     private func load() async {
@@ -104,7 +135,9 @@ struct QuizListView: View {
             canWrite = own.guidelinesAccepted && !own.hidden && own.visibility != .onlyMe
         }
         do {
-            let page = try await session.client.quizzes(titleId: titleId, page: 0)
+            let page = try await session.client.quizzes(
+                titleId: titleId, page: 0, sort: titleId == nil ? nil : sort, difficulty: level
+            )
             nextPage = 1
             exhausted = page.count < Self.pageSize
             state = page.isEmpty ? .empty : .content(page)
@@ -116,7 +149,9 @@ struct QuizListView: View {
     private func loadMore() async {
         guard let shown = state.value, !exhausted else { return }
         exhausted = true
-        guard let page = try? await session.client.quizzes(titleId: titleId, page: nextPage) else {
+        guard let page = try? await session.client.quizzes(
+            titleId: titleId, page: nextPage, sort: titleId == nil ? nil : sort, difficulty: level
+        ) else {
             exhausted = false
             return
         }
@@ -151,6 +186,20 @@ struct QuizRow: View {
                 } else {
                     Text(verbatim: byLine).lineLimit(1)
                     Text(verbatim: details).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                }
+                HStack(spacing: 6) {
+                    DifficultyPill(level: item.playerLevel ?? item.level)
+                    StarsSummary(average: item.averageStars, count: item.ratingCount)
+                    if let scope = item.seasonScope {
+                        Text(verbatim: scope).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if item.spoilerRisk {
+                        Label("Spoilers", systemImage: "eye.trianglebadge.exclamationmark")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
+                    if item.hidden {
+                        Label("Hidden", systemImage: "eye.slash").font(.caption).foregroundStyle(.red)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
