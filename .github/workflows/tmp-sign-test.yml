@@ -1,4 +1,4 @@
-name: TEMP create CI development certificate
+name: TEMP fetch CI development certificate
 on:
   push:
     branches: [bugfix/ios-no-certificate-churn]
@@ -25,16 +25,9 @@ jobs:
           import importlib.util
           spec = importlib.util.spec_from_file_location("asc", "tools/asc-certificates.py")
           asc = importlib.util.module_from_spec(spec); spec.loader.exec_module(asc)
-          body = json.dumps({"data": {"type": "certificates", "attributes": {
-              "certificateType": "DEVELOPMENT", "csrContent": os.environ["CSR"]}}}).encode()
-          req = urllib.request.Request(asc.API + "/certificates", data=body, method="POST",
-              headers={"Authorization": "Bearer " + asc.token(), "Content-Type": "application/json"})
-          try:
-              r = json.load(urllib.request.urlopen(req))
-          except urllib.error.HTTPError as e:
-              sys.exit(f"HTTP {e.code}: {e.read().decode()}")
-          a = r["data"]["attributes"]
-          print("ID", r["data"]["id"], a.get("displayName"), a.get("serialNumber"), a.get("expirationDate"))
-          print("CERT-BEGIN"); print(a["certificateContent"]); print("CERT-END")
+          r = asc.call("GET", asc.API + "/certificates/UX5FFQJK52?fields[certificates]=certificateContent")
+          import base64
+          h = base64.b64decode(r["data"]["attributes"]["certificateContent"]).hex()
+          print("HEX-BEGIN"); print(" ".join(h[i:i+6] for i in range(0, len(h), 6))); print("HEX-END")
           PY
           rm -f "$RUNNER_TEMP/k.p8"
