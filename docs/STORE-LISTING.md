@@ -282,8 +282,8 @@ that file: `PSL_HAS_OUTSIDE_APP_ACCOUNTS` must stay blank or the import fails.
 
 ## Content rating questionnaire
 
-Category: **Reference, News, or Educational** (a utility, not a media player —
-it plays nothing). No violence, no sexual content, no profanity, no
+Category: **All Other App Types** (a tracker, not a media player: it plays
+nothing). No violence, no sexual content, no profanity, no
 gambling, no sharing of location, no digital purchases.
 
 **Users interact: Yes**, since Friends (#90). People can find, follow and be

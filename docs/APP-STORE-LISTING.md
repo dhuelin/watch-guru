@@ -121,7 +121,7 @@ the two differences explained below the table.
 |---|---|---|---|
 | Contact Info → Email Address | Yes | No | App Functionality |
 | Contact Info → Name | Yes | No | App Functionality (the sign-in name, and the Friends name a user chooses) |
-| User Content → Other User Content | Yes | No | App Functionality (library and history; Friends handle, follows, blocks and reports; recommendations and their notes; quizzes they write and their first score on each quiz they take; viewings shared with followers when the user turns that on) |
+| User Content → Other User Content | Yes | No | App Functionality (library and history; Friends handle, follows, blocks and reports; recommendations and their notes; quizzes they write, their first score on each quiz they take, and the ratings and flags they give quizzes; likes on viewings in the feed; the rating, mood and note on their own viewings; favourite titles and taste-setup answers; viewings shared with followers when the user turns that on) |
 | Identifiers → User ID | Yes | No | App Functionality |
 | Identifiers → Device ID | Yes | **Yes** | App Functionality (the push token, linked); Third-Party Advertising, Analytics (Google's ads SDK: the advertising identifier, only after "Allow" in the tracking prompt, and the vendor identifier; Google Analytics for Firebase: its app-instance id) |
 | Location → Coarse Location | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK and Google Analytics for Firebase, estimated from the IP address) |
@@ -174,8 +174,7 @@ Not Linked to You**: Diagnostics, Location, Usage Data.
 Answer every content question **None**, except the ones about third-party
 content the app displays: titles, synopses and posters from TMDB include
 mature films. Answering "Infrequent/Mild" for mature or suggestive themes is
-the honest answer and is expected to give **12+**; that is an inference from
-how the questionnaire scores, not something checked against App Store Connect.
+the honest answer; the resulting rating, checked on 2026-12-09, is below.
 No web browsing, no gambling, no purchases. **Advertising: Yes** (the AdMob
 banner); this is its own question in the current questionnaire.
 
@@ -183,8 +182,8 @@ banner); this is its own question in the current questionnaire.
 person's chosen name and @handle, whom they follow, and, if they turn sharing
 on, what they watched lately. A user can recommend a title to their own
 followers with a short note, and write a multiple-choice quiz about a title
-for everybody in Friends to take, like a viewing in the feed, and rate or
-flag a quiz. There is no chat or messaging. Apple's guideline 1.2 then asks for a filter, reporting, blocking
+for everybody in Friends to take. A user can also like a viewing in the feed,
+and rate or flag a quiz they took. There is no chat or messaging. Apple's guideline 1.2 then asks for a filter, reporting, blocking
 and published terms; where each one is lives in [`MODERATION.md`](MODERATION.md).
 **Social Media: Yes.** Friends has a feed of what followed people watched,
 with likes, and community quizzes everybody can find, sorted by rating and
@@ -199,8 +198,8 @@ Media was answered Yes.
 
 Nothing in App Privacy changed with likes, viewing ratings and notes, quiz
 ratings and flags, favourite titles or the taste setup: they all fall under
-User Content → Other User Content, linked, App Functionality. A note on a
-viewing is private; only the person who wrote it sees it.
+User Content → Other User Content, linked, App Functionality. The rating, mood
+and note on a viewing are private; only their author sees them.
 
 ## App Review information
 
