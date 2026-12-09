@@ -701,7 +701,6 @@
 "%lld-day streak" = "%lld-day streak";
 "Your longest yet." = "Your longest yet.";
 "Your best is %lld days." = "Your best is %lld days.";
-"Rate the series" = "Rate the series";
 "%lld / 10" = "%lld / 10";
 "%lld out of 10" = "%lld out of 10";
 "Saved. It will be sent when you are back online." = "Saved. It will be sent when you are back online.";
@@ -738,6 +737,21 @@
 "Your library is empty. Add titles first, then pick your favourites." = "Your library is empty. Add titles first, then pick your favourites.";
 "Couldn't save your favourites" = "Couldn't save your favourites";
 
+/* Log sheet review */
+"Rate this episode" = "Rate this episode";
+"How was it?" = "How was it?";
+"Hooked" = "Hooked";
+"Mind-blown" = "Mind-blown";
+"Laughed" = "Laughed";
+"Moved" = "Moved";
+"Tense" = "Tense";
+"Meh" = "Meh";
+"Note" = "Note";
+"What stayed with you? Only you see this." = "What stayed with you? Only you see this.";
+"Couldn't save your review. It will be tried again when you close this." = "Couldn't save your review. It will be tried again when you close this.";
+/* Cast row */
+"Cast" = "Cast";
+"%@ as %@" = "%@ as %@";
 /* Settings screen */
 "Settings" = "Settings";
 

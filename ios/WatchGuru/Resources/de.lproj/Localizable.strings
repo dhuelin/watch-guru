@@ -692,7 +692,6 @@
 "%lld-day streak" = "%lld Tage in Folge";
 "Your longest yet." = "Deine längste Strähne bisher.";
 "Your best is %lld days." = "Dein Rekord sind %lld Tage.";
-"Rate the series" = "Serie bewerten";
 "%lld / 10" = "%lld / 10";
 "%lld out of 10" = "%lld von 10";
 "Saved. It will be sent when you are back online." = "Gespeichert. Wird gesendet, sobald du wieder online bist.";
@@ -729,6 +728,21 @@
 "Your library is empty. Add titles first, then pick your favourites." = "Deine Bibliothek ist leer. Füge zuerst Titel hinzu und wähle dann deine Favoriten.";
 "Couldn't save your favourites" = "Favoriten konnten nicht gespeichert werden";
 
+/* Log sheet review */
+"Rate this episode" = "Folge bewerten";
+"How was it?" = "Wie war's?";
+"Hooked" = "Gefesselt";
+"Mind-blown" = "Umgehauen";
+"Laughed" = "Gelacht";
+"Moved" = "Berührt";
+"Tense" = "Angespannt";
+"Meh" = "Na ja";
+"Note" = "Notiz";
+"What stayed with you? Only you see this." = "Was ist hängen geblieben? Nur du siehst das.";
+"Couldn't save your review. It will be tried again when you close this." = "Deine Reaktion konnte nicht gespeichert werden. Wir versuchen es beim Schließen noch einmal.";
+/* Cast row */
+"Cast" = "Besetzung";
+"%@ as %@" = "%@ als %@";
 /* Settings screen */
 "Settings" = "Einstellungen";
 

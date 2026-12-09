@@ -78,6 +78,10 @@ class WatchGuruRepositoryTest {
                 serviceId: Long?,
                 query: String?,
             ) = fail()
+            override suspend fun reviewEpisodeWatch(
+                episodeId: Long,
+                reviewWatch: dev.huelin.watchguru.api.models.ReviewWatch,
+            ) = fail()
             override suspend fun updateWatchEvent(
                 eventId: Long,
                 updateWatchEvent: dev.huelin.watchguru.api.models.UpdateWatchEvent,

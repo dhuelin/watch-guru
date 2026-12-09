@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -208,6 +209,19 @@ public class WatchHistoryController {
 
         return mapper.toWatchEvent(history.update(currentUser.require().getId(), eventId,
                 request.watchedAt(), request.streamingServiceId()));
+    }
+
+    /**
+     * What the person thought of an episode they just watched: a rating, a
+     * mood and a note on their latest viewing of it. 404 when they have not
+     * watched it.
+     */
+    @PutMapping("/watch-events/episodes/{episodeId}/review")
+    @Operation(operationId = "reviewEpisodeWatch")
+    public Responses.WatchEventResponse reviewEpisode(@PathVariable Long episodeId,
+                                                     @Valid @RequestBody Requests.ReviewWatch request) {
+        return mapper.toWatchEvent(history.reviewLatestEpisodeWatch(currentUser.require().getId(), episodeId,
+                request.rating(), request.mood(), request.note()));
     }
 
     /**

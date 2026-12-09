@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.CastMemberResponse
 import dev.huelin.watchguru.api.models.EpisodeResponse
 import dev.huelin.watchguru.api.models.SeasonsResponse
 import dev.huelin.watchguru.api.models.TitleProgress
@@ -80,6 +81,7 @@ fun TitleDetailScreen(
     viewModel: TitleDetailViewModel = hiltViewModel(),
 ) {
     val title by viewModel.title.collectAsStateWithLifecycle()
+    val cast by viewModel.cast.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val marking by viewModel.marking.collectAsStateWithLifecycle()
     val seasons by viewModel.seasons.collectAsStateWithLifecycle()
@@ -88,7 +90,6 @@ fun TitleDetailScreen(
     val notifyNewEpisodes by viewModel.notifyNewEpisodes.collectAsStateWithLifecycle()
     val myServices by viewModel.myServices.collectAsStateWithLifecycle()
     val loggedEpisode by viewModel.loggedEpisode.collectAsStateWithLifecycle()
-    val ratingBusy by viewModel.ratingBusy.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
 
@@ -143,6 +144,7 @@ fun TitleDetailScreen(
                 notifyNewEpisodes = notifyNewEpisodes,
                 onNotifyNewEpisodes = viewModel::setNotifyNewEpisodes,
                 myServices = myServices,
+                cast = cast,
                 quizzes = {
                     FriendsWatched(onOpenUser = onOpenUser, modifier = Modifier.padding(top = 28.dp))
                     TitleQuizzes(
@@ -163,8 +165,8 @@ fun TitleDetailScreen(
         LogSheet(
             logged = logged,
             marking = marking,
-            ratingBusy = ratingBusy,
-            onRating = viewModel::rateFromSheet,
+            onReview = viewModel::editReview,
+            onSaveReview = viewModel::saveReview,
             onMarkNext = viewModel::markNextEpisodeWatched,
             onDismiss = viewModel::dismissLoggedEpisode,
         )
@@ -193,6 +195,7 @@ private fun TitleDetailContent(
     onNotifyNewEpisodes: (Boolean) -> Unit,
     myServices: Set<Long>,
     quizzes: @Composable () -> Unit,
+    cast: List<CastMemberResponse> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -301,6 +304,8 @@ private fun TitleDetailContent(
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
+
+            if (cast.isNotEmpty()) CastRow(cast, modifier = Modifier.padding(top = 28.dp))
 
             // Friends who watched, then quizzes: after where to watch, before
             // the episodes, which for a long series would bury them.

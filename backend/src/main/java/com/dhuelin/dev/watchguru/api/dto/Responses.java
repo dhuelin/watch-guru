@@ -227,7 +227,11 @@ public final class Responses {
             // of the history, which throws away the cached library to fix a
             // cosmetic gap.
             Long streamingServiceId,
-            String posterUrl
+            String posterUrl,
+            // Optional like the two above, for the same reason.
+            Integer rating,
+            com.dhuelin.dev.watchguru.tracking.domain.WatchMood mood,
+            String note
     ) {
     }
 
@@ -847,6 +851,15 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant lastWatchedAt,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int episodes
+    ) {
+    }
+
+    /** One person in a title's cast, for the title screen's cast row. */
+    public record CastMemberResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long personId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            String character,
+            String profileUrl
     ) {
     }
 }

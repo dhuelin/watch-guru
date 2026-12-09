@@ -1,0 +1,131 @@
+package com.dhuelin.dev.watchguru.api;
+
+import com.dhuelin.dev.watchguru.catalog.domain.Episode;
+import com.dhuelin.dev.watchguru.catalog.domain.Season;
+import com.dhuelin.dev.watchguru.catalog.domain.Title;
+import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
+import com.dhuelin.dev.watchguru.catalog.repository.SeasonRepository;
+import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
+import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
+import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.time.Instant;
+import java.time.LocalDate;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Testcontainers
+@Import(PostgresTestConfig.class)
+class EpisodeReviewOverHttpTest {
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private AccessTokenIssuer tokens;
+    @Autowired
+    private AppUserRepository users;
+    @Autowired
+    private TitleRepository titles;
+    @Autowired
+    private SeasonRepository seasons;
+    @Autowired
+    private EpisodeRepository episodes;
+
+    private String bearer;
+    private String otherBearer;
+    private Episode pilot;
+
+    @BeforeEach
+    void setUp() {
+        long seed = System.nanoTime();
+        AppUser user = users.save(new AppUser("review-" + seed + "@example.com", "Review"));
+        AppUser other = users.save(new AppUser("review-other-" + seed + "@example.com", "Other"));
+        bearer = "Bearer " + tokens.issue(user, Instant.now()).token();
+        otherBearer = "Bearer " + tokens.issue(other, Instant.now()).token();
+        Title series = titles.save(new Title(9_500_000L + seed % 100_000, TitleType.TV_SERIES, "Review show " + seed));
+        Season one = seasons.save(new Season(series, 1));
+        Episode episode = new Episode(one, 1);
+        episode.setName("Pilot");
+        episode.setAirDate(LocalDate.of(2020, 1, 1));
+        pilot = episodes.save(episode);
+    }
+
+    private void watch(String who) throws Exception {
+        mvc.perform(post("/api/v1/me/watch-events/episode").header(HttpHeaders.AUTHORIZATION, who)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"episodeId\":" + pilot.getId() + "}"))
+                .andExpect(status().isCreated());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions review(String who, String json) throws Exception {
+        return mvc.perform(put("/api/v1/me/watch-events/episodes/{id}/review", pilot.getId())
+                .header(HttpHeaders.AUTHORIZATION, who)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
+    }
+
+    @Test
+    @DisplayName("rates, sets a mood and a note on the latest viewing, and shows them in the history")
+    void reviewsLatestViewing() throws Exception {
+        watch(bearer);
+        review(bearer, "{\"rating\":9,\"mood\":\"MIND_BLOWN\",\"note\":\"  What an ending  \"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.episodeId").value(pilot.getId()))
+                .andExpect(jsonPath("$.rating").value(9))
+                .andExpect(jsonPath("$.mood").value("MIND_BLOWN"))
+                .andExpect(jsonPath("$.note").value("What an ending"));
+
+        mvc.perform(get("/api/v1/me/history").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(jsonPath("$[0].rating").value(9))
+                .andExpect(jsonPath("$[0].mood").value("MIND_BLOWN"));
+
+        // Replaces all three: what is left out is cleared.
+        review(bearer, "{\"rating\":4,\"note\":\" \"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rating").value(4))
+                .andExpect(jsonPath("$.mood").doesNotExist())
+                .andExpect(jsonPath("$.note").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("a rewatch is reviewed on its own, not on the first viewing")
+    void rewatchIsSeparate() throws Exception {
+        watch(bearer);
+        review(bearer, "{\"rating\":6}").andExpect(status().isOk());
+        watch(bearer);
+        review(bearer, "{\"rating\":10}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rewatch").value(true));
+    }
+
+    @Test
+    @DisplayName("refuses ratings outside 1 to 10, long notes, unknown moods, and episodes not watched")
+    void validates() throws Exception {
+        watch(bearer);
+        review(bearer, "{\"rating\":11}").andExpect(status().isBadRequest());
+        review(bearer, "{\"rating\":0}").andExpect(status().isBadRequest());
+        review(bearer, "{\"note\":\"" + "x".repeat(501) + "\"}").andExpect(status().isBadRequest());
+        review(bearer, "{\"mood\":\"ANGRY\"}").andExpect(status().isBadRequest());
+        review(otherBearer, "{\"rating\":5}").andExpect(status().isNotFound());
+    }
+}
