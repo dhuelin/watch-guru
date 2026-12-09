@@ -255,6 +255,10 @@ final class TitleDetailModel {
         case .sent:
             filmLog = .logged(day)
             onWatched?()
+            // The server moved the library entry to Completed with this
+            // viewing; re-read it so the status row says so now, not on the
+            // next visit.
+            await load()
         case .queued: filmLog = .queued(day)
         case .failed(let failure): filmLog = .failed(failure)
         }

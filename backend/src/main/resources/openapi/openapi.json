@@ -4244,6 +4244,9 @@
       "SocialStatusResponse" : {
         "type" : "object",
         "properties" : {
+          "banned" : {
+            "type" : "boolean"
+          },
           "enabled" : {
             "type" : "boolean"
           },

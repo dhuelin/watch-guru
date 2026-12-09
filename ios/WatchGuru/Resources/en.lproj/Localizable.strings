@@ -849,3 +849,5 @@
 "1 star" = "1 star";
 "Rated %@ of 5 by 1 player" = "Rated %@ of 5 by 1 player";
 "This quiz goes up to season %lld, and you haven't watched that far yet." = "This quiz goes up to season %lld, and you haven't watched that far yet.";
+"Friends is not available" = "Friends is not available";
+"A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev.";

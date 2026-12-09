@@ -840,3 +840,5 @@
 "1 star" = "1 Stern";
 "Rated %@ of 5 by 1 player" = "Mit %@ von 5 bewertet von 1 Spieler";
 "This quiz goes up to season %lld, and you haven't watched that far yet." = "Dieses Quiz reicht bis Staffel %lld, und so weit hast du noch nicht geschaut.";
+"Friends is not available" = "Freunde ist nicht verfügbar";
+"A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "Ein Moderator hat dieses Konto wegen Verstößen gegen die Community-Richtlinien von Freunde ausgeschlossen. Alles andere in Watch Guru funktioniert wie bisher. Falls das ein Irrtum ist, schreib an support@huelin.dev.";
