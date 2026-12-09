@@ -12,6 +12,8 @@ it that way, and both are cheap to catch here:
 - A reference to a string resource that does not exist. That one is a genuine
   compile error rather than a merge failure, but it costs the same CI round,
   and it is the mistake you make while moving copy out of the code.
+- An apostrophe or double quote that is not escaped in a string. aapt reads a
+  bare ' as the start of a quoted span and fails to flatten the resource.
 
     python3 tools/check-android-resources.py
 
@@ -51,7 +53,14 @@ def problems_in(path: Path) -> list[str]:
         if name:
             seen[(node.tagName, name)] += 1
 
-    return [
+    problems = []
+    for node in root.getElementsByTagName("string") + root.getElementsByTagName("item"):
+        text = "".join(child.data for child in node.childNodes if child.nodeType == child.TEXT_NODE)
+        if re.search(r"(?<!\\)'", text) and not (text.startswith('"') and text.endswith('"')):
+            owner = node.getAttribute("name") or node.parentNode.getAttribute("name")
+            problems.append(f"{path}: {owner} has an unescaped apostrophe (write \\')")
+
+    return problems + [
         f"{path}: {tag}/{name} is declared {count} times"
         for (tag, name), count in sorted(seen.items())
         if count > 1
@@ -102,7 +111,7 @@ def main() -> int:
 
     if found:
         return 1
-    print(f"{len(files)} resource files are well formed with no duplicate names, "
+    print(f"{len(files)} resource files are well formed with no duplicate names or bare apostrophes, "
           f"and every R.string reference resolves")
     return 0
 

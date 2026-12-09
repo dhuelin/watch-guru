@@ -1,7 +1,6 @@
 package com.dhuelin.dev.watchguru.taste;
 
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
-import com.dhuelin.dev.watchguru.common.NotFoundException;
 import com.dhuelin.dev.watchguru.provider.MetadataProviderException;
 import com.dhuelin.dev.watchguru.provider.model.ProviderSearchPage;
 import com.dhuelin.dev.watchguru.provider.model.ProviderTitleSummary;
@@ -23,6 +22,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 
@@ -76,7 +78,12 @@ public class TasteService {
 
     // ---------- the deck ----------
 
-    @Transactional(readOnly = true)
+    /**
+     * Not transactional on purpose: the provider calls below can take a few
+     * seconds, and the reads are three small independent queries that need no
+     * shared snapshot. Holding a pooled connection across TMDB would let a few
+     * slow decks starve the rest of the API.
+     */
     public List<Card> deck(long userId, int count, String language) {
         int wanted = Math.clamp(count, 1, MAX_DECK);
         Instant now = clock.instant();
@@ -86,12 +93,15 @@ public class TasteService {
         Set<String> excluded = excluded(userId, swipes, now);
         List<TitleType> types = profile.kinds().types();
 
-        List<TasteRanker.Candidate> candidates = new ArrayList<>();
+        // Every list is independent, so they are fetched side by side: a
+        // dozen sequential TMDB round trips would keep the first card waiting.
+        List<Supplier<List<TasteRanker.Candidate>>> lists = new ArrayList<>();
         swipes.stream().filter(s -> s.verdict().liked()).limit(SEEDS).forEach(seed ->
-                safely(() -> catalog.recommendations(seed.titleType(), seed.tmdbId(), language)).stream()
+                lists.add(() -> safely(() -> catalog.recommendations(seed.titleType(), seed.tmdbId(), language))
+                        .stream()
                         .limit(12)
-                        .forEach(s -> candidates.add(new TasteRanker.Candidate(
-                                s, TasteReason.BECAUSE_YOU_LIKED, seed.title()))));
+                        .map(s -> new TasteRanker.Candidate(s, TasteReason.BECAUSE_YOU_LIKED, seed.title()))
+                        .toList()));
 
         List<TasteGenre> favourites = taste.top(3);
         // Deeper pages as the deck goes on: page one is soon all swiped.
@@ -99,11 +109,32 @@ public class TasteService {
         for (TitleType type : types) {
             List<Long> ids = TasteGenre.providerIds(type, favourites);
             if (!ids.isEmpty()) {
-                addPage(candidates, discover(type, ids, false, 1 + depth % 5, language), TasteReason.YOUR_GENRES);
-                addPage(candidates, discover(type, ids, true, 1 + depth % 10, language), TasteReason.YOUR_GENRES);
+                lists.add(() -> page(discover(type, ids, false, 1 + depth % 5, language), TasteReason.YOUR_GENRES));
+                lists.add(() -> page(discover(type, ids, true, 1 + depth % 10, language), TasteReason.YOUR_GENRES));
             }
-            addPage(candidates, discover(type, List.of(), true, 1 + depth % 25, language), TasteReason.POPULAR);
-            addPage(candidates, discover(type, List.of(), true, 2 + depth % 25, language), TasteReason.POPULAR);
+            lists.add(() -> page(discover(type, List.of(), true, 1 + depth % 25, language), TasteReason.POPULAR));
+            lists.add(() -> page(discover(type, List.of(), true, 2 + depth % 25, language), TasteReason.POPULAR));
+        }
+        Map<TitleType, Map<Long, String>> names = new EnumMap<>(TitleType.class);
+        List<CompletableFuture<Void>> genreLists = new ArrayList<>();
+
+        List<TasteRanker.Candidate> candidates = new ArrayList<>();
+        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<CompletableFuture<List<TasteRanker.Candidate>>> pending = lists.stream()
+                    .map(list -> CompletableFuture.supplyAsync(list, pool))
+                    .toList();
+            for (TitleType type : types) {
+                genreLists.add(CompletableFuture.runAsync(() -> {
+                    Map<Long, String> found = safely(() -> catalog.genreNames(type, language), Map.of());
+                    synchronized (names) {
+                        names.put(type, found);
+                    }
+                }, pool));
+            }
+            // Joined in the order they were asked for, so the ranking does not
+            // depend on which answer came back first.
+            pending.forEach(f -> candidates.addAll(f.join()));
+            genreLists.forEach(CompletableFuture::join);
         }
 
         List<TasteRanker.Candidate> suitable = candidates.stream()
@@ -113,9 +144,8 @@ public class TasteService {
                 .filter(c -> !excluded.contains(key(c.summary().titleType(), c.summary().providerId())))
                 .toList();
 
-        Map<TitleType, Map<Long, String>> names = new EnumMap<>(TitleType.class);
         return TasteRanker.rank(suitable, taste, wanted, ThreadLocalRandom.current()).stream()
-                .map(c -> new Card(c.summary(), genreNames(names, c.summary(), language), c.reason(), c.becauseOf()))
+                .map(c -> new Card(c.summary(), genreNames(names, c.summary()), c.reason(), c.becauseOf()))
                 .toList();
     }
 
@@ -149,16 +179,14 @@ public class TasteService {
                 new ProviderSearchPage(List.of(), page, 0, 0));
     }
 
-    private static void addPage(List<TasteRanker.Candidate> to, ProviderSearchPage page, TasteReason reason) {
-        page.results().forEach(s -> to.add(new TasteRanker.Candidate(s, reason, null)));
+    private static List<TasteRanker.Candidate> page(ProviderSearchPage page, TasteReason reason) {
+        return page.results().stream().map(s -> new TasteRanker.Candidate(s, reason, null)).toList();
     }
 
-    private List<String> genreNames(Map<TitleType, Map<Long, String>> cache, ProviderTitleSummary summary,
-                                    String language) {
-        Map<Long, String> names = cache.computeIfAbsent(summary.titleType(),
-                type -> safely(() -> catalog.genreNames(type, language), Map.of()));
+    private static List<String> genreNames(Map<TitleType, Map<Long, String>> names, ProviderTitleSummary summary) {
+        Map<Long, String> forType = names.getOrDefault(summary.titleType(), Map.of());
         return summary.genreProviderIds().stream()
-                .map(names::get)
+                .map(forType::get)
                 .filter(java.util.Objects::nonNull)
                 .limit(3)
                 .toList();
@@ -174,6 +202,11 @@ public class TasteService {
             return call.get();
         } catch (MetadataProviderException e) {
             log.warn("Taste deck: a provider list failed, building the batch without it: {}", e.getMessage());
+            return fallback;
+        } catch (RuntimeException e) {
+            // Now that the lists run on their own threads, anything unexpected
+            // would otherwise fail the join and with it the whole deck.
+            log.warn("Taste deck: a provider list failed unexpectedly", e);
             return fallback;
         }
     }
@@ -223,23 +256,40 @@ public class TasteService {
         return createdItemId;
     }
 
-    /** Takes a swipe back, and the library entry it added if there was one. */
+    /**
+     * Takes a swipe back, and the library entry it added if there was one.
+     * Rejections from earlier sessions are kept, so undoing today's "not for
+     * me" does not reset how long that title stays away next time.
+     */
     @Transactional
     public void undo(long userId, TitleType type, long tmdbId) {
         store.swipe(userId, type, tmdbId).ifPresent(swipe -> {
             if (swipe.createdItemId() != null) {
                 removeQuietly(userId, swipe.createdItemId());
             }
-            store.deleteSwipe(userId, type, tmdbId);
+            int earlierRejections = swipe.timesRejected()
+                    - (swipe.verdict() == TasteVerdict.NOT_INTERESTED ? 1 : 0);
+            if (earlierRejections <= 0) {
+                store.deleteSwipe(userId, type, tmdbId);
+            } else {
+                // A neutral verdict whose cool-down is long over: the card can
+                // come straight back, and the count survives.
+                store.saveSwipe(userId, new TasteStore.Swipe(type, tmdbId, TasteVerdict.SKIP, swipe.genreIds(),
+                        swipe.title(), earlierRejections, null, UNDONE));
+            }
         });
     }
 
+    /** The time an undone swipe is stored at, which no cool-down reaches. */
+    static final Instant UNDONE = Instant.EPOCH;
+
     private void removeQuietly(long userId, long itemId) {
-        try {
-            watchlist.remove(userId, itemId);
-        } catch (NotFoundException alreadyGone) {
-            // Removed from the library by hand since: nothing to take back.
-        }
+        // Checked first rather than caught: the library's own remove is
+        // transactional, and a NotFoundException thrown inside it would mark
+        // this transaction rollback-only even if it were caught here.
+        items.findById(itemId)
+                .filter(item -> item.getUser().getId().equals(userId))
+                .ifPresent(item -> watchlist.remove(userId, itemId));
     }
 
     // ---------- profile ----------
@@ -262,7 +312,9 @@ public class TasteService {
         for (TasteVerdict v : TasteVerdict.values()) {
             counts.put(v, 0);
         }
-        swipes.forEach(s -> counts.merge(s.verdict(), 1, Integer::sum));
+        swipes.stream()
+                .filter(s -> !s.swipedAt().equals(UNDONE))
+                .forEach(s -> counts.merge(s.verdict(), 1, Integer::sum));
         TasteRanker.Taste taste = TasteRanker.taste(profile.genres(), swipes, clock.instant());
         return new Summary(profile, counts, taste.shares(5));
     }

@@ -377,7 +377,8 @@ public final class Requests {
             @NotNull @Positive Long providerId,
             @NotNull TasteVerdict verdict,
             /** The card's provider genre ids, as the deck sent them. */
-            @jakarta.validation.constraints.Size(max = 10) List<@NotNull @Positive Long> genreIds,
+            @jakarta.validation.constraints.Size(max = 10)
+            List<@NotNull @Positive @jakarta.validation.constraints.Max(9_999_999) Long> genreIds,
             /** The card's title, for "Because you liked ..." on later cards. */
             @jakarta.validation.constraints.Size(max = 300) String title,
             /** A series swiped as seen that the person is still watching. */

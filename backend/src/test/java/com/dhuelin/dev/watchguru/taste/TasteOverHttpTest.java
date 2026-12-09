@@ -20,11 +20,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -64,6 +67,9 @@ class TasteOverHttpTest {
     @Autowired
     private WatchlistItemRepository items;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @MockitoBean
     private TasteCatalog catalog;
     @MockitoBean
@@ -90,6 +96,9 @@ class TasteOverHttpTest {
                         ? new ProviderSearchPage(films, 1, 1, films.size())
                         : new ProviderSearchPage(List.of(), 1, 0, 0));
         when(catalog.recommendations(any(), anyLong(), any())).thenReturn(List.of());
+        ProviderSearchPage allFilms = new ProviderSearchPage(films, 1, 1, films.size());
+        when(catalogService.search(any(), anyInt(), any())).thenReturn(allFilms);
+        when(catalogService.trending(anyInt(), any())).thenReturn(allFilms);
         when(catalog.genreNames(any(), any())).thenReturn(Map.of(80L, "Crime"));
         when(catalogService.importTitle(any(), anyLong())).thenAnswer(inv -> {
             TitleType type = inv.getArgument(0);
@@ -212,6 +221,71 @@ class TasteOverHttpTest {
     void unknownVerdict() throws Exception {
         mvc.perform(post("/api/v1/me/taste/swipes").header(HttpHeaders.AUTHORIZATION, bearer)
                         .contentType(MediaType.APPLICATION_JSON).content(swipe(base, "LOVE")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("not interested never hides a title from Search or Trending")
+    void notInterestedStaysInSearch() throws Exception {
+        mvc.perform(post("/api/v1/me/taste/swipes").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(swipe(base + 2, "NOT_INTERESTED")))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/titles/search?query=film").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[*].providerId", hasItem((int) (base + 2))));
+        mvc.perform(get("/api/v1/titles/trending").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[*].providerId", hasItem((int) (base + 2))));
+    }
+
+    @Test
+    @DisplayName("a title not wanted comes back once its cool-down is over")
+    void rejectedTitleComesBack() throws Exception {
+        mvc.perform(post("/api/v1/me/taste/swipes").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(swipe(base + 3, "NOT_INTERESTED")))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/me/taste/deck?count=20").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(jsonPath("$.cards[*].providerId", not(hasItem((int) (base + 3)))));
+
+        // As if the swipe were a day older than the first cool-down.
+        Instant longAgo = Instant.now().minus(TasteService.REJECT_COOL_DOWN).minus(Duration.ofDays(1));
+        jdbc.update("UPDATE taste_swipe SET swiped_at = ? WHERE user_id = ? AND tmdb_id = ?",
+                Timestamp.from(longAgo), user.getId(), base + 3);
+
+        mvc.perform(get("/api/v1/me/taste/deck?count=20").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(jsonPath("$.cards[*].providerId", hasItem((int) (base + 3))));
+    }
+
+    @Test
+    @DisplayName("undo brings the card back but remembers earlier rejections")
+    void undoKeepsEarlierRejections() throws Exception {
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/v1/me/taste/swipes").header(HttpHeaders.AUTHORIZATION, bearer)
+                            .contentType(MediaType.APPLICATION_JSON).content(swipe(base + 4, "NOT_INTERESTED")))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(delete("/api/v1/me/taste/swipes/MOVIE/" + (base + 4)).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isNoContent());
+
+        Integer rejected = jdbc.queryForObject(
+                "SELECT times_rejected FROM taste_swipe WHERE user_id = ? AND tmdb_id = ?",
+                Integer.class, user.getId(), base + 4);
+        assertThat(rejected).isEqualTo(1);
+        mvc.perform(get("/api/v1/me/taste/deck?count=20").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(jsonPath("$.cards[*].providerId", hasItem((int) (base + 4))));
+        mvc.perform(get("/api/v1/me/taste").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(jsonPath("$.notInterested").value(0))
+                .andExpect(jsonPath("$.skipped").value(0));
+    }
+
+    @Test
+    @DisplayName("an oversized genre id is a 400, not a server error")
+    void oversizedGenreId() throws Exception {
+        mvc.perform(post("/api/v1/me/taste/swipes").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"titleType\":\"MOVIE\",\"providerId\":" + base
+                                + ",\"verdict\":\"SKIP\",\"genreIds\":[9223372036854775807]}"))
                 .andExpect(status().isBadRequest());
     }
 }

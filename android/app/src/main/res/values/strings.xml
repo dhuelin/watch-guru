@@ -639,7 +639,7 @@
     <string name="taste_profile_row">Tune your taste</string>
     <string name="taste_profile_row_detail">Swipe through titles to sharpen suggestions</string>
     <string name="taste_skip_setup">Skip setup</string>
-    <string name="taste_welcome_title">Let's learn your taste</string>
+    <string name="taste_welcome_title">Let\'s learn your taste</string>
     <string name="taste_welcome_body">Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next.</string>
     <string name="taste_welcome_footer">Takes about two minutes. You can do it again in Profile.</string>
     <string name="taste_seen_it">Seen it</string>

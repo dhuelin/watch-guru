@@ -3821,7 +3821,8 @@
             "items" : {
               "type" : "integer",
               "format" : "int64",
-              "exclusiveMinimum" : 0
+              "exclusiveMinimum" : 0,
+              "maximum" : 9999999
             },
             "maxItems" : 10,
             "minItems" : 0
