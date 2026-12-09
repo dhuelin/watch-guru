@@ -88,6 +88,16 @@ public class ApiMapper {
         return new Responses.SearchResponse(hits, page.page(), page.totalPages(), page.totalResults());
     }
 
+    /** One card of the taste deck. */
+    public Responses.TasteCard toTasteCard(com.dhuelin.dev.watchguru.taste.TasteService.Card card) {
+        var s = card.summary();
+        return new Responses.TasteCard(
+                s.providerId(), s.titleType(), s.title(), s.originalTitle(), s.releaseDate(), s.overview(),
+                images.poster(s.posterPath()), images.backdrop(s.backdropPath()),
+                s.voteAverage(), s.voteCount(), card.genres(), s.genreProviderIds(),
+                card.reason(), card.becauseOf());
+    }
+
     public Responses.TitleResponse toTitle(Title title, AvailabilityService.Offers availability) {
         return toTitle(title, availability.offers(), availability.checkedAt(), null);
     }

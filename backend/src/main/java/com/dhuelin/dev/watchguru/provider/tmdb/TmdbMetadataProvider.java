@@ -227,8 +227,87 @@ public class TmdbMetadataProvider implements MetadataProvider {
         return new ProviderSearchPage(summaries, response.page(), response.totalPages(), response.totalResults());
     }
 
+    @Override
+    public List<ProviderTitleSummary> recommendations(TitleType titleType, long providerId, String language) {
+        requireToken();
+        TmdbResponses.MultiSearch response = get(uriBuilder -> uriBuilder
+                        .path("/{type}/{id}/recommendations")
+                        .queryParam("language", language(language))
+                        .build(titleType.tmdbPath(), providerId),
+                TmdbResponses.MultiSearch.class,
+                "recommendations");
+        if (response == null || response.results() == null) {
+            return List.of();
+        }
+        // Recommendations of a film can be series and the other way round, so
+        // media_type is trusted where TMDB sends it and the asked-for type is
+        // only the fallback.
+        return response.results().stream()
+                .map(result -> toSummary(result, titleType))
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    @Override
+    public ProviderSearchPage discover(TitleType titleType, List<Long> genreIds, boolean byVoteCount,
+                                       int page, String language) {
+        requireToken();
+        // A pipe means "any of": a deck that asked for all of somebody's genres
+        // at once would only ever show the few titles that are crime, sci-fi
+        // and comedy together.
+        String genres = genreIds == null ? "" : genreIds.stream()
+                .map(String::valueOf)
+                .collect(java.util.stream.Collectors.joining("|"));
+        TmdbResponses.MultiSearch response = get(uriBuilder -> {
+                    var builder = uriBuilder
+                            .path("/discover/{type}")
+                            .queryParam("page", Math.max(page, 1))
+                            .queryParam("language", language(language))
+                            .queryParam("include_adult", false)
+                            .queryParam("sort_by", byVoteCount ? "vote_count.desc" : "popularity.desc")
+                            // Keeps out the long tail of titles with three votes and no poster.
+                            .queryParam("vote_count.gte", byVoteCount ? 1000 : 200);
+                    if (!genres.isEmpty()) {
+                        builder = builder.queryParam("with_genres", genres);
+                    }
+                    return builder.build(titleType.tmdbPath());
+                },
+                TmdbResponses.MultiSearch.class,
+                "discover");
+        if (response == null || response.results() == null) {
+            return new ProviderSearchPage(List.of(), page, 0, 0);
+        }
+        List<ProviderTitleSummary> summaries = response.results().stream()
+                .map(result -> toSummary(result, titleType))
+                .filter(Objects::nonNull)
+                .toList();
+        return new ProviderSearchPage(summaries, response.page(), response.totalPages(), response.totalResults());
+    }
+
+    @Override
+    public List<ProviderGenre> genres(TitleType titleType, String language) {
+        requireToken();
+        TmdbResponses.GenreList response = get(uriBuilder -> uriBuilder
+                        .path("/genre/{type}/list")
+                        .queryParam("language", language(language))
+                        .build(titleType.tmdbPath()),
+                TmdbResponses.GenreList.class,
+                "genres");
+        if (response == null || response.genres() == null) {
+            return List.of();
+        }
+        return response.genres().stream()
+                .filter(g -> g.id() != null && g.name() != null)
+                .map(g -> new ProviderGenre(g.id(), g.name()))
+                .toList();
+    }
+
     private ProviderTitleSummary toSummary(TmdbResponses.MultiSearchResult result) {
-        TitleType type = mediaType(result.mediaType());
+        return toSummary(result, null);
+    }
+
+    private ProviderTitleSummary toSummary(TmdbResponses.MultiSearchResult result, TitleType fallbackType) {
+        TitleType type = result.mediaType() == null ? fallbackType : mediaType(result.mediaType());
         if (type == null || result.id() == null) {
             return null;
         }

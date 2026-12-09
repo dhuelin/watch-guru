@@ -41,11 +41,18 @@ public class CacheConfig {
      */
     public static final String TRENDING_CACHE = "tmdbTrending";
 
+    /**
+     * Provider lists the taste deck draws its cards from: recommendations of
+     * a title, discover pages and genre names. The same for everybody who
+     * liked the same title, so shared like trending.
+     */
+    public static final String TASTE_CACHE = "tmdbTaste";
+
     @Bean
     CaffeineCacheManager cacheManager(TmdbProperties properties) {
         TmdbProperties.Search search = properties.search();
 
-        CaffeineCacheManager manager = new CaffeineCacheManager(SEARCH_CACHE, TRENDING_CACHE);
+        CaffeineCacheManager manager = new CaffeineCacheManager(SEARCH_CACHE, TRENDING_CACHE, TASTE_CACHE);
         manager.setCaffeine(Caffeine.newBuilder()
                 .expireAfterWrite(search.cacheTtl())
                 .maximumSize(search.cacheMaxSize())
