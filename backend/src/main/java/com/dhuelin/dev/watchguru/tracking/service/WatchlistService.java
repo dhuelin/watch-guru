@@ -230,8 +230,17 @@ public class WatchlistService {
         Instant when = watchedAt == null ? Instant.now() : watchedAt;
 
         EpisodeWatch existing = episodeWatches.findByUserIdAndEpisodeId(userId, episodeId).orElse(null);
-        boolean rewatch = existing != null;
-        if (existing == null) {
+        // An undated tick (a series set to Watched, #168) is replaced by the
+        // first dated viewing rather than counted beside it: it is the same
+        // viewing, now with a date. So it is not a rewatch, the count stays
+        // at one, and deleting that viewing later unticks the episode, the
+        // same as for any episode with a single viewing.
+        boolean undated = existing != null && existing.getWatchedAt() == null;
+        boolean rewatch = existing != null && !undated;
+        if (undated) {
+            existing.setWatchedAt(when);
+            episodeWatches.save(existing);
+        } else if (existing == null) {
             episodeWatches.save(new EpisodeWatch(user, episode, when));
         } else {
             existing.markWatchedAgain(when);

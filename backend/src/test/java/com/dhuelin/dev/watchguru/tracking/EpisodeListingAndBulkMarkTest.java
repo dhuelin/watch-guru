@@ -270,6 +270,22 @@ class EpisodeListingAndBulkMarkTest {
     }
 
     @Test
+    @DisplayName("a dated viewing of an undated tick replaces it rather than counting as a rewatch")
+    void datedViewingReplacesUndatedTick() {
+        watchlist.markSeriesWatched(user.getId(), series.getId());
+        Episode first = seasonOne.getFirst();
+
+        var event = watchlist.logEpisodeWatched(user.getId(), first.getId(), Instant.now(), null);
+
+        assertThat(event.isRewatch()).isFalse();
+        // Deleting that one viewing unticks the episode, as for any single viewing.
+        watchlist.deleteWatchEvent(user.getId(), event.getId());
+        var listing = episodeList.seasonsFor(user.getId(), series.getId());
+        var one = listing.seasons().stream().filter(s -> s.seasonNumber() == 1).findFirst().orElseThrow();
+        assertThat(one.watchedEpisodes()).isEqualTo(2);
+    }
+
+    @Test
     @DisplayName("markWatched ticks a series' episodes and only sets a film's status")
     void markWatchedTicksSeriesNotFilms() {
         WatchlistItem seriesItem = items.save(new WatchlistItem(user, series, WatchStatus.WATCHING));
