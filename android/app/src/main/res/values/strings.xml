@@ -803,6 +803,11 @@
     <string name="detail_cast">Cast</string>
     <string name="detail_cast_as">%1$s as %2$s</string>
     <string name="title_settings">Settings</string>
+    <string name="social_feed_like">Like</string>
+    <plurals name="social_feed_likes">
+        <item quantity="one">%1$d like</item>
+        <item quantity="other">%1$d likes</item>
+    </plurals>
     <string name="friends_watched">Friends who watched</string>
     <string name="friends_watched_open_profile">open profile</string>
     <string name="friends_watched_one">%1$s watched this</string>

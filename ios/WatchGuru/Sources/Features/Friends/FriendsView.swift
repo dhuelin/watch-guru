@@ -34,6 +34,10 @@ struct FriendsView: View {
     @State private var newestRecommendation: RecommendationResponse?
     /// "Want to watch" taps on feed cards, by title.
     @State private var wanted: [Int64: FeedCard.WantState] = [:]
+    /// Likes as tapped, by feed entry, ahead of the feed itself.
+    @State private var likes: [Int64: FeedCard.Likes] = [:]
+    /// Entries with a like on its way; a tap meanwhile is sent after it.
+    @State private var likesSending: Set<Int64> = []
 
     var body: some View {
         Group {
@@ -264,9 +268,11 @@ struct FriendsView: View {
                     FeedCard(
                         item: item,
                         want: wanted[item.titleId],
+                        likes: likes[item.id] ?? FeedCard.Likes(count: item.likes, liked: item.liked),
                         openTitle: { openTitle = item.titleId },
                         openPerson: { openUser = item.handle },
-                        wantToWatch: { Task { await wantToWatch(item.titleId) } }
+                        wantToWatch: { Task { await wantToWatch(item.titleId) } },
+                        toggleLike: { toggleLike(item) }
                     )
                     .buttonStyle(.borderless)
                     .onAppear {
@@ -305,6 +311,37 @@ struct FriendsView: View {
                 if !own.shareWatching {
                     Button("Share what you watch") { editing = true }
                 }
+            }
+        }
+    }
+
+    /// Flips the heart at once and sends it. Taps while one is on its way
+    /// are not lost: the sender keeps going until the server agrees with
+    /// what is shown.
+    private func toggleLike(_ item: FeedItemResponse) {
+        let shown = likes[item.id] ?? FeedCard.Likes(count: item.likes, liked: item.liked)
+        likes[item.id] = FeedCard.Likes(count: max(0, shown.count + (shown.liked ? -1 : 1)), liked: !shown.liked)
+        guard !likesSending.contains(item.id) else { return }
+        likesSending.insert(item.id)
+        Task { await sendLike(item.id) }
+    }
+
+    private func sendLike(_ id: Int64) async {
+        defer { likesSending.remove(id) }
+        while let wanted = likes[id]?.liked {
+            do {
+                let saved = try await session.client.setLiked(viewingId: id, wanted)
+                // Tapped again meanwhile: send that too.
+                guard likes[id]?.liked == wanted else { continue }
+                likes[id] = FeedCard.Likes(count: saved.likes, liked: saved.liked)
+                return
+            } catch {
+                guard likes[id]?.liked == wanted else { continue }
+                if let shown = likes[id] {
+                    likes[id] = FeedCard.Likes(count: max(0, shown.count + (wanted ? -1 : 1)), liked: !wanted)
+                }
+                failure = error.socialMessage
+                return
             }
         }
     }
@@ -399,11 +436,18 @@ struct FriendsView: View {
     private func loadFeed() async {
         feedGeneration += 1
         let generation = feedGeneration
+        let likesBefore = likes
+        let sendingBefore = likesSending
         do {
             let page = try await session.client.socialFeed(cursor: nil)
             guard generation == feedGeneration else { return }
             feedNext = page.next
             feedMoreFailed = false
+            // The fresh page knows the likes that were settled before it was
+            // asked for; any tap since, or still on its way, stays ahead of it.
+            likes = likes.filter { id, shown in
+                sendingBefore.contains(id) || likesSending.contains(id) || likesBefore[id] != shown
+            }
             feed = page.items.isEmpty ? .empty : .content(page.items)
         } catch {
             // A refresh that fails keeps the entries already shown.

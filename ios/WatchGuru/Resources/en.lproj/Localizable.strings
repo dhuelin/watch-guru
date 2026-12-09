@@ -755,6 +755,9 @@
 /* Settings screen */
 "Settings" = "Settings";
 
+/* Likes on feed cards */
+"Like" = "Like";
+"Likes: %lld" = "Likes: %lld";
 /* Friends who watched (title screen) */
 "Friends who watched" = "Friends who watched";
 "%@ watched this" = "%@ watched this";

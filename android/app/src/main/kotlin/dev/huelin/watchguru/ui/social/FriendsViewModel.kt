@@ -76,6 +76,13 @@ class FriendsViewModel @Inject constructor(
     private val _leaving = MutableStateFlow(false)
     val leaving: StateFlow<Boolean> = _leaving.asStateFlow()
 
+    /** Likes as tapped, by feed entry, ahead of the feed itself. */
+    private val _likes = MutableStateFlow<Map<Long, Likes>>(emptyMap())
+    val likes: StateFlow<Map<Long, Likes>> = _likes.asStateFlow()
+
+    /** Entries with a like on its way; a tap meanwhile is sent after it. */
+    private val likesSending = mutableSetOf<Long>()
+
     /** A failed leave, reported once as a snackbar. */
     private val _actionFailure = MutableStateFlow<ApiResult.Failure?>(null)
     val actionFailure: StateFlow<ApiResult.Failure?> = _actionFailure.asStateFlow()
@@ -156,15 +163,58 @@ class FriendsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Flips the heart at once and sends it. Taps while one is on its way are
+     * not lost: the sender keeps going until the server agrees with what is
+     * shown.
+     */
+    fun toggleLike(item: FeedItemResponse) {
+        val shown = _likes.value[item.id] ?: Likes(item.likes, item.liked)
+        _likes.update { it + (item.id to Likes(maxOf(0, shown.count + if (shown.liked) -1 else 1), !shown.liked)) }
+        if (!likesSending.add(item.id)) return
+        viewModelScope.launch {
+            try {
+                while (true) {
+                    val wanted = _likes.value[item.id]?.liked ?: return@launch
+                    val result = social.setLiked(item.id, wanted)
+                    // Tapped again meanwhile: send that too.
+                    if (_likes.value[item.id]?.liked != wanted) continue
+                    when (result) {
+                        is ApiResult.Success -> _likes.update {
+                            it + (item.id to Likes(result.value.likes, result.value.liked))
+                        }
+                        is ApiResult.Failure -> {
+                            _likes.update { likes ->
+                                val now = likes[item.id] ?: return@update likes
+                                likes + (item.id to Likes(maxOf(0, now.count + if (wanted) -1 else 1), !wanted))
+                            }
+                            _actionFailure.value = result
+                        }
+                    }
+                    return@launch
+                }
+            } finally {
+                likesSending.remove(item.id)
+            }
+        }
+    }
+
     private suspend fun loadFeed() {
         val generation = ++feedGeneration
         val shown = _feed.value
+        val likesBefore = _likes.value
+        val sendingBefore = likesSending.toSet()
         val result = social.feed(null)
         if (generation != feedGeneration) return
         when (result) {
             is ApiResult.Success -> {
                 feedNext = result.value.next
                 _feedMore.value = if (feedNext == null) FeedMore.NONE else FeedMore.IDLE
+                // The fresh page knows the likes that were settled before it
+                // was asked for; any tap since, or still on its way, stays ahead.
+                _likes.update { likes ->
+                    likes.filter { (id, now) -> id in sendingBefore || id in likesSending || likesBefore[id] != now }
+                }
                 _feed.value = if (result.value.items.isEmpty()) UiState.Empty else UiState.Content(result.value.items)
             }
             // A refresh that fails keeps the entries already shown, and frees
@@ -260,3 +310,6 @@ enum class FeedMore { NONE, IDLE, LOADING, FAILED }
 
 /** Where a feed card's "Want to watch" stands. */
 enum class WantState { ADDING, ADDED, ALREADY_IN_LIBRARY }
+
+/** Likes on a feed entry as shown: how many, and whether the user is one of them. */
+data class Likes(val count: Int, val liked: Boolean)

@@ -746,6 +746,9 @@
 /* Settings screen */
 "Settings" = "Einstellungen";
 
+/* Likes on feed cards */
+"Like" = "Gefällt mir";
+"Likes: %lld" = "„Gefällt mir“-Angaben: %lld";
 /* Friends who watched (title screen) */
 "Friends who watched" = "Von Freunden gesehen";
 "%@ watched this" = "%@ hat das gesehen";

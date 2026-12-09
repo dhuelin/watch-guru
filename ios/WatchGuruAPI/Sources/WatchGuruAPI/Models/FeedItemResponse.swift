@@ -17,6 +17,9 @@ public struct FeedItemResponse: Sendable, Codable, Hashable {
     public var episodeCount: Int
     public var episodeName: String?
     public var handle: String
+    public var id: Int64
+    public var liked: Bool
+    public var likes: Int
     public var name: String
     public var posterUrl: String?
     public var rewatch: Bool
@@ -25,11 +28,14 @@ public struct FeedItemResponse: Sendable, Codable, Hashable {
     public var titleType: TitleType
     public var watchedAt: Date
 
-    public init(episodeCode: String? = nil, episodeCount: Int, episodeName: String? = nil, handle: String, name: String, posterUrl: String? = nil, rewatch: Bool, title: String, titleId: Int64, titleType: TitleType, watchedAt: Date) {
+    public init(episodeCode: String? = nil, episodeCount: Int, episodeName: String? = nil, handle: String, id: Int64, liked: Bool, likes: Int, name: String, posterUrl: String? = nil, rewatch: Bool, title: String, titleId: Int64, titleType: TitleType, watchedAt: Date) {
         self.episodeCode = episodeCode
         self.episodeCount = episodeCount
         self.episodeName = episodeName
         self.handle = handle
+        self.id = id
+        self.liked = liked
+        self.likes = likes
         self.name = name
         self.posterUrl = posterUrl
         self.rewatch = rewatch
@@ -44,6 +50,9 @@ public struct FeedItemResponse: Sendable, Codable, Hashable {
         case episodeCount
         case episodeName
         case handle
+        case id
+        case liked
+        case likes
         case name
         case posterUrl
         case rewatch
@@ -61,6 +70,9 @@ public struct FeedItemResponse: Sendable, Codable, Hashable {
         try container.encode(episodeCount, forKey: .episodeCount)
         try container.encodeIfPresent(episodeName, forKey: .episodeName)
         try container.encode(handle, forKey: .handle)
+        try container.encode(id, forKey: .id)
+        try container.encode(liked, forKey: .liked)
+        try container.encode(likes, forKey: .likes)
         try container.encode(name, forKey: .name)
         try container.encodeIfPresent(posterUrl, forKey: .posterUrl)
         try container.encode(rewatch, forKey: .rewatch)
@@ -71,3 +83,5 @@ public struct FeedItemResponse: Sendable, Codable, Hashable {
     }
 }
 
+
+extension FeedItemResponse: Identifiable {}

@@ -1,6 +1,19 @@
 package dev.huelin.watchguru.ui.social
 
 import android.text.format.DateUtils
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -81,6 +94,13 @@ fun FeedRow(
     ).joinToString(" · ")
     val poster = @Composable { Poster(url = item.posterUrl, title = item.title, modifier = Modifier.width(40.dp)) }
     val profileLabel = stringResource(R.string.social_feed_open_profile, item.name)
+    val likeCount: @Composable () -> Unit = { LikeCount(item.likes) }
+    val trailing: (@Composable () -> Unit)? = when {
+        showPerson && onOpenPerson != null -> poster
+        // So the person liked sees it on their own list too.
+        item.likes > 0 -> likeCount
+        else -> null
+    }
     ListItem(
         headlineContent = { Text(headline, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -98,7 +118,7 @@ fun FeedRow(
         } else {
             poster
         },
-        trailingContent = if (showPerson && onOpenPerson != null) poster else null,
+        trailingContent = trailing,
         modifier = Modifier.clickable(
             onClickLabel = stringResource(R.string.social_feed_open_title),
             role = Role.Button,
@@ -178,9 +198,11 @@ internal fun recentPeople(items: List<FeedItemResponse>, limit: Int = 12): List<
 fun FeedCard(
     item: FeedItemResponse,
     want: WantState?,
+    likes: Likes,
     onOpenTitle: (Long) -> Unit,
     onOpenPerson: (String) -> Unit,
     onWantToWatch: (Long) -> Unit,
+    onToggleLike: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val time = DateUtils.getRelativeTimeSpanString(
@@ -265,20 +287,26 @@ fun FeedCard(
                     }
                 }
             }
-            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                when (want) {
-                    WantState.ADDED -> DoneLine(stringResource(R.string.social_feed_want_added))
-                    WantState.ALREADY_IN_LIBRARY -> DoneLine(stringResource(R.string.social_feed_want_already))
-                    WantState.ADDING, null -> OutlinedButton(
-                        onClick = { onWantToWatch(item.titleId) },
-                        enabled = want == null,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        if (want == WantState.ADDING) {
-                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                        } else {
-                            Icon(Icons.Outlined.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(stringResource(R.string.social_feed_want), modifier = Modifier.padding(start = 8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+            ) {
+                LikeButton(likes, onToggleLike)
+                Box(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
+                    when (want) {
+                        WantState.ADDED -> DoneLine(stringResource(R.string.social_feed_want_added))
+                        WantState.ALREADY_IN_LIBRARY -> DoneLine(stringResource(R.string.social_feed_want_already))
+                        WantState.ADDING, null -> OutlinedButton(
+                            onClick = { onWantToWatch(item.titleId) },
+                            enabled = want == null,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            if (want == WantState.ADDING) {
+                                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                            } else {
+                                Icon(Icons.Outlined.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Text(stringResource(R.string.social_feed_want), modifier = Modifier.padding(start = 8.dp))
+                            }
                         }
                     }
                 }
@@ -286,6 +314,78 @@ fun FeedCard(
         }
     }
 }
+
+/**
+ * A heart and how many, as on every social feed: the lightest way to say
+ * "nice one" to somebody.
+ */
+@Composable
+private fun LikeButton(likes: Likes, onToggle: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val scale by animateFloatAsState(
+        targetValue = if (likes.liked) 1f else 0.9f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "like",
+    )
+    val label = stringResource(R.string.social_feed_like)
+    val countText = if (likes.count > 0) {
+        pluralStringResource(R.plurals.social_feed_likes, likes.count, likes.count)
+    } else {
+        null
+    }
+    TextButton(
+        onClick = {
+            if (!likes.liked) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            onToggle()
+        },
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            // One announcement: "Like", its count, and selected when liked.
+            .clearAndSetSemantics {
+                contentDescription = listOfNotNull(label, countText).joinToString(", ")
+                selected = likes.liked
+                role = Role.Button
+                onClick(label = label) { onToggle(); true }
+            },
+    ) {
+        Icon(
+            imageVector = if (likes.liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+            contentDescription = null,
+            tint = if (likes.liked) LikeRed else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp).scale(scale),
+        )
+        if (likes.count > 0) {
+            Text(
+                text = likes.count.toString(),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 6.dp),
+            )
+        }
+    }
+}
+
+/** A read-only heart and count, on a person's own list of what they watched. */
+@Composable
+private fun LikeCount(count: Int) {
+    val description = pluralStringResource(R.plurals.social_feed_likes, count, count)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+    ) {
+        Icon(Icons.Filled.Favorite, contentDescription = null, tint = LikeRed, modifier = Modifier.size(16.dp))
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+    }
+}
+
+/** The heart's red, the same in light and dark. */
+private val LikeRed = Color(0xFFE5395B)
+
 
 @Composable
 private fun DoneLine(text: String) {

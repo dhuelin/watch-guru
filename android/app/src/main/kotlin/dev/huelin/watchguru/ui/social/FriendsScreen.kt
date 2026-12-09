@@ -114,6 +114,7 @@ fun FriendsScreen(
     val feedMore by viewModel.feedMore.collectAsStateWithLifecycle()
     val newestRecommendation by viewModel.newestRecommendation.collectAsStateWithLifecycle()
     val wanted by viewModel.wanted.collectAsStateWithLifecycle()
+    val likes by viewModel.likes.collectAsStateWithLifecycle()
     val leaving by viewModel.leaving.collectAsStateWithLifecycle()
     val actionFailure by viewModel.actionFailure.collectAsStateWithLifecycle()
     var menuOpen by remember { mutableStateOf(false) }
@@ -210,6 +211,8 @@ fun FriendsScreen(
                     newestRecommendation = newestRecommendation,
                     wanted = wanted,
                     onWantToWatch = viewModel::wantToWatch,
+                    likes = likes,
+                    onToggleLike = viewModel::toggleLike,
                     onOpenTitle = onOpenTitle,
                     onEditProfile = onEditProfile,
                     onOpenUser = onOpenUser,
@@ -301,6 +304,8 @@ private fun ProfileAndSearch(
     newestRecommendation: RecommendationResponse?,
     wanted: Map<Long, WantState>,
     onWantToWatch: (Long) -> Unit,
+    likes: Map<Long, Likes>,
+    onToggleLike: (FeedItemResponse) -> Unit,
     onOpenTitle: (Long) -> Unit,
     onEditProfile: () -> Unit,
     onOpenUser: (String) -> Unit,
@@ -426,6 +431,8 @@ private fun ProfileAndSearch(
                     recommendation = newestRecommendation,
                     wanted = wanted,
                     onWantToWatch = onWantToWatch,
+                    likes = likes,
+                    onToggleLike = onToggleLike,
                     onOpenRecommendations = onOpenRecommendations,
                     onOpenTitle = onOpenTitle,
                     onOpenUser = onOpenUser,
@@ -463,6 +470,8 @@ private fun LazyListScope.feedItems(
     recommendation: RecommendationResponse?,
     wanted: Map<Long, WantState>,
     onWantToWatch: (Long) -> Unit,
+    likes: Map<Long, Likes>,
+    onToggleLike: (FeedItemResponse) -> Unit,
     onOpenRecommendations: () -> Unit,
     onOpenTitle: (Long) -> Unit,
     onOpenUser: (String) -> Unit,
@@ -493,7 +502,7 @@ private fun LazyListScope.feedItems(
             }
             itemsIndexed(
                 feed.value,
-                key = { index, it -> "feed-$index-${it.handle}-${it.titleId}-${it.watchedAt}" },
+                key = { index, it -> "feed-$index-${it.id}" },
             ) { index, entry ->
                 if (index >= feed.value.size - 5) {
                     LaunchedEffect(feed.value.size) { onMore() }
@@ -501,9 +510,11 @@ private fun LazyListScope.feedItems(
                 FeedCard(
                     item = entry,
                     want = wanted[entry.titleId],
+                    likes = likes[entry.id] ?: Likes(entry.likes, entry.liked),
                     onOpenTitle = onOpenTitle,
                     onOpenPerson = onOpenUser,
                     onWantToWatch = onWantToWatch,
+                    onToggleLike = { onToggleLike(entry) },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
                 )
             }

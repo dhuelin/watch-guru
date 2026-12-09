@@ -750,6 +750,11 @@
     <string name="detail_cast">Besetzung</string>
     <string name="detail_cast_as">%1$s als %2$s</string>
     <string name="title_settings">Einstellungen</string>
+    <string name="social_feed_like">Gefällt mir</string>
+    <plurals name="social_feed_likes">
+        <item quantity="one">%1$d „Gefällt mir“-Angabe</item>
+        <item quantity="other">%1$d „Gefällt mir“-Angaben</item>
+    </plurals>
     <string name="friends_watched">Von Freunden gesehen</string>
     <string name="friends_watched_open_profile">Profil öffnen</string>
     <string name="friends_watched_one">%1$s hat das gesehen</string>

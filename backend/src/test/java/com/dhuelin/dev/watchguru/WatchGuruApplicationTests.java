@@ -75,6 +75,7 @@ class WatchGuruApplicationTests {
                 "title_translation",
                 "user_block",
                 "user_report",
+                "viewing_like",
                 "watch_event",
                 "watchlist_item");
     }

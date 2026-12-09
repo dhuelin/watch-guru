@@ -71,6 +71,7 @@ Class | Method | HTTP request | Description
 *SocialControllerAPI* | [**getSocialStatus**](docs/SocialControllerAPI.md#getsocialstatus) | **GET** /api/v1/social/me | 
 *SocialControllerAPI* | [**getSocialWatching**](docs/SocialControllerAPI.md#getsocialwatching) | **GET** /api/v1/social/users/{handle}/watching | 
 *SocialControllerAPI* | [**getTitleWatchers**](docs/SocialControllerAPI.md#gettitlewatchers) | **GET** /api/v1/social/titles/{titleId}/watchers | 
+*SocialControllerAPI* | [**likeViewing**](docs/SocialControllerAPI.md#likeviewing) | **PUT** /api/v1/social/viewings/{viewingId}/like | 
 *SocialControllerAPI* | [**listBlockedUsers**](docs/SocialControllerAPI.md#listblockedusers) | **GET** /api/v1/social/blocks | 
 *SocialControllerAPI* | [**listFollowRequests**](docs/SocialControllerAPI.md#listfollowrequests) | **GET** /api/v1/social/requests | 
 *SocialControllerAPI* | [**listRecommendations**](docs/SocialControllerAPI.md#listrecommendations) | **GET** /api/v1/social/recommendations | 
@@ -85,6 +86,7 @@ Class | Method | HTTP request | Description
 *SocialControllerAPI* | [**searchSocialUsers**](docs/SocialControllerAPI.md#searchsocialusers) | **GET** /api/v1/social/users | 
 *SocialControllerAPI* | [**unblockUser**](docs/SocialControllerAPI.md#unblockuser) | **DELETE** /api/v1/social/blocks/{handle} | 
 *SocialControllerAPI* | [**unfollowUser**](docs/SocialControllerAPI.md#unfollowuser) | **DELETE** /api/v1/social/users/{handle}/follow | 
+*SocialControllerAPI* | [**unlikeViewing**](docs/SocialControllerAPI.md#unlikeviewing) | **DELETE** /api/v1/social/viewings/{viewingId}/like | 
 *StreamingControllerAPI* | [**listLinkedAccounts**](docs/StreamingControllerAPI.md#listlinkedaccounts) | **GET** /api/v1/me/streaming-accounts | 
 *StreamingControllerAPI* | [**listStreamingServices**](docs/StreamingControllerAPI.md#liststreamingservices) | **GET** /api/v1/streaming-services | 
 *StreamingControllerAPI* | [**reconcileStreamingServices**](docs/StreamingControllerAPI.md#reconcilestreamingservices) | **POST** /api/v1/streaming-services/reconcile | 
@@ -149,6 +151,7 @@ Class | Method | HTTP request | Description
  - [ImportRowResponse](docs/ImportRowResponse.md)
  - [ImportSelection](docs/ImportSelection.md)
  - [LibraryEntry](docs/LibraryEntry.md)
+ - [LikesResponse](docs/LikesResponse.md)
  - [LinkedAccountResponse](docs/LinkedAccountResponse.md)
  - [LogEpisodeWatched](docs/LogEpisodeWatched.md)
  - [LogMovieWatched](docs/LogMovieWatched.md)

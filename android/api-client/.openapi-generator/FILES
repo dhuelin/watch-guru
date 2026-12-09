@@ -31,6 +31,7 @@ docs/ImportResultResponse.md
 docs/ImportRowResponse.md
 docs/ImportSelection.md
 docs/LibraryEntry.md
+docs/LikesResponse.md
 docs/LinkedAccountResponse.md
 docs/LogEpisodeWatched.md
 docs/LogMovieWatched.md
@@ -171,6 +172,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/ImportResultResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ImportRowResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ImportSelection.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/LibraryEntry.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/LikesResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/LinkedAccountResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/LogEpisodeWatched.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/LogMovieWatched.kt
@@ -276,6 +278,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/ImportResultResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ImportRowResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ImportSelectionTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/LibraryEntryTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/LikesResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/LinkedAccountResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/LogEpisodeWatchedTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/LogMovieWatchedTest.kt

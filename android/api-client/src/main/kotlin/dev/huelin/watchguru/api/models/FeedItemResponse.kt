@@ -33,6 +33,9 @@ import kotlinx.serialization.Contextual
  *
  * @param episodeCount 
  * @param handle 
+ * @param id 
+ * @param liked 
+ * @param likes 
  * @param name 
  * @param rewatch 
  * @param title 
@@ -52,6 +55,15 @@ data class FeedItemResponse (
 
     @SerialName(value = "handle")
     val handle: kotlin.String,
+
+    @SerialName(value = "id")
+    val id: kotlin.Long,
+
+    @SerialName(value = "liked")
+    val liked: kotlin.Boolean,
+
+    @SerialName(value = "likes")
+    val likes: kotlin.Int,
 
     @SerialName(value = "name")
     val name: kotlin.String,
