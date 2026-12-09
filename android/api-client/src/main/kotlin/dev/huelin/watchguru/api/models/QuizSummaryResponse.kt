@@ -32,10 +32,14 @@ import kotlinx.serialization.Contextual
  * 
  *
  * @param createdAt 
+ * @param difficulty How hard the author says it is.
+ * @param hidden Hidden from players by their flags or ratings; only its author sees this.
  * @param id 
  * @param mine 
  * @param official 
  * @param questionCount 
+ * @param ratingCount Players who gave stars.
+ * @param spoilerRisk The caller tracks this title and hasn't watched as far as the quiz goes: may spoil.
  * @param takers 
  * @param title 
  * @param titleType 
@@ -43,10 +47,16 @@ import kotlinx.serialization.Contextual
  * @param authorHandle 
  * @param authorName 
  * @param averagePercent 
+ * @param averageStars Average stars, one decimal; absent until somebody rated.
+ * @param playerDifficulty What most players said, once three have.
  * @param posterUrl 
  * @param titleId 
+ * @param upToSeason Series: the quiz is about seasons 1 to this. Absent for the whole series.
+ * @param updatedAt 
  * @param year 
+ * @param yourDifficulty 
  * @param yourScore 
+ * @param yourStars 
  * @param yourTotal 
  */
 @Serializable
@@ -55,6 +65,14 @@ data class QuizSummaryResponse (
 
     @Contextual @SerialName(value = "createdAt")
     val createdAt: java.time.OffsetDateTime,
+
+    /* How hard the author says it is. */
+    @SerialName(value = "difficulty")
+    val difficulty: QuizSummaryResponse.Difficulty,
+
+    /* Hidden from players by their flags or ratings; only its author sees this. */
+    @SerialName(value = "hidden")
+    val hidden: kotlin.Boolean,
 
     @SerialName(value = "id")
     val id: kotlin.Long,
@@ -67,6 +85,14 @@ data class QuizSummaryResponse (
 
     @SerialName(value = "questionCount")
     val questionCount: kotlin.Int,
+
+    /* Players who gave stars. */
+    @SerialName(value = "ratingCount")
+    val ratingCount: kotlin.Int,
+
+    /* The caller tracks this title and hasn't watched as far as the quiz goes: may spoil. */
+    @SerialName(value = "spoilerRisk")
+    val spoilerRisk: kotlin.Boolean,
 
     @SerialName(value = "takers")
     val takers: kotlin.Int,
@@ -89,23 +115,55 @@ data class QuizSummaryResponse (
     @SerialName(value = "averagePercent")
     val averagePercent: kotlin.Int? = null,
 
+    /* Average stars, one decimal; absent until somebody rated. */
+    @SerialName(value = "averageStars")
+    val averageStars: kotlin.Double? = null,
+
+    /* What most players said, once three have. */
+    @SerialName(value = "playerDifficulty")
+    val playerDifficulty: QuizSummaryResponse.PlayerDifficulty? = null,
+
     @SerialName(value = "posterUrl")
     val posterUrl: kotlin.String? = null,
 
     @SerialName(value = "titleId")
     val titleId: kotlin.Long? = null,
 
+    /* Series: the quiz is about seasons 1 to this. Absent for the whole series. */
+    @SerialName(value = "upToSeason")
+    val upToSeason: kotlin.Int? = null,
+
+    @Contextual @SerialName(value = "updatedAt")
+    val updatedAt: java.time.OffsetDateTime? = null,
+
     @SerialName(value = "year")
     val year: kotlin.Int? = null,
 
+    @SerialName(value = "yourDifficulty")
+    val yourDifficulty: QuizSummaryResponse.YourDifficulty? = null,
+
     @SerialName(value = "yourScore")
     val yourScore: kotlin.Int? = null,
+
+    @SerialName(value = "yourStars")
+    val yourStars: kotlin.Int? = null,
 
     @SerialName(value = "yourTotal")
     val yourTotal: kotlin.Int? = null
 
 ) {
 
+    /**
+     * How hard the author says it is.
+     *
+     * Values: EASY,MEDIUM,HARD
+     */
+    @Serializable
+    enum class Difficulty(val value: kotlin.String) {
+        @SerialName(value = "EASY") EASY("EASY"),
+        @SerialName(value = "MEDIUM") MEDIUM("MEDIUM"),
+        @SerialName(value = "HARD") HARD("HARD");
+    }
     /**
      * 
      *
@@ -115,6 +173,28 @@ data class QuizSummaryResponse (
     enum class TitleType(val value: kotlin.String) {
         @SerialName(value = "MOVIE") MOVIE("MOVIE"),
         @SerialName(value = "TV_SERIES") TV_SERIES("TV_SERIES");
+    }
+    /**
+     * What most players said, once three have.
+     *
+     * Values: EASY,MEDIUM,HARD
+     */
+    @Serializable
+    enum class PlayerDifficulty(val value: kotlin.String) {
+        @SerialName(value = "EASY") EASY("EASY"),
+        @SerialName(value = "MEDIUM") MEDIUM("MEDIUM"),
+        @SerialName(value = "HARD") HARD("HARD");
+    }
+    /**
+     * 
+     *
+     * Values: EASY,MEDIUM,HARD
+     */
+    @Serializable
+    enum class YourDifficulty(val value: kotlin.String) {
+        @SerialName(value = "EASY") EASY("EASY"),
+        @SerialName(value = "MEDIUM") MEDIUM("MEDIUM"),
+        @SerialName(value = "HARD") HARD("HARD");
     }
 
 }

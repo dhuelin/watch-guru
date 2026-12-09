@@ -31,21 +31,61 @@ import kotlinx.serialization.Contextual
 /**
  * 
  *
+ * @param id 
  * @param options 
  * @param text 
+ * @param correct Author only: index of the right option.
+ * @param flagCount Author only: players with an open flag on it.
+ * @param flagReason Author only: the reason most of them gave.
+ * @param hidden Author only: hidden from players by their flags.
  */
 @Serializable
 
 data class QuizQuestionResponse (
 
+    @SerialName(value = "id")
+    val id: kotlin.Long,
+
     @SerialName(value = "options")
     val options: kotlin.collections.List<kotlin.String>,
 
     @SerialName(value = "text")
-    val text: kotlin.String
+    val text: kotlin.String,
+
+    /* Author only: index of the right option. */
+    @SerialName(value = "correct")
+    val correct: kotlin.Int? = null,
+
+    /* Author only: players with an open flag on it. */
+    @SerialName(value = "flagCount")
+    val flagCount: kotlin.Int? = null,
+
+    /* Author only: the reason most of them gave. */
+    @SerialName(value = "flagReason")
+    val flagReason: QuizQuestionResponse.FlagReason? = null,
+
+    /* Author only: hidden from players by their flags. */
+    @SerialName(value = "hidden")
+    val hidden: kotlin.Boolean? = null
 
 ) {
 
+    /**
+     * Author only: the reason most of them gave.
+     *
+     * Values: WRONG_ANSWER,UNCLEAR,SPOILER,OFFENSIVE,SPAM,WRONG_TITLE,DUPLICATE,OTHER
+     */
+    @Serializable
+    enum class FlagReason(val value: kotlin.String) {
+        @SerialName(value = "WRONG_ANSWER") WRONG_ANSWER("WRONG_ANSWER"),
+        @SerialName(value = "UNCLEAR") UNCLEAR("UNCLEAR"),
+        @SerialName(value = "SPOILER") SPOILER("SPOILER"),
+        @SerialName(value = "OFFENSIVE") OFFENSIVE("OFFENSIVE"),
+        @SerialName(value = "SPAM") SPAM("SPAM"),
+        @SerialName(value = "WRONG_TITLE") WRONG_TITLE("WRONG_TITLE"),
+        @SerialName(value = "DUPLICATE") DUPLICATE("DUPLICATE"),
+        @SerialName(value = "OTHER") OTHER("OTHER");
+    }
 
 }
 

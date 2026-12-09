@@ -131,6 +131,48 @@ open class QuizControllerAPI {
     /**
 
      - parameter id: (path)  
+     - parameter flagQuiz: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: Void
+     */
+    open class func flagQuiz(id: Int64, flagQuiz: FlagQuiz, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) {
+        return try await flagQuizWithRequestBuilder(id: id, flagQuiz: flagQuiz, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - POST /api/v1/social/quizzes/{id}/flags
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter id: (path)  
+     - parameter flagQuiz: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<Void> 
+     */
+    open class func flagQuizWithRequestBuilder(id: Int64, flagQuiz: FlagQuiz, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<Void> {
+        var localVariablePath = "/api/v1/social/quizzes/{id}/flags"
+        let idPreEscape = "\(APIHelper.mapValueToPathItem(id))"
+        let idPostEscape = idPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{id}", with: idPostEscape, options: .literal, range: nil)
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: flagQuiz, codableHelper: apiConfiguration.codableHelper)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<Void>.Type = apiConfiguration.requestBuilderFactory.getNonDecodableBuilder()
+
+        return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
+     - parameter id: (path)  
      - parameter apiConfiguration: The configuration for the http request.
      - returns: QuizResponse
      */
@@ -169,14 +211,35 @@ open class QuizControllerAPI {
     }
 
     /**
+     * enum for parameter sort
+     */
+    public enum Sort_listQuizzes: String, Sendable, CaseIterable {
+        case _default = "DEFAULT"
+        case top = "TOP"
+        case popular = "POPULAR"
+        case new = "NEW"
+    }
+
+    /**
+     * enum for parameter difficulty
+     */
+    public enum Difficulty_listQuizzes: String, Sendable, CaseIterable {
+        case easy = "EASY"
+        case medium = "MEDIUM"
+        case hard = "HARD"
+    }
+
+    /**
 
      - parameter titleId: (query)  (optional)
      - parameter page: (query)  (optional, default to 0)
+     - parameter sort: (query)  (optional)
+     - parameter difficulty: (query)  (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: [QuizSummaryResponse]
      */
-    open class func listQuizzes(titleId: Int64? = nil, page: Int? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [QuizSummaryResponse] {
-        return try await listQuizzesWithRequestBuilder(titleId: titleId, page: page, apiConfiguration: apiConfiguration).execute().body
+    open class func listQuizzes(titleId: Int64? = nil, page: Int? = nil, sort: Sort_listQuizzes? = nil, difficulty: Difficulty_listQuizzes? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [QuizSummaryResponse] {
+        return try await listQuizzesWithRequestBuilder(titleId: titleId, page: page, sort: sort, difficulty: difficulty, apiConfiguration: apiConfiguration).execute().body
     }
 
     /**
@@ -186,10 +249,12 @@ open class QuizControllerAPI {
        - name: bearerAuth
      - parameter titleId: (query)  (optional)
      - parameter page: (query)  (optional, default to 0)
+     - parameter sort: (query)  (optional)
+     - parameter difficulty: (query)  (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<[QuizSummaryResponse]> 
      */
-    open class func listQuizzesWithRequestBuilder(titleId: Int64? = nil, page: Int? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[QuizSummaryResponse]> {
+    open class func listQuizzesWithRequestBuilder(titleId: Int64? = nil, page: Int? = nil, sort: Sort_listQuizzes? = nil, difficulty: Difficulty_listQuizzes? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[QuizSummaryResponse]> {
         let localVariablePath = "/api/v1/social/quizzes"
         let localVariableURLString = apiConfiguration.basePath + localVariablePath
         let localVariableParameters: [String: any Sendable]? = nil
@@ -198,6 +263,8 @@ open class QuizControllerAPI {
         localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
             "titleId": (wrappedValue: titleId?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
             "page": (wrappedValue: page?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "sort": (wrappedValue: sort?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "difficulty": (wrappedValue: difficulty?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
         ])
 
         let localVariableNillableHeaders: [String: (any Sendable)?] = [
@@ -209,6 +276,48 @@ open class QuizControllerAPI {
         let localVariableRequestBuilder: RequestBuilder<[QuizSummaryResponse]>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
+     - parameter id: (path)  
+     - parameter rateQuiz: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: QuizSummaryResponse
+     */
+    open class func rateQuiz(id: Int64, rateQuiz: RateQuiz, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> QuizSummaryResponse {
+        return try await rateQuizWithRequestBuilder(id: id, rateQuiz: rateQuiz, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - PUT /api/v1/social/quizzes/{id}/rating
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter id: (path)  
+     - parameter rateQuiz: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<QuizSummaryResponse> 
+     */
+    open class func rateQuizWithRequestBuilder(id: Int64, rateQuiz: RateQuiz, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<QuizSummaryResponse> {
+        var localVariablePath = "/api/v1/social/quizzes/{id}/rating"
+        let idPreEscape = "\(APIHelper.mapValueToPathItem(id))"
+        let idPostEscape = idPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{id}", with: idPostEscape, options: .literal, range: nil)
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: rateQuiz, codableHelper: apiConfiguration.codableHelper)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<QuizSummaryResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "PUT", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
     }
 
     /**
@@ -251,5 +360,47 @@ open class QuizControllerAPI {
         let localVariableRequestBuilder: RequestBuilder<Void>.Type = apiConfiguration.requestBuilderFactory.getNonDecodableBuilder()
 
         return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
+     - parameter id: (path)  
+     - parameter updateQuiz: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: QuizResponse
+     */
+    open class func updateQuiz(id: Int64, updateQuiz: UpdateQuiz, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> QuizResponse {
+        return try await updateQuizWithRequestBuilder(id: id, updateQuiz: updateQuiz, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - PUT /api/v1/social/quizzes/{id}
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter id: (path)  
+     - parameter updateQuiz: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<QuizResponse> 
+     */
+    open class func updateQuizWithRequestBuilder(id: Int64, updateQuiz: UpdateQuiz, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<QuizResponse> {
+        var localVariablePath = "/api/v1/social/quizzes/{id}"
+        let idPreEscape = "\(APIHelper.mapValueToPathItem(id))"
+        let idPostEscape = idPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{id}", with: idPostEscape, options: .literal, range: nil)
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: updateQuiz, codableHelper: apiConfiguration.codableHelper)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<QuizResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "PUT", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
     }
 }

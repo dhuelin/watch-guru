@@ -22,6 +22,7 @@ docs/FavouriteTitleResponse.md
 docs/FavouritesControllerApi.md
 docs/FeedItemResponse.md
 docs/FeedPageResponse.md
+docs/FlagQuiz.md
 docs/FollowResponse.md
 docs/FollowState.md
 docs/GenreResponse.md
@@ -51,11 +52,13 @@ docs/PlexAccountStatusResponse.md
 docs/PlexAuthorizationResponse.md
 docs/PreviewImport.md
 docs/QuizControllerApi.md
+docs/QuizFlagCount.md
 docs/QuizQuestion.md
 docs/QuizQuestionResponse.md
 docs/QuizResponse.md
 docs/QuizResultResponse.md
 docs/QuizSummaryResponse.md
+docs/RateQuiz.md
 docs/Recommend.md
 docs/RecommendationResponse.md
 docs/RefreshSession.md
@@ -99,6 +102,7 @@ docs/TraktStatusResponse.md
 docs/UpNextResponse.md
 docs/UpdateNotificationSettings.md
 docs/UpdateProfile.md
+docs/UpdateQuiz.md
 docs/UpdateSeriesNotification.md
 docs/UpdateWatchEvent.md
 docs/UpdateWatchlistItem.md
@@ -166,6 +170,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/ExchangeToken.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/FavouriteTitleResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/FeedItemResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/FeedPageResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/FlagQuiz.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/FollowResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/FollowState.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/GenreResponse.kt
@@ -189,11 +194,13 @@ src/main/kotlin/dev/huelin/watchguru/api/models/OwnSocialProfileResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PlexAccountStatusResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PlexAuthorizationResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PreviewImport.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/QuizFlagCount.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/QuizQuestion.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/QuizQuestionResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/QuizResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/QuizResultResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/QuizSummaryResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/RateQuiz.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/Recommend.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/RecommendationResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/RefreshSession.kt
@@ -232,6 +239,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/TraktStatusResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/UpNextResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/UpdateNotificationSettings.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/UpdateProfile.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/UpdateQuiz.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/UpdateSeriesNotification.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/UpdateWatchEvent.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/UpdateWatchlistItem.kt
@@ -274,6 +282,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/ExchangeTokenTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/FavouriteTitleResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/FeedItemResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/FeedPageResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/FlagQuizTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/FollowResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/FollowStateTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/GenreResponseTest.kt
@@ -297,11 +306,13 @@ src/test/kotlin/dev/huelin/watchguru/api/models/OwnSocialProfileResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PlexAccountStatusResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PlexAuthorizationResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PreviewImportTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/QuizFlagCountTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/QuizQuestionResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/QuizQuestionTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/QuizResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/QuizResultResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/QuizSummaryResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/RateQuizTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/RecommendTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/RecommendationResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/RefreshSessionTest.kt
@@ -340,6 +351,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/TraktStatusResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/UpNextResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/UpdateNotificationSettingsTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/UpdateProfileTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/UpdateQuizTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/UpdateSeriesNotificationTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/UpdateWatchEventTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/UpdateWatchlistItemTest.kt

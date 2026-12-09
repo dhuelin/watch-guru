@@ -57,9 +57,12 @@ Class | Method | HTTP request | Description
 *QuizControllerAPI* | [**answerQuiz**](docs/QuizControllerAPI.md#answerquiz) | **POST** /api/v1/social/quizzes/{id}/attempts | 
 *QuizControllerAPI* | [**createQuiz**](docs/QuizControllerAPI.md#createquiz) | **POST** /api/v1/social/quizzes | 
 *QuizControllerAPI* | [**deleteQuiz**](docs/QuizControllerAPI.md#deletequiz) | **DELETE** /api/v1/social/quizzes/{id} | 
+*QuizControllerAPI* | [**flagQuiz**](docs/QuizControllerAPI.md#flagquiz) | **POST** /api/v1/social/quizzes/{id}/flags | 
 *QuizControllerAPI* | [**getQuiz**](docs/QuizControllerAPI.md#getquiz) | **GET** /api/v1/social/quizzes/{id} | 
 *QuizControllerAPI* | [**listQuizzes**](docs/QuizControllerAPI.md#listquizzes) | **GET** /api/v1/social/quizzes | 
+*QuizControllerAPI* | [**rateQuiz**](docs/QuizControllerAPI.md#ratequiz) | **PUT** /api/v1/social/quizzes/{id}/rating | 
 *QuizControllerAPI* | [**reportQuiz**](docs/QuizControllerAPI.md#reportquiz) | **POST** /api/v1/social/quizzes/{id}/report | 
+*QuizControllerAPI* | [**updateQuiz**](docs/QuizControllerAPI.md#updatequiz) | **PUT** /api/v1/social/quizzes/{id} | 
 *SocialControllerAPI* | [**acceptFollowRequest**](docs/SocialControllerAPI.md#acceptfollowrequest) | **POST** /api/v1/social/requests/{handle}/accept | 
 *SocialControllerAPI* | [**blockUser**](docs/SocialControllerAPI.md#blockuser) | **PUT** /api/v1/social/blocks/{handle} | 
 *SocialControllerAPI* | [**declineFollowRequest**](docs/SocialControllerAPI.md#declinefollowrequest) | **DELETE** /api/v1/social/requests/{handle} | 
@@ -145,6 +148,7 @@ Class | Method | HTTP request | Description
  - [FavouriteTitleResponse](docs/FavouriteTitleResponse.md)
  - [FeedItemResponse](docs/FeedItemResponse.md)
  - [FeedPageResponse](docs/FeedPageResponse.md)
+ - [FlagQuiz](docs/FlagQuiz.md)
  - [FollowResponse](docs/FollowResponse.md)
  - [FollowState](docs/FollowState.md)
  - [GenreResponse](docs/GenreResponse.md)
@@ -168,11 +172,13 @@ Class | Method | HTTP request | Description
  - [PlexAccountStatusResponse](docs/PlexAccountStatusResponse.md)
  - [PlexAuthorizationResponse](docs/PlexAuthorizationResponse.md)
  - [PreviewImport](docs/PreviewImport.md)
+ - [QuizFlagCount](docs/QuizFlagCount.md)
  - [QuizQuestion](docs/QuizQuestion.md)
  - [QuizQuestionResponse](docs/QuizQuestionResponse.md)
  - [QuizResponse](docs/QuizResponse.md)
  - [QuizResultResponse](docs/QuizResultResponse.md)
  - [QuizSummaryResponse](docs/QuizSummaryResponse.md)
+ - [RateQuiz](docs/RateQuiz.md)
  - [Recommend](docs/Recommend.md)
  - [RecommendationResponse](docs/RecommendationResponse.md)
  - [RefreshSession](docs/RefreshSession.md)
@@ -211,6 +217,7 @@ Class | Method | HTTP request | Description
  - [UpNextResponse](docs/UpNextResponse.md)
  - [UpdateNotificationSettings](docs/UpdateNotificationSettings.md)
  - [UpdateProfile](docs/UpdateProfile.md)
+ - [UpdateQuiz](docs/UpdateQuiz.md)
  - [UpdateSeriesNotification](docs/UpdateSeriesNotification.md)
  - [UpdateWatchEvent](docs/UpdateWatchEvent.md)
  - [UpdateWatchlistItem](docs/UpdateWatchlistItem.md)
