@@ -103,7 +103,7 @@ struct ImportView: View {
                 Text("\(result.imported) added, \(result.skipped) already there.")
                 if result.failed > 0 {
                     Text("\(result.failed) could not be written.")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color.negative)
                 }
             } header: {
                 Text("Imported")

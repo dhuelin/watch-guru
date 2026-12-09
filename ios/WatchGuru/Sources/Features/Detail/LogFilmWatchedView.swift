@@ -42,7 +42,7 @@ struct LogFilmWatchedView: View {
             if let outcome {
                 Text(message(for: outcome))
                     .font(.footnote)
-                    .foregroundStyle(isFailure(outcome) ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(isFailure(outcome) ? AnyShapeStyle(Color.negative) : AnyShapeStyle(.secondary))
             }
         }
         .sheet(isPresented: $isPickingDate) {

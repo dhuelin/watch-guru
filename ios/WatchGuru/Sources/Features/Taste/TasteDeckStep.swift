@@ -183,10 +183,13 @@ struct TasteDeckStep: View {
             }
         }
         .disabled(model.cards.isEmpty || leaving != nil)
+        // Pinned left to right: a swipe right is "Seen" in every language,
+        // so the button for it stays on the right, under the stamp.
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private var notInterestedButton: some View {
-        RoundAction(systemImage: "xmark", tint: .orange, label: "Not interested") { decide(.notInterested) }
+        RoundAction(systemImage: "xmark", tint: .caution, label: "Not interested") { decide(.notInterested) }
     }
 
     private var wantButton: some View {
@@ -194,7 +197,7 @@ struct TasteDeckStep: View {
     }
 
     private var seenButton: some View {
-        RoundAction(systemImage: "checkmark", tint: .green, label: "Seen it") { decide(.seen) }
+        RoundAction(systemImage: "checkmark", tint: .positive, label: "Seen it") { decide(.seen) }
     }
 
     private var dontKnowButton: some View {
@@ -246,7 +249,7 @@ struct TasteDeckStep: View {
             if model.unsaved > 0 {
                 Label("Some answers could not be saved. Check your connection.", systemImage: "wifi.exclamationmark")
                     .font(.footnote)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.caution)
             }
         }
         .multilineTextAlignment(.center)
@@ -468,16 +471,18 @@ struct TasteCardView: View {
     /// SEEN, WANT and NOPE, fading in with the drag.
     private var stamps: some View {
         ZStack {
-            stamp("SEEN", color: .green, angle: -14, strength: drag.width / 110)
+            stamp("SEEN", color: .green, angle: -14, strength: drag.width / 110) // a11y: glyph on artwork
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(.top, 70).padding(.leading, 20)
-            stamp("NOPE", color: .orange, angle: 14, strength: -drag.width / 110)
+            stamp("NOPE", color: .orange, angle: 14, strength: -drag.width / 110) // a11y: glyph on artwork
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .padding(.top, 70).padding(.trailing, 20)
             stamp("WANT", color: .accentColor, angle: 0,
                   strength: abs(drag.width) < 60 ? -drag.height / 110 : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         }
+        // SEEN where the card goes when swiped right, whatever the language.
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
     }
 
@@ -533,12 +538,12 @@ private struct TasteDetailsSheet: View {
     private var decisionButtons: some View {
         Button("Not for me") { decide(.notInterested) }
             .buttonStyle(.bordered)
-            .tint(.orange)
+            .tint(Color.caution)
         Button("Want it") { decide(.want) }
             .buttonStyle(.borderedProminent)
         Button("Seen it") { decide(.seen) }
             .buttonStyle(.bordered)
-            .tint(.green)
+            .tint(Color.positive)
     }
 }
 

@@ -229,7 +229,7 @@ struct LibraryView: View {
                         } label: {
                             Label("Remove from library", systemImage: "trash")
                         }
-                        .tint(.red)
+                        .tint(Color.negativeFill)
                     }
                     .contextMenu {
                         Button(role: .destructive) {
@@ -318,7 +318,7 @@ private struct LibraryPosterCell: View {
                 if item.status == .completed {
                     Image(systemName: "checkmark.circle.fill")
                         .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, .green)
+                        .foregroundStyle(.white, .green) // a11y: glyph on artwork
                         .font(.title3)
                         .padding(6)
                         .accessibilityHidden(true)
@@ -426,7 +426,7 @@ private struct LibraryRow: View {
         if item.status == .completed {
             Image(systemName: "checkmark.circle.fill")
                 .symbolRenderingMode(.palette)
-                .foregroundStyle(.white, .green)
+                .foregroundStyle(.white, Color.positive)
                 .font(.subheadline)
                 .accessibilityHidden(true)
         } else if let progress = openProgress, progress.airedEpisodes > progress.watchedEpisodes {
