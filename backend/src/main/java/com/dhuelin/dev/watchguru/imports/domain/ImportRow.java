@@ -35,6 +35,9 @@ import java.time.LocalDate;
  *                      Exact like an IMDb id, and it also settles what a name
  *                      cannot: two series both called "One Piece", or a
  *                      library whose titles are in German
+ * @param tvdbId        TheTVDB's id for the title, where the source knows it
+ *                      (only TV Time does). Exact, and resolved to the
+ *                      provider's id through its external-id lookup
  */
 public record ImportRow(
         String sourceRef,
@@ -47,20 +50,48 @@ public record ImportRow(
         String episodeName,
         LocalDate watchedAt,
         BigDecimal rating,
-        Long tmdbId
+        Long tmdbId,
+        Long tvdbId
 ) {
+    /**
+     * Marks a row that means "I want to watch this", not "I watched this".
+     *
+     * <p>Carried in the source ref rather than in a field of its own because
+     * the ref is the one thing a client hands back untouched on commit. A flag
+     * an older app did not know about would come back missing, and the row
+     * would be written as a viewing that never happened.
+     */
+    public static final String WATCHLIST_REF_PREFIX = "watchlist:";
+
+    /** A row from a source that knows the provider's id but not TVDB's. */
+    public ImportRow(String sourceRef, String titleText, Integer year, String imdbId,
+                     TitleType titleType, Integer seasonNumber, Integer episodeNumber,
+                     String episodeName, LocalDate watchedAt, BigDecimal rating, Long tmdbId) {
+        this(sourceRef, titleText, year, imdbId, titleType, seasonNumber, episodeNumber,
+                episodeName, watchedAt, rating, tmdbId, null);
+    }
+
     /** A row from a source that does not know the provider's id. */
     public ImportRow(String sourceRef, String titleText, Integer year, String imdbId,
                      TitleType titleType, Integer seasonNumber, Integer episodeNumber,
                      String episodeName, LocalDate watchedAt, BigDecimal rating) {
         this(sourceRef, titleText, year, imdbId, titleType, seasonNumber, episodeNumber,
-                episodeName, watchedAt, rating, null);
+                episodeName, watchedAt, rating, null, null);
     }
 
     /** The same row, now knowing which title the source means. */
     public ImportRow withIds(Long tmdbId, String imdbId) {
         return new ImportRow(sourceRef, titleText, year, imdbId != null ? imdbId : this.imdbId,
-                titleType, seasonNumber, episodeNumber, episodeName, watchedAt, rating, tmdbId);
+                titleType, seasonNumber, episodeNumber, episodeName, watchedAt, rating, tmdbId, tvdbId);
+    }
+
+    /** Whether this row adds the title to the Watchlist and records no viewing. */
+    public boolean isWatchlistOnly() {
+        return isWatchlistRef(sourceRef);
+    }
+
+    public static boolean isWatchlistRef(String sourceRef) {
+        return sourceRef != null && sourceRef.startsWith(WATCHLIST_REF_PREFIX);
     }
 
     /** Whether this row points at a specific episode rather than a whole title. */

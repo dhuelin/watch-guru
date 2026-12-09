@@ -14,27 +14,37 @@ public struct ImportPreviewResponse: Sendable, Codable, Hashable {
         case imdb = "IMDB"
         case letterboxd = "LETTERBOXD"
         case netflix = "NETFLIX"
+        case tvTime = "TV_TIME"
         case unknown = "UNKNOWN"
     }
     public var alreadyImported: Int
+    public var continuation: String?
+    public var pendingRows: Int?
     public var problems: [String]
     public var rows: [ImportRowResponse]
     public var source: Source
+    public var totalRows: Int?
     public var warnings: [String]
 
-    public init(alreadyImported: Int, problems: [String], rows: [ImportRowResponse], source: Source, warnings: [String]) {
+    public init(alreadyImported: Int, continuation: String? = nil, pendingRows: Int? = nil, problems: [String], rows: [ImportRowResponse], source: Source, totalRows: Int? = nil, warnings: [String]) {
         self.alreadyImported = alreadyImported
+        self.continuation = continuation
+        self.pendingRows = pendingRows
         self.problems = problems
         self.rows = rows
         self.source = source
+        self.totalRows = totalRows
         self.warnings = warnings
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case alreadyImported
+        case continuation
+        case pendingRows
         case problems
         case rows
         case source
+        case totalRows
         case warnings
     }
 
@@ -43,9 +53,12 @@ public struct ImportPreviewResponse: Sendable, Codable, Hashable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(alreadyImported, forKey: .alreadyImported)
+        try container.encodeIfPresent(continuation, forKey: .continuation)
+        try container.encodeIfPresent(pendingRows, forKey: .pendingRows)
         try container.encode(problems, forKey: .problems)
         try container.encode(rows, forKey: .rows)
         try container.encode(source, forKey: .source)
+        try container.encodeIfPresent(totalRows, forKey: .totalRows)
         try container.encode(warnings, forKey: .warnings)
     }
 }

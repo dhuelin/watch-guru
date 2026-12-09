@@ -8,7 +8,9 @@ import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.catalog.service.CatalogService;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
+import com.dhuelin.dev.watchguru.provider.MetadataProvider;
 import com.dhuelin.dev.watchguru.provider.MetadataProviderException;
+import com.dhuelin.dev.watchguru.provider.MetadataProviderNotConfiguredException;
 import com.dhuelin.dev.watchguru.provider.model.ProviderTitleSummary;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -66,8 +68,21 @@ public class ImportMatcher {
     private static final class Pass {
         final Map<String, List<Title>> searches = new HashMap<>();
         final Set<Long> refreshed = new HashSet<>();
+        /**
+         * Provider ids found for TVDB and IMDb ids, 0 for "the provider
+         * knows none". Handed in by the caller when it matches one file over
+         * several calls, so a series with four hundred episode rows is
+         * looked up once and not once per call.
+         */
+        Map<String, Long> external = new HashMap<>();
         int budget;
+        /** When lookups stop, as {@link System#nanoTime()}; 0 for never. */
+        long deadline;
         boolean refused;
+
+        boolean canLookUp() {
+            return budget > 0 && (deadline == 0 || System.nanoTime() - deadline < 0);
+        }
     }
 
     public ImportMatcher(TitleRepository titles, EpisodeRepository episodes, CatalogService catalog) {
@@ -104,23 +119,85 @@ public class ImportMatcher {
      *                     history in order stops there, so the row is read
      *                     again once there is budget, rather than passed over
      */
-    public record Counted(List<MatchedRow> rows, int lookupsSpent, int firstRefused) {
+    public record Counted(List<MatchedRow> rows, int lookupsSpent, int firstRefused, Set<Integer> refused) {
+        public Counted(List<MatchedRow> rows, int lookupsSpent, int firstRefused) {
+            this(rows, lookupsSpent, firstRefused, Set.of());
+        }
     }
 
     /** {@link #match}, also saying how much of the budget it used. */
     @Transactional
     public Counted matchCounting(List<ImportRow> rows, int providerLookups) {
+        return matchCounting(rows, providerLookups, null, new HashMap<>());
+    }
+
+    /**
+     * {@link #matchCounting(List, int)} for a file matched over several
+     * calls.
+     *
+     * @param timeLimit how long lookups may go on for, or null for as long as
+     *                  the budget lasts. A series lookup fetches every season,
+     *                  so fifty of them can outlast a phone's patience
+     * @param external  provider ids already found for external ids; read and
+     *                  added to
+     */
+    @Transactional
+    public Counted matchCounting(List<ImportRow> rows, int providerLookups, Duration timeLimit,
+                                 Map<String, Long> external) {
         List<MatchedRow> matched = new ArrayList<>(rows.size());
+        Set<Integer> refusedRows = new HashSet<>();
         // A Netflix history is one row per episode, so the same series name
         // arrives hundreds of times. Without the pass's cache, a file of ten
         // thousand rows is ten thousand catalogue searches for a few hundred
         // distinct names.
         Pass pass = new Pass();
         pass.budget = Math.max(providerLookups, 0);
+        pass.external = external;
+        if (timeLimit != null) {
+            pass.deadline = System.nanoTime() + timeLimit.toNanos();
+            if (pass.deadline == 0) {
+                pass.deadline = 1;
+            }
+        }
         int firstRefused = -1;
 
-        for (ImportRow row : rows) {
+        for (ImportRow originalRow : rows) {
+            ImportRow row = originalRow;
             Title local = byImdbId(row).orElse(null);
+            // A lookup by external id already paid for this row; importing the
+            // title it found is the same lookup finishing, not a second one.
+            boolean paid = false;
+
+            if (local == null && row.tmdbId() == null && row.titleType() != null && externalKey(row) != null) {
+                String key = externalKey(row);
+                Long found = pass.external.get(key);
+                // Out of lookups, the row carries on by name: a title already
+                // in the catalogue still matches for free, and one that is not
+                // is refused further down, with the same note as any other.
+                if (found == null && pass.canLookUp()) {
+                    pass.budget--;
+                    paid = true;
+                    try {
+                        found = byExternalId(row).orElse(0L);
+                    } catch (MetadataProviderNotConfiguredException e) {
+                        // A deployment without a provider: nothing to ask,
+                        // and nothing wrong with the row. By name, then.
+                        found = 0L;
+                    } catch (MetadataProviderException e) {
+                        log.warn("Provider lookup by external id failed for \"{}\": {}", row.titleText(), e.getMessage());
+                        matched.add(MatchedRow.unmatched(row,
+                                "The catalogue provider could not be reached for \"" + row.titleText()
+                                        + "\". Nothing is wrong with this row -- try again later."));
+                        continue;
+                    }
+                    pass.external.put(key, found);
+                }
+                if (found != null && found != 0L) {
+                    row = row.withIds(found, null);
+                }
+                // 0: the provider knows nothing under that id. The name is
+                // still worth a try below.
+            }
 
             if (local == null && row.tmdbId() != null && row.titleType() != null) {
                 // The source says which title it means. Nothing about the name
@@ -128,14 +205,17 @@ public class ImportMatcher {
                 // "One Piece" became "several titles share this name".
                 local = titles.findByTmdbIdAndTitleType(row.tmdbId(), row.titleType()).orElse(null);
                 if (local == null) {
-                    if (pass.budget <= 0) {
+                    if (!paid && !pass.canLookUp()) {
                         if (firstRefused < 0) {
                             firstRefused = matched.size();
                         }
-                        matched.add(MatchedRow.unmatched(row, outOfLookups(row, providerLookups)));
+                        refusedRows.add(matched.size());
+                        matched.add(MatchedRow.unmatched(originalRow, outOfLookups(row, providerLookups)));
                         continue;
                     }
-                    pass.budget--;
+                    if (!paid) {
+                        pass.budget--;
+                    }
                     try {
                         local = catalog.importTitle(row.titleType(), row.tmdbId());
                     } catch (MetadataProviderException e) {
@@ -159,10 +239,11 @@ public class ImportMatcher {
             }
 
             if (local == null) {
-                if (pass.budget <= 0) {
+                if (!pass.canLookUp()) {
                     if (firstRefused < 0) {
                         firstRefused = matched.size();
                     }
+                    refusedRows.add(matched.size());
                     matched.add(MatchedRow.unmatched(row, outOfLookups(row, providerLookups)));
                     continue;
                 }
@@ -190,12 +271,15 @@ public class ImportMatcher {
             }
             pass.refused = false;
             MatchedRow result = withEpisode(row, local, pass);
-            if (pass.refused && firstRefused < 0) {
-                firstRefused = matched.size();
+            if (pass.refused) {
+                if (firstRefused < 0) {
+                    firstRefused = matched.size();
+                }
+                refusedRows.add(matched.size());
             }
             matched.add(result);
         }
-        return new Counted(matched, Math.max(providerLookups, 0) - pass.budget, firstRefused);
+        return new Counted(matched, Math.max(providerLookups, 0) - pass.budget, firstRefused, refusedRows);
     }
 
     /**
@@ -223,7 +307,7 @@ public class ImportMatcher {
             // The series is known and this episode is not. Usually that is a
             // series saved from a search result whose episodes were never
             // fetched, or a season that started since. Ask once per series.
-            if (pass.budget <= 0) {
+            if (!pass.canLookUp()) {
                 pass.refused = true;
                 return MatchedRow.unmatched(row, "The episodes of " + title.getPrimaryTitle()
                         + " have not been fetched yet, and this import has used all its lookups.");
@@ -276,6 +360,28 @@ public class ImportMatcher {
             }
         }
         return episode;
+    }
+
+    /**
+     * The cache key for a row's external id: TVDB first, because TV Time's
+     * series carry no IMDb id and its movies carry both.
+     */
+    private static String externalKey(ImportRow row) {
+        if (row.tvdbId() != null && row.titleType() == TitleType.TV_SERIES) {
+            return "tvdb:" + row.tvdbId();
+        }
+        if (row.imdbId() != null) {
+            return "imdb:" + row.titleType() + ":" + row.imdbId();
+        }
+        return null;
+    }
+
+    private Optional<Long> byExternalId(ImportRow row) {
+        if (row.tvdbId() != null && row.titleType() == TitleType.TV_SERIES) {
+            return catalog.findByExternalId(row.titleType(), MetadataProvider.ExternalSource.TVDB,
+                    String.valueOf(row.tvdbId()));
+        }
+        return catalog.findByExternalId(row.titleType(), MetadataProvider.ExternalSource.IMDB, row.imdbId());
     }
 
     private Optional<Title> byImdbId(ImportRow row) {

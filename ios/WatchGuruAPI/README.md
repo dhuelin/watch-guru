@@ -37,6 +37,7 @@ Class | Method | HTTP request | Description
 *FavouritesControllerAPI* | [**getFavourites**](docs/FavouritesControllerAPI.md#getfavourites) | **GET** /api/v1/me/favourites | 
 *FavouritesControllerAPI* | [**setFavourites**](docs/FavouritesControllerAPI.md#setfavourites) | **PUT** /api/v1/me/favourites | 
 *ImportControllerAPI* | [**commitImport**](docs/ImportControllerAPI.md#commitimport) | **POST** /api/v1/me/imports | 
+*ImportControllerAPI* | [**continueImportPreview**](docs/ImportControllerAPI.md#continueimportpreview) | **POST** /api/v1/me/imports/preview/{continuation} | 
 *ImportControllerAPI* | [**previewImport**](docs/ImportControllerAPI.md#previewimport) | **POST** /api/v1/me/imports/preview | 
 *MeControllerAPI* | [**deleteAccount**](docs/MeControllerAPI.md#deleteaccount) | **DELETE** /api/v1/me | 
 *MeControllerAPI* | [**getProfile**](docs/MeControllerAPI.md#getprofile) | **GET** /api/v1/me | 

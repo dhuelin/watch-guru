@@ -578,10 +578,20 @@ actor WatchGuruClient {
     /// The whole file travels as text rather than as an upload: it is a CSV of
     /// a few hundred kilobytes, and a multipart body would buy nothing but a
     /// second content type to get wrong.
-    func previewImport(content: String) async throws(APIFailure) -> ImportPreviewResponse {
+    ///
+    /// With `stepwise`, a file too big for one request comes back with a
+    /// `continuation` and no rows; `continueImportPreview` fetches the rest.
+    func previewImport(content: String, stepwise: Bool = false) async throws(APIFailure) -> ImportPreviewResponse {
         try await run {
             try await ImportControllerAPI.previewImport(
-                previewImport: PreviewImport(content: content), apiConfiguration: $0)
+                previewImport: PreviewImport(content: content, stepwise: stepwise), apiConfiguration: $0)
+        }
+    }
+
+    /// Matches the next batch of a file the server is holding from a preview.
+    func continueImportPreview(continuation: String) async throws(APIFailure) -> ImportPreviewResponse {
+        try await run {
+            try await ImportControllerAPI.continueImportPreview(continuation: continuation, apiConfiguration: $0)
         }
     }
 

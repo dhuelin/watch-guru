@@ -436,7 +436,15 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ImportRowResponse> rows,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> problems,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> warnings,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int alreadyImported
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int alreadyImported,
+            // Optional, so an app built before batching reads this unchanged.
+            // Rows still waiting for a catalogue lookup; 0 when complete.
+            Integer pendingRows,
+            // Every row of the file, for "matching 120 of 800".
+            Integer totalRows,
+            // Where to ask for the next batch: POST .../preview/{continuation}.
+            // Absent once nothing is pending.
+            String continuation
     ) {
     }
 

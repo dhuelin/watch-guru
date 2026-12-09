@@ -9,15 +9,18 @@ import Foundation
 
 public struct PreviewImport: Sendable, Codable, Hashable {
 
-    public static let contentRule = StringRule(minLength: 0, maxLength: 5000000, pattern: nil)
+    public static let contentRule = StringRule(minLength: 0, maxLength: 10000000, pattern: nil)
     public var content: String
+    public var stepwise: Bool?
 
-    public init(content: String) {
+    public init(content: String, stepwise: Bool? = nil) {
         self.content = content
+        self.stepwise = stepwise
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case content
+        case stepwise
     }
 
     // Encodable protocol methods
@@ -25,6 +28,7 @@ public struct PreviewImport: Sendable, Codable, Hashable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(content, forKey: .content)
+        try container.encodeIfPresent(stepwise, forKey: .stepwise)
     }
 }
 

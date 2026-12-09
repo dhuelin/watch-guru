@@ -135,7 +135,7 @@ class OpenApiSpecTest {
         /** Also a record. The value is irrelevant here; the document is not. */
         @Bean
         ImportProperties importProperties() {
-            return new ImportProperties(50);
+            return new ImportProperties(50, java.time.Duration.ofSeconds(20));
         }
 
         /** Also a record. */

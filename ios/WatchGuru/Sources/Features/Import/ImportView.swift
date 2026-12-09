@@ -55,7 +55,7 @@ struct ImportView: View {
     /// `.data` is last and deliberate: several providers hand back a `.csv`
     /// with no better type than that, and a picker greying out the file
     /// somebody just downloaded is a dead end with no explanation.
-    private static let readableTypes: [UTType] = [.commaSeparatedText, .plainText, .text, .data]
+    private static let readableTypes: [UTType] = [.commaSeparatedText, .json, .plainText, .text, .data]
 
     @ViewBuilder
     private func content(model: ImportModel) -> some View {
@@ -64,6 +64,10 @@ struct ImportView: View {
             chooseFile
         case .reading:
             busy("Reading the file…")
+        case .matching(let done, let total):
+            // A TV Time export is hundreds of titles, matched a batch at a
+            // time; a count that moves says it has not stalled.
+            busy("Matching titles… \(done) of \(total)")
         case .committing:
             busy("Importing…")
         case .previewing(let preview):
@@ -80,7 +84,7 @@ struct ImportView: View {
                 Button("Choose a file") { picking = true }
             }
             Section("Files this reads") {
-                Text("IMDb (Lists or Ratings → Export), Letterboxd (Settings → Import & Export), Netflix (Viewing activity → Download all), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick.")
+                Text("IMDb (Lists or Ratings → Export), Letterboxd (Settings → Import & Export), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -239,6 +243,7 @@ private struct PreviewList: View {
         case .imdb: return "Read as an IMDb export"
         case .letterboxd: return "Read as a Letterboxd export"
         case .netflix: return "Read as a Netflix export"
+        case .tvTime: return "Read as a TV Time export"
         case .unknown: return "Read as an unrecognised file"
         }
     }
@@ -276,6 +281,11 @@ private struct MatchedRow: View {
     /// Episode, date, rating, and anything the matcher wants to say.
     static func detail(for row: ImportRowResponse) -> String? {
         var parts: [String] = []
+        // The server marks a "want to watch" row by its reference; it is
+        // added to the Watchlist and records no viewing.
+        if row.sourceRef.hasPrefix("watchlist:") {
+            parts.append(String(localized: "Goes to your Watchlist"))
+        }
         if let code = row.episodeCode { parts.append(code) }
         if let watchedAt = row.watchedAt {
             parts.append(watchedAt.formatted(date: .abbreviated, time: .omitted))

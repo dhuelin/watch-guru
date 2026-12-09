@@ -136,7 +136,7 @@
 "Bring in what you have already watched. Nothing is added to your library until you have seen what the file contains and said yes." = "Bring in what you have already watched. Nothing is added to your library until you have seen what the file contains and said yes.";
 "Choose a file" = "Choose a file";
 "Files this reads" = "Files this reads";
-"IMDb (Lists or Ratings → Export), Letterboxd (Settings → Import & Export), Netflix (Viewing activity → Download all), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick." = "IMDb (Lists or Ratings → Export), Letterboxd (Settings → Import & Export), Netflix (Viewing activity → Download all), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick.";
+"IMDb (Lists or Ratings → Export), Letterboxd (Settings → Import & Export), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick." = "IMDb (Lists or Ratings → Export), Letterboxd (Settings → Import & Export), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick.";
 "Import" = "Import";
 "Import a watch history" = "Import a watch history";
 "Import another file" = "Import another file";
@@ -866,3 +866,9 @@
 "Remove 1 title from your library?" = "Remove 1 title from your library?";
 "Their status and your ratings go with them. Your viewing history is kept." = "Their status and your ratings go with them. Your viewing history is kept.";
 "Nothing watched" = "Nothing watched";
+
+/* TV Time import (#175) */
+"Matching titles… %lld of %lld" = "Matching titles… %lld of %lld";
+"The import stopped part-way. Import the same file again to add the rest; nothing is added twice." = "The import stopped part-way. Import the same file again to add the rest; nothing is added twice.";
+"Read as a TV Time export" = "Read as a TV Time export";
+"Goes to your Watchlist" = "Goes to your Watchlist";

@@ -111,6 +111,19 @@ public class CatalogService {
                 : new ProviderSearchPage(suitable, trending.page(), trending.totalPages(), trending.totalResults());
     }
 
+    /**
+     * The provider's id for a title another catalogue names by its own id.
+     * A network call; nothing is written.
+     */
+    public java.util.Optional<Long> findByExternalId(TitleType titleType,
+                                                     MetadataProvider.ExternalSource source,
+                                                     String externalId) {
+        if (externalId == null || externalId.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        return provider.findByExternalId(titleType, source, externalId.trim());
+    }
+
     @Cacheable(cacheNames = CacheConfig.SEARCH_CACHE,
             key = "T(java.util.Objects).toString(#query).trim().toLowerCase() + '|' + #page + '|' "
                     + "+ T(java.util.Objects).toString(#language)")

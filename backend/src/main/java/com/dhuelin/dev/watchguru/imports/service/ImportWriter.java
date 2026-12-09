@@ -76,6 +76,21 @@ public class ImportWriter {
             return false;
         }
 
+        if (row.row().isWatchlistOnly()) {
+            // Something the user meant to watch: a library entry and nothing
+            // else. A title already in the library keeps whatever state it
+            // has -- "want to watch" from an old export must not demote
+            // something they have since finished.
+            if (items.findByUserIdAndTitleId(user.getId(), title.getId()).isPresent()) {
+                return false;
+            }
+            WatchlistItem fresh = new WatchlistItem(user, title, WatchStatus.WATCHLIST);
+            fresh.setOrigin(WatchOrigin.FILE_IMPORT);
+            fresh.setOriginRef(row.row().sourceRef());
+            items.save(fresh);
+            return true;
+        }
+
         // Checked before anything is written. An episode row whose episode
         // was never resolved used to create the library entry and apply its
         // rating on the way to returning false, so a row the import reported

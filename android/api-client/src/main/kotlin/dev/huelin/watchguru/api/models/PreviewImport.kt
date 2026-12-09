@@ -32,13 +32,17 @@ import kotlinx.serialization.Contextual
  * 
  *
  * @param content 
+ * @param stepwise 
  */
 @Serializable
 
 data class PreviewImport (
 
     @SerialName(value = "content")
-    val content: kotlin.String
+    val content: kotlin.String,
+
+    @SerialName(value = "stepwise")
+    val stepwise: kotlin.Boolean? = null
 
 ) {
 

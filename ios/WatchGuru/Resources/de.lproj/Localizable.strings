@@ -132,7 +132,7 @@
 "Bring in what you have already watched. Nothing is added to your library until you have seen what the file contains and said yes." = "Bring mit, was du schon gesehen hast. Nichts kommt in deine Bibliothek, bevor du gesehen hast, was in der Datei steht, und zugestimmt hast.";
 "Choose a file" = "Datei wählen";
 "Files this reads" = "Diese Dateien werden gelesen";
-"IMDb (Lists or Ratings → Export), Letterboxd (Settings → Import & Export), Netflix (Viewing activity → Download all), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick." = "IMDb (Listen oder Bewertungen → Export), Letterboxd (Einstellungen → Import & Export), Netflix (Sehaktivität → Alle herunterladen) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen.";
+"IMDb (Lists or Ratings → Export), Letterboxd (Settings → Import & Export), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick." = "IMDb (Listen oder Bewertungen → Export), Letterboxd (Einstellungen → Import & Export), Netflix (Sehaktivität → Alle herunterladen), TV Time (die Dateien tvtime-movies und tvtime-series aus TV Time Out) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen.";
 "Import" = "Import";
 "Import a watch history" = "Sehverlauf importieren";
 "Import another file" = "Weitere Datei importieren";
@@ -857,3 +857,9 @@
 "Remove 1 title from your library?" = "1 Titel aus der Bibliothek entfernen?";
 "Their status and your ratings go with them. Your viewing history is kept." = "Status und Bewertungen werden mit entfernt. Dein Verlauf bleibt erhalten.";
 "Nothing watched" = "Nichts gesehen";
+
+/* TV Time import (#175) */
+"Matching titles… %lld of %lld" = "Titel werden zugeordnet… %lld von %lld";
+"The import stopped part-way. Import the same file again to add the rest; nothing is added twice." = "Der Import wurde unterbrochen. Importiere dieselbe Datei noch einmal, um den Rest hinzuzufügen; nichts wird doppelt hinzugefügt.";
+"Read as a TV Time export" = "Gelesen als TV-Time-Export";
+"Goes to your Watchlist" = "Kommt auf deine Merkliste";
