@@ -183,6 +183,9 @@ struct TasteDeckStep: View {
             }
         }
         .disabled(model.cards.isEmpty || leaving != nil)
+        // Pinned left to right: a swipe right is "Seen" in every language,
+        // so the button for it stays on the right, under the stamp.
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private var notInterestedButton: some View {
@@ -468,16 +471,18 @@ struct TasteCardView: View {
     /// SEEN, WANT and NOPE, fading in with the drag.
     private var stamps: some View {
         ZStack {
-            stamp("SEEN", color: .green, angle: -14, strength: drag.width / 110)
+            stamp("SEEN", color: .green, angle: -14, strength: drag.width / 110) // a11y: glyph on artwork
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(.top, 70).padding(.leading, 20)
-            stamp("NOPE", color: .orange, angle: 14, strength: -drag.width / 110)
+            stamp("NOPE", color: .orange, angle: 14, strength: -drag.width / 110) // a11y: glyph on artwork
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .padding(.top, 70).padding(.trailing, 20)
             stamp("WANT", color: .accentColor, angle: 0,
                   strength: abs(drag.width) < 60 ? -drag.height / 110 : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         }
+        // SEEN where the card goes when swiped right, whatever the language.
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
     }
 

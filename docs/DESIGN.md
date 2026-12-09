@@ -319,8 +319,10 @@ Non-negotiable, and covered in full by issue #23.
   announce "Mark season 1 episode 4 watched".
 - Contrast meets WCAG AA in both themes. Status colours are the likeliest
   failure, so `tools/check-accessibility.py` measures every text pair of both
-  themes in CI, and rejects system green, orange, yellow or red as an iOS
-  foreground (a decorative glyph opts out with `// a11y: glyph`).
+  themes in CI (including the system grouped backgrounds forms use), and
+  rejects system green, orange, yellow or red in any form on iOS (a
+  decorative glyph or a fill opts out with `// a11y: glyph`). Under white
+  text, such as a swipe action, use `Color.cautionFill` or `.negativeFill`.
 - Right-to-left works: iOS uses `chevron.backward/forward`, never
   `left/right`, and Android uses `Icons.AutoMirrored`. The same check enforces
   both; a physical swipe direction opts out with `// a11y: physical`.
