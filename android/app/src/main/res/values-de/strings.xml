@@ -118,6 +118,21 @@
     <string name="stats_hero_detail">%1$s · %2$s · %3$s</string>
     <string name="stats_current_streak">Tage in Folge</string>
     <string name="stats_longest_streak">Längste Strähne</string>
+    <string name="stats_hero_label">Geschaut · %1$s</string>
+    <plurals name="stats_hero_days">
+        <item quantity="one">Das ist %1$d Tag voller Geschichten.</item>
+        <item quantity="other">Das sind %1$d Tage voller Geschichten.</item>
+    </plurals>
+    <string name="stats_share">Teilen</string>
+    <plurals name="stats_share_text">
+        <item quantity="one">%1$d Stunde Filme und Serien, festgehalten mit Watch Guru.</item>
+        <item quantity="other">%1$d Stunden Filme und Serien, festgehalten mit Watch Guru.</item>
+    </plurals>
+    <string name="stats_activity_title">Jeder Tag, an dem du geschaut hast</string>
+    <string name="stats_activity_span">Letzte 26 Wochen</string>
+    <string name="stats_activity_less">Weniger</string>
+    <string name="stats_activity_more">Mehr</string>
+    <string name="cd_stats_activity">An %1$d der letzten %2$d Tage geschaut</string>
     <string name="stats_streak_rule">Gezählt werden aufeinanderfolgende Tage mit mindestens einer Sichtung. Gestern zählt noch mit, die Strähne reißt also nicht, bevor der Tag vorbei ist.</string>
     <string name="stats_by_month">Nach Monat</string>
     <string name="stats_by_genre">Nach Genre</string>

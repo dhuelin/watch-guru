@@ -122,6 +122,7 @@ Class | Method | HTTP request | Description
  - [CompleteTrakt](docs/CompleteTrakt.md)
  - [ConnectMediaServer](docs/ConnectMediaServer.md)
  - [CreateQuiz](docs/CreateQuiz.md)
+ - [DayBucket](docs/DayBucket.md)
  - [EpisodeResponse](docs/EpisodeResponse.md)
  - [ExchangeToken](docs/ExchangeToken.md)
  - [FeedItemResponse](docs/FeedItemResponse.md)

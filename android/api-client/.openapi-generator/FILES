@@ -12,6 +12,7 @@ docs/CompletePlex.md
 docs/CompleteTrakt.md
 docs/ConnectMediaServer.md
 docs/CreateQuiz.md
+docs/DayBucket.md
 docs/EpisodeResponse.md
 docs/ExchangeToken.md
 docs/FeedItemResponse.md
@@ -135,6 +136,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/CompletePlex.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CompleteTrakt.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ConnectMediaServer.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CreateQuiz.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/DayBucket.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/EpisodeResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ExchangeToken.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/FeedItemResponse.kt
@@ -223,6 +225,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/CompletePlexTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CompleteTraktTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ConnectMediaServerTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CreateQuizTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/DayBucketTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/EpisodeResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ExchangeTokenTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/FeedItemResponseTest.kt
