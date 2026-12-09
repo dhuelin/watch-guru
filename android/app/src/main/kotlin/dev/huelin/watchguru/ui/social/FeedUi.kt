@@ -234,7 +234,8 @@ fun FeedCard(
                 Poster(
                     url = item.posterUrl,
                     title = item.title,
-                    modifier = Modifier.width(72.dp).clip(MaterialTheme.shapes.small),
+                    // The title is read beside it.
+                    modifier = Modifier.width(72.dp).clip(MaterialTheme.shapes.small).clearAndSetSemantics {},
                 )
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -345,7 +346,7 @@ fun RecommendationCard(
                 Poster(
                     url = item.posterUrl,
                     title = item.title,
-                    modifier = Modifier.width(56.dp).clip(MaterialTheme.shapes.small),
+                    modifier = Modifier.width(56.dp).clip(MaterialTheme.shapes.small).clearAndSetSemantics {},
                 )
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),

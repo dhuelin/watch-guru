@@ -130,6 +130,7 @@ struct FriendsView: View {
 
     private func profile(_ own: OwnSocialProfileResponse, status: SocialStatusResponse) -> some View {
         List {
+            Group {
             Section {
                 HStack(spacing: 16) {
                     Avatar(name: own.name, handle: own.handle, size: 64)
@@ -218,6 +219,11 @@ struct FriendsView: View {
                 feedSection(own)
             }
             searchSection
+            }
+            // Every row on the card colour, so the profile rows and the feed's
+            // cards are one tone in dark mode too. Rows that set their own
+            // background (the people rail) keep it.
+            .listRowBackground(Color.cardBackground)
         }
         .searchable(text: $query, prompt: "Search by name or @handle")
         .textInputAutocapitalization(.never)
@@ -241,7 +247,7 @@ struct FriendsView: View {
                 Text("From people you follow")
             }
             .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+            .listRowInsets(EdgeInsets())
 
             if let recommendation = newestRecommendation {
                 CardRow {
@@ -317,11 +323,19 @@ struct FriendsView: View {
                 wanted[titleId] = .alreadyInLibrary
                 return
             }
-            _ = try await session.client.addToLibrary(AddToWatchlist(
+            // Through the offline layer like every other add, so it is
+            // counted, refreshes the widget, and survives a dropped network.
+            // Queued counts as added: it is stored and it will be sent.
+            let written = await session.offline.addToLibrary(AddToWatchlist(
                 providerId: title.providerId,
                 status: .watchlist,
                 titleType: AddToWatchlist.TitleType(rawValue: title.titleType.rawValue) ?? .movie
             ))
+            if case .failed(let refusal) = written {
+                wanted[titleId] = nil
+                failure = refusal.socialMessage
+                return
+            }
             wanted[titleId] = .added
         } catch {
             wanted[titleId] = nil
@@ -357,6 +371,8 @@ struct FriendsView: View {
 
     private func load() async {
         if let current = state.value { state = .refreshing(current) }
+        // A title added here may have been removed elsewhere since.
+        wanted = wanted.filter { $0.value == .adding }
         do {
             let status = try await session.client.socialStatus()
             state = .content(status)

@@ -9,6 +9,7 @@ import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.UiState
@@ -40,6 +41,7 @@ private const val DEBOUNCE_MS = 300L
 class FriendsViewModel @Inject constructor(
     private val social: SocialRepository,
     private val catalog: WatchGuruRepository,
+    private val offline: OfflineRepository,
 ) : ViewModel() {
 
     private val _status = MutableStateFlow<UiState<SocialStatusResponse>>(UiState.Loading)
@@ -84,6 +86,8 @@ class FriendsViewModel @Inject constructor(
     }
 
     fun load() {
+        // A title added here may have been removed elsewhere since.
+        _wanted.update { wanted -> wanted.filterValues { it == WantState.ADDING } }
         viewModelScope.launch {
             val current = _status.value
             if (current is UiState.Content) _status.value = UiState.Refreshing(current.value)
@@ -129,14 +133,17 @@ class FriendsViewModel @Inject constructor(
                 is ApiResult.Success -> if (title.value.library != null) {
                     WantState.ALREADY_IN_LIBRARY
                 } else {
-                    val added = catalog.addToLibrary(
+                    // Through the offline layer like every other add, so it is
+                    // counted, refreshes the widget, and survives a dropped
+                    // network. Queued counts as added: it will be sent.
+                    val written = offline.addToLibrary(
                         AddToWatchlist(
                             providerId = title.value.providerId,
                             titleType = AddToWatchlist.TitleType.valueOf(title.value.titleType.value),
                             status = AddToWatchlist.Status.WATCHLIST,
                         ),
                     )
-                    if (added is ApiResult.Failure) added else WantState.ADDED
+                    if (written is OfflineRepository.Written.Failed) written.failure else WantState.ADDED
                 }
             }
             when (outcome) {

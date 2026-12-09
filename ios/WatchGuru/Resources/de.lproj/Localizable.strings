@@ -630,8 +630,8 @@
 "Added to your watchlist" = "Zu deiner Merkliste hinzugefügt";
 "Opens their profile" = "Öffnet das Profil";
 "See all recommendations" = "Alle Empfehlungen ansehen";
-"Want to watch" = "Will ich sehen";
-"%@, watched in the last day" = "%@, hat in den letzten 24 Stunden geschaut";
+"Want to watch" = "Auf die Merkliste";
+"%@, watched in the last day" = "%@, hat in den letzten 24 Stunden etwas gesehen";
 "Adds %@ to your watchlist" = "Fügt %@ deiner Merkliste hinzu";
 "watched · %@" = "gesehen · %@";
 "%lld episodes" = "%lld Folgen";

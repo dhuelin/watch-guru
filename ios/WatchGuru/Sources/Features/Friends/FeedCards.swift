@@ -62,6 +62,7 @@ struct RecentPeopleRail: View {
                     }
                 }
                 .padding(.vertical, 4)
+                .padding(.horizontal, 4)
             }
         }
     }
@@ -112,6 +113,8 @@ struct FeedCard: View {
                     PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
                         .frame(width: posterWidth)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        // The title is read beside it.
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.title)
                             .font(.headline)
@@ -160,15 +163,18 @@ struct FeedCard: View {
                 .frame(minHeight: 44)
         case .adding, nil:
             Button(action: wantToWatch) {
-                Label("Want to watch", systemImage: "bookmark")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 34)
+                Group {
+                    if want == .adding {
+                        ProgressView()
+                    } else {
+                        Label("Want to watch", systemImage: "bookmark")
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 34)
             }
             .buttonStyle(.bordered)
             .disabled(want == .adding)
-            .overlay {
-                if want == .adding { ProgressView() }
-            }
             .accessibilityHint(Text("Adds \(item.title) to your watchlist"))
         }
     }
@@ -211,6 +217,7 @@ struct RecommendationCard: View {
                     PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
                         .frame(width: 56)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.title).font(.headline).lineLimit(2)
                         if let note = item.note, !note.isEmpty {
