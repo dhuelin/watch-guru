@@ -4,6 +4,9 @@ import dev.huelin.watchguru.api.apis.QuizControllerApi
 import dev.huelin.watchguru.api.apis.SocialControllerApi
 import dev.huelin.watchguru.api.models.AnswerQuiz
 import dev.huelin.watchguru.api.models.CreateQuiz
+import dev.huelin.watchguru.api.models.FlagQuiz
+import dev.huelin.watchguru.api.models.RateQuiz
+import dev.huelin.watchguru.api.models.UpdateQuiz
 import dev.huelin.watchguru.api.models.QuizQuestion
 import dev.huelin.watchguru.api.models.QuizResponse
 import dev.huelin.watchguru.api.models.QuizResultResponse
@@ -122,17 +125,74 @@ class SocialRepository(
         call { api.reportRecommendation(id, ReportUser(reason, note?.trim()?.ifEmpty { null })) }
 
     /** Quizzes the caller may take, 30 a page; about one title when [titleId] is given. */
-    suspend fun quizzes(titleId: Long?, page: Int): ApiResult<List<QuizSummaryResponse>> =
-        call { quizzes.listQuizzes(titleId, page) }
+    suspend fun quizzes(
+        titleId: Long?,
+        page: Int,
+        sort: QuizControllerApi.SortListQuizzes? = null,
+        difficulty: QuizLevel? = null,
+    ): ApiResult<List<QuizSummaryResponse>> =
+        call {
+            quizzes.listQuizzes(
+                titleId, page, sort,
+                difficulty?.let { level -> QuizControllerApi.DifficultyListQuizzes.entries.first { it.value == level.value } },
+            )
+        }
 
     suspend fun quiz(id: Long): ApiResult<QuizResponse> = call { quizzes.getQuiz(id) }
 
     suspend fun answerQuiz(id: Long, answers: List<Int>): ApiResult<QuizResultResponse> =
         call { quizzes.answerQuiz(id, AnswerQuiz(answers)) }.counted(UsageEvent.QUIZ_COMPLETED)
 
-    suspend fun createQuiz(titleId: Long, questions: List<QuizQuestion>): ApiResult<QuizResponse> =
-        call { quizzes.createQuiz(CreateQuiz(questions = questions, titleId = titleId)) }
-            .counted(UsageEvent.QUIZ_PUBLISHED)
+    suspend fun createQuiz(
+        titleId: Long,
+        questions: List<QuizQuestion>,
+        difficulty: QuizLevel,
+        upToSeason: Int?,
+    ): ApiResult<QuizResponse> =
+        call {
+            quizzes.createQuiz(
+                CreateQuiz(
+                    questions = questions,
+                    titleId = titleId,
+                    difficulty = CreateQuiz.Difficulty.entries.first { it.value == difficulty.value },
+                    upToSeason = upToSeason,
+                ),
+            )
+        }.counted(UsageEvent.QUIZ_PUBLISHED)
+
+    /** Changes one of the caller's own quizzes (#151). */
+    suspend fun updateQuiz(
+        id: Long,
+        questions: List<QuizQuestion>,
+        difficulty: QuizLevel,
+        upToSeason: Int?,
+    ): ApiResult<QuizResponse> =
+        call {
+            quizzes.updateQuiz(
+                id,
+                UpdateQuiz(
+                    questions = questions,
+                    difficulty = UpdateQuiz.Difficulty.entries.first { it.value == difficulty.value },
+                    upToSeason = upToSeason,
+                ),
+            )
+        }
+
+    /** Rates a quiz the caller took: stars, how hard it felt, or both (#151). */
+    suspend fun rateQuiz(id: Long, stars: Int?, difficulty: QuizLevel?): ApiResult<QuizSummaryResponse> =
+        call {
+            quizzes.rateQuiz(
+                id,
+                RateQuiz(
+                    stars = stars,
+                    difficulty = difficulty?.let { level -> RateQuiz.Difficulty.entries.first { it.value == level.value } },
+                ),
+            )
+        }
+
+    /** Flags a quiz, or one question of it (#151). */
+    suspend fun flagQuiz(id: Long, questionId: Long?, reason: FlagQuiz.Reason, note: String?): ApiResult<Unit> =
+        call { quizzes.flagQuiz(id, FlagQuiz(reason = reason, questionId = questionId, note = note?.trim()?.ifEmpty { null })) }
 
     suspend fun deleteQuiz(id: Long): ApiResult<Unit> = call { quizzes.deleteQuiz(id) }
 

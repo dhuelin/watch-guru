@@ -115,6 +115,25 @@ author as well when the quiz is bad enough on its own.
 UPDATE quiz SET removed_at = now() WHERE id = :quiz_id;
 ```
 
+**Players' flags on quizzes (#151).** A player who took a quiz can flag it, or
+one question, with a reason; `quiz_flag` keeps them. Three different players'
+open flags hide a question (`quiz_question.hidden_at`), five hide the quiz
+(`quiz.hidden_at`), and a quiz rated 1.5 stars or less by ten or more players is
+hidden too, from everybody but its author. Flags for OFFENSIVE or SPAM on a quiz
+somebody wrote also file a `user_report` (subject QUIZ), as above. The author
+sees what was flagged and why; changing a question settles its flags and shows
+it again, and an edit settles the flags on the quiz as a whole except offensive
+and spam. To look at what players flagged, and to lift a hide that was wrong:
+
+```sql
+SELECT f.quiz_id, f.question_id, f.reason, count(*) FROM quiz_flag f
+WHERE f.resolved_at IS NULL GROUP BY 1, 2, 3 ORDER BY 4 DESC;
+
+UPDATE quiz_flag SET resolved_at = now() WHERE quiz_id = :quiz_id AND resolved_at IS NULL;
+UPDATE quiz SET hidden_at = NULL WHERE id = :quiz_id;
+UPDATE quiz_question SET hidden_at = NULL WHERE quiz_id = :quiz_id;
+```
+
 **Then close the report**, whatever was decided, with a line saying what:
 
 ```sql
@@ -139,7 +158,8 @@ The quizzes the service ships with are in
 `backend/src/main/resources/social/quizzes/official.json`, one per title,
 keyed by `key`. Every start brings the database in line with the file: new
 ones are added, changed questions replace the old ones (scores stay), and a
-key taken out of the file takes its quiz down. They cannot be reported, and
+key taken out of the file takes its quiz down. They cannot be reported (players
+can flag them, and enough flags hide a question until the file is fixed), and
 the file is the only way to take one down: `removed_at` set by hand is cleared
 at the next start while the key is still in the file. At
 start the titles they are about are also fetched into the catalogue, so they

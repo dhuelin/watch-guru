@@ -22,7 +22,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -64,10 +67,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.FlagQuiz
 import dev.huelin.watchguru.api.models.QuizQuestionResponse
 import dev.huelin.watchguru.api.models.QuizResponse
 import dev.huelin.watchguru.api.models.QuizResultResponse
 import dev.huelin.watchguru.api.models.QuizSummaryResponse
+import dev.huelin.watchguru.data.QuizLevel
+import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.UiState
 
@@ -76,6 +82,7 @@ import dev.huelin.watchguru.ui.components.UiState
 fun QuizScreen(
     onBack: () -> Unit,
     onOpenTitle: (Long) -> Unit,
+    onEdit: (Long) -> Unit,
     viewModel: QuizViewModel = hiltViewModel(),
 ) {
     val quiz by viewModel.quiz.collectAsStateWithLifecycle()
@@ -84,11 +91,14 @@ fun QuizScreen(
     val result by viewModel.result.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
-    val reported by viewModel.reported.collectAsStateWithLifecycle()
+    val flagged by viewModel.flagged.collectAsStateWithLifecycle()
+    val spoilersAccepted by viewModel.spoilersAccepted.collectAsStateWithLifecycle()
     val gone by viewModel.gone.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var menu by remember { mutableStateOf(false) }
-    var reporting by rememberSaveable { mutableStateOf(false) }
+    /** What is being flagged: a question's id, [FLAG_WHOLE_QUIZ], or nothing. */
+    var flagTarget by rememberSaveable { mutableStateOf<Long?>(null) }
+    ReloadOnReturn(viewModel::resumed)
     var deleting by rememberSaveable { mutableStateOf(false) }
     var blocking by rememberSaveable { mutableStateOf(false) }
 
@@ -100,11 +110,11 @@ fun QuizScreen(
             viewModel.dismissFailure()
         }
     }
-    val reportedText = stringResource(R.string.social_reported)
-    LaunchedEffect(reported) {
-        if (reported) {
-            snackbar.showSnackbar(reportedText)
-            viewModel.dismissReported()
+    val flaggedText = stringResource(R.string.social_quiz_flag_thanks)
+    LaunchedEffect(flagged) {
+        if (flagged) {
+            snackbar.showSnackbar(flaggedText)
+            viewModel.dismissFlagged()
         }
     }
 
@@ -120,7 +130,7 @@ fun QuizScreen(
                     }
                 },
                 actions = {
-                    if (loaded != null && (loaded.mine || !loaded.official)) {
+                    if (loaded != null) {
                         Box {
                             IconButton(onClick = { menu = true }) {
                                 Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.social_more))
@@ -128,15 +138,20 @@ fun QuizScreen(
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 if (loaded.mine) {
                                     DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.social_quiz_edit)) },
+                                        enabled = !busy,
+                                        onClick = { menu = false; viewModel.startEditing(); onEdit(loaded.id) },
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text(stringResource(R.string.social_quiz_delete), color = MaterialTheme.colorScheme.error) },
                                         enabled = !busy,
                                         onClick = { menu = false; deleting = true },
                                     )
                                 } else {
                                     DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.social_report)) },
+                                        text = { Text(stringResource(R.string.social_quiz_flag_quiz)) },
                                         enabled = !busy,
-                                        onClick = { menu = false; reporting = true },
+                                        onClick = { menu = false; flagTarget = FLAG_WHOLE_QUIZ },
                                     )
                                     loaded.authorHandle?.let { handle ->
                                         DropdownMenuItem(
@@ -157,7 +172,16 @@ fun QuizScreen(
         when (val state = quiz) {
             is UiState.Content -> {
                 val done = result
-                if (done == null) {
+                val summary = state.value.quiz
+                if (done == null && summary.spoilerRisk && !summary.mine && !spoilersAccepted && summary.yourScore == null) {
+                    SpoilerGate(summary, onOpenTitle, onPlay = viewModel::acceptSpoilers, onLeave = onBack, modifier = modifier)
+                } else if (done == null && playable(state.value).isEmpty()) {
+                    FullScreenMessage(
+                        icon = Icons.Outlined.Quiz,
+                        message = stringResource(R.string.social_error_quiz_not_found),
+                        modifier = modifier,
+                    )
+                } else if (done == null) {
                     Asking(
                         quiz = state.value,
                         answers = answers,
@@ -168,6 +192,7 @@ fun QuizScreen(
                         onNext = viewModel::next,
                         onPrevious = viewModel::previous,
                         onSubmit = viewModel::submit,
+                        onEdit = { viewModel.startEditing(); onEdit(summary.id) },
                         modifier = modifier,
                     )
                 } else {
@@ -175,6 +200,9 @@ fun QuizScreen(
                         quiz = state.value,
                         answers = answers,
                         result = done,
+                        onStars = { viewModel.rate(stars = it) },
+                        onLevel = { viewModel.rate(level = it) },
+                        onFlag = { flagTarget = it },
                         onRetake = viewModel::retake,
                         onDone = onBack,
                         modifier = modifier,
@@ -186,11 +214,14 @@ fun QuizScreen(
         }
     }
 
-    if (reporting && loaded != null) {
-        ReportDialog(
-            name = stringResource(R.string.social_quiz_report_name, loaded.authorName.orEmpty()),
-            onSend = { reason, note -> viewModel.report(reason, note) },
-            onDismiss = { reporting = false },
+    val target = flagTarget
+    val content = (quiz as? UiState.Content)?.value
+    if (target != null && content != null) {
+        val question = content.questions.firstOrNull { it.id == target }
+        FlagQuizDialog(
+            question = question?.text,
+            onSend = { reason, note -> viewModel.flag(question?.id, reason, note) },
+            onDismiss = { flagTarget = null },
         )
     }
     val author = loaded?.authorHandle
@@ -264,6 +295,100 @@ private fun QuizHeader(summary: QuizSummaryResponse, onOpenTitle: (Long) -> Unit
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            QuizBadges(summary)
+        }
+    }
+}
+
+/** Before a quiz that goes further than the player has watched: say so, and let them choose. */
+@Composable
+private fun SpoilerGate(
+    summary: QuizSummaryResponse,
+    onOpenTitle: (Long) -> Unit,
+    onPlay: () -> Unit,
+    onLeave: () -> Unit,
+    modifier: Modifier,
+) {
+    Column(modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+        QuizHeader(summary, onOpenTitle)
+        Icon(
+            Icons.Outlined.VisibilityOff,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.tertiary,
+            modifier = Modifier.padding(top = 24.dp).size(48.dp),
+        )
+        Text(
+            stringResource(R.string.social_quiz_spoiler_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(top = 12.dp).semantics { heading() },
+        )
+        val scope = seasonScope(summary.upToSeason)
+        Text(
+            text = if (scope != null) {
+                stringResource(R.string.social_quiz_spoiler_seasons, scope)
+            } else {
+                stringResource(R.string.social_quiz_spoiler_whole)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        Button(onClick = onPlay, modifier = Modifier.padding(top = 8.dp)) {
+            Text(stringResource(R.string.social_quiz_spoiler_play))
+        }
+        TextButton(onClick = onLeave) { Text(stringResource(R.string.social_quiz_spoiler_leave)) }
+    }
+}
+
+/** For the author: what players flagged, so it can be fixed. */
+@Composable
+private fun AuthorNotice(quiz: QuizResponse, onEdit: () -> Unit) {
+    val flaggedQuestions = quiz.questions.withIndex().filter { (it.value.flagCount ?: 0) > 0 }
+    val quizFlags = quiz.quizFlags.orEmpty()
+    if (!quiz.quiz.mine || (!quiz.quiz.hidden && flaggedQuestions.isEmpty() && quizFlags.isEmpty())) return
+    OutlinedCard(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                stringResource(
+                    if (quiz.quiz.hidden) R.string.social_quiz_author_hidden else R.string.social_quiz_author_flagged,
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            flaggedQuestions.forEach { (index, question) ->
+                val reason = question.flagReason?.let { r -> FlagQuiz.Reason.entries.firstOrNull { it.value == r.value } }
+                Text(
+                    stringResource(
+                        R.string.social_quiz_author_question,
+                        index + 1,
+                        reason?.let { stringResource(flagLabel(it)) }.orEmpty(),
+                        question.flagCount ?: 0,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            quizFlags.forEach { flag ->
+                val reason = FlagQuiz.Reason.entries.firstOrNull { it.value == flag.reason.value }
+                Text(
+                    stringResource(
+                        R.string.social_quiz_author_whole,
+                        reason?.let { stringResource(flagLabel(it)) }.orEmpty(),
+                        flag.count,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (quiz.questions.any { it.hidden == true }) {
+                Text(
+                    stringResource(R.string.social_quiz_author_hidden_questions),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            OutlinedButton(onClick = onEdit, modifier = Modifier.padding(top = 8.dp)) {
+                Text(stringResource(R.string.social_quiz_edit))
+            }
         }
     }
 }
@@ -279,10 +404,12 @@ private fun Asking(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onSubmit: () -> Unit,
+    onEdit: () -> Unit,
     modifier: Modifier,
 ) {
-    val count = quiz.questions.size
-    val question: QuizQuestionResponse = quiz.questions.getOrNull(current) ?: return
+    val questions = playable(quiz)
+    val count = questions.size
+    val question: QuizQuestionResponse = questions.getOrNull(current) ?: return
     val chosen = answers.getOrNull(current)
     val last = current == count - 1
     Column(modifier.verticalScroll(rememberScrollState())) {
@@ -292,6 +419,7 @@ private fun Asking(
                 .padding(horizontal = 16.dp)
                 .widthIn(max = 600.dp),
         ) {
+            AuthorNotice(quiz, onEdit)
             LinearProgressIndicator(
                 progress = { (current + 1f) / count },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -365,6 +493,9 @@ private fun Scored(
     quiz: QuizResponse,
     answers: List<Int?>,
     result: QuizResultResponse,
+    onStars: (Int) -> Unit,
+    onLevel: (QuizLevel) -> Unit,
+    onFlag: (Long) -> Unit,
     onRetake: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier,
@@ -406,15 +537,24 @@ private fun Scored(
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
+        if (!quiz.quiz.mine) {
+            RateQuizCard(
+                stars = quiz.quiz.yourStars,
+                level = quiz.quiz.yourLevel,
+                onStars = onStars,
+                onLevel = onLevel,
+                modifier = Modifier.widthIn(max = 600.dp).padding(top = 24.dp),
+            )
+        }
         Column(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(top = 24.dp),
         ) {
-            quiz.questions.forEachIndexed { i, q ->
+            playable(quiz).forEachIndexed { i, q ->
                 val right = result.correct.getOrNull(i)
                 val mine = answers.getOrNull(i)
                 val ok = mine != null && mine == right
-                Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Column {
                     Row(verticalAlignment = Alignment.Top) {
                         Icon(
                             imageVector = if (ok) Icons.Outlined.CheckCircle else Icons.Outlined.Cancel,
@@ -422,7 +562,7 @@ private fun Scored(
                             tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                         )
                         Spacer(Modifier.width(8.dp))
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text(q.text, style = MaterialTheme.typography.titleSmall)
                             if (!ok && mine != null) {
                                 Text(
@@ -438,6 +578,15 @@ private fun Scored(
                                 )
                             }
                         }
+                        if (!quiz.quiz.mine) {
+                            IconButton(onClick = { onFlag(q.id) }) {
+                                Icon(
+                                    Icons.Outlined.Flag,
+                                    contentDescription = stringResource(R.string.social_quiz_flag_question_number, i + 1),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -449,5 +598,16 @@ private fun Scored(
             OutlinedButton(onClick = onRetake) { Text(stringResource(R.string.social_quiz_retake)) }
             Button(onClick = onDone) { Text(stringResource(R.string.social_quiz_done)) }
         }
+        if (!quiz.quiz.mine) {
+            Text(
+                stringResource(R.string.social_quiz_flag_footer),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
+
+/** The flag dialog's target for the quiz as a whole; question ids are positive. */
+private const val FLAG_WHOLE_QUIZ = -1L
