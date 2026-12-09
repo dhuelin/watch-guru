@@ -738,5 +738,8 @@
 "Your library is empty. Add titles first, then pick your favourites." = "Your library is empty. Add titles first, then pick your favourites.";
 "Couldn't save your favourites" = "Couldn't save your favourites";
 
+/* Cast row */
+"Cast" = "Cast";
+"%@ as %@" = "%@ as %@";
 /* Settings screen */
 "Settings" = "Settings";

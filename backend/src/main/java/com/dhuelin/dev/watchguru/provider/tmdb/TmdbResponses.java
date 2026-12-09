@@ -148,4 +148,22 @@ final class TmdbResponses {
     /** {@code /genre/{type}/list}. */
     record GenreList(List<Genre> genres) {
     }
+
+    /** /movie/{id}/credits, and /tv/{id}/aggregate_credits, whose roles sit in a list. */
+    record Credits(List<CastCredit> cast) {
+    }
+
+    record CastCredit(
+            Long id,
+            String name,
+            String character,
+            List<Role> roles,
+            @JsonProperty("profile_path") String profilePath,
+            Integer order
+    ) {
+    }
+
+    /** One role in aggregate credits, with how many episodes it covers. */
+    record Role(String character, @JsonProperty("episode_count") Integer episodeCount) {
+    }
 }

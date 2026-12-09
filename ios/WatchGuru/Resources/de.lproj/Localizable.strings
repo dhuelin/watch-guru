@@ -729,5 +729,8 @@
 "Your library is empty. Add titles first, then pick your favourites." = "Deine Bibliothek ist leer. Füge zuerst Titel hinzu und wähle dann deine Favoriten.";
 "Couldn't save your favourites" = "Favoriten konnten nicht gespeichert werden";
 
+/* Cast row */
+"Cast" = "Besetzung";
+"%@ as %@" = "%@ als %@";
 /* Settings screen */
 "Settings" = "Einstellungen";

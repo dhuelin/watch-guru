@@ -2239,6 +2239,36 @@
         "tags" : [ "title-controller" ]
       }
     },
+    "/api/v1/titles/{titleId}/cast" : {
+      "get" : {
+        "operationId" : "getCast",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "titleId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CastMemberResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cast-controller" ]
+      }
+    },
     "/api/v1/titles/{titleId}/seasons" : {
       "get" : {
         "operationId" : "getSeasons",
@@ -2372,6 +2402,25 @@
           }
         },
         "required" : [ "airedEpisodes", "alreadyWatched", "newlyMarked", "titleId", "watchedEpisodes" ]
+      },
+      "CastMemberResponse" : {
+        "type" : "object",
+        "properties" : {
+          "character" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "personId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "profileUrl" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "personId" ]
       },
       "CommitImport" : {
         "type" : "object",
