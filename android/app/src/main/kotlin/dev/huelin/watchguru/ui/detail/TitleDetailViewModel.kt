@@ -331,10 +331,14 @@ class TitleDetailViewModel @Inject constructor(
             val code = progress.nextEpisodeCode
             val name = progress.nextEpisodeName
             val written = offline.markEpisodeWatched(next, titleId)
-            // Busy only for the write itself: the reads below fill in the
-            // sheet, and the rating on it must answer while they run.
-            _marking.value = false
-            if (written is OfflineRepository.Written.Failed) return@launch
+            // Busy until progress has moved on: before that the big button
+            // still names the episode just logged, and a second tap would log
+            // it twice. The rating on the sheet has its own busy state, so it
+            // answers throughout.
+            if (written is OfflineRepository.Written.Failed) {
+                _marking.value = false
+                return@launch
+            }
 
             // The sheet opens as soon as the mark is in, and holds its own
             // copy of the title's name and rating: the screen behind it
@@ -355,7 +359,10 @@ class TitleDetailViewModel @Inject constructor(
                 // Kept until the new figure arrives, so the line does not blink.
                 streak = previous?.streak,
             )
-            if (!sent) return@launch
+            if (!sent) {
+                _marking.value = false
+                return@launch
+            }
 
             refreshProgress()
             val after = _progress.value
@@ -364,6 +371,7 @@ class TitleDetailViewModel @Inject constructor(
                     next = after?.nextEpisodeCode?.let { LoggedEpisode.Next(it, after.nextEpisodeName) },
                 )
             }
+            _marking.value = false
             streak()?.let { streak -> _loggedEpisode.update { it?.copy(streak = streak) } }
         }
     }

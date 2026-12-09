@@ -280,10 +280,11 @@ final class TitleDetailModel {
         let code = progress.nextEpisodeCode
         let name = progress.nextEpisodeName
         let outcome = await offline.markEpisodeWatched(episodeId: next, titleId: titleId)
-        // Busy only for the write itself: the reads below fill in the sheet,
-        // and the rating on it must answer while they run.
-        isMarking = false
-        if case .failed = outcome { return }
+        // Busy until progress has moved on: before that the big button still
+        // names the episode just logged, and a second tap would log it twice.
+        // The rating on the sheet has its own busy state, so it answers
+        // throughout.
+        if case .failed = outcome { isMarking = false; return }
 
         // The sheet opens as soon as the mark is in, and holds its own copy
         // of the title's name and rating: the screen behind it reloads after
@@ -304,7 +305,7 @@ final class TitleDetailModel {
             // Kept until the new figure arrives, so the line does not blink.
             streak: previous?.streak)
 
-        guard sent else { return }
+        guard sent else { isMarking = false; return }
         onWatched?()
         // The episode list as well: its row and its season's "5 of 6"
         // went stale otherwise, beside a progress bar that had moved on.
@@ -312,6 +313,7 @@ final class TitleDetailModel {
         loggedEpisode?.next = self.progress.flatMap { progress in
             progress.nextEpisodeCode.map { LoggedEpisode.Next(code: $0, name: progress.nextEpisodeName) }
         }
+        isMarking = false
         await refreshSeasons()
         if let streak = await streak() { loggedEpisode?.streak = streak }
     }
@@ -324,9 +326,8 @@ final class TitleDetailModel {
     /// The sheet shows the new value at once rather than after the reload
     /// behind it, which offline would never come, and puts the old one back
     /// if the write is refused.
-    func rateFromSheet(_ rating: Int?) async {
+    func rateFromSheet(_ rating: Int?, previous: Int?) async {
         guard let itemId = loggedEpisode?.itemId, !isRating else { return }
-        let previous = loggedEpisode?.rating
         loggedEpisode?.rating = rating
 
         isRating = true

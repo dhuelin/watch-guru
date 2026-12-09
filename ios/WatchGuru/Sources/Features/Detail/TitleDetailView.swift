@@ -79,7 +79,14 @@ struct TitleDetailView: View {
                     logged: logged,
                     isMarking: model.isMarking,
                     isRating: model.isRating,
-                    setRating: { rating in Task { await model.rateFromSheet(rating) } },
+                    setRating: { rating in
+                        // Set before the task starts, so the stars never
+                        // flash the old value when the finger lifts.
+                        guard !model.isRating else { return }
+                        let previous = model.loggedEpisode?.rating
+                        model.loggedEpisode?.rating = rating
+                        Task { await model.rateFromSheet(rating, previous: previous) }
+                    },
                     markNext: { Task { await model.markNextEpisodeWatched() } }
                 )
             }
