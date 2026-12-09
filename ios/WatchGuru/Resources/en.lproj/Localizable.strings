@@ -707,3 +707,15 @@
 "%lld out of 10" = "%lld out of 10";
 "Saved. It will be sent when you are back online." = "Saved. It will be sent when you are back online.";
 "Slide across the stars, or tap. Half a star is an odd number." = "Slide across the stars, or tap. Half a star is an odd number.";
+
+/* Friends feed cards */
+"Added to your watchlist" = "Added to your watchlist";
+"Opens their profile" = "Opens their profile";
+"See all recommendations" = "See all recommendations";
+"Want to watch" = "Want to watch";
+"%@, watched in the last day" = "%@, watched in the last day";
+"Adds %@ to your watchlist" = "Adds %@ to your watchlist";
+"watched · %@" = "watched · %@";
+"%lld episodes" = "%lld episodes";
+"%@ recommends to you" = "%@ recommends to you";
+"“%@”" = "“%@”";

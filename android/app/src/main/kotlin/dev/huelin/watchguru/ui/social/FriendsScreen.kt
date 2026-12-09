@@ -75,6 +75,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.FeedItemResponse
+import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
@@ -111,6 +112,8 @@ fun FriendsScreen(
     val results by viewModel.results.collectAsStateWithLifecycle()
     val feed by viewModel.feed.collectAsStateWithLifecycle()
     val feedMore by viewModel.feedMore.collectAsStateWithLifecycle()
+    val newestRecommendation by viewModel.newestRecommendation.collectAsStateWithLifecycle()
+    val wanted by viewModel.wanted.collectAsStateWithLifecycle()
     val leaving by viewModel.leaving.collectAsStateWithLifecycle()
     val actionFailure by viewModel.actionFailure.collectAsStateWithLifecycle()
     var menuOpen by remember { mutableStateOf(false) }
@@ -204,6 +207,9 @@ fun FriendsScreen(
                     feedMore = feedMore,
                     onMoreFeed = viewModel::loadMoreFeed,
                     onRetryFeed = viewModel::retryFeed,
+                    newestRecommendation = newestRecommendation,
+                    wanted = wanted,
+                    onWantToWatch = viewModel::wantToWatch,
                     onOpenTitle = onOpenTitle,
                     onEditProfile = onEditProfile,
                     onOpenUser = onOpenUser,
@@ -292,6 +298,9 @@ private fun ProfileAndSearch(
     feedMore: FeedMore,
     onMoreFeed: () -> Unit,
     onRetryFeed: () -> Unit,
+    newestRecommendation: RecommendationResponse?,
+    wanted: Map<Long, WantState>,
+    onWantToWatch: (Long) -> Unit,
     onOpenTitle: (Long) -> Unit,
     onEditProfile: () -> Unit,
     onOpenUser: (String) -> Unit,
@@ -408,7 +417,20 @@ private fun ProfileAndSearch(
         when (results) {
             // Nothing typed: what the people one follows have been watching.
             is UiState.Empty -> if (!own.hidden && own.guidelinesAccepted) {
-                feedItems(own, feed, feedMore, onMoreFeed, onRetryFeed, onOpenTitle, onOpenUser, onEditProfile)
+                feedItems(
+                    own = own,
+                    feed = feed,
+                    more = feedMore,
+                    onMore = onMoreFeed,
+                    onRetry = onRetryFeed,
+                    recommendation = newestRecommendation,
+                    wanted = wanted,
+                    onWantToWatch = onWantToWatch,
+                    onOpenRecommendations = onOpenRecommendations,
+                    onOpenTitle = onOpenTitle,
+                    onOpenUser = onOpenUser,
+                    onEditProfile = onEditProfile,
+                )
             }
             is UiState.Loading -> item(key = "loading") {
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -438,6 +460,10 @@ private fun LazyListScope.feedItems(
     more: FeedMore,
     onMore: () -> Unit,
     onRetry: () -> Unit,
+    recommendation: RecommendationResponse?,
+    wanted: Map<Long, WantState>,
+    onWantToWatch: (Long) -> Unit,
+    onOpenRecommendations: () -> Unit,
     onOpenTitle: (Long) -> Unit,
     onOpenUser: (String) -> Unit,
     onEditProfile: () -> Unit,
@@ -454,6 +480,17 @@ private fun LazyListScope.feedItems(
     }
     when (feed) {
         is UiState.Content -> {
+            item(key = "feed-people") { RecentPeopleRail(feed.value, onOpenPerson = onOpenUser) }
+            if (recommendation != null) {
+                item(key = "feed-recommendation") {
+                    RecommendationCard(
+                        item = recommendation,
+                        onOpenTitle = onOpenTitle,
+                        onSeeAll = onOpenRecommendations,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
+                    )
+                }
+            }
             itemsIndexed(
                 feed.value,
                 key = { index, it -> "feed-$index-${it.handle}-${it.titleId}-${it.watchedAt}" },
@@ -461,7 +498,14 @@ private fun LazyListScope.feedItems(
                 if (index >= feed.value.size - 5) {
                     LaunchedEffect(feed.value.size) { onMore() }
                 }
-                FeedRow(entry, showPerson = true, onOpenTitle = onOpenTitle, onOpenPerson = onOpenUser)
+                FeedCard(
+                    item = entry,
+                    want = wanted[entry.titleId],
+                    onOpenTitle = onOpenTitle,
+                    onOpenPerson = onOpenUser,
+                    onWantToWatch = onWantToWatch,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
+                )
             }
             when (more) {
                 FeedMore.LOADING -> item(key = "feed-more") {

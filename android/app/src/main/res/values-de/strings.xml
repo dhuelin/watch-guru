@@ -696,4 +696,17 @@
     <string name="log_rate_series">Serie bewerten</string>
     <string name="log_rating_spoken">%1$d von 10</string>
     <string name="log_rating_hint">Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl.</string>
+    <!-- Friends feed cards -->
+    <string name="social_feed_person_recent">%1$s, hat in den letzten 24 Stunden etwas gesehen</string>
+    <plurals name="social_feed_card_episodes">
+        <item quantity="one">%d Folge</item>
+        <item quantity="other">%d Folgen</item>
+    </plurals>
+    <string name="social_feed_card_watched">gesehen · %1$s</string>
+    <string name="social_feed_want">Auf die Merkliste</string>
+    <string name="social_feed_want_added">Zu deiner Merkliste hinzugefügt</string>
+    <string name="social_feed_want_already">Schon in deiner Bibliothek</string>
+    <string name="social_feed_recommends">%1$s empfiehlt dir</string>
+    <string name="social_feed_quote">„%1$s“</string>
+    <string name="social_feed_see_all_recommendations">Alle Empfehlungen ansehen</string>
 </resources>
