@@ -441,16 +441,19 @@ public class SocialStore {
     /**
      * The episodes of the same series the same person watched at or before
      * this viewing and no earlier than {@code since}, newest first, without
-     * imports and catch-up marks: what the feed would put on one card with
+     * imports, catch-up marks and anything from before sharing started: what the feed would put on one card with
      * it, before the binge gap is applied. Just the viewing itself for a film.
      */
     public List<Moment> before(long eventId, Instant since) {
         return jdbc.query("""
                         SELECT o.id, o.watched_at FROM watch_event e
                         JOIN watch_event o ON o.user_id = e.user_id AND o.title_id = e.title_id
+                        JOIN social_profile p ON p.user_id = e.user_id
                         WHERE e.id = ?
                           AND (o.id = e.id OR (e.episode_id IS NOT NULL AND o.episode_id IS NOT NULL
                                AND o.watched_at <= e.watched_at AND o.watched_at >= ?
+                               AND o.created_at >= p.share_watching_since
+                               AND o.watched_at >= p.share_watching_since
                                AND o.origin <> 'FILE_IMPORT'
                                AND NOT EXISTS (SELECT 1 FROM watch_event d
                                                WHERE d.user_id = o.user_id AND d.title_id = o.title_id
