@@ -125,15 +125,19 @@ WHERE id = :report_id;
 **Lifting** a sanction after an appeal: `DELETE FROM social_sanction WHERE user_id = :user_id;`
 
 A ban outlives the account. If a banned account is deleted, a SHA-256 of its
-sign-in subject goes to `social_ban` (a database trigger, V26), and an account
-signing in with the same Apple or Google ID cannot make a profile; the app
-tells it Friends is not available. To lift one for an account that no longer
-exists, ask the person for their new account's id and run
+sign-in subject (the one it last signed in with) goes to `social_ban` (a
+database trigger, V26), and an account signing in with the same Apple or Google
+ID cannot make a profile for two years; the app tells it Friends is not
+available. Someone who comes back with a different Apple or Google ID is not
+caught. To lift one for an account that no longer exists, ask the person for
+their new account's id (it only matches if they used the same sign-in) and run
 `DELETE FROM social_ban WHERE subject_hash = (SELECT encode(sha256(convert_to(auth_subject, 'UTF8')), 'hex') FROM app_user WHERE id = :user_id);`
 
 A handle someone gives up (leaving, deleting the account, renaming) is held
 for its former owner for 14 days in `social_handle_hold`, and reads as taken to
-everybody else. To release one early: `DELETE FROM social_handle_hold WHERE handle = :handle;`
+everybody else. Only the handle given up last is held per person. To release
+one early, for example after banning someone for impersonation so the rightful
+owner can take it: `DELETE FROM social_handle_hold WHERE handle = :handle;`
 
 ## Changing the guidelines
 
@@ -166,6 +170,7 @@ Friends is not available. Nothing is deleted.
 ## Later
 
 - An admin screen instead of SQL, and a notification when a report arrives.
-- Account-level bans.
+- Bans that also catch a different Apple or Google ID (today a ban kept after
+  deletion matches only the sign-in last used).
 - Free text (quiz questions, recommendation notes) is checked by the word list
   and refuses links; a better filter is worth it once there is volume.

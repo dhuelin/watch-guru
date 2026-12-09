@@ -458,11 +458,45 @@ class SocialOverHttpTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(SocialException.BANNED));
         // Only a hash of the sign-in is kept, never the sign-in itself.
+        String hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(subject.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM social_ban WHERE subject_hash = ?", Integer.class,
+                hash)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM social_ban WHERE subject_hash = ?", Integer.class,
                 subject)).isZero();
 
         // Somebody else is not caught by it.
         as(alice, get("/api/v1/social/me")).andExpect(jsonPath("$.banned").value(false));
+    }
+
+    @Test
+    @DisplayName("a hidden (not banned) account that is deleted leaves nothing behind")
+    void hideIsNotCarriedOver() throws Exception {
+        String subject = "test:hide-" + seed;
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        jdbc.update("UPDATE app_user SET auth_subject = ? WHERE id = (SELECT user_id FROM social_profile WHERE handle = ?)",
+                subject, bobHandle);
+        sanction(bobHandle, "hidden_at");
+        as(bob, delete("/api/v1/me")).andExpect(status().isNoContent());
+
+        AppUser again = users.save(new AppUser("bob-hide-" + seed + "@example.com", "Bob Legal-Name"));
+        jdbc.update("UPDATE app_user SET auth_subject = ? WHERE id = ?", subject, again.getId());
+        String bobAgain = "Bearer " + tokens.issue(again, Instant.now()).token();
+        as(bobAgain, get("/api/v1/social/me")).andExpect(jsonPath("$.banned").value(false));
+        profile(bobAgain, "bob4_" + seed, "Bob", "EVERYONE").andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("renaming again and again holds only the handle given up last")
+    void oneHoldPerOwner() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(alice, "alice2_" + seed, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(alice, "alice3_" + seed, "Alice", "EVERYONE").andExpect(status().isOk());
+
+        profile(bob, aliceHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        profile(carol, "alice2_" + seed, "Carol", "EVERYONE")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_TAKEN));
     }
 
     @Test

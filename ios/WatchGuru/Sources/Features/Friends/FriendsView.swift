@@ -115,11 +115,14 @@ struct FriendsView: View {
         // an invite whose button can only fail.
         let banned = status.banned == true
         return ContentUnavailableView {
-            Label(banned ? "Friends is not available" : "Find your friends",
-                  systemImage: banned ? "person.2.slash" : "person.2")
+            if banned {
+                Label("Friends is not available", systemImage: "person.2.slash")
+            } else {
+                Label("Find your friends", systemImage: "person.2")
+            }
         } description: {
             if banned {
-                Text("A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before.")
+                Text("A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev.")
             } else {
                 Text("Make a profile to find friends and follow each other. What you watch stays private unless you choose to share it with your followers.")
             }

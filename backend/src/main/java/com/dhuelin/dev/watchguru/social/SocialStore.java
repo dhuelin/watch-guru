@@ -699,7 +699,7 @@ public class SocialStore {
                             OR EXISTS (SELECT 1 FROM app_user u
                                        JOIN social_ban b
                                          ON b.subject_hash = encode(sha256(convert_to(u.auth_subject, 'UTF8')), 'hex')
-                                       WHERE u.id = ?)""",
+                                       WHERE u.id = ? AND b.banned_at > now() - INTERVAL '2 years')""",
                 Boolean.class, userId, userId));
     }
 
@@ -720,6 +720,14 @@ public class SocialStore {
                 "SELECT count(*) FROM follow_log WHERE follower_id = ? AND created_at >= ?",
                 Integer.class, followerId, Timestamp.from(since));
         return count == null ? 0 : count;
+    }
+
+    /**
+     * Holds the user's follow cap until the transaction ends, so parallel
+     * follows cannot all pass the check before any of them is counted.
+     */
+    public void lockFollowCap(long followerId) {
+        jdbc.queryForList("SELECT pg_advisory_xact_lock(?, ?)", 9601, (int) followerId);
     }
 
     /** Counts a follow or request towards the daily cap, and forgets entries too old to count. */

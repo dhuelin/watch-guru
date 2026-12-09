@@ -537,6 +537,7 @@ public class SocialService {
         if (target.userId() == viewer) {
             throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.SELF, "You cannot follow yourself.");
         }
+        store.lockFollowCap(viewer);
         boolean fresh = store.followStatus(viewer, target.userId()).isEmpty();
         if (fresh && store.followsSince(viewer, clock.instant().minus(Duration.ofDays(1))) >= FOLLOWS_PER_DAY) {
             throw new SocialException(HttpStatus.TOO_MANY_REQUESTS, SocialException.TOO_MANY_FOLLOWS,

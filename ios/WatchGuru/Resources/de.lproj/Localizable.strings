@@ -783,4 +783,4 @@
 "%@ and %lld others watched this" = "%1$@ und %2$lld weitere haben das gesehen";
 "1 episode" = "1 Folge";
 "Friends is not available" = "Freunde ist nicht verfügbar";
-"A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before." = "Ein Moderator hat dieses Konto wegen Verstößen gegen die Community-Richtlinien von Freunde ausgeschlossen. Alles andere in Watch Guru funktioniert wie bisher.";
+"A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "Ein Moderator hat dieses Konto wegen Verstößen gegen die Community-Richtlinien von Freunde ausgeschlossen. Alles andere in Watch Guru funktioniert wie bisher. Falls das ein Irrtum ist, schreib an support@huelin.dev.";
