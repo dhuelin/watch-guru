@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.SeasonsResponse
+import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.api.models.TitleProgress
 import dev.huelin.watchguru.api.models.TitleResponse
@@ -22,11 +23,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 @HiltViewModel
 class TitleDetailViewModel @Inject constructor(
@@ -73,6 +76,13 @@ class TitleDetailViewModel @Inject constructor(
     /** What happened to the last film viewing logged here, if any. */
     private val _filmLog = MutableStateFlow<FilmLog?>(null)
     val filmLog: StateFlow<FilmLog?> = _filmLog.asStateFlow()
+
+    /**
+     * The episode just marked with the big button, for the sheet that follows
+     * it. Null when no sheet should show.
+     */
+    private val _loggedEpisode = MutableStateFlow<LoggedEpisode?>(null)
+    val loggedEpisode: StateFlow<LoggedEpisode?> = _loggedEpisode.asStateFlow()
 
     /** Null for films, which have no seasons. */
     private val _seasons = MutableStateFlow<SeasonsResponse?>(null)
@@ -310,17 +320,108 @@ class TitleDetailViewModel @Inject constructor(
      * server owns what "next" means and the two must not disagree.
      */
     fun markNextEpisodeWatched() {
-        val next = _progress.value?.nextEpisodeId ?: return
+        val progress = _progress.value ?: return
+        val next = progress.nextEpisodeId ?: return
         if (_marking.value) return
 
         viewModelScope.launch {
             _marking.value = true
-            if (offline.markEpisodeWatched(next, titleId) is OfflineRepository.Written.Sent) {
-                refreshProgress()
+            // Read before the mark: afterwards progress points at the episode
+            // after this one.
+            val code = progress.nextEpisodeCode
+            val name = progress.nextEpisodeName
+            val written = offline.markEpisodeWatched(next, titleId)
+            // Busy until progress has moved on: before that the big button
+            // still names the episode just logged, and a second tap would log
+            // it twice. The rating on the sheet has its own busy state, so it
+            // answers throughout.
+            if (written is OfflineRepository.Written.Failed) {
+                _marking.value = false
+                return@launch
+            }
+
+            // The sheet opens as soon as the mark is in, and holds its own
+            // copy of the title's name and rating: the screen behind it
+            // reloads after a rating, and a reload that fails offline must not
+            // take the sheet with it. From the sheet's last copy when one is
+            // open, so a failed reload in between cannot blank it on Next.
+            val previous = _loggedEpisode.value
+            val title = _title.value.contentOrNull()
+            val sent = written is OfflineRepository.Written.Sent
+            _loggedEpisode.value = LoggedEpisode(
+                code = code,
+                name = name,
+                titleName = previous?.titleName ?: title?.primaryTitle.orEmpty(),
+                itemId = previous?.itemId ?: title?.library?.itemId,
+                rating = if (previous != null) previous.rating else title?.library?.rating?.toDouble()?.roundToInt(),
+                watchedAt = LocalTime.now(),
+                queued = !sent,
+                // Kept until the new figure arrives, so the line does not blink.
+                streak = previous?.streak,
+            )
+            if (!sent) {
+                _marking.value = false
+                return@launch
+            }
+
+            refreshProgress()
+            val after = _progress.value
+            _loggedEpisode.update { logged ->
+                logged?.copy(
+                    next = after?.nextEpisodeCode?.let { LoggedEpisode.Next(it, after.nextEpisodeName) },
+                )
             }
             _marking.value = false
+            streak()?.let { streak -> _loggedEpisode.update { it?.copy(streak = streak) } }
         }
     }
+
+    /** Whether a rating from the sheet is on its way. */
+    private val _ratingBusy = MutableStateFlow(false)
+    val ratingBusy: StateFlow<Boolean> = _ratingBusy.asStateFlow()
+
+    /**
+     * Rates the series from the sheet after a mark.
+     *
+     * The sheet shows the new value at once rather than after the reload
+     * behind it, which offline would never come, and puts the old one back if
+     * the write is refused.
+     */
+    fun rateFromSheet(rating: Int?) {
+        val itemId = _loggedEpisode.value?.itemId ?: return
+        if (_ratingBusy.value) return
+        val previous = _loggedEpisode.value?.rating
+        _loggedEpisode.update { it?.copy(rating = rating) }
+        viewModelScope.launch {
+            _ratingBusy.value = true
+            if (offline.updateLibraryItem(itemId, ratingUpdate(rating)) is OfflineRepository.Written.Failed) {
+                _loggedEpisode.update { it?.copy(rating = previous) }
+            } else {
+                load()
+            }
+            _ratingBusy.value = false
+        }
+    }
+
+    /** Closes the sheet after a mark. */
+    fun dismissLoggedEpisode() {
+        _loggedEpisode.value = null
+    }
+
+    /**
+     * The streak the sheet congratulates, or null when it could not be read.
+     *
+     * Streaks are whole-history whatever the period, so the smallest one is
+     * asked for: the figure wanted here is the same, for less work.
+     */
+    private suspend fun streak(): LoggedEpisode.Streak? =
+        when (val result = repository.stats(1, WatchHistoryControllerApi.PeriodGetStats.MONTH)) {
+            is ApiResult.Success -> LoggedEpisode.Streak(
+                current = result.value.currentStreakDays,
+                longest = result.value.longestStreakDays,
+            )
+            is ApiResult.Failure -> null
+        }
 
     private suspend fun refreshProgress() {
         // A film has no episode progress, and the endpoint says so with a 404
@@ -342,6 +443,30 @@ class TitleDetailViewModel @Inject constructor(
 
         /** The server refused it, and the user needs to know. */
         data class Failed(val failure: ApiResult.Failure) : FilmLog
+    }
+
+    /**
+     * One episode just logged, as the sheet after the big button shows it.
+     *
+     * A snapshot rather than a view of the screen behind it, so the sheet
+     * stays whole whatever that screen is doing.
+     */
+    data class LoggedEpisode(
+        val code: String?,
+        val name: String?,
+        val titleName: String,
+        /** Null when the title is not in the library, so there is nothing to rate. */
+        val itemId: Long?,
+        val rating: Int?,
+        val watchedAt: LocalTime,
+        /** Stored on the device, waiting for a network. */
+        val queued: Boolean,
+        /** The episode after this one, once the server has said what it is. */
+        val next: Next? = null,
+        val streak: Streak? = null,
+    ) {
+        data class Next(val code: String, val name: String?)
+        data class Streak(val current: Int, val longest: Int)
     }
 }
 

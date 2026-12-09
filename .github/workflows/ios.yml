@@ -1,13 +1,10 @@
 name: iOS
 
+# Pull requests only: the macOS build already ran on the pull request, so
+# merging it into main does not build again (saves macOS Actions minutes).
+# Run it by hand from the Actions tab when needed.
 on:
-  push:
-    branches: [main, dev]
-    paths:
-      - 'ios/**'
-      - 'tools/**'
-      - 'VERSION'
-      - '.github/workflows/ios.yml'
+  workflow_dispatch:
   pull_request:
     paths:
       - 'ios/**'

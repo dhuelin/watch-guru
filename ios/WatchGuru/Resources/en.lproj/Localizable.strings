@@ -195,7 +195,8 @@
 "Your webhook URL" = "Your webhook URL";
 
 /* MARK: SignIn */
-"Know what you've watched and where you left off." = "Know what you've watched and where you left off.";
+"Always know which episode you're on." = "Always know which episode you're on.";
+"Track films and series, see where to stream them, and share what you watch with friends." = "Track films and series, see where to stream them, and share what you watch with friends.";
 "Sign in with Apple" = "Sign in with Apple";
 "Watch Guru" = "Watch Guru";
 
@@ -242,6 +243,9 @@
 "iOS is not allowing Watch Guru to notify you." = "iOS is not allowing Watch Guru to notify you.";
 "Muted series" = "Muted series";
 "Notify me about new episodes" = "Notify me about new episodes";
+"About" = "About";
+"On" = "On";
+"Off" = "Off";
 "Turn a series off on its own screen. Switching one back on here removes it from this list." = "Turn a series off on its own screen. Switching one back on here removes it from this list.";
 "You have not muted anything. Every series in your library can notify you." = "You have not muted anything. Every series in your library can notify you.";
 
@@ -336,7 +340,15 @@
 /* History */
 "Rewatch" = "Rewatch";
 /* Stats */
-"Time watched" = "Time watched";
+"Time watched · %@" = "Time watched · %@";
+"That's %lld days of stories." = "That's %lld days of stories.";
+"%lld hours of films and series, tracked with Watch Guru." = "%lld hours of films and series, tracked with Watch Guru.";
+"Share" = "Share";
+"Every day you watched" = "Every day you watched";
+"Last 26 weeks" = "Last 26 weeks";
+"Less" = "Less";
+"More" = "More";
+"Watched on %lld of the last %lld days" = "Watched on %lld of the last %lld days";
 "Hours" = "Hours";
 /* Failures */
 "Offline" = "Offline";
@@ -682,3 +694,16 @@
 "Some answers could not be saved. Check your connection." = "Some answers could not be saved. Check your connection.";
 "Still watching it? Keep it in Up Next" = "Still watching it? Keep it in Up Next";
 "Your taste is updated" = "Your taste is updated";
+/* Log sheet after marking an episode */
+"Watched · %@" = "Watched · %@";
+"Watched" = "Watched";
+"%@ · Today, %@" = "%@ · Today, %@";
+"Next: %@ %@" = "Next: %@ %@";
+"%lld-day streak" = "%lld-day streak";
+"Your longest yet." = "Your longest yet.";
+"Your best is %lld days." = "Your best is %lld days.";
+"Rate the series" = "Rate the series";
+"%lld / 10" = "%lld / 10";
+"%lld out of 10" = "%lld out of 10";
+"Saved. It will be sent when you are back online." = "Saved. It will be sent when you are back online.";
+"Slide across the stars, or tap. Half a star is an odd number." = "Slide across the stars, or tap. Half a star is an odd number.";

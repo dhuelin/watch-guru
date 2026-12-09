@@ -187,7 +187,8 @@
 "Your webhook URL" = "Deine Webhook-URL";
 
 /* MARK: SignIn */
-"Know what you've watched and where you left off." = "Wisse, was du gesehen hast und wo du stehengeblieben bist.";
+"Always know which episode you're on." = "Immer wissen, bei welcher Folge du bist.";
+"Track films and series, see where to stream them, and share what you watch with friends." = "Behalte Filme und Serien im Blick, sieh, wo sie laufen, und teile mit Freunden, was du schaust.";
 "Sign in with Apple" = "Mit Apple anmelden";
 "Watch Guru" = "Watch Guru";
 
@@ -234,6 +235,9 @@
 "iOS is not allowing Watch Guru to notify you." = "iOS erlaubt Watch Guru nicht, dich zu benachrichtigen.";
 "Muted series" = "Stummgeschaltete Serien";
 "Notify me about new episodes" = "Über neue Folgen benachrichtigen";
+"About" = "Handlung";
+"On" = "Ein";
+"Off" = "Aus";
 "Turn a series off on its own screen. Switching one back on here removes it from this list." = "Eine Serie schaltest du auf ihrem eigenen Bildschirm ab. Schaltest du sie hier wieder ein, verschwindet sie aus dieser Liste.";
 "You have not muted anything. Every series in your library can notify you." = "Du hast nichts stummgeschaltet. Jede Serie in deiner Bibliothek kann dich benachrichtigen.";
 
@@ -328,7 +332,15 @@
 /* History */
 "Rewatch" = "Erneut gesehen";
 /* Stats */
-"Time watched" = "Gesehene Zeit";
+"Time watched · %@" = "Geschaut · %@";
+"That's %lld days of stories." = "Das sind %lld Tage voller Geschichten.";
+"%lld hours of films and series, tracked with Watch Guru." = "%lld Stunden Filme und Serien, festgehalten mit Watch Guru.";
+"Share" = "Teilen";
+"Every day you watched" = "Jeder Tag, an dem du geschaut hast";
+"Last 26 weeks" = "Letzte 26 Wochen";
+"Less" = "Weniger";
+"More" = "Mehr";
+"Watched on %lld of the last %lld days" = "An %lld der letzten %lld Tage geschaut";
 "Hours" = "Stunden";
 /* Failures */
 "Offline" = "Offline";
@@ -673,3 +685,16 @@
 "Some answers could not be saved. Check your connection." = "Einige Antworten konnten nicht gespeichert werden. Prüfe deine Verbindung.";
 "Still watching it? Keep it in Up Next" = "Schaust du sie noch? In „Als Nächstes“ behalten";
 "Your taste is updated" = "Dein Geschmack ist aktualisiert";
+/* Log sheet after marking an episode */
+"Watched · %@" = "Gesehen · %@";
+"Watched" = "Gesehen";
+"%@ · Today, %@" = "%@ · Heute, %@";
+"Next: %@ %@" = "Weiter: %@ %@";
+"%lld-day streak" = "%lld Tage in Folge";
+"Your longest yet." = "Deine längste Strähne bisher.";
+"Your best is %lld days." = "Dein Rekord sind %lld Tage.";
+"Rate the series" = "Serie bewerten";
+"%lld / 10" = "%lld / 10";
+"%lld out of 10" = "%lld von 10";
+"Saved. It will be sent when you are back online." = "Gespeichert. Wird gesendet, sobald du wieder online bist.";
+"Slide across the stars, or tap. Half a star is an odd number." = "Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl.";

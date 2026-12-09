@@ -11,7 +11,7 @@
   the Android word is the one a reader understands either way.
 
   The formal "Sie" is not used. The English copy speaks plainly and directly
-  ("Know what you've watched"), and "du" keeps that; "Sie" would make the same
+  ("Always know which episode you're on"), and "du" keeps that; "Sie" would make the same
   sentences sound like a bank's.
 -->
 <resources>
@@ -59,7 +59,12 @@
     <string name="error_provider_down">Der Katalog war nicht erreichbar. Deine Bibliothek ist trotzdem aktuell.</string>
     <string name="error_generic">Etwas ist schiefgelaufen.</string>
 
-    <string name="sign_in_tagline">Wisse, was du gesehen hast und wo du stehengeblieben bist.</string>
+    <string name="welcome_headline">Immer wissen, bei welcher Folge du bist.</string>
+    <string name="welcome_subtitle">Behalte Filme und Serien im Blick, sieh, wo sie laufen, und teile mit Freunden, was du schaust.</string>
+    <string name="welcome_highlight_up_next">Als Nächstes</string>
+    <string name="welcome_highlight_where">Wo zu sehen</string>
+    <string name="welcome_highlight_friends">Freunde</string>
+    <string name="sign_in_progress">Anmeldung läuft…</string>
     <string name="action_sign_in_google">Mit Google anmelden</string>
     <string name="action_sign_out">Abmelden</string>
     <string name="action_delete_account">Konto löschen</string>
@@ -113,6 +118,21 @@
     <string name="stats_hero_detail">%1$s · %2$s · %3$s</string>
     <string name="stats_current_streak">Tage in Folge</string>
     <string name="stats_longest_streak">Längste Strähne</string>
+    <string name="stats_hero_label">Geschaut · %1$s</string>
+    <plurals name="stats_hero_days">
+        <item quantity="one">Das ist %1$d Tag voller Geschichten.</item>
+        <item quantity="other">Das sind %1$d Tage voller Geschichten.</item>
+    </plurals>
+    <string name="stats_share">Teilen</string>
+    <plurals name="stats_share_text">
+        <item quantity="one">%1$d Stunde Filme und Serien, festgehalten mit Watch Guru.</item>
+        <item quantity="other">%1$d Stunden Filme und Serien, festgehalten mit Watch Guru.</item>
+    </plurals>
+    <string name="stats_activity_title">Jeder Tag, an dem du geschaut hast</string>
+    <string name="stats_activity_span">Letzte 26 Wochen</string>
+    <string name="stats_activity_less">Weniger</string>
+    <string name="stats_activity_more">Mehr</string>
+    <string name="cd_stats_activity">An %1$d der letzten %2$d Tage geschaut</string>
     <string name="stats_streak_rule">Gezählt werden aufeinanderfolgende Tage mit mindestens einer Sichtung. Gestern zählt noch mit, die Strähne reißt also nicht, bevor der Tag vorbei ist.</string>
     <string name="stats_by_month">Nach Monat</string>
     <string name="stats_by_genre">Nach Genre</string>
@@ -194,6 +214,7 @@
     <string name="cd_loading">Wird geladen</string>
     <string name="cd_delete_entry">Diesen Eintrag für %1$s löschen</string>
 
+    <string name="detail_about">Handlung</string>
     <string name="detail_runtime_minutes">%1$d Min.</string>
     <string name="detail_rating_tmdb">TMDB %1$s</string>
     <string name="detail_rating_imdb">IMDb %1$s</string>
@@ -657,4 +678,22 @@
     <string name="taste_summary_hint">Du kannst ihn jederzeit im Profil unter „Geschmack verfeinern“ schärfen. Abgelehnte Titel können später wiederkommen, und die Suche zeigt immer alles.</string>
     <string name="taste_go_to_up_next">Zu „Als Nächstes“</string>
     <string name="taste_keep_swiping">Weiter wischen</string>
+    <!-- Log sheet after marking an episode -->
+    <string name="log_watched_code">Gesehen · %1$s</string>
+    <string name="log_watched">Gesehen</string>
+    <string name="log_when">%1$s · Heute, %2$s</string>
+    <string name="log_queued">Gespeichert. Wird gesendet, sobald du wieder online bist.</string>
+    <string name="log_next">Weiter: %1$s %2$s</string>
+    <plurals name="log_streak">
+        <item quantity="one">%d Tag in Folge</item>
+        <item quantity="other">%d Tage in Folge</item>
+    </plurals>
+    <string name="log_streak_longest">Deine längste Strähne bisher.</string>
+    <plurals name="log_streak_best">
+        <item quantity="one">Dein Rekord ist %d Tag.</item>
+        <item quantity="other">Dein Rekord sind %d Tage.</item>
+    </plurals>
+    <string name="log_rate_series">Serie bewerten</string>
+    <string name="log_rating_spoken">%1$d von 10</string>
+    <string name="log_rating_hint">Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl.</string>
 </resources>

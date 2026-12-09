@@ -57,7 +57,12 @@
 
     <!-- Sign-in. There is no account to create: the first valid token from a
          trusted provider provisions one, so this screen only signs in. -->
-    <string name="sign_in_tagline">Know what you\'ve watched and where you left off.</string>
+    <string name="welcome_headline">Always know which episode you\'re on.</string>
+    <string name="welcome_subtitle">Track films and series, see where to stream them, and share what you watch with friends.</string>
+    <string name="welcome_highlight_up_next">Up next</string>
+    <string name="welcome_highlight_where">Where to watch</string>
+    <string name="welcome_highlight_friends">Friends</string>
+    <string name="sign_in_progress">Signing in…</string>
     <string name="action_sign_in_google">Sign in with Google</string>
     <string name="action_sign_out">Sign out</string>
     <string name="action_delete_account">Delete account</string>
@@ -121,6 +126,21 @@
     <string name="stats_hero_detail">%1$s · %2$s · %3$s</string>
     <string name="stats_current_streak">Day streak</string>
     <string name="stats_longest_streak">Longest streak</string>
+    <string name="stats_hero_label">Time watched · %1$s</string>
+    <plurals name="stats_hero_days">
+        <item quantity="one">That\'s %1$d day of stories.</item>
+        <item quantity="other">That\'s %1$d days of stories.</item>
+    </plurals>
+    <string name="stats_share">Share</string>
+    <plurals name="stats_share_text">
+        <item quantity="one">%1$d hour of films and series, tracked with Watch Guru.</item>
+        <item quantity="other">%1$d hours of films and series, tracked with Watch Guru.</item>
+    </plurals>
+    <string name="stats_activity_title">Every day you watched</string>
+    <string name="stats_activity_span">Last 26 weeks</string>
+    <string name="stats_activity_less">Less</string>
+    <string name="stats_activity_more">More</string>
+    <string name="cd_stats_activity">Watched on %1$d of the last %2$d days</string>
     <string name="stats_streak_rule">A streak counts consecutive days with at least one viewing. Yesterday still counts, so it does not break before the day is out.</string>
     <string name="stats_by_month">By month</string>
     <string name="stats_by_genre">By genre</string>
@@ -227,6 +247,7 @@
 
     <!-- Title detail figures. Format strings rather than concatenation, so a
          translation can put the unit where its language puts it. -->
+    <string name="detail_about">About</string>
     <string name="detail_runtime_minutes">%1$d min</string>
     <string name="detail_rating_tmdb">TMDB %1$s</string>
     <string name="detail_rating_imdb">IMDb %1$s</string>
@@ -710,4 +731,22 @@
     <string name="taste_summary_hint">Sharpen it any time in Profile, under Tune your taste. Titles you passed on can come back later, and Search always shows everything.</string>
     <string name="taste_go_to_up_next">Go to Up Next</string>
     <string name="taste_keep_swiping">Keep swiping</string>
+    <!-- Log sheet after marking an episode -->
+    <string name="log_watched_code">Watched · %1$s</string>
+    <string name="log_watched">Watched</string>
+    <string name="log_when">%1$s · Today, %2$s</string>
+    <string name="log_queued">Saved. It will be sent when you are back online.</string>
+    <string name="log_next">Next: %1$s %2$s</string>
+    <plurals name="log_streak">
+        <item quantity="one">%d-day streak</item>
+        <item quantity="other">%d-day streak</item>
+    </plurals>
+    <string name="log_streak_longest">Your longest yet.</string>
+    <plurals name="log_streak_best">
+        <item quantity="one">Your best is %d day.</item>
+        <item quantity="other">Your best is %d days.</item>
+    </plurals>
+    <string name="log_rate_series">Rate the series</string>
+    <string name="log_rating_spoken">%1$d out of 10</string>
+    <string name="log_rating_hint">Slide across the stars, or tap. Half a star is an odd number.</string>
 </resources>
