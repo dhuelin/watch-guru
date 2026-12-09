@@ -132,7 +132,8 @@ public class TmdbMetadataProvider implements MetadataProvider {
                         parseDate(e.airDate()),
                         e.runtime(),
                         e.stillPath(),
-                        e.voteAverage()))
+                        e.voteAverage(),
+                        e.episodeType()))
                 .filter(e -> e.episodeNumber() != null)
                 .toList();
 

@@ -8,6 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 import dev.huelin.watchguru.api.models.BulkMarkResponse
+import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.api.models.LogEpisodeWatched
 import dev.huelin.watchguru.api.models.LogMovieWatched
 import dev.huelin.watchguru.api.models.MarkWatchedUpTo
@@ -30,6 +31,20 @@ interface WatchHistoryControllerApi {
      */
     @DELETE("api/v1/me/watch-events/{eventId}")
     suspend fun deleteWatchEvent(@Path("eventId") eventId: kotlin.Long): Response<Unit>
+
+    /**
+     * GET api/v1/me/coming-up
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param from  (optional)
+     * @param to  (optional)
+     * @return [kotlin.collections.List<ComingUpResponse>]
+     */
+    @GET("api/v1/me/coming-up")
+    suspend fun getComingUp(@Query("from") from: java.time.LocalDate? = null, @Query("to") to: java.time.LocalDate? = null): Response<kotlin.collections.List<ComingUpResponse>>
 
 
     /**

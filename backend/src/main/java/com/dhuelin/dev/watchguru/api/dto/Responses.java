@@ -7,6 +7,7 @@ import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.OfferType;
 import com.dhuelin.dev.watchguru.streaming.domain.SyncStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
+import com.dhuelin.dev.watchguru.tracking.service.ComingUpService;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -297,6 +298,26 @@ public final class Responses {
      *
      * <p>The shape the Home screen needs, in one row per series.
      */
+    /** One episode on the Coming up calendar. */
+    public record ComingUpResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long episodeId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String primaryTitle,
+            String posterUrl,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Integer seasonNumber,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Integer episodeNumber,
+            /** "S01E02" style label. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String code,
+            String episodeName,
+            /** The day it airs. TMDB records no hour, so there is none to show. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate airDate,
+            String stillUrl,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ComingUpService.Kind kind,
+            /** Where it streams in the user's region, when that is already known. */
+            String serviceName
+    ) {
+    }
+
     public record UpNextResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long titleId,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String primaryTitle,

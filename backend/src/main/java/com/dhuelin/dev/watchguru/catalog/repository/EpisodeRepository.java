@@ -121,6 +121,35 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
                                    @Param("to") LocalDate to);
 
     /**
+     * Episodes airing within a window for every series in a user's library,
+     * with their season and series loaded, in calendar order.
+     *
+     * <p>Backs Coming up. Every status but DROPPED counts: a series someone
+     * has finished is exactly the one whose new season they want to see
+     * coming, and one on hold is still theirs. Season 0 is left out, as
+     * everywhere else: a special is not the release people plan around.
+     */
+    @Query("""
+            select e from Episode e
+            join fetch e.season s
+            join fetch e.title t
+            where t.id in (
+                    select w.title.id from WatchlistItem w
+                    where w.user.id = :userId
+                      and w.status <> com.dhuelin.dev.watchguru.tracking.domain.WatchStatus.DROPPED
+                      and w.title.titleType = com.dhuelin.dev.watchguru.catalog.domain.TitleType.TV_SERIES)
+              and e.seasonNumber > 0
+              and e.airDate is not null
+              and e.airDate >= :from
+              and e.airDate <= :to
+            order by e.airDate asc, t.primaryTitle asc, t.id asc, e.seasonNumber asc, e.episodeNumber asc
+            """)
+    List<Episode> findInLibraryAiringBetween(@Param("userId") Long userId,
+                                             @Param("from") LocalDate from,
+                                             @Param("to") LocalDate to,
+                                             org.springframework.data.domain.Limit limit);
+
+    /**
      * An episode of a season, found by the name the user's export gave.
      *
      * <p>Netflix identifies an episode by its name and nothing else -- there is
