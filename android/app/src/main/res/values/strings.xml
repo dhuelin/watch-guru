@@ -655,4 +655,22 @@
     <string name="edit_name_label">Name</string>
     <string name="edit_name_explainer">Shown on your profile. Your Friends profile has its own name.</string>
     <string name="error_name_update">Couldn\'t change your name. Please try again.</string>
+    <!-- Log sheet after marking an episode -->
+    <string name="log_watched_code">Watched · %1$s</string>
+    <string name="log_watched">Watched</string>
+    <string name="log_when">%1$s · Today, %2$s</string>
+    <string name="log_queued">Saved on this phone. It\'s sent when you\'re back online.</string>
+    <string name="log_next">Next: %1$s %2$s</string>
+    <plurals name="log_streak">
+        <item quantity="one">%d-day streak</item>
+        <item quantity="other">%d-day streak</item>
+    </plurals>
+    <string name="log_streak_longest">Your longest yet.</string>
+    <plurals name="log_streak_best">
+        <item quantity="one">Your best is %d day.</item>
+        <item quantity="other">Your best is %d days.</item>
+    </plurals>
+    <string name="log_rate_series">Rate the series</string>
+    <string name="log_rating_spoken">%1$d out of 10</string>
+    <string name="log_rating_hint">Tap the left half of a star for an odd number.</string>
 </resources>

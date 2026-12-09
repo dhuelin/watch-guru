@@ -70,6 +70,27 @@ struct TitleDetailView: View {
                 }
             }
         }
+        .sheet(item: Binding(
+            get: { model?.loggedEpisode },
+            set: { model?.loggedEpisode = $0 }
+        )) { logged in
+            if let model, case .content(let title) = model.state {
+                LogSheetView(
+                    logged: logged,
+                    titleName: title.primaryTitle,
+                    entry: title.library,
+                    // Only once the server has the mark: progress has not
+                    // moved on for a mark still waiting on the phone.
+                    nextCode: logged.queued ? nil : model.progress?.nextEpisodeCode,
+                    nextName: model.progress?.nextEpisodeName,
+                    isMarking: model.isMarking,
+                    setRating: { itemId, rating in
+                        Task { await model.setRating(itemId: itemId, rating: rating) }
+                    },
+                    markNext: { Task { await model.markNextEpisodeWatched() } }
+                )
+            }
+        }
         .navigationDestination(item: $quizRoute) { QuizDestination(route: $quizRoute, value: $0) }
         // Again on coming back from a quiz, so the score just taken shows.
         .onAppear { Task { quizzes = try? await session.client.quizzes(titleId: titleId, page: 0) } }

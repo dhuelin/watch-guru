@@ -16,6 +16,9 @@ final class TitleDetailModel {
     var expandedSeason: Int?
     /// What happened to the last film viewing logged here, if any.
     private(set) var filmLog: FilmLog?
+    /// The episode just marked with the big button, for the sheet that
+    /// follows it. Nil when no sheet should show.
+    var loggedEpisode: LoggedEpisode?
 
     /// Whether new episodes of this series are announced, or nil for no switch.
     ///
@@ -269,18 +272,41 @@ final class TitleDetailModel {
     /// re-read from the server rather than guessed at — the server owns what
     /// "next" means, and the two must not disagree.
     func markNextEpisodeWatched() async {
-        guard let next = progress?.nextEpisodeId, !isMarking else { return }
+        guard let progress, let next = progress.nextEpisodeId, !isMarking else { return }
 
         isMarking = true
         defer { isMarking = false }
 
-        if await offline.markEpisodeWatched(episodeId: next, titleId: titleId) == .sent {
+        // Read before the mark: afterwards progress points at the episode
+        // after this one.
+        let code = progress.nextEpisodeCode
+        let name = progress.nextEpisodeName
+        let outcome = await offline.markEpisodeWatched(episodeId: next, titleId: titleId)
+        if case .failed = outcome { return }
+
+        if outcome == .sent {
             onWatched?()
             // The episode list as well: its row and its season's "5 of 6"
             // went stale otherwise, beside a progress bar that had moved on.
             await refreshProgress()
             await refreshSeasons()
         }
+        loggedEpisode = LoggedEpisode(
+            episodeId: next,
+            code: code,
+            name: name,
+            watchedAt: .now,
+            queued: outcome != .sent,
+            streak: outcome == .sent ? await streak() : nil)
+    }
+
+    /// The streak the sheet congratulates, or nil when it could not be read.
+    ///
+    /// Streaks are whole-history whatever the period, so the smallest one is
+    /// asked for: the figure wanted here is the same, for less work.
+    private func streak() async -> LoggedEpisode.Streak? {
+        guard let stats = try? await client.stats(months: 1, period: .month) else { return nil }
+        return LoggedEpisode.Streak(current: stats.currentStreakDays, longest: stats.longestStreakDays)
     }
 
     /// Re-reads progress and episodes after a mark made somewhere else, such
@@ -307,5 +333,23 @@ extension TitleDetailModel {
         case queued(Date)
         /// The server refused it, and the user needs to know.
         case failed(APIFailure)
+    }
+
+    /// One episode just logged, as the sheet after the big button shows it.
+    struct LoggedEpisode: Identifiable, Equatable {
+        struct Streak: Equatable {
+            let current: Int
+            let longest: Int
+        }
+
+        let episodeId: Int64
+        let code: String?
+        let name: String?
+        let watchedAt: Date
+        /// Stored on the phone, waiting for a network.
+        let queued: Bool
+        let streak: Streak?
+
+        var id: Int64 { episodeId }
     }
 }
