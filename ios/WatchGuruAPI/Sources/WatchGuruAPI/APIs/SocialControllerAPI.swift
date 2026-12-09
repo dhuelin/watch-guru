@@ -648,11 +648,12 @@ open class SocialControllerAPI {
 
      - parameter handle: (path)  
      - parameter page: (query)  (optional, default to 0)
+     - parameter q: (query) Only people whose handle starts with this, or whose name has a word starting with each word of it, as in people search. (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: [SocialUserResponse]
      */
-    open class func listSocialFollowers(handle: String, page: Int? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [SocialUserResponse] {
-        return try await listSocialFollowersWithRequestBuilder(handle: handle, page: page, apiConfiguration: apiConfiguration).execute().body
+    open class func listSocialFollowers(handle: String, page: Int? = nil, q: String? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [SocialUserResponse] {
+        return try await listSocialFollowersWithRequestBuilder(handle: handle, page: page, q: q, apiConfiguration: apiConfiguration).execute().body
     }
 
     /**
@@ -662,10 +663,11 @@ open class SocialControllerAPI {
        - name: bearerAuth
      - parameter handle: (path)  
      - parameter page: (query)  (optional, default to 0)
+     - parameter q: (query) Only people whose handle starts with this, or whose name has a word starting with each word of it, as in people search. (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<[SocialUserResponse]> 
      */
-    open class func listSocialFollowersWithRequestBuilder(handle: String, page: Int? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[SocialUserResponse]> {
+    open class func listSocialFollowersWithRequestBuilder(handle: String, page: Int? = nil, q: String? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[SocialUserResponse]> {
         var localVariablePath = "/api/v1/social/users/{handle}/followers"
         let handlePreEscape = "\(APIHelper.mapValueToPathItem(handle))"
         let handlePostEscape = handlePreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -676,6 +678,7 @@ open class SocialControllerAPI {
         var localVariableUrlComponents = URLComponents(string: localVariableURLString)
         localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
             "page": (wrappedValue: page?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "q": (wrappedValue: q?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
         ])
 
         let localVariableNillableHeaders: [String: (any Sendable)?] = [
@@ -693,11 +696,12 @@ open class SocialControllerAPI {
 
      - parameter handle: (path)  
      - parameter page: (query)  (optional, default to 0)
+     - parameter q: (query) Only people whose handle starts with this, or whose name has a word starting with each word of it, as in people search. (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: [SocialUserResponse]
      */
-    open class func listSocialFollowing(handle: String, page: Int? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [SocialUserResponse] {
-        return try await listSocialFollowingWithRequestBuilder(handle: handle, page: page, apiConfiguration: apiConfiguration).execute().body
+    open class func listSocialFollowing(handle: String, page: Int? = nil, q: String? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [SocialUserResponse] {
+        return try await listSocialFollowingWithRequestBuilder(handle: handle, page: page, q: q, apiConfiguration: apiConfiguration).execute().body
     }
 
     /**
@@ -707,10 +711,11 @@ open class SocialControllerAPI {
        - name: bearerAuth
      - parameter handle: (path)  
      - parameter page: (query)  (optional, default to 0)
+     - parameter q: (query) Only people whose handle starts with this, or whose name has a word starting with each word of it, as in people search. (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<[SocialUserResponse]> 
      */
-    open class func listSocialFollowingWithRequestBuilder(handle: String, page: Int? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[SocialUserResponse]> {
+    open class func listSocialFollowingWithRequestBuilder(handle: String, page: Int? = nil, q: String? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[SocialUserResponse]> {
         var localVariablePath = "/api/v1/social/users/{handle}/following"
         let handlePreEscape = "\(APIHelper.mapValueToPathItem(handle))"
         let handlePostEscape = handlePreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -721,6 +726,7 @@ open class SocialControllerAPI {
         var localVariableUrlComponents = URLComponents(string: localVariableURLString)
         localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
             "page": (wrappedValue: page?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "q": (wrappedValue: q?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
         ])
 
         let localVariableNillableHeaders: [String: (any Sendable)?] = [

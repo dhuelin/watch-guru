@@ -61,7 +61,7 @@ import dev.huelin.watchguru.api.models.SocialProfileResponse
 import dev.huelin.watchguru.ui.components.UiState
 
 /** What the confirmation dialog on screen is asking about, if any. */
-private enum class Confirm { UNFOLLOW, CANCEL_REQUEST, REMOVE_FOLLOWER, BLOCK, REPORT }
+private enum class Confirm { UNFOLLOW, CANCEL_REQUEST, REMOVE_FOLLOWER, BLOCK, REPORT, ALSO_REPORT }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,6 +79,11 @@ fun UserProfileScreen(
     val event by viewModel.event.collectAsStateWithLifecycle()
     var menuOpen by remember { mutableStateOf(false) }
     var confirm by rememberSaveable { mutableStateOf<Confirm?>(null) }
+    // Blocked from this screen: it closes once the offer to report as well
+    // is answered, or after the report's thanks.
+    var blocked by rememberSaveable { mutableStateOf(false) }
+    var closeNow by remember { mutableStateOf(false) }
+    LaunchedEffect(closeNow) { if (closeNow) onBack() }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val loaded = (profile as? UiState.Content)?.value
@@ -86,18 +91,28 @@ fun UserProfileScreen(
     val message = when (val e = event) {
         is UserProfileViewModel.Event.Failed -> socialFailureMessage(e.failure)
         UserProfileViewModel.Event.Reported -> stringResource(R.string.social_reported)
-        UserProfileViewModel.Event.Blocked -> null
+        is UserProfileViewModel.Event.Blocked -> null
         null -> null
     }
     val blockLabel = stringResource(R.string.social_block)
     LaunchedEffect(event) {
         when (event) {
-            UserProfileViewModel.Event.Blocked -> {
+            is UserProfileViewModel.Event.Blocked -> {
+                val offer = (event as UserProfileViewModel.Event.Blocked).offerReport
                 viewModel.consumeEvent()
-                onBack()
+                if (offer) {
+                    blocked = true
+                    confirm = Confirm.ALSO_REPORT
+                } else {
+                    onBack()
+                }
             }
             null -> Unit
-            UserProfileViewModel.Event.Reported -> {
+            UserProfileViewModel.Event.Reported -> if (blocked) {
+                viewModel.consumeEvent()
+                snackbarHostState.showSnackbar(message.orEmpty())
+                onBack()
+            } else {
                 // Reported, and still able to reach the caller: offer the
                 // one step that stops it now, the way Instagram does.
                 val result = snackbarHostState.showSnackbar(
@@ -107,11 +122,13 @@ fun UserProfileScreen(
                     duration = SnackbarDuration.Long,
                 )
                 viewModel.consumeEvent()
-                if (result == SnackbarResult.ActionPerformed) viewModel.block()
+                if (result == SnackbarResult.ActionPerformed) viewModel.block(offerReport = false)
             }
             else -> {
                 message?.let { snackbarHostState.showSnackbar(it) }
                 viewModel.consumeEvent()
+                // A report after a block that failed: the profile is still not theirs to see.
+                if (blocked) onBack()
             }
         }
     }
@@ -215,8 +232,35 @@ fun UserProfileScreen(
         )
         Confirm.REPORT -> ReportDialog(
             name = name,
-            onSend = { reason, note -> viewModel.report(reason, note) },
-            onDismiss = { confirm = null },
+            onSend = { reason, note ->
+                // Sending dismisses first: stay until the thanks has been shown.
+                closeNow = false
+                viewModel.report(reason, note)
+            },
+            onDismiss = {
+                confirm = null
+                if (blocked) closeNow = true
+            },
+        )
+        // Blocked: reporting as well is what tells the moderators.
+        Confirm.ALSO_REPORT -> AlertDialog(
+            onDismissRequest = {
+                confirm = null
+                closeNow = true
+            },
+            title = { Text(stringResource(R.string.social_blocked_report_title, name)) },
+            text = { Text(stringResource(R.string.social_blocked_report_text)) },
+            confirmButton = {
+                TextButton(onClick = { confirm = Confirm.REPORT }) {
+                    Text(stringResource(R.string.social_report), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    confirm = null
+                    closeNow = true
+                }) { Text(stringResource(R.string.social_not_now)) }
+            },
         )
         null -> Unit
     }

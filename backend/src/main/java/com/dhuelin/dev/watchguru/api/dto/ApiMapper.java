@@ -370,7 +370,9 @@ public class ApiMapper {
                 released == null ? null : released.getYear(),
                 r.note(),
                 r.createdAt(),
-                r.seen());
+                r.seen(),
+                received.inLibrary(),
+                title.getTmdbId());
     }
 
     /** One quiz's card. Call {@link #prefetchTitles} with the cards' titles first for a list. */

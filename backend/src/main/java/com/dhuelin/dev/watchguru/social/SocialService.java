@@ -268,6 +268,25 @@ public class SocialService {
 
     // ---- other people -----------------------------------------------------
 
+    /**
+     * A search inside a follower or following list: null for the whole list.
+     * Unlike people search it has no minimum length, since the list is
+     * already narrow; "@" is dropped and it is cut to a name's length.
+     */
+    static String connectionQuery(String query) {
+        if (query == null) {
+            return null;
+        }
+        String prefix = query.strip();
+        if (prefix.startsWith("@")) {
+            prefix = prefix.substring(1);
+        }
+        if (prefix.isEmpty()) {
+            return null;
+        }
+        return prefix.length() > NAME_MAX ? prefix.substring(0, NAME_MAX) : prefix;
+    }
+
     public List<Entry> search(AppUser user, String query) {
         long viewer = active(user).userId();
         String prefix = query == null ? "" : query.trim();
@@ -319,24 +338,24 @@ public class SocialService {
         throw SocialException.notFound();
     }
 
-    public List<Entry> followers(AppUser user, String handle, int page) {
+    public List<Entry> followers(AppUser user, String handle, String query, int page) {
         SocialStore.Profile caller = participant(user);
         long viewer = caller.userId();
         SocialStore.Profile target = connectionsOf(viewer, handle);
         if (caller.hidden() && target.userId() != viewer) {
             throw hidden();
         }
-        return entries(viewer, store.followers(target.userId(), viewer, PAGE_SIZE, offset(page)));
+        return entries(viewer, store.followers(target.userId(), viewer, connectionQuery(query), PAGE_SIZE, offset(page)));
     }
 
-    public List<Entry> following(AppUser user, String handle, int page) {
+    public List<Entry> following(AppUser user, String handle, String query, int page) {
         SocialStore.Profile caller = participant(user);
         long viewer = caller.userId();
         SocialStore.Profile target = connectionsOf(viewer, handle);
         if (caller.hidden() && target.userId() != viewer) {
             throw hidden();
         }
-        return entries(viewer, store.following(target.userId(), viewer, PAGE_SIZE, offset(page)));
+        return entries(viewer, store.following(target.userId(), viewer, connectionQuery(query), PAGE_SIZE, offset(page)));
     }
 
     // ---- watching ---------------------------------------------------------
@@ -686,8 +705,8 @@ public class SocialService {
 
     // ---- recommendations --------------------------------------------------
 
-    /** A recommendation and the title it is for. */
-    public record Received(SocialStore.Recommendation recommendation, Title title) {
+    /** A recommendation, the title it is for, and whether the caller already has that title in their library. */
+    public record Received(SocialStore.Recommendation recommendation, Title title, boolean inLibrary) {
     }
 
     /**
@@ -745,9 +764,10 @@ public class SocialService {
         Map<Long, Title> byId = new HashMap<>();
         titles.findAllById(received.stream().map(SocialStore.Recommendation::titleId).toList())
                 .forEach(t -> byId.put(t.getId(), t));
+        Set<Long> owned = store.inLibrary(viewer, byId.keySet());
         return received.stream()
                 .filter(r -> byId.containsKey(r.titleId()))
-                .map(r -> new Received(r, byId.get(r.titleId())))
+                .map(r -> new Received(r, byId.get(r.titleId()), owned.contains(r.titleId())))
                 .toList();
     }
 

@@ -116,11 +116,13 @@ class SocialRepository(
     suspend fun profile(handle: String): ApiResult<SocialProfileResponse> =
         call { api.getSocialProfile(handle) }
 
-    suspend fun followers(handle: String, page: Int): ApiResult<List<SocialUserResponse>> =
-        call { api.listSocialFollowers(handle, page) }
+    /** [query] narrows the list as people search matches; null for all of it. */
+    suspend fun followers(handle: String, page: Int, query: String? = null): ApiResult<List<SocialUserResponse>> =
+        call { api.listSocialFollowers(handle, page, query) }
 
-    suspend fun following(handle: String, page: Int): ApiResult<List<SocialUserResponse>> =
-        call { api.listSocialFollowing(handle, page) }
+    /** [query] narrows the list as people search matches; null for all of it. */
+    suspend fun following(handle: String, page: Int, query: String? = null): ApiResult<List<SocialUserResponse>> =
+        call { api.listSocialFollowing(handle, page, query) }
 
     suspend fun follow(handle: String): ApiResult<FollowState> =
         call { api.followUser(handle) }.counted(UsageEvent.USER_FOLLOWED).map { it.followState }

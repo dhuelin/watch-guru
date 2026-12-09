@@ -451,6 +451,12 @@
 "When people you follow recommend something to you, it shows up here." = "When people you follow recommend something to you, it shows up here.";
 "You've sent a lot of recommendations today. Please try again tomorrow." = "You've sent a lot of recommendations today. Please try again tomorrow.";
 "You can choose up to %lld people." = "You can choose up to %lld people.";
+"Search your followers" = "Search your followers";
+"None of your followers match “%@”." = "None of your followers match “%@”.";
+"%lld chosen" = "%lld chosen";
+"Add %@ to your watchlist" = "Add %@ to your watchlist";
+"%@ is blocked" = "%@ is blocked";
+"Do you also want to report them? Reports go to our moderators, who check them within 24 hours." = "Do you also want to report them? Reports go to our moderators, who check them within 24 hours.";
 "Open %@'s profile" = "Open %@'s profile";
 "Share what you watch" = "Share what you watch";
 "Share what I watch" = "Share what I watch";

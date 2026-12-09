@@ -238,10 +238,11 @@ interface SocialControllerApi {
      *
      * @param handle 
      * @param page  (optional, default to 0)
+     * @param q Only people whose handle starts with this, or whose name has a word starting with each word of it, as in people search. (optional)
      * @return [kotlin.collections.List<SocialUserResponse>]
      */
     @GET("api/v1/social/users/{handle}/followers")
-    suspend fun listSocialFollowers(@Path("handle") handle: kotlin.String, @Query("page") page: kotlin.Int? = 0): Response<kotlin.collections.List<SocialUserResponse>>
+    suspend fun listSocialFollowers(@Path("handle") handle: kotlin.String, @Query("page") page: kotlin.Int? = 0, @Query("q") q: kotlin.String? = null): Response<kotlin.collections.List<SocialUserResponse>>
 
     /**
      * GET api/v1/social/users/{handle}/following
@@ -252,10 +253,11 @@ interface SocialControllerApi {
      *
      * @param handle 
      * @param page  (optional, default to 0)
+     * @param q Only people whose handle starts with this, or whose name has a word starting with each word of it, as in people search. (optional)
      * @return [kotlin.collections.List<SocialUserResponse>]
      */
     @GET("api/v1/social/users/{handle}/following")
-    suspend fun listSocialFollowing(@Path("handle") handle: kotlin.String, @Query("page") page: kotlin.Int? = 0): Response<kotlin.collections.List<SocialUserResponse>>
+    suspend fun listSocialFollowing(@Path("handle") handle: kotlin.String, @Query("page") page: kotlin.Int? = 0, @Query("q") q: kotlin.String? = null): Response<kotlin.collections.List<SocialUserResponse>>
 
     /**
      * POST api/v1/social/recommendations/seen

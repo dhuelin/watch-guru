@@ -9,6 +9,8 @@ import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.navigation.Routes
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +21,7 @@ import javax.inject.Inject
 internal const val RECOMMEND_RECIPIENTS_MAX = 20
 internal const val RECOMMEND_NOTE_MAX = 200
 private const val PAGE_SIZE = 50
+private const val SEARCH_DEBOUNCE_MILLIS = 300L
 
 /**
  * Recommending the title on screen to some of one's followers.
@@ -44,6 +47,14 @@ class RecommendViewModel @Inject constructor(
     private var nextPage = 0
     private var exhausted = false
     private var loadingMore = false
+    private var loading: Job? = null
+    private var loadingMoreJob: Job? = null
+    /** Bumped by every new search, so a page that belongs to an older one is dropped. */
+    private var generation = 0
+
+    /** What the search field holds; the list is narrowed on the server. */
+    private val _query = MutableStateFlow("")
+    val query: StateFlow<String> = _query.asStateFlow()
 
     private val _selected = MutableStateFlow<Set<String>>(emptySet())
     val selected: StateFlow<Set<String>> = _selected.asStateFlow()
@@ -74,16 +85,42 @@ class RecommendViewModel @Inject constructor(
         _selected.value = emptySet()
         _note.value = ""
         _failure.value = null
+        _query.value = ""
         loadFollowers()
     }
 
-    fun loadFollowers() {
+    /** Chosen people stay chosen while a search hides them. */
+    fun setQuery(value: String) {
+        val changed = value.trim() != _query.value.trim()
+        _query.value = value
+        if (changed) loadFollowers(debounce = true)
+    }
+
+    private fun searched(): String? = _query.value.trim().ifEmpty { null }
+
+    fun loadFollowers() = loadFollowers(debounce = false)
+
+    private fun loadFollowers(debounce: Boolean) {
         val handle = _ownHandle.value ?: return
+        val query = searched()
+        // The newest search wins: one still running is dropped, and so is
+        // a next page of the one before.
+        loading?.cancel()
+        loadingMoreJob?.cancel()
+        loadingMore = false
+        val mine = ++generation
+        // No next page until this search's first one is in: the list on
+        // screen meanwhile belongs to the old search.
         nextPage = 0
-        exhausted = false
-        _followers.value = UiState.Loading
-        viewModelScope.launch {
-            _followers.value = when (val result = social.followers(handle, 0)) {
+        exhausted = true
+        loading = viewModelScope.launch {
+            // A pause while typing, so each letter is not a request.
+            if (debounce && query != null) delay(SEARCH_DEBOUNCE_MILLIS)
+            // The list stays while a search runs, rather than a spinner per letter.
+            if (_followers.value !is UiState.Content) _followers.value = UiState.Loading
+            val result = social.followers(handle, 0, query)
+            if (mine != generation) return@launch
+            _followers.value = when (result) {
                 is ApiResult.Success -> {
                     nextPage = 1
                     exhausted = result.value.size < PAGE_SIZE
@@ -99,8 +136,12 @@ class RecommendViewModel @Inject constructor(
         val shown = (_followers.value as? UiState.Content)?.value ?: return
         if (exhausted || loadingMore) return
         loadingMore = true
-        viewModelScope.launch {
-            val result = social.followers(handle, nextPage)
+        val query = searched()
+        val mine = generation
+        loadingMoreJob = viewModelScope.launch {
+            val result = social.followers(handle, nextPage, query)
+            // Another search started meanwhile: this page belongs to the old one.
+            if (mine != generation) return@launch
             if (result is ApiResult.Success) {
                 nextPage++
                 exhausted = result.value.size < PAGE_SIZE

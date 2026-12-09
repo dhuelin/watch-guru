@@ -26,6 +26,9 @@ struct RecommendView: View {
     @State private var note = ""
     @State private var isSending = false
     @State private var failure: String?
+    @State private var query = ""
+    /// Bumped by every load, so a page that belongs to an older search is dropped.
+    @State private var generation = 0
 
     var body: some View {
         Form {
@@ -59,11 +62,20 @@ struct RecommendView: View {
                     Text(failure.socialMessage).foregroundStyle(.secondary)
                     Button("Retry") { Task { await load() } }
                 case .empty:
-                    Text("Nobody follows you yet. Once people follow you, you can recommend titles to them.")
-                        .foregroundStyle(.secondary)
+                    if trimmedQuery.isEmpty {
+                        Text("Nobody follows you yet. Once people follow you, you can recommend titles to them.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("None of your followers match “\(trimmedQuery)”.")
+                            .foregroundStyle(.secondary)
+                    }
                 case .content(let people), .refreshing(let people):
                     if selected.count >= Self.recipientsMax {
                         Text("You can choose up to \(Self.recipientsMax) people.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    } else if !selected.isEmpty, !trimmedQuery.isEmpty {
+                        // Chosen people stay chosen while the search hides them.
+                        Text("\(selected.count) chosen")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     ForEach(Array(people.enumerated()), id: \.element.handle) { index, user in
@@ -102,7 +114,19 @@ struct RecommendView: View {
                 }
             }
         }
-        .task { await load() }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: Text("Search your followers"))
+        .task(id: trimmedQuery) {
+            // No next page until this search's first one is in: the list on
+            // screen meanwhile belongs to the old search.
+            exhausted = true
+            // A pause while typing, so each letter is not a request.
+            if !trimmedQuery.isEmpty {
+                try? await Task.sleep(for: .milliseconds(300))
+                if Task.isCancelled { return }
+            }
+            await load()
+        }
         // Not swiped away halfway through a send, whose outcome would then
         // have nowhere to go.
         .interactiveDismissDisabled(isSending)
@@ -122,25 +146,42 @@ struct RecommendView: View {
         }
     }
 
+    private var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private func load() async {
-        followers = .loading
+        let searched = trimmedQuery
+        generation += 1
+        let mine = generation
+        exhausted = true
+        // The list stays while a search runs, rather than flashing a spinner per letter.
+        if followers.value == nil { followers = .loading }
         do {
-            let page = try await session.client.followers(handle: ownHandle, page: 0)
+            let page = try await session.client.followers(
+                handle: ownHandle, page: 0, query: searched.isEmpty ? nil : searched)
+            // A newer search has started: its answer is the one to show.
+            guard mine == generation, !Task.isCancelled else { return }
             nextPage = 1
             exhausted = page.count < 50
             followers = page.isEmpty ? .empty : .content(page)
         } catch {
+            guard mine == generation, !Task.isCancelled else { return }
             followers = .failed(error)
         }
     }
 
     private func loadMore() async {
         guard let shown = followers.value, !exhausted else { return }
+        let searched = trimmedQuery
+        let mine = generation
         exhausted = true
-        guard let page = try? await session.client.followers(handle: ownHandle, page: nextPage) else {
+        guard let page = try? await session.client.followers(
+            handle: ownHandle, page: nextPage, query: searched.isEmpty ? nil : searched) else {
             exhausted = false
             return
         }
+        guard mine == generation else { return }
         nextPage += 1
         exhausted = page.count < 50
         followers = .content(shown + page.filter { new in !shown.contains { $0.handle == new.handle } })

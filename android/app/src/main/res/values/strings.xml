@@ -486,6 +486,11 @@
     <string name="social_recommend_who">Only people who follow you can receive it.</string>
     <string name="social_recommend_note">Add a note (optional)</string>
     <string name="social_recommend_no_followers">Nobody follows you yet. Once people follow you, you can recommend titles to them.</string>
+    <string name="social_recommend_search">Search your followers</string>
+    <string name="social_recommend_no_match">None of your followers match “%1$s”.</string>
+    <string name="social_blocked_report_title">%1$s is blocked</string>
+    <string name="social_blocked_report_text">Do you also want to report them? Reports go to our moderators, who check them within 24 hours.</string>
+    <string name="social_not_now">Not now</string>
     <string name="social_recommend_send">Send</string>
     <string name="social_recommend_max">You can choose up to %1$d people.</string>
     <string name="social_recommendations_open">Open recommendations</string>

@@ -160,23 +160,14 @@ public class SocialStore {
      * handle puts that person at the top.
      */
     public List<Profile> search(long viewerId, String prefix, int limit) {
-        // A handle holds [a-z0-9_] only: anything else typed cannot start one.
-        String handle = prefix.toLowerCase(java.util.Locale.ROOT);
-        boolean handleLike = HANDLE_CHARS.matcher(handle).matches();
-        // Every word typed must start a word of the name: "jo smi" finds
-        // "John Smith". Letters and digits only, so the query is well formed
-        // whatever was typed; Postgres lower-cases them its own way.
-        String words = WORD.matcher(java.text.Normalizer.normalize(prefix, java.text.Normalizer.Form.NFC)).results()
-                .map(m -> m.group() + ":*")
-                .reduce((a, b) -> a + " & " + b)
-                .orElse(null);
-        if (!handleLike && words == null) {
+        Match match = Match.of(prefix);
+        if (match == null) {
             return List.of();
         }
+        List<Object> args = new java.util.ArrayList<>(match.args());
+        args.addAll(List.of(viewerId, viewerId, viewerId, match.handle(), match.handle(), match.handle() + "{", limit));
         return jdbc.query("SELECT " + PROFILE_COLUMNS + " FROM social_profile p" + SANCTION
-                        + " WHERE ((CAST(? AS boolean) AND p.handle COLLATE \"C\" >= ? AND p.handle COLLATE \"C\" < ?)"
-                        + "     OR (CAST(? AS text) IS NOT NULL"
-                        + "         AND to_tsvector('simple', p.name) @@ to_tsquery('simple', CAST(? AS text))))"
+                        + " WHERE " + Match.SQL
                         + " AND p.user_id <> ?"
                         + " AND s.hidden_at IS NULL"
                         + " AND p.visibility <> 'ONLY_ME'"
@@ -184,14 +175,60 @@ public class SocialStore {
                         + " ORDER BY (p.handle = ?) DESC, (p.handle COLLATE \"C\" >= ? AND p.handle COLLATE \"C\" < ?) DESC,"
                         + " length(p.handle), p.handle"
                         + " LIMIT ?",
-                PROFILE, handleLike, handle, handle + "{", words, words, viewerId, viewerId, viewerId,
-                handle, handle, handle + "{", limit);
+                PROFILE, args.toArray());
+    }
+
+    /**
+     * What somebody typed to find a person, as SQL over {@code p}: a handle
+     * that starts with it, or a name in which every typed word starts a word
+     * ("jo smi" finds "John Smith"). People search and the follower and
+     * following lists match the same way.
+     */
+    record Match(boolean handleLike, String handle, String words) {
+
+        static final String SQL = "((CAST(? AS boolean) AND p.handle COLLATE \"C\" >= ? AND p.handle COLLATE \"C\" < ?)"
+                + " OR (CAST(? AS text) IS NOT NULL"
+                + "     AND to_tsvector('simple', p.name) @@ to_tsquery('simple', CAST(? AS text))))";
+
+        /** Null when nothing typed could match anybody. */
+        static Match of(String prefix) {
+            // A handle holds [a-z0-9_] only: anything else typed cannot start one.
+            String handle = prefix.toLowerCase(java.util.Locale.ROOT);
+            boolean handleLike = HANDLE_CHARS.matcher(handle).matches();
+            // Letters and digits only, so the query is well formed whatever
+            // was typed; Postgres lower-cases them its own way.
+            String words = WORD.matcher(java.text.Normalizer.normalize(prefix, java.text.Normalizer.Form.NFC)).results()
+                    .map(m -> m.group() + ":*")
+                    .reduce((a, b) -> a + " & " + b)
+                    .orElse(null);
+            return handleLike || words != null ? new Match(handleLike, handle, words) : null;
+        }
+
+        List<Object> args() {
+            return java.util.Arrays.asList(handleLike, handle, handle + "{", words, words);
+        }
     }
 
     private static final java.util.regex.Pattern HANDLE_CHARS = java.util.regex.Pattern.compile("[a-z0-9_]+");
     // Marks too: Indic vowel signs, Arabic shadda and decomposed accents are
     // inside a word for Postgres, so they must not split one here.
     private static final java.util.regex.Pattern WORD = java.util.regex.Pattern.compile("[\\p{L}\\p{M}\\p{N}]+");
+
+    /** Which of {@code titleIds} are in {@code userId}'s library, whatever the status. */
+    public java.util.Set<Long> inLibrary(long userId, java.util.Collection<Long> titleIds) {
+        if (titleIds.isEmpty()) {
+            return java.util.Set.of();
+        }
+        java.util.Set<Long> out = new java.util.HashSet<>();
+        jdbc.query(con -> {
+            var statement = con.prepareStatement(
+                    "SELECT title_id FROM watchlist_item WHERE user_id = ? AND title_id = ANY (?)");
+            statement.setLong(1, userId);
+            statement.setArray(2, con.createArrayOf("bigint", titleIds.toArray()));
+            return statement;
+        }, (org.springframework.jdbc.core.RowCallbackHandler) rs -> out.add(rs.getLong("title_id")));
+        return out;
+    }
 
     // ---- follows ----------------------------------------------------------
 
@@ -243,24 +280,36 @@ public class SocialStore {
      * who are themselves discoverable, so being in somebody's follower list
      * does not expose a profile its owner set to only me.
      */
-    public List<Profile> followers(long userId, long viewerId, int limit, int offset) {
-        return connections("f.follower_id", "f.followee_id", userId, viewerId, limit, offset);
+    public List<Profile> followers(long userId, long viewerId, String query, int limit, int offset) {
+        return connections("f.follower_id", "f.followee_id", userId, viewerId, query, limit, offset);
     }
 
     /** Whom {@code userId} follows, with the same rules as {@link #followers}. */
-    public List<Profile> following(long userId, long viewerId, int limit, int offset) {
-        return connections("f.followee_id", "f.follower_id", userId, viewerId, limit, offset);
+    public List<Profile> following(long userId, long viewerId, String query, int limit, int offset) {
+        return connections("f.followee_id", "f.follower_id", userId, viewerId, query, limit, offset);
     }
 
-    private List<Profile> connections(String other, String owner, long userId, long viewerId, int limit, int offset) {
+    /** {@code query} null for everybody; otherwise only those it matches, as {@link Match}. */
+    private List<Profile> connections(String other, String owner, long userId, long viewerId, String query,
+                                      int limit, int offset) {
+        Match match = query == null ? null : Match.of(query);
+        if (query != null && match == null) {
+            return List.of();
+        }
+        List<Object> args = new java.util.ArrayList<>(List.of(userId, userId == viewerId, viewerId, viewerId, viewerId));
+        if (match != null) {
+            args.addAll(match.args());
+        }
+        args.addAll(List.of(limit, offset));
         return jdbc.query("SELECT " + PROFILE_COLUMNS
                         + " FROM follow f JOIN social_profile p ON p.user_id = " + other + SANCTION
                         + " WHERE " + owner + " = ? AND f.status = 'ACCEPTED'"
                         + " AND s.hidden_at IS NULL"
                         + " AND (? OR p.visibility <> 'ONLY_ME' OR p.user_id = ?)"
                         + " AND " + NOT_BLOCKED
+                        + (match != null ? " AND " + Match.SQL : "")
                         + " ORDER BY f.accepted_at DESC, p.handle LIMIT ? OFFSET ?",
-                PROFILE, userId, userId == viewerId, viewerId, viewerId, viewerId, limit, offset);
+                PROFILE, args.toArray());
     }
 
     /** How many entries {@link #followers} and {@link #following} would list in all. */

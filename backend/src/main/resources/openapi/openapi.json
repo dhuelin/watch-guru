@@ -2187,6 +2187,14 @@
             "format" : "int32",
             "default" : 0
           }
+        }, {
+          "description" : "Only people whose handle starts with this, or whose name has a word starting with each word of it, as in people search.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -2224,6 +2232,14 @@
             "type" : "integer",
             "format" : "int32",
             "default" : 0
+          }
+        }, {
+          "description" : "Only people whose handle starts with this, or whose name has a word starting with each word of it, as in people search.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -3911,6 +3927,9 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "inLibrary" : {
+            "type" : "boolean"
+          },
           "name" : {
             "type" : "string"
           },
@@ -3919,6 +3938,10 @@
           },
           "posterUrl" : {
             "type" : "string"
+          },
+          "providerId" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "seen" : {
             "type" : "boolean"

@@ -734,6 +734,9 @@ public final class Responses {
      * @param id   what dismissing or reporting it is addressed by
      * @param note what the sender wrote, if anything
      * @param seen the caller has opened their recommendations since it came
+     * @param inLibrary the title is already in the caller's library, with any status; optional, so an app
+     *                  reading an older server treats it as unknown
+     * @param providerId the title's TMDB id, which adding it to the library takes; optional for the same reason
      */
     public record RecommendationResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long id,
@@ -746,7 +749,9 @@ public final class Responses {
             Integer year,
             String note,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean seen
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean seen,
+            Boolean inLibrary,
+            Long providerId
     ) {
     }
 
