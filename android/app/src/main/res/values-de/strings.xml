@@ -606,18 +606,18 @@
     <string name="log_watched_code">Gesehen · %1$s</string>
     <string name="log_watched">Gesehen</string>
     <string name="log_when">%1$s · Heute, %2$s</string>
-    <string name="log_queued">Auf diesem Handy gespeichert. Wird gesendet, sobald du wieder online bist.</string>
+    <string name="log_queued">Gespeichert. Wird gesendet, sobald du wieder online bist.</string>
     <string name="log_next">Weiter: %1$s %2$s</string>
     <plurals name="log_streak">
         <item quantity="one">%d Tag in Folge</item>
         <item quantity="other">%d Tage in Folge</item>
     </plurals>
-    <string name="log_streak_longest">Deine längste Serie bisher.</string>
+    <string name="log_streak_longest">Deine längste Strähne bisher.</string>
     <plurals name="log_streak_best">
         <item quantity="one">Dein Rekord ist %d Tag.</item>
         <item quantity="other">Dein Rekord sind %d Tage.</item>
     </plurals>
     <string name="log_rate_series">Serie bewerten</string>
     <string name="log_rating_spoken">%1$d von 10</string>
-    <string name="log_rating_hint">Tippe auf die linke Hälfte eines Sterns für eine ungerade Zahl.</string>
+    <string name="log_rating_hint">Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl.</string>
 </resources>

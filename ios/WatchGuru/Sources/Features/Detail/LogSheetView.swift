@@ -14,14 +14,8 @@ import WatchGuruAPI
 /// what it rates, so nobody thinks they scored this one episode.
 struct LogSheetView: View {
     let logged: TitleDetailModel.LoggedEpisode
-    let titleName: String
-    /// Nil when the title is not in the library, so there is nothing to rate.
-    let entry: LibraryEntry?
-    /// The episode after this one, if there is one to mark.
-    let nextCode: String?
-    let nextName: String?
     let isMarking: Bool
-    let setRating: (Int64, Int?) -> Void
+    let setRating: (Int?) -> Void
     let markNext: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -32,15 +26,17 @@ struct LogSheetView: View {
                 header
                 if let streak = logged.streak, streak.current >= 2 {
                     StreakLine(streak: streak)
+                        .transition(.opacity)
                 }
-                if let entry {
-                    RatingBlock(entry: entry, isMarking: isMarking, setRating: setRating)
+                if logged.itemId != nil {
+                    RatingBlock(rating: logged.rating, isMarking: isMarking, setRating: setRating)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20)
             .padding(.top, 28)
             .padding(.bottom, 12)
+            .animation(.default, value: logged)
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom) { actions }
@@ -68,12 +64,12 @@ struct LogSheetView: View {
                     .accessibilityAddTraits(.isHeader)
             }
 
-            Text("\(titleName) · Today, \(logged.watchedAt.formatted(date: .omitted, time: .shortened))")
+            Text("\(logged.titleName) · Today, \(logged.watchedAt.formatted(date: .omitted, time: .shortened))")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
             if logged.queued {
-                Label("Saved on this phone. It's sent when you're back online.", systemImage: "icloud.slash")
+                Label("Saved. It will be sent when you are back online.", systemImage: "icloud.slash")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.top, 4)
@@ -81,33 +77,46 @@ struct LogSheetView: View {
         }
     }
 
+    /// Side by side while both fit; stacked at large text sizes, where a
+    /// one-line "Next: S01E04 Name" squeezed beside Done would be cut to
+    /// nothing.
     private var actions: some View {
-        HStack(spacing: 10) {
-            Button("Done") { dismiss() }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .frame(maxWidth: nextCode == nil ? .infinity : nil)
-
-            if let nextCode {
-                Button(action: markNext) {
-                    Group {
-                        if let nextName {
-                            Text("Next: \(nextCode) \(nextName)")
-                        } else {
-                            Text("Mark \(nextCode) watched")
-                        }
-                    }
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity)
-                }
-                .prominentAction()
-                .controlSize(.large)
-                .disabled(isMarking)
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { doneButton; nextButton }
+            VStack(spacing: 10) { nextButton; doneButton }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .background(.bar)
+    }
+
+    private var doneButton: some View {
+        Button { dismiss() } label: {
+            Text("Done")
+                .frame(maxWidth: logged.next == nil ? .infinity : nil)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+    }
+
+    @ViewBuilder
+    private var nextButton: some View {
+        if let next = logged.next {
+            Button(action: markNext) {
+                Group {
+                    if let name = next.name {
+                        Text("Next: \(next.code) \(name)")
+                    } else {
+                        Text("Mark \(next.code) watched")
+                    }
+                }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+            }
+            .prominentAction()
+            .controlSize(.large)
+            .disabled(isMarking)
+        }
     }
 }
 
@@ -120,9 +129,9 @@ private struct StreakLine: View {
         HStack(spacing: 12) {
             Image(systemName: "flame.fill")
                 .font(.title3)
-                .foregroundStyle(.orange)
+                .foregroundStyle(Color.accentColor)
                 .frame(width: 40, height: 40)
-                .background(Color.orange.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Color.accentColor.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(streak.current)-day streak")
@@ -142,15 +151,20 @@ private struct StreakLine: View {
     }
 }
 
-/// Five stars holding the ten-point scale: the left half of a star is the
-/// odd number, the whole star the even one, as rating apps people already
-/// know do it. Tapping the current value again takes the rating back.
+/// Five stars holding the ten-point scale: half a star is the odd number,
+/// a whole star the even one, as rating apps people already know do it.
+/// A finger can slide across the row to pick a value, so the halves need no
+/// precise tap; tapping the current value again takes the rating back.
 private struct RatingBlock: View {
-    let entry: LibraryEntry
+    let rating: Int?
     let isMarking: Bool
-    let setRating: (Int64, Int?) -> Void
+    let setRating: (Int?) -> Void
 
-    private var current: Int? { entry.rating.map { Int($0.rounded()) } }
+    @ScaledMetric(relativeTo: .largeTitle) private var starSize: CGFloat = 34
+    /// The value under the finger while it is down, nil otherwise.
+    @State private var dragging: Int?
+
+    private var shown: Int? { dragging ?? rating }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -159,8 +173,8 @@ private struct RatingBlock: View {
                     .font(.headline)
                 Spacer()
                 Group {
-                    if let current {
-                        Text("\(current) / 10")
+                    if let shown {
+                        Text("\(shown) / 10")
                     } else {
                         Text("Not rated")
                     }
@@ -170,60 +184,82 @@ private struct RatingBlock: View {
                 .monospacedDigit()
             }
 
-            HStack(spacing: 6) {
-                ForEach(1...5, id: \.self) { star in
-                    StarCell(fill: fill(of: star)) { half in
-                        pick(star * 2 - (half ? 1 : 0))
+            stars
+                .disabled(isMarking)
+                .accessibilityElement()
+                .accessibilityLabel("Your rating out of ten")
+                .accessibilityValue(rating.map { Text("\($0) out of 10") } ?? Text("Not rated"))
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: commit(min(10, (rating ?? 0) + 1), toggles: false)
+                    case .decrement:
+                        let lower = (rating ?? 0) - 1
+                        commit(lower > 0 ? lower : nil, toggles: false)
+                    @unknown default: break
                     }
                 }
-            }
-            .disabled(isMarking)
-            .accessibilityElement()
-            .accessibilityLabel("Your rating out of ten")
-            .accessibilityValue(current.map { Text("\($0) out of 10") } ?? Text("Not rated"))
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: pick(min(10, (current ?? 0) + 1), toggles: false)
-                case .decrement:
-                    let lower = (current ?? 0) - 1
-                    pick(lower > 0 ? lower : nil, toggles: false)
-                @unknown default: break
-                }
-            }
 
-            Text("Tap the left half of a star for an odd number.")
+            Text("Slide across the stars, or tap. Half a star is an odd number.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
+        .sensoryFeedback(.selection, trigger: dragging) { _, new in new != nil }
+    }
+
+    private var stars: some View {
+        // Capped, or five stars at the largest text sizes overflow the sheet.
+        let size = min(starSize, 52)
+        let cell = size + 12
+        return HStack(spacing: 0) {
+            ForEach(1...5, id: \.self) { star in
+                Image(systemName: symbol(for: star))
+                    .font(.system(size: size))
+                    .foregroundStyle(fill(of: star) > 0 ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
+                    .frame(width: cell, height: cell)
+            }
+        }
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { drag in
+                    guard !isMarking else { return }
+                    dragging = value(at: drag.location.x, cell: cell)
+                }
+                .onEnded { drag in
+                    let picked = value(at: drag.location.x, cell: cell)
+                    dragging = nil
+                    // A tap barely moves; a slide is a deliberate choice, so
+                    // only a tap takes the rating back.
+                    let tapped = abs(drag.translation.width) < 8
+                    commit(picked, toggles: tapped)
+                }
+        )
+    }
+
+    /// 1 to 10 for a point along the row: each star's left half is the odd
+    /// value, its right half the even one.
+    private func value(at x: CGFloat, cell: CGFloat) -> Int {
+        let halves = Int((x / (cell / 2)).rounded(.up))
+        return min(10, max(1, halves))
     }
 
     /// 0 empty, 1 half, 2 full.
     private func fill(of star: Int) -> Int {
-        max(0, min(2, (current ?? 0) - (star - 1) * 2))
+        max(0, min(2, (shown ?? 0) - (star - 1) * 2))
     }
 
-    private func pick(_ value: Int?, toggles: Bool = true) {
-        let next = toggles && value == current ? nil : value
-        guard next != current else { return }
-        setRating(entry.itemId, next)
+    private func symbol(for star: Int) -> String {
+        switch fill(of: star) {
+        case 2: "star.fill"
+        case 1: "star.leadinghalf.filled"
+        default: "star"
+        }
     }
-}
 
-private struct StarCell: View {
-    /// 0 empty, 1 half, 2 full.
-    let fill: Int
-    let tapped: (_ leftHalf: Bool) -> Void
-
-    var body: some View {
-        Image(systemName: fill == 2 ? "star.fill" : fill == 1 ? "star.leadinghalf.filled" : "star")
-            .font(.system(size: 34))
-            .foregroundStyle(fill > 0 ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
-            .frame(width: 48, height: 48)
-            .overlay {
-                HStack(spacing: 0) {
-                    Color.clear.contentShape(Rectangle()).onTapGesture { tapped(true) }
-                    Color.clear.contentShape(Rectangle()).onTapGesture { tapped(false) }
-                }
-            }
+    private func commit(_ value: Int?, toggles: Bool = true) {
+        guard !isMarking else { return }
+        let next = toggles && value == rating ? nil : value
+        guard next != rating else { return }
+        setRating(next)
     }
 }

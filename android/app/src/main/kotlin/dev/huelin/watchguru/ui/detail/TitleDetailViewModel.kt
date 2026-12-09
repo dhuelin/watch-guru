@@ -23,11 +23,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 @HiltViewModel
 class TitleDetailViewModel @Inject constructor(
@@ -330,19 +332,50 @@ class TitleDetailViewModel @Inject constructor(
             val name = progress.nextEpisodeName
             val written = offline.markEpisodeWatched(next, titleId)
             if (written !is OfflineRepository.Written.Failed) {
+                // The sheet opens as soon as the mark is in, and holds its own
+                // copy of the title's name and rating: the screen behind it
+                // reloads after a rating, and a reload that fails offline
+                // must not take the sheet with it.
+                val title = _title.value.contentOrNull()
                 val sent = written is OfflineRepository.Written.Sent
-                if (sent) refreshProgress()
                 _loggedEpisode.value = LoggedEpisode(
-                    episodeId = next,
                     code = code,
                     name = name,
+                    titleName = title?.primaryTitle.orEmpty(),
+                    itemId = title?.library?.itemId,
+                    rating = title?.library?.rating?.toDouble()?.roundToInt(),
                     watchedAt = LocalTime.now(),
                     queued = !sent,
-                    streak = if (sent) streak() else null,
                 )
+                if (sent) {
+                    refreshProgress()
+                    val after = _progress.value
+                    _loggedEpisode.update { logged ->
+                        logged?.copy(
+                            next = after?.nextEpisodeCode?.let {
+                                LoggedEpisode.Next(it, after.nextEpisodeName)
+                            },
+                        )
+                    }
+                    val streak = streak()
+                    _loggedEpisode.update { it?.copy(streak = streak) }
+                }
             }
             _marking.value = false
         }
+    }
+
+    /**
+     * Rates the series from the sheet after a mark.
+     *
+     * The sheet shows the new value at once rather than after the reload
+     * behind it, which offline would never come.
+     */
+    fun rateFromSheet(rating: Int?) {
+        val itemId = _loggedEpisode.value?.itemId ?: return
+        if (_marking.value) return
+        _loggedEpisode.update { it?.copy(rating = rating) }
+        setRating(itemId, rating)
     }
 
     /** Closes the sheet after a mark. */
@@ -387,16 +420,27 @@ class TitleDetailViewModel @Inject constructor(
         data class Failed(val failure: ApiResult.Failure) : FilmLog
     }
 
-    /** One episode just logged, as the sheet after the big button shows it. */
+    /**
+     * One episode just logged, as the sheet after the big button shows it.
+     *
+     * A snapshot rather than a view of the screen behind it, so the sheet
+     * stays whole whatever that screen is doing.
+     */
     data class LoggedEpisode(
-        val episodeId: Long,
         val code: String?,
         val name: String?,
+        val titleName: String,
+        /** Null when the title is not in the library, so there is nothing to rate. */
+        val itemId: Long?,
+        val rating: Int?,
         val watchedAt: LocalTime,
-        /** Stored on the phone, waiting for a network. */
+        /** Stored on the device, waiting for a network. */
         val queued: Boolean,
-        val streak: Streak?,
+        /** The episode after this one, once the server has said what it is. */
+        val next: Next? = null,
+        val streak: Streak? = null,
     ) {
+        data class Next(val code: String, val name: String?)
         data class Streak(val current: Int, val longest: Int)
     }
 }

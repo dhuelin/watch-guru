@@ -284,20 +284,40 @@ final class TitleDetailModel {
         let outcome = await offline.markEpisodeWatched(episodeId: next, titleId: titleId)
         if case .failed = outcome { return }
 
-        if outcome == .sent {
-            onWatched?()
-            // The episode list as well: its row and its season's "5 of 6"
-            // went stale otherwise, beside a progress bar that had moved on.
-            await refreshProgress()
-            await refreshSeasons()
-        }
+        // The sheet opens as soon as the mark is in, and holds its own copy
+        // of the title's name and rating: the screen behind it reloads after
+        // a rating, and a reload that fails offline must not empty the sheet.
+        let title = state.value
+        let sent = outcome == .sent
         loggedEpisode = LoggedEpisode(
-            episodeId: next,
             code: code,
             name: name,
+            titleName: title?.primaryTitle ?? "",
+            itemId: title?.library?.itemId,
+            rating: title?.library?.rating.map { Int($0.rounded()) },
             watchedAt: .now,
-            queued: outcome != .sent,
-            streak: outcome == .sent ? await streak() : nil)
+            queued: !sent)
+
+        guard sent else { return }
+        onWatched?()
+        // The episode list as well: its row and its season's "5 of 6"
+        // went stale otherwise, beside a progress bar that had moved on.
+        await refreshProgress()
+        loggedEpisode?.next = self.progress.flatMap { progress in
+            progress.nextEpisodeCode.map { LoggedEpisode.Next(code: $0, name: progress.nextEpisodeName) }
+        }
+        await refreshSeasons()
+        loggedEpisode?.streak = await streak()
+    }
+
+    /// Rates the series from the sheet after a mark.
+    ///
+    /// The sheet shows the new value at once rather than after the reload
+    /// behind it, which offline would never come.
+    func rateFromSheet(_ rating: Int?) async {
+        guard let itemId = loggedEpisode?.itemId, !isMarking else { return }
+        loggedEpisode?.rating = rating
+        await setRating(itemId: itemId, rating: rating)
     }
 
     /// The streak the sheet congratulates, or nil when it could not be read.
@@ -336,20 +356,35 @@ extension TitleDetailModel {
     }
 
     /// One episode just logged, as the sheet after the big button shows it.
+    ///
+    /// A snapshot rather than a view of the screen behind it, so the sheet
+    /// stays whole whatever that screen is doing.
     struct LoggedEpisode: Identifiable, Equatable {
         struct Streak: Equatable {
             let current: Int
             let longest: Int
         }
 
-        let episodeId: Int64
-        let code: String?
-        let name: String?
-        let watchedAt: Date
-        /// Stored on the phone, waiting for a network.
-        let queued: Bool
-        let streak: Streak?
+        struct Next: Equatable {
+            let code: String
+            let name: String?
+        }
 
-        var id: Int64 { episodeId }
+        var code: String?
+        var name: String?
+        var titleName: String
+        /// Nil when the title is not in the library, so there is nothing to rate.
+        var itemId: Int64?
+        var rating: Int?
+        var watchedAt: Date
+        /// Stored on the device, waiting for a network.
+        var queued: Bool
+        /// The episode after this one, once the server has said what it is.
+        var next: Next?
+        var streak: Streak?
+
+        /// Constant, so "Next" updates the open sheet instead of closing it
+        /// and opening another.
+        var id: String { "log" }
     }
 }

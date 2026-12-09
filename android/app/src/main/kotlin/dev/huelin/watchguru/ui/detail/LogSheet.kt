@@ -1,18 +1,15 @@
 package dev.huelin.watchguru.ui.detail
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -49,10 +46,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
-import dev.huelin.watchguru.api.models.LibraryEntry
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.launch
+import kotlin.math.ceil
 
 /**
  * The sheet after "Mark ... watched": what was logged, the streak it kept
@@ -71,43 +83,45 @@ import kotlin.math.roundToInt
 @Composable
 fun LogSheet(
     logged: TitleDetailViewModel.LoggedEpisode,
-    titleName: String,
-    entry: LibraryEntry?,
-    nextCode: String?,
-    nextName: String?,
     busy: Boolean,
-    onRating: (Long, Int?) -> Unit,
+    onRating: (Int?) -> Unit,
     onMarkNext: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    // Done slides the sheet away as a swipe would, then clears it.
+    val close: () -> Unit = {
+        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 16.dp)
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
-            Header(logged, titleName)
+            Header(logged)
             logged.streak?.takeIf { it.current >= 2 }?.let { StreakLine(it) }
-            entry?.let { RatingBlock(it, busy, onRating) }
+            if (logged.itemId != null) RatingBlock(logged.rating, busy, onRating)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                val next = logged.next
                 OutlinedButton(
-                    onClick = onDismiss,
-                    modifier = if (nextCode == null) Modifier.weight(1f) else Modifier,
+                    onClick = close,
+                    modifier = if (next == null) Modifier.weight(1f) else Modifier,
                 ) { Text(stringResource(R.string.action_done)) }
-                if (nextCode != null) {
+                if (next != null) {
                     Button(onClick = onMarkNext, enabled = !busy, modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (nextName != null) {
-                                stringResource(R.string.log_next, nextCode, nextName)
+                            text = if (next.name != null) {
+                                stringResource(R.string.log_next, next.code, next.name)
                             } else {
-                                stringResource(R.string.cd_mark_episode_watched, nextCode)
+                                stringResource(R.string.cd_mark_episode_watched, next.code)
                             },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -120,7 +134,7 @@ fun LogSheet(
 }
 
 @Composable
-private fun Header(logged: TitleDetailViewModel.LoggedEpisode, titleName: String) {
+private fun Header(logged: TitleDetailViewModel.LoggedEpisode) {
     val time = logged.watchedAt.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -147,7 +161,7 @@ private fun Header(logged: TitleDetailViewModel.LoggedEpisode, titleName: String
             )
         }
         Text(
-            text = stringResource(R.string.log_when, titleName, time),
+            text = stringResource(R.string.log_when, logged.titleName, time),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -185,12 +199,12 @@ private fun StreakLine(streak: TitleDetailViewModel.LoggedEpisode.Streak) {
             modifier = Modifier
                 .size(40.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.tertiaryContainer),
+                .background(MaterialTheme.colorScheme.primaryContainer),
         ) {
             Icon(
                 Icons.Filled.LocalFireDepartment,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
         Column(modifier = Modifier.padding(start = 12.dp)) {
@@ -212,21 +226,40 @@ private fun StreakLine(streak: TitleDetailViewModel.LoggedEpisode.Streak) {
 }
 
 /**
- * Five stars holding the ten-point scale: the left half of a star is the odd
- * number, the whole star the even one, as rating apps people already know do
- * it. Tapping the current value again takes the rating back.
+ * Five stars holding the ten-point scale: half a star is the odd number, a
+ * whole star the even one, as rating apps people already know do it. A finger
+ * can slide across the row to pick a value, so the halves need no precise tap;
+ * tapping the current value again takes the rating back.
  */
 @Composable
-private fun RatingBlock(entry: LibraryEntry, busy: Boolean, onRating: (Long, Int?) -> Unit) {
-    val current = entry.rating?.roundToInt()
+private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
     val label = stringResource(R.string.cd_your_rating)
-    val value = current?.let { stringResource(R.string.log_rating_spoken, it) }
+    val spoken = rating?.let { stringResource(R.string.log_rating_spoken, it) }
         ?: stringResource(R.string.library_not_rated)
+    val haptics = LocalHapticFeedback.current
+    var width by remember { mutableIntStateOf(1) }
+    // The value under the finger while it is down, null otherwise.
+    var dragging by remember { mutableStateOf<Int?>(null) }
+    val shown = dragging ?: rating
+    val latestBusy by rememberUpdatedState(busy)
+    val latestRating by rememberUpdatedState(rating)
 
-    fun pick(picked: Int?, toggles: Boolean = true) {
-        if (busy) return
-        val next = if (toggles && picked == current) null else picked
-        if (next != current) onRating(entry.itemId, next)
+    fun commit(picked: Int?, toggles: Boolean): Boolean {
+        if (latestBusy) return false
+        val next = if (toggles && picked == latestRating) null else picked
+        if (next == latestRating) return false
+        onRating(next)
+        return true
+    }
+
+    fun valueAt(x: Float): Int = ceil(x / (width / 10f)).toInt().coerceIn(1, 10)
+
+    fun preview(x: Float) {
+        val value = valueAt(x)
+        if (value != dragging) {
+            dragging = value
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -237,28 +270,42 @@ private fun RatingBlock(entry: LibraryEntry, busy: Boolean, onRating: (Long, Int
             )
             Spacer(Modifier.weight(1f))
             Text(
-                text = current?.let { stringResource(R.string.library_rating_value, it) }
+                text = shown?.let { stringResource(R.string.library_rating_value, it) }
                     ?: stringResource(R.string.library_not_rated),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.clearAndSetSemantics {
-                contentDescription = label
-                stateDescription = value
-                progressBarRangeInfo = ProgressBarRangeInfo((current ?: 0).toFloat(), 0f..10f, steps = 9)
-                setProgress { target ->
-                    val rounded = target.roundToInt().coerceIn(0, 10)
-                    pick(rounded.takeIf { it > 0 }, toggles = false)
-                    true
+            modifier = Modifier
+                .onSizeChanged { width = it.width.coerceAtLeast(1) }
+                .pointerInput(Unit) {
+                    detectTapGestures { offset -> commit(valueAt(offset.x), toggles = true) }
                 }
-            },
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset -> if (!latestBusy) preview(offset.x) },
+                        onHorizontalDrag = { change, _ -> if (!latestBusy) preview(change.position.x) },
+                        onDragEnd = {
+                            dragging?.let { commit(it, toggles = false) }
+                            dragging = null
+                        },
+                        onDragCancel = { dragging = null },
+                    )
+                }
+                .clearAndSetSemantics {
+                    contentDescription = label
+                    stateDescription = spoken
+                    progressBarRangeInfo = ProgressBarRangeInfo((rating ?: 0).toFloat(), 0f..10f, steps = 9)
+                    setProgress { target ->
+                        val rounded = target.roundToInt().coerceIn(0, 10)
+                        commit(rounded.takeIf { it > 0 }, toggles = false)
+                    }
+                },
         ) {
             for (star in 1..5) {
-                val fill = ((current ?: 0) - (star - 1) * 2).coerceIn(0, 2)
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(48.dp)) {
+                val fill = ((shown ?: 0) - (star - 1) * 2).coerceIn(0, 2)
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(52.dp)) {
                     Icon(
                         imageVector = when (fill) {
                             2 -> Icons.Filled.Star
@@ -267,22 +314,8 @@ private fun RatingBlock(entry: LibraryEntry, busy: Boolean, onRating: (Long, Int
                         },
                         contentDescription = null,
                         tint = if (fill > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(38.dp),
                     )
-                    Row {
-                        Box(
-                            Modifier
-                                .width(24.dp)
-                                .fillMaxHeight()
-                                .clickable(enabled = !busy) { pick(star * 2 - 1) },
-                        )
-                        Box(
-                            Modifier
-                                .width(24.dp)
-                                .fillMaxHeight()
-                                .clickable(enabled = !busy) { pick(star * 2) },
-                        )
-                    }
                 }
             }
         }

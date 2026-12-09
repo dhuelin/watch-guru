@@ -659,7 +659,7 @@
     <string name="log_watched_code">Watched · %1$s</string>
     <string name="log_watched">Watched</string>
     <string name="log_when">%1$s · Today, %2$s</string>
-    <string name="log_queued">Saved on this phone. It\'s sent when you\'re back online.</string>
+    <string name="log_queued">Saved. It will be sent when you are back online.</string>
     <string name="log_next">Next: %1$s %2$s</string>
     <plurals name="log_streak">
         <item quantity="one">%d-day streak</item>
@@ -672,5 +672,5 @@
     </plurals>
     <string name="log_rate_series">Rate the series</string>
     <string name="log_rating_spoken">%1$d out of 10</string>
-    <string name="log_rating_hint">Tap the left half of a star for an odd number.</string>
+    <string name="log_rating_hint">Slide across the stars, or tap. Half a star is an odd number.</string>
 </resources>

@@ -616,12 +616,12 @@
 "Watched · %@" = "Gesehen · %@";
 "Watched" = "Gesehen";
 "%@ · Today, %@" = "%@ · Heute, %@";
-"Saved on this phone. It's sent when you're back online." = "Auf diesem Handy gespeichert. Wird gesendet, sobald du wieder online bist.";
 "Next: %@ %@" = "Weiter: %@ %@";
 "%lld-day streak" = "%lld Tage in Folge";
-"Your longest yet." = "Deine längste Serie bisher.";
+"Your longest yet." = "Deine längste Strähne bisher.";
 "Your best is %lld days." = "Dein Rekord sind %lld Tage.";
 "Rate the series" = "Serie bewerten";
 "%lld / 10" = "%lld / 10";
 "%lld out of 10" = "%lld von 10";
-"Tap the left half of a star for an odd number." = "Tippe auf die linke Hälfte eines Sterns für eine ungerade Zahl.";
+"Saved. It will be sent when you are back online." = "Gespeichert. Wird gesendet, sobald du wieder online bist.";
+"Slide across the stars, or tap. Half a star is an odd number." = "Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl.";

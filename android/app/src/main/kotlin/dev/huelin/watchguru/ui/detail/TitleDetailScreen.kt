@@ -155,23 +155,14 @@ fun TitleDetailScreen(
         }
     }
 
-    val shown = (title as? UiState.Content)?.value
     loggedEpisode?.let { logged ->
-        if (shown != null) {
-            LogSheet(
-                logged = logged,
-                titleName = shown.primaryTitle,
-                entry = shown.library,
-                // Only once the server has the mark: progress has not moved on
-                // for a mark still waiting on the phone.
-                nextCode = if (logged.queued) null else progress?.nextEpisodeCode,
-                nextName = progress?.nextEpisodeName,
-                busy = marking,
-                onRating = viewModel::setRating,
-                onMarkNext = viewModel::markNextEpisodeWatched,
-                onDismiss = viewModel::dismissLoggedEpisode,
-            )
-        }
+        LogSheet(
+            logged = logged,
+            busy = marking,
+            onRating = viewModel::rateFromSheet,
+            onMarkNext = viewModel::markNextEpisodeWatched,
+            onDismiss = viewModel::dismissLoggedEpisode,
+        )
     }
 }
 
