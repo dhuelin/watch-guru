@@ -854,7 +854,6 @@
 
 /* Library row: episodes still to watch. */
 "%lld left" = "%lld left";
-"Discard your changes?" = "Discard your changes?";
 "Discard changes" = "Discard changes";
 "Follow back" = "Follow back";
 "Block %@" = "Block %@";

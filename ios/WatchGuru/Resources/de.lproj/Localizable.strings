@@ -845,7 +845,6 @@
 
 /* Library row: episodes still to watch. */
 "%lld left" = "%lld offen";
-"Discard your changes?" = "Änderungen verwerfen?";
 "Discard changes" = "Änderungen verwerfen";
 "Follow back" = "Zurückfolgen";
 "Block %@" = "%@ blockieren";
