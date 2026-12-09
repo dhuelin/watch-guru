@@ -69,7 +69,7 @@ fun Poster(
     }
 }
 
-private fun initialsOf(title: String): String = title.trim()
+internal fun initialsOf(title: String): String = title.trim()
     .split(Regex("\\s+"))
     .filter { it.isNotEmpty() }
     .take(2)

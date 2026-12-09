@@ -1,6 +1,8 @@
 package dev.huelin.watchguru.data
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -38,5 +40,19 @@ class AccountIdentityTest {
         assertFalse(AccountIdentity.isRelayAddress("denis@example.com"))
         // Only the domain's ending counts: "invalid" elsewhere is a real name.
         assertFalse(AccountIdentity.isRelayAddress("invalid.person@gmail.com"))
+    }
+
+    @Test
+    fun `the server's stand-in name invites a real one`() {
+        assertTrue(AccountIdentity.isPlaceholderName("Watch Guru user"))
+        assertTrue(AccountIdentity.isPlaceholderName("  "))
+        assertFalse(AccountIdentity.isPlaceholderName("Ada"))
+    }
+
+    @Test
+    fun `a typed name is trimmed, and a blank or over-long one is refused`() {
+        assertEquals("Ada Lovelace", AccountIdentity.cleanName("  Ada Lovelace "))
+        assertNull(AccountIdentity.cleanName("   "))
+        assertNull(AccountIdentity.cleanName("x".repeat(129)))
     }
 }

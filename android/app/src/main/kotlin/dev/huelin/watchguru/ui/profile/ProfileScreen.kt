@@ -10,6 +10,7 @@ import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -24,6 +27,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
@@ -39,6 +43,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -57,13 +62,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -78,6 +88,8 @@ import dev.huelin.watchguru.data.AppLanguage
 import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.data.Regions
 import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.IconTile
+import dev.huelin.watchguru.ui.components.InitialsAvatar
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.findActivity
 import dev.huelin.watchguru.ui.signin.SignInViewModel
@@ -122,6 +134,8 @@ fun ProfileScreen(
     val wallpaperColours by viewModel.wallpaperColours.collectAsStateWithLifecycle()
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     var choosingRegion by rememberSaveable { mutableStateOf(false) }
+    var editingName by rememberSaveable { mutableStateOf(false) }
+    val nameError by viewModel.nameError.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -153,6 +167,14 @@ fun ProfileScreen(
         }
     }
 
+    val nameErrorMessage = stringResource(R.string.error_name_update)
+    LaunchedEffect(nameError) {
+        if (nameError) {
+            snackbarHostState.showSnackbar(nameErrorMessage)
+            viewModel.dismissNameError()
+        }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_profile)) }) },
@@ -165,7 +187,20 @@ fun ProfileScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = 8.dp),
             ) {
-                AccountHeader(state.value)
+                // The whole header is the way to change the name: Google
+                // and Apple hand one over only at sign-in, and when that one
+                // is wrong or missing there is no other place to fix it.
+                AccountHeader(state.value, onClick = { editingName = true })
+                if (editingName) {
+                    EditNameDialog(
+                        current = state.value.displayName,
+                        onDismiss = { editingName = false },
+                        onSave = { name ->
+                            editingName = false
+                            viewModel.setDisplayName(name)
+                        },
+                    )
+                }
 
                 // Settings-screen grouping rather than a column of links: each
                 // header names the question its rows answer, and Region sits
@@ -177,12 +212,14 @@ fun ProfileScreen(
                     title = stringResource(R.string.action_view_history),
                     supporting = stringResource(R.string.profile_history_detail),
                     onClick = onOpenHistory,
+                    tint = TileColors.violet,
                 )
                 NavRow(
                     icon = Icons.Outlined.BarChart,
                     title = stringResource(R.string.action_view_stats),
                     supporting = stringResource(R.string.profile_stats_detail),
                     onClick = onOpenStats,
+                    tint = TileColors.blue,
                 )
 
                 GroupHeader(stringResource(R.string.where_to_watch))
@@ -199,7 +236,7 @@ fun ProfileScreen(
                             ),
                         )
                     },
-                    leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
+                    leadingContent = { IconTile(icon = Icons.Outlined.Public, tint = TileColors.green) },
                     trailingContent = {
                         if (savingRegion) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -214,6 +251,7 @@ fun ProfileScreen(
                     title = stringResource(R.string.action_my_services),
                     supporting = stringResource(R.string.profile_my_services_detail),
                     onClick = onOpenMyServices,
+                    tint = TileColors.orange,
                 )
 
                 if (choosingRegion) {
@@ -238,6 +276,7 @@ fun ProfileScreen(
                         // Plex opens its sign-in screen, which works without
                         // Plex Pass and offers the webhook one tap further in.
                         onClick = { if (slug == "plex") onOpenPlex() else onOpenServer(slug) },
+                        tint = if (slug == "plex") TileColors.amber else TileColors.indigo,
                     )
                 }
                 NavRow(
@@ -245,6 +284,7 @@ fun ProfileScreen(
                     title = stringResource(R.string.title_trakt),
                     supporting = connectionLabel(connections[TRAKT]),
                     onClick = onOpenTrakt,
+                    tint = TileColors.red,
                 )
 
                 // Below the connections rather than above them: a live
@@ -256,6 +296,7 @@ fun ProfileScreen(
                     title = stringResource(R.string.action_import_history),
                     supporting = stringResource(R.string.profile_import_detail),
                     onClick = onOpenImport,
+                    tint = TileColors.teal,
                 )
 
                 // Its own row rather than a switch here: there is a global
@@ -267,6 +308,7 @@ fun ProfileScreen(
                     title = stringResource(R.string.notifications_new_episodes),
                     supporting = stringResource(R.string.profile_notifications_detail),
                     onClick = onOpenNotifications,
+                    tint = TileColors.pink,
                 )
 
                 // Android 13 and up keep a language per app in system
@@ -281,6 +323,7 @@ fun ProfileScreen(
                         title = stringResource(R.string.profile_app_language),
                         supporting = AppLanguage.name(stringResource(R.string.content_language)),
                         onClick = { openAppLanguageSettings(context) },
+                        tint = TileColors.teal,
                     )
                 }
 
@@ -301,6 +344,7 @@ fun ProfileScreen(
                         title = stringResource(R.string.action_ad_privacy),
                         supporting = stringResource(R.string.profile_ad_privacy_detail),
                         onClick = { ads.showPrivacyOptions(context.findActivity()) },
+                        tint = TileColors.grey,
                     )
                 }
 
@@ -396,27 +440,97 @@ fun ProfileScreen(
 }
 
 /**
- * Who is signed in.
+ * Who is signed in, and the way in to changing their name.
  *
  * The address is shown only when it is one the person would recognise. A
  * synthetic or relay address is a long string of hex under the name, which
  * reads as a bug, so it is replaced by how they signed in -- on Android that
- * is always Google, the only sign-in this app offers.
+ * is always Google, the only sign-in this app offers. An account the server
+ * has no name for invites one instead of greeting the user as a stand-in.
  */
 @Composable
-private fun AccountHeader(user: UserResponse) {
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(user.displayName, style = MaterialTheme.typography.headlineSmall)
-        Text(
-            text = if (AccountIdentity.isRelayAddress(user.email)) {
-                stringResource(R.string.profile_signed_in_with_google)
-            } else {
-                user.email
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun AccountHeader(user: UserResponse, onClick: () -> Unit) {
+    val placeholder = AccountIdentity.isPlaceholderName(user.displayName)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                onClickLabel = stringResource(R.string.profile_edit_name),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        InitialsAvatar(name = user.displayName, modifier = Modifier.clearAndSetSemantics {})
+        Column(modifier = Modifier.padding(start = 14.dp).weight(1f)) {
+            Text(
+                if (placeholder) stringResource(R.string.profile_add_name) else user.displayName,
+                style = MaterialTheme.typography.headlineSmall,
+                color = if (placeholder) MaterialTheme.colorScheme.primary else Color.Unspecified,
+            )
+            Text(
+                text = if (AccountIdentity.isRelayAddress(user.email)) {
+                    stringResource(R.string.profile_signed_in_with_google)
+                } else {
+                    user.email
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            Icons.Outlined.Edit,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/**
+ * Changes the account's name. Prefilled with the current one so a typo is a
+ * small fix, but empty for the server's stand-in, which nobody wants to edit
+ * around. Save stays off for a blank or over-long name.
+ */
+@Composable
+private fun EditNameDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var draft by rememberSaveable {
+        mutableStateOf(if (AccountIdentity.isPlaceholderName(current)) "" else current)
+    }
+    val clean = AccountIdentity.cleanName(draft)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.edit_name_title)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.edit_name_explainer),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    label = { Text(stringResource(R.string.edit_name_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { clean?.let(onSave) }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { clean?.let(onSave) }, enabled = clean != null) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }
 
 @Composable
@@ -506,16 +620,36 @@ private fun NavRow(
     title: String,
     supporting: String?,
     onClick: () -> Unit,
+    tint: Color = TileColors.violet,
 ) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = supporting?.let { { Text(it) } },
-        leadingContent = { Icon(icon, contentDescription = null) },
+        // A coloured tile rather than a bare outline icon, as in the system's
+        // own Settings: the colour lets the eye find a row before reading it.
+        leadingContent = { IconTile(icon = icon, tint = tint) },
         trailingContent = {
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
         },
         modifier = Modifier.clickable(onClick = onClick),
     )
+}
+
+/**
+ * The icon tiles' colours: mid-tones that hold white icons at 3:1 or better in
+ * both light and dark, fixed rather than themed so a row keeps its colour.
+ */
+private object TileColors {
+    val violet = Color(0xFF7A35E8)
+    val blue = Color(0xFF2F6FD0)
+    val green = Color(0xFF1F8A55)
+    val orange = Color(0xFFC25A12)
+    val amber = Color(0xFF9A6A00)
+    val indigo = Color(0xFF5546C8)
+    val red = Color(0xFFC62E44)
+    val teal = Color(0xFF117A80)
+    val pink = Color(0xFFB8336A)
+    val grey = Color(0xFF5F5A66)
 }
 
 @StringRes

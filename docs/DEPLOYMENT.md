@@ -1,16 +1,18 @@
 # Build, test and deployment
 
-Five workflows. Each is path-filtered so a change to one component does not
-spin up another's toolchain — which matters most for iOS, since macOS runner
-minutes cost several times a Linux minute.
+Seven GitHub workflows. The build ones are path-filtered so a change to
+one component does not spin up another's toolchain, which matters most for
+iOS, since macOS runner minutes cost several times a Linux minute.
 
 | Workflow | Trigger | Does |
 |---|---|---|
-| `backend.yml` | push/PR touching `backend/**` | Build, full test suite against a Testcontainers Postgres, OpenAPI drift check |
-| `android.yml` | push/PR touching `android/**`, `tools/**` or `VERSION` | `assembleDebug` and unit tests |
+| `backend.yml` | push to `main`/`dev` or PR, touching `backend/**` | Build, full test suite against a Testcontainers Postgres, OpenAPI drift check |
+| `android.yml` | push to `main`/`dev` or PR, touching `android/**`, `tools/**` or `VERSION` | `assembleDebug` and unit tests |
 | `ios.yml` | PR touching `ios/**`, `tools/**` or `VERSION` (not again on merge; or by hand) | XcodeGen, build and test on a simulator |
 | `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag | Test → build image → publish to GHCR → deploy |
 | `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag | Signed App Bundle; on a tag, a GitHub release with the `.aab` attached, and uploaded to Play when configured |
+| `release-ios.yml` | push to `dev` touching `ios/**`, `tools/**` or `VERSION`, a `v*` tag | Archive, cloud-sign and upload to TestFlight (see below) |
+| `branch-name.yml` | every PR | Into `dev`: branch must be `feature/…` or `bugfix/…`; into `main`: only from `dev` (see Branches) |
 
 ## Backend image
 
@@ -258,53 +260,102 @@ the console, then delete the variable once the app is out of draft.
 4. GitHub → Settings → Environments → `android-release` → add the secret
    `PLAY_SERVICE_ACCOUNT_JSON` with the whole JSON file as its value.
 
-## iOS: Xcode Cloud
+## iOS: TestFlight from GitHub Actions
 
-iOS releases build in Xcode Cloud rather than GitHub Actions: Apple manages
-the signing certificates and profiles there, so there is nothing to keep in
-GitHub, and an ephemeral GitHub runner signing automatically creates a new
-development certificate on every run until Apple refuses more.
+`release-ios.yml` archives the app on a GitHub macOS runner, signs it with
+Xcode's cloud signing and an App Store Connect API key, and uploads it, the
+same way the Schuessele app does. Nothing to set up on a Mac, no certificate
+or profile stored in the repository, and the repository is public, so the macOS
+minutes are free. It runs on:
 
-The project is generated, so Xcode Cloud cannot find it on its own; without
-help it builds the `WatchGuruAPI` package for every platform and fails, which
-is the failing "WatchGuruAPI | Default" check. [`ios/ci_scripts/ci_post_clone.sh`](../ios/ci_scripts/ci_post_clone.sh)
-checks the tag against `VERSION`, writes Xcode Cloud's build number into
-`CURRENT_PROJECT_VERSION`, generates the project and resolves its packages.
+- a merge to `dev` that touches `ios/`, `tools/` or `VERSION`: uploaded as
+  **internal testing only**, so it can never be sent to App Review by
+  mistake. Two quick merges cancel the older build.
+- a `v*` tag on `main`: the release build, which can go to review.
+- *Run workflow* from `dev` or `main`.
 
-Set the workflow up once, on the Mac:
+Until the secrets below exist it skips with a notice instead of failing, so
+it sends no failure e-mails.
 
-1. `cd ios && xcodegen generate && open WatchGuru.xcodeproj` (`brew install
-   xcodegen` first if needed).
-2. Report navigator (⌘9) → Cloud → Manage Workflows. Delete the existing
-   **Default** workflow (it is the one building `WatchGuruAPI`).
-3. Add a workflow named **Release**:
-   - General: the project is `ios/WatchGuru.xcodeproj`. If Xcode Cloud only
-     offers the `WatchGuruAPI` package, the Xcode Cloud product was created
-     from the package: remove it in App Store Connect (Xcode Cloud → Settings)
-     and create it again from this project.
-   - Start condition: delete *Branch Changes*, add **Tag Changes** → Custom
-     Tags, type `v` and choose **Tags beginning with v** (the field takes a
-     prefix, not a pattern: `v*` would mean a tag literally named `v*`).
-     Auto-cancel builds off.
-   - Environment: latest release Xcode, Clean on.
-   - Actions: **Archive**, platform iOS, scheme `WatchGuru`, deployment
-     preparation **TestFlight and App Store**.
-   - Post-actions: **TestFlight Internal Testing**, with your internal group.
-4. Save, and allow Xcode Cloud access to `dhuelin/watch-guru` if asked.
+### The API key, once (any browser)
 
-A tag now builds, signs and uploads the iOS app to TestFlight on its own. Xcode
-Cloud includes 25 compute hours a month, and one archive takes about 15
-minutes.
+1. App Store Connect → Users and Access → **Integrations** → App Store
+   Connect API → **Team Keys** → **+**: name `GitHub release`, access
+   **Admin** (Xcode needs it to create the distribution certificate and
+   profiles). Download the `.p8` (possible only once) and note the **Key ID**
+   and the **Issuer ID** shown above the list. The Schuessele key works too,
+   since both apps are on the same team.
+2. GitHub → watch-guru → Settings → Secrets and variables → Actions → New
+   repository secret, three times: `ASC_KEY_ID`, `ASC_ISSUER_ID`, and
+   `ASC_KEY_P8` with the whole `.p8` file, `BEGIN` and `END` lines included.
+3. Actions → **Release iOS** → Run workflow on `dev`. About 15 minutes to
+   build, up to 30 more for Apple's processing, then the build is under
+   TestFlight → Internal Testing.
+4. TestFlight → Internal Testing → your group: builds reach the phone on
+   their own only if the group has **automatic distribution** on. Otherwise
+   add each build under the group's Builds → **+**. Your Apple ID must be a
+   tester in the group. Export compliance is already answered
+   (`ITSAppUsesNonExemptEncryption` in `ios/project.yml`).
+
+The archive step signs with automatic signing on a fresh runner, which can
+leave an "Apple Development" certificate behind per run (only the
+distribution certificate is cloud-managed). Every few months, revoke stale
+ones under developer.apple.com → Certificates. Re-running a run reuses its
+build number, which App Store Connect rejects; start a new run instead.
+
+Xcode Cloud is not used. If App Store Connect shows an Xcode Cloud product
+(the old "WatchGuruAPI | Default" workflow that only ever failed), remove it:
+App Store Connect → Apps → Watch Guru → Xcode Cloud → Settings → Remove
+product, or GitHub → Settings → Applications → Xcode Cloud → remove access
+to `watch-guru`. Either stops its failure e-mails. After that,
+`ios/ci_scripts/` can be deleted; until then it stays so a leftover Xcode
+Cloud workflow does not fail differently.
+
+## Branches
+
+```
+feature/<topic> ─┐
+bugfix/<topic>  ─┴─▶ dev ──(release PR)──▶ main ──(tag v1.2.0)──▶ stores
+                      │
+                      └─▶ TestFlight (release-ios.yml)
+```
+
+- **dev** is the default branch (Settings → General → Default branch).
+  All work branches off it and merges back
+  into it, named `feature/<topic>` or `bugfix/<topic>`; the *Branch name*
+  check (`.github/workflows/branch-name.yml`) fails any other name.
+  Squash-merging into `dev` is fine.
+- **main** only takes pull requests from `dev`, merged with a **merge
+  commit** (not squash or rebase), so `dev` and `main` keep the same history
+  and the next release pull request has no conflicts. A merge to `main`
+  ships the backend (`deploy-backend.yml`); a `v*` tag on `main` ships both
+  apps as described under Releasing.
+- Branches are deleted automatically on merge (Settings → General →
+  *Automatically delete head branches*). `dev` and `main` are never deleted
+  that way: a ruleset forbids deleting them, and the default branch can never
+  be auto-deleted.
+- There is no hotfix shortcut to `main`: an urgent fix goes into `dev` as a
+  `bugfix/…` branch and reaches `main` with the next release pull request.
+- Manual runs ("Run workflow") of *Deploy backend* and *Release Android* do
+  nothing unless started from `main` or a `v*` tag, because the branch picker
+  starts on `dev`.
+
+Settings to keep in place (Settings → Rules → Rulesets), one ruleset for
+`dev` and `main`: restrict deletions, block force pushes, require the
+*Branch name* status check, and allowed merge methods **Merge** for `main`
+and **Squash** for `dev` (two rulesets if one cannot hold both).
 
 ## Releasing
 
 One version for both apps, in [`VERSION`](../VERSION) at the repository root,
 the same way the Schuessele app keeps it in `package.json`.
 
-1. Bump `VERSION` (e.g. `1.1.0`) and `MARKETING_VERSION` in `ios/project.yml`
-   (both targets) to the same value. XcodeGen cannot read a file, so iOS keeps
-   a copy; `tools/check-version.py` fails CI when the two disagree. Merge to
-   `main`.
+1. Make sure `VERSION` (e.g. `1.1.0`, usually already bumped by step 4 of
+   the last release) and `MARKETING_VERSION` in `ios/project.yml` (both
+   targets) name the version you are releasing. XcodeGen cannot read a file, so iOS keeps
+   a copy; `tools/check-version.py` fails CI when the two disagree. Merge that
+   to `dev`, then open a pull request from `dev` into `main` and merge it
+   with a merge commit.
 2. Tag that commit and push the tag:
 
    ```bash
@@ -315,22 +366,25 @@ the same way the Schuessele app keeps it in `package.json`.
    Creating the release on GitHub's website with a new `v1.1.0` tag does the
    same thing, but if the tag then fails the checks below, an empty release
    page is left behind to delete; pushing the tag avoids that. Tag `main`
-   only: both workflows refuse a tag whose commit is not on `main`.
-3. The tag runs two workflows. **Release Android** checks the tag matches
+   only: the release workflows refuse a tag whose commit is not on `main`.
+3. The tag runs three workflows. **Release Android** checks the tag matches
    `VERSION`, builds the signed bundle and puts it on the release page as
    `watch-guru-1.1.0-<versionCode>.aab`, ready to upload to Play as it is.
    **Deploy backend** builds the `1.1.0` image, moves `latest`, and deploys it.
-   **Xcode Cloud**'s Release workflow archives the iOS app and uploads it to
-   TestFlight. With `PLAY_SERVICE_ACCOUNT_JSON` set, the Android bundle goes
+   **Release iOS** archives the iOS app and uploads it to TestFlight. With `PLAY_SERVICE_ACCOUNT_JSON` set, the Android bundle goes
    to Play's internal track too, so a tag reaches testers on both stores with
    no clicking. Sending a build to review stays a deliberate step in each
    console.
+4. Right away, bump `VERSION` and `MARKETING_VERSION` on `dev` to the next
+   version (a `feature/…` pull request). App Store Connect refuses new builds
+   for a version once it is approved, so until then Dev builds stop reaching
+   TestFlight.
 
 | Number | Comes from |
 |---|---|
 | Android `versionName`, iOS `MARKETING_VERSION` | `VERSION` (and its copy in `ios/project.yml`) |
 | Android `versionCode` | The Release Android run number, which only goes up |
-| iOS `CURRENT_PROJECT_VERSION` | Xcode Cloud's build number, which App Store Connect uses for every build Xcode Cloud uploads. `ios/ci_scripts/ci_post_clone.sh` also writes it into the project so the archive's own plists agree; the `1` in `ios/project.yml` is for local builds only |
+| iOS `CURRENT_PROJECT_VERSION` | The Release iOS run number + 100 (the offset keeps clear of builds uploaded by hand from Xcode); the `1` in `ios/project.yml` is for local builds only |
 | Backend image tags | The release tag |
 
 If the `android-release` or `production` environment has deployment branch

@@ -78,11 +78,7 @@ struct MyServicesView: View {
         if case .content = state { return }
         do {
             let services = try await session.client.streamingServices()
-            // By name, because the server's order is its seeding order and
-            // means nothing to a reader looking for one.
-            let sorted = services.sorted {
-                $0.name.lowercased() < $1.name.lowercased()
-            }
+            let sorted = MyServices.pickable(services)
             state = sorted.isEmpty ? .empty : .content(sorted)
         } catch {
             state = .failed(error)

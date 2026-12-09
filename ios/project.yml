@@ -66,8 +66,44 @@ targets:
       # and is then nowhere to be found on the device, which looks like a
       # WidgetKit problem and is not.
       - target: WatchGuruWidgets
+    # The entitlements live here, in properties, not in a hand-written file.
+    #
+    # XcodeGen writes the file at `path` on every generation from these
+    # properties, and with none it writes an EMPTY one over whatever was
+    # there. That is what happened until 1.0.1 build 102: the committed
+    # .entitlements files were replaced by an empty dict on every CI build,
+    # so the signed app carried no Sign in with Apple, push, App Group or
+    # Keychain group at all, and Sign in with Apple failed on device with
+    # AuthorizationError 1000. The generated file is gitignored, like
+    # Info.plist. release-ios.yml checks the archive for these keys before it
+    # uploads anything.
     entitlements:
       path: WatchGuru/WatchGuru.entitlements
+      properties:
+        # Sign in with Apple. The capability must also be enabled on the App
+        # ID in the developer portal; without the portal side
+        # ASAuthorizationController fails at runtime rather than at build time.
+        com.apple.developer.applesignin:
+          - Default
+        # New-episode notifications (#19). "development" is the sandbox APNs
+        # environment; a release build gets "production" from the
+        # distribution profile at signing time, not from here. Like Sign in
+        # with Apple, the App ID needs the capability too (#30); automatic
+        # signing turns it on. Without it registerForRemoteNotifications fails
+        # at runtime with no build error, which is why PushTokens records the
+        # reason and the settings screen shows it.
+        aps-environment: development
+        # Shared with the widget extension, which is a separate process and
+        # would otherwise see none of this app's files. Everything the offline
+        # layer writes lives in this container; see FileOfflineStore.
+        com.apple.security.application-groups:
+          - group.dev.huelin.watchguru
+        # So the widget can read the session this app saved. An item saved
+        # with no explicit access group lands in the first group listed here.
+        # That is the app's own default group too (its application
+        # identifier), so sessions saved by earlier builds stay visible.
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)dev.huelin.watchguru
     # An explicit Info.plist rather than INFOPLIST_KEY_* build settings.
     #
     # Two reasons, both found by the first build that got this far. Without
@@ -160,7 +196,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.huelin.watchguru
         # The Apple team that signs. In here, not picked in Xcode, because the
-        # project is regenerated on every Xcode Cloud build and a team chosen
+        # project is regenerated on every CI build and a team chosen
         # in the UI would not survive. Not a secret.
         DEVELOPMENT_TEAM: P46W22T3X8
         CODE_SIGN_STYLE: Automatic
@@ -209,8 +245,21 @@ targets:
       - path: WatchGuru/Sources/Data/Offline/OfflineStore.swift
       - path: WatchGuru/Sources/Data/Offline/MutationQueue.swift
       - path: WatchGuru/Sources/Data/Offline/PendingMutation.swift
+    # Generated from these properties, like the app's (see there). Both must
+    # agree: a mismatch is not a build error, the container lookup returns
+    # nil and the widget is simply empty.
     entitlements:
       path: WatchGuruWidgets/WatchGuruWidgets.entitlements
+      properties:
+        # The same App Group as the app, the only way this process can read
+        # the feed the app writes.
+        com.apple.security.application-groups:
+          - group.dev.huelin.watchguru
+        # And the same Keychain group, so the widget can read the session the
+        # app saved. No access group is passed in code: an item with none goes
+        # to the first group listed here, and both targets list the same one.
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)dev.huelin.watchguru
     info:
       path: WatchGuruWidgets/Info.plist
       properties:

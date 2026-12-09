@@ -8,6 +8,7 @@ struct LibraryView: View {
     /// The row a swipe asked to remove, held until the user confirms.
     @State private var pendingRemoval: WatchlistItemResponse?
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -32,96 +33,26 @@ struct LibraryView: View {
     private func content(_ model: LibraryModel) -> some View {
         @Bindable var model = model
 
-        Group {
-            if let items = model.state.value, sizeClass == .regular {
-                grid(items, model: model)
-            } else if let items = model.state.value {
-                List {
-                    // Said in the list as well as on the toolbar icon: a
-                    // filtered library otherwise looks like a library that has
-                    // lost most of its rows.
-                    if let filter = model.filter {
-                        CardRow {
-                            HStack {
-                                Text(String(localized: "Showing: \(label(for: filter))"))
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Button("Show all") { model.filter = nil }
-                                    .buttonStyle(.borderless)
-                                    .font(.subheadline)
-                            }
-                        }
-                    }
-                    ForEach(items, id: \.id) { item in
-                        CardRow {
-                            NavigationLink(value: item.title.id) {
-                                LibraryRow(item: item)
-                            }
-                            // Not destructive-roled: that removes the row the
-                            // moment the swipe ends, before the dialog has asked
-                            // anything.
-                            .swipeActions(edge: .trailing) {
-                                Button {
-                                    pendingRemoval = item
-                                } label: {
-                                    Label("Remove", systemImage: "trash")
-                                }
-                                .tint(.red)
-                            }
-                        }
-                    }
-                }
-                .cardList()
-                .refreshable { await model.load() }
-            } else {
-                switch model.state {
-                case .loading:
-                    SkeletonList()
-                case .failed(let failure):
-                    FailureView(failure: failure) { Task { await model.load() } }
-                default:
-                    if let filter = model.filter {
-                        // The library is not empty, the filter is. Saying
-                        // "nothing tracked yet" here told someone with ten
-                        // titles to go and add one.
-                        ContentUnavailableView {
-                            Label(emptyTitle(for: filter), systemImage: "line.3.horizontal.decrease.circle")
-                        } actions: {
-                            Button("Show all") { model.filter = nil }
-                        }
-                    } else {
-                        ContentUnavailableView(
-                            "Nothing tracked yet",
-                        systemImage: "books.vertical",
-                            description: Text("Search for a film or series to get started.")
-                        )
-                    }
+        // One scroll view in every state, the chips as its first row. They
+        // used to be a safe-area inset over the content, which took the
+        // place of the large title and hid it until a pull to refresh. Now
+        // the title shows, the chips sit under it and scroll away with the
+        // shelf, the way Apple Music's library and the TV app do it, and
+        // the title collapses into the bar on scroll in every state.
+        ScrollView {
+            // Lazy, so the posters below the fold still load as they scroll in.
+            LazyVStack(alignment: .leading, spacing: 0) {
+                filterChips(model)
+                if let items = model.state.value {
+                    shelf(items)
+                } else {
+                    placeholder(model)
                 }
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Picker("Status", selection: $model.filter) {
-                        Text("All").tag(WatchlistControllerAPI.Status_listWatchlist?.none)
-                        ForEach(WatchlistControllerAPI.Status_listWatchlist.allCases, id: \.self) { status in
-                            Text(label(for: status))
-                                .tag(WatchlistControllerAPI.Status_listWatchlist?.some(status))
-                        }
-                    }
-                } label: {
-                    // Filled while a filter is on, the system's own way of
-                    // saying a filter icon is doing something.
-                    Label(
-                        "Filter",
-                        systemImage: model.filter == nil
-                            ? "line.3.horizontal.decrease.circle"
-                            : "line.3.horizontal.decrease.circle.fill"
-                    )
-                }
-            }
-        }
+        .background(Color.screenBackground)
+        .refreshable { await model.load() }
+        .sensoryFeedback(.selection, trigger: model.filter)
         .navigationDestination(for: Int64.self) { titleId in
             TitleDetailView(titleId: titleId)
         }
@@ -145,46 +76,114 @@ struct LibraryView: View {
         }
     }
 
-    /// Regular width: the library as a shelf of posters. Removal moves from a
-    /// swipe, which a grid cell does not have, to the context menu, with the
-    /// same confirmation.
-    private func grid(_ items: [WatchlistItemResponse], model: LibraryModel) -> some View {
-        ScrollView {
+    @ViewBuilder
+    private func placeholder(_ model: LibraryModel) -> some View {
+        switch model.state {
+        case .loading:
+            skeletonShelf
+        case .failed(let failure):
+            FailureView(failure: failure) { Task { await model.load() } }
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
+        default:
             if let filter = model.filter {
-                HStack {
-                    Text(String(localized: "Showing: \(label(for: filter))"))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Spacer()
+                // The library is not empty, the filter is. Saying "nothing
+                // tracked yet" here told someone with ten titles to go and
+                // add one.
+                ContentUnavailableView {
+                    Label(emptyTitle(for: filter), systemImage: "line.3.horizontal.decrease.circle")
+                } actions: {
                     Button("Show all") { model.filter = nil }
-                        .font(.subheadline)
                 }
-                .padding(.horizontal)
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
+            } else {
+                ContentUnavailableView(
+                    "Nothing tracked yet",
+                    systemImage: "books.vertical",
+                    description: Text("Search for a film or series to get started.")
+                )
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
             }
-            LazyVGrid(columns: PosterGrid.columns, spacing: PosterGrid.spacing) {
-                ForEach(items, id: \.id) { item in
-                    NavigationLink(value: item.title.id) {
-                        PosterCell(
-                            url: item.title.posterUrl.flatMap(URL.init(string:)),
-                            title: item.title.primaryTitle
-                        ) {
-                            LibraryStatusCaption(item: item)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button(role: .destructive) {
-                            pendingRemoval = item
-                        } label: {
-                            Label("Remove from library", systemImage: "trash")
-                        }
-                    }
-                }
-            }
-            .padding()
         }
-        .background(Color.screenBackground)
-        .refreshable { await model.load() }
+    }
+
+    /// Grey posters in the shelf's own grid while it loads, so the screen
+    /// does not change shape when the real one arrives.
+    private var skeletonShelf: some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
+            ForEach(0..<9, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 6) {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.secondary.opacity(0.15))
+                        .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Color.secondary.opacity(0.15))
+                        .frame(height: 12)
+                        .padding(.trailing, 16)
+                }
+            }
+        }
+        .padding([.horizontal, .bottom])
+        .padding(.top, 4)
+        .accessibilityElement()
+        .accessibilityLabel(Text("Loading"))
+    }
+
+    /// The library as a shelf of posters at every width: three across on a
+    /// phone, as many as fit on an iPad. Posters are what people recognise a
+    /// title by. Removal is in each poster's context menu, with the same
+    /// confirmation the swipe used to ask.
+    private func shelf(_ items: [WatchlistItemResponse]) -> some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
+            ForEach(items, id: \.id) { item in
+                NavigationLink(value: item.title.id) {
+                    LibraryPosterCell(item: item)
+                }
+                .buttonStyle(.plain)
+                // VoiceOver reaches removal directly, without the
+                // long press the context menu needs.
+                .accessibilityAction(named: Text("Remove from library")) {
+                    pendingRemoval = item
+                }
+                .contextMenu {
+                    Button(role: .destructive) {
+                        pendingRemoval = item
+                    } label: {
+                        Label("Remove from library", systemImage: "trash")
+                    }
+                }
+            }
+        }
+        .padding([.horizontal, .bottom])
+        .padding(.top, 4)
+    }
+
+    /// Three columns on a phone, two at accessibility text sizes so a title
+    /// under a poster still has room for a few words; the adaptive grid on
+    /// an iPad.
+    private var columns: [GridItem] {
+        if sizeClass == .regular { return PosterGrid.columns }
+        let count = typeSize.isAccessibilitySize ? 2 : 3
+        return Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: count)
+    }
+
+    private func filterChips(_ model: LibraryModel) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                FilterChip(title: Text("All"), isSelected: model.filter == nil) {
+                    model.filter = nil
+                }
+                ForEach(WatchlistControllerAPI.Status_listWatchlist.allCases, id: \.self) { status in
+                    FilterChip(title: Text(label(for: status)), isSelected: model.filter == status) {
+                        model.filter = status
+                    }
+                }
+            }
+            .padding(.vertical, 8)
+        }
+        // Margins on the scroll content rather than padding, so the first
+        // chip lines up with the posters and the title yet still scrolls to
+        // the screen edge.
+        .contentMargins(.horizontal, 16, for: .scrollContent)
     }
 
     /// One sentence per status rather than "Nothing %@": German declines what
@@ -210,43 +209,55 @@ struct LibraryView: View {
     }
 }
 
-private struct LibraryRow: View {
+/// One title on the shelf: its poster with how far in along the bottom
+/// edge, then its name and where it stands.
+private struct LibraryPosterCell: View {
     let item: WatchlistItemResponse
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
     var body: some View {
-        // At accessibility sizes the poster goes above the text rather than
-        // beside it: beside, it squeezed a title into "Saltwater Ki…".
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 12))
-
-        layout {
+        VStack(alignment: .leading, spacing: 6) {
             PosterView(
                 url: item.title.posterUrl.flatMap(URL.init(string:)),
                 title: item.title.primaryTitle
             )
-            .frame(width: typeSize.isAccessibilitySize ? 96 : 60)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(item.title.primaryTitle)
-                    .font(.headline)
-                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
-
-                LibraryStatusCaption(item: item)
+            .overlay(alignment: .bottom) {
+                if let progress = item.progress, progress.airedEpisodes > 0, item.status != .completed {
+                    ProgressStrip(fraction: Double(progress.watchedEpisodes) / Double(progress.airedEpisodes))
+                }
             }
+            .overlay(alignment: .topTrailing) {
+                if item.status == .completed {
+                    Image(systemName: "checkmark.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .green)
+                        .font(.title3)
+                        .padding(6)
+                        .accessibilityHidden(true)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
+
+            Text(item.title.primaryTitle)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+
+            LibraryStatusCaption(item: item)
         }
+        // One element for VoiceOver: the title, its status and its progress.
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// The status and episode progress under a title, shared by the row and the
-/// poster grid so both say the same thing the same way.
+/// Where a title stands, under its poster: the status with its icon, and for
+/// a series how many episodes are watched.
 private struct LibraryStatusCaption: View {
     let item: WatchlistItemResponse
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 2) {
             // Icon and label alongside the colour: status is never conveyed
             // by colour alone.
             Label {
@@ -257,24 +268,26 @@ private struct LibraryStatusCaption: View {
                     .foregroundStyle(item.status.style.color)
             }
             .font(.caption)
+            .labelStyle(CompactLabelStyle())
 
-            // Progress now arrives with the list itself, gathered for the
-            // whole page in one query, so it costs no extra request. Nil
-            // for films, which have no episode progress — a bar there would
-            // be meaningless rather than merely empty.
-            if let progress = item.progress {
-                ProgressView(
-                    value: Double(progress.watchedEpisodes),
-                    total: Double(max(progress.airedEpisodes, 1))
-                )
-                .accessibilityLabel(
-                    "\(progress.watchedEpisodes) of \(progress.airedEpisodes) episodes watched"
-                )
-                Text("\(progress.watchedEpisodes) / \(progress.airedEpisodes)")
+            // Nil for films, which have no episode progress.
+            if let progress = item.progress, item.status != .completed {
+                Text("\(progress.watchedEpisodes) of \(progress.airedEpisodes) watched")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
+        }
+    }
+}
+
+/// A label with its icon tight against the text, for captions under a
+/// poster where the system's spacing leaves too little room for the word.
+private struct CompactLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            configuration.title.lineLimit(1)
         }
     }
 }

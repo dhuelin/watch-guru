@@ -1,0 +1,48 @@
+name: Branch name
+
+# Work happens on short-lived branches that merge into dev; dev merges into
+# main for a release. See docs/DEPLOYMENT.md#branches.
+#
+#   into dev:  feature/<topic> or bugfix/<topic>
+#              (dependabot/ is allowed too: Dependabot names its own branches)
+#   into main: dev only. There is no hotfix shortcut: an urgent fix goes
+#              through dev like anything else, then dev -> main.
+#
+# Make this check required on dev and main (Settings -> Rules) so a wrongly
+# named branch cannot be merged.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  check:
+    name: Branch name
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the branch name fits the target
+        env:
+          HEAD: ${{ github.head_ref }}
+          BASE: ${{ github.base_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          case "$BASE" in
+            dev)
+              case "$HEAD" in
+                feature/?*|bugfix/?*|dependabot/?*) ;;
+                *)
+                  echo "::error::Branches merging into dev are named feature/<topic> or bugfix/<topic>, not '$HEAD'. Rename the branch and open the pull request again."
+                  exit 1 ;;
+              esac ;;
+            main)
+              # A fork's own branch called dev does not count.
+              if [ "$HEAD" != dev ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+                echo "::error::Only dev merges into main. Open this pull request against dev instead."
+                exit 1
+              fi ;;
+            *)
+              echo "Pull request into '$BASE': no naming rule." ;;
+          esac
+          echo "'$HEAD' -> '$BASE' is fine."

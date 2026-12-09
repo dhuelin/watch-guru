@@ -568,4 +568,17 @@
     <string name="stats_chart_spoken_prefix">Gesehene Stunden nach Monat:\u0020</string>
     <string name="stats_chart_spoken_month">%1$s, %2$s Stunden</string>
     <string name="profile_group_language">Sprache</string>
+    <!-- Poster-first redesign (Dec 2026): Up Next's shelves and the line under a library poster. -->
+    <string name="shelf_continue_watching">Weiterschauen</string>
+    <string name="shelf_your_queue">Deine Warteschlange</string>
+    <string name="library_progress_short">%1$d von %2$d gesehen</string>
+    <string name="region_suggested">Vorschläge</string>
+    <string name="region_all">Alle Länder</string>
+    <string name="region_no_match">Kein Land passt zu „%1$s“</string>
+    <string name="profile_add_name">Name hinzufügen</string>
+    <string name="profile_edit_name">Namen ändern</string>
+    <string name="edit_name_title">Dein Name</string>
+    <string name="edit_name_label">Name</string>
+    <string name="edit_name_explainer">Wird in deinem Profil angezeigt. Dein Freunde-Profil hat einen eigenen Namen.</string>
+    <string name="error_name_update">Name konnte nicht geändert werden. Bitte versuch es noch einmal.</string>
 </resources>

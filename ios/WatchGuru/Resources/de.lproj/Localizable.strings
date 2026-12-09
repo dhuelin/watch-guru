@@ -547,7 +547,6 @@
 "Recorded 1 viewing." = "1 Sichtung erfasst.";
 "Recorded %lld viewings." = "%lld Sichtungen erfasst.";
 "Could not be matched: %@" = "Konnte nicht zugeordnet werden: %@";
-"Region" = "Region";
 "App language" = "App-Sprache";
 "Opens Settings. If Language is missing there, add a second language under General > Language & Region." = "Öffnet die Einstellungen. Fehlt dort „Sprache“, füge unter Allgemein > Sprache & Region eine zweite Sprache hinzu.";
 "Time zone" = "Zeitzone";
@@ -585,3 +584,18 @@
 "Approve the connection in your browser, then come back here." = "Bestätige die Verbindung in deinem Browser und komm dann hierher zurück.";
 "1 change waiting to sync" = "1 Änderung wartet auf Synchronisierung";
 "%lld changes waiting to sync" = "%lld Änderungen warten auf Synchronisierung";
+/* MARK: Poster-first redesign (Dec 2026)
+
+   Up Next's shelves. */
+"Continue watching" = "Weiterschauen";
+"Your queue" = "Deine Warteschlange";
+"Region" = "Region";
+"Suggested" = "Vorschläge";
+"All countries" = "Alle Länder";
+"Add your name" = "Name hinzufügen";
+"Signed in with Apple" = "Mit Apple angemeldet";
+"Your name" = "Dein Name";
+"Changes your name" = "Ändert deinen Namen";
+"Shown on your profile. Your Friends profile has its own name." = "Wird in deinem Profil angezeigt. Dein Freunde-Profil hat einen eigenen Namen.";
+"Couldn't change your name" = "Name konnte nicht geändert werden";
+"Your name is unchanged. Please try again." = "Dein Name ist unverändert. Bitte versuch es noch einmal.";

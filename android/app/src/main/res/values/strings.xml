@@ -621,4 +621,17 @@
     <string name="stats_chart_spoken_prefix">Hours watched by month:\u0020</string>
     <string name="stats_chart_spoken_month">%1$s, %2$s hours</string>
     <string name="profile_group_language">Language</string>
+    <!-- Poster-first redesign (Dec 2026): Up Next's shelves and the line under a library poster. -->
+    <string name="shelf_continue_watching">Continue watching</string>
+    <string name="shelf_your_queue">Your queue</string>
+    <string name="library_progress_short">%1$d of %2$d watched</string>
+    <string name="region_suggested">Suggested</string>
+    <string name="region_all">All countries</string>
+    <string name="region_no_match">No country matches “%1$s”</string>
+    <string name="profile_add_name">Add your name</string>
+    <string name="profile_edit_name">change your name</string>
+    <string name="edit_name_title">Your name</string>
+    <string name="edit_name_label">Name</string>
+    <string name="edit_name_explainer">Shown on your profile. Your Friends profile has its own name.</string>
+    <string name="error_name_update">Couldn\'t change your name. Please try again.</string>
 </resources>

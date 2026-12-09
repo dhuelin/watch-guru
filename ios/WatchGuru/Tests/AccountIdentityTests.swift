@@ -14,6 +14,25 @@ struct AccountIdentityTests {
         #expect(AccountIdentity.visibleEmail("bounce@no-reply.example.com") == nil)
     }
 
+    @Test("an Apple Hide My Email address is not shown either")
+    func hidesApplePrivateRelay() {
+        #expect(AccountIdentity.visibleEmail("pkjpjp5p8z@privaterelay.appleid.com") == nil)
+    }
+
+    @Test("the server's stand-in name invites a real one")
+    func placeholderName() {
+        #expect(AccountIdentity.isPlaceholderName("Watch Guru user"))
+        #expect(AccountIdentity.isPlaceholderName("  "))
+        #expect(!AccountIdentity.isPlaceholderName("Ada"))
+    }
+
+    @Test("a typed name is trimmed, and a blank or over-long one is refused")
+    func cleanName() {
+        #expect(AccountIdentity.cleanName("  Ada Lovelace ") == "Ada Lovelace")
+        #expect(AccountIdentity.cleanName("   ") == nil)
+        #expect(AccountIdentity.cleanName(String(repeating: "x", count: 129)) == nil)
+    }
+
     @Test("a real address is shown as it is")
     func showsRealAddresses() {
         #expect(AccountIdentity.visibleEmail("ada@example.com") == "ada@example.com")

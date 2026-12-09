@@ -524,6 +524,12 @@
 "Block @%@" = "Block @%@";
 "%lld of %lld right" = "%1$lld of %2$lld right";
 
+/* MARK: Poster-first redesign (Dec 2026)
+
+   Up Next's shelves. */
+"Continue watching" = "Continue watching";
+"Your queue" = "Your queue";
+
 /* MARK: Copy that reached a screen without an entry
    Found by the stricter check in tools/check-ios-strings.py (any literal that
    looks like copy, not only one already in a localising position). Several were
@@ -593,3 +599,12 @@
 "Approve the connection in your browser, then come back here." = "Approve the connection in your browser, then come back here.";
 "1 change waiting to sync" = "1 change waiting to sync";
 "%lld changes waiting to sync" = "%lld changes waiting to sync";
+"Suggested" = "Suggested";
+"All countries" = "All countries";
+"Add your name" = "Add your name";
+"Signed in with Apple" = "Signed in with Apple";
+"Your name" = "Your name";
+"Changes your name" = "Changes your name";
+"Shown on your profile. Your Friends profile has its own name." = "Shown on your profile. Your Friends profile has its own name.";
+"Couldn't change your name" = "Couldn't change your name";
+"Your name is unchanged. Please try again." = "Your name is unchanged. Please try again.";

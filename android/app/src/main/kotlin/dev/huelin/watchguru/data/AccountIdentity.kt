@@ -28,4 +28,23 @@ object AccountIdentity {
             "noreply" in address ||
             "no-reply" in address
     }
+
+    /**
+     * The name the server gives an account it has no real name for. Kept in
+     * step with the backend's CurrentUserService.DEFAULT_DISPLAY_NAME.
+     */
+    const val PLACEHOLDER_NAME = "Watch Guru user"
+
+    /** Whether the profile should invite a name instead of showing this one. */
+    fun isPlaceholderName(name: String): Boolean {
+        val trimmed = name.trim()
+        return trimmed.isEmpty() || trimmed == PLACEHOLDER_NAME
+    }
+
+    /**
+     * A typed name ready to save, or null when there is nothing to save:
+     * blank, or longer than the server's 128 characters.
+     */
+    fun cleanName(draft: String): String? =
+        draft.trim().takeIf { it.isNotEmpty() && it.length <= 128 }
 }

@@ -79,8 +79,11 @@ public class MeController {
     @Operation(operationId = "updateProfile")
     public Responses.UserResponse update(@Valid @RequestBody Requests.UpdateProfile request) {
         AppUser user = currentUser.require();
-        if (request.displayName() != null) {
-            user.setDisplayName(request.displayName());
+        // Trimmed, and a blank one ignored: the column is NOT NULL and the
+        // profile has to show something. The apps refuse a blank name before
+        // it gets here, so this only guards against a client that does not.
+        if (request.displayName() != null && !request.displayName().isBlank()) {
+            user.setDisplayName(request.displayName().strip());
         }
         if (request.region() != null) {
             user.setRegion(request.region().toUpperCase(Locale.ROOT));

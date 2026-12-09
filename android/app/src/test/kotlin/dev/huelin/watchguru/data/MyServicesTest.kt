@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.data
 
+import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.data.offline.InMemoryFileStore
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -77,5 +78,22 @@ class MyServicesTest {
 
         assertEquals(emptySet<Long>(), services(store).selected.value)
         assertEquals("[]", store.read("my-services.json"))
+    }
+
+    @Test
+    fun `connections are not offered as services, so Plex is not listed twice`() {
+        fun service(id: Long, slug: String, name: String) =
+            StreamingServiceResponse(id = id, name = name, slug = slug, supportsSync = false)
+        val all = listOf(
+            service(1, "netflix", "Netflix"),
+            service(2, "plex", "Plex"),
+            service(3, "plex-account", "Plex"),
+            service(4, "jellyfin", "Jellyfin"),
+            service(5, "emby", "Emby"),
+            service(6, "trakt", "Trakt"),
+            service(7, "apple-tv-plus", "Apple TV Plus"),
+        )
+
+        assertEquals(listOf("Apple TV Plus", "Netflix"), pickableServices(all).map { it.name })
     }
 }

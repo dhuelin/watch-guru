@@ -15,6 +15,10 @@ struct ProfileView: View {
     @State private var confirmingDelete = false
     @State private var regionFailed = false
     @State private var isSavingRegion = false
+    @State private var choosingRegion = false
+    @State private var editingName = false
+    @State private var nameDraft = ""
+    @State private var nameFailed = false
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
     @Environment(\.openURL) private var openURL
 
@@ -24,37 +28,53 @@ struct ProfileView: View {
             case .content(let user), .refreshing(let user):
                 List {
                     Section {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(user.displayName).font(.headline)
-                            // A synthetic relay address is not shown: it is
-                            // not something anyone can write to, and under the
-                            // name it read as who the user is.
-                            if let email = AccountIdentity.visibleEmail(user.email) {
-                                Text(email).font(.subheadline).foregroundStyle(.secondary)
-                            }
+                        // The whole card is the way to change the name: Sign
+                        // in with Apple hands it over only once, and when that
+                        // moment is missed there is no other way to fix it.
+                        Button {
+                            nameDraft = AccountIdentity.isPlaceholderName(user.displayName) ? "" : user.displayName
+                            editingName = true
+                        } label: {
+                            accountHeader(user)
                         }
+                        .accessibilityHint("Changes your name")
                     }
                     // Grouped by what each row is about, rather than one card
                     // of nine unrelated links.
                     Section("Your viewing") {
-                        NavigationLink("Viewing history") {
+                        NavigationLink {
                             HistoryView()
+                        } label: {
+                            SettingsLabel("Viewing history", systemImage: "clock.arrow.circlepath", tint: .purple)
                         }
-                        NavigationLink("Statistics") {
+                        NavigationLink {
                             StatsView()
+                        } label: {
+                            SettingsLabel("Statistics", systemImage: "chart.bar.fill", tint: .blue)
                         }
                     }
                     Section {
                         // The region is the one preference here that changes
                         // what the app shows, so it is a control rather than a
                         // line of text.
-                        NavigationLink {
-                            RegionPickerView(currentRegion: user.region) { code in
-                                Task { await setRegion(code) }
-                            }
+                        Button {
+                            choosingRegion = true
                         } label: {
-                            LabeledContent("Region", value: Regions.displayName(user.region))
+                            LabeledContent {
+                                HStack(spacing: 6) {
+                                    Text(verbatim: Regions.flag(user.region))
+                                        .accessibilityHidden(true)
+                                    Text(Regions.displayName(user.region))
+                                    Image(systemName: "chevron.up.chevron.down")
+                                        .font(.footnote.weight(.semibold))
+                                        .accessibilityHidden(true)
+                                }
+                                .foregroundStyle(.secondary)
+                            } label: {
+                                SettingsLabel("Region", systemImage: "globe.europe.africa.fill", tint: .green)
+                            }
                         }
+                        .foregroundStyle(.primary)
                         // Closed while a change is in flight. Two picks in a
                         // row would be two PATCHes that can answer out of
                         // order, leaving the server, this screen and the
@@ -63,8 +83,10 @@ struct ProfileView: View {
                         // Beside Region, because together they answer one
                         // question: region decides which offers exist, this
                         // decides which of them the user can already watch.
-                        NavigationLink("My services") {
+                        NavigationLink {
                             MyServicesView()
+                        } label: {
+                            SettingsLabel("My services", systemImage: "play.tv.fill", tint: .brown)
                         }
                     } header: {
                         Text("Where to watch")
@@ -78,17 +100,25 @@ struct ProfileView: View {
                         // Sign-in first, because it works without Plex Pass;
                         // the webhook is one tap further in for those who
                         // have it.
-                        NavigationLink("Connect Plex") {
+                        NavigationLink {
                             PlexAccountView()
+                        } label: {
+                            SettingsLabel("Connect Plex", systemImage: "server.rack", tint: .orange)
                         }
-                        NavigationLink("Connect Jellyfin") {
+                        NavigationLink {
                             MediaServerView(service: "jellyfin")
+                        } label: {
+                            SettingsLabel("Connect Jellyfin", systemImage: "externaldrive.connected.to.line.below", tint: .indigo)
                         }
-                        NavigationLink("Connect Emby") {
+                        NavigationLink {
                             MediaServerView(service: "emby")
+                        } label: {
+                            SettingsLabel("Connect Emby", systemImage: "externaldrive.fill", tint: .mint)
                         }
-                        NavigationLink("Connect Trakt") {
+                        NavigationLink {
                             TraktView()
+                        } label: {
+                            SettingsLabel("Connect Trakt", systemImage: "arrow.triangle.2.circlepath", tint: .red)
                         }
                     }
                     Section("Data") {
@@ -96,16 +126,20 @@ struct ProfileView: View {
                         // connection is the better answer for anyone who has
                         // one, and a file import is what is left for everybody
                         // else.
-                        NavigationLink("Import a watch history") {
+                        NavigationLink {
                             ImportView()
+                        } label: {
+                            SettingsLabel("Import a watch history", systemImage: "square.and.arrow.down.fill", tint: .teal)
                         }
                     }
                     Section {
                         // Its own screen rather than a switch here: there is a
                         // global setting and one per series, and a list of
                         // series does not belong on the profile screen.
-                        NavigationLink("Notifications") {
+                        NavigationLink {
                             NotificationSettingsView()
+                        } label: {
+                            SettingsLabel("Notifications", systemImage: "bell.badge.fill", tint: .pink)
                         }
                     }
                     Section {
@@ -119,12 +153,16 @@ struct ProfileView: View {
                         Button {
                             openURL(URL(string: UIApplication.openSettingsURLString)!)
                         } label: {
-                            HStack {
-                                LabeledContent("App language", value: AppLanguage.displayName())
-                                // It leaves the app, so it says so.
-                                Image(systemName: "arrow.up.forward.app")
-                                    .foregroundStyle(.secondary)
-                                    .accessibilityHidden(true)
+                            // A tile like the rows above, from the redesign, and
+                            // an arrow out of the app: it leaves for Settings.
+                            LabeledContent {
+                                HStack(spacing: 6) {
+                                    Text(AppLanguage.displayName())
+                                    Image(systemName: "arrow.up.forward.app")
+                                        .accessibilityHidden(true)
+                                }
+                            } label: {
+                                SettingsLabel("App language", systemImage: "character.bubble.fill", tint: .teal)
                             }
                         }
                         .tint(.primary)
@@ -170,6 +208,7 @@ struct ProfileView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                .screenBackground()
             case .failed(let failure):
                 // Appearance stays reachable when the profile cannot load: it
                 // is kept on the phone, and being offline is no reason to be
@@ -209,6 +248,30 @@ struct ProfileView: View {
         } message: {
             Text("This removes your library, progress and history permanently. It cannot be undone.")
         }
+        // On the screen rather than the row: a sheet hung on a List row can
+        // lose its presenter when the row scrolls out of the lazy list.
+        .sheet(isPresented: $choosingRegion) {
+            RegionPickerView(currentRegion: state.value?.region ?? "") { code in
+                Task { await setRegion(code) }
+            }
+        }
+        .alert("Your name", isPresented: $editingName) {
+            TextField("Name", text: $nameDraft)
+                .textContentType(.name)
+                .textInputAutocapitalization(.words)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                Task { await setName(nameDraft) }
+            }
+            .disabled(AccountIdentity.cleanName(nameDraft) == nil)
+        } message: {
+            Text("Shown on your profile. Your Friends profile has its own name.")
+        }
+        .alert("Couldn't change your name", isPresented: $nameFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your name is unchanged. Please try again.")
+        }
         .alert("Couldn't change your region", isPresented: $regionFailed) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -236,6 +299,56 @@ struct ProfileView: View {
             ForEach(Appearance.allCases) { option in
                 Text(option.label).tag(option)
             }
+        }
+    }
+
+    private func accountHeader(_ user: UserResponse) -> some View {
+        let placeholder = AccountIdentity.isPlaceholderName(user.displayName)
+        return HStack(spacing: 14) {
+            // The initials on the brand colour: an avatar without asking for
+            // a photo.
+            Text(PosterView.initials(of: user.displayName))
+                .font(.system(size: 24, weight: .bold))
+                .foregroundStyle(Color.onAccent)
+                .frame(width: 60, height: 60)
+                .background(Color.accentColor, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                // An account Apple never gave a name to says so and invites
+                // one, rather than greeting the user as "Watch Guru user".
+                Text(placeholder ? String(localized: "Add your name") : user.displayName)
+                    .font(.title3.bold())
+                    .foregroundStyle(placeholder ? Color.accentColor : Color.primary)
+                // A relay address is not shown: it is not something the user
+                // recognises, and under the name it read as who they are.
+                // How they signed in is what they would recognise instead.
+                Text(AccountIdentity.visibleEmail(user.email) ?? String(localized: "Signed in with Apple"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "pencil")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+    }
+
+    /// Saves a new display name; on failure the old one stays and an alert
+    /// says so, the same as a rejected region change.
+    private func setName(_ draft: String) async {
+        guard let name = AccountIdentity.cleanName(draft),
+              let user = state.value,
+              name != user.displayName else { return }
+        state = .refreshing(user)
+        do {
+            let updated = try await session.client.updateProfile(UpdateProfile(displayName: name))
+            state = .content(updated)
+        } catch {
+            state = .content(user)
+            nameFailed = true
         }
     }
 

@@ -113,7 +113,7 @@ with that in mind.
 
 Neither file is a secret: both ship inside every installed app. They are
 committed (the .gitignore files make an exception for exactly these paths) so
-that tag releases (Release Android, Xcode Cloud) pick them up. The Firebase
+that tag releases (Release Android, Release iOS) pick them up. The Firebase
 project is `watchguru-5cc22`.
 
 The console writes `IS_ANALYTICS_ENABLED = false` into the iOS plist. That key

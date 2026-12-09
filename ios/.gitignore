@@ -35,8 +35,8 @@ Carthage/Build/
 ### Secrets ###
 *.xcconfig.local
 # The Firebase config for analytics is committed on purpose (docs/ANALYTICS.md):
-# it ships inside every installed app, so it is not a secret, and Xcode Cloud
-# builds from the repository.
+# it ships inside every installed app, so it is not a secret, and the release
+# workflow builds from the repository.
 GoogleService-Info.plist
 !WatchGuru/Resources/GoogleService-Info.plist
 
@@ -44,3 +44,7 @@ GoogleService-Info.plist
 # .xcodeproj itself.
 WatchGuru/Info.plist
 WatchGuruWidgets/Info.plist
+# Also written by XcodeGen, from the entitlements: blocks. A hand-edited copy
+# here is overwritten on the next generation, so edit project.yml instead.
+WatchGuru/WatchGuru.entitlements
+WatchGuruWidgets/WatchGuruWidgets.entitlements
