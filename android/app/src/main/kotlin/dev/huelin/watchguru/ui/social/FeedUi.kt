@@ -94,6 +94,13 @@ fun FeedRow(
     ).joinToString(" · ")
     val poster = @Composable { Poster(url = item.posterUrl, title = item.title, modifier = Modifier.width(40.dp)) }
     val profileLabel = stringResource(R.string.social_feed_open_profile, item.name)
+    val likeCount: @Composable () -> Unit = { LikeCount(item.likes) }
+    val trailing: (@Composable () -> Unit)? = when {
+        showPerson && onOpenPerson != null -> poster
+        // So the person liked sees it on their own list too.
+        item.likes > 0 -> likeCount
+        else -> null
+    }
     ListItem(
         headlineContent = { Text(headline, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -111,12 +118,7 @@ fun FeedRow(
         } else {
             poster
         },
-        trailingContent = when {
-            showPerson && onOpenPerson != null -> poster
-            // So the person liked sees it on their own list too.
-            item.likes > 0 -> @Composable { LikeCount(item.likes) }
-            else -> null
-        },
+        trailingContent = trailing,
         modifier = Modifier.clickable(
             onClickLabel = stringResource(R.string.social_feed_open_title),
             role = Role.Button,
