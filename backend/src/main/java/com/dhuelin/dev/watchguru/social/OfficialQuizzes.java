@@ -64,6 +64,16 @@ public class OfficialQuizzes {
         this.transaction = new TransactionTemplate(transactions);
     }
 
+    /**
+     * Whether the quizzes' titles are fetched in the background at start-up.
+     * Off in the tests: the thread calls the metadata provider while a test is
+     * stubbing its mock, and Mockito's stubbing is not thread-safe, so a stub
+     * could attach to the background call instead (a flaky
+     * AvailabilityFreshnessTest on 2026-12-09).
+     */
+    @org.springframework.beans.factory.annotation.Value("${watch-guru.social.official-quiz-titles-at-startup:true}")
+    private boolean importTitlesAtStartup = true;
+
     /** The file's quizzes. */
     static List<Entry> load() {
         try (InputStream in = new ClassPathResource(FILE).getInputStream()) {
@@ -84,7 +94,9 @@ public class OfficialQuizzes {
             log.error("Official quizzes: could not bring them in line with {}", FILE, e);
             return;
         }
-        Thread.ofVirtual().name("official-quiz-titles").start(() -> importTitles(entries));
+        if (importTitlesAtStartup) {
+            Thread.ofVirtual().name("official-quiz-titles").start(() -> importTitles(entries));
+        }
     }
 
     /**
