@@ -625,3 +625,9 @@
 "%lld out of 10" = "%lld von 10";
 "Saved. It will be sent when you are back online." = "Gespeichert. Wird gesendet, sobald du wieder online bist.";
 "Slide across the stars, or tap. Half a star is an odd number." = "Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl.";
+
+/* Profile summary */
+"Past year" = "Letztes Jahr";
+"Diary" = "Tagebuch";
+"See your whole diary" = "Ganzes Tagebuch ansehen";
+"Opens your statistics" = "Öffnet deine Statistik";

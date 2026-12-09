@@ -217,9 +217,11 @@ private fun NavGraphBuilder.profileGraph(navController: NavHostController, signI
             onOpenImport = { navController.navigate(Routes.IMPORT) },
             onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
             onOpenMyServices = { navController.navigate(Routes.MY_SERVICES) },
+            onOpenTitle = { navController.openTitle(TopLevelDestination.PROFILE, TitleId(it)) },
             signIn = signIn,
         )
     }
+    titleDetail(TopLevelDestination.PROFILE, navController)
     composable(Routes.HISTORY) {
         HistoryScreen(onBack = { navController.popBackStack() })
     }

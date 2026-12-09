@@ -370,7 +370,6 @@
     <string name="snackbar_entry_deleted">Deleted %1$s from your history</string>
     <string name="action_edit_entry">Edit</string>
     <string name="action_delete_entry">Delete</string>
-    <string name="profile_group_viewing">Your viewing</string>
     <string name="profile_group_connections">Connections</string>
     <string name="profile_group_data">Data</string>
     <string name="profile_group_appearance">Appearance</string>
@@ -673,4 +672,13 @@
     <string name="log_rate_series">Rate the series</string>
     <string name="log_rating_spoken">%1$d out of 10</string>
     <string name="log_rating_hint">Slide across the stars, or tap. Half a star is an odd number.</string>
+    <!-- Profile summary -->
+    <string name="profile_strip_episodes">Episodes</string>
+    <string name="profile_strip_films">Films</string>
+    <string name="profile_strip_hours_value">%1$d h</string>
+    <string name="profile_strip_past_year">Past year</string>
+    <string name="profile_strip_streak">Day streak</string>
+    <string name="profile_diary">Diary</string>
+    <string name="profile_diary_all">See your whole diary</string>
+    <string name="profile_diary_film">Film</string>
 </resources>

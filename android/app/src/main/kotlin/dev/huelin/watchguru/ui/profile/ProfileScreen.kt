@@ -119,6 +119,7 @@ fun ProfileScreen(
     onOpenImport: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenMyServices: () -> Unit,
+    onOpenTitle: (Long) -> Unit,
     signIn: SignInViewModel,
     viewModel: ProfileViewModel = hiltViewModel(),
     ads: AdsViewModel = hiltViewModel(),
@@ -132,6 +133,8 @@ fun ProfileScreen(
     val savingRegion by viewModel.savingRegion.collectAsStateWithLifecycle()
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
     val wallpaperColours by viewModel.wallpaperColours.collectAsStateWithLifecycle()
+    val stats by viewModel.stats.collectAsStateWithLifecycle()
+    val diary by viewModel.diary.collectAsStateWithLifecycle()
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     var choosingRegion by rememberSaveable { mutableStateOf(false) }
     var editingName by rememberSaveable { mutableStateOf(false) }
@@ -145,7 +148,12 @@ fun ProfileScreen(
         var first = true
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                if (first) first = false else viewModel.loadConnections()
+                if (first) {
+                    first = false
+                } else {
+                    viewModel.loadConnections()
+                    viewModel.loadSummary()
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -206,20 +214,33 @@ fun ProfileScreen(
                 // header names the question its rows answer, and Region sits
                 // with My services because together they decide which offers
                 // a title screen shows.
-                GroupHeader(stringResource(R.string.profile_group_viewing))
+                // What the person has watched, before any settings: the
+                // figures (opening the statistics) and the latest diary
+                // entries (opening the whole history).
+                val shownStats = stats
+                if (shownStats != null) {
+                    ProfileStatsStrip(shownStats, onOpenStats = onOpenStats)
+                } else {
+                    NavRow(
+                        icon = Icons.Outlined.BarChart,
+                        title = stringResource(R.string.action_view_stats),
+                        supporting = stringResource(R.string.profile_stats_detail),
+                        onClick = onOpenStats,
+                        tint = TileColors.blue,
+                    )
+                }
+
+                GroupHeader(stringResource(R.string.profile_diary))
+                val entries = diary.orEmpty()
+                entries.forEach { DiaryRow(it, onOpenTitle = onOpenTitle) }
                 NavRow(
                     icon = Icons.Outlined.History,
-                    title = stringResource(R.string.action_view_history),
-                    supporting = stringResource(R.string.profile_history_detail),
+                    title = stringResource(
+                        if (entries.isEmpty()) R.string.action_view_history else R.string.profile_diary_all,
+                    ),
+                    supporting = stringResource(R.string.profile_history_detail).takeIf { entries.isEmpty() },
                     onClick = onOpenHistory,
                     tint = TileColors.violet,
-                )
-                NavRow(
-                    icon = Icons.Outlined.BarChart,
-                    title = stringResource(R.string.action_view_stats),
-                    supporting = stringResource(R.string.profile_stats_detail),
-                    onClick = onOpenStats,
-                    tint = TileColors.blue,
                 )
 
                 GroupHeader(stringResource(R.string.where_to_watch))
