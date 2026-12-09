@@ -26,13 +26,19 @@ struct DailyActivityTests {
         calendar.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 23, minute: 30))!
     }
 
+    /// Year, month and day of a cell, compared field by field: newer
+    /// Foundation fills in more of DateComponents than these three.
+    private func ymd(_ cell: DailyActivity.Cell?) -> [Int?] {
+        [cell?.day?.year, cell?.day?.month, cell?.day?.day]
+    }
+
     @Test("26 columns of 7, the last one this week from Monday")
     func shape() {
         let columns = DailyActivity.columns(byDay: [], today: today, calendar: calendar)
 
         #expect(columns.count == 26)
         #expect(columns.allSatisfy { $0.count == 7 })
-        #expect(columns.last?.first?.day == DateComponents(year: 2026, month: 12, day: 7))
+        #expect(ymd(columns.last?.first) == [2026, 12, 7])
         // Thursday to Sunday of this week have not happened yet.
         #expect(columns.last?.suffix(4).allSatisfy { $0.day == nil } == true)
         #expect(DailyActivity.totalDays(columns) == 25 * 7 + 3)
@@ -45,7 +51,7 @@ struct DailyActivityTests {
             today: today, calendar: calendar)
         let thisWeek = columns.last!
 
-        #expect(thisWeek[2].day == DateComponents(year: 2026, month: 12, day: 9))
+        #expect(ymd(thisWeek[2]) == [2026, 12, 9])
         #expect(thisWeek[2].minutes == 90)
         #expect(thisWeek[1].minutes == 30)
         #expect(DailyActivity.activeDays(columns) == 2)
@@ -57,5 +63,17 @@ struct DailyActivityTests {
         #expect(DailyActivity.level(50, peak: 300) == 1)
         #expect(DailyActivity.level(150, peak: 300) == 2)
         #expect(DailyActivity.level(300, peak: 300) == 3)
+    }
+
+    @Test("a phone on the Buddhist calendar still finds the days")
+    func otherCalendars() {
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = TimeZone(identifier: "Asia/Bangkok")!
+        buddhist.firstWeekday = 1
+
+        let columns = DailyActivity.columns(
+            byDay: [day(2026, 12, 9, minutes: 60)], today: today, calendar: buddhist)
+
+        #expect(DailyActivity.activeDays(columns) == 1)
     }
 }

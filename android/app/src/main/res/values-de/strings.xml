@@ -128,8 +128,6 @@
         <item quantity="one">%1$d Stunde Filme und Serien, festgehalten mit Watch Guru.</item>
         <item quantity="other">%1$d Stunden Filme und Serien, festgehalten mit Watch Guru.</item>
     </plurals>
-    <string name="stats_tile_episodes">Folgen</string>
-    <string name="stats_tile_films">Filme</string>
     <string name="stats_activity_title">Jeder Tag, an dem du geschaut hast</string>
     <string name="stats_activity_span">Letzte 26 Wochen</string>
     <string name="stats_activity_less">Weniger</string>

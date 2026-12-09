@@ -136,8 +136,6 @@
         <item quantity="one">%1$d hour of films and series, tracked with Watch Guru.</item>
         <item quantity="other">%1$d hours of films and series, tracked with Watch Guru.</item>
     </plurals>
-    <string name="stats_tile_episodes">Episodes</string>
-    <string name="stats_tile_films">Films</string>
     <string name="stats_activity_title">Every day you watched</string>
     <string name="stats_activity_span">Last 26 weeks</string>
     <string name="stats_activity_less">Less</string>

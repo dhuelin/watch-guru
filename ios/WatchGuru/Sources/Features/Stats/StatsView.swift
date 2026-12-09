@@ -132,7 +132,9 @@ private struct HeroCard: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-            if let shareImage {
+            // From two hours up: the message has no singular form, and "0
+            // hours" is nothing to share.
+            if let shareImage, stats.totalMinutes >= 120 {
                 ShareLink(
                     item: shareImage,
                     message: Text(shareMessage),
@@ -151,7 +153,7 @@ private struct HeroCard: View {
         .padding(20)
         .background(Color.accentColor.opacity(0.16), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         // Rendered once per figure, not on every redraw.
-        .task(id: "\(stats.totalMinutes)-\(period.rawValue)") {
+        .task(id: "\(stats.hashValue)-\(period.rawValue)") {
             let renderer = ImageRenderer(content: ShareCard(stats: stats, period: period))
             renderer.scale = 3
             if let image = renderer.uiImage {
@@ -169,9 +171,11 @@ private struct HeroCard: View {
 private struct HeroFigure: View {
     let minutes: Int64
 
+    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 56
+
     var body: some View {
         (minutes >= 60 ? Text("\(minutes / 60) h") : Text("\(minutes) min"))
-            .font(.system(size: 56, weight: .heavy))
+            .font(.system(size: size, weight: .heavy))
             .minimumScaleFactor(0.6)
             .lineLimit(1)
     }
@@ -215,15 +219,9 @@ private struct StreakTiles: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                GridRow {
-                    StatTile(value: "\(stats.totalEpisodeViewings)", label: String(localized: "Episodes"))
-                    StatTile(value: "\(stats.totalMovieViewings)", label: String(localized: "Films"))
-                }
-                GridRow {
-                    StatTile(value: "\(stats.currentStreakDays)", label: String(localized: "Day streak"))
-                    StatTile(value: "\(stats.longestStreakDays)", label: String(localized: "Longest streak"))
-                }
+            HStack(spacing: 12) {
+                StatTile(value: "\(stats.currentStreakDays)", label: String(localized: "Day streak"))
+                StatTile(value: "\(stats.longestStreakDays)", label: String(localized: "Longest streak"))
             }
             // The rule, stated. A streak whose arithmetic is a mystery feels
             // arbitrary, and an arbitrary streak is worse than none.

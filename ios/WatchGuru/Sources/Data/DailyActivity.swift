@@ -13,8 +13,9 @@ enum DailyActivity {
     static let weeks = 26
 
     struct Cell: Hashable {
-        /// Nil for the days after today in the current week, which are drawn
-        /// empty rather than as "nothing watched".
+        /// Gregorian year, month and day. Nil for the days after today in the
+        /// current week, which are drawn empty rather than as "nothing
+        /// watched".
         let day: DateComponents?
         let minutes: Int64
         /// 0 for nothing, then 1 to 3 by how much compared with the busiest day.
@@ -39,6 +40,12 @@ enum DailyActivity {
         }
         let peak = max(minutesByDay.values.max() ?? 0, 1)
 
+        // Lookups are keyed by Gregorian year/month/day in the phone's zone:
+        // `calendar` may be Buddhist or Japanese, whose years would never
+        // match the API's. It still decides where weeks start.
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+
         let startOfToday = calendar.startOfDay(for: today)
         // Back to the first weekday of this week, then 25 more weeks.
         let weekday = calendar.component(.weekday, from: startOfToday)
@@ -52,7 +59,7 @@ enum DailyActivity {
                 guard let date = calendar.date(byAdding: .day, value: week * 7 + offset, to: first),
                       date <= startOfToday
                 else { return Cell(day: nil, minutes: 0, level: 0) }
-                let parts = calendar.dateComponents([.year, .month, .day], from: date)
+                let parts = gregorian.dateComponents([.year, .month, .day], from: date)
                 let minutes = minutesByDay[parts] ?? 0
                 return Cell(day: parts, minutes: minutes, level: level(minutes, peak: peak))
             }

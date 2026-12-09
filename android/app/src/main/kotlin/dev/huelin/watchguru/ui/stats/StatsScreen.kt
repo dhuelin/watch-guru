@@ -230,7 +230,6 @@ private fun HeroCard(stats: WatchStats, period: StatsPeriod, modifier: Modifier 
                 },
                 style = MaterialTheme.typography.displayLarge,
                 fontWeight = FontWeight.Black,
-                maxLines = 1,
                 modifier = Modifier.padding(top = 4.dp),
             )
             if (days >= 1) {
@@ -289,18 +288,6 @@ private fun Streaks(stats: WatchStats, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatTile(
-                value = stats.totalEpisodeViewings.toString(),
-                label = stringResource(R.string.stats_tile_episodes),
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                value = stats.totalMovieViewings.toString(),
-                label = stringResource(R.string.stats_tile_films),
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatTile(
                 value = stats.currentStreakDays.toString(),
                 label = stringResource(R.string.stats_current_streak),
                 modifier = Modifier.weight(1f),
@@ -330,7 +317,9 @@ private fun Streaks(stats: WatchStats, modifier: Modifier = Modifier) {
 @Composable
 private fun ActivityGrid(byDay: List<DayBucket>, modifier: Modifier = Modifier) {
     val firstDay = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
-    val columns = remember(byDay) { DailyActivity.columns(byDay, LocalDate.now(), firstDay) }
+    // Keyed on today too, so a screen left open past midnight moves on.
+    val today = LocalDate.now()
+    val columns = remember(byDay, today) { DailyActivity.columns(byDay, today, firstDay) }
     val summary = stringResource(
         R.string.cd_stats_activity,
         DailyActivity.activeDays(columns),
