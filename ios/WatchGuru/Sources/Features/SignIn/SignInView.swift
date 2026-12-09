@@ -8,92 +8,137 @@ import SwiftUI
 /// sign in. What it does have is the brand: this is the first screen anyone
 /// sees, so it leads with the logo, not a stock icon.
 ///
-/// Always dark, whatever the appearance setting. The logo is drawn for a dark
-/// ground (its "watch" is white), and a welcome that follows the phone's
-/// light mode would put white letters on white.
+/// Always dark, whatever the appearance setting (`WatchGuruApp` forces it,
+/// status bar included). The logo is drawn for a dark ground: its "watch" is
+/// white.
+///
+/// The sign-in button is pinned to the bottom and the brand scrolls above it,
+/// so the one thing to do here is on screen even on an iPhone SE at large
+/// text sizes.
 struct SignInView: View {
 
     let model: SignInModel
 
-    @ScaledMetric(relativeTo: .largeTitle) private var logoWidth: CGFloat = 260
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    Spacer(minLength: 24)
-
                     Image("WatchGuruLogo")
                         .resizable()
                         .scaledToFit()
-                        .frame(maxWidth: min(logoWidth, 320))
+                        // A decorative brand image: it does not grow with the
+                        // text, and gives way to it on short screens.
+                        .frame(maxWidth: 280, maxHeight: proxy.size.height * 0.3)
                         .accessibilityLabel("Watch Guru")
 
                     VStack(spacing: 10) {
                         Text("Always know which episode you're on.")
                             .font(.title.bold())
-                            .foregroundStyle(.white)
+                            .foregroundStyle(.primary)
+                            .accessibilityAddTraits(.isHeader)
                         Text("Track films and series, see where to stream them, and share what you watch with friends.")
                             .font(.body)
-                            .foregroundStyle(.white.opacity(0.72))
+                            .foregroundStyle(.secondary)
                     }
                     .multilineTextAlignment(.center)
-                    .padding(.top, 28)
+                    .padding(.top, 24)
 
-                    HStack(alignment: .top, spacing: 12) {
-                        Highlight(symbol: "checkmark.circle.fill", label: "Up Next")
-                        Highlight(symbol: "play.tv.fill", label: "Where to watch")
-                        Highlight(symbol: "person.2.fill", label: "Friends")
-                    }
-                    .padding(.top, 28)
-
-                    Spacer(minLength: 32)
-
-                    SignInWithAppleButton(.signIn) { request in
-                        // .fullName because Apple returns the name only in this first
-                        // authorisation and never again; .email so the backend can link
-                        // an Apple account to a Google one for the same person.
-                        request.requestedScopes = [.fullName, .email]
-                        // Apple gets only the hash; the raw value goes to Watch Guru
-                        // with the token, which is what makes the token single-use.
-                        // The button calls this on the main thread, but its closure
-                        // type does not say so, hence assumeIsolated rather than a
-                        // Task: the nonce has to be on the request before it returns.
-                        request.nonce = MainActor.assumeIsolated { model.beginSignIn().hashed }
-                    } onCompletion: { result in
-                        Task { await model.complete(result) }
-                    }
-                    // White on the dark welcome: Apple's guidelines allow the
-                    // white style on dark backgrounds, and black would vanish.
-                    .signInWithAppleButtonStyle(.white)
-                    .frame(height: 54)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .disabled(model.state == .signingIn)
-                    .accessibilityLabel("Sign in with Apple")
-
-                    if case .failed(let message) = model.state {
-                        Text(message)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                            .multilineTextAlignment(.center)
-                            .padding(.top, 12)
-                    }
-
-                    Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.55))
-                        .multilineTextAlignment(.center)
-                        .padding(.top, 20)
+                    highlights
+                        .padding(.top, 24)
                 }
                 .padding(.horizontal, 28)
-                .padding(.vertical, 16)
+                .padding(.vertical, 24)
                 .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                signInArea
+            }
         }
         .background { WelcomeBackground().ignoresSafeArea() }
         .environment(\.colorScheme, .dark)
+        .onChange(of: model.state) { _, state in
+            // Android announces this through a live region; VoiceOver needs
+            // telling, or a failed sign-in sounds like nothing happened.
+            if case .failed(let message) = state {
+                AccessibilityNotification.Announcement(message).post()
+            }
+        }
+    }
+
+    /// The three things the app is for. Side by side, or stacked as rows once
+    /// the text is too large for three columns.
+    @ViewBuilder
+    private var highlights: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 12) {
+                Highlight(symbol: "checkmark.circle.fill", label: "Up Next", stacked: true)
+                Highlight(symbol: "play.tv.fill", label: "Where to watch", stacked: true)
+                Highlight(symbol: "person.2.fill", label: "Friends", stacked: true)
+            }
+        } else {
+            HStack(alignment: .top, spacing: 12) {
+                Highlight(symbol: "checkmark.circle.fill", label: "Up Next", stacked: false)
+                Highlight(symbol: "play.tv.fill", label: "Where to watch", stacked: false)
+                Highlight(symbol: "person.2.fill", label: "Friends", stacked: false)
+            }
+        }
+    }
+
+    private var signInArea: some View {
+        VStack(spacing: 0) {
+            SignInWithAppleButton(.signIn) { request in
+                // .fullName because Apple returns the name only in this first
+                // authorisation and never again; .email so the backend can link
+                // an Apple account to a Google one for the same person.
+                request.requestedScopes = [.fullName, .email]
+                // Apple gets only the hash; the raw value goes to Watch Guru
+                // with the token, which is what makes the token single-use.
+                // The button calls this on the main thread, but its closure
+                // type does not say so, hence assumeIsolated rather than a
+                // Task: the nonce has to be on the request before it returns.
+                request.nonce = MainActor.assumeIsolated { model.beginSignIn().hashed }
+            } onCompletion: { result in
+                Task { await model.complete(result) }
+            }
+            // White on the dark welcome: Apple's guidelines allow the white
+            // style on dark backgrounds, and black would vanish.
+            .signInWithAppleButtonStyle(.white)
+            .frame(height: 54)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .disabled(model.state == .signingIn)
+            .accessibilityLabel("Sign in with Apple")
+            .overlay {
+                if model.state == .signingIn {
+                    ProgressView()
+                        .tint(.black)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+            }
+
+            if case .failed(let message) = model.state {
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 10)
+            }
+
+            Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
+                .padding(.top, 12)
+        }
+        .padding(.horizontal, 28)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -101,22 +146,39 @@ struct SignInView: View {
 private struct Highlight: View {
     let symbol: String
     let label: LocalizedStringKey
+    let stacked: Bool
 
     var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: symbol)
-                .font(.title3)
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 48, height: 48)
-                .background(.white.opacity(0.08), in: Circle())
-                .accessibilityHidden(true)
-            Text(label)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.85))
-                .multilineTextAlignment(.center)
+        Group {
+            if stacked {
+                HStack(spacing: 12) {
+                    icon
+                    text
+                }
+            } else {
+                VStack(spacing: 8) {
+                    icon
+                    text.multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+            }
         }
-        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
+    }
+
+    private var icon: some View {
+        Image(systemName: symbol)
+            .font(.title3)
+            .foregroundStyle(Color.accentColor)
+            .frame(width: 48, height: 48)
+            .background(.quaternary, in: Circle())
+            .accessibilityHidden(true)
+    }
+
+    private var text: some View {
+        Text(label)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.primary)
     }
 }
 
@@ -128,7 +190,7 @@ private struct WelcomeBackground: View {
         ZStack {
             Color.screenBackground
             RadialGradient(
-                colors: [Color.accentColor.opacity(0.28), .clear],
+                colors: [Color.accentColor.opacity(0.28), Color.accentColor.opacity(0)],
                 center: UnitPoint(x: 0.5, y: 0.22),
                 startRadius: 0,
                 endRadius: 360
