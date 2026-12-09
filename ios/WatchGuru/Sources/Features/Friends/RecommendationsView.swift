@@ -48,6 +48,7 @@ struct RecommendationsView: View {
                         )
                         .swipeActions {
                             Button("Dismiss", role: .destructive) { Task { await dismiss(item) } }
+                                .tint(Color.negativeFill)
                             Button("Report") { reporting = item }
                                 .tint(Color.cautionFill)
                         }
