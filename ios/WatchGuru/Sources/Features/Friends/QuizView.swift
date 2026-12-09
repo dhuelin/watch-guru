@@ -174,7 +174,7 @@ struct QuizView: View {
                 header(summary)
                 Image(systemName: "eye.trianglebadge.exclamationmark")
                     .font(.system(size: 48))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.caution)
                     .accessibilityHidden(true)
                 Text("Spoiler warning").font(.title2.weight(.semibold))
                 Group {
@@ -206,7 +206,7 @@ struct QuizView: View {
                 Label(quiz.quiz.hidden ? LocalizedStringKey("Hidden from players")
                       : LocalizedStringKey("Players flagged this quiz"), systemImage: "flag.fill")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.caution)
                 ForEach(quiz.questions.indices, id: \.self) { index in
                     let question = quiz.questions[index]
                     if let count = question.flagCount, count > 0 {
@@ -227,7 +227,7 @@ struct QuizView: View {
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+            .background(Color.caution.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
         }
     }
 
