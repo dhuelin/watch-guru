@@ -263,6 +263,21 @@ class EpisodeListingAndBulkMarkTest {
         assertThat(watchlist.markSeriesWatched(user.getId(), series.getId(), null).newlyMarked()).isZero();
     }
 
+    @Test
+    @DisplayName("markWatched ticks a series' episodes and only sets a film's status")
+    void markWatchedTicksSeriesNotFilms() {
+        WatchlistItem seriesItem = items.save(new WatchlistItem(user, series, WatchStatus.WATCHING));
+        var updated = watchlist.markWatched(user.getId(), seriesItem.getId());
+        assertThat(updated.getStatus()).isEqualTo(WatchStatus.COMPLETED);
+        var listing = episodeList.seasonsFor(user.getId(), series.getId());
+        var two = listing.seasons().stream().filter(s -> s.seasonNumber() == 2).findFirst().orElseThrow();
+        assertThat(two.watchedEpisodes()).isEqualTo(2);
+
+        Title film = titles.save(new Title(8_500_000L + System.nanoTime() % 100_000, TitleType.MOVIE, "A Film"));
+        WatchlistItem filmItem = items.save(new WatchlistItem(user, film, WatchStatus.WATCHLIST));
+        assertThat(watchlist.markWatched(user.getId(), filmItem.getId()).getStatus()).isEqualTo(WatchStatus.COMPLETED);
+    }
+
     // --- batched progress --------------------------------------------------
 
     @Test

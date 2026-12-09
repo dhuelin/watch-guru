@@ -32,7 +32,7 @@ struct FriendsView: View {
     @State private var openRecommendations = false
     /// The newest recommendation not yet looked at, shown as a card in the feed.
     @State private var newestRecommendation: RecommendationResponse?
-    /// "Want to watch" taps on feed cards, by title.
+    /// "Add to watchlist" taps on feed cards, by title.
     @State private var wanted: [Int64: FeedCard.WantState] = [:]
     /// Likes as tapped, by feed entry, ahead of the feed itself.
     @State private var likes: [Int64: FeedCard.Likes] = [:]

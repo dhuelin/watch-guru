@@ -414,7 +414,7 @@ struct LibraryView: View {
         switch status {
         case .watchlist: String(localized: "Nothing on your watchlist")
         case .watching: String(localized: "Nothing you're watching")
-        case .completed: String(localized: "Nothing watched yet")
+        case .completed: String(localized: "Nothing watched")
         case .onHold: String(localized: "Nothing on hold")
         case .dropped: String(localized: "Nothing dropped")
         }

@@ -347,6 +347,19 @@ public class WatchlistService {
         return result;
     }
 
+    /**
+     * Sets an entry to Watched (Completed) and, for a series, ticks its aired
+     * episodes too (#168), all in one transaction. A film only changes status.
+     */
+    @Transactional
+    public WatchlistItem markWatched(Long userId, Long itemId) {
+        WatchlistItem item = updateStatus(userId, itemId, WatchStatus.COMPLETED);
+        if (item.getTitle().getTitleType() == TitleType.TV_SERIES) {
+            markSeriesWatched(userId, item.getTitle().getId(), null);
+        }
+        return requireItem(userId, itemId);
+    }
+
     private BulkMarkResult markAll(AppUser user, Title title, List<Episode> upTo, Instant when) {
         Long userId = user.getId();
         // One query for what is already watched, rather than a lookup per

@@ -131,8 +131,8 @@ struct TasteDeckStep: View {
                     .opacity(leaving != nil && (reduceMotion || leaving == .skip) ? 0 : 1)
                     .gesture(dragGesture)
                     .accessibilityElement(children: .combine)
-                    .accessibilityAction(named: Text("Watched")) { decide(.seen) }
-                    .accessibilityAction(named: Text("Watchlist")) { decide(.want) }
+                    .accessibilityAction(named: Text("Mark watched")) { decide(.seen) }
+                    .accessibilityAction(named: Text("Add to watchlist")) { decide(.want) }
                     .accessibilityAction(named: Text("Not interested")) { decide(.notInterested) }
                     .accessibilityAction(named: Text("Don't know it")) { decide(.skip) }
                     .accessibilityAction(named: Text("Show details")) { details = OpenCard(card: card) }
