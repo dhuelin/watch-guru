@@ -207,32 +207,11 @@ struct SelectionActionBar: View {
     var remove: (() -> Void)?
 
     var body: some View {
-        HStack(spacing: 10) {
-            Button {
-                set(.watched)
-            } label: {
-                Label(QuickStatus.watched.label, systemImage: "checkmark.circle.fill")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-
-            Button {
-                set(.watchlist)
-            } label: {
-                Label(QuickStatus.watchlist.label, systemImage: "bookmark.fill")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-
-            if let remove {
-                Button(role: .destructive, action: remove) {
-                    Image(systemName: "trash")
-                        .frame(minWidth: 24)
-                }
-                .buttonStyle(.bordered)
-                .tint(Color.negativeFill)
-                .accessibilityLabel(Text("Remove from library"))
-            }
+        // Side by side when the words fit; stacked full width when they do
+        // not (accessibility text sizes, a narrow phone, German).
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { buttons(stacked: false) }
+            VStack(spacing: 8) { buttons(stacked: true) }
         }
         .labelStyle(.titleAndIcon)
         .font(.body.weight(.semibold))
@@ -242,10 +221,56 @@ struct SelectionActionBar: View {
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 8)
+        // A readable width on an iPad rather than two 500pt capsules.
+        .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
         .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    /// - Parameter stacked: full-width rows, where removal has room for its
+    ///   word; side by side it is a trash icon, so three buttons still fit.
+    @ViewBuilder
+    private func buttons(stacked: Bool) -> some View {
+        Button {
+            set(.watched)
+        } label: {
+            Label(QuickStatus.watched.label, systemImage: "checkmark.circle.fill")
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity)
+        }
+        // The app's prominent style, which keeps the label legible on the
+        // pale dark-mode accent (plain borderedProminent is about 1.8:1).
+        .prominentAction()
+
+        Button {
+            set(.watchlist)
+        } label: {
+            Label(QuickStatus.watchlist.label, systemImage: "bookmark.fill")
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+
+        if let remove {
+            Button(role: .destructive, action: remove) {
+                if stacked {
+                    Label("Remove", systemImage: "trash")
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    Image(systemName: "trash")
+                }
+            }
+            .buttonStyle(.bordered)
+            // The adaptive glyph red, legible on the bar in light and dark.
+            .tint(Color.negative)
+            .accessibilityLabel(Text("Remove from library"))
+        }
     }
 }
 
