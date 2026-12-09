@@ -390,6 +390,9 @@ public class QuizStore {
         NOT_FOUND,
         /** Saved as it already was. */
         UNCHANGED,
+        /** Only how hard the author says it is changed: nothing a flag was about. */
+        DIFFICULTY,
+        /** Questions or seasons changed. */
         CHANGED
     }
 
@@ -409,11 +412,16 @@ public class QuizStore {
             return Edit.NOT_FOUND;
         }
         List<Stored> before = stored(quizId);
-        boolean same = difficulty.name().equals(current.get(0).get("difficulty"))
-                && java.util.Objects.equals(upToSeason, current.get(0).get("up_to_season"))
+        boolean sameContent = java.util.Objects.equals(upToSeason, current.get(0).get("up_to_season"))
                 && before.stream().map(Stored::question).toList().equals(questions);
-        if (same) {
+        boolean sameDifficulty = difficulty.name().equals(current.get(0).get("difficulty"));
+        if (sameContent && sameDifficulty) {
             return Edit.UNCHANGED;
+        }
+        if (sameContent) {
+            jdbc.update("UPDATE quiz SET difficulty = ?, updated_at = ? WHERE id = ?",
+                    difficulty.name(), Timestamp.from(now), quizId);
+            return Edit.DIFFICULTY;
         }
         jdbc.update("UPDATE quiz SET difficulty = ?, up_to_season = ?, updated_at = ? WHERE id = ?",
                 difficulty.name(), upToSeason, Timestamp.from(now), quizId);

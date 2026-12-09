@@ -91,6 +91,9 @@ class WriteQuizViewModel @Inject constructor(
     private val _saved = MutableStateFlow<Long?>(null)
     val saved: StateFlow<Long?> = _saved.asStateFlow()
 
+    /** Editing: the form as loaded, to tell whether anything changed. */
+    private var original: List<Any?> = emptyList()
+
     init {
         viewModelScope.launch {
             if (quizId != null) {
@@ -196,9 +199,6 @@ class WriteQuizViewModel @Inject constructor(
     /** Whether leaving would throw something away. */
     fun hasEdits(): Boolean =
         if (quizId != null) _loaded.value && snapshot() != original else _questions.value.any { !it.blank }
-
-    /** Editing: the form as loaded, to tell whether anything changed. */
-    private var original: List<Any?> = emptyList()
 
     /** Everything the form holds, without the drafts' own ids. */
     private fun snapshot(): List<Any?> =

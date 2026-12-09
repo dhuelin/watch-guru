@@ -266,6 +266,10 @@ public class QuizService {
      */
     @Transactional
     public void flag(AppUser user, long id, Long questionId, QuizStore.FlagReason reason, String note) {
+        // Locks first, so an edit committed meanwhile can't change the question under the flag,
+        // and flags on one quiz are counted one after another.
+        people.lockSender(user.getId());
+        store.lockQuiz(id);
         QuizStore.Summary summary = visible(user, id);
         if (reason == null) {
             throw invalid("Say what is wrong.");
@@ -294,9 +298,6 @@ public class QuizService {
             throw invalid("The note is 1 to " + FLAG_NOTE_MAX + " characters, without links.");
         }
         Instant now = clock.instant();
-        people.lockSender(user.getId());
-        // Flags on one quiz one after another, so two at once both count.
-        store.lockQuiz(id);
         if (store.flagsSince(user.getId(), now.minus(Duration.ofDays(1))) >= FLAGS_PER_DAY) {
             throw new SocialException(HttpStatus.TOO_MANY_REQUESTS, SocialException.TOO_MANY_REPORTS,
                     "Too many flags today. Please try again tomorrow.");
