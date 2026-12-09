@@ -318,7 +318,8 @@ public class CatalogService {
             episode.setTmdbVoteAverage(source.voteAverage());
             // Only the labels Coming up reads; anything else TMDB invents
             // later must not overflow the column and fail the season.
-            episode.setEpisodeType(KNOWN_EPISODE_TYPES.contains(source.episodeType()) ? source.episodeType() : null);
+            String type = source.episodeType(); // often absent: Set.of refuses contains(null)
+            episode.setEpisodeType(type != null && KNOWN_EPISODE_TYPES.contains(type) ? type : null);
             episodes.save(episode);
         }
     }

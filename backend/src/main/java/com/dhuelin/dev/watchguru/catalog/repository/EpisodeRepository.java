@@ -122,7 +122,7 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
 
     /**
      * Episodes airing within a window for every series in a user's library,
-     * with their season and series loaded, in calendar order.
+     * with their series loaded, in calendar order.
      *
      * <p>Backs Coming up. Every status but DROPPED counts: a series someone
      * has finished is exactly the one whose new season they want to see

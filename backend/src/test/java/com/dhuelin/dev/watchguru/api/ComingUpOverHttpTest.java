@@ -177,15 +177,19 @@ class ComingUpOverHttpTest {
                         null, null, null, "Returning Series", 45, 2, 3, null, List.of(), List.of(first, second)));
         when(provider.fetchSeason(eq(running.getTmdbId()), eq(2), any()))
                 .thenReturn(new ProviderSeasonDetail(second, List.of(
-                        new ProviderEpisode(91L, 2, 1, "Back", null, today.plusDays(10), 45, null, null, "standard"),
-                        new ProviderEpisode(92L, 2, 2, "Out", null, today.plusDays(17), 45, null, null, "finale"))));
+                        new ProviderEpisode(91L, 2, 1, "Back", null, today.plusDays(10), 45, null, null, null),
+                        new ProviderEpisode(92L, 2, 2, "Middle", null, today.plusDays(14), 45, null, null, "something_new"),
+                        new ProviderEpisode(93L, 2, 3, "Out", null, today.plusDays(17), 45, null, null, "finale"))));
 
         catalog.refreshCurrentSeasons(running.getId());
 
         verify(provider, never()).fetchSeason(eq(running.getTmdbId()), eq(1), any());
         List<Episode> list = episodes.findByTitleIdOrderBySeasonNumberAscEpisodeNumberAsc(running.getId());
-        assertThat(list).extracting(Episode::code).containsExactly("S01E01", "S02E01", "S02E02");
-        assertThat(list.get(2).getEpisodeType()).isEqualTo("finale");
+        assertThat(list).extracting(Episode::code).containsExactly("S01E01", "S02E01", "S02E02", "S02E03");
+        // No label and an unknown label are both stored as none, not refused.
+        assertThat(list.get(1).getEpisodeType()).isNull();
+        assertThat(list.get(2).getEpisodeType()).isNull();
+        assertThat(list.get(3).getEpisodeType()).isEqualTo("finale");
         assertThat(titles.findFollowedRunningSeriesFetchedBefore(Instant.now().minusSeconds(60), Limit.unlimited()))
                 .doesNotContain(running.getId());
     }
