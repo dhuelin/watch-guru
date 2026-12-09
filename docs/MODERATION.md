@@ -143,7 +143,10 @@ owner can take it: `DELETE FROM social_handle_hold WHERE handle = :handle;`
 
 A change to what people agree to (not a typo) needs everybody to agree again:
 
-1. Edit [`COMMUNITY-GUIDELINES.md`](COMMUNITY-GUIDELINES.md) and its version line.
+1. Edit [`COMMUNITY-GUIDELINES.md`](COMMUNITY-GUIDELINES.md) and its version line,
+   and the German translation [`COMMUNITY-GUIDELINES.de.md`](COMMUNITY-GUIDELINES.de.md)
+   with it (apps in German are sent to the `.de.html` page; the English text
+   is the one that counts).
 2. Raise `WATCH_GURU_SOCIAL_GUIDELINES_VERSION` (default `2` since quizzes, 3 December 2026) in the
    deployment. Until they agree to the new version, users see a notice on the
    Friends tab and every social action but reading their own status is refused.

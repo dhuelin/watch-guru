@@ -641,7 +641,17 @@ public class SocialService {
     @Transactional
     public void unblock(AppUser user, String handle) {
         enabled();
-        store.byHandle(normalisedHandle(handle)).ifPresent(target -> store.unblock(user.getId(), target.userId()));
+        String clean = normalisedHandle(handle);
+        // The handle names whoever holds it now if they are blocked; only
+        // otherwise somebody blocked who has left under it. Never both: the
+        // handle may have passed to somebody else since.
+        Optional<SocialStore.Profile> holder = store.byHandle(clean)
+                .filter(target -> store.blocks(user.getId(), target.userId()));
+        if (holder.isPresent()) {
+            store.unblock(user.getId(), holder.get().userId());
+        } else {
+            store.unblockLeft(user.getId(), clean);
+        }
     }
 
     public List<Entry> blocked(AppUser user, int page) {
@@ -802,12 +812,33 @@ public class SocialService {
     }
 
     /**
+     * Format characters to remove: bidi overrides, zero-width spaces and the
+     * like, which can fake a direction or hide a word from the filter. Except
+     * a zero-width joiner between two emoji (after a skin tone too), which is
+     * what makes one emoji of several (a family, a flag, "woman
+     * technologist"); taking it out broke them into their parts. Between
+     * letters it still goes, and so do tag characters (subdivision flags):
+     * they can carry hidden text.
+     */
+    private static final java.util.regex.Pattern FORMAT = java.util.regex.Pattern.compile(
+            "(\\p{IsExtended_Pictographic}(?:\\x{FE0F}|\\p{IsEmoji_Modifier})?\\x{200D})(?=\\p{IsExtended_Pictographic})"
+                    + "|\\p{Cf}");
+
+    /** {@code raw} without its format characters, joined emoji kept whole (see {@link #FORMAT}). */
+    static String withoutFormat(String raw) {
+        // A lookbehind over emoji, which are two chars each, misses some;
+        // matching the emoji and its joiner and putting them back does not.
+        return FORMAT.matcher(raw).replaceAll(m -> m.group(1) != null
+                ? java.util.regex.Matcher.quoteReplacement(m.group(1)) : "");
+    }
+
+    /**
      * Text as others will see it on one line: format characters (bidi
      * overrides, zero-width spaces) out, control characters and line breaks
      * to spaces, runs of spaces collapsed.
      */
     static String oneLine(String raw) {
-        return raw == null ? "" : raw.replaceAll("\\p{Cf}", "")
+        return raw == null ? "" : withoutFormat(raw)
                 .replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ")
                 .replaceAll("\\s+", " ").strip();
     }
@@ -971,7 +1002,9 @@ public class SocialService {
         // Control characters and line breaks out, runs of spaces collapsed:
         // a name is one line in a list, and must not be able to fake a second.
         // Format characters (bidi overrides, zero-width spaces) go entirely.
-        String value = raw == null ? "" : raw.replaceAll("\\p{Cf}", "")
+        // NFC, so "é" typed as e + accent is the same name, and the same word
+        // to search, as "é" typed as one character.
+        String value = raw == null ? "" : withoutFormat(java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC))
                 .replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ")
                 .replaceAll("\\s+", " ").strip();
         if (value.isEmpty() || value.codePointCount(0, value.length()) > NAME_MAX) {
