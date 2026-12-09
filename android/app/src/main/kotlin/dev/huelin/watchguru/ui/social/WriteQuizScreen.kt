@@ -1,6 +1,7 @@
 package dev.huelin.watchguru.ui.social
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,8 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -54,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.data.QuizLevel
 import dev.huelin.watchguru.data.socialCode
 
 /**
@@ -73,6 +77,11 @@ fun WriteQuizScreen(
     val saving by viewModel.saving.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
+    val difficulty by viewModel.difficulty.collectAsStateWithLifecycle()
+    val upToSeason by viewModel.upToSeason.collectAsStateWithLifecycle()
+    val seasons by viewModel.seasons.collectAsStateWithLifecycle()
+    val loaded by viewModel.loaded.collectAsStateWithLifecycle()
+    val editing = viewModel.quizId != null
     val snackbar = remember { SnackbarHostState() }
     var showProblems by rememberSaveable { mutableStateOf(false) }
     var confirmingDiscard by rememberSaveable { mutableStateOf(false) }
@@ -106,7 +115,7 @@ fun WriteQuizScreen(
             TopAppBar(
                 title = {
                     Text(titleName?.let { stringResource(R.string.social_quiz_write_about, it) }
-                        ?: stringResource(R.string.social_quiz_write))
+                        ?: stringResource(if (editing) R.string.social_quiz_edit else R.string.social_quiz_write))
                 },
                 navigationIcon = {
                     IconButton(onClick = leave) {
@@ -117,10 +126,10 @@ fun WriteQuizScreen(
                     if (saving) {
                         CircularProgressIndicator(modifier = Modifier.padding(end = 16.dp).size(24.dp), strokeWidth = 2.dp)
                     } else {
-                        TextButton(onClick = {
+                        TextButton(enabled = loaded, onClick = {
                             showProblems = true
                             viewModel.save()
-                        }) { Text(stringResource(R.string.social_quiz_publish)) }
+                        }) { Text(stringResource(if (editing) R.string.social_quiz_save else R.string.social_quiz_publish)) }
                     }
                 },
             )
@@ -137,6 +146,16 @@ fun WriteQuizScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            item(key = "about") {
+                AboutQuiz(
+                    difficulty = difficulty,
+                    upToSeason = upToSeason,
+                    seasons = seasons,
+                    enabled = !saving,
+                    onDifficulty = viewModel::setDifficulty,
+                    onUpToSeason = viewModel::setUpToSeason,
                 )
             }
             itemsIndexed(questions, key = { _, question -> question.id }) { index, question ->
@@ -161,15 +180,75 @@ fun WriteQuizScreen(
         }
     }
     if (confirmingDiscard) {
-        DiscardDialog(onDiscard = { confirmingDiscard = false; onBack() }, onKeep = { confirmingDiscard = false })
+        DiscardDialog(editing, onDiscard = { confirmingDiscard = false; onBack() }, onKeep = { confirmingDiscard = false })
+    }
+}
+
+/** How hard the quiz is and, for a series, how far into it it goes (#151). */
+@Composable
+private fun AboutQuiz(
+    difficulty: QuizLevel,
+    upToSeason: Int?,
+    seasons: Int?,
+    enabled: Boolean,
+    onDifficulty: (QuizLevel) -> Unit,
+    onUpToSeason: (Int?) -> Unit,
+) {
+    ElevatedCard(modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                stringResource(R.string.social_quiz_about),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                stringResource(R.string.social_quiz_difficulty),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+            )
+            LevelPicker(difficulty, { if (enabled) onDifficulty(it) })
+            if (seasons != null) {
+                var open by remember { mutableStateOf(false) }
+                Text(
+                    stringResource(R.string.social_quiz_covers),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                )
+                Box {
+                    OutlinedButton(onClick = { open = true }, enabled = enabled) {
+                        Text(seasonScope(upToSeason) ?: stringResource(R.string.social_quiz_whole_series))
+                    }
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.social_quiz_whole_series)) },
+                            onClick = { open = false; onUpToSeason(null) },
+                        )
+                        for (season in 1..maxOf(seasons, upToSeason ?: 1)) {
+                            DropdownMenuItem(
+                                text = { Text(seasonScope(season).orEmpty()) },
+                                onClick = { open = false; onUpToSeason(season) },
+                            )
+                        }
+                    }
+                }
+                Text(
+                    stringResource(R.string.social_quiz_covers_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
+private fun DiscardDialog(editing: Boolean, onDiscard: () -> Unit, onKeep: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeep,
-        title = { Text(stringResource(R.string.social_quiz_discard_title)) },
+        title = {
+            Text(stringResource(if (editing) R.string.social_quiz_discard_changes else R.string.social_quiz_discard_title))
+        },
         confirmButton = {
             TextButton(onClick = onDiscard) {
                 Text(stringResource(R.string.social_quiz_discard), color = MaterialTheme.colorScheme.error)
