@@ -19,6 +19,22 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CalendarViewWeek
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.selected
+import dev.huelin.watchguru.data.ComingUpLayout
+import dev.huelin.watchguru.data.HomeSection
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -85,8 +101,13 @@ import dev.huelin.watchguru.ui.theme.card
 fun HomeScreen(
     onOpenTitle: (TitleId) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
+    comingUpViewModel: ComingUpViewModel = hiltViewModel(),
 ) {
     val upNext by viewModel.upNext.collectAsStateWithLifecycle()
+    val section by comingUpViewModel.section.collectAsStateWithLifecycle()
+    val layout by comingUpViewModel.layout.collectAsStateWithLifecycle()
+    val comingUp by comingUpViewModel.state.collectAsStateWithLifecycle()
+    val window by comingUpViewModel.window.collectAsStateWithLifecycle()
     val marking by viewModel.marking.collectAsStateWithLifecycle()
     val lastMarked by viewModel.lastMarked.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
@@ -97,7 +118,10 @@ fun HomeScreen(
     // from another app. Either way something may have been marked meanwhile.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) viewModel.onResume()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.onResume()
+                comingUpViewModel.onResume()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -131,11 +155,50 @@ fun HomeScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            // Named for what it shows rather than for the tab: "Home" says
-            // where you are, "Up Next" says what the list is.
-            TopAppBar(title = { Text(stringResource(R.string.title_up_next)) })
+            Column {
+                // Named for what it shows rather than for the tab: "Home" says
+                // where you are, "Up Next" says what the list is.
+                TopAppBar(
+                    title = {
+                        Text(
+                            stringResource(
+                                if (section == HomeSection.UP_NEXT) R.string.title_up_next else R.string.title_coming_up,
+                            ),
+                        )
+                    },
+                    actions = {
+                        if (section == HomeSection.COMING_UP) {
+                            LayoutMenu(layout, comingUpViewModel::selectLayout)
+                        }
+                    },
+                )
+                SectionPicker(
+                    section = section,
+                    onSelect = comingUpViewModel::selectSection,
+                    modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                )
+            }
         },
     ) { padding ->
+        if (section == HomeSection.COMING_UP) {
+            val days = comingUp.contentOrNull()
+            when {
+                days != null -> ComingUpContent(
+                    byDay = days,
+                    layout = layout,
+                    window = window,
+                    onOpen = { onOpenTitle(TitleId(it.first.titleId)) },
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                )
+                comingUp is UiState.Error -> ErrorView(
+                    failure = (comingUp as UiState.Error).failure,
+                    onRetry = comingUpViewModel::refresh,
+                    modifier = Modifier.padding(padding),
+                )
+                else -> SkeletonList(modifier = Modifier.padding(padding), posterWidth = 42.dp)
+            }
+            return@Scaffold
+        }
         val content = upNext.contentOrNull()
         when {
             content != null -> UpNextShelves(
@@ -162,6 +225,62 @@ fun HomeScreen(
                 message = stringResource(R.string.empty_up_next),
                 modifier = Modifier.padding(padding),
             )
+        }
+    }
+}
+
+/** Up next or Coming up, as a two-segment switch under the title. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SectionPicker(section: HomeSection, onSelect: (HomeSection) -> Unit, modifier: Modifier = Modifier) {
+    val options = listOf(
+        HomeSection.UP_NEXT to R.string.title_up_next,
+        HomeSection.COMING_UP to R.string.title_coming_up,
+    )
+    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, (option, label) ->
+            SegmentedButton(
+                selected = section == option,
+                onClick = { onSelect(option) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+            ) {
+                Text(stringResource(label))
+            }
+        }
+    }
+}
+
+/** Coming up's layout: list, week or month, from the top bar. */
+@Composable
+private fun LayoutMenu(layout: ComingUpLayout, onSelect: (ComingUpLayout) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val icon = when (layout) {
+        ComingUpLayout.LIST -> Icons.AutoMirrored.Outlined.ViewList
+        ComingUpLayout.WEEK -> Icons.Outlined.CalendarViewWeek
+        ComingUpLayout.MONTH -> Icons.Outlined.CalendarMonth
+    }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(icon, contentDescription = stringResource(R.string.coming_up_show_as))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(
+                ComingUpLayout.LIST to R.string.coming_up_layout_list,
+                ComingUpLayout.WEEK to R.string.coming_up_layout_week,
+                ComingUpLayout.MONTH to R.string.coming_up_layout_month,
+            ).forEach { (option, label) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = {
+                        onSelect(option)
+                        open = false
+                    },
+                    trailingIcon = {
+                        if (option == layout) Icon(Icons.Outlined.Check, contentDescription = null)
+                    },
+                    modifier = Modifier.semantics { selected = option == layout },
+                )
+            }
         }
     }
 }

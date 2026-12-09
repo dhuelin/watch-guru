@@ -153,6 +153,44 @@
         "tags" : [ "me-controller" ]
       }
     },
+    "/api/v1/me/coming-up" : {
+      "get" : {
+        "operationId" : "getComingUp",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ComingUpResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "watch-history-controller" ]
+      }
+    },
     "/api/v1/me/devices" : {
       "post" : {
         "operationId" : "registerDevice",
@@ -2537,6 +2575,54 @@
           }
         },
         "required" : [ "name", "personId" ]
+      },
+      "ComingUpResponse" : {
+        "type" : "object",
+        "properties" : {
+          "airDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "episodeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "episodeName" : {
+            "type" : "string"
+          },
+          "episodeNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "EPISODE", "SERIES_PREMIERE", "SEASON_PREMIERE", "MID_SEASON_FINALE", "SEASON_FINALE" ]
+          },
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "primaryTitle" : {
+            "type" : "string"
+          },
+          "seasonNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "serviceName" : {
+            "type" : "string"
+          },
+          "stillUrl" : {
+            "type" : "string"
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "airDate", "code", "episodeId", "episodeNumber", "kind", "primaryTitle", "seasonNumber", "titleId" ]
       },
       "CommitImport" : {
         "type" : "object",

@@ -67,6 +67,14 @@ public class Episode {
     @Column(name = "tmdb_vote_average", precision = 4, scale = 2)
     private BigDecimal tmdbVoteAverage;
 
+    /**
+     * TMDB's label for the episode: "finale" and "mid_season" mark the
+     * episodes a season ends or breaks on. Null for rows saved before it was
+     * stored, and for any episode TMDB has not labelled.
+     */
+    @Column(name = "episode_type", length = 16)
+    private String episodeType;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 

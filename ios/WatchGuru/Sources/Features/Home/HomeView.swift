@@ -11,6 +11,9 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var model: HomeModel?
+    @State private var comingUp: ComingUpModel?
+    /// Up next or Coming up, remembered per device like Coming up's layout.
+    @AppStorage("home.section") private var section = HomeSection.upNext
     /// The series the user chose, the same state at both widths: shown beside
     /// the list at regular width, pushed at compact width. Shared so that
     /// resizing a window across the boundary keeps where the user was instead
@@ -59,6 +62,10 @@ struct HomeView: View {
     /// left Up Next, does not linger beside a list it is no longer on, and the
     /// column is never empty while the list is not.
     private var shown: Int64? {
+        // Coming up lists series that may have nothing to watch yet, so its
+        // choice stands on its own, and with none made the column says so
+        // rather than showing an unrelated Up Next series.
+        if section == .comingUp { return chosen }
         let entries = model?.state.value ?? []
         if let chosen, entries.contains(where: { $0.titleId == chosen }) { return chosen }
         return entries.first?.titleId
@@ -66,13 +73,52 @@ struct HomeView: View {
 
     private var main: some View {
         Group {
-            if let model {
-                content(model)
-            } else {
-                ProgressView()
+            switch section {
+            case .upNext:
+                if let model {
+                    content(model)
+                } else {
+                    ProgressView()
+                }
+            case .comingUp:
+                if let comingUp {
+                    // Choosing a series sets `chosen`: beside the list at
+                    // regular width, pushed through the path at compact.
+                    if sizeClass == .regular {
+                        ComingUpView(model: comingUp) { chosen = $0 }
+                    } else {
+                        ComingUpView(model: comingUp) { chosen = $0 }
+                            .navigationDestination(for: Int64.self) { TitleDetailView(titleId: $0) }
+                    }
+                } else {
+                    ProgressView()
+                }
             }
         }
-        .navigationTitle("Up Next")
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Picker("Home", selection: $section) {
+                Text("Up Next").tag(HomeSection.upNext)
+                Text("Coming Up").tag(HomeSection.comingUp)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+            .background(Color.screenBackground)
+        }
+        .navigationTitle(section == .upNext ? "Up Next" : "Coming Up")
+        .task(id: section) {
+            guard section == .comingUp else { return }
+            if let comingUp {
+                // A first load cut short by switching away is tried again.
+                if comingUp.state.value == nil { await comingUp.load() }
+            } else {
+                let created = ComingUpModel(client: session.client)
+                comingUp = created
+                await created.load()
+            }
+        }
+        // A series chosen on one half means nothing on the other.
+        .onChange(of: section) { chosen = nil }
         .task {
             if model == nil {
                 let created = HomeModel(client: session.client, offline: session.offline)
@@ -100,8 +146,9 @@ struct HomeView: View {
         // to be tapped. onChange rather than .task(id:), so the first
         // appearance is not loaded twice.
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active, let model else { return }
-            Task { await model.load() }
+            guard phase == .active else { return }
+            if let model { Task { await model.load() } }
+            if let comingUp { Task { await comingUp.load() } }
         }
         .screenView(.home)
     }
@@ -180,6 +227,12 @@ struct HomeView: View {
             }
         }
     }
+}
+
+/// The two halves of Home: what to watch now, and what is about to air.
+enum HomeSection: String {
+    case upNext
+    case comingUp
 }
 
 private struct UpNextRow: View {

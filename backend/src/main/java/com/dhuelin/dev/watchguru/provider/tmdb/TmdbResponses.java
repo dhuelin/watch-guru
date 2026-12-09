@@ -116,7 +116,9 @@ final class TmdbResponses {
             @JsonProperty("air_date") String airDate,
             Integer runtime,
             @JsonProperty("still_path") String stillPath,
-            @JsonProperty("vote_average") BigDecimal voteAverage
+            @JsonProperty("vote_average") BigDecimal voteAverage,
+            /** "standard", "mid_season" or "finale"; TMDB editors set it, often ahead of airing. */
+            @JsonProperty("episode_type") String episodeType
     ) {
     }
 

@@ -363,6 +363,19 @@ actor WatchGuruClient {
         try await run { try await WatchHistoryControllerAPI.getUpNext(limit: limit, apiConfiguration: $0) }
     }
 
+    /// Episodes of the series in the library airing between two days, both
+    /// inclusive, in calendar order. Sent as UTC midnights, like `history`,
+    /// so the day that arrives is the day meant.
+    func comingUp(from: Date, to: Date) async throws(APIFailure) -> [ComingUpResponse] {
+        try await run {
+            try await WatchHistoryControllerAPI.getComingUp(
+                from: Self.asDayInUTC(from),
+                to: Self.asDayInUTC(to),
+                apiConfiguration: $0
+            )
+        }
+    }
+
     /// One page of viewing history, newest first.
     ///
     /// Dates rather than instants for the bounds, and both inclusive: a person

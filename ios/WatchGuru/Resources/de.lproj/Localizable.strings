@@ -103,6 +103,26 @@
 "Nothing on the go" = "Nichts angefangen";
 "Start a series and it will show up here." = "Starte eine Serie, dann erscheint sie hier.";
 "Up Next" = "Als Nächstes";
+/* Coming up (release calendar) */
+"Coming Up" = "Kalender";
+"Show as" = "Anzeigen als";
+"List" = "Liste";
+"Week" = "Woche";
+"Nothing coming up" = "Nichts in Sicht";
+"When new episodes of your series are announced, they show up here." = "Sobald neue Folgen deiner Serien angekündigt sind, erscheinen sie hier.";
+"Later" = "Später";
+"Today" = "Heute";
+"Tomorrow" = "Morgen";
+"This week" = "Diese Woche";
+"Previous week" = "Vorherige Woche";
+"Next week" = "Nächste Woche";
+"Previous month" = "Vorheriger Monat";
+"Next month" = "Nächster Monat";
+"Nothing airs this day." = "An diesem Tag läuft nichts.";
+"Series premiere" = "Serienstart";
+"New season" = "Neue Staffel";
+"Mid-season finale" = "Midseason-Finale";
+"Season finale" = "Staffelfinale";
 
 /* MARK: Import */
 "Bring in what you have already watched. Nothing is added to your library until you have seen what the file contains and said yes." = "Bring mit, was du schon gesehen hast. Nichts kommt in deine Bibliothek, bevor du gesehen hast, was in der Datei steht, und zugestimmt hast.";

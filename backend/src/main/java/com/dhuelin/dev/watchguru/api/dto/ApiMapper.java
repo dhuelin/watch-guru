@@ -4,6 +4,7 @@ import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.tracking.service.EpisodeListService;
 import com.dhuelin.dev.watchguru.tracking.service.SeriesProgressCounts;
+import com.dhuelin.dev.watchguru.tracking.service.ComingUpService;
 import com.dhuelin.dev.watchguru.tracking.service.UpNextService;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -264,6 +265,29 @@ public class ApiMapper {
                 listing.title().getId(),
                 text.titleName(listing.title()),
                 listing.seasons().stream().map(this::toSeason).toList());
+    }
+
+    /** As {@link #prefetchUpNext}, for a page of the calendar. */
+    public void prefetchComingUp(List<ComingUpService.ComingUp> entries) {
+        text.prefetch(entries.stream().map(e -> e.episode().getTitle()).distinct().toList(), List.of(),
+                entries.stream().map(ComingUpService.ComingUp::episode).toList());
+    }
+
+    public Responses.ComingUpResponse toComingUp(ComingUpService.ComingUp entry) {
+        Episode episode = entry.episode();
+        return new Responses.ComingUpResponse(
+                episode.getId(),
+                episode.getTitle().getId(),
+                text.titleName(episode.getTitle()),
+                images.poster(episode.getTitle().getPosterPath()),
+                episode.getSeasonNumber(),
+                episode.getEpisodeNumber(),
+                episode.code(),
+                text.episodeName(episode),
+                episode.getAirDate(),
+                images.still(episode.getStillPath()),
+                entry.kind(),
+                entry.serviceName());
     }
 
     public Responses.UpNextResponse toUpNext(UpNextService.UpNext entry) {

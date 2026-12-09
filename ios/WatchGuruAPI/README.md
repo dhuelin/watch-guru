@@ -107,6 +107,7 @@ Class | Method | HTTP request | Description
 *TraktControllerAPI* | [**getTraktStatus**](docs/TraktControllerAPI.md#gettraktstatus) | **GET** /api/v1/me/streaming-accounts/trakt | 
 *TraktControllerAPI* | [**syncTrakt**](docs/TraktControllerAPI.md#synctrakt) | **POST** /api/v1/me/streaming-accounts/trakt/sync | 
 *WatchHistoryControllerAPI* | [**deleteWatchEvent**](docs/WatchHistoryControllerAPI.md#deletewatchevent) | **DELETE** /api/v1/me/watch-events/{eventId} | 
+*WatchHistoryControllerAPI* | [**getComingUp**](docs/WatchHistoryControllerAPI.md#getcomingup) | **GET** /api/v1/me/coming-up | 
 *WatchHistoryControllerAPI* | [**getHistory**](docs/WatchHistoryControllerAPI.md#gethistory) | **GET** /api/v1/me/history | 
 *WatchHistoryControllerAPI* | [**getStats**](docs/WatchHistoryControllerAPI.md#getstats) | **GET** /api/v1/me/stats | 
 *WatchHistoryControllerAPI* | [**getUpNext**](docs/WatchHistoryControllerAPI.md#getupnext) | **GET** /api/v1/me/up-next | 
@@ -131,6 +132,7 @@ Class | Method | HTTP request | Description
  - [Bucket](docs/Bucket.md)
  - [BulkMarkResponse](docs/BulkMarkResponse.md)
  - [CastMemberResponse](docs/CastMemberResponse.md)
+ - [ComingUpResponse](docs/ComingUpResponse.md)
  - [CommitImport](docs/CommitImport.md)
  - [CompletePlex](docs/CompletePlex.md)
  - [CompleteTrakt](docs/CompleteTrakt.md)

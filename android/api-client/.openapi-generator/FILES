@@ -9,6 +9,7 @@ docs/Bucket.md
 docs/BulkMarkResponse.md
 docs/CastControllerApi.md
 docs/CastMemberResponse.md
+docs/ComingUpResponse.md
 docs/CommitImport.md
 docs/CompletePlex.md
 docs/CompleteTrakt.md
@@ -152,6 +153,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/AvailabilityResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/Bucket.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/BulkMarkResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CastMemberResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/ComingUpResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CommitImport.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CompletePlex.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CompleteTrakt.kt
@@ -258,6 +260,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/AvailabilityResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/BucketTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/BulkMarkResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CastMemberResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/ComingUpResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CommitImportTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CompletePlexTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CompleteTraktTest.kt

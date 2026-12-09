@@ -50,6 +50,49 @@ open class WatchHistoryControllerAPI {
     }
 
     /**
+
+     - parameter from: (query)  (optional)
+     - parameter to: (query)  (optional)
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: [ComingUpResponse]
+     */
+    open class func getComingUp(from: Date? = nil, to: Date? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [ComingUpResponse] {
+        return try await getComingUpWithRequestBuilder(from: from, to: to, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - GET /api/v1/me/coming-up
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter from: (query)  (optional)
+     - parameter to: (query)  (optional)
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<[ComingUpResponse]> 
+     */
+    open class func getComingUpWithRequestBuilder(from: Date? = nil, to: Date? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[ComingUpResponse]> {
+        let localVariablePath = "/api/v1/me/coming-up"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "from": (wrappedValue: from?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "to": (wrappedValue: to?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+        ])
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<[ComingUpResponse]>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
      * enum for parameter type
      */
     public enum ModelType_getHistory: String, Sendable, CaseIterable {
