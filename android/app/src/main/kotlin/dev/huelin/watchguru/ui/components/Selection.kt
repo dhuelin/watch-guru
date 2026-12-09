@@ -60,7 +60,7 @@ fun SelectionTopBar(
         title = { Text(pluralStringResource(R.plurals.selection_count, count, count)) },
         actions = {
             // Icons, as in Google Photos: with words they left the count
-            // no room on a 360dp phone in German. Long-press shows the name.
+            // no room on a 360dp phone in German. TalkBack reads the names.
             IconButton(onClick = { onSet(QuickStatus.WATCHED) }, enabled = count > 0) {
                 Icon(Icons.Outlined.CheckCircle, contentDescription = stringResource(R.string.action_quick_mark_watched))
             }

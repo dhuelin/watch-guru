@@ -317,8 +317,7 @@ struct SearchView: View {
         endSelecting()
         guard !hits.isEmpty else { return }
         Task {
-            guard await model.setStatus(status, hits: hits) else { return }
-            statusChanges += 1
+            if await model.setStatus(status, hits: hits) { statusChanges += 1 }
             // The Library and Up Next pick the change up on their next look.
             session.watchRevision += 1
         }

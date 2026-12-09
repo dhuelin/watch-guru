@@ -371,8 +371,7 @@ struct LibraryView: View {
         endSelecting()
         guard !visible.isEmpty else { return }
         Task {
-            guard await model.setStatus(status, itemIds: visible) else { return }
-            statusChanges += 1
+            if await model.setStatus(status, itemIds: visible) { statusChanges += 1 }
             // Up Next and the widget follow a status change; this screen
             // already shows it, so it does not reload itself.
             session.watchRevision += 1
