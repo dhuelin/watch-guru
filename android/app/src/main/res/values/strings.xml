@@ -746,7 +746,6 @@
         <item quantity="one">Your best is %d day.</item>
         <item quantity="other">Your best is %d days.</item>
     </plurals>
-    <string name="log_rate_series">Rate the series</string>
     <string name="log_rating_spoken">%1$d out of 10</string>
     <string name="log_rating_hint">Slide across the stars, or tap. Half a star is an odd number.</string>
     <!-- Profile summary -->
@@ -788,6 +787,19 @@
     <string name="favourites_move_down">Move %1$s down</string>
     <string name="favourites_remove">Remove %1$s</string>
     <string name="favourites_full">Four chosen. Remove one to pick another.</string>
+    <string name="log_rate_episode">Rate this episode</string>
+    <string name="log_mood_title">How was it?</string>
+    <string name="mood_hooked">Hooked</string>
+    <string name="mood_mind_blown">Mind-blown</string>
+    <string name="mood_laughed">Laughed</string>
+    <string name="mood_moved">Moved</string>
+    <string name="mood_tense">Tense</string>
+    <string name="mood_meh">Meh</string>
+    <string name="mood_chip">%1$s %2$s</string>
+    <string name="log_note_title">Note</string>
+    <string name="log_note_hint">What stayed with you? Only you see this.</string>
+    <string name="log_note_count">%1$d / %2$d</string>
+    <string name="log_review_failed">Couldn\'t save your review. It will be tried again when you close this.</string>
     <string name="detail_cast">Cast</string>
     <string name="detail_cast_as">%1$s as %2$s</string>
     <string name="title_settings">Settings</string>
@@ -795,5 +807,17 @@
     <plurals name="social_feed_likes">
         <item quantity="one">%1$d like</item>
         <item quantity="other">%1$d likes</item>
+    </plurals>
+    <string name="friends_watched">Friends who watched</string>
+    <string name="friends_watched_open_profile">open profile</string>
+    <string name="friends_watched_one">%1$s watched this</string>
+    <string name="friends_watched_two">%1$s and %2$s watched this</string>
+    <plurals name="friends_watched_many">
+        <item quantity="one">%1$s and %2$d other watched this</item>
+        <item quantity="other">%1$s and %2$d others watched this</item>
+    </plurals>
+    <plurals name="friends_watched_episodes">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
     </plurals>
 </resources>

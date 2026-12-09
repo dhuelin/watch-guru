@@ -70,6 +70,7 @@ Class | Method | HTTP request | Description
 *SocialControllerAPI* | [**getSocialProfile**](docs/SocialControllerAPI.md#getsocialprofile) | **GET** /api/v1/social/users/{handle} | 
 *SocialControllerAPI* | [**getSocialStatus**](docs/SocialControllerAPI.md#getsocialstatus) | **GET** /api/v1/social/me | 
 *SocialControllerAPI* | [**getSocialWatching**](docs/SocialControllerAPI.md#getsocialwatching) | **GET** /api/v1/social/users/{handle}/watching | 
+*SocialControllerAPI* | [**getTitleWatchers**](docs/SocialControllerAPI.md#gettitlewatchers) | **GET** /api/v1/social/titles/{titleId}/watchers | 
 *SocialControllerAPI* | [**likeViewing**](docs/SocialControllerAPI.md#likeviewing) | **PUT** /api/v1/social/viewings/{viewingId}/like | 
 *SocialControllerAPI* | [**listBlockedUsers**](docs/SocialControllerAPI.md#listblockedusers) | **GET** /api/v1/social/blocks | 
 *SocialControllerAPI* | [**listFollowRequests**](docs/SocialControllerAPI.md#listfollowrequests) | **GET** /api/v1/social/requests | 
@@ -112,6 +113,7 @@ Class | Method | HTTP request | Description
 *WatchHistoryControllerAPI* | [**logEpisodeWatched**](docs/WatchHistoryControllerAPI.md#logepisodewatched) | **POST** /api/v1/me/watch-events/episode | 
 *WatchHistoryControllerAPI* | [**logMovieWatched**](docs/WatchHistoryControllerAPI.md#logmoviewatched) | **POST** /api/v1/me/watch-events/movie | 
 *WatchHistoryControllerAPI* | [**markWatchedUpTo**](docs/WatchHistoryControllerAPI.md#markwatchedupto) | **POST** /api/v1/me/watch-events/episodes/up-to | 
+*WatchHistoryControllerAPI* | [**reviewEpisodeWatch**](docs/WatchHistoryControllerAPI.md#reviewepisodewatch) | **PUT** /api/v1/me/watch-events/episodes/{episodeId}/review | 
 *WatchHistoryControllerAPI* | [**unmarkEpisode**](docs/WatchHistoryControllerAPI.md#unmarkepisode) | **DELETE** /api/v1/me/watch-events/episodes/{episodeId} | 
 *WatchHistoryControllerAPI* | [**updateWatchEvent**](docs/WatchHistoryControllerAPI.md#updatewatchevent) | **PATCH** /api/v1/me/watch-events/{eventId} | 
 *WatchlistControllerAPI* | [**addToWatchlist**](docs/WatchlistControllerAPI.md#addtowatchlist) | **POST** /api/v1/me/watchlist | 
@@ -173,6 +175,7 @@ Class | Method | HTTP request | Description
  - [RegisterDevice](docs/RegisterDevice.md)
  - [ReportReason](docs/ReportReason.md)
  - [ReportUser](docs/ReportUser.md)
+ - [ReviewWatch](docs/ReviewWatch.md)
  - [SaveSocialProfile](docs/SaveSocialProfile.md)
  - [SearchHit](docs/SearchHit.md)
  - [SearchResponse](docs/SearchResponse.md)
@@ -197,6 +200,8 @@ Class | Method | HTTP request | Description
  - [TasteSwipeResponse](docs/TasteSwipeResponse.md)
  - [TitleProgress](docs/TitleProgress.md)
  - [TitleResponse](docs/TitleResponse.md)
+ - [TitleWatcherResponse](docs/TitleWatcherResponse.md)
+ - [TitleWatchersResponse](docs/TitleWatchersResponse.md)
  - [TraktAuthorizationResponse](docs/TraktAuthorizationResponse.md)
  - [TraktStatusResponse](docs/TraktStatusResponse.md)
  - [UpNextResponse](docs/UpNextResponse.md)

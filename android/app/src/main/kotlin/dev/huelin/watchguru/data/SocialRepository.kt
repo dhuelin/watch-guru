@@ -20,6 +20,7 @@ import dev.huelin.watchguru.api.models.SaveSocialProfile
 import dev.huelin.watchguru.api.models.SocialProfileResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
+import dev.huelin.watchguru.api.models.TitleWatchersResponse
 import dev.huelin.watchguru.api.models.Visibility
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -65,6 +66,9 @@ class SocialRepository(
     /** Likes a feed entry by its id, or takes the like back. */
     suspend fun setLiked(viewingId: Long, liked: Boolean): ApiResult<LikesResponse> =
         call { if (liked) api.likeViewing(viewingId) else api.unlikeViewing(viewingId) }
+
+    suspend fun titleWatchers(titleId: Long): ApiResult<TitleWatchersResponse> =
+        call { api.getTitleWatchers(titleId) }
 
     suspend fun leave(): ApiResult<Unit> = call { api.deleteSocialProfile() }
 

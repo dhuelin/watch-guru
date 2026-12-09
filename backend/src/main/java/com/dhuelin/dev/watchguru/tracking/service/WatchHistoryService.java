@@ -123,6 +123,27 @@ public class WatchHistoryService {
     }
 
     /**
+     * Records what the person thought of their latest viewing of an episode:
+     * the one the sheet after "Mark watched" is about. Replaces rating, mood
+     * and note together.
+     *
+     * @throws NotFoundException when the user has no viewing of the episode
+     */
+    @Transactional
+    public WatchEvent reviewLatestEpisodeWatch(Long userId, Long episodeId, Integer rating,
+                                               com.dhuelin.dev.watchguru.tracking.domain.WatchMood mood,
+                                               String note) {
+        WatchEvent latest = events.findByUserIdAndEpisodeId(userId, episodeId).stream()
+                .max(java.util.Comparator.comparing(WatchEvent::getWatchedAt)
+                        .thenComparing(WatchEvent::getId))
+                .orElseThrow(() -> NotFoundException.of("Viewing of episode", episodeId));
+        latest.setRating(rating == null ? null : rating.shortValue());
+        latest.setMood(mood);
+        latest.setNote(note == null || note.isBlank() ? null : note.strip());
+        return events.save(latest);
+    }
+
+    /**
      * Puts the derived rows back in step with the history after a date moved.
      *
      * <p>Two things follow from the order of events and are therefore wrong the

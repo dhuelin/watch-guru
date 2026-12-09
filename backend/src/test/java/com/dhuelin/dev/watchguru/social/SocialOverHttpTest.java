@@ -622,6 +622,80 @@ class SocialOverHttpTest {
     }
 
     @Test
+    @DisplayName("a title screen lists the people one follows who watched it, on the feed's terms, with no time limit")
+    void titleWatchers() throws Exception {
+        sharing(alice, aliceHandle, "Alice", true).andExpect(status().isOk());
+        sharingSince(aliceHandle, java.time.Duration.ofDays(400));
+        sharing(carol, carolHandle, "Carol", true).andExpect(status().isOk());
+        sharingSince(carolHandle, java.time.Duration.ofDays(400));
+        long series = title("Severance " + seed, "TV_SERIES", false);
+        long one = episode(series, 1);
+        long two = episode(series, 2);
+        long three = episode(series, 3);
+        long four = episode(series, 4);
+        String path = "/api/v1/social/titles/" + series + "/watchers";
+
+        // Not in Friends: an empty list, not an error.
+        as(bob, get(path)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.watchers", hasSize(0)));
+
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        // Two months ago, outside the feed's window, twice the same episode: still one person, two episodes.
+        watched(aliceHandle, series, one, java.time.Duration.ofDays(60), "MANUAL", java.time.Duration.ofDays(60));
+        watched(aliceHandle, series, two, java.time.Duration.ofDays(59), "MANUAL", java.time.Duration.ofDays(59));
+        watched(aliceHandle, series, two, java.time.Duration.ofDays(10), "MANUAL", java.time.Duration.ofDays(10));
+        // None of these count: a file import, a date in the future, and a
+        // catch-up mark (two episodes at one instant).
+        watched(aliceHandle, series, three, java.time.Duration.ofDays(5), "FILE_IMPORT", java.time.Duration.ofDays(5));
+        watched(aliceHandle, series, three, java.time.Duration.ofDays(-3), "MANUAL", java.time.Duration.ZERO);
+        Instant catchUp = Instant.now().minus(java.time.Duration.ofDays(2));
+        for (long episode : new long[]{three, four}) {
+            jdbc.update("""
+                            INSERT INTO watch_event (user_id, title_id, episode_id, watched_at, origin, created_at)
+                            SELECT user_id, ?, ?, ?, 'MANUAL', now() FROM social_profile WHERE handle = ?""",
+                    series, episode, java.sql.Timestamp.from(catchUp), aliceHandle);
+        }
+        // Carol watched it too, but Bob does not follow her.
+        watched(carolHandle, series, one, java.time.Duration.ofDays(1));
+
+        as(bob, get(path))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.watchers", hasSize(1)))
+                .andExpect(jsonPath("$.watchers[0].handle").value(aliceHandle))
+                .andExpect(jsonPath("$.watchers[0].name").value("Alice"))
+                .andExpect(jsonPath("$.watchers[0].episodes").value(2));
+
+        // A film counts no episodes.
+        long film = title("Film " + seed, "MOVIE", false);
+        watched(aliceHandle, film, null, java.time.Duration.ofDays(3));
+        as(bob, get("/api/v1/social/titles/" + film + "/watchers"))
+                .andExpect(jsonPath("$.watchers[0].episodes").value(0));
+
+        // An adult title never names anyone.
+        long adult = title("Adult " + seed, "MOVIE", true);
+        watched(aliceHandle, adult, null, java.time.Duration.ofDays(3));
+        as(bob, get("/api/v1/social/titles/" + adult + "/watchers")).andExpect(jsonPath("$.watchers", hasSize(0)));
+
+        // Following Carol too: both, newest first.
+        as(bob, put("/api/v1/social/users/" + carolHandle + "/follow")).andExpect(status().isOk());
+        as(bob, get(path))
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.watchers[0].handle").value(carolHandle))
+                .andExpect(jsonPath("$.watchers[1].handle").value(aliceHandle));
+
+        // A block, either way, removes the person.
+        as(carol, put("/api/v1/social/blocks/" + bobHandle)).andExpect(status().isNoContent());
+        as(bob, get(path)).andExpect(jsonPath("$.watchers", hasSize(1)))
+                .andExpect(jsonPath("$.watchers[0].handle").value(aliceHandle));
+
+        // Sharing off: gone.
+        sharing(alice, aliceHandle, "Alice", false).andExpect(status().isOk());
+        as(bob, get(path)).andExpect(jsonPath("$.watchers", hasSize(0)));
+    }
+
+    @Test
     @DisplayName("the feed groups a run of episodes and leaves out imports, adult titles, old and future viewings")
     void whatTheFeedShows() throws Exception {
         sharing(alice, aliceHandle, "Alice", true).andExpect(status().isOk());

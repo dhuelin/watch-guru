@@ -198,6 +198,13 @@ actor WatchGuruClient {
         }
     }
 
+    /// Rating, mood and note on the latest viewing of an episode, replaced together.
+    func reviewEpisodeWatch(episodeId: Int64, _ review: ReviewWatch) async throws(APIFailure) -> WatchEventResponse {
+        try await run {
+            try await WatchHistoryControllerAPI.reviewEpisodeWatch(episodeId: episodeId, reviewWatch: review, apiConfiguration: $0)
+        }
+    }
+
     /// The title's main cast in billing order; empty when the provider is down.
     func cast(titleId: Int64) async throws(APIFailure) -> [CastMemberResponse] {
         try await run { try await CastControllerAPI.getCast(titleId: titleId, apiConfiguration: $0) }
@@ -775,6 +782,11 @@ actor WatchGuruClient {
     }
 
     // MARK: - Quizzes (#90)
+
+    /// People the caller follows who watched a title; empty outside Friends.
+    func titleWatchers(titleId: Int64) async throws(APIFailure) -> TitleWatchersResponse {
+        try await run { try await SocialControllerAPI.getTitleWatchers(titleId: titleId, apiConfiguration: $0) }
+    }
 
     func quizzes(titleId: Int64?, page: Int) async throws(APIFailure) -> [QuizSummaryResponse] {
         try await run { try await QuizControllerAPI.listQuizzes(titleId: titleId, page: page, apiConfiguration: $0) }

@@ -26,6 +26,9 @@ struct TitleDetailView: View {
     @State private var quizRoute: QuizRoute?
     /// In Friends with a profile others can see: nobody else could see a quiz by "only me".
     @State private var canWriteQuiz = false
+    /// People the caller follows who watched this title; empty outside Friends.
+    @State private var watchers: TitleWatchersResponse?
+    @State private var openUser: String?
 
     var body: some View {
         Group {
@@ -74,28 +77,40 @@ struct TitleDetailView: View {
         }
         .sheet(item: Binding(
             get: { model?.loggedEpisode },
-            set: { model?.loggedEpisode = $0 }
+            set: { newValue in
+                // Closing the sheet sends what it still holds: typically a
+                // note typed and not submitted.
+                let closing = newValue == nil ? model?.loggedEpisode : nil
+                model?.loggedEpisode = newValue
+                // After clearing, so the model files it as a closed sheet.
+                if let closing { model?.saveReview(closing) }
+            }
         )) { logged in
             if let model {
                 LogSheetView(
                     logged: logged,
                     isMarking: model.isMarking,
-                    isRating: model.isRating,
-                    setRating: { rating in
-                        // Set before the task starts, so the stars never
-                        // flash the old value when the finger lifts.
-                        guard !model.isRating else { return }
-                        let previous = model.loggedEpisode?.rating
-                        model.loggedEpisode?.rating = rating
-                        Task { await model.rateFromSheet(rating, previous: previous) }
+                    review: Binding(
+                        get: { model.loggedEpisode?.review ?? logged.review },
+                        set: { model.loggedEpisode?.review = $0 }
+                    ),
+                    save: {
+                        if let current = model.loggedEpisode {
+                            model.saveReview(current)
+                        }
                     },
                     markNext: { Task { await model.markNextEpisodeWatched() } }
                 )
             }
         }
         .navigationDestination(item: $quizRoute) { QuizDestination(route: $quizRoute, value: $0) }
+        .navigationDestination(item: $openUser) { UserProfileView(handle: $0) }
         // Again on coming back from a quiz, so the score just taken shows.
-        .onAppear { Task { quizzes = try? await session.client.quizzes(titleId: titleId, page: 0) } }
+        .onAppear {
+            Task { quizzes = try? await session.client.quizzes(titleId: titleId, page: 0) }
+            // Again too, so someone followed meanwhile shows up.
+            Task { if let found = try? await session.client.titleWatchers(titleId: titleId) { watchers = found } }
+        }
         .alert(
             Text(verbatim: recommendNotice ?? ""),
             isPresented: Binding(get: { recommendNotice != nil }, set: { if !$0 { recommendNotice = nil } })
@@ -238,6 +253,12 @@ struct TitleDetailView: View {
 
                 if let cast, !cast.isEmpty {
                     CastRow(cast: cast)
+                }
+
+                // Who you follow has seen it: the strongest reason to start
+                // something, so above the quizzes and the episode list.
+                if let watchers, !watchers.watchers.isEmpty {
+                    FriendsWatchedSection(found: watchers) { openUser = $0 }
                 }
 
                 // After where to watch, before the episodes, which for a long

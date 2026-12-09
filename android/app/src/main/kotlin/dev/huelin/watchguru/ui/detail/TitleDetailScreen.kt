@@ -66,6 +66,7 @@ import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.social.RecommendAction
+import dev.huelin.watchguru.ui.social.FriendsWatched
 import dev.huelin.watchguru.ui.social.TitleQuizzes
 import java.time.LocalDate
 
@@ -76,6 +77,7 @@ fun TitleDetailScreen(
     onOpenQuiz: (Long) -> Unit = {},
     onOpenQuizzes: (Long) -> Unit = {},
     onWriteQuiz: (Long) -> Unit = {},
+    onOpenUser: (String) -> Unit = {},
     viewModel: TitleDetailViewModel = hiltViewModel(),
 ) {
     val title by viewModel.title.collectAsStateWithLifecycle()
@@ -88,7 +90,6 @@ fun TitleDetailScreen(
     val notifyNewEpisodes by viewModel.notifyNewEpisodes.collectAsStateWithLifecycle()
     val myServices by viewModel.myServices.collectAsStateWithLifecycle()
     val loggedEpisode by viewModel.loggedEpisode.collectAsStateWithLifecycle()
-    val ratingBusy by viewModel.ratingBusy.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
 
@@ -145,6 +146,7 @@ fun TitleDetailScreen(
                 myServices = myServices,
                 cast = cast,
                 quizzes = {
+                    FriendsWatched(onOpenUser = onOpenUser, modifier = Modifier.padding(top = 28.dp))
                     TitleQuizzes(
                         onOpenQuiz = onOpenQuiz,
                         onOpenAll = onOpenQuizzes,
@@ -163,8 +165,8 @@ fun TitleDetailScreen(
         LogSheet(
             logged = logged,
             marking = marking,
-            ratingBusy = ratingBusy,
-            onRating = viewModel::rateFromSheet,
+            onReview = viewModel::editReview,
+            onSaveReview = viewModel::saveReview,
             onMarkNext = viewModel::markNextEpisodeWatched,
             onDismiss = viewModel::dismissLoggedEpisode,
         )
@@ -305,8 +307,8 @@ private fun TitleDetailContent(
 
             if (cast.isNotEmpty()) CastRow(cast, modifier = Modifier.padding(top = 28.dp))
 
-            // After where to watch, before the episodes, which for a long
-            // series would bury it.
+            // Friends who watched, then quizzes: after where to watch, before
+            // the episodes, which for a long series would bury them.
             quizzes()
 
             // The episode list. This is the screen's real content for a series --

@@ -1026,6 +1026,43 @@
         "tags" : [ "watch-history-controller" ]
       }
     },
+    "/api/v1/me/watch-events/episodes/{episodeId}/review" : {
+      "put" : {
+        "operationId" : "reviewEpisodeWatch",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "episodeId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewWatch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WatchEventResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "watch-history-controller" ]
+      }
+    },
     "/api/v1/me/watch-events/movie" : {
       "post" : {
         "operationId" : "logMovieWatched",
@@ -1791,6 +1828,33 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/titles/{titleId}/watchers" : {
+      "get" : {
+        "operationId" : "getTitleWatchers",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "titleId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TitleWatchersResponse"
+                }
+              }
+            },
+            "description" : "OK"
           }
         },
         "tags" : [ "social-controller" ]
@@ -3505,6 +3569,26 @@
         },
         "required" : [ "reason" ]
       },
+      "ReviewWatch" : {
+        "type" : "object",
+        "properties" : {
+          "mood" : {
+            "type" : "string",
+            "enum" : [ "HOOKED", "MIND_BLOWN", "LAUGHED", "MOVED", "TENSE", "MEH" ]
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "rating" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10,
+            "minimum" : 1
+          }
+        }
+      },
       "SaveSocialProfile" : {
         "type" : "object",
         "properties" : {
@@ -4226,6 +4310,42 @@
         },
         "required" : [ "availability", "genres", "id", "primaryTitle", "providerId", "titleType" ]
       },
+      "TitleWatcherResponse" : {
+        "type" : "object",
+        "properties" : {
+          "episodes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "handle" : {
+            "type" : "string"
+          },
+          "lastWatchedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "episodes", "handle", "lastWatchedAt", "name" ]
+      },
+      "TitleWatchersResponse" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "watchers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TitleWatcherResponse"
+            }
+          }
+        },
+        "required" : [ "total", "watchers" ]
+      },
       "TraktAuthorizationResponse" : {
         "type" : "object",
         "properties" : {
@@ -4421,11 +4541,22 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "mood" : {
+            "type" : "string",
+            "enum" : [ "HOOKED", "MIND_BLOWN", "LAUGHED", "MOVED", "TENSE", "MEH" ]
+          },
+          "note" : {
+            "type" : "string"
+          },
           "posterUrl" : {
             "type" : "string"
           },
           "primaryTitle" : {
             "type" : "string"
+          },
+          "rating" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "rewatch" : {
             "type" : "boolean"
