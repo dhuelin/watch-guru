@@ -140,8 +140,17 @@ struct TitleDetailView: View {
             .listRowBackground(Color.clear)
 
             Group {
-                // The one action this screen exists for, straight under the
-                // header: the next episode by name, or logging the film.
+                // Not in the library yet: Add comes first, before any action,
+                // because whether it is in the library at all is the first
+                // thing somebody arriving from the trending shelf needs to
+                // know. (Progress is computed for any series, so the action
+                // block below would otherwise come first.)
+                if title.library == nil {
+                    libraryEntry(title: title, model: model)
+                }
+
+                // The one action this screen exists for: the next episode by
+                // name, or logging the film.
                 if title.titleType == .movie {
                     // A film is watched or it is not: there is no next episode
                     // to offer, so this is the whole of its tracking, and
@@ -177,28 +186,10 @@ struct TitleDetailView: View {
                     .font(.subheadline)
                 }
 
-                // Status, rating, or Add when it is not in the library yet --
-                // in which case there is no progress above and this comes
-                // first, which is what someone arriving from the trending
-                // shelf needs to see.
-                LibraryEntryView(
-                    title: title,
-                    isMarking: model.isMarking,
-                    add: { Task { await model.addToLibrary(title) } },
-                    setStatus: { itemId, status in
-                        Task { await model.setStatus(itemId: itemId, status: status) }
-                    },
-                    setRating: { itemId, rating in
-                        Task { await model.setRating(itemId: itemId, rating: rating) }
-                    },
-                    remove: { itemId in Task { await model.removeFromLibrary(itemId: itemId) } }
-                )
-                // What a ScrollView gives a button with no style of its own. In
-                // a List the default turns the whole row into the button's tap
-                // target, which a row holding several controls cannot have.
-                // Not set on the List itself: swipe action buttons would take
-                // it too, and then never appear.
-                .buttonStyle(.borderless)
+                // Status and rating, for a title already in the library.
+                if title.library != nil {
+                    libraryEntry(title: title, model: model)
+                }
 
                 // Before the overview: where it streams is what decides
                 // whether someone watches tonight.
@@ -213,6 +204,7 @@ struct TitleDetailView: View {
                 if let overview = title.overview {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("About").font(.title3.bold())
+                            .accessibilityAddTraits(.isHeader)
                         Text(overview).font(.body).foregroundStyle(.secondary)
                     }
                 }
@@ -230,6 +222,7 @@ struct TitleDetailView: View {
                 // content; everything above it is context.
                 if let seasons = model.seasons, !seasons.seasons.isEmpty {
                     Text("Episodes").font(.title3.bold())
+                        .accessibilityAddTraits(.isHeader)
                     ForEach(seasons.seasons, id: \.seasonNumber) { season in
                         SeasonSection(
                             season: season,
@@ -273,6 +266,27 @@ struct TitleDetailView: View {
         .readableWidth()
         .navigationTitle(title.primaryTitle)
     }
+
+    private func libraryEntry(title: TitleResponse, model: TitleDetailModel) -> some View {
+        LibraryEntryView(
+            title: title,
+            isMarking: model.isMarking,
+            add: { Task { await model.addToLibrary(title) } },
+            setStatus: { itemId, status in
+                Task { await model.setStatus(itemId: itemId, status: status) }
+            },
+            setRating: { itemId, rating in
+                Task { await model.setRating(itemId: itemId, rating: rating) }
+            },
+            remove: { itemId in Task { await model.removeFromLibrary(itemId: itemId) } }
+        )
+        // What a ScrollView gives a button with no style of its own. In a List
+        // the default turns the whole row into the button's tap target, which
+        // a row holding several controls cannot have. Not set on the List
+        // itself: swipe action buttons would take it too, and then never
+        // appear.
+        .buttonStyle(.borderless)
+    }
 }
 
 /// A cinematic header: the backdrop (or the blurred poster when there is
@@ -311,6 +325,7 @@ private struct TitleHeader: View {
                     Text(facts)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
 
                 // Two rating sources, always labelled so they cannot be
@@ -318,14 +333,11 @@ private struct TitleHeader: View {
                 // than rendered as 0.0.
                 let ratings = ratingLabels
                 if !ratings.isEmpty {
-                    HStack(spacing: 8) {
-                        ForEach(ratings, id: \.self) { label in
-                            Text(label)
-                                .font(.footnote.weight(.bold))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        }
+                    // Side by side, or one above the other when large text
+                    // would squeeze them.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { chips(ratings) }
+                        VStack(spacing: 8) { chips(ratings) }
                     }
                     .padding(.top, 6)
                 }
@@ -334,6 +346,17 @@ private struct TitleHeader: View {
             .padding(.top, 14)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func chips(_ labels: [String]) -> some View {
+        ForEach(labels, id: \.self) { label in
+            Text(label)
+                .font(.footnote.weight(.bold))
+                .fixedSize()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
     }
 
     /// "2024 · 44 min", from whichever of the two are known.
@@ -404,7 +427,12 @@ private struct EpisodeProgressView: View {
                         Image(systemName: notifying ? "bell.fill" : "bell")
                             .font(.title3)
                             .frame(width: 50, height: 50)
-                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            // On is told apart by more than the glyph: the
+                            // tile takes the accent's tint.
+                            .background(
+                                notifying ? AnyShapeStyle(Color.accentColor.opacity(0.22)) : AnyShapeStyle(.quaternary),
+                                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            )
                     }
                     .accessibilityLabel("Notify me about new episodes")
                     .accessibilityValue(notifying ? Text("On") : Text("Off"))
@@ -414,6 +442,7 @@ private struct EpisodeProgressView: View {
 
             HStack(spacing: 10) {
                 ProgressView(value: Double(progress.percentComplete), total: 100)
+                    .frame(minWidth: 80)
                     .accessibilityLabel(
                         "\(progress.watchedEpisodes) of \(progress.airedEpisodes) episodes watched"
                     )

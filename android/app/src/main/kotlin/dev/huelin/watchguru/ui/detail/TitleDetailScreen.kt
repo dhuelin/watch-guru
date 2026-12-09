@@ -1,6 +1,9 @@
 package dev.huelin.watchguru.ui.detail
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -184,8 +187,29 @@ private fun TitleDetailContent(
         DetailHeader(title)
 
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            // The one action this screen exists for, straight under the
-            // header: logging the film, or the next episode by name.
+            // Status, rating, or Add -- one block, placed by whether the title
+            // is in the library yet.
+            val libraryEntry: @Composable (Modifier) -> Unit = { entryModifier ->
+                LibraryEntrySection(
+                    title = title,
+                    busy = marking,
+                    onAdd = onAddToLibrary,
+                    onStatus = onStatus,
+                    onRating = onRating,
+                    onRemove = onRemoveFromLibrary,
+                    modifier = entryModifier,
+                )
+            }
+
+            // Not in the library yet: Add comes first, before any action,
+            // because whether it is in the library at all is the first thing
+            // somebody arriving from the trending shelf needs to know.
+            // (Progress is computed for any series, so the action block below
+            // would otherwise come first.)
+            if (title.library == null) libraryEntry(Modifier.padding(top = 20.dp))
+
+            // The one action this screen exists for: logging the film, or the
+            // next episode by name.
             if (title.titleType == TitleResponse.TitleType.MOVIE) {
                 // A film is watched or it is not: there is no next episode to
                 // offer, so this is the whole of its tracking, and without it
@@ -234,18 +258,8 @@ private fun TitleDetailContent(
                 }
             }
 
-            // Status, rating, or Add when it is not in the library yet -- in
-            // which case there is no progress above and this comes first,
-            // which is what someone arriving from the trending shelf needs.
-            LibraryEntrySection(
-                title = title,
-                busy = marking,
-                onAdd = onAddToLibrary,
-                onStatus = onStatus,
-                onRating = onRating,
-                onRemove = onRemoveFromLibrary,
-                modifier = Modifier.padding(top = 24.dp),
-            )
+            // Status and rating, for a title already in the library.
+            if (title.library != null) libraryEntry(Modifier.padding(top = 24.dp))
 
             // Before the overview: where it streams decides whether someone
             // watches tonight.
@@ -282,7 +296,9 @@ private fun TitleDetailContent(
                 Text(
                     text = stringResource(R.string.title_episodes),
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(top = 24.dp, bottom = 4.dp),
+                    modifier = Modifier
+                        .padding(top = 24.dp, bottom = 4.dp)
+                        .semantics { heading() },
                 )
                 list.forEach { season ->
                     SeasonSection(
@@ -316,6 +332,7 @@ private fun TitleDetailContent(
  * as the image behind it allows, and at a large font scale or with a long
  * title it would climb into the part the fade does not cover.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailHeader(title: TitleResponse) {
     val overlap = 150.dp
@@ -361,7 +378,8 @@ private fun DetailHeader(title: TitleResponse) {
                 text = facts.joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
             )
         }
 
@@ -378,9 +396,11 @@ private fun DetailHeader(title: TitleResponse) {
             },
         )
         if (ratings.isNotEmpty()) {
-            Row(
-                modifier = Modifier.padding(top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            // Wraps onto a second line when large text would squeeze them.
+            FlowRow(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ratings.forEach { label ->
                     Text(
@@ -483,6 +503,7 @@ private fun EpisodeProgress(
                 progress = { progress.percentComplete / 100f },
                 modifier = Modifier
                     .weight(1f)
+                    .widthIn(min = 80.dp)
                     .semantics { contentDescription = progressLabel },
             )
             Text(
