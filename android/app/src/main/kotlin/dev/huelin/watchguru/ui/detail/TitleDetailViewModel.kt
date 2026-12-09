@@ -194,7 +194,7 @@ class TitleDetailViewModel @Inject constructor(
     }
 
     /** Marks or unmarks one episode. */
-    fun toggleEpisode(episodeId: Long, currentlyWatched: Boolean) {
+    fun toggleEpisode(episodeId: Long, currentlyWatched: Boolean, offerCatchUp: Boolean = true) {
         if (_marking.value) return
         viewModelScope.launch {
             _marking.value = true
@@ -227,7 +227,8 @@ class TitleDetailViewModel @Inject constructor(
             }
             // Only now, with the write finished: offered any earlier, a quick
             // tap on it would find the screen still busy and mark nothing.
-            if (!currentlyWatched) _catchUpOffer.value = offer
+            // Not from the episode sheet: the snackbar would sit hidden under it.
+            if (!currentlyWatched && offerCatchUp) _catchUpOffer.value = offer
             _marking.value = false
         }
     }

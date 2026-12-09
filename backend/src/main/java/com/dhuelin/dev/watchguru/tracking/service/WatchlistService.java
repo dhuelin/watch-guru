@@ -300,12 +300,17 @@ public class WatchlistService {
      * already watched are left alone rather than turned into rewatches, so a
      * season half-watched is completed, not restarted. Earlier seasons are not
      * touched; that is what "mark all up to here" is for.
+     *
+     * <p>As with up-to, a series not in the library gets its viewings
+     * recorded but no library entry. A season with nothing aired, or one that
+     * does not exist, marks nothing and says so in the counts.
      */
     @Transactional
     public BulkMarkResult markSeasonWatched(Long userId, Long titleId, int seasonNumber, Instant watchedAt) {
         AppUser user = requireUser(userId);
         Title title = titles.findById(titleId)
-                .orElseThrow(() -> NotFoundException.of("Title", titleId));
+                .filter(t -> t.getTitleType() == TitleType.TV_SERIES)
+                .orElseThrow(() -> NotFoundException.of("Series", titleId));
         Instant when = watchedAt == null ? Instant.now() : watchedAt;
         return markAll(user, title, episodes.findAiredInSeason(titleId, seasonNumber), when);
     }

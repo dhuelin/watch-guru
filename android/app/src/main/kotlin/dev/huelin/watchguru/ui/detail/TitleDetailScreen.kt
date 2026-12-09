@@ -198,9 +198,14 @@ fun TitleDetailScreen(
         }
     }
 
+    // The last copy seen stays as a fallback, so a season list that fails to
+    // reload does not make the sheet vanish under the user's finger.
+    var lastOpenEpisode by remember { mutableStateOf<EpisodeResponse?>(null) }
     val openEpisode = openEpisodeId?.let { id ->
         seasons?.seasons.orEmpty().asSequence().flatMap { it.episodes }.firstOrNull { it.id == id }
+            ?: lastOpenEpisode?.takeIf { it.id == id }
     }
+    LaunchedEffect(openEpisode) { if (openEpisode != null) lastOpenEpisode = openEpisode }
     val openTitle = (title as? UiState.Content)?.value
     if (openEpisode != null && openTitle != null) {
         EpisodeDetailSheet(
@@ -208,7 +213,7 @@ fun TitleDetailScreen(
             seriesTitle = openTitle.primaryTitle,
             posterUrl = openTitle.posterUrl,
             marking = marking,
-            onToggleWatched = { viewModel.toggleEpisode(openEpisode.id, openEpisode.watched) },
+            onToggleWatched = { viewModel.toggleEpisode(openEpisode.id, openEpisode.watched, offerCatchUp = false) },
             onDismiss = { openEpisodeId = null },
         )
     }

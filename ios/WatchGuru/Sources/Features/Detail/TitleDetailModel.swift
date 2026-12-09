@@ -116,7 +116,9 @@ final class TitleDetailModel {
     ///
     /// Unmarking matters more than it sounds: ticking the row below the one you
     /// meant is the most common mistake in a list of near-identical episodes.
-    func toggleEpisode(_ episode: EpisodeResponse) async {
+    /// - Parameter offerCatchUp: false from the episode sheet, where the
+    ///   banner would sit hidden behind it.
+    func toggleEpisode(_ episode: EpisodeResponse, offerCatchUp: Bool = true) async {
         guard episode.aired, !isMarking else { return }
 
         isMarking = true
@@ -145,7 +147,7 @@ final class TitleDetailModel {
         }
         // Only now, with the write finished, so the offer never shows while
         // its button would be disabled.
-        if !episode.watched { catchUpOffer = offer }
+        if !episode.watched && offerCatchUp { catchUpOffer = offer }
     }
 
     /// Marks everything up to and including one episode.

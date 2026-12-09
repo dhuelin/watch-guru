@@ -227,6 +227,16 @@ class EpisodeListingAndBulkMarkTest {
         assertThat(result.newlyMarked()).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("a film is not a series and has no seasons to mark")
+    void refusesFilms() {
+        Title film = titles.save(new Title(8_400_000L + System.nanoTime() % 100_000, TitleType.MOVIE, "A Film"));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> watchlist.markSeasonWatched(user.getId(), film.getId(), 1, Instant.now()))
+                .isInstanceOf(com.dhuelin.dev.watchguru.common.NotFoundException.class);
+    }
+
     // --- batched progress --------------------------------------------------
 
     @Test

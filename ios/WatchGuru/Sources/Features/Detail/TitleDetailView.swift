@@ -108,13 +108,16 @@ struct TitleDetailView: View {
             }
         }
         .sheet(item: $openEpisode) { route in
-            if let model, let episode = model.episode(id: route.id), case .content(let title) = model.state {
+            // The copy taken on opening stands in if the season list fails
+            // to reload, so the sheet never goes blank.
+            if let model, case .content(let title) = model.state {
+                let episode = model.episode(id: route.id) ?? route.snapshot
                 EpisodeDetailView(
                     episode: episode,
                     seriesTitle: title.primaryTitle,
                     posterURL: title.posterUrl.flatMap(URL.init(string:)),
                     isMarking: model.isMarking,
-                    toggleWatched: { Task { await model.toggleEpisode(episode) } }
+                    toggleWatched: { Task { await model.toggleEpisode(episode, offerCatchUp: false) } }
                 )
             }
         }
@@ -309,7 +312,7 @@ struct TitleDetailView: View {
                                 Task { await model.markSeason(season) }
                             },
                             openEpisode: { episode in
-                                openEpisode = EpisodeRoute(id: episode.id)
+                                openEpisode = EpisodeRoute(snapshot: episode)
                             }
                         )
                     }
@@ -557,5 +560,6 @@ private struct RecommendTarget: Identifiable {
 
 /// Which episode's details are showing; Identifiable for `.sheet(item:)`.
 private struct EpisodeRoute: Identifiable, Hashable {
-    let id: Int64
+    let snapshot: EpisodeResponse
+    var id: Int64 { snapshot.id }
 }

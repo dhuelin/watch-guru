@@ -174,6 +174,11 @@ private fun EpisodeRow(
                 // Merged, so TalkBack has one node for the row to carry the
                 // swipe's action; the circle and the menu keep their own focus.
                 .semantics(mergeDescendants = true) {}
+                // Tapping the row opens the episode: its plot, still and air
+                // date have nowhere else to go. On the row rather than the
+                // text, so the one node TalkBack reads carries both this and
+                // the mark action.
+                .clickable(onClickLabel = openLabel, onClick = onOpen)
                 .markAction(
                     enabled = episode.aired && !marking,
                     label = if (episode.watched) unwatchLabel else watchLabel,
@@ -214,12 +219,9 @@ private fun EpisodeRow(
                 )
             }
 
-            // The rest of the row opens the episode: its plot, still and air
-            // date have nowhere else to go.
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clickable(onClickLabel = openLabel, onClick = onOpen)
                     .padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
                 Text(

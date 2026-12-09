@@ -55,6 +55,8 @@ struct SeasonSection: View {
                             .foregroundStyle(.secondary)
                             .frame(width: 44, height: 44)
                     }
+                    .menuStyle(.button)
+                    .buttonStyle(.borderless)
                     .disabled(isMarking)
                     .accessibilityLabel(Text("Actions for \(title)"))
                 }
