@@ -124,6 +124,18 @@ jobs:
             echo "It is the Google *web* client id, and the backend's WATCH_GURU_AUTH_AUDIENCES"
             echo "must list the same value."
             fail=1
+          elif ! [[ $GOOGLE_WEB_CLIENT_ID =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]]; then
+            # A stray space or newline pasted with the secret makes a client id
+            # Google does not know: the account picker opens, then the sign-in
+            # is silently cancelled.
+            echo "::error::GOOGLE_WEB_CLIENT_ID is not a bare client id (spaces, a newline or quotes around it?)."
+            fail=1
+          else
+            # The client id is compiled into the app and public; its project
+            # number says which Google Cloud project's OAuth clients this build
+            # signs in against, which is the first thing to check when the
+            # account picker opens and nothing follows.
+            echo "::notice::Google sign-in uses the web client of Cloud project number ${GOOGLE_WEB_CLIENT_ID%%-*}."
           fi
           # A warning, not a failure: a bundle with Google's test ids works,
           # it just shows test ads and earns nothing. docs/ADS.md says where
