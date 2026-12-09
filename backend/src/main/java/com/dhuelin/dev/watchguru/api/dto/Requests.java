@@ -1,5 +1,9 @@
 package com.dhuelin.dev.watchguru.api.dto;
 
+import com.dhuelin.dev.watchguru.taste.TasteGenre;
+import com.dhuelin.dev.watchguru.taste.TasteKinds;
+import com.dhuelin.dev.watchguru.taste.TasteVerdict;
+
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
@@ -364,6 +368,29 @@ public final class Requests {
     /** An attempt: for each question in order, the index of the answer chosen, or null to skip it. */
     public record AnswerQuiz(
             @NotNull @Size(max = 30) List<Integer> answers
+    ) {
+    }
+
+    /** One card of the taste deck sorted (#120). */
+    public record TasteSwipe(
+            @NotNull com.dhuelin.dev.watchguru.catalog.domain.TitleType titleType,
+            @NotNull @Positive Long providerId,
+            @NotNull TasteVerdict verdict,
+            /** The card's provider genre ids, as the deck sent them. */
+            @jakarta.validation.constraints.Size(max = 10)
+            List<@NotNull @Positive @jakarta.validation.constraints.Max(9_999_999) Long> genreIds,
+            /** The card's title, for "Because you liked ..." on later cards. */
+            @jakarta.validation.constraints.Size(max = 300) String title,
+            /** A series swiped as seen that the person is still watching. */
+            Boolean stillWatching
+    ) {
+    }
+
+    /** The quick picks before the deck. */
+    public record TastePreferences(
+            @NotNull TasteKinds kinds,
+            @NotNull @jakarta.validation.constraints.Size(max = 20)
+            List<@NotNull TasteGenre> genres
     ) {
     }
 }

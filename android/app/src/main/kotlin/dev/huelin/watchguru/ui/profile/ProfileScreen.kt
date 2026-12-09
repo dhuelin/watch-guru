@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Subscriptions
+import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
@@ -120,6 +121,7 @@ fun ProfileScreen(
     onOpenNotifications: () -> Unit,
     onOpenMyServices: () -> Unit,
     onOpenTitle: (Long) -> Unit,
+    onOpenTaste: () -> Unit,
     signIn: SignInViewModel,
     viewModel: ProfileViewModel = hiltViewModel(),
     ads: AdsViewModel = hiltViewModel(),
@@ -242,6 +244,13 @@ fun ProfileScreen(
                     supporting = stringResource(R.string.profile_history_detail).takeIf { entries.isEmpty() },
                     onClick = onOpenHistory,
                     tint = TileColors.violet,
+                )
+                NavRow(
+                    icon = Icons.Outlined.Swipe,
+                    title = stringResource(R.string.taste_profile_row),
+                    supporting = stringResource(R.string.taste_profile_row_detail),
+                    onClick = onOpenTaste,
+                    tint = TileColors.pink,
                 )
 
                 GroupHeader(stringResource(R.string.where_to_watch))

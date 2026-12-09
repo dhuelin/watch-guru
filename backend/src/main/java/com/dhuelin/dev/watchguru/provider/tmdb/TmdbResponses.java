@@ -144,4 +144,8 @@ final class TmdbResponses {
 
     record WatchProviderList(List<WatchProvider> results) {
     }
+
+    /** {@code /genre/{type}/list}. */
+    record GenreList(List<Genre> genres) {
+    }
 }

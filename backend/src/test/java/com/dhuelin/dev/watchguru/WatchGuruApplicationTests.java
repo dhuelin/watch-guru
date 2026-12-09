@@ -66,6 +66,8 @@ class WatchGuruApplicationTests {
                 "streaming_credential",
                 "streaming_service",
                 "sync_run",
+                "taste_profile",
+                "taste_swipe",
                 "title",
                 "title_availability",
                 "title_genre",

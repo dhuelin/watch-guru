@@ -71,6 +71,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
             // Follow, block and profile edits: a person taps these, a bot
             // following thousands of accounts loops them.
             new Rule("social-write", HttpMethod.PUT, "/api/v1/social/", 60),
+            // Every deck asks TMDB for a dozen lists, and every Seen or Want
+            // swipe imports a title, so neither may ride on the catch-all.
+            new Rule("taste-deck", HttpMethod.GET, "/api/v1/me/taste/deck", 30),
+            new Rule("taste-swipe", HttpMethod.POST, "/api/v1/me/taste/swipes", 120),
             new Rule("api", null, "/api/", 600));
 
     private final Clock clock;

@@ -151,6 +151,41 @@ actor WatchGuruClient {
         }
     }
 
+    // MARK: - Taste setup
+
+    /// What the swipe setup knows so far, and whether it was ever done.
+    func tasteProfile() async throws(APIFailure) -> TasteProfileResponse {
+        try await run { try await TasteControllerAPI.getTasteProfile(apiConfiguration: $0) }
+    }
+
+    /// The next cards of the taste deck, best first.
+    func tasteDeck(count: Int = 10) async throws(APIFailure) -> [TasteCard] {
+        try await run { try await TasteControllerAPI.getTasteDeck(count: count, apiConfiguration: $0) }.cards
+    }
+
+    func recordTasteSwipe(_ swipe: TasteSwipe) async throws(APIFailure) -> TasteSwipeResponse {
+        try await run { try await TasteControllerAPI.recordTasteSwipe(tasteSwipe: swipe, apiConfiguration: $0) }
+    }
+
+    func undoTasteSwipe(providerId: Int64, titleType: TasteControllerAPI.TitleType_undoTasteSwipe)
+        async throws(APIFailure) {
+        try await runVoid {
+            try await TasteControllerAPI.undoTasteSwipe(
+                titleType: titleType, providerId: providerId, apiConfiguration: $0)
+        }
+    }
+
+    func updateTastePreferences(_ preferences: TastePreferences) async throws(APIFailure) {
+        try await runVoid {
+            try await TasteControllerAPI.updateTastePreferences(tastePreferences: preferences, apiConfiguration: $0)
+        }
+    }
+
+    /// Finished or skipped: the setup is not offered on sign-in again.
+    func finishTasteSetup() async throws(APIFailure) {
+        try await runVoid { try await TasteControllerAPI.finishTasteSetup(apiConfiguration: $0) }
+    }
+
     // MARK: - Library
 
     func library(

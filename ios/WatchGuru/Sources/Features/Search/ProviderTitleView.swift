@@ -18,6 +18,12 @@ struct ProviderTitle: Hashable {
         titleType = hit.titleType
     }
 
+    /// A card of the taste deck, which is a provider title too.
+    init(_ card: TasteCard) {
+        providerId = card.providerId
+        titleType = card.titleType == .movie ? .movie : .tvSeries
+    }
+
     /// The same two cases under the name the import operation gives them.
     var importType: TitleControllerAPI.TitleType_importTitle {
         switch titleType {

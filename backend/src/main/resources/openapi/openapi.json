@@ -725,6 +725,150 @@
         "tags" : [ "trakt-controller" ]
       }
     },
+    "/api/v1/me/taste" : {
+      "get" : {
+        "operationId" : "getTasteProfile",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TasteProfileResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "taste-controller" ]
+      }
+    },
+    "/api/v1/me/taste/deck" : {
+      "get" : {
+        "operationId" : "getTasteDeck",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "count",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 10,
+            "maximum" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "language",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TasteDeckResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "taste-controller" ]
+      }
+    },
+    "/api/v1/me/taste/finish" : {
+      "post" : {
+        "operationId" : "finishTasteSetup",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "taste-controller" ]
+      }
+    },
+    "/api/v1/me/taste/preferences" : {
+      "put" : {
+        "operationId" : "updateTastePreferences",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TastePreferences"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "taste-controller" ]
+      }
+    },
+    "/api/v1/me/taste/swipes" : {
+      "post" : {
+        "operationId" : "recordTasteSwipe",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TasteSwipe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TasteSwipeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "taste-controller" ]
+      }
+    },
+    "/api/v1/me/taste/swipes/{titleType}/{providerId}" : {
+      "delete" : {
+        "operationId" : "undoTasteSwipe",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "titleType",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV_SERIES" ]
+          }
+        }, {
+          "in" : "path",
+          "name" : "providerId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "exclusiveMinimum" : 0
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "taste-controller" ]
+      }
+    },
     "/api/v1/me/up-next" : {
       "get" : {
         "operationId" : "getUpNext",
@@ -3538,6 +3682,201 @@
           }
         },
         "required" : [ "id", "itemsFailed", "itemsImported", "itemsSkipped", "startedAt", "status" ]
+      },
+      "TasteCard" : {
+        "type" : "object",
+        "properties" : {
+          "backdropUrl" : {
+            "type" : "string"
+          },
+          "becauseOf" : {
+            "type" : "string"
+          },
+          "genreIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "genres" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "originalTitle" : {
+            "type" : "string"
+          },
+          "overview" : {
+            "type" : "string"
+          },
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "providerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "providerRating" : {
+            "type" : "number"
+          },
+          "providerVoteCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "BECAUSE_YOU_LIKED", "YOUR_GENRES", "POPULAR", "SOMETHING_NEW" ]
+          },
+          "releaseDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleType" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV_SERIES" ]
+          }
+        },
+        "required" : [ "genreIds", "genres", "providerId", "reason", "title", "titleType" ]
+      },
+      "TasteDeckResponse" : {
+        "type" : "object",
+        "properties" : {
+          "cards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TasteCard"
+            }
+          }
+        },
+        "required" : [ "cards" ]
+      },
+      "TasteGenreShare" : {
+        "type" : "object",
+        "properties" : {
+          "genre" : {
+            "type" : "string",
+            "enum" : [ "ACTION", "ANIMATION", "COMEDY", "CRIME", "DOCUMENTARY", "DRAMA", "FAMILY", "FANTASY", "HISTORY", "HORROR", "MYSTERY", "REALITY", "ROMANCE", "SCIFI", "THRILLER" ]
+          },
+          "share" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [ "genre", "share" ]
+      },
+      "TastePreferences" : {
+        "type" : "object",
+        "properties" : {
+          "genres" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "ACTION", "ANIMATION", "COMEDY", "CRIME", "DOCUMENTARY", "DRAMA", "FAMILY", "FANTASY", "HISTORY", "HORROR", "MYSTERY", "REALITY", "ROMANCE", "SCIFI", "THRILLER" ]
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          },
+          "kinds" : {
+            "type" : "string",
+            "enum" : [ "SERIES", "MOVIES", "BOTH" ]
+          }
+        },
+        "required" : [ "genres", "kinds" ]
+      },
+      "TasteProfileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "genres" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "ACTION", "ANIMATION", "COMEDY", "CRIME", "DOCUMENTARY", "DRAMA", "FAMILY", "FANTASY", "HISTORY", "HORROR", "MYSTERY", "REALITY", "ROMANCE", "SCIFI", "THRILLER" ]
+            }
+          },
+          "kinds" : {
+            "type" : "string",
+            "enum" : [ "SERIES", "MOVIES", "BOTH" ]
+          },
+          "notInterested" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "onboardedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "seen" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "skipped" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "topGenres" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TasteGenreShare"
+            }
+          },
+          "want" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "genres", "kinds", "notInterested", "seen", "skipped", "topGenres", "want" ]
+      },
+      "TasteSwipe" : {
+        "type" : "object",
+        "properties" : {
+          "genreIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64",
+              "exclusiveMinimum" : 0,
+              "maximum" : 9999999
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "providerId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "exclusiveMinimum" : 0
+          },
+          "stillWatching" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "titleType" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV_SERIES" ]
+          },
+          "verdict" : {
+            "type" : "string",
+            "enum" : [ "SEEN", "WANT", "NOT_INTERESTED", "SKIP" ]
+          }
+        },
+        "required" : [ "providerId", "titleType", "verdict" ]
+      },
+      "TasteSwipeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "libraryItemId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
       },
       "TitleProgress" : {
         "type" : "object",

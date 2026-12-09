@@ -23,6 +23,7 @@ struct ProfileView: View {
     @State private var stats: WatchStats?
     /// The last few viewings, newest first; nil until read.
     @State private var diary: [WatchEventResponse]?
+    @State private var tuningTaste = false
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
     @Environment(\.openURL) private var openURL
 
@@ -85,6 +86,14 @@ struct ProfileView: View {
                         }
                     } header: {
                         Text("Diary")
+                    }
+                    Section {
+                        Button {
+                            tuningTaste = true
+                        } label: {
+                            SettingsLabel("Tune your taste", systemImage: "rectangle.stack.fill", tint: .pink)
+                        }
+                        .foregroundStyle(.primary)
                     }
                     Section {
                         // The region is the one preference here that changes
@@ -283,6 +292,9 @@ struct ProfileView: View {
         }
         // On the screen rather than the row: a sheet hung on a List row can
         // lose its presenter when the row scrolls out of the lazy list.
+        .fullScreenCover(isPresented: $tuningTaste) {
+            TasteSetupView(firstStep: .picks) { tuningTaste = false }
+        }
         .sheet(isPresented: $choosingRegion) {
             RegionPickerView(currentRegion: state.value?.region ?? "") { code in
                 Task { await setRegion(code) }
