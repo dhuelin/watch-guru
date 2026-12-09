@@ -124,8 +124,8 @@ final class TitleDetailModel {
 
         let succeeded: Bool
         var offer: CatchUpOffer?
+        catchUpOffer = nil
         if episode.watched {
-            catchUpOffer = nil
             succeeded = await offline.unmarkEpisode(episodeId: episode.id) == .sent
         } else {
             // Counted before the write, from the list the user is looking at:
@@ -133,10 +133,8 @@ final class TitleDetailModel {
             let earlier = Self.earlierUnwatched(before: episode, in: seasons?.seasons ?? [])
             let written = await offline.markEpisodeWatched(episodeId: episode.id, titleId: titleId)
             succeeded = written == .sent
-            if case .failed = written {
-                catchUpOffer = nil
-            } else {
-                offer = earlier > 0 ? CatchUpOffer(episode: episode, earlier: earlier) : nil
+            if case .failed = written {} else if earlier > 0 {
+                offer = CatchUpOffer(episode: episode, earlier: earlier)
             }
         }
 

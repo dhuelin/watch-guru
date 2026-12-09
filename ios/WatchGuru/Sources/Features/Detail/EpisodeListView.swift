@@ -199,7 +199,6 @@ struct CatchUpBanner: View {
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
                     .disabled(isMarking)
-                    .accessibilityLabel(Text(message))
 
                 Button(action: dismiss) {
                     Image(systemName: "xmark")

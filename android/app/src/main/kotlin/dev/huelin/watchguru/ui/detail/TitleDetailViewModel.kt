@@ -198,9 +198,10 @@ class TitleDetailViewModel @Inject constructor(
         if (_marking.value) return
         viewModelScope.launch {
             _marking.value = true
+            // Any earlier offer goes now: its button could not act while busy.
+            _catchUpOffer.value = null
             var offer: CatchUpOffer? = null
             val result = if (currentlyWatched) {
-                _catchUpOffer.value = null
                 offline.unmarkEpisode(episodeId)
             } else {
                 // Counted before the write, from the list on screen: a queued
