@@ -77,6 +77,12 @@ jobs:
         working-directory: .
         run: python3 tools/check-translations.py
 
+      # Contrast of every text colour pair in both themes, and right-to-left
+      # mirroring. Neither shows up in an English build on a light phone.
+      - name: Check accessibility
+        working-directory: .
+        run: python3 tools/check-accessibility.py
+
       # And a string that never became a resource is invisible to the check
       # above, because there is nothing for it to compare: it is simply
       # English, in every language, for ever. Twelve had already slipped

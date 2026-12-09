@@ -129,7 +129,7 @@ struct SignInView: View {
             if case .failed(let message) = model.state {
                 Text(message)
                     .font(.footnote)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.negative)
                     .multilineTextAlignment(.center)
                     .padding(.top, 10)
             }

@@ -15,10 +15,11 @@ struct WatchStatusStyle {
 
     /// What the label's text is drawn in.
     ///
-    /// Not always `color`. System green and orange are bright enough to read
-    /// as a glyph and too light to read as text on white — "Completed" in green
-    /// measured about 2.2:1 against the 4.5:1 that small text needs. The icon
-    /// keeps the colour role, and the word beside it stays legible.
+    /// Not always `color`. Completed and On hold keep their colour on the
+    /// icon and put the word in secondary, so the accent of Watching stays the
+    /// only coloured text in a row. Their colours (`Color.positive`,
+    /// `.caution`) would pass AA as text too; system green and orange, which
+    /// they replace, measured about 2.0:1.
     let textColor: Color
 
     init(color: Color, symbol: String, label: LocalizedStringKey, textColor: Color? = nil) {
@@ -42,10 +43,10 @@ extension WatchlistItemResponse.Status {
             WatchStatusStyle(color: .accentColor, symbol: "play.circle.fill", label: "Watching")
         case .completed:
             WatchStatusStyle(
-                color: .green, symbol: "checkmark.circle.fill", label: "Completed", textColor: .secondary)
+                color: .positive, symbol: "checkmark.circle.fill", label: "Completed", textColor: .secondary)
         case .onHold:
             WatchStatusStyle(
-                color: .orange, symbol: "pause.circle", label: "On hold", textColor: .secondary)
+                color: .caution, symbol: "pause.circle", label: "On hold", textColor: .secondary)
         case .dropped:
             WatchStatusStyle(color: .secondary, symbol: "xmark.circle", label: "Dropped")
         }

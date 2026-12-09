@@ -115,14 +115,19 @@ import dev.huelin.watchguru.api.models.TastePreferences
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.detail.TitleDetailScreen
 import dev.huelin.watchguru.ui.navigation.Routes
+import dev.huelin.watchguru.ui.theme.caution
+import dev.huelin.watchguru.ui.theme.positive
 import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val SeenColor = Color(0xFF2E9E62)
-private val NopeColor = Color(0xFFE0712C)
+// The stamps sit on poster artwork, the same in either theme. Everything on
+// the screen's own background uses the theme's positive and caution, which
+// pass AA as text.
+private val StampSeenColor = Color(0xFF2E9E62)
+private val StampNopeColor = Color(0xFFE0712C)
 
 /**
  * The full-screen taste setup (#120): welcome, quick picks, the swipe deck
@@ -240,9 +245,9 @@ private fun WelcomeStep(viewModel: TasteViewModel) {
             modifier = Modifier.padding(top = 8.dp),
         )
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GestureHint(Icons.Outlined.Check, SeenColor, stringResource(R.string.taste_seen_it), Modifier.weight(1f))
+            GestureHint(Icons.Outlined.Check, MaterialTheme.colorScheme.positive, stringResource(R.string.taste_seen_it), Modifier.weight(1f))
             GestureHint(Icons.Outlined.ArrowUpward, MaterialTheme.colorScheme.primary, stringResource(R.string.taste_want_it), Modifier.weight(1f))
-            GestureHint(Icons.Outlined.Close, NopeColor, stringResource(R.string.taste_not_for_me), Modifier.weight(1f))
+            GestureHint(Icons.Outlined.Close, MaterialTheme.colorScheme.caution, stringResource(R.string.taste_not_for_me), Modifier.weight(1f))
         }
         }
         Button(
@@ -679,14 +684,14 @@ private fun DeckStep(viewModel: TasteViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(if (narrow) 20.dp else 12.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RoundAction(Icons.Outlined.Close, NopeColor, stringResource(R.string.taste_not_interested), enabled) {
+                    RoundAction(Icons.Outlined.Close, MaterialTheme.colorScheme.caution, stringResource(R.string.taste_not_interested), enabled) {
                         decide(TasteVerdict.NOT_INTERESTED)
                     }
                     if (!narrow) dontKnow()
                     RoundAction(Icons.Outlined.BookmarkBorder, MaterialTheme.colorScheme.primary, stringResource(R.string.taste_want_to_watch), enabled) {
                         decide(TasteVerdict.WANT)
                     }
-                    RoundAction(Icons.Outlined.Check, SeenColor, stringResource(R.string.taste_seen_it), enabled) {
+                    RoundAction(Icons.Outlined.Check, MaterialTheme.colorScheme.positive, stringResource(R.string.taste_seen_it), enabled) {
                         decide(TasteVerdict.SEEN)
                     }
                 }
@@ -732,11 +737,11 @@ private fun DeckStep(viewModel: TasteViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.padding(top = 4.dp),
                 ) {
-                    Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = NopeColor, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = MaterialTheme.colorScheme.caution, modifier = Modifier.size(16.dp))
                     Text(
                         stringResource(R.string.taste_unsaved),
                         style = MaterialTheme.typography.bodySmall,
-                        color = NopeColor,
+                        color = MaterialTheme.colorScheme.caution,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -812,8 +817,8 @@ private fun TasteCardView(
                 .fillMaxSize()
                 .background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.88f))),
         )
-        Stamp(stringResource(R.string.taste_stamp_seen), SeenColor, -14f, dragX / threshold, Alignment.TopStart)
-        Stamp(stringResource(R.string.taste_stamp_nope), NopeColor, 14f, -dragX / threshold, Alignment.TopEnd)
+        Stamp(stringResource(R.string.taste_stamp_seen), StampSeenColor, -14f, dragX / threshold, Alignment.TopStart)
+        Stamp(stringResource(R.string.taste_stamp_nope), StampNopeColor, 14f, -dragX / threshold, Alignment.TopEnd)
         Stamp(
             stringResource(R.string.taste_stamp_want),
             Color(0xFFCCB7FF),
@@ -1006,9 +1011,9 @@ private fun SummaryStep(viewModel: TasteViewModel) {
                     modifier = Modifier.padding(top = 24.dp),
                 )
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CountTile(p.seen, stringResource(R.string.taste_count_seen), SeenColor, Modifier.weight(1f))
+                    CountTile(p.seen, stringResource(R.string.taste_count_seen), MaterialTheme.colorScheme.positive, Modifier.weight(1f))
                     CountTile(p.want, stringResource(R.string.taste_count_want), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                    CountTile(p.notInterested, stringResource(R.string.taste_not_for_me), NopeColor, Modifier.weight(1f))
+                    CountTile(p.notInterested, stringResource(R.string.taste_not_for_me), MaterialTheme.colorScheme.caution, Modifier.weight(1f))
                 }
                 if (top.isNotEmpty()) {
                     Text(

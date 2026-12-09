@@ -15,6 +15,15 @@ extension Color {
     /// violet of light mode, a dark violet on the pale one of dark mode,
     /// where white would all but vanish.
     static let onAccent = Color("OnAccent")
+
+    /// Status colours that can carry text. System green, orange and red read
+    /// well as a glyph but measure 2.0 to 3.2:1 as text on the light screen,
+    /// under the 4.5:1 WCAG AA asks for; these are darker in light mode and
+    /// lighter in dark, with stronger Increase Contrast variants.
+    /// tools/check-accessibility.py measures them.
+    static let positive = Color("Positive")
+    static let caution = Color("Caution")
+    static let negative = Color("Negative")
 }
 
 extension View {

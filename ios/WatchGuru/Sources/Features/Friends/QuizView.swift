@@ -226,7 +226,7 @@ struct QuizView: View {
                     let ok = mine != nil && mine == right
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundStyle(ok ? Color.green : Color.red)
+                            .foregroundStyle(ok ? Color.positive : Color.negative)
                             .accessibilityLabel(ok ? Text("Right") : Text("Wrong"))
                         VStack(alignment: .leading, spacing: 4) {
                             Text(verbatim: question.text).font(.subheadline.weight(.semibold))

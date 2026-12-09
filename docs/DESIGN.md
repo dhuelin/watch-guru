@@ -79,11 +79,17 @@ device. `screen` and `card` are violet-tinted neutrals of the same hue.
   `CardBackground` are colour sets with a light and a dark value; code reads
   them through `Color.accentColor`, `Color.screenBackground` and
   `Color.cardBackground` (`Design/Surfaces.swift`). The screen and card sets
-  have Increase Contrast variants that separate cards more. Everything else stays a
-  semantic system colour (`.primary`, `.secondary`, `.red`), so increased
-  contrast still works.
+  have Increase Contrast variants that separate cards more. The status roles
+  are colour sets too: `Positive` (success), `Caution` (warning) and
+  `Negative` (danger), read as `Color.positive`, `.caution` and `.negative`.
+  System green, orange and red measure 2.0 to 3.2:1 as text on the light
+  screen, so they are not used as a foreground; the sets are darker in light
+  mode, lighter in dark, and stronger again with Increase Contrast. Everything
+  else stays a semantic system colour (`.primary`, `.secondary`).
 - **Android:** `ui/theme/Theme.kt`, as Material 3 roles: `primary`,
   `tertiary` (success), `error` (danger), `onSurfaceVariant` (muted),
+  `ColorScheme.positive` and `ColorScheme.caution` (the iOS sets' values,
+  for success and warning shown as text),
   `background` (screen) and `ColorScheme.card`, which picks a surface
   container. Dynamic colour is off by default: with it on, Android 12+
   replaced the brand with the wallpaper's colours and almost nobody saw the
@@ -312,7 +318,12 @@ Non-negotiable, and covered in full by issue #23.
   checkbox that announces "button" tells a blind user nothing; it should
   announce "Mark season 1 episode 4 watched".
 - Contrast meets WCAG AA in both themes. Status colours are the likeliest
-  failure — check them first.
+  failure, so `tools/check-accessibility.py` measures every text pair of both
+  themes in CI, and rejects system green, orange, yellow or red as an iOS
+  foreground (a decorative glyph opts out with `// a11y: glyph`).
+- Right-to-left works: iOS uses `chevron.backward/forward`, never
+  `left/right`, and Android uses `Icons.AutoMirrored`. The same check enforces
+  both; a physical swipe direction opts out with `// a11y: physical`.
 - Text scales to the largest accessibility size without clipping. Poster grids
   and episode rows break first.
 

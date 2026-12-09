@@ -307,7 +307,7 @@ private struct LibraryPosterCell: View {
                 if item.status == .completed {
                     Image(systemName: "checkmark.circle.fill")
                         .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, .green)
+                        .foregroundStyle(.white, .green) // a11y: glyph on artwork, beside the status text
                         .font(.title3)
                         .padding(6)
                         .accessibilityHidden(true)
@@ -369,7 +369,7 @@ private struct LibraryRow: View {
             if item.status == .completed, !typeSize.isAccessibilitySize {
                 Image(systemName: "checkmark.circle.fill")
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, .green)
+                    .foregroundStyle(.white, .green) // a11y: glyph on artwork, beside the status text
                     .font(.title3)
                     .accessibilityHidden(true)
             }

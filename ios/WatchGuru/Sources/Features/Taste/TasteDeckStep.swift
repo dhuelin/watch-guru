@@ -186,7 +186,7 @@ struct TasteDeckStep: View {
     }
 
     private var notInterestedButton: some View {
-        RoundAction(systemImage: "xmark", tint: .orange, label: "Not interested") { decide(.notInterested) }
+        RoundAction(systemImage: "xmark", tint: .caution, label: "Not interested") { decide(.notInterested) }
     }
 
     private var wantButton: some View {
@@ -194,7 +194,7 @@ struct TasteDeckStep: View {
     }
 
     private var seenButton: some View {
-        RoundAction(systemImage: "checkmark", tint: .green, label: "Seen it") { decide(.seen) }
+        RoundAction(systemImage: "checkmark", tint: .positive, label: "Seen it") { decide(.seen) }
     }
 
     private var dontKnowButton: some View {
@@ -246,7 +246,7 @@ struct TasteDeckStep: View {
             if model.unsaved > 0 {
                 Label("Some answers could not be saved. Check your connection.", systemImage: "wifi.exclamationmark")
                     .font(.footnote)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.caution)
             }
         }
         .multilineTextAlignment(.center)
@@ -533,12 +533,12 @@ private struct TasteDetailsSheet: View {
     private var decisionButtons: some View {
         Button("Not for me") { decide(.notInterested) }
             .buttonStyle(.bordered)
-            .tint(.orange)
+            .tint(Color.caution)
         Button("Want it") { decide(.want) }
             .buttonStyle(.borderedProminent)
         Button("Seen it") { decide(.seen) }
             .buttonStyle(.bordered)
-            .tint(.green)
+            .tint(Color.positive)
     }
 }
 

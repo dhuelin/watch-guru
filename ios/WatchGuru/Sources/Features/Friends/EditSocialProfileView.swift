@@ -184,7 +184,7 @@ struct EditSocialProfileView: View {
 
             if let failure {
                 Section {
-                    Text(failure.socialMessage).foregroundStyle(.red)
+                    Text(failure.socialMessage).foregroundStyle(Color.negative)
                 }
             }
         }
@@ -209,16 +209,16 @@ struct EditSocialProfileView: View {
         switch handleCheck {
         case .available:
             Label("@\(handle) is available", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(Color.positive)
         case .taken:
             Label("@\(handle) is taken", systemImage: "xmark.circle.fill")
-                .foregroundStyle(.red)
+                .foregroundStyle(Color.negative)
         case .notAllowed:
             Label("That handle isn't allowed", systemImage: "xmark.circle.fill")
-                .foregroundStyle(.red)
+                .foregroundStyle(Color.negative)
         case .invalid:
             Label("Use at least one letter", systemImage: "exclamationmark.circle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(Color.caution)
         case .yours, nil:
             EmptyView()
         }

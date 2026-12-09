@@ -95,7 +95,7 @@ struct WriteQuizView: View {
                                     Image(systemName: "minus.circle").frame(minWidth: 44, minHeight: 44)
                                 }
                                 .buttonStyle(.borderless)
-                                .foregroundStyle(.red)
+                                .foregroundStyle(Color.negative)
                                 .accessibilityLabel(Text("Remove answer \(option + 1)"))
                             }
                         }
@@ -112,7 +112,7 @@ struct WriteQuizView: View {
                     Text("Question \(number)")
                 } footer: {
                     if showProblems, let problem = question.problem {
-                        Text(problem).foregroundStyle(.red)
+                        Text(problem).foregroundStyle(Color.negative)
                     } else {
                         Text("Select the circle beside the right answer.")
                     }
