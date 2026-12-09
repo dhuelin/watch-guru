@@ -82,7 +82,9 @@ class TasteOverHttpTest {
     @BeforeEach
     void setUp() {
         long seed = System.nanoTime();
-        base = 7_000_000L + (seed % 1_000_000) * 50;
+        // Above every other test's made-up ids (they use 7 to 9 million), so
+        // the titles this test imports cannot collide with theirs.
+        base = 60_000_000L + (seed % 1_000_000) * 50;
         user = users.save(new AppUser("taste-" + seed + "@example.com", "Taste"));
         bearer = "Bearer " + tokens.issue(user, Instant.now()).token();
 
