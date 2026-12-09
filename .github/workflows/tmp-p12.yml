@@ -1,0 +1,32 @@
+name: TEMP inspect p12
+on:
+  push:
+    branches: [bugfix/ios-certificate-import]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - env:
+          P12: ${{ secrets.IOS_DEV_CERT_P12 }}
+          PW: ${{ secrets.IOS_DEV_CERT_PASSWORD }}
+        run: |
+          echo "secret length: ${#P12}, password length: ${#PW}, lines: $(printf '%s' "$P12" | wc -l)"
+          echo "first chars: ${P12:0:4}"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/d.p12" || echo "base64 decode failed"
+          echo "decoded bytes: $(wc -c < "$RUNNER_TEMP/d.p12")"
+          file "$RUNNER_TEMP/d.p12"
+          for o in /usr/bin/openssl "$(command -v openssl)"; do
+            echo "== $o ($($o version))"
+            $o pkcs12 -info -in "$RUNNER_TEMP/d.p12" -passin env:PW -noout 2>&1 | head -12
+            echo "keys: $($o pkcs12 -in "$RUNNER_TEMP/d.p12" -passin env:PW -nocerts -nodes 2>/dev/null | grep -c 'PRIVATE KEY')"
+            echo "certs: $($o pkcs12 -in "$RUNNER_TEMP/d.p12" -passin env:PW -nokeys 2>/dev/null | grep -c 'BEGIN CERT')"
+          done
+          kc="$RUNNER_TEMP/t.keychain-db"; security create-keychain -p x "$kc"; security unlock-keychain -p x "$kc"
+          echo "== import"; security import "$RUNNER_TEMP/d.p12" -P "$PW" -A -f pkcs12 -k "$kc"; echo "exit $?"
+          security find-identity -v -p codesigning "$kc" | sed -E 's/"[^"]*"/"<name>"/'
+          security find-certificate -a "$kc" | grep -E '"labl"|"alis"' | sed -E 's/: .*\(/: …(/'
+          echo "== -a -c on a missing name exits:"; security find-certificate -a -c "No such cert xyz" > /dev/null 2>&1; echo $?
+          rm -f "$RUNNER_TEMP/d.p12"; security delete-keychain "$kc"
