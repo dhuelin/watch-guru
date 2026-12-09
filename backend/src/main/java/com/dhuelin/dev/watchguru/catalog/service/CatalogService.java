@@ -214,6 +214,8 @@ public class CatalogService {
                 || seasons.findByTitleIdAndSeasonNumber(saved.getId(), summary.seasonNumber()).isEmpty());
     }
 
+    private static final java.util.Set<String> KNOWN_EPISODE_TYPES = java.util.Set.of("standard", "mid_season", "finale");
+
     /** How long after it began a season is still refetched by {@link #refreshCurrentSeasons}. */
     static final int RECENT_SEASON_DAYS = 120;
 
@@ -314,7 +316,9 @@ public class CatalogService {
             episode.setRuntimeMinutes(source.runtimeMinutes());
             episode.setStillPath(source.stillPath());
             episode.setTmdbVoteAverage(source.voteAverage());
-            episode.setEpisodeType(source.episodeType());
+            // Only the labels Coming up reads; anything else TMDB invents
+            // later must not overflow the column and fail the season.
+            episode.setEpisodeType(KNOWN_EPISODE_TYPES.contains(source.episodeType()) ? source.episodeType() : null);
             episodes.save(episode);
         }
     }

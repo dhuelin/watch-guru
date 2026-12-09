@@ -36,11 +36,13 @@ import java.util.Set;
 @Service
 public class ComingUpService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ComingUpService.class);
+
     /** The widest window one request may ask for: a month view plus the weeks around it, with room. */
     public static final int MAX_DAYS = 200;
 
     /** More than any real library airs in {@link #MAX_DAYS}; a bound so a pathological one stays cheap. */
-    static final int MAX_EPISODES = 1000;
+    static final int MAX_EPISODES = 3000;
 
     /** Offers worth naming on a calendar row, best first: what the user can already watch. */
     private static final List<OfferType> NAMED_OFFERS = List.of(OfferType.FLATRATE, OfferType.FREE, OfferType.ADS);
@@ -86,6 +88,10 @@ public class ComingUpService {
         List<Episode> airing = episodes.findInLibraryAiringBetween(user.getId(), from, to, Limit.of(MAX_EPISODES));
         if (airing.isEmpty()) {
             return List.of();
+        }
+        if (airing.size() == MAX_EPISODES) {
+            log.warn("Coming up for user {} hit the cap of {} episodes; the window was cut short",
+                    user.getId(), MAX_EPISODES);
         }
 
         Set<Long> titleIds = new LinkedHashSet<>();

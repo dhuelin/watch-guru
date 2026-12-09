@@ -73,7 +73,8 @@ class ComingUpOverHttpTest {
 
     @MockitoBean private MetadataProvider provider;
 
-    private final LocalDate today = LocalDate.now();
+    // The user's zone, which is UTC for a new account: the server's default "today".
+    private final LocalDate today = LocalDate.now(java.time.ZoneOffset.UTC);
     private long seed;
     private AppUser user;
     private String bearer;

@@ -131,7 +131,6 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
      */
     @Query("""
             select e from Episode e
-            join fetch e.season s
             join fetch e.title t
             where t.id in (
                     select w.title.id from WatchlistItem w

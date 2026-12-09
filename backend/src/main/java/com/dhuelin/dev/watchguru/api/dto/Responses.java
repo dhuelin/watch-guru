@@ -293,11 +293,6 @@ public final class Responses {
     ) {
     }
 
-    /**
-     * One in-progress series and the episode to watch next.
-     *
-     * <p>The shape the Home screen needs, in one row per series.
-     */
     /** One episode on the Coming up calendar. */
     public record ComingUpResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long episodeId,
@@ -318,6 +313,11 @@ public final class Responses {
     ) {
     }
 
+    /**
+     * One in-progress series and the episode to watch next.
+     *
+     * <p>The shape the Home screen needs, in one row per series.
+     */
     public record UpNextResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long titleId,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String primaryTitle,
