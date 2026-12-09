@@ -29,6 +29,11 @@ struct FriendsView: View {
     @State private var feedGeneration = 0
     @State private var openTitle: Int64?
     @State private var openUser: String?
+    @State private var openRecommendations = false
+    /// The newest recommendation not yet looked at, shown as a card in the feed.
+    @State private var newestRecommendation: RecommendationResponse?
+    /// "Want to watch" taps on feed cards, by title.
+    @State private var wanted: [Int64: FeedCard.WantState] = [:]
 
     var body: some View {
         Group {
@@ -62,6 +67,9 @@ struct FriendsView: View {
         }
         .navigationDestination(item: $openTitle) { TitleDetailView(titleId: $0) }
         .navigationDestination(item: $openUser) { UserProfileView(handle: $0) }
+        .navigationDestination(isPresented: $openRecommendations) {
+            RecommendationsView { Task { await load() } }
+        }
         .sheet(isPresented: $editing, onDismiss: { Task { await load() } }) {
             NavigationStack { EditSocialProfileView() }
         }
@@ -216,39 +224,75 @@ struct FriendsView: View {
         .autocorrectionDisabled()
         .task(id: query) { await search() }
         .refreshable { await load() }
+        // Cards on the tinted screen, like the other main tabs, so the
+        // feed's cards read as cards.
+        .cardList()
     }
 
+    /// The feed as cards: the people in it as a row of avatars, the newest
+    /// unseen recommendation, then one card per entry.
+    @ViewBuilder
     private func feedSection(_ own: OwnSocialProfileResponse) -> some View {
-        Section("From people you follow") {
-            switch feed {
-            case .content(let items), .refreshing(let items):
-                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    FeedRow(
-                        item: item,
-                        openTitle: { openTitle = item.titleId },
-                        openPerson: { openUser = item.handle }
+        switch feed {
+        case .content(let items), .refreshing(let items):
+            Section {
+                RecentPeopleRail(items: items) { openUser = $0 }
+            } header: {
+                Text("From people you follow")
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+
+            if let recommendation = newestRecommendation {
+                CardRow {
+                    RecommendationCard(
+                        item: recommendation,
+                        openTitle: { openTitle = recommendation.titleId },
+                        seeAll: { openRecommendations = true }
                     )
+                }
+            }
+
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                CardRow {
+                    FeedCard(
+                        item: item,
+                        want: wanted[item.titleId],
+                        openTitle: { openTitle = item.titleId },
+                        openPerson: { openUser = item.handle },
+                        wantToWatch: { Task { await wantToWatch(item.titleId) } }
+                    )
+                    .buttonStyle(.borderless)
                     .onAppear {
                         if index >= items.count - 5, !feedMoreFailed { Task { await loadMoreFeed() } }
                     }
                 }
-                if feedLoadingMore {
-                    ProgressView().frame(maxWidth: .infinity)
-                } else if feedMoreFailed {
-                    // Scrolling no longer asks again once a page has failed,
-                    // so the way on is a button.
+            }
+            if feedLoadingMore {
+                Section { ProgressView().frame(maxWidth: .infinity) }
+                    .listRowBackground(Color.clear)
+            } else if feedMoreFailed {
+                // Scrolling no longer asks again once a page has failed,
+                // so the way on is a button.
+                CardRow {
                     Button("Couldn't load more. Try again") { Task { await loadMoreFeed() } }
                         .frame(maxWidth: .infinity)
                 }
-            case .failed(let failure):
+            }
+        case .failed(let failure):
+            Section("From people you follow") {
                 Text(failure.socialMessage).foregroundStyle(.secondary)
                 Button("Retry") {
                     feed = .loading
                     Task { await loadFeed() }
                 }
-            case .loading:
+            }
+        case .loading:
+            Section("From people you follow") {
                 ProgressView().frame(maxWidth: .infinity)
-            case .empty:
+            }
+        case .empty:
+            Section("From people you follow") {
                 Text("Nothing yet. When people you follow share what they watch, it shows up here.")
                     .foregroundStyle(.secondary)
                 // Says how to join in, to someone who has not.
@@ -256,6 +300,32 @@ struct FriendsView: View {
                     Button("Share what you watch") { editing = true }
                 }
             }
+        }
+    }
+
+    /// Adds a title from the feed to the watchlist.
+    ///
+    /// The feed knows the title but not the user's library, so the title is
+    /// read first: one already in the library is left as it is, whatever its
+    /// status, rather than moved back to the watchlist.
+    private func wantToWatch(_ titleId: Int64) async {
+        guard wanted[titleId] == nil else { return }
+        wanted[titleId] = .adding
+        do {
+            let title = try await session.client.title(titleId)
+            if title.library != nil {
+                wanted[titleId] = .alreadyInLibrary
+                return
+            }
+            _ = try await session.client.addToLibrary(AddToWatchlist(
+                providerId: title.providerId,
+                status: .watchlist,
+                titleType: AddToWatchlist.TitleType(rawValue: title.titleType.rawValue) ?? .movie
+            ))
+            wanted[titleId] = .added
+        } catch {
+            wanted[titleId] = nil
+            failure = error.socialMessage
         }
     }
 
@@ -292,11 +362,22 @@ struct FriendsView: View {
             state = .content(status)
             if let own = status.profile, !own.hidden, own.guidelinesAccepted {
                 await loadFeed()
+                await loadNewestRecommendation(unseen: own.unseenRecommendations)
             }
         } catch {
             // A background refresh that fails keeps what is on screen.
             if let current = state.value { state = .content(current) } else { state = .failed(error) }
         }
+    }
+
+    /// Only asked for when there is something unseen: the count is already
+    /// on the status, so a user with nothing new costs no request.
+    private func loadNewestRecommendation(unseen: Int) async {
+        guard unseen > 0 else {
+            newestRecommendation = nil
+            return
+        }
+        newestRecommendation = (try? await session.client.recommendations(page: 0))?.first { !$0.seen }
     }
 
     private func loadFeed() async {

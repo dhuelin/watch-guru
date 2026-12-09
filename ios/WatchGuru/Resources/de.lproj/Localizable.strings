@@ -625,3 +625,15 @@
 "%lld out of 10" = "%lld von 10";
 "Saved. It will be sent when you are back online." = "Gespeichert. Wird gesendet, sobald du wieder online bist.";
 "Slide across the stars, or tap. Half a star is an odd number." = "Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl.";
+
+/* Friends feed cards */
+"Added to your watchlist" = "Zu deiner Merkliste hinzugefügt";
+"Opens their profile" = "Öffnet das Profil";
+"See all recommendations" = "Alle Empfehlungen ansehen";
+"Want to watch" = "Will ich sehen";
+"%@, watched in the last day" = "%@, hat in den letzten 24 Stunden geschaut";
+"Adds %@ to your watchlist" = "Fügt %@ deiner Merkliste hinzu";
+"watched · %@" = "gesehen · %@";
+"%lld episodes" = "%lld Folgen";
+"%@ recommends to you" = "%@ empfiehlt dir";
+"“%@”" = "„%@“";

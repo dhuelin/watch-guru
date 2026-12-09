@@ -673,4 +673,17 @@
     <string name="log_rate_series">Rate the series</string>
     <string name="log_rating_spoken">%1$d out of 10</string>
     <string name="log_rating_hint">Slide across the stars, or tap. Half a star is an odd number.</string>
+    <!-- Friends feed cards -->
+    <string name="social_feed_person_recent">%1$s, watched in the last day</string>
+    <plurals name="social_feed_card_episodes">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
+    </plurals>
+    <string name="social_feed_card_watched">watched · %1$s</string>
+    <string name="social_feed_want">Want to watch</string>
+    <string name="social_feed_want_added">Added to your watchlist</string>
+    <string name="social_feed_want_already">Already in your library</string>
+    <string name="social_feed_recommends">%1$s recommends to you</string>
+    <string name="social_feed_quote">“%1$s”</string>
+    <string name="social_feed_see_all_recommendations">See all recommendations</string>
 </resources>
