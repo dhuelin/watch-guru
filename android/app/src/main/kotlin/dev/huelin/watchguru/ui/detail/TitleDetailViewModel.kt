@@ -317,6 +317,10 @@ class TitleDetailViewModel @Inject constructor(
                 is OfflineRepository.Written.Queued -> FilmLog.Queued(on)
                 is OfflineRepository.Written.Failed -> FilmLog.Failed(written.failure)
             }
+            // The server moved the library entry to Completed with this
+            // viewing; re-read it so the status row says so now, not on the
+            // next visit.
+            if (_filmLog.value is FilmLog.Logged) load()
             _marking.value = false
         }
     }
