@@ -287,7 +287,8 @@ public class ApiMapper {
                 episode.getAirDate(),
                 images.still(episode.getStillPath()),
                 entry.kind(),
-                entry.serviceName());
+                entry.serviceName(),
+                entry.watched());
     }
 
     public Responses.UpNextResponse toUpNext(UpNextService.UpNext entry) {

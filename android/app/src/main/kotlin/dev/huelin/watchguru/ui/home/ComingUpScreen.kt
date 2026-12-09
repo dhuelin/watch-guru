@@ -3,6 +3,7 @@ package dev.huelin.watchguru.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,22 +22,30 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -48,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.ComingUpResponse
@@ -55,6 +65,7 @@ import dev.huelin.watchguru.data.ComingUpLayout
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.theme.card
+import dev.huelin.watchguru.ui.theme.positive
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -199,6 +210,9 @@ private fun ComingUpWeek(
     val todayLabel = stringResource(R.string.coming_up_today)
     val tomorrowLabel = stringResource(R.string.coming_up_tomorrow)
 
+    val canGoBack = !weekStart.minusDays(7).isBefore(window.start)
+    val canGoForward = !weekStart.plusDays(13).isAfter(window.endInclusive)
+
     fun page(to: LocalDate) {
         weekStart = to
         val week = (0L until 7L).map { to.plusDays(it) }
@@ -223,14 +237,21 @@ private fun ComingUpWeek(
                 title = title,
                 previousDescription = stringResource(R.string.cd_previous_week),
                 nextDescription = stringResource(R.string.cd_next_week),
-                canGoBack = !weekStart.minusDays(7).isBefore(window.start),
-                canGoForward = !weekStart.plusDays(13).isAfter(window.endInclusive),
+                canGoBack = canGoBack,
+                canGoForward = canGoForward,
                 onBack = { page(weekStart.minusDays(7)) },
                 onForward = { page(weekStart.plusDays(7)) },
+                onToday = if (today in days) null else ({ page(today.with(TemporalAdjusters.previousOrSame(firstDay))) }),
             )
         }
         item(key = "strip") {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.pageSwipe(
+                    onBack = if (canGoBack) ({ page(weekStart.minusDays(7)) }) else null,
+                    onForward = if (canGoForward) ({ page(weekStart.plusDays(7)) }) else null,
+                ),
+            ) {
                 days.forEach { day ->
                     DayCell(
                         day = day,
@@ -267,6 +288,11 @@ private fun ComingUpMonth(
     val todayLabel = stringResource(R.string.coming_up_today)
     val tomorrowLabel = stringResource(R.string.coming_up_tomorrow)
 
+    // Only months wholly inside what was loaded: half a month outside it
+    // would show days as empty that were never asked for.
+    val canGoBack = !month.minusMonths(1).atDay(1).isBefore(window.start)
+    val canGoForward = !month.plusMonths(1).atEndOfMonth().isAfter(window.endInclusive)
+
     fun page(to: YearMonth) {
         month = to
         selected = if (YearMonth.from(today) == to) today else to.atDay(1)
@@ -282,12 +308,11 @@ private fun ComingUpMonth(
                 title = monthTitle(month),
                 previousDescription = stringResource(R.string.cd_previous_month),
                 nextDescription = stringResource(R.string.cd_next_month),
-                // Only months wholly inside what was loaded: half a month
-                // outside it would show days as empty that were never asked for.
-                canGoBack = !month.minusMonths(1).atDay(1).isBefore(window.start),
-                canGoForward = !month.plusMonths(1).atEndOfMonth().isAfter(window.endInclusive),
+                canGoBack = canGoBack,
+                canGoForward = canGoForward,
                 onBack = { page(month.minusMonths(1)) },
                 onForward = { page(month.plusMonths(1)) },
+                onToday = if (YearMonth.from(today) == month) null else ({ page(YearMonth.from(today)) }),
             )
         }
         item(key = "weekdays") {
@@ -304,7 +329,14 @@ private fun ComingUpMonth(
             }
         }
         item(key = "grid-$month") {
-            MonthGrid(month, firstDay, byDay, selected, today) { selected = it }
+            Box(
+                Modifier.pageSwipe(
+                    onBack = if (canGoBack) ({ page(month.minusMonths(1)) }) else null,
+                    onForward = if (canGoForward) ({ page(month.plusMonths(1)) }) else null,
+                ),
+            ) {
+                MonthGrid(month, firstDay, byDay, selected, today) { selected = it }
+            }
         }
         selectedDay(selected, byDay[selected].orEmpty(), dayTitle(selected, today, todayLabel, tomorrowLabel), onOpen)
     }
@@ -400,18 +432,32 @@ private fun PagingHeader(
     canGoForward: Boolean,
     onBack: () -> Unit,
     onForward: () -> Unit,
+    /** Back to the page with today; null while that page is on screen. */
+    onToday: (() -> Unit)? = null,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         IconButton(onClick = onBack, enabled = canGoBack) {
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = previousDescription)
         }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (onToday != null) {
+                OutlinedButton(
+                    onClick = onToday,
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                ) { Text(stringResource(R.string.coming_up_today)) }
+            }
+        }
         IconButton(onClick = onForward, enabled = canGoForward) {
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = nextDescription)
         }
@@ -547,6 +593,14 @@ private fun ComingUpRow(group: ComingUpGroup, showDate: Boolean, onOpen: () -> U
             }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (group.watched) {
+                Icon(
+                    Icons.Filled.CheckCircle,
+                    contentDescription = stringResource(R.string.coming_up_watched),
+                    tint = MaterialTheme.colorScheme.positive,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             if (showDate) {
                 Text(
                     text = entry.airDate.format(DateTimeFormatter.ofPattern(dayMonthPattern())),
@@ -577,3 +631,28 @@ private fun badgeText(kind: ComingUpResponse.Kind): String? = when (kind) {
 }
 
 // endregion
+
+/**
+ * A sideways swipe pages like the arrows: towards the start edge is forward,
+ * so right-to-left languages swipe the other way. Null stops at the edge of
+ * what was loaded. The arrows stay for TalkBack and Switch Access.
+ */
+private fun Modifier.pageSwipe(onBack: (() -> Unit)?, onForward: (() -> Unit)?): Modifier = composed {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val threshold = with(LocalDensity.current) { 60.dp.toPx() }
+    val back by rememberUpdatedState(onBack)
+    val forward by rememberUpdatedState(onForward)
+    var dragged by remember { mutableFloatStateOf(0f) }
+    pointerInput(rtl, threshold) {
+        detectHorizontalDragGestures(
+            onDragStart = { dragged = 0f },
+            onDragEnd = {
+                if (kotlin.math.abs(dragged) > threshold) {
+                    val towardsStart = if (rtl) dragged > 0 else dragged < 0
+                    (if (towardsStart) forward else back)?.invoke()
+                }
+            },
+            onHorizontalDrag = { _, amount -> dragged += amount },
+        )
+    }
+}

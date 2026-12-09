@@ -868,6 +868,7 @@
     <string name="coming_up_layout_month">Monat</string>
     <string name="coming_up_empty">Nichts in Sicht. Sobald neue Folgen deiner Serien angekündigt sind, erscheinen sie hier.</string>
     <string name="coming_up_today">Heute</string>
+    <string name="coming_up_watched">Gesehen</string>
     <string name="coming_up_tomorrow">Morgen</string>
     <string name="coming_up_later">Später</string>
     <string name="coming_up_this_week">Diese Woche</string>

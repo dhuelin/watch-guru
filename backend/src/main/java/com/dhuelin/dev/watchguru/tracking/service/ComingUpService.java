@@ -6,6 +6,7 @@ import com.dhuelin.dev.watchguru.streaming.domain.OfferType;
 import com.dhuelin.dev.watchguru.streaming.domain.TitleAvailability;
 import com.dhuelin.dev.watchguru.streaming.repository.TitleAvailabilityRepository;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,11 +53,14 @@ public class ComingUpService {
 
     private final EpisodeRepository episodes;
     private final TitleAvailabilityRepository availability;
+    private final EpisodeWatchRepository watches;
     private final Clock clock;
 
-    public ComingUpService(EpisodeRepository episodes, TitleAvailabilityRepository availability, Clock clock) {
+    public ComingUpService(EpisodeRepository episodes, TitleAvailabilityRepository availability,
+                           EpisodeWatchRepository watches, Clock clock) {
         this.episodes = episodes;
         this.availability = availability;
+        this.watches = watches;
         this.clock = clock;
     }
 
@@ -97,9 +101,11 @@ public class ComingUpService {
         Set<Long> titleIds = new LinkedHashSet<>();
         airing.forEach(e -> titleIds.add(e.getTitle().getId()));
         Map<Long, String> services = serviceNames(titleIds, user.getRegion());
+        // One query for the whole window, so a week of past episodes can show their tick.
+        Set<Long> watched = watches.findWatchedAmong(user.getId(), airing.stream().map(Episode::getId).toList());
 
         return airing.stream()
-                .map(e -> new ComingUp(e, kindOf(e), services.get(e.getTitle().getId())))
+                .map(e -> new ComingUp(e, kindOf(e), services.get(e.getTitle().getId()), watched.contains(e.getId())))
                 .toList();
     }
 
@@ -155,7 +161,10 @@ public class ComingUpService {
         SEASON_FINALE
     }
 
-    /** @param serviceName null when no cached offer in the user's region says where it streams */
-    public record ComingUp(Episode episode, Kind kind, String serviceName) {
+    /**
+     * @param serviceName null when no cached offer in the user's region says where it streams
+     * @param watched     the user has the episode in their watch history
+     */
+    public record ComingUp(Episode episode, Kind kind, String serviceName, boolean watched) {
     }
 }

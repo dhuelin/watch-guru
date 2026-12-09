@@ -43,6 +43,7 @@ import kotlinx.serialization.Contextual
  * @param posterUrl 
  * @param serviceName 
  * @param stillUrl 
+ * @param watched 
  */
 @Serializable
 
@@ -82,7 +83,10 @@ data class ComingUpResponse (
     val serviceName: kotlin.String? = null,
 
     @SerialName(value = "stillUrl")
-    val stillUrl: kotlin.String? = null
+    val stillUrl: kotlin.String? = null,
+
+    @SerialName(value = "watched")
+    val watched: kotlin.Boolean? = null
 
 ) {
 

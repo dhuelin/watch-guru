@@ -70,6 +70,7 @@ class ComingUpOverHttpTest {
     @Autowired private StreamingServiceRepository services;
     @Autowired private TitleAvailabilityRepository availability;
     @Autowired private CatalogService catalog;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @MockitoBean private MetadataProvider provider;
 
@@ -98,7 +99,9 @@ class ComingUpOverHttpTest {
         episode(seasons.save(new Season(running, 0)), 1, today.plusDays(2), null); // a special
 
         Title finished = series("Finished " + seed, WatchStatus.COMPLETED);
-        episode(seasons.save(new Season(finished, 1)), 1, today, null);
+        Episode pilot = episode(seasons.save(new Season(finished, 1)), 1, today, null);
+        jdbc.update("INSERT INTO episode_watch (user_id, episode_id, title_id) VALUES (?, ?, ?)",
+                user.getId(), pilot.getId(), finished.getId());
 
         Title dropped = series("Dropped " + seed, WatchStatus.DROPPED);
         episode(seasons.save(new Season(dropped, 1)), 5, today.plusDays(3), null);
@@ -117,6 +120,8 @@ class ComingUpOverHttpTest {
                 .andExpect(jsonPath("$[0].primaryTitle").value("Finished " + seed))
                 .andExpect(jsonPath("$[0].kind").value("SERIES_PREMIERE"))
                 .andExpect(jsonPath("$[0].serviceName").doesNotExist())
+                .andExpect(jsonPath("$[0].watched").value(true))
+                .andExpect(jsonPath("$[1].watched").value(false))
                 .andExpect(jsonPath("$[1].code").value("S02E01"))
                 .andExpect(jsonPath("$[1].kind").value("SEASON_PREMIERE"))
                 .andExpect(jsonPath("$[1].airDate").value(today.plusDays(1).toString()))
@@ -201,11 +206,11 @@ class ComingUpOverHttpTest {
         return title;
     }
 
-    private void episode(Season season, int number, LocalDate airDate, String type) {
+    private Episode episode(Season season, int number, LocalDate airDate, String type) {
         Episode episode = new Episode(season, number);
         episode.setName("Episode " + number);
         episode.setAirDate(airDate);
         episode.setEpisodeType(type);
-        episodes.save(episode);
+        return episodes.save(episode);
     }
 }
