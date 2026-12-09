@@ -4,8 +4,8 @@
 Why: Release iOS archives on a fresh GitHub macOS runner with automatic
 signing. Xcode finds no signing identity there, so it creates a new
 "Apple Development" certificate with the API key on every run. The private
-key dies with the runner, the certificate stays on the account, and after a
-few dozen runs Apple refuses new ones ("Your account has reached the maximum
+key dies with the runner, the certificate stays on the account, and after about
+a dozen runs Apple refuses new ones ("Your account has reached the maximum
 number of certificates"), so every archive fails.
 
     asc-certificates.py list
@@ -28,6 +28,7 @@ import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
 
 import jwt
@@ -50,8 +51,11 @@ def token():
 def call(method, url):
     req = urllib.request.Request(url, method=method,
                                  headers={"Authorization": f"Bearer {token()}"})
-    with urllib.request.urlopen(req) as resp:
-        body = resp.read()
+    try:
+        with urllib.request.urlopen(req) as resp:
+            body = resp.read()
+    except urllib.error.HTTPError as e:
+        sys.exit(f"{method} {url} -> HTTP {e.code}: {e.read().decode(errors='replace')[:500]}")
     return json.loads(body) if body else None
 
 

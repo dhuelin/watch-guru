@@ -141,7 +141,12 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/asc"
           "$RUNNER_TEMP/asc/bin/pip" install --quiet pyjwt cryptography
-          "$RUNNER_TEMP/asc/bin/python" ../tools/asc-certificates.py revoke-stale --hours 2
+          # --hours must stay above the longest signing job on the team
+          # (this job's timeout is 45 minutes), or another run's fresh
+          # certificate could be revoked mid-build. A failure here only warns:
+          # the archive may still find a free slot.
+          "$RUNNER_TEMP/asc/bin/python" ../tools/asc-certificates.py revoke-stale --hours 2 \
+            || echo "::warning::Could not clear old development certificates; the archive may hit Apple's limit."
 
       # Build number = run number + 100. It only goes up, and the offset
       # keeps it clear of builds uploaded by hand from Xcode (1, 2, ...).
