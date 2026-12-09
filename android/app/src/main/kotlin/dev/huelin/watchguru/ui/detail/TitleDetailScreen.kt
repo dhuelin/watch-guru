@@ -65,6 +65,7 @@ import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.social.RecommendAction
+import dev.huelin.watchguru.ui.social.FriendsWatched
 import dev.huelin.watchguru.ui.social.TitleQuizzes
 import java.time.LocalDate
 
@@ -75,6 +76,7 @@ fun TitleDetailScreen(
     onOpenQuiz: (Long) -> Unit = {},
     onOpenQuizzes: (Long) -> Unit = {},
     onWriteQuiz: (Long) -> Unit = {},
+    onOpenUser: (String) -> Unit = {},
     viewModel: TitleDetailViewModel = hiltViewModel(),
 ) {
     val title by viewModel.title.collectAsStateWithLifecycle()
@@ -142,6 +144,7 @@ fun TitleDetailScreen(
                 onNotifyNewEpisodes = viewModel::setNotifyNewEpisodes,
                 myServices = myServices,
                 quizzes = {
+                    FriendsWatched(onOpenUser = onOpenUser, modifier = Modifier.padding(top = 28.dp))
                     TitleQuizzes(
                         onOpenQuiz = onOpenQuiz,
                         onOpenAll = onOpenQuizzes,
@@ -299,8 +302,8 @@ private fun TitleDetailContent(
                 )
             }
 
-            // After where to watch, before the episodes, which for a long
-            // series would bury it.
+            // Friends who watched, then quizzes: after where to watch, before
+            // the episodes, which for a long series would bury them.
             quizzes()
 
             // The episode list. This is the screen's real content for a series --

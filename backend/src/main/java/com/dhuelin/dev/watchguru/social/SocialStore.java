@@ -329,6 +329,41 @@ public class SocialStore {
 
     // ---- watching ---------------------------------------------------------
 
+    /** One person the viewer follows who has watched a title, as the title screen lists them. */
+    public record TitleWatcher(long userId, Instant lastWatchedAt, int episodes) {
+    }
+
+    /**
+     * People the viewer follows who have watched a title, most recent first,
+     * on the same terms as the feed: they share their watching, the viewing
+     * is from after they started sharing, not a file import, and neither has
+     * blocked the other. Without the feed's 30-day window: a series someone
+     * finished last year is still worth knowing about.
+     */
+    public List<TitleWatcher> titleWatchers(long viewerId, long titleId, int limit) {
+        return jdbc.query("""
+                        SELECT e.user_id, MAX(e.watched_at) AS last_watched, COUNT(DISTINCT e.episode_id) AS episodes
+                        FROM watch_event e
+                        JOIN social_profile p ON p.user_id = e.user_id
+                        LEFT JOIN social_sanction s ON s.user_id = p.user_id
+                        WHERE e.title_id = ?
+                          AND p.share_watching
+                          AND e.created_at >= p.share_watching_since
+                          AND e.watched_at >= p.share_watching_since
+                          AND e.origin <> 'FILE_IMPORT'
+                          AND s.hidden_at IS NULL
+                          AND p.visibility <> 'ONLY_ME'
+                          AND""" + NOT_BLOCKED + """
+                          AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = ?
+                                      AND f.followee_id = e.user_id AND f.status = 'ACCEPTED')
+                        GROUP BY e.user_id
+                        ORDER BY last_watched DESC, e.user_id
+                        LIMIT ?""",
+                (rs, n) -> new TitleWatcher(rs.getLong("user_id"),
+                        rs.getTimestamp("last_watched").toInstant(), rs.getInt("episodes")),
+                titleId, viewerId, viewerId, viewerId, limit);
+    }
+
     /**
      * Shared viewings the viewer may see, newest first: from people they
      * follow (accepted), or from {@code onlyUserId} alone when given, which

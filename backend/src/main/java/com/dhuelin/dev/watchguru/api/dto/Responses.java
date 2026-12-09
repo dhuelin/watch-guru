@@ -825,4 +825,17 @@ public final class Responses {
             Integer year
     ) {
     }
+
+    /**
+     * Someone the caller follows who watched a title.
+     *
+     * @param episodes how many different episodes of a series; 0 for a film
+     */
+    public record TitleWatcherResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String handle,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant lastWatchedAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int episodes
+    ) {
+    }
 }

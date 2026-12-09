@@ -81,6 +81,15 @@ object Routes {
     fun quizList(tab: TopLevelDestination, titleId: Long? = null) =
         if (titleId == null) "${tab.route}/quizzes" else "${tab.route}/quizzes?$ARG_TITLE_ID=$titleId"
 
+    /**
+     * A Friends profile opened from a title screen in another tab, so the
+     * person stays in that tab's stack. "person", not "user": under Friends
+     * the plain route already exists.
+     */
+    fun titlePersonPattern(tab: TopLevelDestination) = "${tab.route}/person/{$ARG_HANDLE}"
+
+    fun titlePerson(tab: TopLevelDestination, handle: String) = "${tab.route}/person/$handle"
+
     fun quizPattern(tab: TopLevelDestination) = "${tab.route}/quiz/{$ARG_QUIZ_ID}"
 
     fun quiz(tab: TopLevelDestination, quizId: Long) = "${tab.route}/quiz/$quizId"

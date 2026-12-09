@@ -521,6 +521,45 @@ class SocialOverHttpTest {
     }
 
     @Test
+    @DisplayName("a title screen lists the people one follows who watched it, on the feed's terms, with no time limit")
+    void titleWatchers() throws Exception {
+        sharing(alice, aliceHandle, "Alice", true).andExpect(status().isOk());
+        sharingSince(aliceHandle, java.time.Duration.ofDays(400));
+        sharing(carol, carolHandle, "Carol", true).andExpect(status().isOk());
+        sharingSince(carolHandle, java.time.Duration.ofDays(400));
+        long series = title("Severance " + seed, "TV_SERIES", false);
+        long one = episode(series, 1);
+        long two = episode(series, 2);
+
+        // Not in Friends: an empty list, not an error.
+        as(bob, get("/api/v1/social/titles/" + series + "/watchers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        // Two months ago, outside the feed's window, twice the same episode: still one person, two episodes.
+        watched(aliceHandle, series, one, java.time.Duration.ofDays(60), "MANUAL", java.time.Duration.ofDays(60));
+        watched(aliceHandle, series, two, java.time.Duration.ofDays(59), "MANUAL", java.time.Duration.ofDays(59));
+        watched(aliceHandle, series, two, java.time.Duration.ofDays(10), "MANUAL", java.time.Duration.ofDays(10));
+        // Carol watched it too, but Bob does not follow her.
+        watched(carolHandle, series, one, java.time.Duration.ofDays(1));
+        // An import does not count.
+        watched(aliceHandle, title("Other " + seed, "MOVIE", false), null, java.time.Duration.ofDays(5), "FILE_IMPORT",
+                java.time.Duration.ofDays(5));
+
+        as(bob, get("/api/v1/social/titles/" + series + "/watchers"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].handle").value(aliceHandle))
+                .andExpect(jsonPath("$[0].name").value("Alice"))
+                .andExpect(jsonPath("$[0].episodes").value(2));
+
+        // Sharing off: gone.
+        sharing(alice, aliceHandle, "Alice", false).andExpect(status().isOk());
+        as(bob, get("/api/v1/social/titles/" + series + "/watchers")).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
     @DisplayName("the feed groups a run of episodes and leaves out imports, adult titles, old and future viewings")
     void whatTheFeedShows() throws Exception {
         sharing(alice, aliceHandle, "Alice", true).andExpect(status().isOk());

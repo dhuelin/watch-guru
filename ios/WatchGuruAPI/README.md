@@ -69,6 +69,7 @@ Class | Method | HTTP request | Description
 *SocialControllerAPI* | [**getSocialProfile**](docs/SocialControllerAPI.md#getsocialprofile) | **GET** /api/v1/social/users/{handle} | 
 *SocialControllerAPI* | [**getSocialStatus**](docs/SocialControllerAPI.md#getsocialstatus) | **GET** /api/v1/social/me | 
 *SocialControllerAPI* | [**getSocialWatching**](docs/SocialControllerAPI.md#getsocialwatching) | **GET** /api/v1/social/users/{handle}/watching | 
+*SocialControllerAPI* | [**getTitleWatchers**](docs/SocialControllerAPI.md#gettitlewatchers) | **GET** /api/v1/social/titles/{titleId}/watchers | 
 *SocialControllerAPI* | [**listBlockedUsers**](docs/SocialControllerAPI.md#listblockedusers) | **GET** /api/v1/social/blocks | 
 *SocialControllerAPI* | [**listFollowRequests**](docs/SocialControllerAPI.md#listfollowrequests) | **GET** /api/v1/social/requests | 
 *SocialControllerAPI* | [**listRecommendations**](docs/SocialControllerAPI.md#listrecommendations) | **GET** /api/v1/social/recommendations | 
@@ -192,6 +193,7 @@ Class | Method | HTTP request | Description
  - [TasteSwipeResponse](docs/TasteSwipeResponse.md)
  - [TitleProgress](docs/TitleProgress.md)
  - [TitleResponse](docs/TitleResponse.md)
+ - [TitleWatcherResponse](docs/TitleWatcherResponse.md)
  - [TraktAuthorizationResponse](docs/TraktAuthorizationResponse.md)
  - [TraktStatusResponse](docs/TraktStatusResponse.md)
  - [UpNextResponse](docs/UpNextResponse.md)

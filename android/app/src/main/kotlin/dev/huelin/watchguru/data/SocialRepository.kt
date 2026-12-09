@@ -19,6 +19,7 @@ import dev.huelin.watchguru.api.models.SaveSocialProfile
 import dev.huelin.watchguru.api.models.SocialProfileResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
+import dev.huelin.watchguru.api.models.TitleWatcherResponse
 import dev.huelin.watchguru.api.models.Visibility
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -60,6 +61,9 @@ class SocialRepository(
 
     suspend fun watching(handle: String, cursor: String?): ApiResult<FeedPageResponse> =
         call { api.getSocialWatching(handle, cursor) }
+
+    suspend fun titleWatchers(titleId: Long): ApiResult<List<TitleWatcherResponse>> =
+        call { api.getTitleWatchers(titleId) }
 
     suspend fun leave(): ApiResult<Unit> = call { api.deleteSocialProfile() }
 

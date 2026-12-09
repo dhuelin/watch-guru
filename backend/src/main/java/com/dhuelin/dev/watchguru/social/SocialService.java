@@ -420,6 +420,37 @@ public class SocialService {
         }
     }
 
+    /** A person the caller follows who watched a title, with their profile. */
+    public record Watcher(SocialStore.Profile person, Instant lastWatchedAt, int episodes) {
+    }
+
+    /** How many people to name on a title screen; the row shows a few faces. */
+    static final int TITLE_WATCHERS = 20;
+
+    /**
+     * People the caller follows who watched a title, newest first. Empty,
+     * rather than an error, for somebody not in Friends or hidden by a
+     * moderator: the title screen asks for every title and is complete
+     * without it.
+     */
+    @Transactional(readOnly = true)
+    public List<Watcher> titleWatchers(AppUser user, long titleId) {
+        if (!properties.enabled()) {
+            return List.of();
+        }
+        var own = store.profile(user.getId());
+        if (own.isEmpty() || own.get().hidden() || own.get().guidelinesVersion() < properties.guidelinesVersion()) {
+            return List.of();
+        }
+        List<SocialStore.TitleWatcher> found = store.titleWatchers(user.getId(), titleId, TITLE_WATCHERS);
+        Map<Long, SocialStore.Profile> people = store.profiles(
+                found.stream().map(SocialStore.TitleWatcher::userId).collect(java.util.stream.Collectors.toSet()));
+        return found.stream()
+                .filter(w -> people.containsKey(w.userId()))
+                .map(w -> new Watcher(people.get(w.userId()), w.lastWatchedAt(), w.episodes()))
+                .toList();
+    }
+
     // ---- follows ----------------------------------------------------------
 
     /** Follows, or asks to. Returns where the caller now stands. */

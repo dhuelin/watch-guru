@@ -731,3 +731,10 @@
 
 /* Settings screen */
 "Settings" = "Einstellungen";
+
+/* Friends who watched (title screen) */
+"Friends who watched" = "Freunde, die es gesehen haben";
+"%@ watched this" = "%@ hat das gesehen";
+"%@ and %@ watched this" = "%1$@ und %2$@ haben das gesehen";
+"%@ and %lld others watched this" = "%1$@ und %2$lld weitere haben das gesehen";
+"1 episode" = "1 Folge";

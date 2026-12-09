@@ -736,4 +736,15 @@
     <string name="favourites_remove">%1$s entfernen</string>
     <string name="favourites_full">Vier gewählt. Entferne einen, um einen anderen zu wählen.</string>
     <string name="title_settings">Einstellungen</string>
+    <string name="friends_watched">Freunde, die es gesehen haben</string>
+    <string name="friends_watched_one">%1$s hat das gesehen</string>
+    <string name="friends_watched_two">%1$s und %2$s haben das gesehen</string>
+    <plurals name="friends_watched_many">
+        <item quantity="one">%1$s und %2$d weitere Person haben das gesehen</item>
+        <item quantity="other">%1$s und %2$d weitere haben das gesehen</item>
+    </plurals>
+    <plurals name="friends_watched_episodes">
+        <item quantity="one">%1$d Folge</item>
+        <item quantity="other">%1$d Folgen</item>
+    </plurals>
 </resources>
