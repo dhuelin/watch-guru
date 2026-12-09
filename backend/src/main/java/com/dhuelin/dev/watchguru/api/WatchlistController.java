@@ -130,6 +130,9 @@ public class WatchlistController {
         Long userId = currentUser.require().getId();
         WatchlistItem item = watchlist.add(
                 userId, request.titleType(), request.providerId(), request.statusOrDefault());
+        if (request.status() == WatchStatus.COMPLETED && item.getStatus() == WatchStatus.COMPLETED) {
+            item = watchlist.markWatched(userId, item.getId());
+        }
         // Search adds straight from a result row, without opening the title,
         // so this is the only chance before the library shows its name.
         translations.ensureTitle(item.getTitle(), contentLanguage.ofCurrentRequest());
@@ -144,7 +147,11 @@ public class WatchlistController {
         // An empty body is a no-op that returns current state.
         WatchlistItem item = watchlist.get(userId, itemId);
         if (request.status() != null) {
-            item = watchlist.updateStatus(userId, itemId, request.status());
+            // Watched on a series ticks its episodes too (#168), in the same
+            // transaction, so a failure cannot leave the status without them.
+            item = request.status() == WatchStatus.COMPLETED
+                    ? watchlist.markWatched(userId, itemId)
+                    : watchlist.updateStatus(userId, itemId, request.status());
         }
         if (request.rating() != null) {
             item = watchlist.rate(userId, itemId, request.rating());

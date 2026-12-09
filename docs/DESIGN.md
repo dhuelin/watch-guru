@@ -34,7 +34,7 @@ the library, and every title detail screen.
 |---|---|---|---|
 | `WATCHLIST` | Intends to watch, not started | Neutral / muted | Bookmark |
 | `WATCHING` | In progress | **Accent** — the one status that draws the eye | Play |
-| `COMPLETED` | Finished everything aired | Success | Check |
+| `COMPLETED` | Finished everything aired; shown as **Watched** | Success | Check |
 | `ON_HOLD` | Paused, intends to resume | Warning | Pause |
 | `DROPPED` | Abandoned | Muted, de-emphasised | Stop / cross |
 
@@ -271,14 +271,15 @@ Identical wording on both platforms. Users switch devices; a status called
 "Watching" on one and "In progress" on the other is the same product
 contradicting itself.
 
-| Concept | Text |
-|---|---|
-| `WATCHLIST` | Watchlist |
-| `WATCHING` | Watching |
-| `COMPLETED` | Completed |
-| `ON_HOLD` | On hold |
-| `DROPPED` | Dropped |
-| Mark watched | Mark watched |
+| Concept | Text | German |
+|---|---|---|
+| `WATCHLIST` | Watchlist | Merkliste |
+| `WATCHING` | Watching | Am Schauen |
+| `COMPLETED` | Watched | Gesehen |
+| `ON_HOLD` | On hold | Pausiert |
+| `DROPPED` | Dropped | Abgebrochen |
+| Mark watched | Mark watched | Als gesehen markieren |
+| Save for later | Add to watchlist | Auf die Merkliste |
 | Mark up to here | Mark all up to here |
 | Empty library | Nothing tracked yet. Search for a film or series to get started. |
 | Empty search | No results for "{query}". |
@@ -288,6 +289,12 @@ contradicting itself.
 
 That last one is the product's whole posture in one sentence: TMDB being down
 is not the user's problem, and their own data is unaffected.
+
+**One word per idea (#167).** A finished title is *Watched* everywhere: the
+status, the Library chip, the taste deck's swipe, the selection bar. Never
+"Completed", "Seen" or "Finished". A title saved for later is *Watchlist*,
+never "Want it" or "Want to watch". The API enum stays `COMPLETED`; only the
+words change. A title with no status has no name at all: never "Unknown".
 
 ## Empty, loading and error states
 

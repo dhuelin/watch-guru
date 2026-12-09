@@ -30,9 +30,8 @@ import dev.huelin.watchguru.api.models.WatchlistItemResponse
  * The two statuses a title can be given without opening it (#159), from a
  * selection of one or many.
  *
- * "Watched" is the Completed status, the same thing the taste deck's "seen"
- * sets. It does not tick a series' episodes, as choosing Completed on the
- * title screen does not.
+ * "Watched" is the COMPLETED status. For a series the server also ticks
+ * every aired episode (#168), wherever the status is set.
  */
 enum class QuickStatus(val status: WatchlistItemResponse.Status) {
     WATCHED(WatchlistItemResponse.Status.COMPLETED),
@@ -62,7 +61,7 @@ fun SelectionTopBar(
             // Icons, as in Google Photos: with words they left the count
             // no room on a 360dp phone in German. TalkBack reads the names.
             IconButton(onClick = { onSet(QuickStatus.WATCHED) }, enabled = count > 0) {
-                Icon(Icons.Outlined.CheckCircle, contentDescription = stringResource(R.string.action_quick_mark_watched))
+                Icon(Icons.Outlined.CheckCircle, contentDescription = stringResource(R.string.action_mark_watched))
             }
             IconButton(onClick = { onSet(QuickStatus.WATCHLIST) }, enabled = count > 0) {
                 Icon(Icons.Outlined.BookmarkBorder, contentDescription = stringResource(R.string.social_feed_want))

@@ -43,7 +43,10 @@ public final class NextEpisode {
     public static Episode of(List<Episode> aired, Collection<EpisodeWatch> watches) {
         Map<Long, Instant> watchedAt = new HashMap<>();
         for (EpisodeWatch watch : watches) {
-            watchedAt.merge(watch.getEpisode().getId(), watch.getWatchedAt(),
+            // An undated tick (#168) counts as long ago: any dated watch is
+            // more recent, and among undated ones the later episode wins.
+            Instant at = watch.getWatchedAt() == null ? Instant.EPOCH : watch.getWatchedAt();
+            watchedAt.merge(watch.getEpisode().getId(), at,
                     (a, b) -> a.isAfter(b) ? a : b);
         }
 

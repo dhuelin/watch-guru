@@ -230,8 +230,17 @@ public class WatchlistService {
         Instant when = watchedAt == null ? Instant.now() : watchedAt;
 
         EpisodeWatch existing = episodeWatches.findByUserIdAndEpisodeId(userId, episodeId).orElse(null);
-        boolean rewatch = existing != null;
-        if (existing == null) {
+        // An undated tick (a series set to Watched, #168) is replaced by the
+        // first dated viewing rather than counted beside it: it is the same
+        // viewing, now with a date. So it is not a rewatch, the count stays
+        // at one, and deleting that viewing later unticks the episode, the
+        // same as for any episode with a single viewing.
+        boolean undated = existing != null && existing.getWatchedAt() == null;
+        boolean rewatch = existing != null && !undated;
+        if (undated) {
+            existing.setWatchedAt(when);
+            episodeWatches.save(existing);
+        } else if (existing == null) {
             episodeWatches.save(new EpisodeWatch(user, episode, when));
         } else {
             existing.markWatchedAgain(when);
@@ -313,6 +322,62 @@ public class WatchlistService {
                 .orElseThrow(() -> NotFoundException.of("Series", titleId));
         Instant when = watchedAt == null ? Instant.now() : watchedAt;
         return markAll(user, title, episodes.findAiredInSeason(titleId, seasonNumber), when);
+    }
+
+    /**
+     * Ticks every aired episode of a series' main run, without a date, and
+     * leaves the library entry, if there is one, at Completed.
+     *
+     * <p>What "Watched" means for a series (#168): setting the status ticks
+     * the episodes too, so progress, Up Next and the episode list agree with
+     * it. The ticks carry no date and write no {@code watch_event}: the
+     * person said they have seen it, not when, so history, stats, the streak
+     * and the Friends feed are left as they were (user's decision,
+     * 2026-12-09). Episodes already watched keep their dates; specials are
+     * left alone, as with up-to. Not used by the taste deck.
+     */
+    @Transactional
+    public BulkMarkResult markSeriesWatched(Long userId, Long titleId) {
+        AppUser user = requireUser(userId);
+        Title title = titles.findById(titleId)
+                .filter(t -> t.getTitleType() == TitleType.TV_SERIES)
+                .orElseThrow(() -> NotFoundException.of("Series", titleId));
+        Set<Long> alreadyWatched = episodeWatches.findWatchedEpisodeIdSet(userId, titleId);
+        int newlyMarked = 0;
+        int skipped = 0;
+        for (Episode episode : episodes.findAiredByTitleId(titleId)) {
+            if (episode.getSeasonNumber() == null || episode.getSeasonNumber() <= 0) continue;
+            if (alreadyWatched.contains(episode.getId())) {
+                skipped++;
+                continue;
+            }
+            episodeWatches.save(new EpisodeWatch(user, episode, null));
+            newlyMarked++;
+        }
+        long aired = episodes.countAiredByTitleId(titleId);
+        long watched = episodeWatches.countByUserIdAndTitleId(userId, titleId);
+        BulkMarkResult result = new BulkMarkResult(titleId, newlyMarked, skipped, (int) watched, (int) aired);
+        // The person said Watched, so that is what it ends as, specials or not.
+        items.findByUserIdAndTitleId(userId, titleId).ifPresent(item -> {
+            if (item.getStatus() != WatchStatus.COMPLETED) {
+                item.transitionTo(WatchStatus.COMPLETED);
+                items.save(item);
+            }
+        });
+        return result;
+    }
+
+    /**
+     * Sets an entry to Watched (Completed) and, for a series, ticks its aired
+     * episodes too (#168), all in one transaction. A film only changes status.
+     */
+    @Transactional
+    public WatchlistItem markWatched(Long userId, Long itemId) {
+        WatchlistItem item = updateStatus(userId, itemId, WatchStatus.COMPLETED);
+        if (item.getTitle().getTitleType() == TitleType.TV_SERIES) {
+            markSeriesWatched(userId, item.getTitle().getId());
+        }
+        return requireItem(userId, itemId);
     }
 
     private BulkMarkResult markAll(AppUser user, Title title, List<Episode> upTo, Instant when) {

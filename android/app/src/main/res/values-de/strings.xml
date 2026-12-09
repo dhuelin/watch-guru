@@ -28,7 +28,7 @@
 
     <string name="status_watchlist">Merkliste</string>
     <string name="status_watching">Am Schauen</string>
-    <string name="status_completed">Abgeschlossen</string>
+    <string name="status_completed">Gesehen</string>
     <string name="status_on_hold">Pausiert</string>
     <string name="status_dropped">Abgebrochen</string>
 
@@ -699,7 +699,7 @@
     <string name="taste_welcome_body">Wische durch ein paar Serien und Filme. Watch Guru füllt deine Bibliothek und schlägt dir immer besser vor, was du als Nächstes schauen kannst.</string>
     <string name="taste_welcome_footer">Dauert etwa zwei Minuten. Du kannst es im Profil jederzeit wiederholen.</string>
     <string name="taste_seen_it">Gesehen</string>
-    <string name="taste_want_it">Will ich sehen</string>
+    <string name="taste_want_it">Merkliste</string>
     <string name="taste_not_for_me">Nichts für mich</string>
     <string name="taste_get_started">Los geht\'s</string>
     <string name="taste_close">Schließen</string>
@@ -737,7 +737,7 @@
     <string name="taste_done">Fertig</string>
     <string name="taste_learning">Lerne</string>
     <string name="taste_swipe_to_start">Wische, um zu beginnen</string>
-    <string name="taste_want_to_watch">Will ich sehen</string>
+    <string name="taste_want_to_watch">Merkliste</string>
     <string name="taste_not_interested">Kein Interesse</string>
     <string name="taste_dont_know_it">Kenne ich nicht</string>
     <string name="taste_dont_know">Kenne ich nicht</string>
@@ -757,11 +757,11 @@
     <string name="taste_reason_new">Mal etwas Neues</string>
     <string name="taste_stamp_seen">GESEHEN</string>
     <string name="taste_stamp_nope">NÖ</string>
-    <string name="taste_stamp_want">WILL</string>
+    <string name="taste_stamp_want">MERKLISTE</string>
     <string name="taste_summary_title">Deine Bibliothek ist bereit</string>
     <string name="taste_summary_line">Du magst %1$s.</string>
     <string name="taste_count_seen">Gesehen</string>
-    <string name="taste_count_want">Will ich sehen</string>
+    <string name="taste_count_want">Merkliste</string>
     <string name="taste_top_genres">Deine Top-Genres</string>
     <string name="taste_summary_hint">Du kannst ihn jederzeit im Profil unter „Geschmack verfeinern“ schärfen. Abgelehnte Titel können später wiederkommen, und die Suche zeigt immer alles.</string>
     <string name="taste_go_to_up_next">Zu „Als Nächstes“</string>
@@ -883,7 +883,6 @@
     </plurals>
     <!-- Quick status and multi-select in Library and Search (#159). -->
     <string name="cd_close_selection">Auswahl schließen</string>
-    <string name="action_quick_mark_watched">Als gesehen markieren</string>
     <string name="action_select">Auswählen</string>
     <plurals name="selection_count">
         <item quantity="one">%1$d ausgewählt</item>

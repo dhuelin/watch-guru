@@ -10,7 +10,10 @@ import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
+import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.tracking.service.EpisodeListService;
 import com.dhuelin.dev.watchguru.tracking.service.SeriesProgressCounts;
 import com.dhuelin.dev.watchguru.tracking.service.UpNextService;
@@ -50,6 +53,8 @@ class EpisodeListingAndBulkMarkTest {
     @Autowired private AppUserRepository users;
     @Autowired private TitleRepository titles;
     @Autowired private SeasonRepository seasons;
+    @Autowired private WatchlistItemRepository items;
+    @Autowired private WatchEventRepository watchEvents;
 
     private AppUser user;
     private Title series;
@@ -235,6 +240,64 @@ class EpisodeListingAndBulkMarkTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(
                         () -> watchlist.markSeasonWatched(user.getId(), film.getId(), 1, Instant.now()))
                 .isInstanceOf(com.dhuelin.dev.watchguru.common.NotFoundException.class);
+    }
+
+    // --- mark the whole series watched (#168) -------------------------------
+
+    @Test
+    @DisplayName("Watched on a series ticks every aired main-run episode and ends Completed")
+    void watchedSeriesTicksItsEpisodes() {
+        WatchlistItem item = items.save(new WatchlistItem(user, series, WatchStatus.WATCHLIST));
+        watchlist.logEpisodeWatched(user.getId(), seasonOne.getFirst().getId(), Instant.now(), null);
+
+        var result = watchlist.markSeriesWatched(user.getId(), series.getId());
+
+        // 5 aired in seasons 1 and 2, one already watched; the special and
+        // the unaired S02E03 are left alone.
+        assertThat(result.newlyMarked()).isEqualTo(4);
+        assertThat(result.alreadyWatched()).isEqualTo(1);
+        var listing = episodeList.seasonsFor(user.getId(), series.getId());
+        var specials = listing.seasons().stream().filter(s -> s.seasonNumber() == 0).findFirst().orElseThrow();
+        assertThat(specials.watchedEpisodes()).isZero();
+        assertThat(items.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(WatchStatus.COMPLETED);
+
+        // Undated: nothing lands in the history, so stats and the feed are
+        // untouched; the one dated watch keeps its date.
+        assertThat(watchEvents.findByUserIdAndTitleIdOrderByWatchedAtDesc(user.getId(), series.getId())).hasSize(1);
+
+        // Twice is the same as once: no rewatches.
+        assertThat(watchlist.markSeriesWatched(user.getId(), series.getId()).newlyMarked()).isZero();
+    }
+
+    @Test
+    @DisplayName("a dated viewing of an undated tick replaces it rather than counting as a rewatch")
+    void datedViewingReplacesUndatedTick() {
+        watchlist.markSeriesWatched(user.getId(), series.getId());
+        Episode first = seasonOne.getFirst();
+
+        var event = watchlist.logEpisodeWatched(user.getId(), first.getId(), Instant.now(), null);
+
+        assertThat(event.isRewatch()).isFalse();
+        // Deleting that one viewing unticks the episode, as for any single viewing.
+        watchlist.deleteWatchEvent(user.getId(), event.getId());
+        var listing = episodeList.seasonsFor(user.getId(), series.getId());
+        var one = listing.seasons().stream().filter(s -> s.seasonNumber() == 1).findFirst().orElseThrow();
+        assertThat(one.watchedEpisodes()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("markWatched ticks a series' episodes and only sets a film's status")
+    void markWatchedTicksSeriesNotFilms() {
+        WatchlistItem seriesItem = items.save(new WatchlistItem(user, series, WatchStatus.WATCHING));
+        var updated = watchlist.markWatched(user.getId(), seriesItem.getId());
+        assertThat(updated.getStatus()).isEqualTo(WatchStatus.COMPLETED);
+        var listing = episodeList.seasonsFor(user.getId(), series.getId());
+        var two = listing.seasons().stream().filter(s -> s.seasonNumber() == 2).findFirst().orElseThrow();
+        assertThat(two.watchedEpisodes()).isEqualTo(2);
+
+        Title film = titles.save(new Title(8_500_000L + System.nanoTime() % 100_000, TitleType.MOVIE, "A Film"));
+        WatchlistItem filmItem = items.save(new WatchlistItem(user, film, WatchStatus.WATCHLIST));
+        assertThat(watchlist.markWatched(user.getId(), filmItem.getId()).getStatus()).isEqualTo(WatchStatus.COMPLETED);
     }
 
     // --- batched progress --------------------------------------------------

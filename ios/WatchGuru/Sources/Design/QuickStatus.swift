@@ -4,9 +4,8 @@ import WatchGuruAPI
 /// The two statuses a title can be given without opening it (#159): from a
 /// long press on one title, or from the bar under a selection of many.
 ///
-/// "Watched" is the Completed status, the same thing the taste deck's "seen"
-/// sets. It does not tick a series' episodes, as choosing Completed on the
-/// title screen does not.
+/// "Watched" is the COMPLETED status. For a series the server also ticks
+/// every aired episode (#168), wherever the status is set.
 enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
     case watched = "COMPLETED"  // not copy
     case watchlist = "WATCHLIST"  // not copy
@@ -16,7 +15,7 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
     /// The verb on a menu item, for a title that is not in this state yet.
     var action: LocalizedStringKey {
         switch self {
-        case .watched: "Mark as watched"
+        case .watched: "Mark watched"
         case .watchlist: "Add to watchlist"
         }
     }

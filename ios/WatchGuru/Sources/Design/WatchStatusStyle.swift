@@ -43,7 +43,7 @@ extension WatchlistItemResponse.Status {
             WatchStatusStyle(color: .accentColor, symbol: "play.circle.fill", label: "Watching")
         case .completed:
             WatchStatusStyle(
-                color: .positive, symbol: "checkmark.circle.fill", label: "Completed", textColor: .secondary)
+                color: .positive, symbol: "checkmark.circle.fill", label: "Watched", textColor: .secondary)
         case .onHold:
             WatchStatusStyle(
                 color: .caution, symbol: "pause.circle", label: "On hold", textColor: .secondary)

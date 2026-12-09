@@ -282,7 +282,6 @@
 "Something went wrong." = "Etwas ist schiefgelaufen.";
 "Watchlist" = "Merkliste";
 "Watching" = "Am Schauen";
-"Completed" = "Abgeschlossen";
 "On hold" = "Pausiert";
 "Dropped" = "Abgebrochen";
 "Stream" = "Abo";
@@ -345,7 +344,6 @@
 "Showing: %@" = "Angezeigt: %@";
 "Nothing on your watchlist" = "Nichts auf deiner Merkliste";
 "Nothing you're watching" = "Nichts, was du gerade schaust";
-"Nothing completed" = "Nichts abgeschlossen";
 "Nothing on hold" = "Nichts pausiert";
 "Nothing dropped" = "Nichts abgebrochen";
 "Remove %@ from your library?" = "%@ aus der Bibliothek entfernen?";
@@ -647,8 +645,6 @@
 "Skip setup" = "Einrichtung überspringen";
 "Let's learn your taste" = "Lass uns deinen Geschmack kennenlernen";
 "Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next." = "Wische durch ein paar Serien und Filme. Watch Guru füllt deine Bibliothek und schlägt dir immer besser vor, was du als Nächstes schauen kannst.";
-"Seen it" = "Gesehen";
-"Want it" = "Will ich sehen";
 "Not for me" = "Nichts für mich";
 "Get started" = "Los geht's";
 "Takes about two minutes. You can do it again in Profile." = "Dauert etwa zwei Minuten. Du kannst es im Profil jederzeit wiederholen.";
@@ -679,7 +675,6 @@
 "%lld of about %lld" = "%lld von etwa %lld";
 "Learning" = "Lerne";
 "Swipe to start" = "Wische, um zu beginnen";
-"Want to watch" = "Will ich sehen";
 "Not interested" = "Kein Interesse";
 "Don't know it" = "Kenne ich nicht";
 "Don't know" = "Kenne ich nicht";
@@ -687,7 +682,7 @@
 "That's all for now" = "Das war's fürs Erste";
 "You have sorted every card we had. More arrive as new titles come out." = "Du hast alle Karten sortiert, die wir hatten. Neue kommen, sobald neue Titel erscheinen.";
 "See your taste" = "Deinen Geschmack ansehen";
-"Marked as seen" = "Als gesehen markiert";
+"Marked as watched" = "Als gesehen markiert";
 "Added to your watchlist" = "Zu deiner Merkliste hinzugefügt";
 "Not for you. It can come back in a few months." = "Nichts für dich. Der Titel kann in ein paar Monaten wiederkommen.";
 "Skipped" = "Übersprungen";
@@ -699,12 +694,11 @@
 "Picked for you" = "Für dich ausgewählt";
 "In your genres" = "In deinen Genres";
 "Trying something new" = "Mal etwas Neues";
-"SEEN" = "GESEHEN";
+"WATCHED" = "GESEHEN";
 "NOPE" = "NÖ";
-"WANT" = "WILL";
+"WATCHLIST" = "MERKLISTE";
 "Close" = "Schließen";
 "Your library is ready" = "Deine Bibliothek ist bereit";
-"Seen" = "Gesehen";
 "Your top genres" = "Deine Top-Genres";
 "Sharpen it any time in Profile, under Tune your taste. Titles you passed on can come back later, and Search always shows everything." = "Du kannst ihn jederzeit im Profil unter „Geschmack verfeinern“ schärfen. Abgelehnte Titel können später wiederkommen, und die Suche zeigt immer alles.";
 "Go to Up Next" = "Zu „Als Nächstes“";
@@ -855,7 +849,6 @@
 "Use at least one letter" = "Mindestens einen Buchstaben verwenden";
 
 /* Quick status and multi-select in Library and Search (#159). */
-"Mark as watched" = "Als gesehen markieren";
 "Select" = "Auswählen";
 "Select titles" = "Titel auswählen";
 "%lld selected" = "%lld ausgewählt";
@@ -863,3 +856,4 @@
 "Remove %lld titles from your library?" = "%lld Titel aus der Bibliothek entfernen?";
 "Remove 1 title from your library?" = "1 Titel aus der Bibliothek entfernen?";
 "Their status and your ratings go with them. Your viewing history is kept." = "Status und Bewertungen werden mit entfernt. Dein Verlauf bleibt erhalten.";
+"Nothing watched" = "Nichts gesehen";

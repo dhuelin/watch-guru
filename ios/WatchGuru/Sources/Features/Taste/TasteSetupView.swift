@@ -114,8 +114,8 @@ private struct TasteWelcomeStep: View {
             HStack(spacing: 8) {
                 // Physical directions on purpose: the swipe is to the right
                 // whatever the language, so these arrows must not mirror.
-                GestureHint(systemImage: "arrow.right", tint: .positive, text: "Seen it") // a11y: physical
-                GestureHint(systemImage: "arrow.up", tint: .accentColor, text: "Want it")
+                GestureHint(systemImage: "arrow.right", tint: .positive, text: "Watched") // a11y: physical
+                GestureHint(systemImage: "arrow.up", tint: .accentColor, text: "Watchlist")
                 GestureHint(systemImage: "arrow.left", tint: .caution, text: "Not for me") // a11y: physical
             }
             .padding(.top, 20)
@@ -350,8 +350,8 @@ private struct TasteSummaryStep: View {
                             .textCase(.uppercase)
                             .padding(.top, 24)
                         HStack(spacing: 10) {
-                            CountTile(count: profile.seen, label: "Seen", tint: .positive)
-                            CountTile(count: profile.want, label: "Want to watch", tint: .accentColor)
+                            CountTile(count: profile.seen, label: "Watched", tint: .positive)
+                            CountTile(count: profile.want, label: "Watchlist", tint: .accentColor)
                             CountTile(count: profile.notInterested, label: "Not for me", tint: .caution)
                         }
                         .padding(.top, 10)

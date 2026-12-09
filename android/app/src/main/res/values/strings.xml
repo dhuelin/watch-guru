@@ -18,7 +18,7 @@
 
     <string name="status_watchlist">Watchlist</string>
     <string name="status_watching">Watching</string>
-    <string name="status_completed">Completed</string>
+    <string name="status_completed">Watched</string>
     <string name="status_on_hold">On hold</string>
     <string name="status_dropped">Dropped</string>
 
@@ -751,8 +751,8 @@
     <string name="taste_welcome_title">Let\'s learn your taste</string>
     <string name="taste_welcome_body">Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next.</string>
     <string name="taste_welcome_footer">Takes about two minutes. You can do it again in Profile.</string>
-    <string name="taste_seen_it">Seen it</string>
-    <string name="taste_want_it">Want it</string>
+    <string name="taste_seen_it">Watched</string>
+    <string name="taste_want_it">Watchlist</string>
     <string name="taste_not_for_me">Not for me</string>
     <string name="taste_get_started">Get started</string>
     <string name="taste_close">Close</string>
@@ -790,7 +790,7 @@
     <string name="taste_done">Done</string>
     <string name="taste_learning">Learning</string>
     <string name="taste_swipe_to_start">Swipe to start</string>
-    <string name="taste_want_to_watch">Want to watch</string>
+    <string name="taste_want_to_watch">Watchlist</string>
     <string name="taste_not_interested">Not interested</string>
     <string name="taste_dont_know_it">Don\'t know it</string>
     <string name="taste_dont_know">Don\'t know</string>
@@ -798,7 +798,7 @@
     <string name="taste_all_done_title">That\'s all for now</string>
     <string name="taste_all_done_body">You have sorted every card we had. More arrive as new titles come out.</string>
     <string name="taste_see_your_taste">See your taste</string>
-    <string name="taste_feedback_seen">Marked as seen</string>
+    <string name="taste_feedback_seen">Marked as watched</string>
     <string name="taste_feedback_want">Added to your watchlist</string>
     <string name="taste_feedback_not_interested">Not for you. It can come back in a few months.</string>
     <string name="taste_feedback_skipped">Skipped</string>
@@ -808,13 +808,13 @@
     <string name="taste_reason_picked">Picked for you</string>
     <string name="taste_reason_genres">In your genres</string>
     <string name="taste_reason_new">Trying something new</string>
-    <string name="taste_stamp_seen">SEEN</string>
+    <string name="taste_stamp_seen">WATCHED</string>
     <string name="taste_stamp_nope">NOPE</string>
-    <string name="taste_stamp_want">WANT</string>
+    <string name="taste_stamp_want">WATCHLIST</string>
     <string name="taste_summary_title">Your library is ready</string>
     <string name="taste_summary_line">You like %1$s.</string>
-    <string name="taste_count_seen">Seen</string>
-    <string name="taste_count_want">Want to watch</string>
+    <string name="taste_count_seen">Watched</string>
+    <string name="taste_count_want">Watchlist</string>
     <string name="taste_top_genres">Your top genres</string>
     <string name="taste_summary_hint">Sharpen it any time in Profile, under Tune your taste. Titles you passed on can come back later, and Search always shows everything.</string>
     <string name="taste_go_to_up_next">Go to Up Next</string>
@@ -936,7 +936,6 @@
     </plurals>
     <!-- Quick status and multi-select in Library and Search (#159). -->
     <string name="cd_close_selection">Close selection</string>
-    <string name="action_quick_mark_watched">Mark as watched</string>
     <string name="action_select">Select</string>
     <plurals name="selection_count">
         <item quantity="one">%1$d selected</item>
