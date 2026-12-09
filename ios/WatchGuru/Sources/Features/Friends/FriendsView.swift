@@ -66,6 +66,8 @@ struct FriendsView: View {
         // Every time the tab comes back into view: the screens it opens are
         // where counts and requests change.
         .task { await load() }
+        // Somebody just blocked leaves the feed and the results.
+        .onChange(of: session.socialRevision) { Task { await load() } }
         .navigationDestination(item: $openList) { destination in
             PeopleListView(kind: destination.kind, handle: destination.handle)
         }
@@ -426,6 +428,7 @@ struct FriendsView: View {
         do {
             let status = try await session.client.socialStatus()
             state = .content(status)
+            session.friendsBadge = Session.friendsBadge(status)
             if let own = status.profile, !own.hidden, own.guidelinesAccepted {
                 await loadFeed()
                 await loadNewestRecommendation(unseen: own.unseenRecommendations)

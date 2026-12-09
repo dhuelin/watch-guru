@@ -800,3 +800,13 @@
 
 /* Library row: episodes still to watch. */
 "%lld left" = "%lld left";
+"Discard your changes?" = "Discard your changes?";
+"Discard changes" = "Discard changes";
+"Follow back" = "Follow back";
+"Not now" = "Not now";
+"Block %@" = "Block %@";
+"%@ asked to follow you." = "%@ asked to follow you.";
+"@%@ is available" = "@%@ is available";
+"@%@ is taken" = "@%@ is taken";
+"That handle isn't allowed" = "That handle isn't allowed";
+"Use at least one letter" = "Use at least one letter";

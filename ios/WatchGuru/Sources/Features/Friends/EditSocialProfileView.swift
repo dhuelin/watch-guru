@@ -20,6 +20,24 @@ struct EditSocialProfileView: View {
     @State private var shareWatching = false
     @State private var isSaving = false
     @State private var failure: APIFailure?
+    /// What the server says about the handle as typed, once it has paused.
+    @State private var handleCheck: HandleCheckResponse.Result?
+    /// The form as loaded, to tell whether closing it would lose anything.
+    @State private var original: Snapshot?
+    @State private var confirmingDiscard = false
+
+    private struct Snapshot: Equatable {
+        var handle: String
+        var name: String
+        var visibility: WatchGuruAPI.Visibility
+        var shareWatching: Bool
+    }
+
+    private var current: Snapshot {
+        Snapshot(handle: handle, name: name, visibility: visibility, shareWatching: shareWatching)
+    }
+
+    private var hasChanges: Bool { original.map { $0 != current } ?? false }
 
     private var creating: Bool { state.value?.profile == nil }
 
@@ -28,6 +46,7 @@ struct EditSocialProfileView: View {
 
     private var canSave: Bool {
         !isSaving && handle.count >= 3
+            && handleCheck != .taken && handleCheck != .invalid && handleCheck != .notAllowed
             && !name.trimmingCharacters(in: .whitespaces).isEmpty
             && (!needsAgreement || accepted)
     }
@@ -47,7 +66,14 @@ struct EditSocialProfileView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
+                Button("Cancel") {
+                    if hasChanges { confirmingDiscard = true } else { dismiss() }
+                }
+                .confirmationDialog("Discard your changes?", isPresented: $confirmingDiscard,
+                                    titleVisibility: .visible) {
+                    Button("Discard changes", role: .destructive) { dismiss() }
+                    Button("Keep editing", role: .cancel) {}
+                }
             }
             ToolbarItem(placement: .confirmationAction) {
                 if isSaving {
@@ -61,6 +87,21 @@ struct EditSocialProfileView: View {
             }
         }
         .task { await load() }
+        // A swipe down would lose the changes without asking.
+        .interactiveDismissDisabled(hasChanges)
+        // Checked once typing pauses, not on every key.
+        .task(id: handle) {
+            handleCheck = nil
+            guard handle.count >= 3 else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            handleCheck = try? await session.client.checkHandle(handle)
+            // Said out loud too: the hint changes under the field, out of
+            // VoiceOver's focus.
+            if let message = handleCheckMessage {
+                AccessibilityNotification.Announcement(message).post()
+            }
+        }
         .screenView(.friendsEdit)
     }
 
@@ -88,6 +129,7 @@ struct EditSocialProfileView: View {
                     }
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
+                    handleHint
                     Text("3 to 30 letters, numbers or underscores. People find you by it.")
                     Text("Shown to other people. It doesn't have to be your real name.")
                 }
@@ -150,6 +192,38 @@ struct EditSocialProfileView: View {
         .onChange(of: name) { failure = nil }
     }
 
+    private var handleCheckMessage: String? {
+        switch handleCheck {
+        case .available: String(localized: "@\(handle) is available")
+        case .taken: String(localized: "@\(handle) is taken")
+        case .notAllowed: String(localized: "That handle isn't allowed")
+        case .invalid: String(localized: "Use at least one letter")
+        case .yours, nil: nil
+        }
+    }
+
+    /// What the check said, worded for the person typing. Nothing while it
+    /// is still out, or for the handle they already have.
+    @ViewBuilder
+    private var handleHint: some View {
+        switch handleCheck {
+        case .available:
+            Label("@\(handle) is available", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+        case .taken:
+            Label("@\(handle) is taken", systemImage: "xmark.circle.fill")
+                .foregroundStyle(.red)
+        case .notAllowed:
+            Label("That handle isn't allowed", systemImage: "xmark.circle.fill")
+                .foregroundStyle(.red)
+        case .invalid:
+            Label("Use at least one letter", systemImage: "exclamationmark.circle.fill")
+                .foregroundStyle(.orange)
+        case .yours, nil:
+            EmptyView()
+        }
+    }
+
     private func load() async {
         do {
             let status = try await session.client.socialStatus()
@@ -159,6 +233,7 @@ struct EditSocialProfileView: View {
                 visibility = own.visibility
                 shareWatching = own.shareWatching
             }
+            original = current
             state = .content(status)
         } catch {
             state = .failed(error)

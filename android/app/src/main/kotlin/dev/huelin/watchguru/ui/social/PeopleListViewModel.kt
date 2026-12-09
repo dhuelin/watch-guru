@@ -12,6 +12,7 @@ import dev.huelin.watchguru.ui.navigation.Routes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -58,12 +59,21 @@ class PeopleListViewModel @Inject constructor(
     private val _failure = MutableStateFlow<ApiResult.Failure?>(null)
     val failure: StateFlow<ApiResult.Failure?> = _failure.asStateFlow()
 
+    /**
+     * Requests accepted on this screen: their rows stay, offering to follow
+     * back, until the user leaves.
+     */
+    private val _accepted = MutableStateFlow<Set<String>>(emptySet())
+    val accepted: StateFlow<Set<String>> = _accepted.asStateFlow()
+
     private var nextPage = 0
     private var exhausted = false
     private var loadingMore = false
 
     init {
         load()
+        // Somebody blocked from a profile opened here leaves the list.
+        viewModelScope.launch { social.peopleChanges.drop(1).collect { load() } }
     }
 
     fun load() {
@@ -110,7 +120,38 @@ class PeopleListViewModel @Inject constructor(
         PeopleList.BLOCKED -> social.blocked(page)
     }
 
-    fun accept(handle: String) = answer(handle) { social.accept(it) }
+    /**
+     * Accepts, and keeps the row to offer following back, the way Instagram
+     * does: the moment someone is let in is when following them is wanted.
+     */
+    fun accept(handle: String) = act(handle) {
+        when (val result = social.accept(handle)) {
+            is ApiResult.Success -> _accepted.value += handle
+            is ApiResult.Failure -> _failure.value = result
+        }
+    }
+
+    fun followBack(handle: String) = act(handle) {
+        when (val result = social.follow(handle)) {
+            is ApiResult.Success -> {
+                val people = (_people.value as? UiState.Content)?.value.orEmpty()
+                _people.value = UiState.Content(
+                    people.map { if (it.handle == handle) it.copy(followState = result.value) else it },
+                )
+            }
+            is ApiResult.Failure -> _failure.value = result
+        }
+    }
+
+    private fun act(handle: String, block: suspend () -> Unit) {
+        if (handle in _pending.value) return
+        viewModelScope.launch {
+            _pending.value += handle
+            block()
+            _pending.value -= handle
+        }
+    }
+
     fun decline(handle: String) = answer(handle) { social.decline(it) }
     fun unblock(handle: String) = answer(handle) { social.unblock(it) }
 

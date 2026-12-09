@@ -98,6 +98,7 @@ struct RecommendationsView: View {
             state = page.isEmpty ? .empty : .content(page)
             if let newest = page.first {
                 try? await session.client.recommendationsSeen(throughId: newest.id)
+                await session.refreshFriendsBadge()
                 seen()
             }
         } catch {

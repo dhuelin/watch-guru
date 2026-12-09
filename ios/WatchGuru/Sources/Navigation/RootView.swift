@@ -31,6 +31,7 @@ struct RootView: View {
             guard scenePhase == .active else { return }
             _ = await session.offline.sync()
             pending = await session.offline.pendingCount()
+            await session.refreshFriendsBadge()
         }
         // Once signed in rather than at launch: a consent form in front of
         // the sign-in screen would be the first thing a new user ever saw of
@@ -75,6 +76,7 @@ struct RootView: View {
                 Tab("Friends", systemImage: "person.2") {
                     NavigationStack { FriendsView() }.adBanner()
                 }
+                .badge(session.friendsBadge)
                 Tab("Profile", systemImage: "person") {
                     NavigationStack { ProfileView() }.adBanner()
                 }
@@ -96,6 +98,7 @@ struct RootView: View {
                 NavigationStack { FriendsView() }
                     .adBanner()
                     .tabItem { Label("Friends", systemImage: "person.2") }
+                    .badge(session.friendsBadge)
                 NavigationStack { ProfileView() }
                     .adBanner()
                     .tabItem { Label("Profile", systemImage: "person") }

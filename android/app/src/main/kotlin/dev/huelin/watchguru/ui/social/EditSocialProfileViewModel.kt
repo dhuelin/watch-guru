@@ -3,14 +3,21 @@ package dev.huelin.watchguru.ui.social
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.api.models.HandleCheckResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.Visibility
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.ui.components.UiState
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -51,8 +58,27 @@ class EditSocialProfileViewModel @Inject constructor(
     private val _saved = MutableStateFlow(false)
     val saved: StateFlow<Boolean> = _saved.asStateFlow()
 
+    /** What the server says about the handle as typed, once typing pauses. */
+    private val _handleCheck = MutableStateFlow<HandleCheckResponse.Result?>(null)
+    val handleCheck: StateFlow<HandleCheckResponse.Result?> = _handleCheck.asStateFlow()
+
+    /** The form as loaded, to tell whether closing it would lose anything. */
+    private var original = Form()
+
+    /** Whether leaving now would throw away edits; the guideline tick does not count. */
+    fun hasChanges(): Boolean = _form.value.copy(accepted = false) != original
+
     init {
         load()
+        @OptIn(FlowPreview::class)
+        viewModelScope.launch {
+            _form.map { it.handle }.distinctUntilChanged().onEach { _handleCheck.value = null }
+                .debounce(HANDLE_CHECK_DELAY_MS)
+                .collectLatest { handle ->
+                    if (handle.length < 3) return@collectLatest
+                    _handleCheck.value = (social.checkHandle(handle) as? ApiResult.Success)?.value
+                }
+        }
     }
 
     fun load() {
@@ -64,6 +90,7 @@ class EditSocialProfileViewModel @Inject constructor(
                         _form.value = Form(own.handle, own.name, own.visibility, accepted = false,
                             shareWatching = own.shareWatching)
                     }
+                    original = _form.value.copy(accepted = false)
                     _status.value = UiState.Content(result.value)
                 }
                 is ApiResult.Failure -> _status.value = UiState.Error(result)
@@ -110,6 +137,8 @@ class EditSocialProfileViewModel @Inject constructor(
         }
     }
 }
+
+private const val HANDLE_CHECK_DELAY_MS = 400L
 
 internal fun cleanHandle(value: String): String =
     value.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }.take(30)

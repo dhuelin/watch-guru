@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.social
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,6 +35,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -49,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.HandleCheckResponse
 import dev.huelin.watchguru.api.models.Visibility
 import dev.huelin.watchguru.data.SocialCodes
 import dev.huelin.watchguru.data.socialCode
@@ -66,9 +72,39 @@ fun EditSocialProfileScreen(
     val saving by viewModel.saving.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
+    val handleCheck by viewModel.handleCheck.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
+    var confirmingDiscard by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(saved) { if (saved) onBack() }
+
+    // Back, by button or gesture, asks before throwing edits away.
+    val leave: () -> Unit = {
+        if (viewModel.hasChanges()) {
+            confirmingDiscard = true
+        } else {
+            onBack()
+        }
+    }
+    // Only while there is something to lose, so predictive back still
+    // previews the way out otherwise.
+    BackHandler(enabled = !saved && viewModel.hasChanges()) { confirmingDiscard = true }
+    if (confirmingDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmingDiscard = false },
+            title = { Text(stringResource(R.string.social_discard_title)) },
+            confirmButton = {
+                TextButton(onClick = { confirmingDiscard = false; onBack() }) {
+                    Text(stringResource(R.string.social_discard))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingDiscard = false }) {
+                    Text(stringResource(R.string.social_keep_editing))
+                }
+            },
+        )
+    }
 
     val current = (status as? UiState.Content)?.value
     val creating = current?.profile == null
@@ -80,7 +116,7 @@ fun EditSocialProfileScreen(
                     Text(stringResource(if (creating) R.string.social_create_profile else R.string.social_edit_profile))
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = leave) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
@@ -104,8 +140,38 @@ fun EditSocialProfileScreen(
                         onValueChange = viewModel::setHandle,
                         label = { Text(stringResource(R.string.social_handle_label)) },
                         prefix = { Text("@") },
-                        supportingText = { Text(stringResource(R.string.social_handle_supporting)) },
-                        isError = code == SocialCodes.HANDLE_TAKEN || code == SocialCodes.HANDLE_INVALID,
+                        supportingText = {
+                            // What the server said about the handle as typed,
+                            // read out once it arrives; the rule otherwise.
+                            // Only the result is a live region, so typing
+                            // does not make TalkBack read the rule each time.
+                            val hint = when (handleCheck) {
+                                HandleCheckResponse.Result.AVAILABLE ->
+                                    stringResource(R.string.social_handle_available, form.handle)
+                                HandleCheckResponse.Result.TAKEN ->
+                                    stringResource(R.string.social_handle_taken_hint, form.handle)
+                                HandleCheckResponse.Result.NOT_ALLOWED -> stringResource(R.string.social_handle_not_allowed)
+                                HandleCheckResponse.Result.INVALID -> stringResource(R.string.social_handle_needs_letter)
+                                HandleCheckResponse.Result.YOURS, null -> null
+                            }
+                            if (hint != null) {
+                                Text(
+                                    hint,
+                                    color = if (handleCheck == HandleCheckResponse.Result.AVAILABLE) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        androidx.compose.ui.graphics.Color.Unspecified
+                                    },
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                )
+                            } else {
+                                Text(stringResource(R.string.social_handle_supporting))
+                            }
+                        },
+                        isError = code == SocialCodes.HANDLE_TAKEN || code == SocialCodes.HANDLE_INVALID ||
+                            handleCheck == HandleCheckResponse.Result.TAKEN ||
+                            handleCheck == HandleCheckResponse.Result.NOT_ALLOWED ||
+                            handleCheck == HandleCheckResponse.Result.INVALID,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.None,
@@ -223,6 +289,9 @@ fun EditSocialProfileScreen(
                     Button(
                         onClick = viewModel::save,
                         enabled = !saving && form.handle.length >= 3 && form.name.isNotBlank() &&
+                            handleCheck != HandleCheckResponse.Result.TAKEN &&
+                            handleCheck != HandleCheckResponse.Result.NOT_ALLOWED &&
+                            handleCheck != HandleCheckResponse.Result.INVALID &&
                             (!needsAgreement || form.accepted),
                         modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
                     ) {

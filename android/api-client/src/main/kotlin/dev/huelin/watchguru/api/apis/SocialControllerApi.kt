@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
 
 import dev.huelin.watchguru.api.models.FeedPageResponse
 import dev.huelin.watchguru.api.models.FollowResponse
+import dev.huelin.watchguru.api.models.HandleCheckResponse
 import dev.huelin.watchguru.api.models.LikesResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
 import dev.huelin.watchguru.api.models.Recommend
@@ -46,6 +47,19 @@ interface SocialControllerApi {
      */
     @PUT("api/v1/social/blocks/{handle}")
     suspend fun blockUser(@Path("handle") handle: kotlin.String): Response<Unit>
+
+    /**
+     * GET api/v1/social/handles/{handle}
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param handle 
+     * @return [HandleCheckResponse]
+     */
+    @GET("api/v1/social/handles/{handle}")
+    suspend fun checkSocialHandle(@Path("handle") handle: kotlin.String): Response<HandleCheckResponse>
 
     /**
      * DELETE api/v1/social/requests/{handle}

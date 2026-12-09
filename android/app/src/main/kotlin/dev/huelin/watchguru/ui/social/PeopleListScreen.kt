@@ -16,6 +16,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.UiState
 
@@ -48,6 +50,7 @@ fun PeopleListScreen(
     val people by viewModel.people.collectAsStateWithLifecycle()
     val pending by viewModel.pending.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
+    val accepted by viewModel.accepted.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val kind = viewModel.kind
 
@@ -115,8 +118,28 @@ fun PeopleListScreen(
                         // person who blocked it either; the row is for
                         // unblocking.
                         onClick = if (kind == PeopleList.BLOCKED) null else { { onOpenUser(user.handle) } },
-                        trailing = when (kind) {
-                            PeopleList.REQUESTS -> {
+                        trailing = when {
+                            kind == PeopleList.REQUESTS && user.handle in accepted -> {
+                                {
+                                    when (user.followState) {
+                                        FollowState.NONE -> Button(
+                                            onClick = { viewModel.followBack(user.handle) },
+                                            enabled = !busy,
+                                        ) { Text(stringResource(R.string.social_follow_back)) }
+                                        FollowState.REQUESTED -> Text(
+                                            stringResource(R.string.social_requested),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        FollowState.FOLLOWING -> Text(
+                                            stringResource(R.string.social_following_state),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                            kind == PeopleList.REQUESTS -> {
                                 {
                                     Row {
                                         OutlinedButton(onClick = { viewModel.decline(user.handle) }, enabled = !busy) {
@@ -129,7 +152,7 @@ fun PeopleListScreen(
                                     }
                                 }
                             }
-                            PeopleList.BLOCKED -> {
+                            kind == PeopleList.BLOCKED -> {
                                 {
                                     OutlinedButton(onClick = { viewModel.unblock(user.handle) }, enabled = !busy) {
                                         Text(stringResource(R.string.social_unblock))

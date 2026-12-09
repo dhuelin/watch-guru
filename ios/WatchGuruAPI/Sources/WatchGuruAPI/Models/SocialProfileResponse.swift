@@ -19,11 +19,13 @@ public struct SocialProfileResponse: Sendable, Codable, Hashable {
     public var handle: String
     public var isYou: Bool
     public var name: String
+    /** This person has asked to follow the caller and is waiting for an answer, so the profile can offer Accept and Decline. Optional, for older servers. */
+    public var requestedYou: Bool?
     public var requiresApproval: Bool
     /** Whether the caller may see what this person has been watching: they share it, and the caller is an approved follower or the person themselves. */
     public var watchingVisible: Bool
 
-    public init(canFollow: Bool, connectionsVisible: Bool, followState: FollowState, followers: Int, following: Int, followsYou: Bool, handle: String, isYou: Bool, name: String, requiresApproval: Bool, watchingVisible: Bool) {
+    public init(canFollow: Bool, connectionsVisible: Bool, followState: FollowState, followers: Int, following: Int, followsYou: Bool, handle: String, isYou: Bool, name: String, requestedYou: Bool? = nil, requiresApproval: Bool, watchingVisible: Bool) {
         self.canFollow = canFollow
         self.connectionsVisible = connectionsVisible
         self.followState = followState
@@ -33,6 +35,7 @@ public struct SocialProfileResponse: Sendable, Codable, Hashable {
         self.handle = handle
         self.isYou = isYou
         self.name = name
+        self.requestedYou = requestedYou
         self.requiresApproval = requiresApproval
         self.watchingVisible = watchingVisible
     }
@@ -47,6 +50,7 @@ public struct SocialProfileResponse: Sendable, Codable, Hashable {
         case handle
         case isYou
         case name
+        case requestedYou
         case requiresApproval
         case watchingVisible
     }
@@ -64,6 +68,7 @@ public struct SocialProfileResponse: Sendable, Codable, Hashable {
         try container.encode(handle, forKey: .handle)
         try container.encode(isYou, forKey: .isYou)
         try container.encode(name, forKey: .name)
+        try container.encodeIfPresent(requestedYou, forKey: .requestedYou)
         try container.encode(requiresApproval, forKey: .requiresApproval)
         try container.encode(watchingVisible, forKey: .watchingVisible)
     }

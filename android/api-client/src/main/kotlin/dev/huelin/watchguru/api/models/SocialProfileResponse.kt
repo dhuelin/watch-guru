@@ -43,6 +43,7 @@ import kotlinx.serialization.Contextual
  * @param name 
  * @param requiresApproval 
  * @param watchingVisible Whether the caller may see what this person has been watching: they share it, and the caller is an approved follower or the person themselves.
+ * @param requestedYou This person has asked to follow the caller and is waiting for an answer, so the profile can offer Accept and Decline. Optional, for older servers.
  */
 @Serializable
 
@@ -81,7 +82,11 @@ data class SocialProfileResponse (
 
     /* Whether the caller may see what this person has been watching: they share it, and the caller is an approved follower or the person themselves. */
     @SerialName(value = "watchingVisible")
-    val watchingVisible: kotlin.Boolean
+    val watchingVisible: kotlin.Boolean,
+
+    /* This person has asked to follow the caller and is waiting for an answer, so the profile can offer Accept and Decline. Optional, for older servers. */
+    @SerialName(value = "requestedYou")
+    val requestedYou: kotlin.Boolean? = null
 
 ) {
 
