@@ -291,15 +291,17 @@ private struct UpNextRow: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(large ? 3 : 1)
 
-                        if entry.airedEpisodes > 0 {
-                            ProgressView(
-                                value: Double(entry.watchedEpisodes),
-                                total: Double(entry.airedEpisodes)
-                            )
-                            .accessibilityLabel(
-                                "\(entry.watchedEpisodes) of \(entry.airedEpisodes) episodes watched"
-                            )
-                        }
+                        // Always laid out, hidden when there is nothing to
+                        // count, so every queue row is the same height.
+                        ProgressView(
+                            value: Double(entry.watchedEpisodes),
+                            total: Double(max(entry.airedEpisodes, 1))
+                        )
+                        .opacity(entry.airedEpisodes > 0 ? 1 : 0)
+                        .accessibilityHidden(entry.airedEpisodes == 0)
+                        .accessibilityLabel(
+                            "\(entry.watchedEpisodes) of \(entry.airedEpisodes) episodes watched"
+                        )
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -578,15 +580,17 @@ private struct UpNextQueueRow: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                        if entry.airedEpisodes > 0 {
-                            ProgressView(
-                                value: Double(entry.watchedEpisodes),
-                                total: Double(entry.airedEpisodes)
-                            )
-                            .accessibilityLabel(
-                                "\(entry.watchedEpisodes) of \(entry.airedEpisodes) episodes watched"
-                            )
-                        }
+                        // Always laid out, hidden when there is nothing to
+                        // count, so every queue row is the same height.
+                        ProgressView(
+                            value: Double(entry.watchedEpisodes),
+                            total: Double(max(entry.airedEpisodes, 1))
+                        )
+                        .opacity(entry.airedEpisodes > 0 ? 1 : 0)
+                        .accessibilityHidden(entry.airedEpisodes == 0)
+                        .accessibilityLabel(
+                            "\(entry.watchedEpisodes) of \(entry.airedEpisodes) episodes watched"
+                        )
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

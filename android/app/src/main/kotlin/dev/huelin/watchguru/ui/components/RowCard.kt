@@ -42,8 +42,27 @@ fun RowCard(
     )
 }
 
-/** The padding around, and the gap between, every list of [RowCard]s. */
+/**
+ * The padding around, and the gap between, every list of [RowCard]s.
+ *
+ * 6 apart rather than 10: the rows are all one height now, and a tighter
+ * rhythm reads as one list (SBB's connections are 5 apart).
+ */
 object RowCardList {
     val contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp)
-    val spacing = Arrangement.spacedBy(10.dp)
+    val spacing = Arrangement.spacedBy(6.dp)
+}
+
+/**
+ * The sizes every same-height title row shares, so Library and Search line up
+ * row for row: a 2:3 poster 56 wide (84 tall) beside three one-line lines, with
+ * 12 around it, which makes a 108dp card, the height of an SBB connection.
+ */
+object TitleRowMetrics {
+    val posterWidth = 56.dp
+    val padding = PaddingValues(12.dp)
+    val lineSpacing = 6.dp
+
+    /** Even-width digits, so counts and years line up down the list. */
+    const val TABULAR_DIGITS = "tnum"
 }

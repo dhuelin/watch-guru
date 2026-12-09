@@ -208,6 +208,9 @@ struct LibraryView: View {
                     NavigationLink(value: item.title.id) {
                         LibraryRow(item: item)
                     }
+                    // The whole card darkens under the finger, edge to edge.
+                    .buttonStyle(PressableCardStyle())
+                    .listRowInsets(EdgeInsets())
                     // Not destructive-roled: that removes the row the moment
                     // the swipe ends, before the dialog has asked anything.
                     // VoiceOver offers the swipe as an action of its own, so
@@ -230,7 +233,7 @@ struct LibraryView: View {
                 }
             }
         }
-        .cardList()
+        .cardList(spacing: 6)
         // On an iPad, rows a readable width rather than 1,000pt long.
         .contentMargins(.horizontal, sizeClass == .regular ? ListWidth.regularMargin : 0, for: .scrollContent)
     }
@@ -329,8 +332,17 @@ private struct LibraryPosterCell: View {
     }
 }
 
-/// One title as a row: a small poster beside its name, its status and, for
-/// a series, a bar of how far in.
+/// One title as a row, the same height as every other: a poster beside three
+/// lines that are always there, like a connection in the SBB app.
+///
+/// 1. the name, on one line;
+/// 2. for a series under way, a bar of how far in with "watched/aired" at its
+///    end; otherwise what it is and when ("Film · 2019");
+/// 3. where it stands, with a short fact on the right: episodes left, the
+///    running time of a film, or the completed check.
+///
+/// A line with nothing to say still holds its place, so a long name or a film
+/// never makes a row taller than the next.
 private struct LibraryRow: View {
     let item: WatchlistItemResponse
 
@@ -338,8 +350,10 @@ private struct LibraryRow: View {
 
     var body: some View {
         // At accessibility sizes the poster goes above the text rather than
-        // beside it: beside, it squeezed a title into "Saltwater Ki…".
-        let layout = typeSize.isAccessibilitySize
+        // beside it: beside, it squeezed a title into "Saltwater Ki…". Rows
+        // may then grow; equal height matters less than reading the name.
+        let large = typeSize.isAccessibilitySize
+        let layout = large
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(spacing: 12))
 
@@ -348,33 +362,103 @@ private struct LibraryRow: View {
                 url: item.title.posterUrl.flatMap(URL.init(string:)),
                 title: item.title.primaryTitle
             )
-            .frame(width: typeSize.isAccessibilitySize ? 96 : 56)
+            .frame(width: large ? TitleRowMetrics.accessibilityPosterWidth : TitleRowMetrics.posterWidth)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: TitleRowMetrics.lineSpacing) {
                 Text(item.title.primaryTitle)
                     .font(.headline)
-                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                    .lineLimit(large ? 4 : 1)
 
-                LibraryStatusCaption(item: item)
+                middleLine
 
-                if let progress = item.progress, progress.airedEpisodes > 0, item.status != .completed {
-                    ProgressView(value: Double(progress.watchedEpisodes), total: Double(progress.airedEpisodes))
-                        .padding(.top, 2)
-                        // The caption above says the same in words.
-                        .accessibilityHidden(true)
+                HStack(spacing: 8) {
+                    LibraryStatusLabel(item: item)
+                    Spacer(minLength: 0)
+                    trailingFact
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-
-            if item.status == .completed, !typeSize.isAccessibilitySize {
-                Image(systemName: "checkmark.circle.fill")
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, .green)
-                    .font(.title3)
-                    .accessibilityHidden(true)
-            }
         }
+        .padding(TitleRowMetrics.padding)
         .accessibilityElement(children: .combine)
+    }
+
+    private var openProgress: SeriesProgress? {
+        guard let progress = item.progress, progress.airedEpisodes > 0, item.status != .completed else { return nil }
+        return progress
+    }
+
+    @ViewBuilder
+    private var middleLine: some View {
+        if let progress = openProgress {
+            HStack(spacing: 8) {
+                ProgressView(value: Double(progress.watchedEpisodes), total: Double(progress.airedEpisodes))
+                    // The count beside it says the same in words.
+                    .accessibilityHidden(true)
+                Text(verbatim: "\(progress.watchedEpisodes)/\(progress.airedEpisodes)")
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .accessibilityLabel(Text("\(progress.watchedEpisodes) of \(progress.airedEpisodes) watched"))
+            }
+        } else {
+            Text(item.title.kindAndYear)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+    }
+
+    @ViewBuilder
+    private var trailingFact: some View {
+        if item.status == .completed {
+            Image(systemName: "checkmark.circle.fill")
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, .green)
+                .font(.subheadline)
+                .accessibilityHidden(true)
+        } else if let progress = openProgress, progress.airedEpisodes > progress.watchedEpisodes {
+            Text("\(progress.airedEpisodes - progress.watchedEpisodes) left")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        } else if item.title.titleType == .movie, let minutes = item.title.runtimeMinutes, minutes > 0 {
+            Text(Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+    }
+}
+
+/// Where a title stands, as one line: the status with its icon.
+private struct LibraryStatusLabel: View {
+    let item: WatchlistItemResponse
+
+    var body: some View {
+        // Icon and label alongside the colour: status is never conveyed by
+        // colour alone.
+        Label {
+            Text(item.status.style.label)
+                .foregroundStyle(item.status.style.textColor)
+        } icon: {
+            Image(systemName: item.status.style.symbol)
+                .foregroundStyle(item.status.style.color)
+        }
+        .font(.caption)
+        .labelStyle(CompactLabelStyle())
+    }
+}
+
+private extension TitleResponse {
+    /// "Film · 2019" or "TV series · 2019", for a row with no progress to show.
+    var kindAndYear: String {
+        var parts = [
+            titleType == .movie ? String(localized: "Film") : String(localized: "TV series")
+        ]
+        if let date = releaseDate {
+            parts.append(date.formatted(.dateTime.year()))
+        }
+        return parts.joined(separator: " · ")
     }
 }
 

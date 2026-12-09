@@ -1,9 +1,18 @@
 package dev.huelin.watchguru.ui.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -55,6 +64,13 @@ fun WatchGuruNavHost(
         navController = navController,
         startDestination = TopLevelDestination.HOME.route,
         modifier = modifier,
+        // Material's shared axis within a tab (a list row into its title and
+        // back), a quick fade between tabs. Without these Navigation uses a
+        // 700ms cross-fade, which read as the app hesitating after a tap.
+        enterTransition = { if (sameTab()) sharedAxisIn(forward = true) else fadeThroughIn() },
+        exitTransition = { if (sameTab()) sharedAxisOut(forward = true) else fadeThroughOut() },
+        popEnterTransition = { if (sameTab()) sharedAxisIn(forward = false) else fadeThroughIn() },
+        popExitTransition = { if (sameTab()) sharedAxisOut(forward = false) else fadeThroughOut() },
     ) {
         navigation(
             startDestination = TopLevelDestination.HOME.rootRoute,
@@ -312,3 +328,25 @@ private fun NavGraphBuilder.profileGraph(
         MyServicesScreen(onBack = { navController.popBackStack() })
     }
 }
+
+private const val MOTION_MS = 300
+
+/** Both screens belong to the same tab's graph: a push or pop, not a tab switch. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.sameTab(): Boolean =
+    initialState.destination.parent?.route == targetState.destination.parent?.route
+
+// The new screen comes in a tenth of the width from the side it is heading
+// from while fading in, as in Material's shared X axis; the full-width iOS
+// slide is too much travel for a 300ms move.
+private fun sharedAxisIn(forward: Boolean): EnterTransition =
+    slideInHorizontally(tween(MOTION_MS)) { width -> if (forward) width / 10 else -width / 10 } +
+        fadeIn(tween(MOTION_MS))
+
+private fun sharedAxisOut(forward: Boolean): ExitTransition =
+    slideOutHorizontally(tween(MOTION_MS)) { width -> if (forward) -width / 10 else width / 10 } +
+        fadeOut(tween(MOTION_MS / 2))
+
+private fun fadeThroughIn(): EnterTransition = fadeIn(tween(MOTION_MS / 2, delayMillis = MOTION_MS / 4))
+
+private fun fadeThroughOut(): ExitTransition = fadeOut(tween(MOTION_MS / 4))
+
