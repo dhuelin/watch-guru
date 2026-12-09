@@ -252,10 +252,11 @@ Friends, a SHA-256 hash of the Apple or Google sign-in ID you last used is kept,
 with the date of the ban and nothing else, so that signing in again with the
 same ID does not lift the ban. It is a pseudonymised identifier: it does not
 contain your ID, but it lets us recognise that same sign-in when it comes back.
-It is kept until the ban is lifted, and at most two years after the ban; to
+It counts until the ban is lifted, and at most two years after the ban, and is
+deleted soon after that; to
 appeal, write to **support@huelin.dev**. Your Friends handle is held for 14 days
 (together with the internal number of the deleted account), so nobody else can
-take it and pass for you; then it is deleted.
+take it and pass for you; then it is released and deleted soon after.
 Reports are kept without the
 account they were linked to: one you filed, because what it points at may
 still need dealing with, and one about you, holding only the handle and name

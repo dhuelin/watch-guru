@@ -28,7 +28,7 @@ BEGIN
         INSERT INTO social_ban (subject_hash, banned_at)
         SELECT encode(sha256(convert_to(OLD.auth_subject, 'UTF8')), 'hex'), s.banned_at
         FROM social_sanction s WHERE s.user_id = OLD.id
-        ON CONFLICT (subject_hash) DO NOTHING;
+        ON CONFLICT (subject_hash) DO UPDATE SET banned_at = GREATEST(social_ban.banned_at, EXCLUDED.banned_at);
     END IF;
     RETURN OLD;
 END;
