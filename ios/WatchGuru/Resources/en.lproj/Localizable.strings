@@ -107,6 +107,26 @@
 "Nothing on the go" = "Nothing on the go";
 "Start a series and it will show up here." = "Start a series and it will show up here.";
 "Up Next" = "Up Next";
+/* Coming up (release calendar) */
+"Coming up" = "Coming up";
+"Show as" = "Show as";
+"List" = "List";
+"Week" = "Week";
+"Nothing coming up" = "Nothing coming up";
+"New episodes of the series in your library show up here." = "New episodes of the series in your library show up here.";
+"Later" = "Later";
+"Today" = "Today";
+"Tomorrow" = "Tomorrow";
+"This week" = "This week";
+"Previous week" = "Previous week";
+"Next week" = "Next week";
+"Previous month" = "Previous month";
+"Next month" = "Next month";
+"Nothing airs this day." = "Nothing airs this day.";
+"Series premiere" = "Series premiere";
+"New season" = "New season";
+"Mid-season finale" = "Mid-season finale";
+"Season finale" = "Season finale";
 
 /* MARK: Import */
 "Bring in what you have already watched. Nothing is added to your library until you have seen what the file contains and said yes." = "Bring in what you have already watched. Nothing is added to your library until you have seen what the file contains and said yes.";
