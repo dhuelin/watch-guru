@@ -32,6 +32,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.selected
 import dev.huelin.watchguru.data.ComingUpLayout
 import dev.huelin.watchguru.data.HomeSection
@@ -532,21 +533,26 @@ private fun UpNextQueueRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (entry.airedEpisodes > 0) {
-                        val progressLabel = pluralStringResource(
-                            R.plurals.cd_progress,
-                            entry.airedEpisodes,
-                            entry.watchedEpisodes,
-                            entry.airedEpisodes,
-                        )
-                        LinearProgressIndicator(
-                            progress = { entry.watchedEpisodes.toFloat() / entry.airedEpisodes },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp)
-                                .semantics { contentDescription = progressLabel },
-                        )
-                    }
+                    // Always laid out, hidden when there is nothing to count,
+                    // so every queue row is the same height.
+                    val progressLabel = pluralStringResource(
+                        R.plurals.cd_progress,
+                        entry.airedEpisodes,
+                        entry.watchedEpisodes,
+                        entry.airedEpisodes,
+                    )
+                    val hasProgress = entry.airedEpisodes > 0
+                    LinearProgressIndicator(
+                        progress = { if (hasProgress) entry.watchedEpisodes.toFloat() / entry.airedEpisodes else 0f },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .alpha(if (hasProgress) 1f else 0f)
+                            .then(
+                                if (hasProgress) Modifier.semantics { contentDescription = progressLabel }
+                                else Modifier.clearAndSetSemantics {},
+                            ),
+                    )
                 }
 
                 CheckCircleButton(

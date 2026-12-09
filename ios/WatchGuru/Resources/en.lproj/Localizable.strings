@@ -851,6 +851,9 @@
 "This quiz goes up to season %lld, and you haven't watched that far yet." = "This quiz goes up to season %lld, and you haven't watched that far yet.";
 "Friends is not available" = "Friends is not available";
 "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev.";
+
+/* Library row: episodes still to watch. */
+"%lld left" = "%lld left";
 "Discard changes" = "Discard changes";
 "Follow back" = "Follow back";
 "Block %@" = "Block %@";

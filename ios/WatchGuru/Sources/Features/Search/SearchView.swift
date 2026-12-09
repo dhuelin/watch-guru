@@ -7,6 +7,9 @@ struct SearchView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: SearchModel?
+    /// The result a list row opened. A button rather than a link, so the card
+    /// can show it is pressed (see `PressableCardStyle`).
+    @State private var opened: ProviderTitle?
     /// Posters or rows, once chosen on this device; empty until then, so the
     /// screen keeps its own default (see `layout(for:)`).
     @AppStorage(CollectionLayout.searchKey) private var chosenLayout = ""
@@ -48,7 +51,7 @@ struct SearchView: View {
                     }
                     rows(hits, model: model)
                 }
-                .cardList()
+                .cardList(spacing: 6)
                 // On an iPad, rows a readable width rather than 1,000pt long.
                 .contentMargins(.horizontal, sizeClass == .regular ? ListWidth.regularMargin : 0, for: .scrollContent)
             } else {
@@ -78,6 +81,9 @@ struct SearchView: View {
         // A provider title, never a bare number: a hit's id is TMDB's, and the
         // detail screen takes ours. ProviderTitleView turns one into the other.
         .navigationDestination(for: ProviderTitle.self) { title in
+            ProviderTitleView(title: title)
+        }
+        .navigationDestination(item: $opened) { title in
             ProviderTitleView(title: title)
         }
     }
@@ -174,14 +180,16 @@ struct SearchView: View {
                 // opened, on this device or another; `added` covers what was added
                 // since, without waiting for a reload.
                 let alreadyAdded = hit.library != nil || model.added.contains(hit.providerId)
-                NavigationLink(value: ProviderTitle(hit)) {
-                    SearchResultRow(
-                        hit: hit,
-                        alreadyAdded: alreadyAdded,
-                        isAdding: model.adding.contains(hit.providerId),
-                        add: { Task { await model.addToLibrary(hit) } }
-                    )
-                }
+                SearchResultRow(
+                    hit: hit,
+                    alreadyAdded: alreadyAdded,
+                    isAdding: model.adding.contains(hit.providerId),
+                    open: { opened = ProviderTitle(hit) },
+                    add: { Task { await model.addToLibrary(hit) } }
+                )
+                // The row pads itself, so the pressed tint reaches the card's
+                // edges.
+                .listRowInsets(EdgeInsets())
                 // Kept as a shortcut beside the visible button. On its own it was
                 // the only way to add from here, and nothing on screen said so.
                 .swipeActions(edge: .trailing) {
@@ -203,54 +211,81 @@ private struct SearchResultRow: View {
     let hit: SearchHit
     let alreadyAdded: Bool
     let isAdding: Bool
+    let open: () -> Void
     let add: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        HStack(spacing: 0) {
+            // Opening and adding side by side rather than one inside the
+            // other, so each keeps its own tap and only the opening part
+            // darkens under the finger.
+            Button(action: open) {
+                details
+                    .padding(EdgeInsets(top: TitleRowMetrics.padding.top, leading: TitleRowMetrics.padding.leading,
+                                        bottom: TitleRowMetrics.padding.bottom, trailing: 8))
+            }
+            .buttonStyle(PressableCardStyle())
+
+            addControl
+                .padding(.trailing, 4)
+        }
+    }
+
+    private var details: some View {
         HStack(spacing: 12) {
             PosterView(url: hit.posterUrl.flatMap(URL.init(string:)), title: hit.title)
-                .frame(width: 56)
+                .frame(width: TitleRowMetrics.posterWidth)
 
-            VStack(alignment: .leading, spacing: 2) {
+            // Three lines, always: the third holds its place when the title
+            // is not in the library yet, so every result is the same height,
+            // as in the Library's rows.
+            VStack(alignment: .leading, spacing: TitleRowMetrics.lineSpacing) {
                 Text(hit.title)
                     .font(.headline)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
                 Text(hit.subtitle)
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 // Words as well as the check, which on its own reads as
                 // "selected" as easily as "tracked".
-                if alreadyAdded {
-                    Text("In your library")
-                        .font(.caption)
-                        .foregroundStyle(.tint)
-                }
-            }
-
-            Spacer()
-
-            // The button becomes the confirmation in the same place, so the
-            // row says what the tap did without moving anything under the
-            // finger.
-            if alreadyAdded {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.title2)
+                Text("In your library")
+                    .font(.caption)
                     .foregroundStyle(.tint)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityLabel("Already in your library")
-            } else {
-                Button(action: add) {
-                    Image(systemName: "plus.circle")
-                        .font(.title2)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                // Borderless, or a tap anywhere on the row would press it as
-                // well as opening the title: a List hands the whole row to a
-                // default-styled button.
-                .buttonStyle(.borderless)
-                .disabled(isAdding)
-                .accessibilityLabel("Add \(hit.title) to your library")
+                    .opacity(alreadyAdded ? 1 : 0)
+                    .accessibilityHidden(!alreadyAdded)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private var addControl: some View {
+        // The button becomes the confirmation in the same place, so the
+        // row says what the tap did without moving anything under the
+        // finger.
+        if alreadyAdded {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.title2)
+                .foregroundStyle(.tint)
+                .frame(minWidth: 44, minHeight: 44)
+                .accessibilityLabel("Already in your library")
+        } else {
+            Button(action: add) {
+                Image(systemName: "plus.circle")
+                    .font(.title2)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            // Borderless, or a tap anywhere on the row would press it as
+            // well as opening the title: a List hands the whole row to a
+            // default-styled button.
+            .buttonStyle(.borderless)
+            .disabled(isAdding)
+            .accessibilityLabel("Add \(hit.title) to your library")
         }
     }
 }
