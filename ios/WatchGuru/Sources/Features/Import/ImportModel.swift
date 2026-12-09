@@ -33,6 +33,8 @@ final class ImportModel {
     private let client: WatchGuruClient
 
     var stage: ImportStage = .choosing
+    /// Rows sent so far while committing in slices, for the progress line.
+    var commitProgress: (done: Int, total: Int)?
     var failureMessage: String?
 
     /// Every row that will be sent, and the title it will be recorded against.
@@ -47,8 +49,12 @@ final class ImportModel {
         self.client = client
     }
 
-    /// Rows per commit request; the server takes at most ten thousand.
-    private static let commitSlice = 1_000
+    /// Rows per commit request. Small enough that one finishes well inside a
+    /// request timeout on the server's single shared CPU.
+    private static let commitSlice = 250
+
+    /// A backstop on preview batches; the server normally ends them first.
+    private static let maximumBatches = 200
 
     var selectedCount: Int { chosen.count }
 
@@ -74,15 +80,22 @@ final class ImportModel {
         do {
             var preview = try await client.previewImport(content: text, stepwise: true)
             // A big file comes back a batch at a time. The server holds it, so
-            // each next batch is a small request; stop if a batch made no
-            // headway, rather than asking forever.
-            var lastPending = Int.max
+            // each next batch is a small request, and it ends the batches
+            // itself once one settles nothing. The cap is only a backstop.
+            var batches = 0
             while let continuation = preview.continuation,
-                  let pending = preview.pendingRows, pending > 0, pending < lastPending {
-                lastPending = pending
+                  let pending = preview.pendingRows, pending > 0, batches < Self.maximumBatches {
+                batches += 1
                 let total = preview.totalRows ?? pending
                 stage = .matching(done: total - pending, total: total)
-                preview = try await client.continueImportPreview(continuation: continuation)
+                do {
+                    preview = try await client.continueImportPreview(continuation: continuation)
+                } catch {
+                    // Usually a server restart, which loses the kept file.
+                    failureMessage = String(localized: "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.")
+                    stage = .choosing
+                    return
+                }
             }
             chosen = Dictionary(
                 uniqueKeysWithValues: preview.rows.compactMap { row -> (String, Int64)? in
@@ -136,6 +149,7 @@ final class ImportModel {
         guard !selections.isEmpty else { return }
 
         stage = .committing(preview)
+        defer { commitProgress = nil }
         // In slices: a TV Time history is ten thousand episodes, more than
         // the server takes in one request and longer than one should run.
         // Each row is written on its own and a repeat is a no-op, so a slice
@@ -144,6 +158,7 @@ final class ImportModel {
         var problems: [String] = []
         var sent = 0
         for start in stride(from: 0, to: selections.count, by: Self.commitSlice) {
+            commitProgress = (done: start, total: selections.count)
             let slice = Array(selections[start..<min(start + Self.commitSlice, selections.count)])
             do {
                 let result = try await client.commitImport(rows: slice)

@@ -313,6 +313,8 @@
     <string name="import_source_tv_time">a TV Time export</string>
     <string name="import_row_watchlist">Goes to your Watchlist</string>
     <string name="error_import_partial">The import stopped part-way. Import the same file again to add the rest; nothing is added twice.</string>
+    <string name="import_committing_progress">Importing… %1$d of %2$d</string>
+    <string name="error_import_matching_stopped">Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.</string>
     <string name="import_committing">Importing…</string>
     <string name="import_done_title">Imported</string>
     <string name="import_done_body">%1$d added, %2$d already there.</string>

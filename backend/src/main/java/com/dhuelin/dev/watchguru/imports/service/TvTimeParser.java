@@ -69,7 +69,18 @@ final class TvTimeParser {
                 problems.add("Entry " + index + ": " + e.getMessage());
             }
         }
-        return new ImportParser.Parsed(ImportSource.TV_TIME, rows, problems, counts.notes());
+        // One row per ref: the apps key their lists on it, and a show TV Time
+        // lists twice would otherwise put the same episode in twice.
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        List<ImportRow> unique = new ArrayList<>(rows.size());
+        for (ImportRow row : rows) {
+            if (seen.add(row.sourceRef())) {
+                unique.add(row);
+            } else {
+                counts.duplicates++;
+            }
+        }
+        return new ImportParser.Parsed(ImportSource.TV_TIME, unique, problems, counts.notes());
     }
 
     /** Both files are arrays of objects with a TV Time uuid and an id block. */
@@ -109,6 +120,7 @@ final class TvTimeParser {
         String imdb = imdb(item.path("id"));
 
         int watched = 0;
+        boolean anyWatched = false;
         for (JsonNode season : item.path("seasons")) {
             boolean specials = season.path("is_specials").asBoolean(false) || season.path("number").asInt(-1) == 0;
             int seasonNumber = season.path("number").asInt(-1);
@@ -116,6 +128,7 @@ final class TvTimeParser {
                 if (!episode.path("is_watched").asBoolean(false)) {
                     continue;
                 }
+                anyWatched = true;
                 if (specials || episode.path("special").asBoolean(false)) {
                     counts.specials++;
                     continue;
@@ -138,7 +151,9 @@ final class TvTimeParser {
                         text(episode.path("name")), date(episode.path("watched_at")), null, null, tvdb));
             }
         }
-        if (watched == 0) {
+        // Only specials watched is still a series somebody started; it is
+        // not a Watchlist entry.
+        if (watched == 0 && !anyWatched) {
             counts.watchlistSeries++;
             rows.add(new ImportRow(ImportRow.WATCHLIST_REF_PREFIX + "tvtime:series:" + uuid, title, null, imdb,
                     TitleType.TV_SERIES, null, null, null, null, null, null, tvdb));
@@ -209,6 +224,7 @@ final class TvTimeParser {
         int rewatches;
         int watchlistMovies;
         int watchlistSeries;
+        int duplicates;
 
         List<String> notes() {
             List<String> notes = new ArrayList<>();
@@ -223,6 +239,9 @@ final class TvTimeParser {
             if (rewatches > 0) {
                 notes.add(rewatches + " title(s) or episode(s) were rewatched in TV Time. Each is "
                         + "imported once.");
+            }
+            if (duplicates > 0) {
+                notes.add(duplicates + " entr(ies) appear twice in the file and are imported once.");
             }
             notes.add("Favourites and TV Time's show status (stopped, up to date) are not imported.");
             return notes;

@@ -84,6 +84,7 @@ fun ImportScreen(
     val previewFailed = stringResource(R.string.error_import_preview)
     val commitFailed = stringResource(R.string.error_import_commit)
     val commitPartial = stringResource(R.string.error_import_partial)
+    val matchingStopped = stringResource(R.string.error_import_matching_stopped)
 
     LaunchedEffect(error) {
         val message = when (error) {
@@ -92,6 +93,7 @@ fun ImportScreen(
             ImportViewModel.ImportError.PREVIEW_FAILED -> previewFailed
             ImportViewModel.ImportError.COMMIT_FAILED -> commitFailed
             ImportViewModel.ImportError.COMMIT_PARTIAL -> commitPartial
+            ImportViewModel.ImportError.MATCHING_STOPPED -> matchingStopped
             null -> return@LaunchedEffect
         }
         snackbarHostState.showSnackbar(message)
@@ -137,7 +139,11 @@ fun ImportScreen(
             )
 
             is ImportStage.Committing -> Busy(
-                message = stringResource(R.string.import_committing),
+                message = if (current.total > COMMIT_PROGRESS_FROM) {
+                    stringResource(R.string.import_committing_progress, current.done, current.total)
+                } else {
+                    stringResource(R.string.import_committing)
+                },
                 modifier = Modifier.padding(padding),
             )
 
@@ -168,6 +174,9 @@ fun ImportScreen(
  * greys out the file the user just downloaded is a dead end with no
  * explanation.
  */
+/** Below this many rows the commit is one request and needs no count. */
+private const val COMMIT_PROGRESS_FROM = 250
+
 private val ImportMimeTypes = arrayOf(
     "text/csv",
     "text/comma-separated-values",

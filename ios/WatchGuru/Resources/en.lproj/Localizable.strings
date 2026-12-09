@@ -872,3 +872,5 @@
 "The import stopped part-way. Import the same file again to add the rest; nothing is added twice." = "The import stopped part-way. Import the same file again to add the rest; nothing is added twice.";
 "Read as a TV Time export" = "Read as a TV Time export";
 "Goes to your Watchlist" = "Goes to your Watchlist";
+"Importing… %lld of %lld" = "Importing… %lld of %lld";
+"Matching stopped part-way. Choose the file again to carry on; nothing has been added yet." = "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.";

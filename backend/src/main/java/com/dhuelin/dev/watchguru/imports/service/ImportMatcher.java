@@ -75,13 +75,21 @@ public class ImportMatcher {
          * looked up once and not once per call.
          */
         Map<String, Long> external = new HashMap<>();
+        /** Titles by type and provider id, so a series' thousand episode rows load it once. */
+        final Map<String, Optional<Title>> byProviderId = new HashMap<>();
+        /** Each series' episodes by "season:episode", loaded in one query when first needed. */
+        final Map<Long, Map<String, Episode>> episodesByTitle = new HashMap<>();
         int budget;
         /** When lookups stop, as {@link System#nanoTime()}; 0 for never. */
         long deadline;
         boolean refused;
 
         boolean canLookUp() {
-            return budget > 0 && (deadline == 0 || System.nanoTime() - deadline < 0);
+            return budget > 0 && !pastDeadline();
+        }
+
+        boolean pastDeadline() {
+            return deadline != 0 && System.nanoTime() - deadline >= 0;
         }
     }
 
@@ -162,6 +170,16 @@ public class ImportMatcher {
         int firstRefused = -1;
 
         for (ImportRow originalRow : rows) {
+            // Out of time, the rest waits for the next call untouched. At
+            // least one row is always settled, so every call gets somewhere.
+            if (!matched.isEmpty() && pass.pastDeadline()) {
+                if (firstRefused < 0) {
+                    firstRefused = matched.size();
+                }
+                refusedRows.add(matched.size());
+                matched.add(MatchedRow.unmatched(originalRow, outOfLookups(originalRow, providerLookups)));
+                continue;
+            }
             ImportRow row = originalRow;
             Title local = byImdbId(row).orElse(null);
             // A lookup by external id already paid for this row; importing the
@@ -171,9 +189,19 @@ public class ImportMatcher {
             if (local == null && row.tmdbId() == null && row.titleType() != null && externalKey(row) != null) {
                 String key = externalKey(row);
                 Long found = pass.external.get(key);
-                // Out of lookups, the row carries on by name: a title already
-                // in the catalogue still matches for free, and one that is not
-                // is refused further down, with the same note as any other.
+                if (found == null && !pass.canLookUp() && row.tvdbId() != null) {
+                    // A TVDB row is never matched by name: TV Time gives no
+                    // year, and "The Office" would find whichever one the
+                    // catalogue happens to hold. It waits for the next call.
+                    if (firstRefused < 0) {
+                        firstRefused = matched.size();
+                    }
+                    refusedRows.add(matched.size());
+                    matched.add(MatchedRow.unmatched(row, outOfLookups(row, providerLookups)));
+                    continue;
+                }
+                // An IMDb row out of lookups carries on by name and year: a
+                // title already in the catalogue still matches for free.
                 if (found == null && pass.canLookUp()) {
                     pass.budget--;
                     paid = true;
@@ -185,6 +213,12 @@ public class ImportMatcher {
                         found = 0L;
                     } catch (MetadataProviderException e) {
                         log.warn("Provider lookup by external id failed for \"{}\": {}", row.titleText(), e.getMessage());
+                        // Pending, not final: a batched import asks again,
+                        // and stops once a call settles nothing.
+                        refusedRows.add(matched.size());
+                        if (firstRefused < 0) {
+                            firstRefused = matched.size();
+                        }
                         matched.add(MatchedRow.unmatched(row,
                                 "The catalogue provider could not be reached for \"" + row.titleText()
                                         + "\". Nothing is wrong with this row -- try again later."));
@@ -194,16 +228,21 @@ public class ImportMatcher {
                 }
                 if (found != null && found != 0L) {
                     row = row.withIds(found, null);
+                } else if (found != null && row.tvdbId() != null) {
+                    matched.add(MatchedRow.unmatched(row, "TMDB does not know TVDB id " + row.tvdbId()
+                            + " (\"" + row.titleText() + "\"), so it is not matched by name alone."));
+                    continue;
                 }
-                // 0: the provider knows nothing under that id. The name is
-                // still worth a try below.
+                // An IMDb id TMDB does not know: name and year below.
             }
 
             if (local == null && row.tmdbId() != null && row.titleType() != null) {
                 // The source says which title it means. Nothing about the name
                 // is consulted from here on: the name is how two series called
                 // "One Piece" became "several titles share this name".
-                local = titles.findByTmdbIdAndTitleType(row.tmdbId(), row.titleType()).orElse(null);
+                final ImportRow lookup = row;
+                local = pass.byProviderId.computeIfAbsent(row.titleType() + ":" + row.tmdbId(),
+                        k -> titles.findByTmdbIdAndTitleType(lookup.tmdbId(), lookup.titleType())).orElse(null);
                 if (local == null) {
                     if (!paid && !pass.canLookUp()) {
                         if (firstRefused < 0) {
@@ -218,8 +257,13 @@ public class ImportMatcher {
                     }
                     try {
                         local = catalog.importTitle(row.titleType(), row.tmdbId());
+                        pass.byProviderId.put(row.titleType() + ":" + row.tmdbId(), Optional.ofNullable(local));
                     } catch (MetadataProviderException e) {
                         log.warn("Provider lookup by id failed for \"{}\": {}", row.titleText(), e.getMessage());
+                        refusedRows.add(matched.size());
+                        if (firstRefused < 0) {
+                            firstRefused = matched.size();
+                        }
                         matched.add(MatchedRow.unmatched(row,
                                 "The catalogue provider could not be reached for \"" + row.titleText()
                                         + "\". Nothing is wrong with this row -- try again later."));
@@ -302,7 +346,7 @@ public class ImportMatcher {
             return MatchedRow.matched(row, title.getId(), title.getPrimaryTitle(), null, null, null);
         }
 
-        Episode episode = findEpisode(row, title);
+        Episode episode = findEpisode(row, title, pass);
         if (episode == null && staleEpisodeList(title) && !pass.refreshed.contains(title.getId())) {
             // The series is known and this episode is not. Usually that is a
             // series saved from a search result whose episodes were never
@@ -316,7 +360,8 @@ public class ImportMatcher {
             pass.refreshed.add(title.getId());
             try {
                 catalog.importTitle(title.getTitleType(), title.getTmdbId(), EPISODE_LIST_MAX_AGE);
-                episode = findEpisode(row, title);
+                pass.episodesByTitle.remove(title.getId());
+                episode = findEpisode(row, title, pass);
             } catch (MetadataProviderException e) {
                 log.warn("Could not refresh the episodes of \"{}\": {}", title.getPrimaryTitle(), e.getMessage());
             }
@@ -347,11 +392,18 @@ public class ImportMatcher {
     }
 
     /** The episode a row names, or null when there is none or more than one. */
-    private Episode findEpisode(ImportRow row, Title title) {
+    private Episode findEpisode(ImportRow row, Title title, Pass pass) {
         Episode episode = null;
         if (row.episodeNumber() != null) {
-            episode = episodes.findByTitleSeasonAndNumber(
-                    title.getId(), row.seasonNumber(), row.episodeNumber()).orElse(null);
+            // One query per series rather than one per row: a TV Time history
+            // is ten thousand episode rows across a few hundred series.
+            episode = pass.episodesByTitle.computeIfAbsent(title.getId(), id -> {
+                Map<String, Episode> byNumber = new HashMap<>();
+                for (Episode e : episodes.findByTitleIdOrderBySeasonNumberAscEpisodeNumberAsc(id)) {
+                    byNumber.putIfAbsent(e.getSeasonNumber() + ":" + e.getEpisodeNumber(), e);
+                }
+                return byNumber;
+            }).get(row.seasonNumber() + ":" + row.episodeNumber());
         } else if (row.episodeName() != null) {
             List<Episode> byName = episodes.findBySeasonAndName(
                     title.getId(), row.seasonNumber(), row.episodeName());

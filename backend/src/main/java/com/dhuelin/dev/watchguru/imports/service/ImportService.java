@@ -103,7 +103,8 @@ public class ImportService {
         ImportParser.Parsed parsed = ImportParser.parse(fileContents);
         ImportJobs.Job job = new ImportJobs.Job(user.getId(), parsed, existingRefs(user, parsed.rows()));
         round(job, providerLookups, timeLimit);
-        if (!job.pending().isEmpty()) {
+        // Only a client that said it will come back gets its file kept.
+        if (stepwise && !job.pending().isEmpty()) {
             jobs.keep(job);
         }
         return previewOf(job, stepwise);
@@ -139,8 +140,9 @@ public class ImportService {
                 stillPending.add(indices.get(j));
             }
         }
-        boolean progressed = counted.lookupsSpent() > 0 || stillPending.size() < indices.size();
-        job.setPending(progressed ? stillPending : Set.of());
+        // Progress is rows settled, not lookups spent: a call whose lookups
+        // all failed upstream settled nothing, and asking again would repeat it.
+        job.setPending(stillPending.size() < indices.size() ? stillPending : Set.of());
     }
 
     private Preview previewOf(ImportJobs.Job job, boolean stepwise) {
@@ -152,7 +154,7 @@ public class ImportService {
         }
         return new Preview(job.parsed().source(), rows, job.parsed().problems(),
                 warningsFor(job.parsed(), rows), job.alreadyImported(),
-                pending, rows.size(), pending > 0 ? job.continuation() : null);
+                stepwise ? pending : 0, rows.size(), stepwise && pending > 0 ? job.continuation() : null);
     }
 
     /**

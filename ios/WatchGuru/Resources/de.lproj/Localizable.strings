@@ -863,3 +863,5 @@
 "The import stopped part-way. Import the same file again to add the rest; nothing is added twice." = "Der Import wurde unterbrochen. Importiere dieselbe Datei noch einmal, um den Rest hinzuzufügen; nichts wird doppelt hinzugefügt.";
 "Read as a TV Time export" = "Gelesen als TV-Time-Export";
 "Goes to your Watchlist" = "Kommt auf deine Merkliste";
+"Importing… %lld of %lld" = "Wird importiert… %lld von %lld";
+"Matching stopped part-way. Choose the file again to carry on; nothing has been added yet." = "Die Zuordnung wurde unterbrochen. Wähle die Datei noch einmal, um fortzufahren; es wurde noch nichts hinzugefügt.";

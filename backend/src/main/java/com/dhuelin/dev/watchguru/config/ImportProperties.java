@@ -22,6 +22,6 @@ public record ImportProperties(
         @DefaultValue("50") int providerLookupsPerImport,
         // How long one preview request may spend on lookups before it hands
         // the rest to the next batch. A series lookup fetches every season.
-        @DefaultValue("20s") java.time.Duration lookupTimePerRequest
+        @DefaultValue("15s") java.time.Duration lookupTimePerRequest
 ) {
 }

@@ -35,7 +35,12 @@ sealed interface ImportStage {
     /** A big file being matched in batches: rows done, rows in the file. */
     data class Matching(val done: Int, val total: Int) : ImportStage
     data class Previewing(val preview: ImportPreviewResponse) : ImportStage
-    data class Committing(val preview: ImportPreviewResponse) : ImportStage
+    data class Committing(
+        val preview: ImportPreviewResponse,
+        /** Rows sent so far and rows to send, when it goes in several slices. */
+        val done: Int = 0,
+        val total: Int = 0,
+    ) : ImportStage
     data class Finished(val result: ImportResultResponse) : ImportStage
 }
 
@@ -73,7 +78,7 @@ class ImportViewModel @Inject constructor(
     val error: StateFlow<ImportError?> = _error.asStateFlow()
 
     /** What went wrong, in terms the screen turns into a sentence. */
-    enum class ImportError { UNREADABLE, TOO_LARGE, PREVIEW_FAILED, COMMIT_FAILED, COMMIT_PARTIAL }
+    enum class ImportError { UNREADABLE, TOO_LARGE, PREVIEW_FAILED, MATCHING_STOPPED, COMMIT_FAILED, COMMIT_PARTIAL }
 
     fun fileChosen(uri: Uri) {
         viewModelScope.launch {
@@ -85,17 +90,23 @@ class ImportViewModel @Inject constructor(
             }
             var result = repository.previewImport(text, stepwise = true)
             // A big file comes back a batch at a time. The server holds it, so
-            // each next batch is a small request; stop if a batch made no
-            // headway rather than asking forever.
-            var lastPending = Int.MAX_VALUE
-            while (result is ApiResult.Success) {
+            // each next batch is a small request, and it ends the batches
+            // itself once one settles nothing. The cap is only a backstop.
+            var batches = 0
+            while (result is ApiResult.Success && batches < MAX_BATCHES) {
                 val continuation = result.value.continuation ?: break
                 val pending = result.value.pendingRows ?: break
-                if (pending <= 0 || pending >= lastPending) break
-                lastPending = pending
+                if (pending <= 0) break
+                batches++
                 val total = result.value.totalRows ?: pending
                 _stage.value = ImportStage.Matching(done = total - pending, total = total)
                 result = repository.continueImportPreview(continuation)
+                if (result is ApiResult.Failure) {
+                    // Usually a server restart, which loses the kept file.
+                    _error.value = ImportError.MATCHING_STOPPED
+                    _stage.value = ImportStage.Choosing
+                    return@launch
+                }
             }
             when (result) {
                 is ApiResult.Success -> {
@@ -160,6 +171,7 @@ class ImportViewModel @Inject constructor(
             val problems = mutableListOf<String>()
             var sent = 0
             for (slice in selections.chunked(COMMIT_SLICE)) {
+                _stage.value = ImportStage.Committing(previewing.preview, done = sent, total = selections.size)
                 when (val result = repository.commitImport(CommitImport(rows = slice))) {
                     is ApiResult.Success -> {
                         imported += result.value.imported
@@ -235,7 +247,13 @@ class ImportViewModel @Inject constructor(
         /** Matches the server's own cap on a preview body. */
         const val MAX_CONTENT = 10_000_000
 
-        /** Rows per commit request; the server takes at most ten thousand. */
-        const val COMMIT_SLICE = 1_000
+        /**
+         * Rows per commit request. Small enough that one finishes well inside
+         * the 30-second read timeout on the server's single shared CPU.
+         */
+        const val COMMIT_SLICE = 250
+
+        /** A backstop on preview batches; the server normally ends them first. */
+        const val MAX_BATCHES = 200
     }
 }

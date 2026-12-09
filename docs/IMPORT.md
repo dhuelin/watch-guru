@@ -174,7 +174,7 @@ failure. Worth confirming before the issue is closed.
 A TV Time history is hundreds of titles and thousands of episodes, more than
 one request should look up. The app sends `stepwise: true`, and when the
 lookup budget (`watch-guru.imports.provider-lookups-per-import`) or the time
-limit (`lookup-time-per-request`, 20 s) runs out, the answer carries
+limit (`lookup-time-per-request`, 15 s) runs out, the answer carries
 `pendingRows`, `totalRows` and a `continuation` instead of rows. The app then
 calls `POST /api/v1/me/imports/preview/{continuation}` until nothing is
 pending, showing "Matching titles… X of Y", and gets the full preview with the
@@ -182,6 +182,6 @@ last batch. The file is uploaded once: the server keeps it in memory, one per
 user, for 30 minutes after the last request, and never writes it anywhere. A
 restart loses it, and the app gets a 404 and asks for the file again.
 
-The commit is sent in slices of 1,000 rows. Every row is written on its own and
+The commit is sent in slices of 250 rows. Every row is written on its own and
 a repeat writes nothing, so an import interrupted half-way is finished by
 importing the same file again.

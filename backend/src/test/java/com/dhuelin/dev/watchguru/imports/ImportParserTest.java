@@ -412,4 +412,16 @@ class ImportParserTest {
         assertThat(parsed.rows()).isEmpty();
         assertThat(parsed.problems()).isNotEmpty();
     }
+
+    @Test
+    @DisplayName("an episode TV Time lists twice is imported once")
+    void tvTimeDuplicates() {
+        String episode = "{\"id\": {\"tvdb\": 42}, \"number\": 1, \"is_watched\": true, \"watched_at\": \"2022-01-01T00:00:00Z\"}";
+        String show = "{\"uuid\": \"%s\", \"id\": {\"tvdb\": 7}, \"title\": \"Twice\", \"seasons\": "
+                + "[{\"number\": 1, \"is_specials\": false, \"episodes\": [" + episode + "]}]}";
+        ImportParser.Parsed parsed = ImportParser.parse("[" + show.formatted("a") + "," + show.formatted("b") + "]");
+
+        assertThat(parsed.rows()).hasSize(1);
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 entr(ies) appear twice"));
+    }
 }

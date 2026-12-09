@@ -69,7 +69,11 @@ struct ImportView: View {
             // time; a count that moves says it has not stalled.
             busy("Matching titles… \(done) of \(total)")
         case .committing:
-            busy("Importing…")
+            if let progress = model.commitProgress, progress.total > 250 {
+                busy("Importing… \(progress.done) of \(progress.total)")
+            } else {
+                busy("Importing…")
+            }
         case .previewing(let preview):
             PreviewList(preview: preview, model: model)
         case .finished(let result):

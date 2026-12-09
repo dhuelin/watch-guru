@@ -229,4 +229,41 @@ class TvTimeImportIntegrationTest {
                 () -> imports.resume(user, done, 1, Duration.ofSeconds(20)))
                 .isInstanceOf(com.dhuelin.dev.watchguru.common.NotFoundException.class);
     }
+
+    @Test
+    @DisplayName("a series TMDB does not know by its TVDB id is reported, never matched by name")
+    void unknownTvdbIdIsNotGuessedByName() {
+        // finalSpace's name is in the catalogue, but this TVDB id is not.
+        String json = """
+                [{"uuid": "u-1", "id": {"tvdb": 999999001, "imdb": null}, "title": "%s",
+                  "status": "up_to_date", "seasons": [{"number": 1, "is_specials": false, "episodes": [
+                    {"id": {"tvdb": 999999002}, "number": 1, "is_watched": true,
+                     "watched_at": "2022-01-01T10:00:00Z"}]}]}]
+                """.formatted(finalSpace.getPrimaryTitle());
+
+        ImportService.Preview preview = imports.preview(user, json, 50);
+
+        assertThat(preview.rows()).singleElement().satisfies(row -> {
+            assertThat(row.status()).isEqualTo(MatchStatus.UNMATCHED);
+            assertThat(row.note()).contains("TVDB id 999999001");
+        });
+    }
+
+    @Test
+    @DisplayName("out of lookups, a TVDB row waits for the next batch instead of matching by name")
+    void outOfLookupsWaits() {
+        String json = """
+                [{"uuid": "u-2", "id": {"tvdb": 332353, "imdb": null}, "title": "%s",
+                  "status": "up_to_date", "seasons": [{"number": 1, "is_specials": false, "episodes": [
+                    {"id": {"tvdb": 999999003}, "number": 1, "is_watched": true,
+                     "watched_at": "2022-01-01T10:00:00Z"}]}]}]
+                """.formatted(finalSpace.getPrimaryTitle());
+
+        ImportService.Preview first = imports.start(user, json, 0, null, true);
+
+        assertThat(first.pendingRows()).isZero();
+        assertThat(first.continuation()).isNull();
+        assertThat(first.rows()).singleElement()
+                .satisfies(row -> assertThat(row.status()).isEqualTo(MatchStatus.UNMATCHED));
+    }
 }
