@@ -103,6 +103,10 @@ object Routes {
 
     fun writeQuiz(tab: TopLevelDestination, titleId: Long) = "${tab.route}/quiz/new/$titleId"
 
+    fun editQuizPattern(tab: TopLevelDestination) = "${tab.route}/quiz/{$ARG_QUIZ_ID}/edit"
+
+    fun editQuiz(tab: TopLevelDestination, quizId: Long) = "${tab.route}/quiz/$quizId/edit"
+
     /** Friends (#90). People are addressed by handle, which is URL-safe by construction. */
     const val SOCIAL_EDIT = "friends/edit"
     const val SOCIAL_USER = "friends/user/{handle}"

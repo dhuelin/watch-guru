@@ -396,14 +396,32 @@ public class ApiMapper {
                 s.yourScore(),
                 s.yourTotal(),
                 s.createdAt(),
-                card.mine());
+                card.mine(),
+                s.difficulty(),
+                s.playerDifficulty(),
+                s.upToSeason(),
+                s.ratings(),
+                s.averageStars() == null || s.ratings() == 0 ? null
+                        : Math.round(s.averageStars() * 10) / 10.0,
+                s.yourStars(),
+                s.yourDifficulty(),
+                s.ahead(),
+                card.mine() && s.hidden(),
+                s.updatedAt());
     }
 
     public Responses.QuizResponse toQuiz(com.dhuelin.dev.watchguru.social.QuizService.Quiz quiz) {
+        boolean mine = quiz.card().mine();
         return new Responses.QuizResponse(toQuizSummary(quiz.card()),
                 quiz.questions().stream()
-                        .map(q -> new Responses.QuizQuestionResponse(q.text(), q.options()))
-                        .toList());
+                        .map(q -> mine
+                                ? new Responses.QuizQuestionResponse(q.id(), q.text(), q.options(), q.correct(),
+                                q.hidden(), q.openFlags(), quiz.questionFlagReason().get(q.id()))
+                                : new Responses.QuizQuestionResponse(q.id(), q.text(), q.options(), null, null, null,
+                                null))
+                        .toList(),
+                mine ? quiz.quizFlags().entrySet().stream()
+                        .map(e -> new Responses.QuizFlagCount(e.getKey(), e.getValue())).toList() : null);
     }
 
     /** Loads the localised names of these titles in one go. */

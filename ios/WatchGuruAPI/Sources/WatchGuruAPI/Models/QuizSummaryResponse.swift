@@ -9,45 +9,87 @@ import Foundation
 
 public struct QuizSummaryResponse: Sendable, Codable, Hashable {
 
+    public enum Difficulty: String, Sendable, Codable, CaseIterable {
+        case easy = "EASY"
+        case medium = "MEDIUM"
+        case hard = "HARD"
+    }
+    public enum PlayerDifficulty: String, Sendable, Codable, CaseIterable {
+        case easy = "EASY"
+        case medium = "MEDIUM"
+        case hard = "HARD"
+    }
     public enum TitleType: String, Sendable, Codable, CaseIterable {
         case movie = "MOVIE"
         case tvSeries = "TV_SERIES"
     }
+    public enum YourDifficulty: String, Sendable, Codable, CaseIterable {
+        case easy = "EASY"
+        case medium = "MEDIUM"
+        case hard = "HARD"
+    }
     public var authorHandle: String?
     public var authorName: String?
     public var averagePercent: Int?
+    /** Average stars, one decimal; absent until somebody rated. */
+    public var averageStars: Double?
     public var createdAt: Date
+    /** How hard the author says it is. */
+    public var difficulty: Difficulty
+    /** Hidden from players by their flags or ratings; only its author sees this. */
+    public var hidden: Bool
     public var id: Int64
     public var mine: Bool
     public var official: Bool
+    /** What most players said, once three have. */
+    public var playerDifficulty: PlayerDifficulty?
     public var posterUrl: String?
     public var questionCount: Int
+    /** Players who gave stars. */
+    public var ratingCount: Int
+    /** The caller tracks this title and hasn't watched as far as the quiz goes: may spoil. */
+    public var spoilerRisk: Bool
     public var takers: Int
     public var title: String
     public var titleId: Int64?
     public var titleType: TitleType
     public var tmdbId: Int64
+    /** Series: the quiz is about seasons 1 to this. Absent for the whole series. */
+    public var upToSeason: Int?
+    public var updatedAt: Date?
     public var year: Int?
+    public var yourDifficulty: YourDifficulty?
     public var yourScore: Int?
+    public var yourStars: Int?
     public var yourTotal: Int?
 
-    public init(authorHandle: String? = nil, authorName: String? = nil, averagePercent: Int? = nil, createdAt: Date, id: Int64, mine: Bool, official: Bool, posterUrl: String? = nil, questionCount: Int, takers: Int, title: String, titleId: Int64? = nil, titleType: TitleType, tmdbId: Int64, year: Int? = nil, yourScore: Int? = nil, yourTotal: Int? = nil) {
+    public init(authorHandle: String? = nil, authorName: String? = nil, averagePercent: Int? = nil, averageStars: Double? = nil, createdAt: Date, difficulty: Difficulty, hidden: Bool, id: Int64, mine: Bool, official: Bool, playerDifficulty: PlayerDifficulty? = nil, posterUrl: String? = nil, questionCount: Int, ratingCount: Int, spoilerRisk: Bool, takers: Int, title: String, titleId: Int64? = nil, titleType: TitleType, tmdbId: Int64, upToSeason: Int? = nil, updatedAt: Date? = nil, year: Int? = nil, yourDifficulty: YourDifficulty? = nil, yourScore: Int? = nil, yourStars: Int? = nil, yourTotal: Int? = nil) {
         self.authorHandle = authorHandle
         self.authorName = authorName
         self.averagePercent = averagePercent
+        self.averageStars = averageStars
         self.createdAt = createdAt
+        self.difficulty = difficulty
+        self.hidden = hidden
         self.id = id
         self.mine = mine
         self.official = official
+        self.playerDifficulty = playerDifficulty
         self.posterUrl = posterUrl
         self.questionCount = questionCount
+        self.ratingCount = ratingCount
+        self.spoilerRisk = spoilerRisk
         self.takers = takers
         self.title = title
         self.titleId = titleId
         self.titleType = titleType
         self.tmdbId = tmdbId
+        self.upToSeason = upToSeason
+        self.updatedAt = updatedAt
         self.year = year
+        self.yourDifficulty = yourDifficulty
         self.yourScore = yourScore
+        self.yourStars = yourStars
         self.yourTotal = yourTotal
     }
 
@@ -55,19 +97,29 @@ public struct QuizSummaryResponse: Sendable, Codable, Hashable {
         case authorHandle
         case authorName
         case averagePercent
+        case averageStars
         case createdAt
+        case difficulty
+        case hidden
         case id
         case mine
         case official
+        case playerDifficulty
         case posterUrl
         case questionCount
+        case ratingCount
+        case spoilerRisk
         case takers
         case title
         case titleId
         case titleType
         case tmdbId
+        case upToSeason
+        case updatedAt
         case year
+        case yourDifficulty
         case yourScore
+        case yourStars
         case yourTotal
     }
 
@@ -78,19 +130,29 @@ public struct QuizSummaryResponse: Sendable, Codable, Hashable {
         try container.encodeIfPresent(authorHandle, forKey: .authorHandle)
         try container.encodeIfPresent(authorName, forKey: .authorName)
         try container.encodeIfPresent(averagePercent, forKey: .averagePercent)
+        try container.encodeIfPresent(averageStars, forKey: .averageStars)
         try container.encode(createdAt, forKey: .createdAt)
+        try container.encode(difficulty, forKey: .difficulty)
+        try container.encode(hidden, forKey: .hidden)
         try container.encode(id, forKey: .id)
         try container.encode(mine, forKey: .mine)
         try container.encode(official, forKey: .official)
+        try container.encodeIfPresent(playerDifficulty, forKey: .playerDifficulty)
         try container.encodeIfPresent(posterUrl, forKey: .posterUrl)
         try container.encode(questionCount, forKey: .questionCount)
+        try container.encode(ratingCount, forKey: .ratingCount)
+        try container.encode(spoilerRisk, forKey: .spoilerRisk)
         try container.encode(takers, forKey: .takers)
         try container.encode(title, forKey: .title)
         try container.encodeIfPresent(titleId, forKey: .titleId)
         try container.encode(titleType, forKey: .titleType)
         try container.encode(tmdbId, forKey: .tmdbId)
+        try container.encodeIfPresent(upToSeason, forKey: .upToSeason)
+        try container.encodeIfPresent(updatedAt, forKey: .updatedAt)
         try container.encodeIfPresent(year, forKey: .year)
+        try container.encodeIfPresent(yourDifficulty, forKey: .yourDifficulty)
         try container.encodeIfPresent(yourScore, forKey: .yourScore)
+        try container.encodeIfPresent(yourStars, forKey: .yourStars)
         try container.encodeIfPresent(yourTotal, forKey: .yourTotal)
     }
 }

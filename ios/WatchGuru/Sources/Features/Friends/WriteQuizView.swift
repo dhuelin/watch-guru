@@ -14,9 +14,25 @@ struct WriteQuizView: View {
     static let questionMax = 200
     static let optionMax = 80
 
-    let titleId: Int64
-    /// Called with the new quiz's id once the server has it.
+    /// The title a new quiz is about; nil when editing.
+    let titleId: Int64?
+    /// The quiz being changed; nil when writing a new one.
+    let quizId: Int64?
+    /// Called with the quiz's id once the server has it.
     let saved: (Int64) -> Void
+
+    init(titleId: Int64, saved: @escaping (Int64) -> Void) {
+        self.titleId = titleId
+        self.quizId = nil
+        self.saved = saved
+    }
+
+    /// Changing one of the caller's own quizzes (#151).
+    init(editing quizId: Int64, saved: @escaping (Int64) -> Void) {
+        self.titleId = nil
+        self.quizId = quizId
+        self.saved = saved
+    }
 
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -26,6 +42,15 @@ struct WriteQuizView: View {
     @State private var isSaving = false
     @State private var showProblems = false
     @State private var failure: String?
+    @State private var difficulty: QuizLevel = .medium
+    /// Seasons 1 to this; nil for the whole series.
+    @State private var upToSeason: Int?
+    /// The series' seasons, to choose from; nil for a film.
+    @State private var seasons: Int?
+    /// Editing: the quiz has been loaded into the form.
+    @State private var loaded = false
+    /// Editing: the form as loaded, to tell whether anything changed.
+    @State private var original: [String] = []
 
     struct Draft: Identifiable {
         let id = UUID()
@@ -54,7 +79,15 @@ struct WriteQuizView: View {
     }
 
     /// Whether leaving would throw something away.
-    private var hasEdits: Bool { questions.contains { !$0.isBlank } }
+    private var hasEdits: Bool {
+        quizId != nil ? loaded && snapshot != original : questions.contains { !$0.isBlank }
+    }
+
+    /// Everything the form holds, as plain values to compare.
+    private var snapshot: [String] {
+        [difficulty.rawValue, upToSeason.map(String.init) ?? "-"]
+            + questions.map { "\($0.text)|\($0.options.joined(separator: "|"))|\($0.correct)" }
+    }
 
     var body: some View {
         Form {
@@ -62,6 +95,30 @@ struct WriteQuizView: View {
                 Text("3 to 15 questions, each with 2 to 4 answers. Mark the right one. Everybody in Friends can take it, so keep to the community guidelines.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+            }
+            Section {
+                Picker("Difficulty", selection: $difficulty) {
+                    ForEach(QuizLevel.allCases) { Text(verbatim: $0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                if let seasons {
+                    Picker("Covers", selection: $upToSeason) {
+                        Text("The whole series").tag(Int?.none)
+                        ForEach(1...max(seasons, upToSeason ?? 1), id: \.self) { season in
+                            if season == 1 {
+                                Text("Season 1 only").tag(Optional(season))
+                            } else {
+                                Text("Seasons 1–\(season)").tag(Optional(season))
+                            }
+                        }
+                    }
+                }
+            } header: {
+                Text("About this quiz")
+            } footer: {
+                if seasons != nil {
+                    Text("Players who haven't watched that far are warned about spoilers first.")
+                }
             }
             ForEach($questions) { $question in
                 let number = (questions.firstIndex { $0.id == question.id } ?? 0) + 1
@@ -125,7 +182,7 @@ struct WriteQuizView: View {
             }
         }
         .disabled(isSaving)
-        .navigationTitle(titleName.map { Text("Quiz: \($0)") } ?? Text("Write a quiz"))
+        .navigationTitle(titleName.map { Text("Quiz: \($0)") } ?? (quizId == nil ? Text("Write a quiz") : Text("Edit quiz")))
         .navigationBarTitleDisplayMode(.inline)
         // A half-written quiz is not thrown away by a stray Back.
         .navigationBarBackButtonHidden(hasEdits)
@@ -140,16 +197,20 @@ struct WriteQuizView: View {
                 if isSaving {
                     ProgressView()
                 } else {
-                    Button("Publish") { Task { await save() } }
+                    Button(quizId == nil ? LocalizedStringKey("Publish") : LocalizedStringKey("Save")) {
+                        Task { await save() }
+                    }
+                    .disabled(quizId != nil && !loaded)
                 }
             }
         }
         .interactiveDismissDisabled(isSaving)
-        .confirmationDialog("Discard this quiz?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+        .confirmationDialog(quizId == nil ? Text("Discard this quiz?") : Text("Discard your changes?"),
+                            isPresented: $confirmingDiscard, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { dismiss() }
             Button("Keep editing", role: .cancel) {}
         }
-        .task { titleName = try? await session.client.title(titleId).primaryTitle }
+        .task { await load() }
         .alert(
             Text(verbatim: failure ?? ""),
             isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
@@ -157,6 +218,32 @@ struct WriteQuizView: View {
             Button("OK", role: .cancel) {}
         }
         .screenView(.writeQuiz)
+    }
+
+    private func load() async {
+        var titleToLoad = titleId
+        if let quizId, !loaded {
+            do {
+                let quiz = try await session.client.quiz(id: quizId)
+                questions = quiz.questions.map {
+                    Draft(text: $0.text, options: $0.options, correct: $0.correct ?? 0)
+                }
+                difficulty = quiz.quiz.level
+                upToSeason = quiz.quiz.upToSeason
+                titleName = quiz.quiz.title
+                titleToLoad = quiz.quiz.titleId
+                original = snapshot
+                loaded = true
+            } catch {
+                failure = error.socialMessage
+                return
+            }
+        }
+        guard let titleToLoad, let title = try? await session.client.title(titleToLoad) else { return }
+        titleName = title.primaryTitle
+        if title.titleType == .tvSeries {
+            seasons = max(title.numberOfSeasons ?? 1, 1)
+        }
     }
 
     private func remove(option: Int, from question: inout Draft) {
@@ -182,8 +269,17 @@ struct WriteQuizView: View {
             )
         }
         do {
-            let quiz = try await session.client.createQuiz(titleId: titleId, questions: request)
-            saved(quiz.quiz.id)
+            if let quizId {
+                let quiz = try await session.client.updateQuiz(
+                    id: quizId, questions: request, difficulty: difficulty, upToSeason: upToSeason
+                )
+                saved(quiz.quiz.id)
+            } else if let titleId {
+                let quiz = try await session.client.createQuiz(
+                    titleId: titleId, questions: request, difficulty: difficulty, upToSeason: upToSeason
+                )
+                saved(quiz.quiz.id)
+            }
         } catch {
             failure = error.socialMessage
         }

@@ -1,13 +1,20 @@
 package dev.huelin.watchguru.ui.social
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Edit
@@ -15,6 +22,8 @@ import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -39,7 +48,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.apis.QuizControllerApi
 import dev.huelin.watchguru.api.models.QuizSummaryResponse
+import dev.huelin.watchguru.data.QuizLevel
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.UiState
@@ -58,6 +69,8 @@ fun QuizListScreen(
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
     val canWrite by viewModel.canWrite.collectAsStateWithLifecycle()
+    val sort by viewModel.sort.collectAsStateWithLifecycle()
+    val level by viewModel.level.collectAsStateWithLifecycle()
     ReloadOnReturn(viewModel::load)
     val titleId = viewModel.titleId
 
@@ -82,26 +95,93 @@ fun QuizListScreen(
             }
         },
     ) { padding ->
-        val modifier = Modifier.fillMaxSize().padding(padding)
-        when (val state = items) {
-            is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            is UiState.Error -> SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
-            is UiState.Content -> LazyColumn(modifier) {
-                itemsIndexed(state.value, key = { _, item -> item.id }) { index, item ->
-                    if (index >= state.value.size - 5) {
-                        LaunchedEffect(state.value.size) { viewModel.loadMore() }
-                    }
-                    QuizRow(item, showTitle = titleId == null, onClick = { onOpenQuiz(item.id) })
-                }
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (titleId != null) {
+                SortAndFilter(sort, level, viewModel::setSort, viewModel::setLevel)
             }
-            else -> FullScreenMessage(
-                icon = Icons.Outlined.Quiz,
-                message = stringResource(
-                    if (titleId != null && canWrite) R.string.social_quizzes_empty_title else R.string.social_quizzes_empty,
-                ),
-                modifier = modifier,
+            QuizListContent(
+                items = items,
+                titleId = titleId,
+                canWrite = canWrite,
+                filtered = level != null,
+                onRetry = viewModel::load,
+                onLoadMore = viewModel::loadMore,
+                onOpenQuiz = onOpenQuiz,
+                modifier = Modifier.fillMaxWidth().weight(1f),
             )
         }
+    }
+}
+
+/** Order and difficulty, as chips above the list. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SortAndFilter(
+    sort: QuizControllerApi.SortListQuizzes,
+    level: QuizLevel?,
+    onSort: (QuizControllerApi.SortListQuizzes) -> Unit,
+    onLevel: (QuizLevel?) -> Unit,
+) {
+    val sorts = listOf(
+        QuizControllerApi.SortListQuizzes.TOP to R.string.social_quiz_sort_top,
+        QuizControllerApi.SortListQuizzes.POPULAR to R.string.social_quiz_sort_popular,
+        QuizControllerApi.SortListQuizzes.NEW to R.string.social_quiz_sort_new,
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        sorts.forEach { (value, label) ->
+            FilterChip(selected = sort == value, onClick = { onSort(value) }, label = { Text(stringResource(label)) })
+        }
+        // Order on one side, difficulty on the other.
+        VerticalDivider(Modifier.height(32.dp).align(Alignment.CenterVertically))
+        QuizLevel.entries.forEach { value ->
+            FilterChip(
+                selected = level == value,
+                onClick = { onLevel(if (level == value) null else value) },
+                label = { Text(stringResource(levelLabel(value))) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuizListContent(
+    items: UiState<List<QuizSummaryResponse>>,
+    titleId: Long?,
+    canWrite: Boolean,
+    filtered: Boolean,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    onOpenQuiz: (Long) -> Unit,
+    modifier: Modifier,
+) {
+    when (val state = items) {
+        is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        is UiState.Error -> SocialErrorView(state.failure, onRetry = onRetry, modifier = modifier)
+        is UiState.Content -> LazyColumn(modifier) {
+            itemsIndexed(state.value, key = { _, item -> item.id }) { index, item ->
+                if (index >= state.value.size - 5) {
+                    LaunchedEffect(state.value.size) { onLoadMore() }
+                }
+                QuizRow(item, showTitle = titleId == null, onClick = { onOpenQuiz(item.id) })
+            }
+        }
+        else -> FullScreenMessage(
+            icon = Icons.Outlined.Quiz,
+            message = stringResource(
+                when {
+                    filtered -> R.string.social_quizzes_empty_level
+                    titleId != null && canWrite -> R.string.social_quizzes_empty_title
+                    else -> R.string.social_quizzes_empty
+                },
+            ),
+            modifier = modifier,
+        )
     }
 }
 
@@ -130,7 +210,10 @@ internal fun QuizRow(item: QuizSummaryResponse, showTitle: Boolean, onClick: () 
             )
         },
         supportingContent = {
-            Text(if (showTitle) "$by · $details" else details, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column {
+                Text(if (showTitle) "$by · $details" else details, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                QuizBadges(item)
+            }
         },
         leadingContent = if (showTitle) {
             { Poster(url = item.posterUrl, title = item.title, modifier = Modifier.width(40.dp)) }

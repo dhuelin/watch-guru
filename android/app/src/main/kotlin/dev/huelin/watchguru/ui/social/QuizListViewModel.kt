@@ -4,8 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.api.apis.QuizControllerApi
 import dev.huelin.watchguru.api.models.QuizSummaryResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.QuizLevel
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.navigation.Routes
@@ -37,6 +39,14 @@ class QuizListViewModel @Inject constructor(
     private val _canWrite = MutableStateFlow(false)
     val canWrite: StateFlow<Boolean> = _canWrite.asStateFlow()
 
+    /** How a title's quizzes are ordered: best rated first, as on Sporcle or Kahoot. */
+    private val _sort = MutableStateFlow(QuizControllerApi.SortListQuizzes.TOP)
+    val sort: StateFlow<QuizControllerApi.SortListQuizzes> = _sort.asStateFlow()
+
+    /** Only quizzes this hard; null for all. */
+    private val _level = MutableStateFlow<QuizLevel?>(null)
+    val level: StateFlow<QuizLevel?> = _level.asStateFlow()
+
     private var nextPage = 0
     private var exhausted = false
     private var loadingMore = false
@@ -46,6 +56,23 @@ class QuizListViewModel @Inject constructor(
         load()
     }
 
+    fun setSort(sort: QuizControllerApi.SortListQuizzes) {
+        if (_sort.value == sort) return
+        _sort.value = sort
+        _items.value = UiState.Loading
+        load()
+    }
+
+    fun setLevel(level: QuizLevel?) {
+        if (_level.value == level) return
+        _level.value = level
+        _items.value = UiState.Loading
+        load()
+    }
+
+    /** The order asked of the server: the server's own for the list of all quizzes. */
+    private val sortParam get() = if (titleId == null) null else _sort.value
+
     /** Loads the first page again; what is shown stays until it is there, so a score taken meanwhile appears. */
     fun load() {
         val gen = ++generation
@@ -54,7 +81,7 @@ class QuizListViewModel @Inject constructor(
         loadingMore = false
         if (_items.value is UiState.Error) _items.value = UiState.Loading
         viewModelScope.launch {
-            val result = social.quizzes(titleId, 0)
+            val result = social.quizzes(titleId, 0, sortParam, _level.value)
             if (gen != generation) return@launch
             when (result) {
                 is ApiResult.Success -> {
@@ -79,7 +106,7 @@ class QuizListViewModel @Inject constructor(
         loadingMore = true
         val gen = generation
         viewModelScope.launch {
-            val result = social.quizzes(titleId, nextPage)
+            val result = social.quizzes(titleId, nextPage, sortParam, _level.value)
             if (gen != generation) return@launch
             if (result is ApiResult.Success) {
                 nextPage++
