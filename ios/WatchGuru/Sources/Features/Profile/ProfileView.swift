@@ -146,9 +146,8 @@ struct ProfileView: View {
                     NavigationLink {
                         SettingsView(user: user) { updated in state = .content(updated) }
                     } label: {
-                        Image(systemName: "gearshape")
+                        Label("Settings", systemImage: "gearshape")
                     }
-                    .accessibilityLabel(Text("Settings"))
                 }
             }
         }

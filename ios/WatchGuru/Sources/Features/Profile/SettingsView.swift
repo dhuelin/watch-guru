@@ -143,7 +143,7 @@ struct SettingsView: View {
                 // The one preference here kept on the phone rather
                 // than the account, which is why it is a control
                 // among read-only lines.
-                appearancePicker
+                AppearancePicker()
             } header: {
                 Text("Preferences")
             } footer: {
@@ -219,10 +219,6 @@ struct SettingsView: View {
         } message: {
             Text(session.signIn.accountError ?? "")
         }
-    }
-
-    private var appearancePicker: some View {
-        AppearancePicker()
     }
 
     /// Changes which country's streaming offers the user is shown.
