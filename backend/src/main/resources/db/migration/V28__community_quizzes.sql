@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------------
--- V27: community quizzes (#151): difficulty, ratings, spoiler scope, flags.
+-- V28: community quizzes (#151): difficulty, ratings, spoiler scope, flags.
 -- ---------------------------------------------------------------------------
 --
 -- Many quizzes per title were possible since V16; this makes the community
