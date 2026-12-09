@@ -308,14 +308,20 @@ until Apple refused new ones (2026-12-09), and revoking them sends you an
 imports one stored certificate and creates nothing:
 
 1. On the Mac: Keychain Access → login → My Certificates → **Apple
-   Development: Denis Huelin** → right-click → Export → `.p12`, with a
-   password.
+   Development: Denis Huelin** (the entry with a triangle, i.e. with its
+   private key; the newest if there are several) → right-click → Export →
+   `.p12`, with a password.
 2. `base64 -i ~/Desktop/Certificates.p12 | pbcopy`
 3. GitHub → Settings → Secrets and variables → Actions: `IOS_DEV_CERT_P12`
    (paste) and `IOS_DEV_CERT_PASSWORD`. Then delete the `.p12` file.
 
-The certificate is valid for a year; the workflow warns 30 days ahead. Renew
-it in Xcode → Settings → Accounts → Manage Certificates and export it again.
+The certificate is valid for a year; the workflow warns 30 days ahead. Then
+make a new one in Xcode → Settings → Accounts → Manage Certificates → + →
+Apple Development, export it the same way and replace the secret. Letting
+the old one expire sends no e-mail. Revoking it (for example from Xcode on a
+new Mac) breaks CI until the secret is replaced; a build with an unusable
+certificate fails at "Install the signing certificate" rather than quietly
+creating new ones.
 
 Until `IOS_DEV_CERT_P12` is set the workflow falls back to a throwaway
 certificate per run, which `tools/asc-certificates.py` revokes at the end

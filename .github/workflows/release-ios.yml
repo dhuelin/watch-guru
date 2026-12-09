@@ -148,6 +148,7 @@ jobs:
         run: |
           kc="$RUNNER_TEMP/signing.keychain-db"
           kcpass=$(uuidgen)
+          echo "::add-mask::$kcpass"
           security create-keychain -p "$kcpass" "$kc"
           security set-keychain-settings -lut 21600 "$kc"
           security unlock-keychain -p "$kcpass" "$kc"
@@ -156,10 +157,17 @@ jobs:
           rm -f "$RUNNER_TEMP/dev.p12"
           security set-key-partition-list -S apple-tool:,apple: -k "$kcpass" "$kc" > /dev/null
           security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
-          security find-identity -v -p codesigning "$kc"
+          security default-keychain -d user -s "$kc"
+          # An unusable identity would make Xcode quietly create certificates
+          # again, with nothing revoking them: stop here instead.
+          if ! security find-identity -v -p codesigning "$kc" | tee /dev/stderr | grep -q '[1-9][0-9]* valid identit'; then
+            echo "::error::IOS_DEV_CERT_P12 holds no valid signing identity (expired, revoked, or exported without its private key?). See docs/DEPLOYMENT.md."
+            exit 1
+          fi
           # One warning a month ahead, not a failed build on the day.
-          if ! security find-certificate -c "Apple Development" -p "$kc" | openssl x509 -noout -checkend 2592000 > /dev/null; then
-            echo "::warning::The CI signing certificate expires within 30 days ($(security find-certificate -c "Apple Development" -p "$kc" | openssl x509 -noout -enddate | cut -d= -f2)). Replace IOS_DEV_CERT_P12 (docs/DEPLOYMENT.md)."
+          security find-certificate -c "Apple Development" -p "$kc" > "$RUNNER_TEMP/dev.pem"
+          if ! openssl x509 -in "$RUNNER_TEMP/dev.pem" -noout -checkend 2592000 > /dev/null; then
+            echo "::warning::The CI signing certificate expires on $(openssl x509 -in "$RUNNER_TEMP/dev.pem" -noout -enddate | cut -d= -f2). Replace IOS_DEV_CERT_P12 (docs/DEPLOYMENT.md)."
           fi
 
       # Fallback while IOS_DEV_CERT_P12 is not set: Xcode makes a throwaway
@@ -199,6 +207,17 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             CURRENT_PROJECT_VERSION="$(( ${{ github.run_number }} + 100 ))" \
             | xcbeautify
+
+      # The whole point of the stored certificate: check Xcode really used it
+      # and made no new one (it would pile up unrevoked).
+      - name: Check no certificate was created
+        if: always() && env.HAS_DEV_CERT == 'true'
+        run: |
+          if security find-certificate -a -c "Apple Development: Created via API" > /dev/null 2>&1; then
+            echo "::error::Xcode created a new development certificate despite IOS_DEV_CERT_P12. Revoke it under developer.apple.com → Certificates and check the stored certificate."
+            exit 1
+          fi
+          echo "No certificate created; signed with the stored one."
 
       # Build 102 went out with no entitlements at all (XcodeGen had written
       # an empty file), and nothing failed until Sign in with Apple did on a
@@ -285,5 +304,5 @@ jobs:
         if: always()
         working-directory: ${{ runner.temp }}
         run: |
-          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/dev.p12"
+          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/dev.p12" "$RUNNER_TEMP/dev.pem"
           [ ! -f "$RUNNER_TEMP/signing.keychain-db" ] || security delete-keychain "$RUNNER_TEMP/signing.keychain-db"
