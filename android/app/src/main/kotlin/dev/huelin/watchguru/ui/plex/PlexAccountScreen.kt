@@ -81,6 +81,9 @@ fun PlexAccountScreen(
     val errorText = error?.let { stringResource(it) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.load() }
+    // Following a running sync is for while the screen is seen; coming back
+    // reloads, which picks it up again.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.stopFollowing() }
 
     LaunchedEffect(authorizeUrl) {
         val url = authorizeUrl ?: return@LaunchedEffect

@@ -112,22 +112,32 @@ class PlexAccountViewModel @Inject constructor(
 
     /**
      * While a sync is running, asks how far it has got every couple of
-     * seconds, so the progress bar moves. Stops by itself once the run has
-     * ended, and with the screen, since it runs in the view model's scope.
+     * seconds, so the progress bar moves. Stops once the run has ended, when
+     * the screen is no longer seen ([stopFollowing]), or after a few failed
+     * asks in a row, so an offline phone does not keep trying.
      */
     private fun followRunningSync() {
         if (following?.isActive == true) return
         (_status.value as? UiState.Content)?.value?.syncInProgress() ?: return
         following = viewModelScope.launch {
-            while (true) {
-                delay(PROGRESS_MILLIS)
-                val result = repository.plexAccountStatus()
-                if (result is ApiResult.Success) {
-                    _status.value = UiState.Content(result.value)
-                    if (result.value.syncInProgress() == null) break
+            var failures = 0
+            while (failures < MAX_PROGRESS_FAILURES) {
+                delay(PROGRESS_MILLIS * (failures + 1))
+                when (val result = repository.plexAccountStatus()) {
+                    is ApiResult.Success -> {
+                        failures = 0
+                        _status.value = UiState.Content(result.value)
+                        if (result.value.syncInProgress() == null) break
+                    }
+                    is ApiResult.Failure -> failures++
                 }
             }
         }
+    }
+
+    /** Called when the screen is no longer seen. */
+    fun stopFollowing() {
+        following?.cancel()
     }
 
     fun signIn() {
@@ -239,6 +249,7 @@ class PlexAccountViewModel @Inject constructor(
         const val ATTEMPTS = 6
         const val RETRY_MILLIS = 2_000L
         const val PROGRESS_MILLIS = 2_000L
+        const val MAX_PROGRESS_FAILURES = 5
         /** Plex's PIN lives as long as the server's pin-ttl, 15 minutes. */
         const val PIN_LIFETIME_MILLIS = 15 * 60 * 1000L
         const val KEY_STATE = "plex.pending.state"

@@ -21,11 +21,13 @@ import java.util.Map;
  * people watch: whoever just finished S05E03 means to watch S05E04, and a
  * gap they left in season two is theirs to go back for.
  *
- * <p>When nothing after that episode is unwatched -- the finale was the last
- * thing watched -- the first gap is next, so a series with episodes left is
- * never offered as finished. Specials are skipped throughout: optional
- * viewing, and never the next episode of a series somebody is working
- * through.
+ * <p>When the newest watch is the latest aired episode, there is nothing
+ * next: whoever finished the finale is caught up, and offering S01E01 because
+ * a synced history does not reach back to it was the bug. When the newest
+ * watch has only watched episodes after it, the first gap after it is not
+ * there either, so the first gap anywhere is next. Specials are skipped
+ * throughout: optional viewing, and never the next episode of a series
+ * somebody is working through.
  */
 public final class NextEpisode {
 
@@ -60,11 +62,19 @@ public final class NextEpisode {
             }
         }
 
+        boolean anyAfter = false;
         for (int i = latest + 1; i < aired.size(); i++) {
             Episode episode = aired.get(i);
-            if (!isSpecial(episode) && !watchedAt.containsKey(episode.getId())) {
+            if (isSpecial(episode)) {
+                continue;
+            }
+            anyAfter = true;
+            if (!watchedAt.containsKey(episode.getId())) {
                 return episode;
             }
+        }
+        if (latest >= 0 && !anyAfter) {
+            return null;
         }
         for (Episode episode : aired) {
             if (!isSpecial(episode) && !watchedAt.containsKey(episode.getId())) {

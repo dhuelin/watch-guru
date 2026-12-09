@@ -3,6 +3,7 @@ package com.dhuelin.dev.watchguru.streaming.plex;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -128,17 +129,17 @@ public final class PlexResponses {
             }
             Long tmdb = null;
             String imdb = null;
-            List<String> ids = new java.util.ArrayList<>();
+            List<String> ids = new ArrayList<>();
             if (item.guids() != null) {
                 item.guids().forEach(g -> ids.add(g == null ? null : g.id()));
             }
             ids.add(item.guid());
             for (String id : ids) {
-                if (id == null) {
+                if (id == null || !id.contains("://")) {
                     continue;
                 }
                 String value = id.substring(id.indexOf("://") + 3).split("[?/]", 2)[0];
-                if (!id.contains("://") || value.isBlank()) {
+                if (value.isBlank()) {
                     continue;
                 }
                 if (tmdb == null && (id.startsWith("tmdb://") || id.startsWith("com.plexapp.agents.themoviedb://"))
