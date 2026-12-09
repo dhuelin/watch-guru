@@ -28,6 +28,7 @@ tests check them against this list: `home`, `search`, `library`, `friends`,
 | `quiz_completed` / `quiz_published` | A quiz answered / written |
 | `recommendation_sent` | A title recommended to followers |
 | `user_followed` | A follow (or follow request) sent |
+| `taste_setup_started` / `taste_setup_finished` / `taste_setup_skipped` | The swipe taste setup opened / closed from its summary / skipped from its welcome screen. No titles or verdicts are sent |
 
 The offline writes are counted where they happen (`OfflineRepository`,
 `OfflineClient`), so a mark from Up Next, a title screen and a swipe all count,

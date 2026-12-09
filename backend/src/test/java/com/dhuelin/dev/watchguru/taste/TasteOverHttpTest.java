@@ -94,6 +94,12 @@ class TasteOverHttpTest {
         when(catalogService.importTitle(any(), anyLong())).thenAnswer(inv -> {
             TitleType type = inv.getArgument(0);
             long id = inv.getArgument(1);
+            // Only this test's own titles: the app imports others at start-up
+            // (the official quizzes), and those must not be saved under a
+            // made-up name into a database other tests read.
+            if (id < 7_000_000L) {
+                return null;
+            }
             return titles.findByTmdbIdAndTitleType(id, type)
                     .orElseGet(() -> titles.save(new Title(id, type, "Film " + id)));
         });

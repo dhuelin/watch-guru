@@ -20,4 +20,7 @@ enum class UsageEvent(val eventName: String) {
     QUIZ_PUBLISHED("quiz_published"),
     RECOMMENDATION_SENT("recommendation_sent"),
     USER_FOLLOWED("user_followed"),
+    TASTE_SETUP_STARTED("taste_setup_started"),
+    TASTE_SETUP_FINISHED("taste_setup_finished"),
+    TASTE_SETUP_SKIPPED("taste_setup_skipped"),
 }

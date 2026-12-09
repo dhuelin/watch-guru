@@ -34,6 +34,9 @@ enum UsageAnalytics {
         case quizPublished = "quiz_published"
         case recommendationSent = "recommendation_sent"
         case userFollowed = "user_followed"
+        case tasteSetupStarted = "taste_setup_started"
+        case tasteSetupFinished = "taste_setup_finished"
+        case tasteSetupSkipped = "taste_setup_skipped"
     }
 
     nonisolated(unsafe) private static var configured = false

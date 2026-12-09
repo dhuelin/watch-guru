@@ -12,6 +12,7 @@ struct RootView: View {
     @Environment(AdsConsent.self) private var ads
     @Environment(\.scenePhase) private var scenePhase
     @State private var pending = 0
+    @State private var showTasteSetup = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,6 +36,18 @@ struct RootView: View {
         // the sign-in screen would be the first thing a new user ever saw of
         // the app. Only the first call in a launch does anything.
         .task { await ads.gather() }
+        // A new account starts with the swipe taste setup (#120). Asked of the
+        // server rather than remembered on the phone, so it is shown once per
+        // account, not once per install, and never to accounts that existed
+        // before it.
+        .task {
+            if let taste = try? await session.client.tasteProfile(), taste.onboardedAt == nil {
+                showTasteSetup = true
+            }
+        }
+        .fullScreenCover(isPresented: $showTasteSetup) {
+            TasteSetupView(firstStep: .welcome) { showTasteSetup = false }
+        }
     }
 
     // The `Tab` builder and a sidebar on iOS 18, where an iPad shows the five
