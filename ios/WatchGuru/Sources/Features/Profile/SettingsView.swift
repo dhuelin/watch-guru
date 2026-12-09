@@ -1,0 +1,267 @@
+import SwiftUI
+import WatchGuruAPI
+
+/// Everything on the profile that is a setting rather than about what the
+/// person watches: where to watch, connections, data, notifications,
+/// preferences and the account. Opened from the gear on the profile.
+struct SettingsView: View {
+
+    @Environment(Session.self) private var session
+    @Environment(AdsConsent.self) private var ads
+    @Environment(\.openURL) private var openURL
+    @State private var user: UserResponse
+    /// Tells the profile about a change made here, so it is current on the way back.
+    private let changed: (UserResponse) -> Void
+    @State private var confirmingDelete = false
+    @State private var regionFailed = false
+    @State private var isSavingRegion = false
+    @State private var choosingRegion = false
+
+    init(user: UserResponse, changed: @escaping (UserResponse) -> Void) {
+        _user = State(initialValue: user)
+        self.changed = changed
+    }
+
+    var body: some View {
+        List {
+            Section {
+                // The region is the one preference here that changes
+                // what the app shows, so it is a control rather than a
+                // line of text.
+                Button {
+                    choosingRegion = true
+                } label: {
+                    LabeledContent {
+                        HStack(spacing: 6) {
+                            Text(verbatim: Regions.flag(user.region))
+                                .accessibilityHidden(true)
+                            Text(Regions.displayName(user.region))
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.footnote.weight(.semibold))
+                                .accessibilityHidden(true)
+                        }
+                        .foregroundStyle(.secondary)
+                    } label: {
+                        SettingsLabel("Region", systemImage: "globe.europe.africa.fill", tint: .green)
+                    }
+                }
+                .foregroundStyle(.primary)
+                // Closed while a change is in flight. Two picks in a
+                // row would be two PATCHes that can answer out of
+                // order, leaving the server, this screen and the
+                // reload counter disagreeing about the country.
+                .disabled(isSavingRegion)
+                // Beside Region, because together they answer one
+                // question: region decides which offers exist, this
+                // decides which of them the user can already watch.
+                NavigationLink {
+                    MyServicesView()
+                } label: {
+                    SettingsLabel("My services", systemImage: "play.tv.fill", tint: .brown)
+                }
+            } header: {
+                Text("Where to watch")
+            } footer: {
+                Text("Streaming offers are shown for this country.")
+            }
+            Section("Connections") {
+                // One entry per server rather than a list behind
+                // another tap: somebody who runs Jellyfin does not want
+                // to read about Plex.
+                // Sign-in first, because it works without Plex Pass;
+                // the webhook is one tap further in for those who
+                // have it.
+                NavigationLink {
+                    PlexAccountView()
+                } label: {
+                    SettingsLabel("Connect Plex", systemImage: "server.rack", tint: .orange)
+                }
+                NavigationLink {
+                    MediaServerView(service: "jellyfin")
+                } label: {
+                    SettingsLabel("Connect Jellyfin", systemImage: "externaldrive.connected.to.line.below", tint: .indigo)
+                }
+                NavigationLink {
+                    MediaServerView(service: "emby")
+                } label: {
+                    SettingsLabel("Connect Emby", systemImage: "externaldrive.fill", tint: .mint)
+                }
+                NavigationLink {
+                    TraktView()
+                } label: {
+                    SettingsLabel("Connect Trakt", systemImage: "arrow.triangle.2.circlepath", tint: .red)
+                }
+            }
+            Section("Data") {
+                // Its own section below the connections: a live
+                // connection is the better answer for anyone who has
+                // one, and a file import is what is left for everybody
+                // else.
+                NavigationLink {
+                    ImportView()
+                } label: {
+                    SettingsLabel("Import a watch history", systemImage: "square.and.arrow.down.fill", tint: .teal)
+                }
+            }
+            Section {
+                // Its own screen rather than a switch here: there is a
+                // global setting and one per series, and a list of
+                // series does not belong on the profile screen.
+                NavigationLink {
+                    NotificationSettingsView()
+                } label: {
+                    SettingsLabel("Notifications", systemImage: "bell.badge.fill", tint: .pink)
+                }
+            }
+            Section {
+                // The language the app is actually showing, and a way
+                // to change it. iOS keeps a per-app language in the
+                // app's own page in Settings (since iOS 13), which is
+                // where Instagram and Spotify send people too: one system-wide answer, not a second picker
+                // here that could disagree with it. The account's
+                // stored language was shown before, but it is the
+                // server's default and not what the screens use.
+                Button {
+                    openURL(URL(string: UIApplication.openSettingsURLString)!)
+                } label: {
+                    // A tile like the rows above, from the redesign, and
+                    // an arrow out of the app: it leaves for Settings.
+                    LabeledContent {
+                        HStack(spacing: 6) {
+                            Text(AppLanguage.displayName())
+                            Image(systemName: "arrow.up.forward.app")
+                                .accessibilityHidden(true)
+                        }
+                    } label: {
+                        SettingsLabel("App language", systemImage: "character.bubble.fill", tint: .teal)
+                    }
+                }
+                .tint(.primary)
+                // Read-only, and named rather than coded: "UTC" is
+                // what the server stores, not what a reader recognises.
+                LabeledContent("Time zone", value: AccountIdentity.timeZoneName(user.timeZone))
+                // The one preference here kept on the phone rather
+                // than the account, which is why it is a control
+                // among read-only lines.
+                appearancePicker
+            } header: {
+                Text("Preferences")
+            } footer: {
+                // iOS shows the Language row on the app's Settings
+                // page only when the phone has more than one preferred
+                // language, so the way to get it is said here.
+                Text("Opens Settings. If Language is missing there, add a second language under General > Language & Region.")
+            }
+            // Only where the law gives the user a say over ad consent
+            // after the first answer (EEA, UK, Switzerland): Google's
+            // consent tool decides, and elsewhere there is nothing to
+            // change. The privacy policy points here.
+            if ads.privacyOptionsRequired {
+                Section {
+                    Button("Ad privacy settings") {
+                        Task { await ads.showPrivacyOptions() }
+                    }
+                } footer: {
+                    Text("Change what you agreed to for ads.")
+                }
+            }
+            Section {
+                Button("Sign out") { session.signIn.signOut() }
+                Button("Delete account", role: .destructive) {
+                    confirmingDelete = true
+                }
+            } footer: {
+                Text("Deleting your account removes your library, progress and history permanently.")
+            }
+            Section {
+                Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .screenBackground()
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
+        // Irreversible and cascading, so it asks first.
+        .confirmationDialog(
+            "Delete your account?",
+            isPresented: $confirmingDelete,
+            titleVisibility: .visible
+        ) {
+            Button("Delete account", role: .destructive) {
+                Task { await session.signIn.deleteAccount() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes your library, progress and history permanently. It cannot be undone.")
+        }
+        .sheet(isPresented: $choosingRegion) {
+            RegionPickerView(currentRegion: user.region) { code in
+                Task { await setRegion(code) }
+            }
+        }
+        .alert("Couldn't change your region", isPresented: $regionFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your region is unchanged. Please try again.")
+        }
+        // A delete that fails leaves the account intact and the user signed in,
+        // so it is reported here rather than as a sign-in failure — which would
+        // drop them onto the sign-in screen with their account still there.
+        .alert(
+            "Couldn't delete your account",
+            isPresented: Binding(
+                get: { session.signIn.accountError != nil },
+                set: { if !$0 { session.signIn.accountError = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(session.signIn.accountError ?? "")
+        }
+    }
+
+    private var appearancePicker: some View {
+        AppearancePicker()
+    }
+
+    /// Changes which country's streaming offers the user is shown.
+    ///
+    /// Deliberately not optimistic. This screen is the only place the region
+    /// is visible, so showing the new one before the server has taken it would
+    /// leave someone believing they had changed it when they had not — and the
+    /// symptom, offers for the wrong country, is exactly what they were trying
+    /// to fix. What lands in the state is the server's own answer.
+    private func setRegion(_ code: String) async {
+        guard !isSavingRegion,
+              user.region.caseInsensitiveCompare(code) != .orderedSame else { return }
+
+        isSavingRegion = true
+        defer { isSavingRegion = false }
+
+        do {
+            let updated = try await session.client.updateProfile(UpdateProfile(region: code))
+            user = updated
+            changed(updated)
+            session.region = updated.region
+            // Any title screen still on a navigation stack is now showing
+            // offers for the country the user just left.
+            session.profileRevision += 1
+        } catch {
+            regionFailed = true
+        }
+    }
+}
+
+/// Light, dark or the phone's setting; kept on the phone, not the account.
+struct AppearancePicker: View {
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
+
+    var body: some View {
+        Picker("Appearance", selection: $appearance) {
+            ForEach(Appearance.allCases) { option in
+                Text(option.label).tag(option)
+            }
+        }
+    }
+}
