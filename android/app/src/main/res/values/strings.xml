@@ -57,7 +57,12 @@
 
     <!-- Sign-in. There is no account to create: the first valid token from a
          trusted provider provisions one, so this screen only signs in. -->
-    <string name="sign_in_tagline">Know what you\'ve watched and where you left off.</string>
+    <string name="welcome_headline">Always know which episode you\'re on.</string>
+    <string name="welcome_subtitle">Track films and series, see where to stream them, and share what you watch with friends.</string>
+    <string name="welcome_highlight_up_next">Up next</string>
+    <string name="welcome_highlight_where">Where to watch</string>
+    <string name="welcome_highlight_friends">Friends</string>
+    <string name="sign_in_progress">Signing in…</string>
     <string name="action_sign_in_google">Sign in with Google</string>
     <string name="action_sign_out">Sign out</string>
     <string name="action_delete_account">Delete account</string>
