@@ -138,8 +138,9 @@ struct TasteDeckStep: View {
                     .accessibilityAction(named: Text("Show details")) { details = OpenCard(card: card) }
                     .id(TasteSetupModel.key(card))
                     .zIndex(1)
-                    // The card behind has already grown to full size while
-                    // this one left, so it only needs to fade in.
+                    // After a swipe the card behind has already grown to
+                    // full size, so it only needs to fade in (after a verdict
+                    // in the details sheet, the sheet's dismissal covers it).
                     .transition(.asymmetric(insertion: .opacity, removal: .identity))
             } else if model.isLoading {
                 ProgressView()

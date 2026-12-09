@@ -595,10 +595,13 @@ private fun DeckStep(viewModel: TasteViewModel) {
                                     }
                                 },
                                 onDragCancel = {
-                                    armed = null
-                                    settle = scope.launch {
-                                        launch { animate(dragX, 0f) { value, _ -> dragX = value } }
-                                        animate(dragY, 0f) { value, _ -> dragY = value }
+                                    // Not while a fly-out runs: both would animate the card.
+                                    if (leaving == null) {
+                                        armed = null
+                                        settle = scope.launch {
+                                            launch { animate(dragX, 0f) { value, _ -> dragX = value } }
+                                            animate(dragY, 0f) { value, _ -> dragY = value }
+                                        }
                                     }
                                 },
                                 onDragEnd = {
