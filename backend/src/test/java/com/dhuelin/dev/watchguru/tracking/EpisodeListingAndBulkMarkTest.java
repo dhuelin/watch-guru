@@ -189,6 +189,54 @@ class EpisodeListingAndBulkMarkTest {
         assertThat(progress.watchedEpisodes()).isEqualTo(progress.airedEpisodes());
     }
 
+    // --- mark season watched -------------------------------------------------
+
+    @Test
+    @DisplayName("marking season 2 marks its aired episodes and leaves season 1 alone")
+    void marksOneSeasonOnly() {
+        var result = watchlist.markSeasonWatched(user.getId(), series.getId(), 2, Instant.now());
+
+        // S02E01 and S02E02; the unaired S02E03 is not touched.
+        assertThat(result.newlyMarked()).isEqualTo(2);
+        assertThat(result.watchedEpisodes()).isEqualTo(2);
+
+        var listing = episodeList.seasonsFor(user.getId(), series.getId());
+        var one = listing.seasons().stream().filter(s -> s.seasonNumber() == 1).findFirst().orElseThrow();
+        assertThat(one.watchedEpisodes()).isZero();
+    }
+
+    @Test
+    @DisplayName("a half-watched season is completed without rewatches")
+    void seasonMarkIsIdempotent() {
+        watchlist.logEpisodeWatched(user.getId(), seasonOne.get(1).getId(), Instant.now(), null);
+
+        var first = watchlist.markSeasonWatched(user.getId(), series.getId(), 1, Instant.now());
+        var second = watchlist.markSeasonWatched(user.getId(), series.getId(), 1, Instant.now());
+
+        assertThat(first.newlyMarked()).isEqualTo(2);
+        assertThat(first.alreadyWatched()).isEqualTo(1);
+        assertThat(second.newlyMarked()).isZero();
+        assertThat(second.alreadyWatched()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("specials can be marked as a season, unlike with up-to")
+    void marksSpecialsWhenAskedFor() {
+        var result = watchlist.markSeasonWatched(user.getId(), series.getId(), 0, Instant.now());
+
+        assertThat(result.newlyMarked()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("a film is not a series and has no seasons to mark")
+    void refusesFilms() {
+        Title film = titles.save(new Title(8_400_000L + System.nanoTime() % 100_000, TitleType.MOVIE, "A Film"));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> watchlist.markSeasonWatched(user.getId(), film.getId(), 1, Instant.now()))
+                .isInstanceOf(com.dhuelin.dev.watchguru.common.NotFoundException.class);
+    }
+
     // --- batched progress --------------------------------------------------
 
     @Test

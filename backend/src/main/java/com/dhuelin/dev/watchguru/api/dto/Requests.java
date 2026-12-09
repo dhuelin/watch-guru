@@ -158,6 +158,22 @@ public final class Requests {
     }
 
     /**
+     * Marks every aired episode of one season.
+     *
+     * @param seasonNumber 0 for specials, which can be marked this way even
+     *                     though "up to here" leaves them out: here the user
+     *                     picked the season themselves
+     * @param watchedAt    when it was watched; defaults to now, one timestamp
+     *                     for the whole season as with {@link MarkWatchedUpTo}
+     */
+    public record MarkSeasonWatched(
+            @NotNull Long titleId,
+            @NotNull @Min(0) @Max(1000) Integer seasonNumber,
+            Instant watchedAt
+    ) {
+    }
+
+    /**
      * @param watchedAt when it was watched; now if omitted, so logging
      *                  something as you finish it stays one field
      * @param clientRef an id the app makes up for this viewing, so a retry it

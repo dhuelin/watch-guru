@@ -15,28 +15,53 @@ struct SeasonSection: View {
     let toggle: () -> Void
     let markWatched: (EpisodeResponse) -> Void
     let markUpTo: (EpisodeResponse) -> Void
+    let markSeason: () -> Void
+    let openEpisode: (EpisodeResponse) -> Void
 
     var body: some View {
         // A Section, so the List lays out the header, each episode and the
         // divider as rows of their own.
         Section {
-            Button(action: toggle) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.headline)
-                        Text(subtitle)
-                            .font(.caption)
+            HStack(spacing: 0) {
+                Button(action: toggle) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(title).font(.headline)
+                            Text(subtitle)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                             .foregroundStyle(.secondary)
                     }
-                    Spacer()
-                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                        .foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.vertical, 10)
+                .accessibilityLabel(isExpanded ? Text("Collapse \(title)") : Text("Expand \(title)"))
+
+                // A menu rather than a bare button: marking a whole season is
+                // too big to sit one stray tap away, and a menu leaves room for
+                // more season actions later.
+                if canMarkSeason {
+                    Menu {
+                        Button(action: markSeason) {
+                            Label("Mark season watched", systemImage: "checkmark.circle")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.borderless)
+                    .disabled(isMarking)
+                    .accessibilityLabel(Text("Actions for \(title)"))
                 }
             }
-            .buttonStyle(.plain)
-            .padding(.vertical, 10)
-            .accessibilityLabel(isExpanded ? Text("Collapse \(title)") : Text("Expand \(title)"))
-            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 8))
 
             if isExpanded {
                 ForEach(season.episodes, id: \.id) { episode in
@@ -44,6 +69,8 @@ struct SeasonSection: View {
                         markWatched(episode)
                     } markUpTo: {
                         markUpTo(episode)
+                    } open: {
+                        openEpisode(episode)
                     }
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 }
@@ -55,6 +82,8 @@ struct SeasonSection: View {
                 .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
         }
     }
+
+    private var canMarkSeason: Bool { TitleDetailModel.canMarkSeason(season) }
 
     private var title: String {
         if season.seasonNumber == 0 { return String(localized: "Specials") }
@@ -88,6 +117,7 @@ private struct EpisodeRow: View {
     let isMarking: Bool
     let markWatched: () -> Void
     let markUpTo: () -> Void
+    let open: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -108,27 +138,36 @@ private struct EpisodeRow: View {
                     : Text("Mark \(episode.code) watched")
             )
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label)
-                    .font(.subheadline)
-                    .lineLimit(1)
-                    .foregroundStyle(episode.aired ? .primary : .secondary)
+            // The rest of the row opens the episode: its plot, still and
+            // air date have nowhere else to go.
+            Button(action: open) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label)
+                            .font(.subheadline)
+                            .lineLimit(1)
+                            .foregroundStyle(episode.aired ? .primary : .secondary)
 
-                if !episode.aired {
-                    // A String built here, so it is looked up here: Text(String)
-                    // would show it verbatim, in English, in every language.
-                    Text(episode.airDate.map { String(localized: "Airs \($0.formatted(.dateTime.day().month().year()))") }
-                         ?? String(localized: "Not yet aired"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                } else if episode.watchCount > 1 {
-                    Text("Watched \(episode.watchCount) times")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        if !episode.aired {
+                            // A String built here, so it is looked up here: Text(String)
+                            // would show it verbatim, in English, in every language.
+                            Text(episode.airDate.map { String(localized: "Airs \($0.formatted(.dateTime.day().month().year()))") }
+                                 ?? String(localized: "Not yet aired"))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        } else if episode.watchCount > 1 {
+                            Text("Watched \(episode.watchCount) times")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Spacer()
                 }
+                .contentShape(Rectangle())
             }
-
-            Spacer()
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Shows the episode's details"))
         }
         .contentShape(Rectangle())
         // Swipe rather than an overflow button: it is the gesture iOS users

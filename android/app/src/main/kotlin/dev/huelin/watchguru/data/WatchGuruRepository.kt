@@ -22,6 +22,7 @@ import dev.huelin.watchguru.api.models.ConnectMediaServer
 import dev.huelin.watchguru.api.models.ImportPreviewResponse
 import dev.huelin.watchguru.api.models.ImportResultResponse
 import dev.huelin.watchguru.api.models.PreviewImport
+import dev.huelin.watchguru.api.models.MarkSeasonWatched
 import dev.huelin.watchguru.api.models.MarkWatchedUpTo
 import dev.huelin.watchguru.api.models.MediaServerConnectionResponse
 import dev.huelin.watchguru.api.models.MediaServerStatusResponse
@@ -172,6 +173,15 @@ class WatchGuruRepository(
      */
     suspend fun markWatchedUpTo(episodeId: Long): ApiResult<BulkMarkResponse> =
         call { history.markWatchedUpTo(MarkWatchedUpTo(episodeId = episodeId)) }
+
+    /**
+     * Marks every aired episode of one season, and no other season.
+     *
+     * Idempotent on the server like [markWatchedUpTo], so finishing a
+     * half-watched season adds no rewatches.
+     */
+    suspend fun markSeasonWatched(titleId: Long, seasonNumber: Int): ApiResult<BulkMarkResponse> =
+        call { history.markSeasonWatched(MarkSeasonWatched(seasonNumber = seasonNumber, titleId = titleId)) }
 
     /**
      * Removes an episode from the watched history entirely.

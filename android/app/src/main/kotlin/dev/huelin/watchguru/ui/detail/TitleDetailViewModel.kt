@@ -194,7 +194,7 @@ class TitleDetailViewModel @Inject constructor(
     }
 
     /** Marks or unmarks one episode. */
-    fun toggleEpisode(episodeId: Long, currentlyWatched: Boolean) {
+    fun toggleEpisode(episodeId: Long, currentlyWatched: Boolean, offerCatchUp: Boolean = true) {
         if (_marking.value) return
         viewModelScope.launch {
             _marking.value = true
@@ -227,7 +227,8 @@ class TitleDetailViewModel @Inject constructor(
             }
             // Only now, with the write finished: offered any earlier, a quick
             // tap on it would find the screen still busy and mark nothing.
-            if (!currentlyWatched) _catchUpOffer.value = offer
+            // Not from the episode sheet: the snackbar would sit hidden under it.
+            if (!currentlyWatched && offerCatchUp) _catchUpOffer.value = offer
             _marking.value = false
         }
     }
@@ -248,6 +249,36 @@ class TitleDetailViewModel @Inject constructor(
             if (offline.markWatchedUpTo(episodeId) is OfflineRepository.Written.Sent) {
                 refreshProgress()
                 refreshSeasons()
+            }
+            _marking.value = false
+        }
+    }
+
+    /**
+     * Marks every aired episode of one season, and no other season.
+     *
+     * For someone who watched a season elsewhere, or binged it before logging.
+     * Earlier seasons are left alone, but if they have gaps the same offer as
+     * after ticking one episode follows, counted from the season's first
+     * episode.
+     */
+    fun markSeason(seasonNumber: Int) {
+        if (_marking.value) return
+        val all = _seasons.value?.seasons.orEmpty()
+        val season = all.firstOrNull { it.seasonNumber == seasonNumber } ?: return
+        if (season.episodes.none { it.aired && !it.watched }) return
+        _catchUpOffer.value = null
+        viewModelScope.launch {
+            _marking.value = true
+            val first = season.episodes.filter { it.aired }.minByOrNull { it.episodeNumber }
+            val earlier = first?.let { earlierUnwatched(it, all) } ?: 0
+            val written = offline.markSeasonWatched(titleId, seasonNumber)
+            if (written is OfflineRepository.Written.Sent) {
+                refreshProgress()
+                refreshSeasons()
+            }
+            if (written !is OfflineRepository.Written.Failed && first != null && earlier > 0) {
+                _catchUpOffer.value = CatchUpOffer(episodeId = first.id, code = first.code, earlier = earlier)
             }
             _marking.value = false
         }

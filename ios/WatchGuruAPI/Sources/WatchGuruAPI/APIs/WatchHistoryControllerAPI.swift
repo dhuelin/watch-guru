@@ -326,6 +326,43 @@ open class WatchHistoryControllerAPI {
 
     /**
 
+     - parameter markSeasonWatched: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: BulkMarkResponse
+     */
+    open class func markSeasonWatched(markSeasonWatched: MarkSeasonWatched, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> BulkMarkResponse {
+        return try await markSeasonWatchedWithRequestBuilder(markSeasonWatched: markSeasonWatched, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - POST /api/v1/me/watch-events/episodes/season
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter markSeasonWatched: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<BulkMarkResponse> 
+     */
+    open class func markSeasonWatchedWithRequestBuilder(markSeasonWatched: MarkSeasonWatched, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<BulkMarkResponse> {
+        let localVariablePath = "/api/v1/me/watch-events/episodes/season"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: markSeasonWatched, codableHelper: apiConfiguration.codableHelper)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<BulkMarkResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
      - parameter markWatchedUpTo: (body)  
      - parameter apiConfiguration: The configuration for the http request.
      - returns: BulkMarkResponse

@@ -103,6 +103,9 @@ class WatchGuruRepositoryTest {
             override suspend fun markWatchedUpTo(
                 markWatchedUpTo: dev.huelin.watchguru.api.models.MarkWatchedUpTo,
             ) = fail()
+            override suspend fun markSeasonWatched(
+                markSeasonWatched: dev.huelin.watchguru.api.models.MarkSeasonWatched,
+            ) = fail()
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
         me = me,

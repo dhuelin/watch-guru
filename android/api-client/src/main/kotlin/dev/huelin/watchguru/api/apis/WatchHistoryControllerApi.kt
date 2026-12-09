@@ -11,6 +11,7 @@ import dev.huelin.watchguru.api.models.BulkMarkResponse
 import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.api.models.LogEpisodeWatched
 import dev.huelin.watchguru.api.models.LogMovieWatched
+import dev.huelin.watchguru.api.models.MarkSeasonWatched
 import dev.huelin.watchguru.api.models.MarkWatchedUpTo
 import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.UpNextResponse
@@ -138,6 +139,19 @@ interface WatchHistoryControllerApi {
      */
     @POST("api/v1/me/watch-events/movie")
     suspend fun logMovieWatched(@Body logMovieWatched: LogMovieWatched): Response<WatchEventResponse>
+
+    /**
+     * POST api/v1/me/watch-events/episodes/season
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param markSeasonWatched 
+     * @return [BulkMarkResponse]
+     */
+    @POST("api/v1/me/watch-events/episodes/season")
+    suspend fun markSeasonWatched(@Body markSeasonWatched: MarkSeasonWatched): Response<BulkMarkResponse>
 
     /**
      * POST api/v1/me/watch-events/episodes/up-to

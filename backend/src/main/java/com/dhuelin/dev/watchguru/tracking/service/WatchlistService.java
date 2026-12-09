@@ -290,7 +290,33 @@ public class WatchlistService {
 
         List<Episode> upTo = episodes.findAiredUpTo(
                 title.getId(), target.getSeasonNumber(), target.getEpisodeNumber());
+        return markAll(user, title, upTo, when);
+    }
 
+    /**
+     * Marks every aired episode of one season watched, and nothing else.
+     *
+     * <p>Idempotent in the same way as {@link #markWatchedUpTo}: episodes
+     * already watched are left alone rather than turned into rewatches, so a
+     * season half-watched is completed, not restarted. Earlier seasons are not
+     * touched; that is what "mark all up to here" is for.
+     *
+     * <p>As with up-to, a series not in the library gets its viewings
+     * recorded but no library entry. A season with nothing aired, or one that
+     * does not exist, marks nothing and says so in the counts.
+     */
+    @Transactional
+    public BulkMarkResult markSeasonWatched(Long userId, Long titleId, int seasonNumber, Instant watchedAt) {
+        AppUser user = requireUser(userId);
+        Title title = titles.findById(titleId)
+                .filter(t -> t.getTitleType() == TitleType.TV_SERIES)
+                .orElseThrow(() -> NotFoundException.of("Series", titleId));
+        Instant when = watchedAt == null ? Instant.now() : watchedAt;
+        return markAll(user, title, episodes.findAiredInSeason(titleId, seasonNumber), when);
+    }
+
+    private BulkMarkResult markAll(AppUser user, Title title, List<Episode> upTo, Instant when) {
+        Long userId = user.getId();
         // One query for what is already watched, rather than a lookup per
         // episode: this runs over a whole series.
         Set<Long> alreadyWatched = episodeWatches.findWatchedEpisodeIdSet(userId, title.getId());

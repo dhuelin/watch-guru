@@ -91,6 +91,23 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
                                 @Param("episodeNumber") Integer episodeNumber);
 
     /**
+     * The aired episodes of one season, in order.
+     *
+     * <p>Backs "mark season watched". Any season, specials included: unlike
+     * "everything up to here", the user named this season themselves.
+     */
+    @Query("""
+            select e from Episode e
+            where e.title.id = :titleId
+              and e.seasonNumber = :seasonNumber
+              and e.airDate is not null
+              and e.airDate <= current_date
+            order by e.episodeNumber asc
+            """)
+    List<Episode> findAiredInSeason(@Param("titleId") Long titleId,
+                                    @Param("seasonNumber") Integer seasonNumber);
+
+    /**
      * Episodes of these series that aired within a window, in broadcast order.
      *
      * <p>Backs the new-episode scan. The window has a floor rather than being

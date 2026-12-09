@@ -116,7 +116,9 @@ final class TitleDetailModel {
     ///
     /// Unmarking matters more than it sounds: ticking the row below the one you
     /// meant is the most common mistake in a list of near-identical episodes.
-    func toggleEpisode(_ episode: EpisodeResponse) async {
+    /// - Parameter offerCatchUp: false from the episode sheet, where the
+    ///   banner would sit hidden behind it.
+    func toggleEpisode(_ episode: EpisodeResponse, offerCatchUp: Bool = true) async {
         guard episode.aired, !isMarking else { return }
 
         isMarking = true
@@ -145,7 +147,7 @@ final class TitleDetailModel {
         }
         // Only now, with the write finished, so the offer never shows while
         // its button would be disabled.
-        if !episode.watched { catchUpOffer = offer }
+        if !episode.watched && offerCatchUp { catchUpOffer = offer }
     }
 
     /// Marks everything up to and including one episode.
@@ -165,6 +167,42 @@ final class TitleDetailModel {
             await refreshProgress()
             await refreshSeasons()
         }
+    }
+
+    /// Marks every aired episode of one season, and no other season.
+    ///
+    /// For someone who watched a season elsewhere, or binged it before
+    /// logging. Earlier seasons are left alone, but if they have gaps the
+    /// same offer as after ticking one episode follows, counted from the
+    /// season's first episode.
+    func markSeason(_ season: SeasonResponse) async {
+        guard !isMarking, Self.canMarkSeason(season) else { return }
+
+        isMarking = true
+        defer { isMarking = false }
+        catchUpOffer = nil
+
+        let first = season.episodes.filter(\.aired).min { $0.episodeNumber < $1.episodeNumber }
+        let earlier = first.map { Self.earlierUnwatched(before: $0, in: seasons?.seasons ?? []) } ?? 0
+        let written = await offline.markSeasonWatched(titleId: titleId, seasonNumber: season.seasonNumber)
+        if written == .sent {
+            onWatched?()
+            await refreshProgress()
+            await refreshSeasons()
+        }
+        if case .failed = written {} else if let first, earlier > 0 {
+            catchUpOffer = CatchUpOffer(episode: first, earlier: earlier)
+        }
+    }
+
+    /// One episode as the latest season list has it, or nil.
+    func episode(id: Int64) -> EpisodeResponse? {
+        seasons?.seasons.lazy.flatMap(\.episodes).first { $0.id == id }
+    }
+
+    /// Whether a season has anything left to mark: an aired episode not yet watched.
+    nonisolated static func canMarkSeason(_ season: SeasonResponse) -> Bool {
+        season.episodes.contains { $0.aired && !$0.watched }
     }
 
     /// Takes up the offer: marks everything before the episode just ticked.
