@@ -62,6 +62,7 @@
     <string name="welcome_highlight_up_next">Up next</string>
     <string name="welcome_highlight_where">Where to watch</string>
     <string name="welcome_highlight_friends">Friends</string>
+    <string name="sign_in_progress">Signing in…</string>
     <string name="action_sign_in_google">Sign in with Google</string>
     <string name="action_sign_out">Sign out</string>
     <string name="action_delete_account">Delete account</string>

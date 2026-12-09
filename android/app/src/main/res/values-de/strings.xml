@@ -11,7 +11,7 @@
   the Android word is the one a reader understands either way.
 
   The formal "Sie" is not used. The English copy speaks plainly and directly
-  ("Know what you've watched"), and "du" keeps that; "Sie" would make the same
+  ("Always know which episode you're on"), and "du" keeps that; "Sie" would make the same
   sentences sound like a bank's.
 -->
 <resources>
@@ -64,6 +64,7 @@
     <string name="welcome_highlight_up_next">Als Nächstes</string>
     <string name="welcome_highlight_where">Wo zu sehen</string>
     <string name="welcome_highlight_friends">Freunde</string>
+    <string name="sign_in_progress">Anmeldung läuft…</string>
     <string name="action_sign_in_google">Mit Google anmelden</string>
     <string name="action_sign_out">Abmelden</string>
     <string name="action_delete_account">Konto löschen</string>

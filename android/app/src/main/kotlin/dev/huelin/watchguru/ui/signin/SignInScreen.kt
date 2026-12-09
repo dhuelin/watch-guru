@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,18 +38,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import dev.huelin.watchguru.R
-import dev.huelin.watchguru.ui.findActivity
 import dev.huelin.watchguru.ui.theme.WatchGuruTheme
 
 /**
@@ -72,7 +69,6 @@ fun SignInScreen(
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LightStatusBarIcons()
     WatchGuruTheme(darkTheme = true, dynamicColor = false) {
         val colors = MaterialTheme.colorScheme
         val glow = colors.primary.copy(alpha = 0.24f)
@@ -102,71 +98,80 @@ fun SignInScreen(
                     .safeDrawingPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(
+                BoxWithConstraints(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 28.dp, vertical = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                        .fillMaxWidth(),
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.watch_guru_logo),
-                        contentDescription = stringResource(R.string.app_name),
+                    // Centred when it fits, scrolling when it does not: the
+                    // minimum height is what makes Arrangement.Center work
+                    // inside a scroll.
+                    val brandMinHeight = maxHeight
+                    Column(
                         modifier = Modifier
-                            .widthIn(max = 280.dp)
-                            .heightIn(max = logoMaxHeight),
-                    )
-                    Text(
-                        text = stringResource(R.string.welcome_headline),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = colors.onBackground,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .widthIn(max = 520.dp)
-                            .padding(top = 24.dp)
-                            .semantics { heading() },
-                    )
-                    Text(
-                        text = stringResource(R.string.welcome_subtitle),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .widthIn(max = 520.dp)
-                            .padding(top = 10.dp),
-                    )
-                    val highlights = listOf(
-                        Icons.Filled.CheckCircle to R.string.welcome_highlight_up_next,
-                        Icons.Filled.LiveTv to R.string.welcome_highlight_where,
-                        Icons.Filled.Group to R.string.welcome_highlight_friends,
-                    )
-                    if (stackHighlights) {
-                        Column(
-                            modifier = Modifier.padding(top = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            highlights.forEach { (icon, label) ->
-                                Highlight(icon, stringResource(label), stacked = true)
-                            }
-                        }
-                    } else {
-                        Row(
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .heightIn(min = brandMinHeight)
+                            .padding(horizontal = 28.dp, vertical = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.watch_guru_logo),
+                            contentDescription = stringResource(R.string.app_name),
+                            modifier = Modifier
+                                .widthIn(max = 280.dp)
+                                .heightIn(max = logoMaxHeight),
+                        )
+                        Text(
+                            text = stringResource(R.string.welcome_headline),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = colors.onBackground,
+                            textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .widthIn(max = 520.dp)
-                                .fillMaxWidth()
-                                .padding(top = 24.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            highlights.forEach { (icon, label) ->
-                                Highlight(icon, stringResource(label), stacked = false, modifier = Modifier.weight(1f))
+                                .padding(top = 24.dp)
+                                .semantics { heading() },
+                        )
+                        Text(
+                            text = stringResource(R.string.welcome_subtitle),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .widthIn(max = 520.dp)
+                                .padding(top = 10.dp),
+                        )
+                        val highlights = listOf(
+                            Icons.Filled.CheckCircle to R.string.welcome_highlight_up_next,
+                            Icons.Filled.LiveTv to R.string.welcome_highlight_where,
+                            Icons.Filled.Group to R.string.welcome_highlight_friends,
+                        )
+                        if (stackHighlights) {
+                            Column(
+                                modifier = Modifier.padding(top = 24.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                highlights.forEach { (icon, label) ->
+                                    Highlight(icon, stringResource(label), stacked = true)
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .widthIn(max = 520.dp)
+                                    .fillMaxWidth()
+                                    .padding(top = 24.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                highlights.forEach { (icon, label) ->
+                                    Highlight(icon, stringResource(label), stacked = false, modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }
                 }
-
                 Column(
                     modifier = Modifier
                         .widthIn(max = 520.dp)
@@ -193,8 +198,11 @@ fun SignInScreen(
                             .height(54.dp),
                     ) {
                         if (state == AuthState.SigningIn) {
+                            val progressLabel = stringResource(R.string.sign_in_progress)
                             CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .semantics { contentDescription = progressLabel },
                                 strokeWidth = 2.dp,
                                 color = colors.background,
                             )
@@ -281,29 +289,6 @@ private fun Highlight(
         ) {
             badge()
             text(Modifier.padding(top = 8.dp))
-        }
-    }
-}
-
-/**
- * Light system bar icons while the welcome is showing, whatever the app's
- * theme: dark icons on its dark ground would be invisible. Put back on the
- * way out, so a light app after sign-in gets its dark icons again.
- */
-@Composable
-private fun LightStatusBarIcons() {
-    val view = LocalView.current
-    if (view.isInEditMode) return
-    DisposableEffect(view) {
-        val window = view.context.findActivity().window
-        val controller = WindowCompat.getInsetsController(window, view)
-        val previousStatus = controller.isAppearanceLightStatusBars
-        val previousNavigation = controller.isAppearanceLightNavigationBars
-        controller.isAppearanceLightStatusBars = false
-        controller.isAppearanceLightNavigationBars = false
-        onDispose {
-            controller.isAppearanceLightStatusBars = previousStatus
-            controller.isAppearanceLightNavigationBars = previousNavigation
         }
     }
 }

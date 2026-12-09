@@ -54,9 +54,15 @@ struct SignInView: View {
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                signInArea
-            }
+        }
+        // Outside the reader, so its height is the visible area above the
+        // sign-in block: the brand centres in it and stops scrolling once it
+        // fits.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            signInArea
+                // Opaque, so text scrolled under it passes behind the button
+                // rather than through it.
+                .background { Color.screenBackground.ignoresSafeArea(edges: .bottom) }
         }
         .background { WelcomeBackground().ignoresSafeArea() }
         .environment(\.colorScheme, .dark)
@@ -130,7 +136,7 @@ struct SignInView: View {
 
             Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.top, 12)
         }
