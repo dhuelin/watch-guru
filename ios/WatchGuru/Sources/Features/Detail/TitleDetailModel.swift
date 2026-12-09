@@ -292,14 +292,16 @@ final class TitleDetailModel {
         // From the sheet's last copy when one is open, so a failed reload in
         // between cannot blank it on Next either.
         let previous = loggedEpisode
+        // What was said about the episode before this one goes to the server
+        // before the sheet moves on and forgets it.
+        if let previous { await saveReview(previous) }
         let title = state.value
         let sent = outcome == .sent
         loggedEpisode = LoggedEpisode(
+            episodeId: next,
             code: code,
             name: name,
             titleName: previous?.titleName ?? title?.primaryTitle ?? "",
-            itemId: previous?.itemId ?? title?.library?.itemId,
-            rating: previous.map(\.rating) ?? title?.library?.rating.map { Int($0.rounded()) },
             watchedAt: .now,
             queued: !sent,
             // Kept until the new figure arrives, so the line does not blink.
@@ -318,25 +320,41 @@ final class TitleDetailModel {
         if let streak = await streak() { loggedEpisode?.streak = streak }
     }
 
-    /// Whether a rating from the sheet is on its way.
-    private(set) var isRating = false
+    /// Whether a review from the sheet is on its way.
+    private(set) var isSavingReview = false
 
-    /// Rates the series from the sheet after a mark.
+    /// Sends what the sheet says about the episode: rating, mood and note,
+    /// replaced together on the latest viewing of it.
     ///
-    /// The sheet shows the new value at once rather than after the reload
-    /// behind it, which offline would never come, and puts the old one back
-    /// if the write is refused.
-    func rateFromSheet(_ rating: Int?, previous: Int?) async {
-        guard let itemId = loggedEpisode?.itemId, !isRating else { return }
-        loggedEpisode?.rating = rating
-
-        isRating = true
-        defer { isRating = false }
-        if case .failed = await offline.updateLibraryItem(itemId: itemId, Self.ratingUpdate(rating)) {
-            loggedEpisode?.rating = previous
-            return
+    /// Takes the sheet's snapshot rather than reading it, so it also works
+    /// for a sheet that has just been closed. Nothing is sent when nothing
+    /// changed, or while the viewing itself is still waiting for a network.
+    /// A failure is shown on the sheet while it is open; the viewing itself
+    /// is logged either way.
+    func saveReview(_ logged: LoggedEpisode) async {
+        guard !logged.queued, logged.review != logged.savedReview else { return }
+        // One at a time: a second change waits for the first answer and
+        // then sends whatever the sheet says by then.
+        while isSavingReview { try? await Task.sleep(for: .milliseconds(100)) }
+        isSavingReview = true
+        defer { isSavingReview = false }
+        let review = logged.review
+        let body = ReviewWatch(mood: review.mood, note: review.trimmedNote, rating: review.rating)
+        let saved: Bool
+        do {
+            _ = try await client.reviewEpisodeWatch(episodeId: logged.episodeId, body)
+            saved = true
+        } catch {
+            saved = false
         }
-        await load()
+        // Only onto the same open sheet: Next may have replaced it meanwhile.
+        guard loggedEpisode?.episodeId == logged.episodeId, loggedEpisode?.watchedAt == logged.watchedAt else { return }
+        if saved {
+            loggedEpisode?.savedReview = review
+            loggedEpisode?.reviewFailed = false
+        } else {
+            loggedEpisode?.reviewFailed = true
+        }
     }
 
     /// The streak the sheet congratulates, or nil when it could not be read.
@@ -389,13 +407,33 @@ extension TitleDetailModel {
             let name: String?
         }
 
+        /// What the person thought of an episode, as the sheet holds it.
+        struct Review: Equatable {
+            /// 1 to 10, shown as five half-stars.
+            var rating: Int?
+            var mood: ReviewWatch.Mood?
+            var note = ""
+
+            /// The note as sent: trimmed, and nil when empty.
+            var trimmedNote: String? {
+                let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+                return trimmed.isEmpty ? nil : String(trimmed.prefix(500))
+            }
+
+            static func == (lhs: Review, rhs: Review) -> Bool {
+                lhs.rating == rhs.rating && lhs.mood == rhs.mood && lhs.trimmedNote == rhs.trimmedNote
+            }
+        }
+
+        let episodeId: Int64
         var code: String?
         var name: String?
         var titleName: String
-        /// Nil when the title is not in the library, so there is nothing to rate.
-        var itemId: Int64?
-        var rating: Int?
         var watchedAt: Date
+        /// What the sheet shows, and what the server last accepted.
+        var review = Review()
+        var savedReview = Review()
+        var reviewFailed = false
         /// Stored on the device, waiting for a network.
         var queued: Bool
         /// The episode after this one, once the server has said what it is.

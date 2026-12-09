@@ -82,6 +82,18 @@ public class WatchEvent {
     @Column(name = "origin_ref")
     private String originRef;
 
+    /** The person's rating of this viewing, 1 to 10 (five half-stars); null for none. */
+    @Column(name = "rating")
+    private Short rating;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "mood", length = 16)
+    private WatchMood mood;
+
+    /** A short note, at most 500 characters; null for none. */
+    @Column(name = "note", length = 500)
+    private String note;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 

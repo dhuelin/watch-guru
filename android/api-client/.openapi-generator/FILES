@@ -57,6 +57,7 @@ docs/RefreshSession.md
 docs/RegisterDevice.md
 docs/ReportReason.md
 docs/ReportUser.md
+docs/ReviewWatch.md
 docs/SaveSocialProfile.md
 docs/SearchHit.md
 docs/SearchResponse.md
@@ -187,6 +188,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/RefreshSession.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/RegisterDevice.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ReportReason.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ReportUser.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/ReviewWatch.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SaveSocialProfile.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SearchHit.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SearchResponse.kt
@@ -287,6 +289,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/RefreshSessionTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/RegisterDeviceTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ReportReasonTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ReportUserTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/ReviewWatchTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SaveSocialProfileTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SearchHitTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SearchResponseTest.kt

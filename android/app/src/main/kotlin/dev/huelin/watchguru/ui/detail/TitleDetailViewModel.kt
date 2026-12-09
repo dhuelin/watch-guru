@@ -1,5 +1,8 @@
 package dev.huelin.watchguru.ui.detail
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import dev.huelin.watchguru.api.models.ReviewWatch
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -346,14 +349,16 @@ class TitleDetailViewModel @Inject constructor(
             // take the sheet with it. From the sheet's last copy when one is
             // open, so a failed reload in between cannot blank it on Next.
             val previous = _loggedEpisode.value
+            // What was said about the episode before this one goes to the
+            // server before the sheet moves on and forgets it.
+            previous?.let { saveReview(it) }
             val title = _title.value.contentOrNull()
             val sent = written is OfflineRepository.Written.Sent
             _loggedEpisode.value = LoggedEpisode(
+                episodeId = next,
                 code = code,
                 name = name,
                 titleName = previous?.titleName ?: title?.primaryTitle.orEmpty(),
-                itemId = previous?.itemId ?: title?.library?.itemId,
-                rating = if (previous != null) previous.rating else title?.library?.rating?.toDouble()?.roundToInt(),
                 watchedAt = LocalTime.now(),
                 queued = !sent,
                 // Kept until the new figure arrives, so the line does not blink.
@@ -376,36 +381,55 @@ class TitleDetailViewModel @Inject constructor(
         }
     }
 
-    /** Whether a rating from the sheet is on its way. */
-    private val _ratingBusy = MutableStateFlow(false)
-    val ratingBusy: StateFlow<Boolean> = _ratingBusy.asStateFlow()
+    /** One review write at a time; a later change waits and sends the latest state. */
+    private val reviewLock = Mutex()
+
+    /** Changes what the open sheet says about the episode, without sending it. */
+    fun editReview(change: (LoggedEpisode.Review) -> LoggedEpisode.Review) {
+        _loggedEpisode.update { it?.copy(review = change(it.review)) }
+    }
+
+    /** Sends what the open sheet says about its episode, if anything changed. */
+    fun saveReview() {
+        val logged = _loggedEpisode.value ?: return
+        viewModelScope.launch { saveReview(logged) }
+    }
 
     /**
-     * Rates the series from the sheet after a mark.
-     *
-     * The sheet shows the new value at once rather than after the reload
-     * behind it, which offline would never come, and puts the old one back if
-     * the write is refused.
+     * Sends rating, mood and note together for the latest viewing of the
+     * episode. From a snapshot, so a sheet that has just closed is still
+     * saved. Nothing is sent when nothing changed, or while the viewing
+     * itself waits for a network: there is nothing on the server to attach
+     * it to yet.
      */
-    fun rateFromSheet(rating: Int?) {
-        val itemId = _loggedEpisode.value?.itemId ?: return
-        if (_ratingBusy.value) return
-        val previous = _loggedEpisode.value?.rating
-        _loggedEpisode.update { it?.copy(rating = rating) }
-        viewModelScope.launch {
-            _ratingBusy.value = true
-            if (offline.updateLibraryItem(itemId, ratingUpdate(rating)) is OfflineRepository.Written.Failed) {
-                _loggedEpisode.update { it?.copy(rating = previous) }
-            } else {
-                load()
+    private suspend fun saveReview(logged: LoggedEpisode) {
+        if (logged.queued) return
+        reviewLock.withLock {
+            val review = logged.review
+            // The open sheet may have saved this already while the lock was held.
+            val current = _loggedEpisode.value?.takeIf { it.sameViewing(logged) }
+            if (review == (current?.savedReview ?: logged.savedReview)) return
+            val result = repository.reviewEpisodeWatch(
+                logged.episodeId,
+                ReviewWatch(rating = review.rating, mood = review.mood, note = review.trimmedNote),
+            )
+            _loggedEpisode.update { open ->
+                if (open == null || !open.sameViewing(logged)) {
+                    open
+                } else if (result is ApiResult.Success) {
+                    open.copy(savedReview = review, reviewFailed = false)
+                } else {
+                    open.copy(reviewFailed = true)
+                }
             }
-            _ratingBusy.value = false
         }
     }
 
-    /** Closes the sheet after a mark. */
+    /** Closes the sheet after a mark, sending what it still holds (typically a note). */
     fun dismissLoggedEpisode() {
+        val closing = _loggedEpisode.value ?: return
         _loggedEpisode.value = null
+        viewModelScope.launch { saveReview(closing) }
     }
 
     /**
@@ -452,23 +476,45 @@ class TitleDetailViewModel @Inject constructor(
      * stays whole whatever that screen is doing.
      */
     data class LoggedEpisode(
+        val episodeId: Long,
         val code: String?,
         val name: String?,
         val titleName: String,
-        /** Null when the title is not in the library, so there is nothing to rate. */
-        val itemId: Long?,
-        val rating: Int?,
         val watchedAt: LocalTime,
         /** Stored on the device, waiting for a network. */
         val queued: Boolean,
         /** The episode after this one, once the server has said what it is. */
         val next: Next? = null,
         val streak: Streak? = null,
+        /** What the sheet shows, and what the server last accepted. */
+        val review: Review = Review(),
+        val savedReview: Review = Review(),
+        val reviewFailed: Boolean = false,
     ) {
+        fun sameViewing(other: LoggedEpisode) = episodeId == other.episodeId && watchedAt == other.watchedAt
+
+        /** What the person thought of the episode: 1 to 10, one mood, a short note. */
+        data class Review(
+            val rating: Int? = null,
+            val mood: ReviewWatch.Mood? = null,
+            val note: String = "",
+        ) {
+            /** The note as sent: trimmed, null when empty. */
+            val trimmedNote: String? get() = note.trim().take(MAX_NOTE).ifEmpty { null }
+
+            override fun equals(other: Any?): Boolean =
+                other is Review && rating == other.rating && mood == other.mood && trimmedNote == other.trimmedNote
+
+            override fun hashCode(): Int = listOf(rating, mood, trimmedNote).hashCode()
+        }
+
         data class Next(val code: String, val name: String?)
         data class Streak(val current: Int, val longest: Int)
     }
 }
+
+/** The server's limit on a note. */
+internal const val MAX_NOTE = 500
 
 /**
  * Null becomes `clearRating` rather than a null rating: the client leaves null

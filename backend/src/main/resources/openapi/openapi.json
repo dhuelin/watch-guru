@@ -1026,6 +1026,43 @@
         "tags" : [ "watch-history-controller" ]
       }
     },
+    "/api/v1/me/watch-events/episodes/{episodeId}/review" : {
+      "put" : {
+        "operationId" : "reviewEpisodeWatch",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "episodeId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewWatch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WatchEventResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "watch-history-controller" ]
+      }
+    },
     "/api/v1/me/watch-events/movie" : {
       "post" : {
         "operationId" : "logMovieWatched",
@@ -3380,6 +3417,26 @@
         },
         "required" : [ "reason" ]
       },
+      "ReviewWatch" : {
+        "type" : "object",
+        "properties" : {
+          "mood" : {
+            "type" : "string",
+            "enum" : [ "HOOKED", "MIND_BLOWN", "LAUGHED", "MOVED", "TENSE", "MEH" ]
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "rating" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10,
+            "minimum" : 1
+          }
+        }
+      },
       "SaveSocialProfile" : {
         "type" : "object",
         "properties" : {
@@ -4296,11 +4353,22 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "mood" : {
+            "type" : "string",
+            "enum" : [ "HOOKED", "MIND_BLOWN", "LAUGHED", "MOVED", "TENSE", "MEH" ]
+          },
+          "note" : {
+            "type" : "string"
+          },
           "posterUrl" : {
             "type" : "string"
           },
           "primaryTitle" : {
             "type" : "string"
+          },
+          "rating" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "rewatch" : {
             "type" : "boolean"

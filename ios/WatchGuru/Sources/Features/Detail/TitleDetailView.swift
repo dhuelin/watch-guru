@@ -72,20 +72,27 @@ struct TitleDetailView: View {
         }
         .sheet(item: Binding(
             get: { model?.loggedEpisode },
-            set: { model?.loggedEpisode = $0 }
+            set: { newValue in
+                // Closing the sheet sends what it still holds: typically a
+                // note typed and not submitted.
+                if newValue == nil, let model, let closing = model.loggedEpisode {
+                    Task { await model.saveReview(closing) }
+                }
+                model?.loggedEpisode = newValue
+            }
         )) { logged in
             if let model {
                 LogSheetView(
                     logged: logged,
                     isMarking: model.isMarking,
-                    isRating: model.isRating,
-                    setRating: { rating in
-                        // Set before the task starts, so the stars never
-                        // flash the old value when the finger lifts.
-                        guard !model.isRating else { return }
-                        let previous = model.loggedEpisode?.rating
-                        model.loggedEpisode?.rating = rating
-                        Task { await model.rateFromSheet(rating, previous: previous) }
+                    review: Binding(
+                        get: { model.loggedEpisode?.review ?? logged.review },
+                        set: { model.loggedEpisode?.review = $0 }
+                    ),
+                    save: {
+                        if let current = model.loggedEpisode {
+                            Task { await model.saveReview(current) }
+                        }
                     },
                     markNext: { Task { await model.markNextEpisodeWatched() } }
                 )

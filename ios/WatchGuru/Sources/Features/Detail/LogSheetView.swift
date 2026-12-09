@@ -2,22 +2,25 @@ import SwiftUI
 import WatchGuruAPI
 
 /// The sheet after "Mark … watched": what was logged, the streak it kept
-/// going, a rating, and the next episode one tap away.
+/// going, what the person thought of it (rating, mood, note), and the next
+/// episode one tap away.
 ///
 /// The moment after finishing an episode is when people have an opinion and
 /// the next one queued, so both are offered here instead of somewhere further
 /// down the title screen. Nothing on it is required: Done, or a swipe down,
 /// leaves the log exactly as the button made it.
 ///
-/// The rating is the series' rating, the one the library entry keeps. Ratings
-/// per episode would need the server to store them; until then the sheet says
-/// what it rates, so nobody thinks they scored this one episode.
+/// The review is of this episode, on this viewing. Rating and mood are saved
+/// as they are picked; the note when it is submitted, and in any case when
+/// the sheet closes or moves on to the next episode.
 struct LogSheetView: View {
     let logged: TitleDetailModel.LoggedEpisode
     let isMarking: Bool
-    let isRating: Bool
-    let setRating: (Int?) -> Void
+    @Binding var review: TitleDetailModel.LoggedEpisode.Review
+    let save: () -> Void
     let markNext: () -> Void
+
+    @FocusState private var noteFocused: Bool
 
     @Environment(\.dismiss) private var dismiss
 
@@ -29,8 +32,23 @@ struct LogSheetView: View {
                     StreakLine(streak: streak)
                         .transition(.opacity)
                 }
-                if logged.itemId != nil {
-                    RatingBlock(rating: logged.rating, isBusy: isRating, setRating: setRating)
+                // A viewing still waiting for a network has nothing on the
+                // server to attach a review to yet.
+                if !logged.queued {
+                    RatingBlock(rating: review.rating, isBusy: false) { rating in
+                        review.rating = rating
+                        save()
+                    }
+                    MoodChips(mood: review.mood) { mood in
+                        review.mood = mood
+                        save()
+                    }
+                    noteField
+                    if logged.reviewFailed {
+                        Label("Couldn't save your review. It will be tried again when you close this.", systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -43,6 +61,25 @@ struct LogSheetView: View {
         .safeAreaInset(edge: .bottom) { actions }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    private var noteField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Note").font(.headline)
+            TextField("What stayed with you? Only you see this.", text: $review.note, axis: .vertical)
+                .lineLimit(3...6)
+                .focused($noteFocused)
+                .submitLabel(.done)
+                .onSubmit { noteFocused = false }
+                .onChange(of: review.note) { _, note in
+                    if note.count > 500 { review.note = String(note.prefix(500)) }
+                }
+                .onChange(of: noteFocused) { _, focused in
+                    if !focused { save() }
+                }
+                .padding(12)
+                .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
     }
 
     private var header: some View {
@@ -172,7 +209,7 @@ private struct RatingBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Rate the series")
+                Text("Rate this episode")
                     .font(.headline)
                 Spacer()
                 Group {
@@ -263,5 +300,99 @@ private struct RatingBlock: View {
         let next = toggles && value == rating ? nil : value
         guard next != rating else { return }
         setRating(next)
+    }
+}
+
+/// One mood for the episode, as chips that wrap. Tapping the chosen one again
+/// takes it back.
+private struct MoodChips: View {
+    let mood: ReviewWatch.Mood?
+    let pick: (ReviewWatch.Mood?) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("How was it?").font(.headline)
+            ChipFlow(spacing: 8) {
+                ForEach(ReviewWatch.Mood.allCases, id: \.self) { option in
+                    let selected = option == mood
+                    Button {
+                        pick(selected ? nil : option)
+                    } label: {
+                        Text(verbatim: "\(Self.emoji(option)) \(Self.label(option))")
+                            .font(.subheadline.weight(.medium))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .frame(minHeight: 44)
+                            .background(
+                                selected ? AnyShapeStyle(Color.accentColor.opacity(0.2)) : AnyShapeStyle(Color.cardBackground),
+                                in: Capsule())
+                            .overlay(Capsule().strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 1.5))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(Self.label(option)))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: mood)
+    }
+
+    static func emoji(_ mood: ReviewWatch.Mood) -> String {
+        switch mood {
+        case .hooked: "🍿"
+        case .mindBlown: "🤯"
+        case .laughed: "😂"
+        case .moved: "🥹"
+        case .tense: "😬"
+        case .meh: "😐"
+        }
+    }
+
+    static func label(_ mood: ReviewWatch.Mood) -> String {
+        switch mood {
+        case .hooked: String(localized: "Hooked")
+        case .mindBlown: String(localized: "Mind-blown")
+        case .laughed: String(localized: "Laughed")
+        case .moved: String(localized: "Moved")
+        case .tense: String(localized: "Tense")
+        case .meh: String(localized: "Meh")
+        }
+    }
+}
+
+/// Lays chips out in rows, wrapping when the next one does not fit.
+private struct ChipFlow: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                y += row + spacing
+                x = 0
+                row = 0
+            }
+            x += size.width + spacing
+            row = max(row, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return CGSize(width: min(widest, width), height: y + row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX {
+                y += row + spacing
+                x = bounds.minX
+                row = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            row = max(row, size.height)
+        }
     }
 }

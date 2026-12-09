@@ -16,6 +16,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -295,6 +297,20 @@ public final class Requests {
      *                           from the order of events
      * @param streamingServiceId where it was really watched
      */
+    /**
+     * What the person thought of a viewing. Replaces all three: the sheet
+     * always sends what it shows, and null clears.
+     *
+     * @param rating 1 to 10 (five half-stars), or null for none
+     * @param note   at most 500 characters; blank is stored as none
+     */
+    public record ReviewWatch(
+            @Min(1) @Max(10) Integer rating,
+            com.dhuelin.dev.watchguru.tracking.domain.WatchMood mood,
+            @Size(max = 500) String note
+    ) {
+    }
+
     public record UpdateWatchEvent(
             Instant watchedAt,
             Long streamingServiceId

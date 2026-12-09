@@ -198,6 +198,13 @@ actor WatchGuruClient {
         }
     }
 
+    /// Rating, mood and note on the latest viewing of an episode, replaced together.
+    func reviewEpisodeWatch(episodeId: Int64, _ review: ReviewWatch) async throws(APIFailure) -> WatchEventResponse {
+        try await run {
+            try await WatchHistoryControllerAPI.reviewEpisodeWatch(episodeId: episodeId, reviewWatch: review, apiConfiguration: $0)
+        }
+    }
+
     /// The profile's favourite four, in the order the user chose.
     func favourites() async throws(APIFailure) -> [FavouriteTitleResponse] {
         try await run { try await FavouritesControllerAPI.getFavourites(apiConfiguration: $0) }
