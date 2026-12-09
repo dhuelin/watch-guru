@@ -2,10 +2,30 @@ package com.dhuelin.dev.watchguru.streaming.repository;
 
 import com.dhuelin.dev.watchguru.streaming.domain.SyncRun;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 
 public interface SyncRunRepository extends JpaRepository<SyncRun, Long> {
 
     List<SyncRun> findTop10ByLinkedAccountIdOrderByStartedAtDesc(Long linkedAccountId);
+
+    /**
+     * Closes every run still marked as running.
+     *
+     * <p>Only for start-up: a run lives in the memory of the process that
+     * began it, so whatever is still "running" when a process starts was cut
+     * off by the last one stopping, and would otherwise say "in progress" for
+     * ever.
+     */
+    @Modifying
+    @Transactional
+    @Query("update SyncRun r set r.status = com.dhuelin.dev.watchguru.streaming.domain.SyncStatus.FAILED, "
+            + "r.finishedAt = :now, r.errorMessage = :message "
+            + "where r.status = com.dhuelin.dev.watchguru.streaming.domain.SyncStatus.RUNNING")
+    int closeInterrupted(@Param("now") Instant now, @Param("message") String message);
 }

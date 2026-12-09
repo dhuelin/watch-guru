@@ -12,12 +12,15 @@ public struct SyncResultResponse: Sendable, Codable, Hashable {
     public var failed: Int
     public var imported: Int
     public var problems: [String]
+    /** True when the sync carries on in the background; the counts are then empty and the newest of the status's recent runs shows its progress. Optional for apps talking to a backend that predates it */
+    public var running: Bool?
     public var skipped: Int
 
-    public init(failed: Int, imported: Int, problems: [String], skipped: Int) {
+    public init(failed: Int, imported: Int, problems: [String], running: Bool? = nil, skipped: Int) {
         self.failed = failed
         self.imported = imported
         self.problems = problems
+        self.running = running
         self.skipped = skipped
     }
 
@@ -25,6 +28,7 @@ public struct SyncResultResponse: Sendable, Codable, Hashable {
         case failed
         case imported
         case problems
+        case running
         case skipped
     }
 
@@ -35,6 +39,7 @@ public struct SyncResultResponse: Sendable, Codable, Hashable {
         try container.encode(failed, forKey: .failed)
         try container.encode(imported, forKey: .imported)
         try container.encode(problems, forKey: .problems)
+        try container.encodeIfPresent(running, forKey: .running)
         try container.encode(skipped, forKey: .skipped)
     }
 }

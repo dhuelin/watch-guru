@@ -232,11 +232,25 @@ class EpisodeListingAndBulkMarkTest {
     // --- up next -----------------------------------------------------------
 
     @Test
-    @DisplayName("up next offers the first gap in broadcast order, not the one after the newest watch")
-    void upNextFollowsBroadcastOrder() {
+    @DisplayName("up next offers the episode after the newest watch, as a synced history needs")
+    void upNextFollowsTheNewestWatch() {
         watchlist.add(user.getId(), TitleType.TV_SERIES, series.getTmdbId(), WatchStatus.WATCHING);
-        // Someone jumped ahead. They still have not seen season one.
+        // Only season two is in the history -- season one was watched before
+        // the Plex server existed. Offering S01E01 was the reported bug.
         watchlist.logEpisodeWatched(user.getId(), seasonTwo.getFirst().getId(), Instant.now(), null);
+
+        var entries = upNext.forUser(user.getId(), 10);
+
+        assertThat(entries).hasSize(1);
+        assertThat(entries.getFirst().nextEpisode().getSeasonNumber()).isEqualTo(2);
+        assertThat(entries.getFirst().nextEpisode().getEpisodeNumber()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("after the newest episode is the last, the first gap is next")
+    void upNextFallsBackToTheFirstGap() {
+        watchlist.add(user.getId(), TitleType.TV_SERIES, series.getTmdbId(), WatchStatus.WATCHING);
+        watchlist.logEpisodeWatched(user.getId(), seasonTwo.getLast().getId(), Instant.now(), null);
 
         var entries = upNext.forUser(user.getId(), 10);
 

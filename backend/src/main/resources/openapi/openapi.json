@@ -3938,6 +3938,10 @@
               "type" : "string"
             }
           },
+          "running" : {
+            "type" : "boolean",
+            "description" : "True when the sync carries on in the background; the counts are then empty and the newest of the status's recent runs shows its progress. Optional for apps talking to a backend that predates it"
+          },
           "skipped" : {
             "type" : "integer",
             "format" : "int32"
@@ -3967,9 +3971,19 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "itemsProcessed" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "While RUNNING: how many of them have been read"
+          },
           "itemsSkipped" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "itemsTotal" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "While RUNNING: how many entries the source had to read, where it says"
           },
           "startedAt" : {
             "type" : "string",

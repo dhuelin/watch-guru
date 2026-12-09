@@ -25,6 +25,14 @@ final class PlexHistory {
     private PlexHistory() {
     }
 
+    /** The row, knowing which title the server's library says it is. */
+    static Optional<ImportRow> asRow(PlexResponses.HistoryItem item, ZoneId zone,
+                                     PlexResponses.ExternalIds ids) {
+        return asRow(item, zone).map(row -> ids == null ? row
+                // An episode's row never carries an IMDb id; see MediaServerRows.
+                : row.withIds(ids.tmdbId(), row.isEpisode() ? null : ids.imdbId()));
+    }
+
     static Optional<ImportRow> asRow(PlexResponses.HistoryItem item, ZoneId zone) {
         if (item == null || item.type() == null || item.viewedAt() == null) {
             return Optional.empty();

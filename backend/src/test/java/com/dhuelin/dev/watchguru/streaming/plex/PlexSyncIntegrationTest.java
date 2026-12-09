@@ -59,7 +59,8 @@ import static org.mockito.Mockito.when;
 @TestPropertySource(properties = {
         "watch-guru.credentials.secret=c2l4dGVlbmJ5dGVzc2l4dGVlbmJ5dGVzc2l4dGVlbmI=",
         "watch-guru.public-base-url=https://api.watch-guru.test",
-        "watch-guru.plex.allow-private-addresses=true"
+        "watch-guru.plex.allow-private-addresses=true",
+        "watch-guru.plex.round-pause=0s"
 })
 class PlexSyncIntegrationTest {
 
@@ -92,6 +93,8 @@ class PlexSyncIntegrationTest {
     private StoredCredentialRepository credentials;
     @Autowired
     private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired
+    private com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository syncRuns;
 
     private AppUser user;
     private Title film;
@@ -202,25 +205,81 @@ class PlexSyncIntegrationTest {
     }
 
     @Test
-    @DisplayName("when the lookup budget runs out, the cursor stops before the first title it did not reach")
-    void holdsTheCursorWhenOutOfLookups() {
+    @DisplayName("when the lookup budget runs out, the run carries on from there in another round")
+    void carriesOnWhenOutOfLookups() {
         LinkedStreamingAccount account = connect();
         PlexResponses.HistoryItem[] history = new PlexResponses.HistoryItem[31];
         for (int i = 0; i < 30; i++) {
-            history[i] = new PlexResponses.HistoryItem("u" + i, "u" + i, "movie",
-                    "Nobody Has Heard Of " + seed + " part " + i, null, null, null, 1977, null,
-                    WATCHED + i, 1L);
+            history[i] = unknownFilm(i);
         }
         history[30] = movieAt("101", WATCHED + 100);
         givenHistory(SERVER, null, history);
+        // The second round asks from the second before the first title the
+        // budget did not reach, and gets the rest.
+        PlexResponses.HistoryItem[] rest = new PlexResponses.HistoryItem[6];
+        for (int i = 25; i < 30; i++) {
+            rest[i - 25] = unknownFilm(i);
+        }
+        rest[5] = movieAt("101", WATCHED + 100);
+        givenHistory(SERVER, WATCHED + 24, rest);
 
         PlexSyncService.Result result = sync.sync(account).orElseThrow();
 
-        // 25 looked up and not found; the 26th and everything after it,
-        // including a film the catalogue does hold, wait for the next run.
-        assertThat(result.failed()).isEqualTo(25);
-        assertThat(result.imported()).isZero();
-        assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 25));
+        assertThat(result.failed()).isEqualTo(30);
+        assertThat(result.imported()).isEqualTo(1);
+        assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 100));
+        // One title named once, however many entries it had.
+        assertThat(result.problems()).doesNotHaveDuplicates();
+    }
+
+    @Test
+    @DisplayName("the server's library id decides between two series of the same name")
+    void matchesByTheLibrarysProviderId() {
+        Title anime = new Title(8_200_000L + seed % 100_000, TitleType.TV_SERIES, "One Piece " + seed);
+        anime = titles.save(anime);
+        Episode wanted = new Episode(seasons.save(new Season(anime, 21)), 5);
+        episodes.save(wanted);
+        titles.save(new Title(8_300_000L + seed % 100_000, TitleType.TV_SERIES, "One Piece " + seed));
+
+        LinkedStreamingAccount account = connect();
+        PlexResponses.HistoryItem watched = new PlexResponses.HistoryItem("h1", "201", "episode",
+                "Some episode", anime.getPrimaryTitle(), 21, 5, 2002, null, WATCHED, 1L,
+                "/library/metadata/201", "/library/metadata/77");
+        givenHistory(SERVER, null, watched);
+        when(plex.externalIds(eq(SERVER), eq("server-token"), eq("/library/metadata/77")))
+                .thenReturn(new PlexResponses.ExternalIds(anime.getTmdbId(), null));
+
+        PlexSyncService.Result result = sync.sync(account).orElseThrow();
+
+        assertThat(result.imported()).isEqualTo(1);
+        assertThat(items.findByUserIdAndTitleId(user.getId(), anime.getId())).isPresent();
+    }
+
+    @Test
+    @DisplayName("each run shows how far it has got, and ends with everything read")
+    void recordsProgress() {
+        LinkedStreamingAccount account = connect();
+        givenHistory(SERVER, null, movie("101"), episode("102"));
+
+        sync.sync(account);
+
+        var run = syncRuns.findTop10ByLinkedAccountIdOrderByStartedAtDesc(account.getId()).getFirst();
+        assertThat(run.getItemsTotal()).isEqualTo(2);
+        assertThat(run.getItemsProcessed()).isEqualTo(2);
+        assertThat(run.getStatus()).isNotEqualTo(com.dhuelin.dev.watchguru.streaming.domain.SyncStatus.RUNNING);
+    }
+
+    @Test
+    @DisplayName("a run a restart cut off is closed rather than left in progress")
+    void closesInterruptedRuns() {
+        LinkedStreamingAccount account = connect();
+        var stuck = syncRuns.save(new com.dhuelin.dev.watchguru.streaming.domain.SyncRun(account));
+
+        sync.closeInterruptedRuns();
+
+        var after = syncRuns.findById(stuck.getId()).orElseThrow();
+        assertThat(after.getStatus()).isEqualTo(com.dhuelin.dev.watchguru.streaming.domain.SyncStatus.FAILED);
+        assertThat(after.getFinishedAt()).isNotNull();
     }
 
     @Test
@@ -376,6 +435,12 @@ class PlexSyncIntegrationTest {
     private static PlexResponses.Resource friendsServer() {
         return new PlexResponses.Resource("Friend", "server", "server-2", false, "friend-token",
                 List.of(new PlexResponses.Connection("https://9-9-9-9.def.plex.direct:32400", false, false)));
+    }
+
+    private PlexResponses.HistoryItem unknownFilm(int i) {
+        return new PlexResponses.HistoryItem("u" + i, "u" + i, "movie",
+                "Nobody Has Heard Of " + seed + " part " + i, null, null, null, 1977, null,
+                WATCHED + i, 1L);
     }
 
     private PlexResponses.HistoryItem movie(String ratingKey) {

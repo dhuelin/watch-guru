@@ -36,7 +36,14 @@ final class LibraryModel {
             let items = try await offline.library(status: filter)
             state = items.isEmpty ? .empty : .content(items)
         } catch {
-            state = .failed(error)
+            // A failed refresh of a library that is on screen keeps the
+            // library: what was loaded a minute ago is worth more than an
+            // error page in its place.
+            if case .refreshing(let current) = state {
+                state = .content(current)
+            } else {
+                state = .failed(error)
+            }
         }
     }
 

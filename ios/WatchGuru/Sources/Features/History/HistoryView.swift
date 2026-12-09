@@ -78,7 +78,7 @@ struct HistoryView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .refreshable { await model.load() }
+            .pullToRefresh { await model.load() }
         } else {
             switch model.state {
             case .loading:

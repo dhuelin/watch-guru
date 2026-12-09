@@ -39,6 +39,8 @@ import kotlinx.serialization.Contextual
  * @param status 
  * @param errorMessage 
  * @param finishedAt 
+ * @param itemsProcessed While RUNNING: how many of them have been read
+ * @param itemsTotal While RUNNING: how many entries the source had to read, where it says
  */
 @Serializable
 
@@ -66,7 +68,15 @@ data class SyncRunResponse (
     val errorMessage: kotlin.String? = null,
 
     @Contextual @SerialName(value = "finishedAt")
-    val finishedAt: java.time.OffsetDateTime? = null
+    val finishedAt: java.time.OffsetDateTime? = null,
+
+    /* While RUNNING: how many of them have been read */
+    @SerialName(value = "itemsProcessed")
+    val itemsProcessed: kotlin.Int? = null,
+
+    /* While RUNNING: how many entries the source had to read, where it says */
+    @SerialName(value = "itemsTotal")
+    val itemsTotal: kotlin.Int? = null
 
 ) {
 

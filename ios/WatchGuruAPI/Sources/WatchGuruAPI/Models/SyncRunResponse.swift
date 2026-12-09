@@ -20,17 +20,23 @@ public struct SyncRunResponse: Sendable, Codable, Hashable {
     public var id: Int64
     public var itemsFailed: Int
     public var itemsImported: Int
+    /** While RUNNING: how many of them have been read */
+    public var itemsProcessed: Int?
     public var itemsSkipped: Int
+    /** While RUNNING: how many entries the source had to read, where it says */
+    public var itemsTotal: Int?
     public var startedAt: Date
     public var status: Status
 
-    public init(errorMessage: String? = nil, finishedAt: Date? = nil, id: Int64, itemsFailed: Int, itemsImported: Int, itemsSkipped: Int, startedAt: Date, status: Status) {
+    public init(errorMessage: String? = nil, finishedAt: Date? = nil, id: Int64, itemsFailed: Int, itemsImported: Int, itemsProcessed: Int? = nil, itemsSkipped: Int, itemsTotal: Int? = nil, startedAt: Date, status: Status) {
         self.errorMessage = errorMessage
         self.finishedAt = finishedAt
         self.id = id
         self.itemsFailed = itemsFailed
         self.itemsImported = itemsImported
+        self.itemsProcessed = itemsProcessed
         self.itemsSkipped = itemsSkipped
+        self.itemsTotal = itemsTotal
         self.startedAt = startedAt
         self.status = status
     }
@@ -41,7 +47,9 @@ public struct SyncRunResponse: Sendable, Codable, Hashable {
         case id
         case itemsFailed
         case itemsImported
+        case itemsProcessed
         case itemsSkipped
+        case itemsTotal
         case startedAt
         case status
     }
@@ -55,7 +63,9 @@ public struct SyncRunResponse: Sendable, Codable, Hashable {
         try container.encode(id, forKey: .id)
         try container.encode(itemsFailed, forKey: .itemsFailed)
         try container.encode(itemsImported, forKey: .itemsImported)
+        try container.encodeIfPresent(itemsProcessed, forKey: .itemsProcessed)
         try container.encode(itemsSkipped, forKey: .itemsSkipped)
+        try container.encodeIfPresent(itemsTotal, forKey: .itemsTotal)
         try container.encode(startedAt, forKey: .startedAt)
         try container.encode(status, forKey: .status)
     }

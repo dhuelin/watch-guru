@@ -402,7 +402,9 @@ public class ApiMapper {
                 run.getItemsImported(),
                 run.getItemsSkipped(),
                 run.getItemsFailed(),
-                run.getErrorMessage());
+                run.getErrorMessage(),
+                run.getItemsTotal(),
+                run.getItemsProcessed());
     }
 
     public Responses.LinkedAccountResponse toLinkedAccount(LinkedStreamingAccount account) {

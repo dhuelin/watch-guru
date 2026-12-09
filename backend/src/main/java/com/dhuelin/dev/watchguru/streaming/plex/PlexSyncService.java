@@ -13,6 +13,8 @@ import com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository;
 import com.dhuelin.dev.watchguru.streaming.service.StreamingWatchWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
@@ -22,6 +24,11 @@ import tools.jackson.databind.json.JsonMapper;
 import java.net.URI;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,15 +54,18 @@ public class PlexSyncService {
     private static final Logger log = LoggerFactory.getLogger(PlexSyncService.class);
 
     /**
-     * Metadata-provider lookups one run may spend, across every server and
+     * Metadata-provider lookups one round may spend, across every server and
      * page. A first sync of years of viewing names hundreds of titles the
      * catalogue has never held; when the budget runs out, reading that server
-     * stops just before the first title it could not look up, and the next run
-     * starts there. A long history thus fills in over a few runs, without gaps.
+     * stops just before the first title it could not look up, and the next
+     * round starts there after a pause. A long history thus fills in within
+     * one run, without gaps.
      */
     private static final int PROVIDER_LOOKUPS_PER_RUN = 25;
 
     static final String EXPIRED = "Your Plex sign-in has expired. Sign in with Plex again to resume syncing.";
+    static final String INTERRUPTED = "The sync was interrupted by a server restart. "
+            + "The next one carries on from here.";
     static final String NO_SERVER = "This Plex account owns no server, so there is no history to read. "
             + "Watching on a friend's server is not something Plex lets anybody else read.";
 
@@ -71,6 +81,9 @@ public class PlexSyncService {
     private final PlexProperties properties;
     private final JsonMapper json;
     private final Clock clock;
+
+    /** Accounts with a run under way in this process. */
+    private final Set<Long> running = ConcurrentHashMap.newKeySet();
 
     public PlexSyncService(LinkedStreamingAccountRepository accounts,
                            SyncRunRepository syncRuns,
@@ -93,21 +106,46 @@ public class PlexSyncService {
     }
 
     /**
-     * The first sync after signing in, without holding up the request.
+     * A sync in the background, without holding up the request.
      *
-     * <p>A first sync can be many pages and several slow addresses, and the app
-     * is waiting on the sign-in it just finished; it reloads the status to see
-     * the history arrive. Reloaded by id because the caller's entity belongs to
+     * <p>A first sync of years of viewing takes minutes, far longer than a
+     * request may wait; the app reloads the status and shows the run's
+     * progress instead. Reloaded by id because the caller's entity belongs to
      * a finished transaction.
+     *
+     * @return false when this account is already syncing, which is not an
+     *         error: the run in progress is what the caller wanted
      */
-    public void syncSoon(Long accountId) {
-        Thread.ofVirtual().name("plex-first-sync-" + accountId).start(() -> {
+    public boolean syncSoon(Long accountId) {
+        if (running.contains(accountId)) {
+            return false;
+        }
+        Thread.ofVirtual().name("plex-sync-" + accountId).start(() -> {
             try {
                 accounts.findWithUserAndServiceById(accountId).ifPresent(this::sync);
             } catch (RuntimeException e) {
-                log.warn("First Plex sync failed for link {}: {}", accountId, e.toString());
+                log.warn("Plex sync failed for link {}: {}", accountId, e.toString());
             }
         });
+        return true;
+    }
+
+    /** Whether a run for this account is under way in this process. */
+    public boolean isRunning(Long accountId) {
+        return running.contains(accountId);
+    }
+
+    /**
+     * Closes runs a stopped process left open. A run is only ever in the
+     * memory of the process that started it, so at start-up none can still
+     * be going, and one marked so would say "in progress" for ever.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public void closeInterruptedRuns() {
+        int closed = syncRuns.closeInterrupted(clock.instant(), INTERRUPTED);
+        if (closed > 0) {
+            log.info("Closed {} sync run(s) interrupted by a restart", closed);
+        }
     }
 
     /** Whether the link's sign-in has stopped working, so the app offers it again. */
@@ -120,15 +158,27 @@ public class PlexSyncService {
     }
 
     /**
-     * Reads everything watched since each server's cursor.
+     * Reads everything watched since each server's cursor, to the end.
+     *
+     * <p>One run for one account at a time: the first sync after signing in,
+     * "Sync now" and the schedule used to overlap, and the loser of the two
+     * saves ended in an error that left its run "in progress" for good.
      *
      * @return what the run did, or empty when the account cannot be synced at
-     *         all; the reason is then on the link
+     *         all (the reason is then on the link) or is syncing already
      */
     public Optional<Result> sync(LinkedStreamingAccount account) {
-        if (!account.isSyncable()) {
+        if (!account.isSyncable() || !running.add(account.getId())) {
             return Optional.empty();
         }
+        try {
+            return syncAlone(account);
+        } finally {
+            running.remove(account.getId());
+        }
+    }
+
+    private Optional<Result> syncAlone(LinkedStreamingAccount account) {
         String token = connections.tokenFor(account).orElse(null);
         if (token == null) {
             markBroken(account, EXPIRED);
@@ -152,20 +202,78 @@ public class PlexSyncService {
         }
 
         SyncRun run = syncRuns.save(new SyncRun(account));
+        Tally tally = new Tally(run);
         Map<String, Long> cursors = cursorsOf(account);
-        Tally tally = new Tally();
-        List<String> unreachable = new ArrayList<>();
-
-        for (PlexResponses.Resource server : servers) {
-            String serverToken = server.accessToken() != null ? server.accessToken() : token;
-            if (!readServer(account, server, serverToken, cursors, tally)) {
-                unreachable.add(server.name() == null ? "your server" : server.name());
-            }
+        try {
+            List<String> unreachable = readAll(account, servers, token, cursors, tally);
+            return Optional.of(finish(account, servers, cursors, tally, unreachable));
+        } catch (RuntimeException e) {
+            // Whatever went wrong, the run does not stay "in progress", and
+            // what was read so far is not read again.
+            log.warn("Plex sync stopped for link {}: {}", account.getId(), e.toString());
+            tally.saveProgress();
+            run = tally.run;
+            run.setItemsImported(tally.imported);
+            run.setItemsSkipped(tally.skipped);
+            run.setItemsFailed(tally.failed);
+            run.fail("The sync stopped unexpectedly. The next one carries on from here.");
+            syncRuns.save(run);
+            saveCursors(account.getId(), cursors);
+            throw e;
         }
+    }
 
+    /**
+     * Reads every server in rounds until each has nothing more to give.
+     *
+     * <p>A round stops reading a server at its page limit or when the lookup
+     * budget is spent, with the cursor just before what it did not reach.
+     * The next round starts from there with a fresh budget, after a pause, so
+     * a long history arrives in one run without a gap and without one
+     * unbroken burst of lookups.
+     *
+     * @return the names of the servers that could not be reached at all
+     */
+    private List<String> readAll(LinkedStreamingAccount account, List<PlexResponses.Resource> servers,
+                                 String token, Map<String, Long> cursors, Tally tally) {
+        Set<String> unreachable = new LinkedHashSet<>();
+        Set<String> done = new HashSet<>();
+        for (int round = 0; round < properties.maxRounds(); round++) {
+            tally.lookupsLeft = PROVIDER_LOOKUPS_PER_RUN;
+            boolean more = false;
+            for (PlexResponses.Resource server : servers) {
+                String key = keyOf(server);
+                if (done.contains(key) || unreachable.contains(nameOf(server))) {
+                    continue;
+                }
+                String serverToken = server.accessToken() != null ? server.accessToken() : token;
+                Read read = readServer(account, server, serverToken, cursors, tally, round == 0);
+                if (read == Read.UNREACHABLE) {
+                    unreachable.add(nameOf(server));
+                } else if (read == Read.MORE) {
+                    more = true;
+                } else {
+                    done.add(key);
+                }
+            }
+            saveCursors(account.getId(), cursors);
+            if (!more) {
+                break;
+            }
+            pause();
+        }
+        return new ArrayList<>(unreachable);
+    }
+
+    private Result finish(LinkedStreamingAccount account, List<PlexResponses.Resource> servers,
+                          Map<String, Long> cursors, Tally tally, List<String> unreachable) {
+        SyncRun run = tally.run;
         run.setItemsImported(tally.imported);
         run.setItemsSkipped(tally.skipped);
         run.setItemsFailed(tally.failed);
+        if (run.getItemsTotal() != null) {
+            run.setItemsProcessed(Math.max(run.getItemsProcessed(), run.getItemsTotal()));
+        }
 
         List<String> messages = new ArrayList<>();
         if (!unreachable.isEmpty()) {
@@ -186,30 +294,67 @@ public class PlexSyncService {
         }
         syncRuns.save(run);
 
-        account.setLastSyncCursor(write(cursors));
-        account.setLastSyncAt(clock.instant());
-        account.setLastSyncError(error);
-        account.setStatus(unreachable.size() == servers.size() ? LinkStatus.ERROR : LinkStatus.CONNECTED);
-        accounts.save(account);
-        return Optional.of(new Result(tally.imported, tally.skipped, tally.failed, tally.problems));
+        // Reloaded, because the link may have changed while the run was
+        // reading (a new sign-in, a disconnect); the run writes only its own
+        // fields onto whatever is current.
+        accounts.findById(account.getId()).ifPresent(current -> {
+            current.setLastSyncCursor(write(cursors));
+            current.setLastSyncAt(clock.instant());
+            if (current.getStatus() != LinkStatus.DISCONNECTED) {
+                current.setLastSyncError(error);
+                current.setStatus(unreachable.size() == servers.size() ? LinkStatus.ERROR : LinkStatus.CONNECTED);
+            }
+            accounts.save(current);
+        });
+        return new Result(tally.imported, tally.skipped, tally.failed, List.copyOf(tally.problems));
     }
 
-    private static final class Tally {
+    private final class Tally {
+        SyncRun run;
         int imported;
         int skipped;
         int failed;
+        int processed;
+        Integer total;
         int lookupsLeft = PROVIDER_LOOKUPS_PER_RUN;
-        final List<String> problems = new ArrayList<>();
+        /** Distinct titles, so a series with forty unknown episodes is named once. */
+        final Set<String> problems = new LinkedHashSet<>();
+        /** Library ids already asked for, by the item's key on its server. */
+        final Map<String, PlexResponses.ExternalIds> ids = new HashMap<>();
+
+        Tally(SyncRun run) {
+            this.run = run;
+        }
+
+        void countTotal(Integer more) {
+            if (more != null && more > 0) {
+                total = (total == null ? 0 : total) + more;
+            }
+        }
+
+        /** Writes how far the run has got, for the app's progress bar. */
+        void saveProgress() {
+            run.setItemsImported(imported);
+            run.setItemsSkipped(skipped);
+            run.setItemsFailed(failed);
+            run.setItemsProcessed(total == null ? processed : Math.min(processed, total));
+            run.setItemsTotal(total);
+            run = syncRuns.save(run);
+        }
     }
+
+    /** How reading a server went. */
+    private enum Read { DONE, MORE, UNREACHABLE }
 
     /**
      * Reads one server, trying each of its addresses until one answers.
      *
-     * @return whether the server could be read at all
+     * @param counting whether this is the run's first look at the server, when
+     *                 its answer says how much there is to read
      */
-    private boolean readServer(LinkedStreamingAccount account, PlexResponses.Resource server,
-                               String serverToken, Map<String, Long> cursors, Tally tally) {
-        String key = server.clientIdentifier() == null ? "unknown" : server.clientIdentifier();
+    private Read readServer(LinkedStreamingAccount account, PlexResponses.Resource server,
+                            String serverToken, Map<String, Long> cursors, Tally tally, boolean counting) {
+        String key = keyOf(server);
         Long cursor = cursors.get(key);
         // Plex's filter is strictly "after", in whole seconds, and two
         // viewings can share a second. Asking from the second before re-reads
@@ -219,34 +364,42 @@ public class PlexSyncService {
 
         for (URI address : addresses(server)) {
             try {
-                Long newest = readFrom(account, address, serverToken, after, tally);
-                if (newest != null && (cursor == null || newest > cursor)) {
-                    cursors.put(key, newest);
+                Page read = readFrom(account, address, serverToken, after, tally, counting);
+                if (read.newest() != null && (cursor == null || read.newest() > cursor)) {
+                    cursors.put(key, read.newest());
                 }
-                return true;
+                return read.more() ? Read.MORE : Read.DONE;
             } catch (PlexException e) {
                 // The next address may work: a direct connection blocked by a
                 // router is exactly what the relay is for.
                 log.debug("Plex server {} did not answer at {}: {}", key, address.getHost(), e.toString());
             }
         }
-        return false;
+        return Read.UNREACHABLE;
     }
 
     /**
-     * Reads one address, oldest first from the cursor, so a run that stops at
-     * its page limit is continued by the next one rather than leaving a gap.
-     *
-     * @return the newest viewing read, in epoch seconds, or null when none
+     * @param newest the newest viewing read, in epoch seconds, or null when none
+     * @param more   whether reading stopped before the end of the history
      */
-    private Long readFrom(LinkedStreamingAccount account, URI address, String serverToken, Long after,
-                          Tally tally) {
+    private record Page(Long newest, boolean more) {
+    }
+
+    /**
+     * Reads one address, oldest first from the cursor, so a round that stops
+     * at its page limit is continued by the next one rather than leaving a gap.
+     */
+    private Page readFrom(LinkedStreamingAccount account, URI address, String serverToken, Long after,
+                          Tally tally, boolean counting) {
         Long newest = null;
         int start = 0;
         for (int page = 0; page < properties.maxPages(); page++) {
             PlexResponses.HistoryContainer container = plex.history(address, serverToken, after, start);
             List<PlexResponses.HistoryItem> items = container == null || container.items() == null
                     ? List.of() : container.items();
+            if (counting && page == 0 && container != null) {
+                tally.countTotal(container.totalSize() != null ? container.totalSize() : null);
+            }
 
             List<PlexResponses.HistoryItem> wanted = new ArrayList<>();
             List<ImportRow> rows = new ArrayList<>();
@@ -260,37 +413,62 @@ public class PlexSyncService {
                 if (item.accountID() != null && item.accountID() != 1L) {
                     // The filter asked for the owner only; a server that
                     // ignored it does not get to put a housemate's viewing here.
+                    tally.processed++;
                     continue;
                 }
-                Optional<ImportRow> row = PlexHistory.asRow(item, account.getUser().zone());
+                Optional<ImportRow> row = PlexHistory.asRow(item, account.getUser().zone(),
+                        idsOf(address, serverToken, item, tally));
                 if (row.isEmpty()) {
                     tally.skipped++;
+                    tally.processed++;
                     continue;
                 }
                 wanted.add(item);
                 rows.add(row.get());
             }
             int stoppedAt = record(account, wanted, rows, tally);
+            tally.saveProgress();
             if (stoppedAt >= 0) {
                 // Out of lookups: hold the cursor at the first title that could
-                // not be looked up. The next run asks from the second before
+                // not be looked up. The next round asks from the second before
                 // it, so it is read again.
-                return wanted.get(stoppedAt).viewedAt();
+                return new Page(wanted.get(stoppedAt).viewedAt(), true);
             }
 
             if (items.size() < properties.pageSize()) {
-                break;
+                return new Page(newest, false);
             }
             start += items.size();
         }
-        return newest;
+        return new Page(newest, true);
+    }
+
+    /**
+     * Which title the server's library says an entry is, asked once per
+     * series or film in a run. A server that cannot say leaves the name to do
+     * the matching, as before.
+     */
+    private PlexResponses.ExternalIds idsOf(URI address, String serverToken, PlexResponses.HistoryItem item,
+                                            Tally tally) {
+        String titleKey = item.titleKey();
+        if (titleKey == null) {
+            return PlexResponses.ExternalIds.NONE;
+        }
+        return tally.ids.computeIfAbsent(titleKey, k -> {
+            try {
+                return plex.externalIds(address, serverToken, k);
+            } catch (PlexException e) {
+                log.debug("Plex could not say which title {} is: {}", k, e.toString());
+                return PlexResponses.ExternalIds.NONE;
+            }
+        });
     }
 
     /**
      * Matches a page in one go, so a series watched ten times is looked up once.
      *
      * @return the index of the first row the lookup budget did not reach, or -1;
-     *         rows from there on are left for the next run
+     *         rows from there on are left for the next round
      */
     private int record(LinkedStreamingAccount account, List<PlexResponses.HistoryItem> items,
                        List<ImportRow> rows, Tally tally) {
@@ -302,9 +480,10 @@ public class PlexSyncService {
         int end = counted.firstRefused() >= 0 ? counted.firstRefused() : rows.size();
 
         for (int i = 0; i < end; i++) {
+            tally.processed++;
             MatchedRow match = counted.rows().get(i);
             if (match.status() != MatchStatus.MATCHED || match.titleId() == null) {
-                unmatched(rows.get(i), tally);
+                unmatched(match, tally);
                 continue;
             }
             try {
@@ -313,7 +492,7 @@ public class PlexSyncService {
                 if (written) {
                     tally.imported++;
                 } else {
-                    unmatched(rows.get(i), tally);
+                    unmatched(match, tally);
                 }
             } catch (DataIntegrityViolationException e) {
                 // Already recorded -- by an earlier run, or by the Plex
@@ -325,10 +504,40 @@ public class PlexSyncService {
         return counted.firstRefused();
     }
 
-    private static void unmatched(ImportRow row, Tally tally) {
+    private static void unmatched(MatchedRow match, Tally tally) {
         tally.failed++;
+        ImportRow row = match.row();
+        if (match.note() != null) {
+            log.info("Plex entry not matched: \"{}\" S{}E{}: {}", row.titleText(), row.seasonNumber(),
+                    row.episodeNumber(), match.note());
+        }
         if (tally.problems.size() < 10) {
             tally.problems.add(row.titleText());
+        }
+    }
+
+    private static String keyOf(PlexResponses.Resource server) {
+        return server.clientIdentifier() == null ? "unknown" : server.clientIdentifier();
+    }
+
+    private static String nameOf(PlexResponses.Resource server) {
+        return server.name() == null ? "your server" : server.name();
+    }
+
+    /** Keeps the cursors after every round, so a run cut off is not read again. */
+    private void saveCursors(Long accountId, Map<String, Long> cursors) {
+        accounts.findById(accountId).ifPresent(current -> {
+            current.setLastSyncCursor(write(cursors));
+            accounts.save(current);
+        });
+    }
+
+    private void pause() {
+        try {
+            Thread.sleep(properties.roundPause());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted between rounds", e);
         }
     }
 

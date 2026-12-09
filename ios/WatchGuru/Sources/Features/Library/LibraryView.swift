@@ -51,7 +51,7 @@ struct LibraryView: View {
             }
         }
         .background(Color.screenBackground)
-        .refreshable { await model.load() }
+        .pullToRefresh { await model.load() }
         .sensoryFeedback(.selection, trigger: model.filter)
         .navigationDestination(for: Int64.self) { titleId in
             TitleDetailView(titleId: titleId)

@@ -30,6 +30,11 @@ import java.time.LocalDate;
  * @param watchedAt     the date it was watched, where the export says
  * @param rating        the user's own rating, 0-10, converted from whatever
  *                      scale the source used
+ * @param tmdbId        the catalogue provider's own id for the title (for an
+ *                      episode row, the series), where the source knows it.
+ *                      Exact like an IMDb id, and it also settles what a name
+ *                      cannot: two series both called "One Piece", or a
+ *                      library whose titles are in German
  */
 public record ImportRow(
         String sourceRef,
@@ -41,8 +46,23 @@ public record ImportRow(
         Integer episodeNumber,
         String episodeName,
         LocalDate watchedAt,
-        BigDecimal rating
+        BigDecimal rating,
+        Long tmdbId
 ) {
+    /** A row from a source that does not know the provider's id. */
+    public ImportRow(String sourceRef, String titleText, Integer year, String imdbId,
+                     TitleType titleType, Integer seasonNumber, Integer episodeNumber,
+                     String episodeName, LocalDate watchedAt, BigDecimal rating) {
+        this(sourceRef, titleText, year, imdbId, titleType, seasonNumber, episodeNumber,
+                episodeName, watchedAt, rating, null);
+    }
+
+    /** The same row, now knowing which title the source means. */
+    public ImportRow withIds(Long tmdbId, String imdbId) {
+        return new ImportRow(sourceRef, titleText, year, imdbId != null ? imdbId : this.imdbId,
+                titleType, seasonNumber, episodeNumber, episodeName, watchedAt, rating, tmdbId);
+    }
+
     /** Whether this row points at a specific episode rather than a whole title. */
     public boolean isEpisode() {
         return seasonNumber != null && (episodeNumber != null || episodeName != null);

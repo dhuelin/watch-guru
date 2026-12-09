@@ -216,6 +216,8 @@
 "Signed in as %@" = "Angemeldet als %@";
 "That did not work. Try again." = "Das hat nicht geklappt. Versuch es noch einmal.";
 "That sync did not work. Try again." = "Diese Synchronisierung hat nicht geklappt. Versuch es noch einmal.";
+"Syncing your Plex history…" = "Dein Plex-Verlauf wird synchronisiert…";
+"Read %lld of %lld viewings, %lld recorded so far" = "%lld von %lld Einträgen gelesen, bisher %lld erfasst";
 "Syncing also runs by itself every 15 minutes." = "Die Synchronisierung läuft außerdem alle 15 Minuten von selbst.";
 "Remote Access must be on in your Plex server's settings, so Watch Guru can reach it." = "In den Einstellungen deines Plex-Servers muss der Fernzugriff an sein, damit Watch Guru ihn erreicht.";
 "Use a webhook instead" = "Stattdessen einen Webhook nutzen";

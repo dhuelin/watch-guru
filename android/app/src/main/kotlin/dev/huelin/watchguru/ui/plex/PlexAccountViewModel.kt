@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.PlexAccountStatusResponse
 import dev.huelin.watchguru.api.models.SyncResultResponse
+import dev.huelin.watchguru.api.models.SyncRunResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.UiState
@@ -104,6 +105,29 @@ class PlexAccountViewModel @Inject constructor(
             is ApiResult.Success -> UiState.Content(result.value)
             is ApiResult.Failure -> UiState.Error(result)
         }
+        followRunningSync()
+    }
+
+    private var following: Job? = null
+
+    /**
+     * While a sync is running, asks how far it has got every couple of
+     * seconds, so the progress bar moves. Stops by itself once the run has
+     * ended, and with the screen, since it runs in the view model's scope.
+     */
+    private fun followRunningSync() {
+        if (following?.isActive == true) return
+        (_status.value as? UiState.Content)?.value?.syncInProgress() ?: return
+        following = viewModelScope.launch {
+            while (true) {
+                delay(PROGRESS_MILLIS)
+                val result = repository.plexAccountStatus()
+                if (result is ApiResult.Success) {
+                    _status.value = UiState.Content(result.value)
+                    if (result.value.syncInProgress() == null) break
+                }
+            }
+        }
     }
 
     fun signIn() {
@@ -181,7 +205,9 @@ class PlexAccountViewModel @Inject constructor(
             _busy.value = true
             when (val result = repository.syncPlexAccount()) {
                 is ApiResult.Success -> {
-                    _lastSync.value = result.value
+                    // A sync carrying on in the background has nothing to
+                    // report yet; its progress shows on the running run.
+                    _lastSync.value = result.value.takeUnless { it.running == true }
                     refresh()
                 }
                 is ApiResult.Failure -> _error.value = R.string.plex_sync_failed
@@ -212,6 +238,7 @@ class PlexAccountViewModel @Inject constructor(
     private companion object {
         const val ATTEMPTS = 6
         const val RETRY_MILLIS = 2_000L
+        const val PROGRESS_MILLIS = 2_000L
         /** Plex's PIN lives as long as the server's pin-ttl, 15 minutes. */
         const val PIN_LIFETIME_MILLIS = 15 * 60 * 1000L
         const val KEY_STATE = "plex.pending.state"
@@ -219,6 +246,17 @@ class PlexAccountViewModel @Inject constructor(
         const val KEY_CODE = "plex.pending.code"
         const val KEY_STARTED = "plex.pending.started"
     }
+}
+
+/** The sync under way, if the newest run is still running. */
+internal fun PlexAccountStatusResponse.syncInProgress(): SyncRunResponse? =
+    recentRuns.firstOrNull()?.takeIf { it.status == SyncRunResponse.Status.RUNNING }
+
+/** How far a running sync has got, 0 to 1, or null while it cannot say. */
+internal fun SyncRunResponse.progressFraction(): Float? {
+    val total = itemsTotal ?: return null
+    if (total <= 0) return null
+    return ((itemsProcessed ?: 0).toFloat() / total).coerceIn(0f, 1f)
 }
 
 /** Only an https page on plex.tv is somewhere to sign in to Plex. */

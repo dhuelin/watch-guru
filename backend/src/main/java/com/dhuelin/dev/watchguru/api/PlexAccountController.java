@@ -102,16 +102,23 @@ public class PlexAccountController {
                 runs);
     }
 
+    /**
+     * Starts a sync and answers at once.
+     *
+     * <p>A first sync of years of viewing takes minutes, longer than a request
+     * may wait. The app follows the newest of the status's recent runs, whose
+     * progress is updated as it reads. Asking while a sync is under way joins
+     * it rather than starting a second.
+     */
     @PostMapping("/sync")
     @Operation(operationId = "syncPlexAccount")
     public Responses.SyncResultResponse syncNow() {
         LinkedStreamingAccount account = connections.find(currentUser.require())
+                .filter(LinkedStreamingAccount::isSyncable)
                 .orElseThrow(() -> new PlexConnectionService.NotAvailableException(
                         "Plex is not signed in."));
-        return sync.sync(account)
-                .map(result -> new Responses.SyncResultResponse(
-                        result.imported(), result.skipped(), result.failed(), result.problems()))
-                .orElseGet(() -> new Responses.SyncResultResponse(0, 0, 0, List.of()));
+        sync.syncSoon(account.getId());
+        return new Responses.SyncResultResponse(0, 0, 0, List.of(), true);
     }
 
     /** Signs out at plex.tv and forgets the token here. */

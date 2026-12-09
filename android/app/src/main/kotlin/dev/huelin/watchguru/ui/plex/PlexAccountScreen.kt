@@ -21,6 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -174,6 +175,11 @@ private fun PlexContent(
             StatusLine(status = status, modifier = Modifier.padding(top = 16.dp))
         }
 
+        val running = status?.syncInProgress()
+        if (running != null) {
+            SyncProgress(run = running, modifier = Modifier.padding(top = 12.dp))
+        }
+
         if (lastSync != null) {
             LastSync(result = lastSync, modifier = Modifier.padding(top = 12.dp))
         }
@@ -183,7 +189,7 @@ private fun PlexContent(
             modifier = Modifier.padding(top = 16.dp),
         ) {
             if (usable) {
-                Button(onClick = onSync, enabled = !busy) {
+                Button(onClick = onSync, enabled = !busy && running == null) {
                     Text(stringResource(R.string.action_trakt_sync))
                 }
             } else {
@@ -290,6 +296,55 @@ private fun StatusLine(status: PlexAccountStatusResponse, modifier: Modifier = M
                 )
             }
         }
+    }
+}
+
+/**
+ * A sync under way: how much of the history it has read, and what it has
+ * recorded so far. Indeterminate until the server knows how much there is.
+ */
+@Composable
+private fun SyncProgress(run: SyncRunResponse, modifier: Modifier = Modifier) {
+    val fraction = run.progressFraction()
+    val total = run.itemsTotal
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.plex_sync_running),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (fraction != null) {
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            )
+        } else {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            )
+        }
+        Text(
+            text = if (total != null && total > 0) {
+                stringResource(
+                    R.string.plex_sync_progress,
+                    minOf(run.itemsProcessed ?: 0, total),
+                    total,
+                    run.itemsImported,
+                )
+            } else {
+                pluralStringResource(
+                    R.plurals.trakt_sync_result,
+                    run.itemsImported,
+                    run.itemsImported,
+                )
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 
