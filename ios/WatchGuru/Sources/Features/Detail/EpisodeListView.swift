@@ -166,3 +166,77 @@ private struct EpisodeRow: View {
         return episode.code
     }
 }
+
+/// The offer, after an episode is ticked, to mark the unwatched ones before it.
+///
+/// A banner rather than an alert: someone who skipped a recap on purpose
+/// should be able to ignore it, and it goes away on its own. Not while
+/// VoiceOver is on, though, where reaching it can take longer than that.
+struct CatchUpBanner: View {
+    let offer: TitleDetailModel.CatchUpOffer
+    let isMarking: Bool
+    let accept: () -> Void
+    let dismiss: () -> Void
+
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // Side by side until the text is large enough to be squeezed into a
+        // sliver beside the buttons; then the buttons go underneath.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+
+        layout {
+            Text(message)
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            HStack(spacing: 4) {
+                Button("Mark", action: accept)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(isMarking)
+
+                Button(action: dismiss) {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Close"))
+            }
+        }
+        .padding(.leading, 16)
+        .padding(.vertical, 4)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+        // A phone's width on iPad, not a strip across the whole screen.
+        .frame(maxWidth: 560)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        // Restarts for each new offer, and when VoiceOver is switched, so
+        // ticking another episode gives the new question its full time.
+        .task(id: TimerKey(offer: offer, voiceOver: voiceOver)) {
+            // Said aloud, since VoiceOver would otherwise never find it.
+            if voiceOver { AccessibilityNotification.Announcement(message).post() }
+            guard !voiceOver else { return }
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { dismiss() }
+        }
+    }
+
+    private struct TimerKey: Equatable {
+        let offer: TitleDetailModel.CatchUpOffer
+        let voiceOver: Bool
+    }
+
+    private var message: String {
+        offer.earlier == 1
+            ? String(localized: "Also mark the episode before \(offer.episode.code)?")
+            : String(localized: "Also mark the \(offer.earlier) episodes before \(offer.episode.code)?")
+    }
+}
