@@ -1,7 +1,5 @@
 package dev.huelin.watchguru.ui.detail
 
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.Mutex
 import dev.huelin.watchguru.api.models.ReviewWatch
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -349,9 +347,6 @@ class TitleDetailViewModel @Inject constructor(
             // take the sheet with it. From the sheet's last copy when one is
             // open, so a failed reload in between cannot blank it on Next.
             val previous = _loggedEpisode.value
-            // What was said about the episode before this one goes to the
-            // server before the sheet moves on and forgets it.
-            previous?.let { saveReview(it) }
             val title = _title.value.contentOrNull()
             val sent = written is OfflineRepository.Written.Sent
             _loggedEpisode.value = LoggedEpisode(
@@ -364,6 +359,9 @@ class TitleDetailViewModel @Inject constructor(
                 // Kept until the new figure arrives, so the line does not blink.
                 streak = previous?.streak,
             )
+            // What was said about the episode before this one goes to the
+            // server in the background: Next must not wait on it.
+            previous?.let { saveReview(it) }
             if (!sent) {
                 _marking.value = false
                 return@launch
@@ -381,8 +379,11 @@ class TitleDetailViewModel @Inject constructor(
         }
     }
 
-    /** One review write at a time; a later change waits and sends the latest state. */
-    private val reviewLock = Mutex()
+    /** Whether reviews are being sent; one write at a time, on the main thread. */
+    private var sendingReviews = false
+
+    /** Sheets that closed or moved on with a review the server may not have. */
+    private val closedReviews = ArrayDeque<LoggedEpisode>()
 
     /** Changes what the open sheet says about the episode, without sending it. */
     fun editReview(change: (LoggedEpisode.Review) -> LoggedEpisode.Review) {
@@ -391,36 +392,61 @@ class TitleDetailViewModel @Inject constructor(
 
     /** Sends what the open sheet says about its episode, if anything changed. */
     fun saveReview() {
-        val logged = _loggedEpisode.value ?: return
-        viewModelScope.launch { saveReview(logged) }
+        _loggedEpisode.value?.let { saveReview(it) }
     }
 
     /**
      * Sends rating, mood and note together for the latest viewing of the
-     * episode. From a snapshot, so a sheet that has just closed is still
-     * saved. Nothing is sent when nothing changed, or while the viewing
-     * itself waits for a network: there is nothing on the server to attach
-     * it to yet.
+     * episode. Returns at once.
+     *
+     * For the open sheet, what is sent is whatever it says when the write
+     * goes out, and the loop goes round again until the server has the
+     * latest, so a quick change and change back cannot leave the first on
+     * the server. A sheet that has closed is sent from its last snapshot.
+     * Writes go one at a time, in order; repeating one is harmless.
      */
-    private suspend fun saveReview(logged: LoggedEpisode) {
-        if (logged.queued) return
-        reviewLock.withLock {
-            val review = logged.review
-            // The open sheet may have saved this already while the lock was held.
-            val current = _loggedEpisode.value?.takeIf { it.sameViewing(logged) }
-            if (review == (current?.savedReview ?: logged.savedReview)) return
+    private fun saveReview(logged: LoggedEpisode) {
+        if (_loggedEpisode.value?.sameViewing(logged) != true) closedReviews.addLast(logged)
+        if (sendingReviews) return
+        sendingReviews = true
+        viewModelScope.launch {
+            try {
+                sendReviews()
+            } finally {
+                sendingReviews = false
+            }
+        }
+    }
+
+    private suspend fun sendReviews() {
+        while (true) {
+            val closed = closedReviews.firstOrNull()
+            val target = closed ?: _loggedEpisode.value ?: return
+            val review = target.review
+            if (target.queued || review.sameContentAs(target.savedReview)) {
+                if (closed != null) {
+                    closedReviews.removeFirst()
+                    continue
+                }
+                return
+            }
             val result = repository.reviewEpisodeWatch(
-                logged.episodeId,
+                target.episodeId,
                 ReviewWatch(rating = review.rating, mood = review.mood, note = review.trimmedNote),
             )
-            _loggedEpisode.update { open ->
-                if (open == null || !open.sameViewing(logged)) {
-                    open
-                } else if (result is ApiResult.Success) {
-                    open.copy(savedReview = review, reviewFailed = false)
-                } else {
-                    open.copy(reviewFailed = true)
-                }
+            val saved = result is ApiResult.Success
+            if (closed != null) {
+                // Nowhere left to show a failure; the viewing itself is logged.
+                closedReviews.removeFirst()
+                continue
+            }
+            val open = _loggedEpisode.value
+            if (open == null || !open.sameViewing(target)) continue
+            if (saved) {
+                _loggedEpisode.update { it?.copy(savedReview = review, reviewFailed = false) }
+            } else {
+                _loggedEpisode.update { it?.copy(reviewFailed = true) }
+                return
             }
         }
     }
@@ -429,7 +455,7 @@ class TitleDetailViewModel @Inject constructor(
     fun dismissLoggedEpisode() {
         val closing = _loggedEpisode.value ?: return
         _loggedEpisode.value = null
-        viewModelScope.launch { saveReview(closing) }
+        saveReview(closing)
     }
 
     /**
@@ -502,10 +528,9 @@ class TitleDetailViewModel @Inject constructor(
             /** The note as sent: trimmed, null when empty. */
             val trimmedNote: String? get() = note.trim().take(MAX_NOTE).ifEmpty { null }
 
-            override fun equals(other: Any?): Boolean =
-                other is Review && rating == other.rating && mood == other.mood && trimmedNote == other.trimmedNote
-
-            override fun hashCode(): Int = listOf(rating, mood, trimmedNote).hashCode()
+            /** Whether the server would store the same thing for both. */
+            fun sameContentAs(other: Review): Boolean =
+                rating == other.rating && mood == other.mood && trimmedNote == other.trimmedNote
         }
 
         data class Next(val code: String, val name: String?)

@@ -69,10 +69,17 @@ struct LogSheetView: View {
             TextField("What stayed with you? Only you see this.", text: $review.note, axis: .vertical)
                 .lineLimit(3...6)
                 .focused($noteFocused)
-                .submitLabel(.done)
-                .onSubmit { noteFocused = false }
+                // Return makes a new line in a field that grows, so Done
+                // sits above the keyboard instead.
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("Done") { noteFocused = false }
+                    }
+                }
                 .onChange(of: review.note) { _, note in
-                    if note.count > 500 { review.note = String(note.prefix(500)) }
+                    let capped = TitleDetailModel.LoggedEpisode.Review.capped(note)
+                    if capped != note { review.note = capped }
                 }
                 .onChange(of: noteFocused) { _, focused in
                     if !focused { save() }
@@ -368,7 +375,7 @@ private struct ChipFlow: Layout {
         let width = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = view.sizeThatFits(ProposedViewSize(width: width, height: nil))
             if x > 0, x + size.width > width {
                 y += row + spacing
                 x = 0
@@ -384,7 +391,7 @@ private struct ChipFlow: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
             if x > bounds.minX, x + size.width > bounds.maxX {
                 y += row + spacing
                 x = bounds.minX

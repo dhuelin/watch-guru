@@ -292,9 +292,6 @@ final class TitleDetailModel {
         // From the sheet's last copy when one is open, so a failed reload in
         // between cannot blank it on Next either.
         let previous = loggedEpisode
-        // What was said about the episode before this one goes to the server
-        // before the sheet moves on and forgets it.
-        if let previous { await saveReview(previous) }
         let title = state.value
         let sent = outcome == .sent
         loggedEpisode = LoggedEpisode(
@@ -306,6 +303,9 @@ final class TitleDetailModel {
             queued: !sent,
             // Kept until the new figure arrives, so the line does not blink.
             streak: previous?.streak)
+        // What was said about the episode before this one goes to the server
+        // in the background: Next must not wait on it.
+        if let previous { saveReview(previous) }
 
         guard sent else { isMarking = false; return }
         onWatched?()
@@ -320,40 +320,74 @@ final class TitleDetailModel {
         if let streak = await streak() { loggedEpisode?.streak = streak }
     }
 
-    /// Whether a review from the sheet is on its way.
-    private(set) var isSavingReview = false
+    /// Whether reviews are being sent; one write at a time.
+    private var isSendingReviews = false
+    /// Sheets that closed or moved on with a review the server may not have.
+    private var closedReviews: [LoggedEpisode] = []
 
-    /// Sends what the sheet says about the episode: rating, mood and note,
-    /// replaced together on the latest viewing of it.
+    /// Sends what a sheet says about its episode: rating, mood and note,
+    /// replaced together on the latest viewing of it. Returns at once.
     ///
-    /// Takes the sheet's snapshot rather than reading it, so it also works
-    /// for a sheet that has just been closed. Nothing is sent when nothing
-    /// changed, or while the viewing itself is still waiting for a network.
-    /// A failure is shown on the sheet while it is open; the viewing itself
-    /// is logged either way.
-    func saveReview(_ logged: LoggedEpisode) async {
-        guard !logged.queued, logged.review != logged.savedReview else { return }
-        // One at a time: a second change waits for the first answer and
-        // then sends whatever the sheet says by then.
-        while isSavingReview { try? await Task.sleep(for: .milliseconds(100)) }
-        isSavingReview = true
-        defer { isSavingReview = false }
-        let review = logged.review
-        let body = ReviewWatch(mood: review.mood, note: review.trimmedNote, rating: review.rating)
-        let saved: Bool
-        do {
-            _ = try await client.reviewEpisodeWatch(episodeId: logged.episodeId, body)
-            saved = true
-        } catch {
-            saved = false
+    /// For the open sheet, what is sent is whatever it says when the write
+    /// goes out, and the loop goes round again until the server has the
+    /// latest, so a quick change and change back cannot leave the first on
+    /// the server. A sheet that has closed is sent from its last snapshot.
+    /// Writes go one at a time, in order; repeating a write is harmless.
+    func saveReview(_ logged: LoggedEpisode) {
+        if loggedEpisode?.isSameViewing(as: logged) != true {
+            closedReviews.append(logged)
         }
-        // Only onto the same open sheet: Next may have replaced it meanwhile.
-        guard loggedEpisode?.episodeId == logged.episodeId, loggedEpisode?.watchedAt == logged.watchedAt else { return }
-        if saved {
-            loggedEpisode?.savedReview = review
-            loggedEpisode?.reviewFailed = false
-        } else {
-            loggedEpisode?.reviewFailed = true
+        guard !isSendingReviews else { return }
+        isSendingReviews = true
+        Task {
+            await sendReviews()
+            isSendingReviews = false
+        }
+    }
+
+    private func sendReviews() async {
+        while true {
+            let target: LoggedEpisode
+            let closed: Bool
+            if let first = closedReviews.first {
+                target = first
+                closed = true
+            } else if let open = loggedEpisode {
+                target = open
+                closed = false
+            } else {
+                return
+            }
+            let review = target.review
+            guard !target.queued, !review.hasSameContent(as: target.savedReview) else {
+                if closed { closedReviews.removeFirst(); continue }
+                return
+            }
+            let body = ReviewWatch(mood: review.mood, note: review.trimmedNote, rating: review.rating)
+            let saved: Bool
+            do {
+                _ = try await client.reviewEpisodeWatch(episodeId: target.episodeId, body)
+                saved = true
+            } catch {
+                saved = false
+            }
+            if closed {
+                // Nowhere left to show a failure; the viewing itself is logged.
+                closedReviews.removeFirst()
+            } else if loggedEpisode?.isSameViewing(as: target) == true {
+                if saved {
+                    loggedEpisode?.savedReview = review
+                    loggedEpisode?.reviewFailed = false
+                } else {
+                    loggedEpisode?.reviewFailed = true
+                    return
+                }
+            } else if saved {
+                // The sheet moved on while this was in flight; its snapshot in
+                // the closed list still holds the older saved state, and is
+                // simply sent again.
+                continue
+            }
         }
     }
 
@@ -414,14 +448,25 @@ extension TitleDetailModel {
             var mood: ReviewWatch.Mood?
             var note = ""
 
+            /// The server's limit, in UTF-16 units as it counts them.
+            static let maxNote = 500
+
             /// The note as sent: trimmed, and nil when empty.
             var trimmedNote: String? {
-                let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
-                return trimmed.isEmpty ? nil : String(trimmed.prefix(500))
+                let trimmed = Self.capped(note.trimmingCharacters(in: .whitespacesAndNewlines))
+                return trimmed.isEmpty ? nil : trimmed
             }
 
-            static func == (lhs: Review, rhs: Review) -> Bool {
-                lhs.rating == rhs.rating && lhs.mood == rhs.mood && lhs.trimmedNote == rhs.trimmedNote
+            /// Whether the server would store the same thing for both.
+            func hasSameContent(as other: Review) -> Bool {
+                rating == other.rating && mood == other.mood && trimmedNote == other.trimmedNote
+            }
+
+            /// Cut to the limit without splitting a character.
+            static func capped(_ text: String) -> String {
+                var text = text
+                while text.utf16.count > maxNote { text.removeLast() }
+                return text
             }
         }
 
@@ -439,6 +484,10 @@ extension TitleDetailModel {
         /// The episode after this one, once the server has said what it is.
         var next: Next?
         var streak: Streak?
+
+        func isSameViewing(as other: LoggedEpisode) -> Bool {
+            episodeId == other.episodeId && watchedAt == other.watchedAt
+        }
 
         /// Constant, so "Next" updates the open sheet instead of closing it
         /// and opening another.

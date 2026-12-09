@@ -76,7 +76,7 @@ struct TitleDetailView: View {
                 // Closing the sheet sends what it still holds: typically a
                 // note typed and not submitted.
                 if newValue == nil, let model, let closing = model.loggedEpisode {
-                    Task { await model.saveReview(closing) }
+                    model.saveReview(closing)
                 }
                 model?.loggedEpisode = newValue
             }
@@ -91,7 +91,7 @@ struct TitleDetailView: View {
                     ),
                     save: {
                         if let current = model.loggedEpisode {
-                            Task { await model.saveReview(current) }
+                            model.saveReview(current)
                         }
                     },
                     markNext: { Task { await model.markNextEpisodeWatched() } }
