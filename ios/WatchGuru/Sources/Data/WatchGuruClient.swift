@@ -763,7 +763,7 @@ actor WatchGuruClient {
     // MARK: - Quizzes (#90)
 
     /// People the caller follows who watched a title; empty outside Friends.
-    func titleWatchers(titleId: Int64) async throws(APIFailure) -> [TitleWatcherResponse] {
+    func titleWatchers(titleId: Int64) async throws(APIFailure) -> TitleWatchersResponse {
         try await run { try await SocialControllerAPI.getTitleWatchers(titleId: titleId, apiConfiguration: $0) }
     }
 

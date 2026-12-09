@@ -25,7 +25,7 @@ struct TitleDetailView: View {
     /// In Friends with a profile others can see: nobody else could see a quiz by "only me".
     @State private var canWriteQuiz = false
     /// People the caller follows who watched this title; empty outside Friends.
-    @State private var watchers: [TitleWatcherResponse] = []
+    @State private var watchers: TitleWatchersResponse?
     @State private var openUser: String?
 
     var body: some View {
@@ -97,7 +97,11 @@ struct TitleDetailView: View {
         .navigationDestination(item: $quizRoute) { QuizDestination(route: $quizRoute, value: $0) }
         .navigationDestination(item: $openUser) { UserProfileView(handle: $0) }
         // Again on coming back from a quiz, so the score just taken shows.
-        .onAppear { Task { quizzes = try? await session.client.quizzes(titleId: titleId, page: 0) } }
+        .onAppear {
+            Task { quizzes = try? await session.client.quizzes(titleId: titleId, page: 0) }
+            // Again too, so someone followed meanwhile shows up.
+            Task { watchers = try? await session.client.titleWatchers(titleId: titleId) }
+        }
         .alert(
             Text(verbatim: recommendNotice ?? ""),
             isPresented: Binding(get: { recommendNotice != nil }, set: { if !$0 { recommendNotice = nil } })
@@ -110,7 +114,6 @@ struct TitleDetailView: View {
             if let own = try? await session.client.socialStatus().profile, own.guidelinesAccepted, !own.hidden {
                 ownHandle = own.handle
                 canWriteQuiz = own.visibility != .onlyMe
-                watchers = (try? await session.client.titleWatchers(titleId: titleId)) ?? []
             }
         }
         .task {
@@ -237,8 +240,8 @@ struct TitleDetailView: View {
 
                 // Who you follow has seen it: the strongest reason to start
                 // something, so above the quizzes and the episode list.
-                if !watchers.isEmpty {
-                    FriendsWatchedSection(watchers: watchers) { openUser = $0 }
+                if let watchers, !watchers.watchers.isEmpty {
+                    FriendsWatchedSection(found: watchers) { openUser = $0 }
                 }
 
                 // After where to watch, before the episodes, which for a long

@@ -790,6 +790,7 @@
     <string name="favourites_full">Four chosen. Remove one to pick another.</string>
     <string name="title_settings">Settings</string>
     <string name="friends_watched">Friends who watched</string>
+    <string name="friends_watched_open_profile">open profile</string>
     <string name="friends_watched_one">%1$s watched this</string>
     <string name="friends_watched_two">%1$s and %2$s watched this</string>
     <plurals name="friends_watched_many">

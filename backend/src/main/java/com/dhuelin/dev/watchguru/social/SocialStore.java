@@ -329,28 +329,42 @@ public class SocialStore {
 
     // ---- watching ---------------------------------------------------------
 
-    /** One person the viewer follows who has watched a title, as the title screen lists them. */
-    public record TitleWatcher(long userId, Instant lastWatchedAt, int episodes) {
+    /**
+     * One person the viewer follows who has watched a title, as the title
+     * screen lists them.
+     *
+     * @param total how many such people there are in all, beyond the limit
+     */
+    public record TitleWatcher(long userId, Instant lastWatchedAt, int episodes, int total) {
     }
 
     /**
      * People the viewer follows who have watched a title, most recent first,
-     * on the same terms as the feed: they share their watching, the viewing
-     * is from after they started sharing, not a file import, and neither has
-     * blocked the other. Without the feed's 30-day window: a series someone
-     * finished last year is still worth knowing about.
+     * on the feed's terms (see {@link #sharedViewings}): sharing was on before
+     * the viewing was watched and logged, it is not in the future, not a file
+     * import and not a catch-up mark, the title is not adult, the person is
+     * not hidden or only me, and neither has blocked the other. Without the
+     * feed's 30-day window: a series someone finished last year is still
+     * worth knowing about.
      */
-    public List<TitleWatcher> titleWatchers(long viewerId, long titleId, int limit) {
+    public List<TitleWatcher> titleWatchers(long viewerId, long titleId, Instant now, int limit) {
         return jdbc.query("""
-                        SELECT e.user_id, MAX(e.watched_at) AS last_watched, COUNT(DISTINCT e.episode_id) AS episodes
+                        SELECT e.user_id, MAX(e.watched_at) AS last_watched,
+                               COUNT(DISTINCT e.episode_id) AS episodes, COUNT(*) OVER () AS total
                         FROM watch_event e
                         JOIN social_profile p ON p.user_id = e.user_id
                         LEFT JOIN social_sanction s ON s.user_id = p.user_id
+                        JOIN title t ON t.id = e.title_id
                         WHERE e.title_id = ?
                           AND p.share_watching
                           AND e.created_at >= p.share_watching_since
                           AND e.watched_at >= p.share_watching_since
+                          AND e.watched_at <= ?
+                          AND NOT EXISTS (SELECT 1 FROM watch_event o
+                                          WHERE o.user_id = e.user_id AND o.title_id = e.title_id
+                                            AND o.watched_at = e.watched_at AND o.id <> e.id)
                           AND e.origin <> 'FILE_IMPORT'
+                          AND NOT t.adult
                           AND s.hidden_at IS NULL
                           AND p.visibility <> 'ONLY_ME'
                           AND""" + NOT_BLOCKED + """
@@ -360,8 +374,8 @@ public class SocialStore {
                         ORDER BY last_watched DESC, e.user_id
                         LIMIT ?""",
                 (rs, n) -> new TitleWatcher(rs.getLong("user_id"),
-                        rs.getTimestamp("last_watched").toInstant(), rs.getInt("episodes")),
-                titleId, viewerId, viewerId, viewerId, limit);
+                        rs.getTimestamp("last_watched").toInstant(), rs.getInt("episodes"), rs.getInt("total")),
+                titleId, Timestamp.from(now), viewerId, viewerId, viewerId, limit);
     }
 
     /**

@@ -32,6 +32,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.TitleWatcherResponse
+import dev.huelin.watchguru.api.models.TitleWatchersResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.ui.navigation.Routes
@@ -50,10 +51,15 @@ class FriendsWatchedViewModel @Inject constructor(
 
     private val titleId: Long = checkNotNull(savedStateHandle[Routes.ARG_TITLE_ID])
 
-    private val _watchers = MutableStateFlow<List<TitleWatcherResponse>>(emptyList())
-    val watchers: StateFlow<List<TitleWatcherResponse>> = _watchers.asStateFlow()
+    private val _watchers = MutableStateFlow(TitleWatchersResponse(total = 0, watchers = emptyList()))
+    val watchers: StateFlow<TitleWatchersResponse> = _watchers.asStateFlow()
 
     init {
+        load()
+    }
+
+    /** Again on coming back, so someone followed meanwhile shows up. */
+    fun load() {
         viewModelScope.launch {
             // A failure shows nothing: this row is a bonus, not the screen's point.
             (social.titleWatchers(titleId) as? ApiResult.Success)?.let { _watchers.value = it.value }
@@ -71,13 +77,17 @@ fun FriendsWatched(
     modifier: Modifier = Modifier,
     viewModel: FriendsWatchedViewModel = hiltViewModel(key = "friends-watched"),
 ) {
-    val watchers by viewModel.watchers.collectAsStateWithLifecycle()
+    val found by viewModel.watchers.collectAsStateWithLifecycle()
+    ReloadOnReturn(viewModel::load)
+    val watchers = found.watchers
     if (watchers.isEmpty()) return
     val first = watchers.first().name
-    val summary = when (watchers.size) {
-        1 -> stringResource(R.string.friends_watched_one, first)
-        2 -> stringResource(R.string.friends_watched_two, first, watchers[1].name)
-        else -> pluralStringResource(R.plurals.friends_watched_many, watchers.size - 1, first, watchers.size - 1)
+    // From the total, not the list: the server names only the most recent few.
+    val total = maxOf(found.total, watchers.size)
+    val summary = when {
+        total == 1 -> stringResource(R.string.friends_watched_one, first)
+        total == 2 && watchers.size >= 2 -> stringResource(R.string.friends_watched_two, first, watchers[1].name)
+        else -> pluralStringResource(R.plurals.friends_watched_many, total - 1, first, total - 1)
     }
     Column(modifier) {
         Text(
@@ -116,7 +126,10 @@ private fun Watcher(watcher: TitleWatcherResponse, onOpenUser: (String) -> Unit)
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(84.dp)
-            .clickable(role = Role.Button) { onOpenUser(watcher.handle) }
+            .clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.friends_watched_open_profile),
+            ) { onOpenUser(watcher.handle) }
             .padding(vertical = 4.dp),
     ) {
         Avatar(name = watcher.name, handle = watcher.handle, size = 56.dp)
@@ -124,6 +137,7 @@ private fun Watcher(watcher: TitleWatcherResponse, onOpenUser: (String) -> Unit)
             text = watcher.name,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp),

@@ -194,6 +194,7 @@ Class | Method | HTTP request | Description
  - [TitleProgress](docs/TitleProgress.md)
  - [TitleResponse](docs/TitleResponse.md)
  - [TitleWatcherResponse](docs/TitleWatcherResponse.md)
+ - [TitleWatchersResponse](docs/TitleWatchersResponse.md)
  - [TraktAuthorizationResponse](docs/TraktAuthorizationResponse.md)
  - [TraktStatusResponse](docs/TraktStatusResponse.md)
  - [UpNextResponse](docs/UpNextResponse.md)

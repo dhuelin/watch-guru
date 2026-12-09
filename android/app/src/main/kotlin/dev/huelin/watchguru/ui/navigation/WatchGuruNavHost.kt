@@ -126,7 +126,8 @@ private fun NavGraphBuilder.titleDetail(tab: TopLevelDestination, navController:
             onOpenUser = openUser,
         )
     }
-    // Friends registers its own profile route; every other tab gets one here.
+    // Friends registers its own profile and people routes; every other tab
+    // gets copies here, so a person opened from a title stays in that tab.
     if (tab != TopLevelDestination.FRIENDS) {
         composable(
             route = Routes.titlePersonPattern(tab),
@@ -134,11 +135,26 @@ private fun NavGraphBuilder.titleDetail(tab: TopLevelDestination, navController:
         ) {
             UserProfileScreen(
                 onBack = { navController.popBackStack() },
+                // Only reachable for one's own profile through a followers
+                // list; editing it belongs to Friends.
                 onEditOwn = { navController.navigate(Routes.SOCIAL_EDIT) },
-                onOpenFollowers = { navController.navigate(Routes.socialPeople(PeopleList.FOLLOWERS.route, it)) },
-                onOpenFollowing = { navController.navigate(Routes.socialPeople(PeopleList.FOLLOWING.route, it)) },
+                onOpenFollowers = { navController.navigate(Routes.titlePeople(tab, PeopleList.FOLLOWERS.route, it)) },
+                onOpenFollowing = { navController.navigate(Routes.titlePeople(tab, PeopleList.FOLLOWING.route, it)) },
                 onOpenTitle = { navController.openTitle(tab, TitleId(it)) },
             )
+        }
+        composable(
+            route = Routes.titlePeoplePattern(tab),
+            arguments = listOf(
+                navArgument(Routes.ARG_LIST) { type = NavType.StringType },
+                navArgument(Routes.ARG_HANDLE) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+            ),
+        ) {
+            PeopleListScreen(onBack = { navController.popBackStack() }, onOpenUser = openUser)
         }
     }
     composable(

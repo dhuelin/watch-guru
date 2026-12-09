@@ -424,6 +424,10 @@ public class SocialService {
     public record Watcher(SocialStore.Profile person, Instant lastWatchedAt, int episodes) {
     }
 
+    /** People to name on a title screen, and how many there are in all. */
+    public record Watchers(int total, List<Watcher> people) {
+    }
+
     /** How many people to name on a title screen; the row shows a few faces. */
     static final int TITLE_WATCHERS = 20;
 
@@ -434,21 +438,25 @@ public class SocialService {
      * without it.
      */
     @Transactional(readOnly = true)
-    public List<Watcher> titleWatchers(AppUser user, long titleId) {
+    public Watchers titleWatchers(AppUser user, long titleId) {
+        Watchers none = new Watchers(0, List.of());
         if (!properties.enabled()) {
-            return List.of();
+            return none;
         }
         var own = store.profile(user.getId());
         if (own.isEmpty() || own.get().hidden() || own.get().guidelinesVersion() < properties.guidelinesVersion()) {
-            return List.of();
+            return none;
         }
-        List<SocialStore.TitleWatcher> found = store.titleWatchers(user.getId(), titleId, TITLE_WATCHERS);
+        List<SocialStore.TitleWatcher> found =
+                store.titleWatchers(user.getId(), titleId, clock.instant(), TITLE_WATCHERS);
         Map<Long, SocialStore.Profile> people = store.profiles(
                 found.stream().map(SocialStore.TitleWatcher::userId).collect(java.util.stream.Collectors.toSet()));
-        return found.stream()
+        List<Watcher> named = found.stream()
                 .filter(w -> people.containsKey(w.userId()))
                 .map(w -> new Watcher(people.get(w.userId()), w.lastWatchedAt(), w.episodes()))
                 .toList();
+        int total = found.isEmpty() ? 0 : found.get(0).total() - (found.size() - named.size());
+        return new Watchers(Math.max(total, named.size()), named);
     }
 
     // ---- follows ----------------------------------------------------------

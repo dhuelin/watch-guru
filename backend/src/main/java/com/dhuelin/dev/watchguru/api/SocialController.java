@@ -148,11 +148,12 @@ public class SocialController {
      */
     @GetMapping("/titles/{titleId}/watchers")
     @Operation(operationId = "getTitleWatchers")
-    public List<Responses.TitleWatcherResponse> titleWatchers(@PathVariable long titleId) {
-        return social.titleWatchers(currentUser.require(), titleId).stream()
+    public Responses.TitleWatchersResponse titleWatchers(@PathVariable long titleId) {
+        SocialService.Watchers found = social.titleWatchers(currentUser.require(), titleId);
+        return new Responses.TitleWatchersResponse(found.total(), found.people().stream()
                 .map(w -> new Responses.TitleWatcherResponse(
                         w.person().handle(), w.person().name(), w.lastWatchedAt(), w.episodes()))
-                .toList();
+                .toList());
     }
 
     private Responses.FeedPageResponse page(SocialService.Viewings viewings) {

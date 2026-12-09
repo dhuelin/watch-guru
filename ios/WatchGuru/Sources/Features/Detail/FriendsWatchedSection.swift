@@ -6,8 +6,10 @@ import WatchGuruAPI
 /// Social proof the way the big apps show it: faces first, then how much
 /// each person watched and when. Tapping a person opens their profile.
 struct FriendsWatchedSection: View {
-    let watchers: [TitleWatcherResponse]
+    let found: TitleWatchersResponse
     let open: (String) -> Void
+
+    private var watchers: [TitleWatcherResponse] { found.watchers }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -45,13 +47,13 @@ struct FriendsWatchedSection: View {
     }
 
     /// "Anna watched", "Anna and Ben watched", "Anna and 3 others watched".
+    /// From the total, not the list: the server names only the most recent few.
     private var summary: String {
         guard let first = watchers.first?.name else { return "" }
-        switch watchers.count {
-        case 1: return String(localized: "\(first) watched this")
-        case 2: return String(localized: "\(first) and \(watchers[1].name) watched this")
-        default: return String(localized: "\(first) and \(watchers.count - 1) others watched this")
-        }
+        let total = max(found.total, watchers.count)
+        if total == 1 { return String(localized: "\(first) watched this") }
+        if total == 2, watchers.count >= 2 { return String(localized: "\(first) and \(watchers[1].name) watched this") }
+        return String(localized: "\(first) and \(total - 1) others watched this")
     }
 
     private func detail(_ watcher: TitleWatcherResponse) -> String {

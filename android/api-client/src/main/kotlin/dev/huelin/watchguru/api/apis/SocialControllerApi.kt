@@ -17,7 +17,7 @@ import dev.huelin.watchguru.api.models.SaveSocialProfile
 import dev.huelin.watchguru.api.models.SocialProfileResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
-import dev.huelin.watchguru.api.models.TitleWatcherResponse
+import dev.huelin.watchguru.api.models.TitleWatchersResponse
 
 interface SocialControllerApi {
     /**
@@ -157,10 +157,10 @@ interface SocialControllerApi {
      *  - 200: OK
      *
      * @param titleId 
-     * @return [kotlin.collections.List<TitleWatcherResponse>]
+     * @return [TitleWatchersResponse]
      */
     @GET("api/v1/social/titles/{titleId}/watchers")
-    suspend fun getTitleWatchers(@Path("titleId") titleId: kotlin.Long): Response<kotlin.collections.List<TitleWatcherResponse>>
+    suspend fun getTitleWatchers(@Path("titleId") titleId: kotlin.Long): Response<TitleWatchersResponse>
 
     /**
      * GET api/v1/social/blocks

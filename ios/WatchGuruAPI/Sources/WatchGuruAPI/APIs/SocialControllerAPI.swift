@@ -408,9 +408,9 @@ open class SocialControllerAPI {
 
      - parameter titleId: (path)  
      - parameter apiConfiguration: The configuration for the http request.
-     - returns: [TitleWatcherResponse]
+     - returns: TitleWatchersResponse
      */
-    open class func getTitleWatchers(titleId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [TitleWatcherResponse] {
+    open class func getTitleWatchers(titleId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> TitleWatchersResponse {
         return try await getTitleWatchersWithRequestBuilder(titleId: titleId, apiConfiguration: apiConfiguration).execute().body
     }
 
@@ -421,9 +421,9 @@ open class SocialControllerAPI {
        - name: bearerAuth
      - parameter titleId: (path)  
      - parameter apiConfiguration: The configuration for the http request.
-     - returns: RequestBuilder<[TitleWatcherResponse]> 
+     - returns: RequestBuilder<TitleWatchersResponse> 
      */
-    open class func getTitleWatchersWithRequestBuilder(titleId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[TitleWatcherResponse]> {
+    open class func getTitleWatchersWithRequestBuilder(titleId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<TitleWatchersResponse> {
         var localVariablePath = "/api/v1/social/titles/{titleId}/watchers"
         let titleIdPreEscape = "\(APIHelper.mapValueToPathItem(titleId))"
         let titleIdPostEscape = titleIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -439,7 +439,7 @@ open class SocialControllerAPI {
 
         let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
 
-        let localVariableRequestBuilder: RequestBuilder<[TitleWatcherResponse]>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+        let localVariableRequestBuilder: RequestBuilder<TitleWatchersResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
     }

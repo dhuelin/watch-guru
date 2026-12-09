@@ -736,7 +736,8 @@
     <string name="favourites_remove">%1$s entfernen</string>
     <string name="favourites_full">Vier gewählt. Entferne einen, um einen anderen zu wählen.</string>
     <string name="title_settings">Einstellungen</string>
-    <string name="friends_watched">Freunde, die es gesehen haben</string>
+    <string name="friends_watched">Von Freunden gesehen</string>
+    <string name="friends_watched_open_profile">Profil öffnen</string>
     <string name="friends_watched_one">%1$s hat das gesehen</string>
     <string name="friends_watched_two">%1$s und %2$s haben das gesehen</string>
     <plurals name="friends_watched_many">

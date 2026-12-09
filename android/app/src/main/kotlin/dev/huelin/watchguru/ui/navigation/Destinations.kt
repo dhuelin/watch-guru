@@ -90,6 +90,11 @@ object Routes {
 
     fun titlePerson(tab: TopLevelDestination, handle: String) = "${tab.route}/person/$handle"
 
+    /** Followers or following of a person opened from another tab's title screen. */
+    fun titlePeoplePattern(tab: TopLevelDestination) = "${tab.route}/people/{$ARG_LIST}?handle={$ARG_HANDLE}"
+
+    fun titlePeople(tab: TopLevelDestination, list: String, handle: String) = "${tab.route}/people/$list?handle=$handle"
+
     fun quizPattern(tab: TopLevelDestination) = "${tab.route}/quiz/{$ARG_QUIZ_ID}"
 
     fun quiz(tab: TopLevelDestination, quizId: Long) = "${tab.route}/quiz/$quizId"

@@ -1813,10 +1813,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/TitleWatcherResponse"
-                  }
+                  "$ref" : "#/components/schemas/TitleWatchersResponse"
                 }
               }
             },
@@ -4150,6 +4147,22 @@
           }
         },
         "required" : [ "episodes", "handle", "lastWatchedAt", "name" ]
+      },
+      "TitleWatchersResponse" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "watchers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TitleWatcherResponse"
+            }
+          }
+        },
+        "required" : [ "total", "watchers" ]
       },
       "TraktAuthorizationResponse" : {
         "type" : "object",
