@@ -3,6 +3,7 @@ package com.dhuelin.dev.watchguru.api;
 import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
+import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
 import com.dhuelin.dev.watchguru.social.SocialService;
 import com.dhuelin.dev.watchguru.social.SocialStore;
@@ -37,11 +38,29 @@ public class SocialController {
     private final CurrentUserService currentUser;
     private final SocialService social;
     private final ApiMapper mapper;
+    private final ContentLanguage language;
 
-    public SocialController(CurrentUserService currentUser, SocialService social, ApiMapper mapper) {
+    public SocialController(CurrentUserService currentUser, SocialService social, ApiMapper mapper,
+                            ContentLanguage language) {
         this.currentUser = currentUser;
         this.social = social;
         this.mapper = mapper;
+        this.language = language;
+    }
+
+    /** Languages the community guidelines are translated into, besides English. */
+    private static final java.util.Set<String> GUIDELINE_LANGUAGES = java.util.Set.of("de");
+
+    /**
+     * The guidelines in the app's language where a translation exists:
+     * {@code COMMUNITY-GUIDELINES.html} becomes {@code COMMUNITY-GUIDELINES.de.html}.
+     */
+    private String guidelinesUrl(String url) {
+        return language.ofCurrentRequest()
+                .filter(GUIDELINE_LANGUAGES::contains)
+                .filter(l -> url.endsWith(".html"))
+                .map(l -> url.substring(0, url.length() - ".html".length()) + "." + l + ".html")
+                .orElse(url);
     }
 
     /** Whether social is offered, and the caller's own profile if they have one. */
@@ -50,7 +69,7 @@ public class SocialController {
     public Responses.SocialStatusResponse status() {
         SocialService.Status status = social.status(currentUser.require());
         return new Responses.SocialStatusResponse(status.enabled(), status.guidelinesVersion(),
-                status.guidelinesUrl(), status.profile().map(SocialController::own).orElse(null), status.banned());
+                guidelinesUrl(status.guidelinesUrl()), status.profile().map(SocialController::own).orElse(null), status.banned());
     }
 
     /** Creates the caller's profile, or changes it. */

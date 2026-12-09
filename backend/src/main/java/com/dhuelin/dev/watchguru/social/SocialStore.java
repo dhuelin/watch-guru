@@ -155,17 +155,36 @@ public class SocialStore {
      * handle puts that person at the top.
      */
     public List<Profile> search(long viewerId, String prefix, int limit) {
-        String like = escapeLike(prefix.toLowerCase(java.util.Locale.ROOT)) + "%";
+        // A handle holds [a-z0-9_] only: anything else typed cannot start one.
+        String handle = prefix.toLowerCase(java.util.Locale.ROOT);
+        boolean handleLike = HANDLE_CHARS.matcher(handle).matches();
+        // Every word typed must start a word of the name: "jo smi" finds
+        // "John Smith". Letters and digits only, so the query is well formed
+        // whatever was typed; Postgres lower-cases them its own way.
+        String words = WORD.matcher(prefix).results()
+                .map(m -> m.group() + ":*")
+                .reduce((a, b) -> a + " & " + b)
+                .orElse(null);
+        if (!handleLike && words == null) {
+            return List.of();
+        }
         return jdbc.query("SELECT " + PROFILE_COLUMNS + " FROM social_profile p" + SANCTION
-                        + " WHERE (p.handle LIKE ? OR lower(p.name) LIKE ?)"
+                        + " WHERE ((CAST(? AS boolean) AND p.handle COLLATE \"C\" >= ? AND p.handle COLLATE \"C\" < ?)"
+                        + "     OR (CAST(? AS text) IS NOT NULL"
+                        + "         AND to_tsvector('simple', p.name) @@ to_tsquery('simple', CAST(? AS text))))"
                         + " AND p.user_id <> ?"
                         + " AND s.hidden_at IS NULL"
                         + " AND p.visibility <> 'ONLY_ME'"
                         + " AND" + NOT_BLOCKED
-                        + " ORDER BY (p.handle = ?) DESC, length(p.handle), p.handle"
+                        + " ORDER BY (p.handle = ?) DESC, (p.handle COLLATE \"C\" >= ? AND p.handle COLLATE \"C\" < ?) DESC,"
+                        + " length(p.handle), p.handle"
                         + " LIMIT ?",
-                PROFILE, like, like, viewerId, viewerId, viewerId, prefix.toLowerCase(java.util.Locale.ROOT), limit);
+                PROFILE, handleLike, handle, handle + "{", words, words, viewerId, viewerId, viewerId,
+                handle, handle, handle + "{", limit);
     }
+
+    private static final java.util.regex.Pattern HANDLE_CHARS = java.util.regex.Pattern.compile("[a-z0-9_]+");
+    private static final java.util.regex.Pattern WORD = java.util.regex.Pattern.compile("[\\p{L}\\p{N}]+");
 
     // ---- follows ----------------------------------------------------------
 
@@ -281,9 +300,12 @@ public class SocialStore {
      */
     public void block(long blockerId, long blockedId, Instant now) {
         jdbc.update("""
-                        INSERT INTO user_block (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)
+                        INSERT INTO user_block (blocker_id, blocked_id, created_at, blocked_handle, blocked_name)
+                        SELECT ?, ?, ?, p.handle, p.name FROM app_user u
+                        LEFT JOIN social_profile p ON p.user_id = u.id
+                        WHERE u.id = ?
                         ON CONFLICT DO NOTHING""",
-                blockerId, blockedId, Timestamp.from(now));
+                blockerId, blockedId, Timestamp.from(now), blockedId);
         jdbc.update("""
                         DELETE FROM follow
                         WHERE (follower_id = ? AND followee_id = ?) OR (follower_id = ? AND followee_id = ?)""",
@@ -303,18 +325,39 @@ public class SocialStore {
         jdbc.update("DELETE FROM user_block WHERE blocker_id = ? AND blocked_id = ?", blockerId, blockedId);
     }
 
+    /**
+     * Unblocks somebody who has left Friends, known only by the handle they
+     * had when blocked: the one way to undo such a block.
+     */
+    public void unblockLeft(long blockerId, String handle) {
+        jdbc.update("""
+                        DELETE FROM user_block b
+                        WHERE b.blocker_id = ? AND b.blocked_handle = ?
+                          AND NOT EXISTS (SELECT 1 FROM social_profile p WHERE p.user_id = b.blocked_id)""",
+                blockerId, handle);
+    }
+
     public boolean blocks(long blockerId, long blockedId) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM user_block WHERE blocker_id = ? AND blocked_id = ?)",
                 Boolean.class, blockerId, blockedId));
     }
 
-    /** Profiles the user has blocked, newest first. */
+    /**
+     * People the user has blocked, newest first: their profile as it is now,
+     * or for somebody who has left Friends, the handle and name they had when
+     * blocked, so the block can still be seen and undone.
+     */
     public List<Profile> blocked(long blockerId, int limit, int offset) {
-        return jdbc.query("SELECT " + PROFILE_COLUMNS
-                        + " FROM user_block b JOIN social_profile p ON p.user_id = b.blocked_id" + SANCTION
-                        + " WHERE b.blocker_id = ?"
-                        + " ORDER BY b.created_at DESC, p.handle LIMIT ? OFFSET ?",
+        return jdbc.query("""
+                        SELECT b.blocked_id, COALESCE(p.handle, b.blocked_handle), COALESCE(p.name, b.blocked_name),
+                               COALESCE(p.visibility, 'ONLY_ME'), COALESCE(p.guidelines_version, 0), s.hidden_at,
+                               COALESCE(p.share_watching, false)
+                        FROM user_block b
+                        LEFT JOIN social_profile p ON p.user_id = b.blocked_id
+                        LEFT JOIN social_sanction s ON s.user_id = b.blocked_id
+                        WHERE b.blocker_id = ? AND COALESCE(p.handle, b.blocked_handle) IS NOT NULL
+                        ORDER BY b.created_at DESC, b.blocked_id LIMIT ? OFFSET ?""",
                 PROFILE, blockerId, limit, offset);
     }
 
@@ -762,9 +805,5 @@ public class SocialStore {
 
     /** One follow row: who follows whom, and whether it is accepted yet. */
     public record Edge(long followerId, long followeeId, String status) {
-    }
-
-    private static String escapeLike(String value) {
-        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }
