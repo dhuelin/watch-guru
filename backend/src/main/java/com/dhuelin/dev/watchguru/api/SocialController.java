@@ -52,7 +52,9 @@ public class SocialController {
     private static final java.util.Set<String> GUIDELINE_LANGUAGES = java.util.Set.of("de");
 
     /**
-     * The guidelines in the app's language where a translation exists:
+     * The guidelines in the app's language where a translation exists. The
+     * language is the request's as ContentLanguage reads it, so it must also
+     * be one of watch-guru.catalog.content-languages (it is: de):
      * {@code COMMUNITY-GUIDELINES.html} becomes {@code COMMUNITY-GUIDELINES.de.html}.
      */
     private String guidelinesUrl(String url) {

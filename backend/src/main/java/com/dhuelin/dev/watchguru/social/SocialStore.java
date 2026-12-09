@@ -145,6 +145,11 @@ public class SocialStore {
         jdbc.update("""
                         DELETE FROM viewing_like WHERE user_id = ?
                            OR watch_event_id IN (SELECT id FROM watch_event WHERE user_id = ?)""", userId, userId);
+        // Whoever blocked this person keeps the handle and name it had, so
+        // the block stays visible and can be undone (docs/PRIVACY.md).
+        jdbc.update("""
+                        UPDATE user_block b SET blocked_handle = p.handle, blocked_name = p.name
+                        FROM social_profile p WHERE p.user_id = b.blocked_id AND b.blocked_id = ?""", userId);
         jdbc.update("DELETE FROM social_profile WHERE user_id = ?", userId);
     }
 
@@ -161,7 +166,7 @@ public class SocialStore {
         // Every word typed must start a word of the name: "jo smi" finds
         // "John Smith". Letters and digits only, so the query is well formed
         // whatever was typed; Postgres lower-cases them its own way.
-        String words = WORD.matcher(prefix).results()
+        String words = WORD.matcher(java.text.Normalizer.normalize(prefix, java.text.Normalizer.Form.NFC)).results()
                 .map(m -> m.group() + ":*")
                 .reduce((a, b) -> a + " & " + b)
                 .orElse(null);
@@ -184,7 +189,9 @@ public class SocialStore {
     }
 
     private static final java.util.regex.Pattern HANDLE_CHARS = java.util.regex.Pattern.compile("[a-z0-9_]+");
-    private static final java.util.regex.Pattern WORD = java.util.regex.Pattern.compile("[\\p{L}\\p{N}]+");
+    // Marks too: Indic vowel signs, Arabic shadda and decomposed accents are
+    // inside a word for Postgres, so they must not split one here.
+    private static final java.util.regex.Pattern WORD = java.util.regex.Pattern.compile("[\\p{L}\\p{M}\\p{N}]+");
 
     // ---- follows ----------------------------------------------------------
 
@@ -300,12 +307,9 @@ public class SocialStore {
      */
     public void block(long blockerId, long blockedId, Instant now) {
         jdbc.update("""
-                        INSERT INTO user_block (blocker_id, blocked_id, created_at, blocked_handle, blocked_name)
-                        SELECT ?, ?, ?, p.handle, p.name FROM app_user u
-                        LEFT JOIN social_profile p ON p.user_id = u.id
-                        WHERE u.id = ?
+                        INSERT INTO user_block (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)
                         ON CONFLICT DO NOTHING""",
-                blockerId, blockedId, Timestamp.from(now), blockedId);
+                blockerId, blockedId, Timestamp.from(now));
         jdbc.update("""
                         DELETE FROM follow
                         WHERE (follower_id = ? AND followee_id = ?) OR (follower_id = ? AND followee_id = ?)""",

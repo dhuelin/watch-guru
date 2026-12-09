@@ -243,7 +243,10 @@ To stop taking part in Friends without deleting your account: **Friends → ⋯ 
 Delete Friends profile**. Your profile, followers and follows are deleted at
 once, and so are the recommendations you sent and received and the quizzes you wrote (with everybody's scores on them); your library and history stay, and so do the people you blocked and any
 moderator's decision about you, so that leaving and returning is not a way
-around either.
+around either. People who had blocked you keep seeing the handle and name your
+profile had when you left, on their own blocked list only, so that they can
+still undo the block; it goes when they unblock you or either account is
+deleted.
 
 Deleting your account removes the Friends profile with everything else,
 including blocks and any moderator's decision, with two exceptions that stop
@@ -283,7 +286,8 @@ into the app. For anything else, write to **support@huelin.dev**.
 
 If you are in the EU or the UK: the lawful basis for handling your account and
 viewing history is performance of the contract between you and the service —
-it is the service. For server logs, and for reports, blocks, a ban kept after
+it is the service. For server logs, and for reports, blocks (including the
+handle and name kept on a blocked list after you leave Friends), a ban kept after
 an account is deleted and a released handle's 14-day hold in Friends, it is
 legitimate interest in keeping the service working, safe and unabused, which
 you may object to by writing to support. For

@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------------
--- V27: Friends search and the blocked list (#96).
+-- V27: Friends search and the blocked list (#160, part of #96).
 -- ---------------------------------------------------------------------------
 
 -- Search matches the start of any word in a name ("smi" finds "John Smith"),
@@ -15,11 +15,10 @@ CREATE INDEX idx_social_profile_handle_c ON social_profile ((handle COLLATE "C")
 DROP INDEX idx_social_profile_handle_prefix;
 DROP INDEX idx_social_profile_name_prefix;
 
--- The handle and name of a blocked person as they were when blocked, so the
--- blocked list can still show (and unblock) somebody who has since left
--- Friends. Updated whenever the blocked person's profile is read for the
--- list, kept when it is gone.
+-- The handle and name a blocked person had when they left Friends, written
+-- only then (SocialStore.deleteProfile), so the people who blocked them can
+-- still see and undo that block. Nothing is copied while the profile exists.
+-- Blocks of people who left before this migration have no copy and stay
+-- hidden, as before.
 ALTER TABLE user_block ADD COLUMN blocked_handle VARCHAR(30);
 ALTER TABLE user_block ADD COLUMN blocked_name VARCHAR(50);
-UPDATE user_block b SET blocked_handle = p.handle, blocked_name = p.name
-FROM social_profile p WHERE p.user_id = b.blocked_id;

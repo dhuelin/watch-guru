@@ -603,6 +603,15 @@ class SocialOverHttpTest {
         // Inside a word is not the start of one.
         as(alice, get("/api/v1/social/users").param("query", "elik " + seed))
                 .andExpect(jsonPath("$", hasSize(0)));
+        // Combining marks belong to the word: an Indic name, and an accent
+        // typed as a separate mark.
+        profile(bob, bobHandle, "\u092A\u094D\u0930\u093F\u092F\u093E Ame\u0301lie " + seed, "EVERYONE")
+                .andExpect(status().isOk());
+        as(alice, get("/api/v1/social/users").param("query", "\u092A\u094D\u0930\u093F " + seed))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].handle").value(bobHandle));
+        as(alice, get("/api/v1/social/users").param("query", "Am\u00E9l " + seed))
+                .andExpect(jsonPath("$[0].handle").value(bobHandle));
         // Odd characters make neither a broken query nor a match-all.
         as(alice, get("/api/v1/social/users").param("query", "!& |:*"))
                 .andExpect(status().isOk())
@@ -622,6 +631,18 @@ class SocialOverHttpTest {
                 .andExpect(jsonPath("$[0].handle").value(bobHandle))
                 .andExpect(jsonPath("$[0].name").value("Bob"));
 
+        // The handle passes to Carol, whom Alice blocks too: unblocking by
+        // the handle lifts Carol's block only, and Bob's stays.
+        jdbc.update("DELETE FROM social_handle_hold WHERE handle = ?", bobHandle);
+        profile(carol, bobHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+        as(alice, put("/api/v1/social/blocks/" + bobHandle)).andExpect(status().isNoContent());
+        as(alice, get("/api/v1/social/blocks")).andExpect(jsonPath("$", hasSize(2)));
+        as(alice, delete("/api/v1/social/blocks/" + bobHandle)).andExpect(status().isNoContent());
+        as(alice, get("/api/v1/social/blocks"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].name").value("Bob"));
+        // Carol changes handle; now the old one names only Bob, who has left.
+        profile(carol, carolHandle, "Carol", "EVERYONE").andExpect(status().isOk());
         as(alice, delete("/api/v1/social/blocks/" + bobHandle)).andExpect(status().isNoContent());
         as(alice, get("/api/v1/social/blocks")).andExpect(jsonPath("$", hasSize(0)));
     }

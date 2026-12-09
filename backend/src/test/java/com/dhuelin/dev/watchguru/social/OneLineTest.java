@@ -13,6 +13,8 @@ class OneLineTest {
     void emojiSequencesSurvive() {
         String family = "👨‍👩‍👧"; // man ZWJ woman ZWJ girl
         String technologist = "👩‍💻";
+        String technologistMedium = "\uD83D\uDC69\uD83C\uDFFD\u200D\uD83D\uDCBB"; // skin tone, then ZWJ
+        assertThat(SocialService.oneLine(technologistMedium)).isEqualTo(technologistMedium);
         String rainbowFlag = "🏳️‍🌈"; // white flag VS16 ZWJ rainbow
         assertThat(SocialService.oneLine("We " + family + " " + technologist + " " + rainbowFlag))
                 .isEqualTo("We " + family + " " + technologist + " " + rainbowFlag);
