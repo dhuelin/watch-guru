@@ -49,6 +49,8 @@ struct SearchView: View {
                     rows(hits, model: model)
                 }
                 .cardList()
+                // On an iPad, rows a readable width rather than 1,000pt long.
+                .contentMargins(.horizontal, sizeClass == .regular ? ListWidth.regularMargin : 0, for: .scrollContent)
             } else {
                 switch model.visible {
                 case .loading:

@@ -94,7 +94,14 @@ struct LibraryView: View {
     private func placeholder(_ model: LibraryModel) -> some View {
         switch model.state {
         case .loading:
-            skeletonShelf
+            // The shape of the layout that will arrive, so nothing jumps.
+            if layout == .list {
+                SkeletonList(style: .insetGrouped)
+                    .scrollContentBackground(.hidden)
+                    .containerRelativeFrame(.vertical) { height, _ in height * 0.8 }
+            } else {
+                skeletonShelf
+            }
         case .failed(let failure):
             FailureView(failure: failure) { Task { await model.load() } }
                 .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
@@ -179,7 +186,9 @@ struct LibraryView: View {
         List {
             // The chips as the list's first row, so they scroll away with it
             // exactly as they do above the shelf.
-            filterChips(model)
+            // No margin of their own: the list's section inset already
+            // lines the first chip up with the cards.
+            filterChips(model, margin: 0)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -191,16 +200,15 @@ struct LibraryView: View {
                     }
                     // Not destructive-roled: that removes the row the moment
                     // the swipe ends, before the dialog has asked anything.
+                    // VoiceOver offers the swipe as an action of its own, so
+                    // the row needs no separate accessibility action.
                     .swipeActions(edge: .trailing) {
                         Button {
                             pendingRemoval = item
                         } label: {
-                            Label("Remove", systemImage: "trash")
+                            Label("Remove from library", systemImage: "trash")
                         }
                         .tint(.red)
-                    }
-                    .accessibilityAction(named: Text("Remove from library")) {
-                        pendingRemoval = item
                     }
                     .contextMenu {
                         Button(role: .destructive) {
@@ -213,6 +221,8 @@ struct LibraryView: View {
             }
         }
         .cardList()
+        // On an iPad, rows a readable width rather than 1,000pt long.
+        .contentMargins(.horizontal, sizeClass == .regular ? ListWidth.regularMargin : 0, for: .scrollContent)
     }
 
     /// Three columns on a phone, two at accessibility text sizes so a title
@@ -224,7 +234,7 @@ struct LibraryView: View {
         return Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: count)
     }
 
-    private func filterChips(_ model: LibraryModel) -> some View {
+    private func filterChips(_ model: LibraryModel, margin: CGFloat = 16) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 FilterChip(title: Text("All"), isSelected: model.filter == nil) {
@@ -241,7 +251,7 @@ struct LibraryView: View {
         // Margins on the scroll content rather than padding, so the first
         // chip lines up with the posters and the title yet still scrolls to
         // the screen edge.
-        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .contentMargins(.horizontal, margin, for: .scrollContent)
     }
 
     /// One sentence per status rather than "Nothing %@": German declines what

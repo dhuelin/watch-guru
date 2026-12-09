@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -107,10 +109,10 @@ fun LibraryScreen(
 
             val content = items.contentOrNull()
             when {
-                // A shelf of posters: about three across on a phone, as many
-                // as fit on a tablet. Posters are what people recognise a title by.
                 content != null && layout == CollectionLayout.LIST -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    // A readable width on a tablet, centred, rather than rows
+                    // with a bar running across the whole screen.
+                    modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
                     contentPadding = RowCardList.contentPadding,
                     verticalArrangement = RowCardList.spacing,
                 ) {
@@ -119,6 +121,8 @@ fun LibraryScreen(
                     }
                 }
 
+                // A shelf of posters: about three across on a phone, as many
+                // as fit on a tablet. Posters are what people recognise a title by.
                 content != null -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 96.dp),
                     modifier = Modifier.fillMaxSize(),

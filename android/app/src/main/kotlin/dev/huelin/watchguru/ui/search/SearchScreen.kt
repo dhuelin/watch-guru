@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -118,38 +120,42 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SearchBar(
-                    inputField = {
-                        SearchBarDefaults.InputField(
-                            query = query,
-                            onQueryChange = viewModel::onQueryChanged,
-                            onSearch = {},
-                            expanded = false,
-                            onExpandedChange = {},
-                            placeholder = { Text(stringResource(R.string.search_hint)) },
-                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                            // Only once there is something to clear: an x in an
-                            // empty box is a control that does nothing.
-                            trailingIcon = if (query.isNotEmpty()) {
-                                {
-                                    IconButton(onClick = viewModel::clearQuery) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Close,
-                                            contentDescription = stringResource(R.string.action_clear_search),
-                                        )
+                // In a box that takes the space, so the toggle stays at the
+                // trailing edge on a tablet, where the bar stops growing.
+                Box(modifier = Modifier.weight(1f)) {
+                    SearchBar(
+                        inputField = {
+                            SearchBarDefaults.InputField(
+                                query = query,
+                                onQueryChange = viewModel::onQueryChanged,
+                                onSearch = {},
+                                expanded = false,
+                                onExpandedChange = {},
+                                placeholder = { Text(stringResource(R.string.search_hint)) },
+                                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                                // Only once there is something to clear: an x in an
+                                // empty box is a control that does nothing.
+                                trailingIcon = if (query.isNotEmpty()) {
+                                    {
+                                        IconButton(onClick = viewModel::clearQuery) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Close,
+                                                contentDescription = stringResource(R.string.action_clear_search),
+                                            )
+                                        }
                                     }
-                                }
-                            } else {
-                                null
-                            },
-                        )
-                    },
-                    expanded = false,
-                    onExpandedChange = {},
-                    // The screen's Scaffold has already cleared the status bar.
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    modifier = Modifier.weight(1f),
-                ) {}
+                                } else {
+                                    null
+                                },
+                            )
+                        },
+                        expanded = false,
+                        onExpandedChange = {},
+                        // The screen's Scaffold has already cleared the status bar.
+                        windowInsets = WindowInsets(0, 0, 0, 0),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {}
+                }
                 LayoutToggle(
                     layout = layout,
                     onChange = viewModel::setLayout,
@@ -187,7 +193,8 @@ fun SearchScreen(
                 }
 
                 content != null -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    // A readable width on a tablet, centred.
+                    modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
                     contentPadding = RowCardList.contentPadding,
                     verticalArrangement = RowCardList.spacing,
                 ) {

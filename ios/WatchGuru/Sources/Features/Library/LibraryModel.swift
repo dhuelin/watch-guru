@@ -54,7 +54,10 @@ final class LibraryModel {
     /// there.
     func remove(_ item: WatchlistItemResponse) async {
         guard let before = state.value else { return }
-        state = .content(before.filter { $0.id != item.id })
+        let remaining = before.filter { $0.id != item.id }
+        // Empty rather than an empty list, so the screen says the library
+        // is empty instead of showing nothing under the chips.
+        state = remaining.isEmpty ? .empty : .content(remaining)
 
         // Queued counts as done for the undo snackbar: the row is gone locally
         // and the removal will reach the server. Only a refusal puts it back.

@@ -24,9 +24,13 @@ enum CollectionLayout: String {
 struct CollectionLayoutButton: View {
     let layout: CollectionLayout
     let change: (CollectionLayout) -> Void
+    /// Counts taps, so the haptic answers a tap only: Search's default
+    /// layout changes by itself as a query is typed, and that must not tick.
+    @State private var taps = 0
 
     var body: some View {
         Button {
+            taps += 1
             withAnimation(.snappy) { change(layout.toggled) }
         } label: {
             if layout == .grid {
@@ -35,6 +39,13 @@ struct CollectionLayoutButton: View {
                 Label("Show as grid", systemImage: "square.grid.2x2")
             }
         }
-        .sensoryFeedback(.selection, trigger: layout)
+        .sensoryFeedback(.selection, trigger: taps)
     }
+}
+
+/// Rows of titles at regular width.
+enum ListWidth {
+    /// Extra side margin for a list of rows on an iPad, so a row is about as
+    /// wide as a phone in landscape instead of running across the screen.
+    static let regularMargin: CGFloat = 120
 }
