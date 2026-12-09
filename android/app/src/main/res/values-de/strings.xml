@@ -797,4 +797,9 @@
     <string name="badge_new_season">Neue Staffel</string>
     <string name="badge_mid_season_finale">Midseason-Finale</string>
     <string name="badge_season_finale">Staffelfinale</string>
+    <string name="coming_up_open_series">Serie öffnen</string>
+    <plurals name="coming_up_episode_count">
+        <item quantity="one">%d Folge</item>
+        <item quantity="other">%d Folgen</item>
+    </plurals>
 </resources>

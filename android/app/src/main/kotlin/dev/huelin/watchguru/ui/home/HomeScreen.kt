@@ -187,7 +187,7 @@ fun HomeScreen(
                     byDay = days,
                     layout = layout,
                     window = window,
-                    onOpen = { onOpenTitle(TitleId(it.titleId)) },
+                    onOpen = { onOpenTitle(TitleId(it.first.titleId)) },
                     modifier = Modifier.fillMaxSize().padding(padding),
                 )
                 comingUp is UiState.Error -> ErrorView(

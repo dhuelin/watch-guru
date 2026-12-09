@@ -850,4 +850,9 @@
     <string name="badge_new_season">New season</string>
     <string name="badge_mid_season_finale">Mid-season finale</string>
     <string name="badge_season_finale">Season finale</string>
+    <string name="coming_up_open_series">open series</string>
+    <plurals name="coming_up_episode_count">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
+    </plurals>
 </resources>

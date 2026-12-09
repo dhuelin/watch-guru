@@ -36,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -72,10 +74,10 @@ import java.util.Locale
  */
 @Composable
 fun ComingUpContent(
-    byDay: Map<LocalDate, List<ComingUpResponse>>,
+    byDay: Map<LocalDate, List<ComingUpGroup>>,
     layout: ComingUpLayout,
     window: ClosedRange<LocalDate>,
-    onOpen: (ComingUpResponse) -> Unit,
+    onOpen: (ComingUpGroup) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val today = LocalDate.now()
@@ -90,9 +92,9 @@ fun ComingUpContent(
 
 @Composable
 private fun ComingUpList(
-    byDay: Map<LocalDate, List<ComingUpResponse>>,
+    byDay: Map<LocalDate, List<ComingUpGroup>>,
     today: LocalDate,
-    onOpen: (ComingUpResponse) -> Unit,
+    onOpen: (ComingUpGroup) -> Unit,
     modifier: Modifier,
 ) {
     val upcoming = byDay.filterKeys { !it.isBefore(today) }
@@ -122,17 +124,39 @@ private fun ComingUpList(
             episodeCard(key = "day-$day", entries = entries, showDate = false, onOpen = onOpen)
         }
         if (later.isNotEmpty()) {
+            // By month, one item per row, so months of a daily show load as
+            // they scroll rather than all at once.
             item(key = "head-later") { DayHeader(stringResource(R.string.coming_up_later), null) }
-            episodeCard(key = "later", entries = later, showDate = true, onOpen = onOpen)
+            later.groupBy { YearMonth.from(it.first.airDate) }.forEach { (month, rows) ->
+                item(key = "later-$month") {
+                    Text(
+                        text = monthTitle(month),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
+                rows.forEach { row ->
+                    item(key = "later-${row.first.episodeId}") {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.card),
+                        ) {
+                            ComingUpRow(row, showDate = true) { onOpen(row) }
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 private fun LazyListScope.episodeCard(
     key: String,
-    entries: List<ComingUpResponse>,
+    entries: List<ComingUpGroup>,
     showDate: Boolean,
-    onOpen: (ComingUpResponse) -> Unit,
+    onOpen: (ComingUpGroup) -> Unit,
 ) {
     item(key = key) { EpisodeCard(entries, showDate, onOpen) }
 }
@@ -143,6 +167,10 @@ private fun dayTitle(day: LocalDate, today: LocalDate, todayLabel: String, tomor
     else -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
         .replaceFirstChar { it.titlecase(Locale.getDefault()) }
 }
+
+private fun monthTitle(month: YearMonth): String =
+    month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()))
+        .replaceFirstChar { it.titlecase(Locale.getDefault()) }
 
 private fun shortDate(day: LocalDate): String =
     day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()) + " " +
@@ -158,10 +186,10 @@ private fun dayMonthPattern(): String =
 
 @Composable
 private fun ComingUpWeek(
-    byDay: Map<LocalDate, List<ComingUpResponse>>,
+    byDay: Map<LocalDate, List<ComingUpGroup>>,
     today: LocalDate,
     window: ClosedRange<LocalDate>,
-    onOpen: (ComingUpResponse) -> Unit,
+    onOpen: (ComingUpGroup) -> Unit,
     modifier: Modifier,
 ) {
     val firstDay = WeekFields.of(Locale.getDefault()).firstDayOfWeek
@@ -195,8 +223,8 @@ private fun ComingUpWeek(
                 title = title,
                 previousDescription = stringResource(R.string.cd_previous_week),
                 nextDescription = stringResource(R.string.cd_next_week),
-                canGoBack = weekStart.isAfter(window.start),
-                canGoForward = !weekStart.plusDays(7).isAfter(window.endInclusive),
+                canGoBack = !weekStart.minusDays(7).isBefore(window.start),
+                canGoForward = !weekStart.plusDays(13).isAfter(window.endInclusive),
                 onBack = { page(weekStart.minusDays(7)) },
                 onForward = { page(weekStart.plusDays(7)) },
             )
@@ -227,10 +255,10 @@ private fun ComingUpWeek(
 
 @Composable
 private fun ComingUpMonth(
-    byDay: Map<LocalDate, List<ComingUpResponse>>,
+    byDay: Map<LocalDate, List<ComingUpGroup>>,
     today: LocalDate,
     window: ClosedRange<LocalDate>,
-    onOpen: (ComingUpResponse) -> Unit,
+    onOpen: (ComingUpGroup) -> Unit,
     modifier: Modifier,
 ) {
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today)) }
@@ -251,12 +279,13 @@ private fun ComingUpMonth(
     ) {
         item(key = "header") {
             PagingHeader(
-                title = month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()))
-                    .replaceFirstChar { it.titlecase(Locale.getDefault()) },
+                title = monthTitle(month),
                 previousDescription = stringResource(R.string.cd_previous_month),
                 nextDescription = stringResource(R.string.cd_next_month),
-                canGoBack = month.atDay(1).isAfter(window.start),
-                canGoForward = !month.plusMonths(1).atDay(1).isAfter(window.endInclusive),
+                // Only months wholly inside what was loaded: half a month
+                // outside it would show days as empty that were never asked for.
+                canGoBack = !month.minusMonths(1).atDay(1).isBefore(window.start),
+                canGoForward = !month.plusMonths(1).atEndOfMonth().isAfter(window.endInclusive),
                 onBack = { page(month.minusMonths(1)) },
                 onForward = { page(month.plusMonths(1)) },
             )
@@ -285,7 +314,7 @@ private fun ComingUpMonth(
 private fun MonthGrid(
     month: YearMonth,
     firstDay: DayOfWeek,
-    byDay: Map<LocalDate, List<ComingUpResponse>>,
+    byDay: Map<LocalDate, List<ComingUpGroup>>,
     selected: LocalDate,
     today: LocalDate,
     onSelect: (LocalDate) -> Unit,
@@ -323,9 +352,9 @@ private fun MonthGrid(
 
 private fun LazyListScope.selectedDay(
     day: LocalDate,
-    entries: List<ComingUpResponse>,
+    entries: List<ComingUpGroup>,
     title: String,
-    onOpen: (ComingUpResponse) -> Unit,
+    onOpen: (ComingUpGroup) -> Unit,
 ) {
     item(key = "selected-head") { DayHeader(title, shortDate(day)) }
     if (entries.isEmpty()) {
@@ -414,11 +443,11 @@ private fun DayCell(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
         modifier = modifier
-            .heightIn(min = if (weekday == null) 44.dp else 64.dp)
+            .heightIn(min = if (weekday == null) 48.dp else 64.dp)
             .clip(shape)
             .background(if (isSelected) accent else Color.Transparent)
             .then(if (isToday && !isSelected) Modifier.border(1.5.dp, accent, shape) else Modifier)
-            .clickable(role = Role.Tab, onClick = onSelect)
+            .clickable(role = Role.Button, onClick = onSelect)
             .clearAndSetSemantics {
                 contentDescription = if (hasEpisodes) "$description, $newEpisodes" else description
                 selected = isSelected
@@ -451,7 +480,7 @@ private fun DayCell(
 
 /** A day's episodes on one card, a divider between rows. */
 @Composable
-private fun EpisodeCard(entries: List<ComingUpResponse>, showDate: Boolean, onOpen: (ComingUpResponse) -> Unit) {
+private fun EpisodeCard(entries: List<ComingUpGroup>, showDate: Boolean, onOpen: (ComingUpGroup) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -467,41 +496,52 @@ private fun EpisodeCard(entries: List<ComingUpResponse>, showDate: Boolean, onOp
 
 /** Poster, series, episode and badge; on the right where it streams, or in Later the date. */
 @Composable
-private fun ComingUpRow(entry: ComingUpResponse, showDate: Boolean, onOpen: () -> Unit) {
+private fun ComingUpRow(group: ComingUpGroup, showDate: Boolean, onOpen: () -> Unit) {
+    val entry = group.first
+    val episodeLine = group.codeRange?.let { range ->
+        "$range · " + pluralStringResource(R.plurals.coming_up_episode_count, group.episodes.size, group.episodes.size)
+    } ?: (entry.episodeName?.let { "${entry.code} · $it" } ?: entry.code)
+    // At large font scales the lines wrap instead of being cut.
+    val maxLines = if (LocalDensity.current.fontScale > 1.3f) 3 else 1
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpen)
+            .clickable(onClickLabel = stringResource(R.string.coming_up_open_series), onClick = onOpen)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Poster(url = entry.posterUrl, title = entry.primaryTitle, modifier = Modifier.width(42.dp))
+        Poster(
+            url = entry.posterUrl,
+            title = entry.primaryTitle,
+            // The title is read next to it; the poster would only repeat it.
+            modifier = Modifier.width(42.dp).clearAndSetSemantics { },
+        )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = entry.primaryTitle,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = entry.episodeName?.let { "${entry.code} · $it" } ?: entry.code,
+                text = episodeLine,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
             )
-            badgeText(entry.kind)?.let { badge ->
+            badgeText(group.kind)?.let { badge ->
                 Text(
                     text = badge.uppercase(Locale.getDefault()),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.tertiary,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
                     modifier = Modifier
                         .padding(top = 3.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f))
+                        .background(MaterialTheme.colorScheme.tertiaryContainer)
                         .padding(horizontal = 7.dp, vertical = 2.dp),
                 )
             }
