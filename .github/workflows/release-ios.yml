@@ -153,19 +153,30 @@ jobs:
           security set-keychain-settings -lut 21600 "$kc"
           security unlock-keychain -p "$kcpass" "$kc"
           printf '%s' "$IOS_DEV_CERT_P12" | base64 --decode > "$RUNNER_TEMP/dev.p12"
-          security import "$RUNNER_TEMP/dev.p12" -P "$IOS_DEV_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$kc"
+          # Exporting the key row instead of the certificate row in Keychain
+          # Access gives a .p12 with no certificate in it (2026-12-09).
+          certs=$(/usr/bin/openssl pkcs12 -in "$RUNNER_TEMP/dev.p12" -passin env:IOS_DEV_CERT_PASSWORD -nokeys 2>/dev/null | grep -c 'BEGIN CERTIFICATE' || true)
+          keys=$(/usr/bin/openssl pkcs12 -in "$RUNNER_TEMP/dev.p12" -passin env:IOS_DEV_CERT_PASSWORD -nocerts -nodes 2>/dev/null | grep -c 'BEGIN.*PRIVATE KEY' || true)
+          echo "IOS_DEV_CERT_P12 holds $certs certificate(s) and $keys private key(s)."
+          if [ "$certs" -lt 1 ] || [ "$keys" -lt 1 ]; then
+            echo "::error::IOS_DEV_CERT_P12 must hold the certificate and its private key (has $certs and $keys; wrong password gives 0 and 0). In Keychain Access → My Certificates, export the certificate row itself. See docs/DEPLOYMENT.md."
+            exit 1
+          fi
+          security import "$RUNNER_TEMP/dev.p12" -P "$IOS_DEV_CERT_PASSWORD" -A -f pkcs12 -k "$kc"
           rm -f "$RUNNER_TEMP/dev.p12"
           security set-key-partition-list -S apple-tool:,apple: -k "$kcpass" "$kc" > /dev/null
           security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
           security default-keychain -d user -s "$kc"
           # An unusable identity would make Xcode quietly create certificates
           # again, with nothing revoking them: stop here instead.
-          if ! security find-identity -v -p codesigning "$kc" | tee /dev/stderr | grep -q '[1-9][0-9]* valid identit'; then
-            echo "::error::IOS_DEV_CERT_P12 holds no valid signing identity (expired, revoked, or exported without its private key?). See docs/DEPLOYMENT.md."
+          identities=$(security find-identity -v -p codesigning "$kc")
+          echo "$identities" | tail -1
+          if [ "$(echo "$identities" | awk '/valid identities found/ {print $1}')" -lt 1 ]; then
+            echo "::error::IOS_DEV_CERT_P12 holds no valid signing identity (expired or revoked?). See docs/DEPLOYMENT.md."
             exit 1
           fi
           # One warning a month ahead, not a failed build on the day.
-          security find-certificate -c "Apple Development" -p "$kc" > "$RUNNER_TEMP/dev.pem"
+          security find-certificate -a -p "$kc" > "$RUNNER_TEMP/dev.pem"
           if ! openssl x509 -in "$RUNNER_TEMP/dev.pem" -noout -checkend 2592000 > /dev/null; then
             echo "::warning::The CI signing certificate expires on $(openssl x509 -in "$RUNNER_TEMP/dev.pem" -noout -enddate | cut -d= -f2). Replace IOS_DEV_CERT_P12 (docs/DEPLOYMENT.md)."
           fi
@@ -213,7 +224,8 @@ jobs:
       - name: Check no certificate was created
         if: always() && env.HAS_DEV_CERT == 'true'
         run: |
-          if security find-certificate -a -c "Apple Development: Created via API" > /dev/null 2>&1; then
+          # find-certificate -a exits 0 even when nothing matches: test output.
+          if [ -n "$(security find-certificate -a -c "Apple Development: Created via API" 2>/dev/null)" ]; then
             echo "::error::Xcode created a new development certificate despite IOS_DEV_CERT_P12. Revoke it under developer.apple.com → Certificates and check the stored certificate."
             exit 1
           fi
