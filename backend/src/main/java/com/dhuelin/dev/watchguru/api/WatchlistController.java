@@ -130,6 +130,9 @@ public class WatchlistController {
         Long userId = currentUser.require().getId();
         WatchlistItem item = watchlist.add(
                 userId, request.titleType(), request.providerId(), request.statusOrDefault());
+        if (request.status() == WatchStatus.COMPLETED && item.getStatus() == WatchStatus.COMPLETED) {
+            item = completeSeries(userId, item);
+        }
         // Search adds straight from a result row, without opening the title,
         // so this is the only chance before the library shows its name.
         translations.ensureTitle(item.getTitle(), contentLanguage.ofCurrentRequest());
@@ -145,6 +148,9 @@ public class WatchlistController {
         WatchlistItem item = watchlist.get(userId, itemId);
         if (request.status() != null) {
             item = watchlist.updateStatus(userId, itemId, request.status());
+            if (request.status() == WatchStatus.COMPLETED) {
+                item = completeSeries(userId, item);
+            }
         }
         if (request.rating() != null) {
             item = watchlist.rate(userId, itemId, request.rating());
@@ -155,6 +161,17 @@ public class WatchlistController {
             item = watchlist.setNotes(userId, itemId, request.notes());
         }
         return mapper.toWatchlistItem(item, List.of());
+    }
+
+    /**
+     * A series set to Watched gets its aired episodes ticked too (#168), so
+     * its progress and Up Next say the same as its status. A film is
+     * returned as it is.
+     */
+    private WatchlistItem completeSeries(Long userId, WatchlistItem item) {
+        if (item.getTitle().getTitleType() != TitleType.TV_SERIES) return item;
+        watchlist.markSeriesWatched(userId, item.getTitle().getId(), null);
+        return watchlist.get(userId, item.getId());
     }
 
     @DeleteMapping("/{itemId}")

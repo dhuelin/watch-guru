@@ -315,6 +315,38 @@ public class WatchlistService {
         return markAll(user, title, episodes.findAiredInSeason(titleId, seasonNumber), when);
     }
 
+    /**
+     * Marks every aired episode of a series' main run watched and leaves the
+     * library entry, if there is one, at Completed.
+     *
+     * <p>What "Watched" means for a series (#168): setting the status ticks
+     * the episodes too, so progress, Up Next and the episode list agree with
+     * it. Idempotent like the other bulk marks; specials are left alone, as
+     * with up-to. Not used by the taste deck, whose "seen" records past
+     * viewing in bulk and would otherwise flood today's history.
+     */
+    @Transactional
+    public BulkMarkResult markSeriesWatched(Long userId, Long titleId, Instant watchedAt) {
+        AppUser user = requireUser(userId);
+        Title title = titles.findById(titleId)
+                .filter(t -> t.getTitleType() == TitleType.TV_SERIES)
+                .orElseThrow(() -> NotFoundException.of("Series", titleId));
+        Instant when = watchedAt == null ? Instant.now() : watchedAt;
+        List<Episode> mainRun = episodes.findAiredByTitleId(titleId).stream()
+                .filter(e -> e.getSeasonNumber() != null && e.getSeasonNumber() > 0)
+                .toList();
+        BulkMarkResult result = markAll(user, title, mainRun, when);
+        // markAll moves the entry by its counts, which include specials; the
+        // person said Watched, so that is what it ends as.
+        items.findByUserIdAndTitleId(userId, titleId).ifPresent(item -> {
+            if (item.getStatus() != WatchStatus.COMPLETED) {
+                item.transitionTo(WatchStatus.COMPLETED);
+                items.save(item);
+            }
+        });
+        return result;
+    }
+
     private BulkMarkResult markAll(AppUser user, Title title, List<Episode> upTo, Instant when) {
         Long userId = user.getId();
         // One query for what is already watched, rather than a lookup per

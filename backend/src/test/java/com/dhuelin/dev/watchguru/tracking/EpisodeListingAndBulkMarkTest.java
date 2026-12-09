@@ -10,7 +10,9 @@ import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
+import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.tracking.service.EpisodeListService;
 import com.dhuelin.dev.watchguru.tracking.service.SeriesProgressCounts;
 import com.dhuelin.dev.watchguru.tracking.service.UpNextService;
@@ -50,6 +52,7 @@ class EpisodeListingAndBulkMarkTest {
     @Autowired private AppUserRepository users;
     @Autowired private TitleRepository titles;
     @Autowired private SeasonRepository seasons;
+    @Autowired private WatchlistItemRepository items;
 
     private AppUser user;
     private Title series;
@@ -235,6 +238,29 @@ class EpisodeListingAndBulkMarkTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(
                         () -> watchlist.markSeasonWatched(user.getId(), film.getId(), 1, Instant.now()))
                 .isInstanceOf(com.dhuelin.dev.watchguru.common.NotFoundException.class);
+    }
+
+    // --- mark the whole series watched (#168) -------------------------------
+
+    @Test
+    @DisplayName("Watched on a series ticks every aired main-run episode and ends Completed")
+    void watchedSeriesTicksItsEpisodes() {
+        WatchlistItem item = items.save(new WatchlistItem(user, series, WatchStatus.WATCHLIST));
+        watchlist.logEpisodeWatched(user.getId(), seasonOne.getFirst().getId(), Instant.now(), null);
+
+        var result = watchlist.markSeriesWatched(user.getId(), series.getId(), null);
+
+        // 5 aired in seasons 1 and 2, one already watched; the special and
+        // the unaired S02E03 are left alone.
+        assertThat(result.newlyMarked()).isEqualTo(4);
+        assertThat(result.alreadyWatched()).isEqualTo(1);
+        var listing = episodeList.seasonsFor(user.getId(), series.getId());
+        var specials = listing.seasons().stream().filter(s -> s.seasonNumber() == 0).findFirst().orElseThrow();
+        assertThat(specials.watchedEpisodes()).isZero();
+        assertThat(items.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(WatchStatus.COMPLETED);
+
+        // Twice is the same as once: no rewatches.
+        assertThat(watchlist.markSeriesWatched(user.getId(), series.getId(), null).newlyMarked()).isZero();
     }
 
     // --- batched progress --------------------------------------------------

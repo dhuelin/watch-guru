@@ -290,7 +290,6 @@
 "Something went wrong." = "Something went wrong.";
 "Watchlist" = "Watchlist";
 "Watching" = "Watching";
-"Completed" = "Completed";
 "On hold" = "On hold";
 "Dropped" = "Dropped";
 "Stream" = "Stream";
@@ -353,7 +352,6 @@
 "Showing: %@" = "Showing: %@";
 "Nothing on your watchlist" = "Nothing on your watchlist";
 "Nothing you're watching" = "Nothing you're watching";
-"Nothing completed" = "Nothing completed";
 "Nothing on hold" = "Nothing on hold";
 "Nothing dropped" = "Nothing dropped";
 "Remove %@ from your library?" = "Remove %@ from your library?";
@@ -656,8 +654,6 @@
 "Skip setup" = "Skip setup";
 "Let's learn your taste" = "Let's learn your taste";
 "Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next." = "Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next.";
-"Seen it" = "Seen it";
-"Want it" = "Want it";
 "Not for me" = "Not for me";
 "Get started" = "Get started";
 "Takes about two minutes. You can do it again in Profile." = "Takes about two minutes. You can do it again in Profile.";
@@ -688,7 +684,6 @@
 "%lld of about %lld" = "%lld of about %lld";
 "Learning" = "Learning";
 "Swipe to start" = "Swipe to start";
-"Want to watch" = "Want to watch";
 "Not interested" = "Not interested";
 "Don't know it" = "Don't know it";
 "Don't know" = "Don't know";
@@ -696,7 +691,7 @@
 "That's all for now" = "That's all for now";
 "You have sorted every card we had. More arrive as new titles come out." = "You have sorted every card we had. More arrive as new titles come out.";
 "See your taste" = "See your taste";
-"Marked as seen" = "Marked as seen";
+"Marked as watched" = "Marked as watched";
 "Added to your watchlist" = "Added to your watchlist";
 "Not for you. It can come back in a few months." = "Not for you. It can come back in a few months.";
 "Skipped" = "Skipped";
@@ -708,12 +703,11 @@
 "Picked for you" = "Picked for you";
 "In your genres" = "In your genres";
 "Trying something new" = "Trying something new";
-"SEEN" = "SEEN";
+"WATCHED" = "WATCHED";
 "NOPE" = "NOPE";
-"WANT" = "WANT";
+"WATCHLIST" = "WATCHLIST";
 "Close" = "Close";
 "Your library is ready" = "Your library is ready";
-"Seen" = "Seen";
 "Your top genres" = "Your top genres";
 "Sharpen it any time in Profile, under Tune your taste. Titles you passed on can come back later, and Search always shows everything." = "Sharpen it any time in Profile, under Tune your taste. Titles you passed on can come back later, and Search always shows everything.";
 "Go to Up Next" = "Go to Up Next";
@@ -864,7 +858,6 @@
 "Use at least one letter" = "Use at least one letter";
 
 /* Quick status and multi-select in Library and Search (#159). */
-"Mark as watched" = "Mark as watched";
 "Select" = "Select";
 "Select titles" = "Select titles";
 "%lld selected" = "%lld selected";
