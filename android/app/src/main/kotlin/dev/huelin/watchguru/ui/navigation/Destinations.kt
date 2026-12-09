@@ -57,6 +57,7 @@ object Routes {
     const val IMPORT = "import"
     const val NOTIFICATIONS = "notifications"
     const val MY_SERVICES = "my-services"
+    const val SETTINGS = "settings"
 
     /**
      * Title detail, once per tab that can open it.

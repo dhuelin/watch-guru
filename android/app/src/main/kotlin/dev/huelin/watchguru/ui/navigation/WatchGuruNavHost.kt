@@ -1,6 +1,8 @@
 package dev.huelin.watchguru.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -18,6 +20,8 @@ import dev.huelin.watchguru.ui.library.LibraryScreen
 import dev.huelin.watchguru.ui.notifications.NotificationSettingsScreen
 import dev.huelin.watchguru.ui.server.MediaServerScreen
 import dev.huelin.watchguru.ui.profile.ProfileScreen
+import dev.huelin.watchguru.ui.profile.ProfileViewModel
+import dev.huelin.watchguru.ui.profile.SettingsScreen
 import dev.huelin.watchguru.ui.services.MyServicesScreen
 import dev.huelin.watchguru.ui.social.EditSocialProfileScreen
 import dev.huelin.watchguru.ui.social.FriendsScreen
@@ -216,15 +220,27 @@ private fun NavGraphBuilder.profileGraph(
         ProfileScreen(
             onOpenHistory = { navController.navigate(Routes.HISTORY) },
             onOpenStats = { navController.navigate(Routes.STATS) },
+            onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+            onOpenTitle = { navController.openTitle(TopLevelDestination.PROFILE, TitleId(it)) },
+            onOpenTaste = onOpenTaste,
+        )
+    }
+    composable(Routes.SETTINGS) { entry ->
+        // The profile's own view model, so a region or name changed here is
+        // on the profile on the way back without loading it again.
+        val profileEntry = remember(entry) {
+            navController.getBackStackEntry(TopLevelDestination.PROFILE.rootRoute)
+        }
+        SettingsScreen(
+            onBack = { navController.popBackStack() },
             onOpenServer = { navController.navigate(Routes.mediaServer(it)) },
             onOpenTrakt = { navController.navigate(Routes.TRAKT) },
             onOpenPlex = { navController.navigate(Routes.PLEX_ACCOUNT) },
             onOpenImport = { navController.navigate(Routes.IMPORT) },
             onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
             onOpenMyServices = { navController.navigate(Routes.MY_SERVICES) },
-            onOpenTitle = { navController.openTitle(TopLevelDestination.PROFILE, TitleId(it)) },
-            onOpenTaste = onOpenTaste,
             signIn = signIn,
+            viewModel = hiltViewModel<ProfileViewModel>(profileEntry),
         )
     }
     titleDetail(TopLevelDestination.PROFILE, navController)

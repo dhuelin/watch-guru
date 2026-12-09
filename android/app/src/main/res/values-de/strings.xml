@@ -747,4 +747,5 @@
     <string name="log_note_hint">Was ist hängen geblieben? Nur du siehst das.</string>
     <string name="log_note_count">%1$d / %2$d</string>
     <string name="log_review_failed">Deine Reaktion konnte nicht gespeichert werden. Wir versuchen es beim Schließen noch einmal.</string>
+    <string name="title_settings">Einstellungen</string>
 </resources>

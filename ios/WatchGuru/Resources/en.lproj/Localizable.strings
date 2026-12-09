@@ -749,3 +749,5 @@
 "Note" = "Note";
 "What stayed with you? Only you see this." = "What stayed with you? Only you see this.";
 "Couldn't save your review. It will be tried again when you close this." = "Couldn't save your review. It will be tried again when you close this.";
+/* Settings screen */
+"Settings" = "Settings";

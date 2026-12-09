@@ -740,3 +740,5 @@
 "Note" = "Notiz";
 "What stayed with you? Only you see this." = "Was ist hängen geblieben? Nur du siehst das.";
 "Couldn't save your review. It will be tried again when you close this." = "Deine Reaktion konnte nicht gespeichert werden. Wir versuchen es beim Schließen noch einmal.";
+/* Settings screen */
+"Settings" = "Einstellungen";
