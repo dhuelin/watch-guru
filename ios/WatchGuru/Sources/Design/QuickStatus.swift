@@ -193,42 +193,59 @@ struct QuickStatusAccessibility: ViewModifier {
     }
 }
 
-/// The bar under a selection: how many, and what to do with them.
+/// The bar under a selection: what to do with the ticked titles.
 ///
-/// Put in the bottom toolbar while selecting, where the tab bar was, as
-/// Photos and Files do.
-struct SelectionActions: ToolbarContent {
+/// A solid bar of labelled buttons in the tab bar's place, set in with
+/// `safeAreaInset`, rather than bottom-toolbar items: on iOS 26 those become
+/// small see-through glass bubbles, icon only, that vanished on posters.
+/// "Watched" is the filled, accent button as the action people come here
+/// for; "Watchlist" is tinted; removal is a red icon at the end.
+struct SelectionActionBar: View {
     let count: Int
     let set: (QuickStatus) -> Void
     /// Library only: take the selected titles out of the library.
     var remove: (() -> Void)?
 
-    var body: some ToolbarContent {
-        ToolbarItemGroup(placement: .bottomBar) {
+    var body: some View {
+        HStack(spacing: 10) {
             Button {
                 set(.watched)
             } label: {
-                Label(QuickStatus.watched.label, systemImage: QuickStatus.watched.symbol)
-                    .labelStyle(.titleAndIcon)
+                Label(QuickStatus.watched.label, systemImage: "checkmark.circle.fill")
+                    .frame(maxWidth: .infinity)
             }
-            .disabled(count == 0)
-            Spacer()
+            .buttonStyle(.borderedProminent)
+
             Button {
                 set(.watchlist)
             } label: {
-                Label(QuickStatus.watchlist.label, systemImage: QuickStatus.watchlist.symbol)
-                    .labelStyle(.titleAndIcon)
+                Label(QuickStatus.watchlist.label, systemImage: "bookmark.fill")
+                    .frame(maxWidth: .infinity)
             }
-            .disabled(count == 0)
+            .buttonStyle(.bordered)
+
             if let remove {
-                Spacer()
                 Button(role: .destructive, action: remove) {
-                    Label("Remove", systemImage: "trash")
+                    Image(systemName: "trash")
+                        .frame(minWidth: 24)
                 }
-                .disabled(count == 0)
+                .buttonStyle(.bordered)
+                .tint(Color.negativeFill)
                 .accessibilityLabel(Text("Remove from library"))
             }
         }
+        .labelStyle(.titleAndIcon)
+        .font(.body.weight(.semibold))
+        .controlSize(.large)
+        .buttonBorderShape(.capsule)
+        .disabled(count == 0)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }
 

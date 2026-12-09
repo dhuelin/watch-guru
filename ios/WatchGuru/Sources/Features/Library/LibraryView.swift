@@ -89,11 +89,6 @@ struct LibraryView: View {
                     Button("Done") { endSelecting() }
                         .fontWeight(.semibold)
                 }
-                SelectionActions(
-                    count: selection.count,
-                    set: { status in apply(status, to: selection, model: model) },
-                    remove: { confirmingBulkRemoval = true }
-                )
             } else {
                 ToolbarItem(placement: .topBarTrailing) {
                     CollectionLayoutButton(layout: layout) { layout = $0 }
@@ -107,6 +102,16 @@ struct LibraryView: View {
         }
         // The selection's actions take the tab bar's place, as in Photos.
         .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
+        .safeAreaInset(edge: .bottom) {
+            if selecting {
+                SelectionActionBar(
+                    count: selection.count,
+                    set: { status in apply(status, to: selection, model: model) },
+                    remove: { confirmingBulkRemoval = true }
+                )
+            }
+        }
+        .animation(.snappy(duration: 0.2), value: selecting)
         .sensoryFeedback(.selection, trigger: model.filter)
         .sensoryFeedback(.success, trigger: statusChanges)
         // A filter change hides ticked titles; acting on what cannot be seen
