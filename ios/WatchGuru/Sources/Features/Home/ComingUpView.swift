@@ -366,8 +366,6 @@ private struct PagingHeader: View {
                 if let today {
                     Button("Today", action: today)
                         .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .frame(minHeight: 44)
                 }
             }
             .frame(maxWidth: .infinity)

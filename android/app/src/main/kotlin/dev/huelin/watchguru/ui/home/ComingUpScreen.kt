@@ -449,7 +449,7 @@ private fun PagingHeader(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.weight(1f, fill = false).semantics { heading() },
             )
             if (onToday != null) {
                 OutlinedButton(
