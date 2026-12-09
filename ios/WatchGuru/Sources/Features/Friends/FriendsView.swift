@@ -233,7 +233,7 @@ struct FriendsView: View {
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .task(id: query) { await search() }
-        .refreshable { await load() }
+        .pullToRefresh { await load() }
         // Cards on the tinted screen, like the other main tabs, so the
         // feed's cards read as cards.
         .cardList()

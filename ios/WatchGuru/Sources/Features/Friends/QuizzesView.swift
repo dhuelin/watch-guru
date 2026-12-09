@@ -79,7 +79,7 @@ struct QuizListView: View {
                         }
                     }
                 }
-                .refreshable { await load() }
+                .pullToRefresh { await load() }
             }
         }
         .navigationTitle("Quizzes")

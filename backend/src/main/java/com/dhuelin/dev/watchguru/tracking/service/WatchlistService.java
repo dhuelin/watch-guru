@@ -453,10 +453,7 @@ public class WatchlistService {
 
         Set<Long> watched = new HashSet<>(episodeWatches.findWatchedEpisodeIds(userId, titleId));
 
-        Episode next = aired.stream()
-                .filter(e -> !watched.contains(e.getId()))
-                .findFirst()
-                .orElse(null);
+        Episode next = NextEpisode.of(aired, episodeWatches.findByUserIdAndTitleId(userId, titleId));
 
         int watchedCount = (int) aired.stream().filter(e -> watched.contains(e.getId())).count();
         int remainingMinutes = aired.stream()

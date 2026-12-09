@@ -39,7 +39,32 @@ final class PlexAccountModel {
             let status = try await client.plexAccountStatus()
             state = .content(status)
         } catch {
-            state = .failed(error)
+            // A failed refresh keeps the screen it had rather than replacing
+            // it with an error.
+            if case .refreshing(let current) = state {
+                state = .content(current)
+            } else {
+                state = .failed(error)
+            }
+        }
+    }
+
+    /// The sync under way, if the newest run is still running.
+    var running: SyncRunResponse? {
+        guard let run = state.value?.recentRuns.first, run.status == .running else { return nil }
+        return run
+    }
+
+    /// While a sync is running, asks how far it has got every couple of
+    /// seconds so the progress bar moves. Returns once the run has ended; the
+    /// view runs it in a task tied to the screen, so leaving stops it.
+    func followRunningSync() async {
+        while running != nil, !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            if let status = try? await client.plexAccountStatus() {
+                state = .content(status)
+            }
         }
     }
 
@@ -115,7 +140,9 @@ final class PlexAccountModel {
         do {
             // Hoisted for the region based isolation checker; see TraktModel.
             let result = try await client.syncPlexAccount()
-            lastSync = result
+            // A sync carrying on in the background has nothing to report yet;
+            // its progress shows on the running run.
+            lastSync = result.running == true ? nil : result
             await load()
         } catch {
             failureMessage = String(localized: "That sync did not work. Try again.")

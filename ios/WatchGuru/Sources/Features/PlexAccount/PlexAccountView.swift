@@ -40,6 +40,10 @@ struct PlexAccountView: View {
                 await created.load()
             }
         }
+        // Restarted whenever a run starts, and ends with it or with the screen.
+        .task(id: model?.running?.id) {
+            await model?.followRunningSync()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, let model, !model.isConnecting {
                 Task { await model.load() }
@@ -94,6 +98,9 @@ struct PlexAccountView: View {
 
             Section {
                 PlexStatusRow(status: status)
+                if let run = model.running {
+                    PlexSyncProgressRow(run: run)
+                }
                 if model.isConnecting {
                     // The sheet has closed and the app is asking Plex whether
                     // the sign-in was approved, which can take a few seconds.
@@ -113,7 +120,7 @@ struct PlexAccountView: View {
                     Button("Sync now") {
                         Task { await model.syncNow() }
                     }
-                    .disabled(model.isBusy)
+                    .disabled(model.isBusy || model.running != nil)
                     Button("Disconnect", role: .destructive) {
                         Task { await model.disconnect() }
                     }
@@ -207,6 +214,37 @@ private struct PlexStatusRow: View {
         case .working: .green
         default: .secondary
         }
+    }
+}
+
+/// A sync under way: how much of the history it has read, and what it has
+/// recorded so far. Indeterminate until the server knows how much there is.
+private struct PlexSyncProgressRow: View {
+
+    let run: SyncRunResponse
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Syncing your Plex history…")
+                .font(.subheadline)
+            if let total = run.itemsTotal, total > 0 {
+                let done = min(run.itemsProcessed ?? 0, total)
+                ProgressView(value: Double(done), total: Double(total))
+                    .animation(.default, value: done)
+                Text("Read \(done) of \(total) viewings, \(run.itemsImported) recorded so far")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            } else {
+                ProgressView()
+                    .progressViewStyle(.linear)
+                run.itemsImported == 1
+                    ? Text("Recorded 1 viewing.")
+                    : Text("Recorded \(run.itemsImported) viewings.")
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }
 

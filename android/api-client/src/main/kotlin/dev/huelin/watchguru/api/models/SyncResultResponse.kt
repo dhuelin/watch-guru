@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  * @param imported 
  * @param problems 
  * @param skipped 
+ * @param running True when the sync carries on in the background; the counts are then empty and the newest of the status's recent runs shows its progress. Optional for apps talking to a backend that predates it
  */
 @Serializable
 
@@ -50,7 +51,11 @@ data class SyncResultResponse (
     val problems: kotlin.collections.List<kotlin.String>,
 
     @SerialName(value = "skipped")
-    val skipped: kotlin.Int
+    val skipped: kotlin.Int,
+
+    /* True when the sync carries on in the background; the counts are then empty and the newest of the status's recent runs shows its progress. Optional for apps talking to a backend that predates it */
+    @SerialName(value = "running")
+    val running: kotlin.Boolean? = null
 
 ) {
 

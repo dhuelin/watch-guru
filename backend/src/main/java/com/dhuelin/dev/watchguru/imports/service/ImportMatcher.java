@@ -16,12 +16,15 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Works out which catalogue title, if any, a row of somebody's export means.
@@ -44,13 +47,28 @@ public class ImportMatcher {
     private final CatalogService catalog;
 
     /**
-     * Catalogue searches already made while matching the file in hand.
-     *
-     * <p>Held for the duration of one {@link #match} call and cleared at its
-     * start: within a file the catalogue does not move, and across files it
-     * might.
+     * How old a series' episode list may be before an episode it does not
+     * hold is worth asking the provider about again.
      */
-    private final Map<String, List<Title>> searchCache = new HashMap<>();
+    private static final Duration EPISODE_LIST_MAX_AGE = Duration.ofHours(1);
+
+    /**
+     * What one {@link #matchCounting} call keeps to itself.
+     *
+     * <p>Per call and never on the bean: this is a singleton, and a sync and
+     * an import matching at the same moment used to share one plain map.
+     *
+     * @param searches  catalogue searches already made for the rows in hand.
+     *                  Within a file the catalogue does not move, and across
+     *                  files it might
+     * @param refreshed series whose episode list was already asked for again
+     */
+    private static final class Pass {
+        final Map<String, List<Title>> searches = new HashMap<>();
+        final Set<Long> refreshed = new HashSet<>();
+        int budget;
+        boolean refused;
+    }
 
     public ImportMatcher(TitleRepository titles, EpisodeRepository episodes, CatalogService catalog) {
         this.titles = titles;
@@ -93,18 +111,45 @@ public class ImportMatcher {
     @Transactional
     public Counted matchCounting(List<ImportRow> rows, int providerLookups) {
         List<MatchedRow> matched = new ArrayList<>(rows.size());
-        int budget = Math.max(providerLookups, 0);
-        int firstRefused = -1;
         // A Netflix history is one row per episode, so the same series name
-        // arrives hundreds of times. Without this, a file of ten thousand rows
-        // is ten thousand catalogue searches for a few hundred distinct names.
-        searchCache.clear();
+        // arrives hundreds of times. Without the pass's cache, a file of ten
+        // thousand rows is ten thousand catalogue searches for a few hundred
+        // distinct names.
+        Pass pass = new Pass();
+        pass.budget = Math.max(providerLookups, 0);
+        int firstRefused = -1;
 
         for (ImportRow row : rows) {
             Title local = byImdbId(row).orElse(null);
 
+            if (local == null && row.tmdbId() != null && row.titleType() != null) {
+                // The source says which title it means. Nothing about the name
+                // is consulted from here on: the name is how two series called
+                // "One Piece" became "several titles share this name".
+                local = titles.findByTmdbIdAndTitleType(row.tmdbId(), row.titleType()).orElse(null);
+                if (local == null) {
+                    if (pass.budget <= 0) {
+                        if (firstRefused < 0) {
+                            firstRefused = matched.size();
+                        }
+                        matched.add(MatchedRow.unmatched(row, outOfLookups(row, providerLookups)));
+                        continue;
+                    }
+                    pass.budget--;
+                    try {
+                        local = catalog.importTitle(row.titleType(), row.tmdbId());
+                    } catch (MetadataProviderException e) {
+                        log.warn("Provider lookup by id failed for \"{}\": {}", row.titleText(), e.getMessage());
+                        matched.add(MatchedRow.unmatched(row,
+                                "The catalogue provider could not be reached for \"" + row.titleText()
+                                        + "\". Nothing is wrong with this row -- try again later."));
+                        continue;
+                    }
+                }
+            }
+
             if (local == null) {
-                List<Title> exact = exactLocalMatches(row);
+                List<Title> exact = exactLocalMatches(row, pass);
                 if (exact.size() == 1) {
                     local = exact.getFirst();
                 } else if (exact.size() > 1) {
@@ -114,22 +159,14 @@ public class ImportMatcher {
             }
 
             if (local == null) {
-                if (budget <= 0) {
+                if (pass.budget <= 0) {
                     if (firstRefused < 0) {
                         firstRefused = matched.size();
                     }
-                    // Two different situations, and saying which is the whole
-                    // point: one is worth re-running the file for, the other
-                    // means this deployment never looks anything up.
-                    matched.add(MatchedRow.unmatched(row, providerLookups > 0
-                            ? "\"" + row.titleText() + "\" is not in your catalogue yet, and this "
-                                    + "import has used all its lookups. Import the rest, then run "
-                                    + "this file again."
-                            : "\"" + row.titleText() + "\" is not in your catalogue, and this "
-                                    + "import was not allowed to search for it."));
+                    matched.add(MatchedRow.unmatched(row, outOfLookups(row, providerLookups)));
                     continue;
                 }
-                budget--;
+                pass.budget--;
                 ProviderMatch provider = fromProvider(row);
                 if (provider.unavailable()) {
                     matched.add(MatchedRow.unmatched(row,
@@ -151,17 +188,82 @@ public class ImportMatcher {
                 matched.add(MatchedRow.unmatched(row, "No title found for \"" + row.titleText() + "\"."));
                 continue;
             }
-            matched.add(withEpisode(row, local));
+            pass.refused = false;
+            MatchedRow result = withEpisode(row, local, pass);
+            if (pass.refused && firstRefused < 0) {
+                firstRefused = matched.size();
+            }
+            matched.add(result);
         }
-        return new Counted(matched, Math.max(providerLookups, 0) - budget, firstRefused);
+        return new Counted(matched, Math.max(providerLookups, 0) - pass.budget, firstRefused);
+    }
+
+    /**
+     * Two different situations, and saying which is the whole point: one is
+     * worth re-running the file for, the other means this deployment never
+     * looks anything up.
+     */
+    private static String outOfLookups(ImportRow row, int providerLookups) {
+        return providerLookups > 0
+                ? "\"" + row.titleText() + "\" is not in your catalogue yet, and this "
+                        + "import has used all its lookups. Import the rest, then run "
+                        + "this file again."
+                : "\"" + row.titleText() + "\" is not in your catalogue, and this "
+                        + "import was not allowed to search for it.";
     }
 
     /** Resolves the episode as well, where the row names one. */
-    private MatchedRow withEpisode(ImportRow row, Title title) {
+    private MatchedRow withEpisode(ImportRow row, Title title, Pass pass) {
         if (!row.isEpisode()) {
             return MatchedRow.matched(row, title.getId(), title.getPrimaryTitle(), null, null, null);
         }
 
+        Episode episode = findEpisode(row, title);
+        if (episode == null && staleEpisodeList(title) && !pass.refreshed.contains(title.getId())) {
+            // The series is known and this episode is not. Usually that is a
+            // series saved from a search result whose episodes were never
+            // fetched, or a season that started since. Ask once per series.
+            if (pass.budget <= 0) {
+                pass.refused = true;
+                return MatchedRow.unmatched(row, "The episodes of " + title.getPrimaryTitle()
+                        + " have not been fetched yet, and this import has used all its lookups.");
+            }
+            pass.budget--;
+            pass.refreshed.add(title.getId());
+            try {
+                catalog.importTitle(title.getTitleType(), title.getTmdbId(), EPISODE_LIST_MAX_AGE);
+                episode = findEpisode(row, title);
+            } catch (MetadataProviderException e) {
+                log.warn("Could not refresh the episodes of \"{}\": {}", title.getPrimaryTitle(), e.getMessage());
+            }
+        }
+        if (episode == null && row.episodeNumber() == null && row.episodeName() != null
+                && episodes.findBySeasonAndName(title.getId(), row.seasonNumber(), row.episodeName()).size() > 1) {
+            return MatchedRow.unmatched(row,
+                    "Season " + row.seasonNumber() + " has more than one episode called \""
+                            + row.episodeName() + "\".");
+        }
+
+        if (episode == null) {
+            // The series is right and the episode is not findable. Reported
+            // rather than imported as "watched the series", which would be a
+            // different claim than the file made.
+            return MatchedRow.unmatched(row,
+                    "Found " + title.getPrimaryTitle() + ", but it has no season " + row.seasonNumber()
+                            + (row.episodeNumber() != null ? " episode " + row.episodeNumber() : " episode by that name")
+                            + ". The source may number this series differently.");
+        }
+        return MatchedRow.matched(row, title.getId(), title.getPrimaryTitle(),
+                episode.getId(), episode.code(), null);
+    }
+
+    private static boolean staleEpisodeList(Title title) {
+        return title.getTitleType() == TitleType.TV_SERIES && title.getTmdbId() != null
+                && title.needsDetailRefresh(EPISODE_LIST_MAX_AGE);
+    }
+
+    /** The episode a row names, or null when there is none or more than one. */
+    private Episode findEpisode(ImportRow row, Title title) {
         Episode episode = null;
         if (row.episodeNumber() != null) {
             episode = episodes.findByTitleSeasonAndNumber(
@@ -171,23 +273,9 @@ public class ImportMatcher {
                     title.getId(), row.seasonNumber(), row.episodeName());
             if (byName.size() == 1) {
                 episode = byName.getFirst();
-            } else if (byName.size() > 1) {
-                return MatchedRow.unmatched(row,
-                        "Season " + row.seasonNumber() + " has more than one episode called \""
-                                + row.episodeName() + "\".");
             }
         }
-
-        if (episode == null) {
-            // The series is right and the episode is not findable. Reported
-            // rather than imported as "watched the series", which would be a
-            // different claim than the file made.
-            return MatchedRow.unmatched(row,
-                    "Found " + title.getPrimaryTitle() + ", but not the episode this row names."
-                            + " Open the series once so its episodes are fetched, then try again.");
-        }
-        return MatchedRow.matched(row, title.getId(), title.getPrimaryTitle(),
-                episode.getId(), episode.code(), null);
+        return episode;
     }
 
     private Optional<Title> byImdbId(ImportRow row) {
@@ -203,8 +291,8 @@ public class ImportMatcher {
 
     /** Exact name matches in the local catalogue, narrowed by type and year. */
 
-    private List<Title> exactLocalMatches(ImportRow row) {
-        List<Title> candidates = searchCache
+    private List<Title> exactLocalMatches(ImportRow row, Pass pass) {
+        List<Title> candidates = pass.searches
                 .computeIfAbsent(row.titleText().trim().toLowerCase(Locale.ROOT),
                         term -> titles.searchCached(term, PageRequest.of(0, 25)).getContent())
                 .stream()

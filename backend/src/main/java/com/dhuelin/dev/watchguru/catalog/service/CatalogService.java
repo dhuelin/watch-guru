@@ -26,6 +26,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -131,11 +132,30 @@ public class CatalogService {
      * for everybody after one German user added it. Other languages live in
      * the translation tables; see {@code TranslationService}.
      */
-    @Transactional
+    @Transactional(noRollbackFor = MetadataProviderException.class)
     public Title importTitle(TitleType titleType, long providerId) {
+        return importTitle(titleType, providerId, catalogProperties.detailTtl());
+    }
+
+    /**
+     * {@link #importTitle(TitleType, long)} with the caller's own idea of how
+     * old is too old.
+     *
+     * <p>For a caller that has just found the catalogue wanting: a sync that
+     * was told about an episode this series does not hold is looking at a row
+     * that was saved from a search result and never filled in, or at a season
+     * that began after the last refresh. Waiting out the usual time to live
+     * would report the episode as unknown for days.
+     *
+     * <p>A provider failure does not roll back the caller's transaction:
+     * nothing has been written when the provider is asked, and a matcher
+     * half-way through a page of history must be able to carry on.
+     */
+    @Transactional(noRollbackFor = MetadataProviderException.class)
+    public Title importTitle(TitleType titleType, long providerId, Duration maxAge) {
         Title title = titles.findByTmdbIdAndTitleType(providerId, titleType).orElse(null);
 
-        if (title != null && !title.needsDetailRefresh(catalogProperties.detailTtl())) {
+        if (title != null && !title.needsDetailRefresh(maxAge)) {
             return title;
         }
 

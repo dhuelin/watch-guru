@@ -130,6 +130,52 @@ public class PlexClient {
     }
 
     /**
+     * The ids a film or series in the library is known by elsewhere.
+     *
+     * <p>History names what was watched and nothing more, and a name is a poor
+     * key: two series are called "One Piece", and a library set to German
+     * calls every title something the catalogue does not. The library record
+     * carries the provider's own id.
+     *
+     * @param server   an address {@link PlexServerAddress} has accepted
+     * @param titleKey {@code /library/metadata/<digits>}, from a history entry.
+     *                 Anything else is refused rather than requested: it came
+     *                 from the server, and it becomes a path on it
+     * @return {@link PlexResponses.ExternalIds#NONE} when the item has gone or
+     *         carries none
+     */
+    public PlexResponses.ExternalIds externalIds(URI server, String serverToken, String titleKey) {
+        if (titleKey == null || !titleKey.matches("/library/metadata/\\d{1,18}")) {
+            return PlexResponses.ExternalIds.NONE;
+        }
+        URI uri = UriComponentsBuilder.fromUri(server)
+                .path(titleKey)
+                .queryParam("includeGuids", 1)
+                .build().toUri();
+        try {
+            PlexResponses.MetadataEnvelope envelope = client.get()
+                    .uri(uri)
+                    .header(TOKEN_HEADER, serverToken)
+                    .retrieve()
+                    .onStatus(status -> status.is3xxRedirection(), (request, response) -> {
+                        throw new PlexException("The Plex server answered with a redirect, which is "
+                                + "not followed", false);
+                    })
+                    .body(PlexResponses.MetadataEnvelope.class);
+            if (envelope == null || envelope.container() == null || envelope.container().items() == null
+                    || envelope.container().items().isEmpty()) {
+                return PlexResponses.ExternalIds.NONE;
+            }
+            return PlexResponses.ExternalIds.of(envelope.container().items().getFirst());
+        } catch (HttpClientErrorException.NotFound e) {
+            // Watched, then deleted from the library. The name is all there is.
+            return PlexResponses.ExternalIds.NONE;
+        } catch (RestClientException e) {
+            throw PlexException.from("reading a library item", false, e);
+        }
+    }
+
+    /**
      * One page of the server owner's own viewing, oldest first, so paging
      * forward from a cursor never leaves a gap behind it.
      *

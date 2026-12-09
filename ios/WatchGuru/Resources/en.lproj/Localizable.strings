@@ -224,6 +224,8 @@
 "Signed in as %@" = "Signed in as %@";
 "That did not work. Try again." = "That did not work. Try again.";
 "That sync did not work. Try again." = "That sync did not work. Try again.";
+"Syncing your Plex history…" = "Syncing your Plex history…";
+"Read %lld of %lld viewings, %lld recorded so far" = "Read %lld of %lld viewings, %lld recorded so far";
 "Syncing also runs by itself every 15 minutes." = "Syncing also runs by itself every 15 minutes.";
 "Remote Access must be on in your Plex server's settings, so Watch Guru can reach it." = "Remote Access must be on in your Plex server's settings, so Watch Guru can reach it.";
 "Use a webhook instead" = "Use a webhook instead";

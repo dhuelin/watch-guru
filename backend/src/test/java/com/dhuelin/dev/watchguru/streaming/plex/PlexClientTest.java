@@ -29,7 +29,7 @@ class PlexClientTest {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
         PlexProperties properties = new PlexProperties("client-id", "Watch Guru", "https://plex.tv",
-                "https://app.plex.tv/auth", Duration.ofMinutes(15), 100, 20, Duration.ofSeconds(4),
+                "https://app.plex.tv/auth", Duration.ofMinutes(15), 100, 20, 200, Duration.ZERO, Duration.ofSeconds(4),
                 Duration.ofSeconds(15), false, "watchguru://plex/callback");
         client = new PlexClient(builder.build(), properties);
     }

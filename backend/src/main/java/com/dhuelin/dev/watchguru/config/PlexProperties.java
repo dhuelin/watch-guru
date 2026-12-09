@@ -25,6 +25,14 @@ import java.time.Duration;
  *                             sync of years of viewing is continued by the next
  *                             run, because the cursor only advances past what
  *                             was read
+ * @param maxRounds            how often one run may start again from its
+ *                             cursor after stopping at the page limit or
+ *                             the lookup budget, so that a first sync of
+ *                             years of viewing finishes by itself instead
+ *                             of a slice every fifteen minutes
+ * @param roundPause           the breath between two rounds, which is what
+ *                             keeps a long first sync from being one
+ *                             unbroken burst at the metadata provider
  * @param allowPrivateAddresses only for tests: whether a server address that
  *                             resolves to a private or loopback address may be
  *                             called. Never in production, where it would let
@@ -41,6 +49,8 @@ public record PlexProperties(
         @DefaultValue("15m") Duration pinTtl,
         @DefaultValue("100") int pageSize,
         @DefaultValue("20") int maxPages,
+        @DefaultValue("200") int maxRounds,
+        @DefaultValue("1s") Duration roundPause,
         @DefaultValue("4s") Duration connectTimeout,
         @DefaultValue("15s") Duration readTimeout,
         @DefaultValue("false") boolean allowPrivateAddresses,

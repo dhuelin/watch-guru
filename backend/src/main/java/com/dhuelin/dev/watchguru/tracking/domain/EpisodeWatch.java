@@ -72,6 +72,10 @@ public class EpisodeWatch {
     /** Records another viewing of an already-watched episode. */
     public void markWatchedAgain(Instant watchedAt) {
         this.watchCount++;
-        this.watchedAt = watchedAt;
+        // An older viewing arriving late (an import, a synced history) does
+        // not move "last watched" back: the next episode is worked out from it.
+        if (this.watchedAt == null || watchedAt.isAfter(this.watchedAt)) {
+            this.watchedAt = watchedAt;
+        }
     }
 }

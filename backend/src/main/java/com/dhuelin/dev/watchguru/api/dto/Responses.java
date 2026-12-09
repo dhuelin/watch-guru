@@ -481,7 +481,12 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int itemsImported,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int itemsSkipped,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int itemsFailed,
-            String errorMessage
+            String errorMessage,
+            @Schema(description = "While RUNNING: how many entries the source had to read, "
+                    + "where it says") Integer itemsTotal,
+            // Optional in the spec, though always sent: an app built against it
+            // must still read the status from a backend that predates it.
+            @Schema(description = "While RUNNING: how many of them have been read") Integer itemsProcessed
     ) {
     }
 
@@ -552,8 +557,16 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int imported,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int skipped,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int failed,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> problems
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> problems,
+            @Schema(description = "True when the sync carries on in the background; the counts are "
+                    + "then empty and the newest of the status's recent runs shows its progress. "
+                    + "Optional for apps talking to a backend that predates it")
+            Boolean running
     ) {
+        /** A sync that finished before answering. */
+        public SyncResultResponse(int imported, int skipped, int failed, List<String> problems) {
+            this(imported, skipped, failed, problems, false);
+        }
     }
 
     // ---- social (#90) -----------------------------------------------------
