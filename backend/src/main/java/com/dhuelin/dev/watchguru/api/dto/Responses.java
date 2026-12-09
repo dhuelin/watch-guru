@@ -601,12 +601,17 @@ public final class Responses {
      *                          must have accepted
      * @param profile           the caller's profile, or null before they have
      *                          made one
+     * @param banned            a moderator has barred this account (or an
+     *                          earlier one with the same sign-in) from having
+     *                          a profile; the apps say so instead of inviting
+     *                          them to make one. Optional, for older servers
      */
     public record SocialStatusResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean enabled,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int guidelinesVersion,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String guidelinesUrl,
-            OwnSocialProfileResponse profile
+            OwnSocialProfileResponse profile,
+            Boolean banned
     ) {
     }
 

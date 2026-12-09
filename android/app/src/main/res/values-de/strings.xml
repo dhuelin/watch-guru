@@ -364,6 +364,8 @@
 
     <!-- Friends: profiles, following, blocking and reporting (#90). -->
     <string name="tab_friends">Freunde</string>
+    <string name="social_banned_title">Freunde ist nicht verfügbar</string>
+    <string name="social_banned_body">Ein Moderator hat dieses Konto wegen Verstößen gegen die Community-Richtlinien von Freunde ausgeschlossen. Alles andere in Watch Guru funktioniert wie bisher. Falls das ein Irrtum ist, schreib an support@huelin.dev.</string>
     <string name="social_intro_title">Freunde finden</string>
     <string name="social_intro_body">Erstelle ein Profil, um Freunde zu finden und euch gegenseitig zu folgen. Was du schaust, bleibt privat, außer du teilst es mit deinen Followern.</string>
     <string name="social_create_profile">Profil erstellen</string>

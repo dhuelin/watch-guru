@@ -795,3 +795,5 @@
 "%@ and %@ watched this" = "%1$@ and %2$@ watched this";
 "%@ and %lld others watched this" = "%1$@ and %2$lld others watched this";
 "1 episode" = "1 episode";
+"Friends is not available" = "Friends is not available";
+"A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev.";

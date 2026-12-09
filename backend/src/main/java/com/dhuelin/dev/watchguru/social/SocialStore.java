@@ -692,17 +692,50 @@ public class SocialStore {
 
     /** Whether a moderator has barred the user from having a profile at all. */
     public boolean banned(long userId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM social_sanction WHERE user_id = ? AND banned_at IS NOT NULL)",
-                Boolean.class, userId));
+        // Either a ban on this account, or one kept from an earlier account
+        // with the same sign-in that was deleted while banned (V26).
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                        SELECT EXISTS (SELECT 1 FROM social_sanction WHERE user_id = ? AND banned_at IS NOT NULL)
+                            OR EXISTS (SELECT 1 FROM app_user u
+                                       JOIN social_ban b
+                                         ON b.subject_hash = encode(sha256(convert_to(u.auth_subject, 'UTF8')), 'hex')
+                                       WHERE u.id = ? AND b.banned_at > now() - INTERVAL '2 years')""",
+                Boolean.class, userId, userId));
     }
 
-    /** Follows and requests the user has started since {@code since}, still standing or not undone. */
+    /**
+     * Whether {@code handle} was let go of by somebody else less than 14 days
+     * ago (V26). Its former owner may take it back.
+     */
+    public boolean handleHeld(String handle, long userId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                        SELECT EXISTS (SELECT 1 FROM social_handle_hold
+                                       WHERE handle = ? AND former_user_id <> ? AND held_until > now())""",
+                Boolean.class, handle, userId));
+    }
+
+    /** Follows and requests the user has started since {@code since}, whether they still stand or not. */
     public int followsSince(long followerId, Instant since) {
         Integer count = jdbc.queryForObject(
-                "SELECT count(*) FROM follow WHERE follower_id = ? AND created_at >= ?",
+                "SELECT count(*) FROM follow_log WHERE follower_id = ? AND created_at >= ?",
                 Integer.class, followerId, Timestamp.from(since));
         return count == null ? 0 : count;
+    }
+
+    /**
+     * Holds the user's follow cap until the transaction ends, so parallel
+     * follows cannot all pass the check before any of them is counted.
+     */
+    public void lockFollowCap(long followerId) {
+        jdbc.queryForList("SELECT pg_advisory_xact_lock(?, ?)", 9601, (int) followerId);
+    }
+
+    /** Counts a follow or request towards the daily cap, and forgets entries too old to count. */
+    public void logFollow(long followerId, Instant now) {
+        jdbc.update("DELETE FROM follow_log WHERE follower_id = ? AND created_at < ?",
+                followerId, Timestamp.from(now.minus(java.time.Duration.ofDays(2))));
+        jdbc.update("INSERT INTO follow_log (follower_id, created_at) VALUES (?, ?)",
+                followerId, Timestamp.from(now));
     }
 
     /**

@@ -410,8 +410,117 @@ class SocialOverHttpTest {
 
         as(alice, get("/api/v1/social/me")).andExpect(jsonPath("$.profile").doesNotExist());
         as(bob, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.following").value(0));
-        profile(carol, aliceHandle, "Carol", "EVERYONE").andExpect(status().isOk());
         as(alice, get("/api/v1/me")).andExpect(status().isOk());
+
+        // The handle is held for its former owner for 14 days, so nobody can
+        // take it over to pass for them; it reads as taken.
+        profile(carol, aliceHandle, "Carol", "EVERYONE")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_TAKEN));
+        jdbc.update("UPDATE social_handle_hold SET held_until = now() - INTERVAL '1 minute' WHERE handle = ?",
+                aliceHandle);
+        profile(carol, aliceHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("a handle given up is held for its former owner, who can take it back")
+    void handleHold() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        String renamed = "alice2_" + seed;
+        profile(alice, renamed, "Alice", "EVERYONE").andExpect(status().isOk());
+
+        profile(bob, aliceHandle, "Bob", "EVERYONE")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_TAKEN));
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("a ban survives deleting the account and signing in again with the same ID")
+    void banOutlivesTheAccount() throws Exception {
+        String subject = "test:ban-" + seed;
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        jdbc.update("UPDATE app_user SET auth_subject = ? WHERE id = (SELECT user_id FROM social_profile WHERE handle = ?)",
+                subject, bobHandle);
+        sanction(bobHandle, "banned_at");
+
+        as(bob, delete("/api/v1/me")).andExpect(status().isNoContent());
+
+        // Signed in again: a new account with the same sign-in.
+        AppUser again = users.save(new AppUser("bob-again-" + seed + "@example.com", "Bob Legal-Name"));
+        jdbc.update("UPDATE app_user SET auth_subject = ? WHERE id = ?", subject, again.getId());
+        String bobAgain = "Bearer " + tokens.issue(again, Instant.now()).token();
+
+        as(bobAgain, get("/api/v1/social/me"))
+                .andExpect(jsonPath("$.profile").doesNotExist())
+                .andExpect(jsonPath("$.banned").value(true));
+        profile(bobAgain, "bob3_" + seed, "Bob", "EVERYONE")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(SocialException.BANNED));
+        // Only a hash of the sign-in is kept, never the sign-in itself.
+        String hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(subject.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM social_ban WHERE subject_hash = ?", Integer.class,
+                hash)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM social_ban WHERE subject_hash = ?", Integer.class,
+                subject)).isZero();
+
+        // Somebody else is not caught by it.
+        as(alice, get("/api/v1/social/me")).andExpect(jsonPath("$.banned").value(false));
+    }
+
+    @Test
+    @DisplayName("a hidden (not banned) account that is deleted leaves nothing behind")
+    void hideIsNotCarriedOver() throws Exception {
+        String subject = "test:hide-" + seed;
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        jdbc.update("UPDATE app_user SET auth_subject = ? WHERE id = (SELECT user_id FROM social_profile WHERE handle = ?)",
+                subject, bobHandle);
+        sanction(bobHandle, "hidden_at");
+        as(bob, delete("/api/v1/me")).andExpect(status().isNoContent());
+
+        AppUser again = users.save(new AppUser("bob-hide-" + seed + "@example.com", "Bob Legal-Name"));
+        jdbc.update("UPDATE app_user SET auth_subject = ? WHERE id = ?", subject, again.getId());
+        String bobAgain = "Bearer " + tokens.issue(again, Instant.now()).token();
+        as(bobAgain, get("/api/v1/social/me")).andExpect(jsonPath("$.banned").value(false));
+        profile(bobAgain, "bob4_" + seed, "Bob", "EVERYONE").andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("renaming again and again holds only the handle given up last")
+    void oneHoldPerOwner() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(alice, "alice2_" + seed, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(alice, "alice3_" + seed, "Alice", "EVERYONE").andExpect(status().isOk());
+
+        profile(bob, aliceHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        profile(carol, "alice2_" + seed, "Carol", "EVERYONE")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_TAKEN));
+    }
+
+    @Test
+    @DisplayName("unfollowing does not hand back the daily follow cap")
+    void followCapCountsUndoneFollows() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        jdbc.update("""
+                        INSERT INTO follow_log (follower_id, created_at)
+                        SELECT user_id, now() FROM social_profile, generate_series(1, ?) WHERE handle = ?""",
+                SocialService.FOLLOWS_PER_DAY, aliceHandle);
+
+        as(alice, put("/api/v1/social/users/" + bobHandle + "/follow"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value(SocialException.TOO_MANY_FOLLOWS));
+
+        // Entries older than a day no longer count.
+        jdbc.update("UPDATE follow_log SET created_at = now() - INTERVAL '25 hours'");
+        as(alice, put("/api/v1/social/users/" + bobHandle + "/follow")).andExpect(status().isOk());
+        as(alice, delete("/api/v1/social/users/" + bobHandle + "/follow")).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("""
+                        SELECT count(*) FROM follow_log l JOIN social_profile p ON p.user_id = l.follower_id
+                        WHERE p.handle = ? AND l.created_at > now() - INTERVAL '1 hour'""",
+                Integer.class, aliceHandle)).isEqualTo(1);
     }
 
     @Test
