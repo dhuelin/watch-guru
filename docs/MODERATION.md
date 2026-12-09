@@ -115,6 +115,25 @@ author as well when the quiz is bad enough on its own.
 UPDATE quiz SET removed_at = now() WHERE id = :quiz_id;
 ```
 
+**Players' flags on quizzes (#151).** A player who took a quiz can flag it, or
+one question, with a reason; `quiz_flag` keeps them. Three different players'
+open flags hide a question (`quiz_question.hidden_at`), five hide the quiz
+(`quiz.hidden_at`), and a quiz rated 1.5 stars or less by ten or more players is
+hidden too, from everybody but its author. Flags for OFFENSIVE or SPAM on a quiz
+somebody wrote also file a `user_report` (subject QUIZ), as above. The author
+sees what was flagged and why; changing a question settles its flags and shows
+it again, and an edit settles the flags on the quiz as a whole except offensive
+and spam. To look at what players flagged, and to lift a hide that was wrong:
+
+```sql
+SELECT f.quiz_id, f.question_id, f.reason, count(*) FROM quiz_flag f
+WHERE f.resolved_at IS NULL GROUP BY 1, 2, 3 ORDER BY 4 DESC;
+
+UPDATE quiz_flag SET resolved_at = now() WHERE quiz_id = :quiz_id AND resolved_at IS NULL;
+UPDATE quiz SET hidden_at = NULL WHERE id = :quiz_id;
+UPDATE quiz_question SET hidden_at = NULL WHERE quiz_id = :quiz_id;
+```
+
 **Then close the report**, whatever was decided, with a line saying what:
 
 ```sql
@@ -124,11 +143,29 @@ WHERE id = :report_id;
 
 **Lifting** a sanction after an appeal: `DELETE FROM social_sanction WHERE user_id = :user_id;`
 
+A ban outlives the account. If a banned account is deleted, a SHA-256 of its
+sign-in subject (the one it last signed in with) goes to `social_ban` (a
+database trigger, V26), and an account signing in with the same Apple or Google
+ID cannot make a profile for two years; the app tells it Friends is not
+available. Someone who comes back with a different Apple or Google ID is not
+caught. To lift one for an account that no longer exists, ask the person for
+their new account's id (it only matches if they used the same sign-in) and run
+`DELETE FROM social_ban WHERE subject_hash = (SELECT encode(sha256(convert_to(auth_subject, 'UTF8')), 'hex') FROM app_user WHERE id = :user_id);`
+
+A handle someone gives up (leaving, deleting the account, renaming) is held
+for its former owner for 14 days in `social_handle_hold`, and reads as taken to
+everybody else. Only the handle given up last is held per person. To release
+one early, for example after banning someone for impersonation so the rightful
+owner can take it: `DELETE FROM social_handle_hold WHERE handle = :handle;`
+
 ## Changing the guidelines
 
 A change to what people agree to (not a typo) needs everybody to agree again:
 
-1. Edit [`COMMUNITY-GUIDELINES.md`](COMMUNITY-GUIDELINES.md) and its version line.
+1. Edit [`COMMUNITY-GUIDELINES.md`](COMMUNITY-GUIDELINES.md) and its version line,
+   and the German translation [`COMMUNITY-GUIDELINES.de.md`](COMMUNITY-GUIDELINES.de.md)
+   with it (apps in German are sent to the `.de.html` page; the English text
+   is the one that counts).
 2. Raise `WATCH_GURU_SOCIAL_GUIDELINES_VERSION` (default `2` since quizzes, 3 December 2026) in the
    deployment. Until they agree to the new version, users see a notice on the
    Friends tab and every social action but reading their own status is refused.
@@ -139,7 +176,8 @@ The quizzes the service ships with are in
 `backend/src/main/resources/social/quizzes/official.json`, one per title,
 keyed by `key`. Every start brings the database in line with the file: new
 ones are added, changed questions replace the old ones (scores stay), and a
-key taken out of the file takes its quiz down. They cannot be reported, and
+key taken out of the file takes its quiz down. They cannot be reported (players
+can flag them, and enough flags hide a question until the file is fixed), and
 the file is the only way to take one down: `removed_at` set by hand is cleared
 at the next start while the key is still in the file. At
 start the titles they are about are also fetched into the catalogue, so they
@@ -155,6 +193,7 @@ Friends is not available. Nothing is deleted.
 ## Later
 
 - An admin screen instead of SQL, and a notification when a report arrives.
-- Account-level bans.
+- Bans that also catch a different Apple or Google ID (today a ban kept after
+  deletion matches only the sign-in last used).
 - Free text (quiz questions, recommendation notes) is checked by the word list
   and refuses links; a better filter is worth it once there is volume.

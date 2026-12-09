@@ -68,6 +68,12 @@ jobs:
         working-directory: .
         run: python3 tools/check-translations.py
 
+      # Contrast of every text colour pair in both themes, and right-to-left
+      # mirroring. Neither shows up in an English build on a light phone.
+      - name: Check accessibility
+        working-directory: .
+        run: python3 tools/check-accessibility.py
+
       # Same reason, one round earlier: Swift wants named arguments in the
       # order the initialiser declares them, the generator declares model
       # fields alphabetically, and a call that reads naturally is therefore a

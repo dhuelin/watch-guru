@@ -35,7 +35,12 @@ enum PendingMutation: Codable, Equatable, Sendable {
 
     case unmarkEpisode(id: Int64, episodeId: Int64)
     case markWatchedUpTo(id: Int64, episodeId: Int64)
-    case addToLibrary(id: Int64, providerId: Int64, titleType: String, status: String?)
+    case markSeasonWatched(id: Int64, titleId: Int64, seasonNumber: Int)
+    /// - Parameter forceStatus: true for a quick status (#159), which must
+    ///   win over an entry already in the library. Optional so that anything
+    ///   queued by an older build still decodes; those keep the server's
+    ///   "leave an existing entry alone".
+    case addToLibrary(id: Int64, providerId: Int64, titleType: String, status: String?, forceStatus: Bool?)
     /// - Parameter rating: 0 to 10, or nil to leave it alone. Carried because
     ///   a rating queued offline is otherwise dropped on replay — the mutation
     ///   would be sent with only its status and quietly forget what the user
@@ -56,7 +61,8 @@ enum PendingMutation: Codable, Equatable, Sendable {
              .logFilmWatched(let id, _, _, _),
              .unmarkEpisode(let id, _),
              .markWatchedUpTo(let id, _),
-             .addToLibrary(let id, _, _, _),
+             .markSeasonWatched(let id, _, _),
+             .addToLibrary(let id, _, _, _, _),
              .updateLibraryItem(let id, _, _, _, _),
              .removeFromLibrary(let id, _):
             return id
@@ -72,7 +78,9 @@ enum PendingMutation: Codable, Equatable, Sendable {
         // Not collapsible against single-episode marks: it covers a range, and
         // sharing their target would drop marks it does not include.
         case .markWatchedUpTo(_, let episodeId): "up-to:\(episodeId)"
-        case .addToLibrary(_, let providerId, let titleType, _): "library:\(titleType):\(providerId)"
+        // A range too, so never collapsed with a single mark either way.
+        case .markSeasonWatched(_, let titleId, let seasonNumber): "season:\(titleId):\(seasonNumber)"
+        case .addToLibrary(_, let providerId, let titleType, _, _): "library:\(titleType):\(providerId)"
         case .updateLibraryItem(_, let itemId, _, _, _): "item:\(itemId)"
         case .removeFromLibrary(_, let itemId): "item:\(itemId)"
         }

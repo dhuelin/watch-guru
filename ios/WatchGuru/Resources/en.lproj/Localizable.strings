@@ -47,6 +47,13 @@
 "Add to library" = "Add to library";
 "Episodes" = "Episodes";
 "Mark all up to here" = "Mark all up to here";
+"Mark season watched" = "Mark season watched";
+"Actions for %@" = "Actions for %@";
+"Shows the episode's details" = "Shows the episode's details";
+"No description yet." = "No description yet.";
+"Mark" = "Mark";
+"Also mark the episode before %@?" = "Also mark the episode before %@?";
+"Also mark the %lld episodes before %@?" = "Also mark the %lld episodes before %@?";
 "Mark unwatched" = "Mark unwatched";
 "Not on any streaming service in your region." = "Not on any streaming service in your region.";
 "Offers for the country set in your profile." = "Offers for the country set in your profile.";
@@ -104,6 +111,26 @@
 "Nothing on the go" = "Nothing on the go";
 "Start a series and it will show up here." = "Start a series and it will show up here.";
 "Up Next" = "Up Next";
+/* Coming up (release calendar) */
+"Coming Up" = "Coming Up";
+"Show as" = "Show as";
+"List" = "List";
+"Week" = "Week";
+"Nothing coming up" = "Nothing coming up";
+"When new episodes of your series are announced, they show up here." = "When new episodes of your series are announced, they show up here.";
+"Later" = "Later";
+"Today" = "Today";
+"Tomorrow" = "Tomorrow";
+"This week" = "This week";
+"Previous week" = "Previous week";
+"Next week" = "Next week";
+"Previous month" = "Previous month";
+"Next month" = "Next month";
+"Nothing airs this day." = "Nothing airs this day.";
+"Series premiere" = "Series premiere";
+"New season" = "New season";
+"Mid-season finale" = "Mid-season finale";
+"Season finale" = "Season finale";
 
 /* MARK: Import */
 "Bring in what you have already watched. Nothing is added to your library until you have seen what the file contains and said yes." = "Bring in what you have already watched. Nothing is added to your library until you have seen what the file contains and said yes.";
@@ -185,6 +212,8 @@
 "In your library" = "In your library";
 "Loading" = "Loading";
 "Search films and series" = "Search films and series";
+"Show as list" = "Show as list";
+"Show as grid" = "Show as grid";
 "Search for something to watch" = "Search for something to watch";
 "Trending this week" = "Trending this week";
 
@@ -261,7 +290,6 @@
 "Something went wrong." = "Something went wrong.";
 "Watchlist" = "Watchlist";
 "Watching" = "Watching";
-"Completed" = "Completed";
 "On hold" = "On hold";
 "Dropped" = "Dropped";
 "Stream" = "Stream";
@@ -324,7 +352,6 @@
 "Showing: %@" = "Showing: %@";
 "Nothing on your watchlist" = "Nothing on your watchlist";
 "Nothing you're watching" = "Nothing you're watching";
-"Nothing completed" = "Nothing completed";
 "Nothing on hold" = "Nothing on hold";
 "Nothing dropped" = "Nothing dropped";
 "Remove %@ from your library?" = "Remove %@ from your library?";
@@ -627,8 +654,6 @@
 "Skip setup" = "Skip setup";
 "Let's learn your taste" = "Let's learn your taste";
 "Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next." = "Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next.";
-"Seen it" = "Seen it";
-"Want it" = "Want it";
 "Not for me" = "Not for me";
 "Get started" = "Get started";
 "Takes about two minutes. You can do it again in Profile." = "Takes about two minutes. You can do it again in Profile.";
@@ -659,7 +684,6 @@
 "%lld of about %lld" = "%lld of about %lld";
 "Learning" = "Learning";
 "Swipe to start" = "Swipe to start";
-"Want to watch" = "Want to watch";
 "Not interested" = "Not interested";
 "Don't know it" = "Don't know it";
 "Don't know" = "Don't know";
@@ -667,7 +691,7 @@
 "That's all for now" = "That's all for now";
 "You have sorted every card we had. More arrive as new titles come out." = "You have sorted every card we had. More arrive as new titles come out.";
 "See your taste" = "See your taste";
-"Marked as seen" = "Marked as seen";
+"Marked as watched" = "Marked as watched";
 "Added to your watchlist" = "Added to your watchlist";
 "Not for you. It can come back in a few months." = "Not for you. It can come back in a few months.";
 "Skipped" = "Skipped";
@@ -679,12 +703,11 @@
 "Picked for you" = "Picked for you";
 "In your genres" = "In your genres";
 "Trying something new" = "Trying something new";
-"SEEN" = "SEEN";
+"WATCHED" = "WATCHED";
 "NOPE" = "NOPE";
-"WANT" = "WANT";
+"WATCHLIST" = "WATCHLIST";
 "Close" = "Close";
 "Your library is ready" = "Your library is ready";
-"Seen" = "Seen";
 "Your top genres" = "Your top genres";
 "Sharpen it any time in Profile, under Tune your taste. Titles you passed on can come back later, and Search always shows everything." = "Sharpen it any time in Profile, under Tune your taste. Titles you passed on can come back later, and Search always shows everything.";
 "Go to Up Next" = "Go to Up Next";
@@ -766,3 +789,80 @@
 "%@ and %@ watched this" = "%1$@ and %2$@ watched this";
 "%@ and %lld others watched this" = "%1$@ and %2$lld others watched this";
 "1 episode" = "1 episode";
+
+/* Community quizzes (#151) */
+"Easy" = "Easy";
+"Medium" = "Medium";
+"Hard" = "Hard";
+"Season 1 only" = "Season 1 only";
+"Seasons 1–%lld" = "Seasons 1–%lld";
+"Wrong answer" = "Wrong answer";
+"Unclear or misleading" = "Unclear or misleading";
+"Spoiler not marked" = "Spoiler not marked";
+"Offensive" = "Offensive";
+"Spam or advertising" = "Spam or advertising";
+"About a different title" = "About a different title";
+"Copy of another quiz" = "Copy of another quiz";
+"Rated %@ of 5 by %lld players" = "Rated %1$@ of 5 by %2$lld players";
+"%lld stars" = "%lld stars";
+"How hard was it?" = "How hard was it?";
+"Rate this quiz" = "Rate this quiz";
+"Your rating helps others find the best quizzes. How hard was it for you?" = "Your rating helps others find the best quizzes. How hard was it for you?";
+"What's wrong?" = "What's wrong?";
+"When several players flag the same thing, it's hidden until the author fixes it. Offensive content also goes to our moderators." = "When several players flag the same thing, it's hidden until the author fixes it. Offensive content also goes to our moderators.";
+"Flag quiz" = "Flag quiz";
+"Flag question" = "Flag question";
+"Spoiler warning" = "Spoiler warning";
+"This quiz covers the whole title, and you haven't finished it yet." = "This quiz covers the whole title, and you haven't finished it yet.";
+"Play anyway" = "Play anyway";
+"Not now" = "Not now";
+"Hidden from players" = "Hidden from players";
+"Players flagged this quiz" = "Players flagged this quiz";
+"Question %lld: %@ (%lld)" = "Question %1$lld: %2$@ (%3$lld)";
+"Whole quiz: %@ (%lld)" = "Whole quiz: %1$@ (%2$lld)";
+"Hidden questions are left out until you change them." = "Hidden questions are left out until you change them.";
+"Edit quiz" = "Edit quiz";
+"Flag question %lld" = "Flag question %lld";
+"Is an answer wrong? Flag the question so the author can fix it." = "Is an answer wrong? Flag the question so the author can fix it.";
+"Thanks for the flag. It helps keep quizzes right." = "Thanks for the flag. It helps keep quizzes right.";
+"No quizzes of this difficulty." = "No quizzes of this difficulty.";
+"Sort by" = "Sort by";
+"Top rated" = "Top rated";
+"Most played" = "Most played";
+"Newest" = "Newest";
+"Difficulty" = "Difficulty";
+"Any difficulty" = "Any difficulty";
+"Sort and filter" = "Sort and filter";
+"Covers" = "Covers";
+"The whole series" = "The whole series";
+"About this quiz" = "About this quiz";
+"Players who haven't watched that far are warned about spoilers first." = "Players who haven't watched that far are warned about spoilers first.";
+"Discard your changes?" = "Discard your changes?";
+"Spoilers" = "Spoilers";
+"Hidden" = "Hidden";
+"1 star" = "1 star";
+"Rated %@ of 5 by 1 player" = "Rated %@ of 5 by 1 player";
+"This quiz goes up to season %lld, and you haven't watched that far yet." = "This quiz goes up to season %lld, and you haven't watched that far yet.";
+"Friends is not available" = "Friends is not available";
+"A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev.";
+
+/* Library row: episodes still to watch. */
+"%lld left" = "%lld left";
+"Discard changes" = "Discard changes";
+"Follow back" = "Follow back";
+"Block %@" = "Block %@";
+"%@ asked to follow you." = "%@ asked to follow you.";
+"@%@ is available" = "@%@ is available";
+"@%@ is taken" = "@%@ is taken";
+"That handle isn't allowed" = "That handle isn't allowed";
+"Use at least one letter" = "Use at least one letter";
+
+/* Quick status and multi-select in Library and Search (#159). */
+"Select" = "Select";
+"Select titles" = "Select titles";
+"%lld selected" = "%lld selected";
+"On your watchlist" = "On your watchlist";
+"Remove %lld titles from your library?" = "Remove %lld titles from your library?";
+"Remove 1 title from your library?" = "Remove 1 title from your library?";
+"Their status and your ratings go with them. Your viewing history is kept." = "Their status and your ratings go with them. Your viewing history is kept.";
+"Nothing watched" = "Nothing watched";

@@ -64,6 +64,7 @@ struct HistoryView: View {
                                 } label: {
                                     Label("Delete", systemImage: "trash")
                                 }
+                                .tint(Color.negativeFill)
                             }
                         }
                     } header: {

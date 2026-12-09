@@ -153,6 +153,44 @@
         "tags" : [ "me-controller" ]
       }
     },
+    "/api/v1/me/coming-up" : {
+      "get" : {
+        "operationId" : "getComingUp",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ComingUpResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "watch-history-controller" ]
+      }
+    },
     "/api/v1/me/devices" : {
       "post" : {
         "operationId" : "registerDevice",
@@ -978,6 +1016,34 @@
         "tags" : [ "watch-history-controller" ]
       }
     },
+    "/api/v1/me/watch-events/episodes/season" : {
+      "post" : {
+        "operationId" : "markSeasonWatched",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MarkSeasonWatched"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BulkMarkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "watch-history-controller" ]
+      }
+    },
     "/api/v1/me/watch-events/episodes/up-to" : {
       "post" : {
         "operationId" : "markWatchedUpTo",
@@ -1414,6 +1480,32 @@
         "tags" : [ "social-controller" ]
       }
     },
+    "/api/v1/social/handles/{handle}" : {
+      "get" : {
+        "operationId" : "checkSocialHandle",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "handle",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HandleCheckResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
     "/api/v1/social/me" : {
       "delete" : {
         "operationId" : "deleteSocialProfile",
@@ -1486,6 +1578,22 @@
             "type" : "integer",
             "format" : "int32",
             "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DEFAULT", "TOP", "POPULAR", "NEW" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "difficulty",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "EASY", "MEDIUM", "HARD" ]
           }
         } ],
         "responses" : {
@@ -1575,6 +1683,41 @@
           }
         },
         "tags" : [ "quiz-controller" ]
+      },
+      "put" : {
+        "operationId" : "updateQuiz",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateQuiz"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuizResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "quiz-controller" ]
       }
     },
     "/api/v1/social/quizzes/{id}/attempts" : {
@@ -1605,6 +1748,73 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/QuizResultResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "quiz-controller" ]
+      }
+    },
+    "/api/v1/social/quizzes/{id}/flags" : {
+      "post" : {
+        "operationId" : "flagQuiz",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FlagQuiz"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "quiz-controller" ]
+      }
+    },
+    "/api/v1/social/quizzes/{id}/rating" : {
+      "put" : {
+        "operationId" : "rateQuiz",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RateQuiz"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QuizSummaryResponse"
                 }
               }
             },
@@ -2538,6 +2748,54 @@
         },
         "required" : [ "name", "personId" ]
       },
+      "ComingUpResponse" : {
+        "type" : "object",
+        "properties" : {
+          "airDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "episodeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "episodeName" : {
+            "type" : "string"
+          },
+          "episodeNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "EPISODE", "SERIES_PREMIERE", "SEASON_PREMIERE", "MID_SEASON_FINALE", "SEASON_FINALE" ]
+          },
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "primaryTitle" : {
+            "type" : "string"
+          },
+          "seasonNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "serviceName" : {
+            "type" : "string"
+          },
+          "stillUrl" : {
+            "type" : "string"
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "airDate", "code", "episodeId", "episodeNumber", "kind", "primaryTitle", "seasonNumber", "titleId" ]
+      },
       "CommitImport" : {
         "type" : "object",
         "properties" : {
@@ -2602,6 +2860,11 @@
       "CreateQuiz" : {
         "type" : "object",
         "properties" : {
+          "difficulty" : {
+            "type" : "string",
+            "description" : "How hard the author says it is; MEDIUM when left out.",
+            "enum" : [ "EASY", "MEDIUM", "HARD" ]
+          },
           "questions" : {
             "type" : "array",
             "description" : "3 to 15 questions.",
@@ -2614,6 +2877,11 @@
           "titleId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "upToSeason" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Series only: the quiz is about seasons 1 to this. Left out for the whole series."
           }
         },
         "required" : [ "questions", "titleId" ]
@@ -2793,6 +3061,26 @@
         },
         "required" : [ "items" ]
       },
+      "FlagQuiz" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "description" : "Optional, up to 200 characters, no links.",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "questionId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "WRONG_ANSWER", "UNCLEAR", "SPOILER", "OFFENSIVE", "SPAM", "WRONG_TITLE", "DUPLICATE", "OTHER" ]
+          }
+        },
+        "required" : [ "reason" ]
+      },
       "FollowResponse" : {
         "type" : "object",
         "properties" : {
@@ -2818,6 +3106,16 @@
           }
         },
         "required" : [ "id", "name" ]
+      },
+      "HandleCheckResponse" : {
+        "type" : "object",
+        "properties" : {
+          "result" : {
+            "type" : "string",
+            "enum" : [ "AVAILABLE", "YOURS", "TAKEN", "INVALID", "NOT_ALLOWED" ]
+          }
+        },
+        "required" : [ "result" ]
       },
       "ImportCandidateResponse" : {
         "type" : "object",
@@ -3098,6 +3396,26 @@
         },
         "required" : [ "titleId" ]
       },
+      "MarkSeasonWatched" : {
+        "type" : "object",
+        "properties" : {
+          "seasonNumber" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 0
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "watchedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "seasonNumber", "titleId" ]
+      },
       "MarkWatchedUpTo" : {
         "type" : "object",
         "properties" : {
@@ -3295,6 +3613,20 @@
         },
         "required" : [ "content" ]
       },
+      "QuizFlagCount" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "WRONG_ANSWER", "UNCLEAR", "SPOILER", "OFFENSIVE", "SPAM", "WRONG_TITLE", "DUPLICATE", "OTHER" ]
+          }
+        },
+        "required" : [ "count", "reason" ]
+      },
       "QuizQuestion" : {
         "type" : "object",
         "properties" : {
@@ -3326,6 +3658,29 @@
       "QuizQuestionResponse" : {
         "type" : "object",
         "properties" : {
+          "correct" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Author only: index of the right option."
+          },
+          "flagCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Author only: players with an open flag on it."
+          },
+          "flagReason" : {
+            "type" : "string",
+            "description" : "Author only: the reason most of them gave.",
+            "enum" : [ "WRONG_ANSWER", "UNCLEAR", "SPOILER", "OFFENSIVE", "SPAM", "WRONG_TITLE", "DUPLICATE", "OTHER" ]
+          },
+          "hidden" : {
+            "type" : "boolean",
+            "description" : "Author only: hidden from players by their flags."
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "options" : {
             "type" : "array",
             "items" : {
@@ -3336,7 +3691,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "options", "text" ]
+        "required" : [ "id", "options", "text" ]
       },
       "QuizResponse" : {
         "type" : "object",
@@ -3349,6 +3704,13 @@
           },
           "quiz" : {
             "$ref" : "#/components/schemas/QuizSummaryResponse"
+          },
+          "quizFlags" : {
+            "type" : "array",
+            "description" : "Author only: open flags on the quiz as a whole.",
+            "items" : {
+              "$ref" : "#/components/schemas/QuizFlagCount"
+            }
           }
         },
         "required" : [ "questions", "quiz" ]
@@ -3394,9 +3756,23 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "averageStars" : {
+            "type" : "number",
+            "format" : "double",
+            "description" : "Average stars, one decimal; absent until somebody rated."
+          },
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "difficulty" : {
+            "type" : "string",
+            "description" : "How hard the author says it is.",
+            "enum" : [ "EASY", "MEDIUM", "HARD" ]
+          },
+          "hidden" : {
+            "type" : "boolean",
+            "description" : "Hidden from players by their flags or ratings; only its author sees this."
           },
           "id" : {
             "type" : "integer",
@@ -3408,12 +3784,26 @@
           "official" : {
             "type" : "boolean"
           },
+          "playerDifficulty" : {
+            "type" : "string",
+            "description" : "What most players said, once three have.",
+            "enum" : [ "EASY", "MEDIUM", "HARD" ]
+          },
           "posterUrl" : {
             "type" : "string"
           },
           "questionCount" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "ratingCount" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Players who gave stars."
+          },
+          "spoilerRisk" : {
+            "type" : "boolean",
+            "description" : "The caller tracks this title and hasn't watched as far as the quiz goes: may spoil."
           },
           "takers" : {
             "type" : "integer",
@@ -3434,11 +3824,28 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "upToSeason" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Series: the quiz is about seasons 1 to this. Absent for the whole series."
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "year" : {
             "type" : "integer",
             "format" : "int32"
           },
+          "yourDifficulty" : {
+            "type" : "string",
+            "enum" : [ "EASY", "MEDIUM", "HARD" ]
+          },
           "yourScore" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "yourStars" : {
             "type" : "integer",
             "format" : "int32"
           },
@@ -3447,7 +3854,21 @@
             "format" : "int32"
           }
         },
-        "required" : [ "createdAt", "id", "mine", "official", "questionCount", "takers", "title", "titleType", "tmdbId" ]
+        "required" : [ "createdAt", "difficulty", "hidden", "id", "mine", "official", "questionCount", "ratingCount", "spoilerRisk", "takers", "title", "titleType", "tmdbId" ]
+      },
+      "RateQuiz" : {
+        "type" : "object",
+        "properties" : {
+          "difficulty" : {
+            "type" : "string",
+            "enum" : [ "EASY", "MEDIUM", "HARD" ]
+          },
+          "stars" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "1 to 5."
+          }
+        }
       },
       "Recommend" : {
         "type" : "object",
@@ -3846,6 +4267,10 @@
           "name" : {
             "type" : "string"
           },
+          "requestedYou" : {
+            "type" : "boolean",
+            "description" : "This person has asked to follow the caller and is waiting for an answer, so the profile can offer Accept and Decline. Optional, for older servers."
+          },
           "requiresApproval" : {
             "type" : "boolean"
           },
@@ -3859,6 +4284,9 @@
       "SocialStatusResponse" : {
         "type" : "object",
         "properties" : {
+          "banned" : {
+            "type" : "boolean"
+          },
           "enabled" : {
             "type" : "boolean"
           },
@@ -4460,6 +4888,31 @@
             "minLength" : 0
           }
         }
+      },
+      "UpdateQuiz" : {
+        "type" : "object",
+        "properties" : {
+          "difficulty" : {
+            "type" : "string",
+            "description" : "How hard the author says it is; unchanged when left out.",
+            "enum" : [ "EASY", "MEDIUM", "HARD" ]
+          },
+          "questions" : {
+            "type" : "array",
+            "description" : "3 to 15 questions.",
+            "items" : {
+              "$ref" : "#/components/schemas/QuizQuestion"
+            },
+            "maxItems" : 30,
+            "minItems" : 0
+          },
+          "upToSeason" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Series only: the quiz is about seasons 1 to this. Left out for the whole series."
+          }
+        },
+        "required" : [ "questions" ]
       },
       "UpdateSeriesNotification" : {
         "type" : "object",

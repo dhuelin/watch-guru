@@ -7,6 +7,7 @@ import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.OfferType;
 import com.dhuelin.dev.watchguru.streaming.domain.SyncStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
+import com.dhuelin.dev.watchguru.tracking.service.ComingUpService;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -289,6 +290,26 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long titleId,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String primaryTitle,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SeasonResponse> seasons
+    ) {
+    }
+
+    /** One episode on the Coming up calendar. */
+    public record ComingUpResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long episodeId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String primaryTitle,
+            String posterUrl,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Integer seasonNumber,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Integer episodeNumber,
+            /** "S01E02" style label. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String code,
+            String episodeName,
+            /** The day it airs. TMDB records no hour, so there is none to show. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate airDate,
+            String stillUrl,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ComingUpService.Kind kind,
+            /** Where it streams in the user's region, when that is already known. */
+            String serviceName
     ) {
     }
 
@@ -580,12 +601,17 @@ public final class Responses {
      *                          must have accepted
      * @param profile           the caller's profile, or null before they have
      *                          made one
+     * @param banned            a moderator has barred this account (or an
+     *                          earlier one with the same sign-in) from having
+     *                          a profile; the apps say so instead of inviting
+     *                          them to make one. Optional, for older servers
      */
     public record SocialStatusResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean enabled,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int guidelinesVersion,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String guidelinesUrl,
-            OwnSocialProfileResponse profile
+            OwnSocialProfileResponse profile,
+            Boolean banned
     ) {
     }
 
@@ -644,7 +670,17 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
                     description = "Whether the caller may see what this person has been watching: they share it, "
                             + "and the caller is an approved follower or the person themselves.")
-            boolean watchingVisible
+            boolean watchingVisible,
+            @Schema(description = "This person has asked to follow the caller and is waiting for an answer, so "
+                    + "the profile can offer Accept and Decline. Optional, for older servers.")
+            Boolean requestedYou
+    ) {
+    }
+
+    /** What saving a handle would meet: free, already the caller's, taken, malformed or not allowed. */
+    public record HandleCheckResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            com.dhuelin.dev.watchguru.social.SocialService.HandleCheck result
     ) {
     }
 
@@ -760,21 +796,59 @@ public final class Responses {
             Integer yourScore,
             Integer yourTotal,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean mine
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean mine,
+            @Schema(description = "How hard the author says it is.", requiredMode = Schema.RequiredMode.REQUIRED)
+            com.dhuelin.dev.watchguru.social.QuizStore.Difficulty difficulty,
+            @Schema(description = "What most players said, once three have.")
+            com.dhuelin.dev.watchguru.social.QuizStore.Difficulty playerDifficulty,
+            @Schema(description = "Series: the quiz is about seasons 1 to this. Absent for the whole series.")
+            Integer upToSeason,
+            @Schema(description = "Players who gave stars.", requiredMode = Schema.RequiredMode.REQUIRED)
+            int ratingCount,
+            @Schema(description = "Average stars, one decimal; absent until somebody rated.")
+            Double averageStars,
+            Integer yourStars,
+            com.dhuelin.dev.watchguru.social.QuizStore.Difficulty yourDifficulty,
+            @Schema(description = "The caller tracks this title and hasn't watched as far as the quiz goes: may spoil.",
+                    requiredMode = Schema.RequiredMode.REQUIRED)
+            boolean spoilerRisk,
+            @Schema(description = "Hidden from players by their flags or ratings; only its author sees this.",
+                    requiredMode = Schema.RequiredMode.REQUIRED)
+            boolean hidden,
+            Instant updatedAt
     ) {
     }
 
-    /** One question to answer. Which option is right is only told after an attempt. */
+    /**
+     * One question to answer. Which option is right is only told after an
+     * attempt, except to the quiz's author, who also sees what players flagged.
+     */
     public record QuizQuestionResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long id,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String text,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> options
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> options,
+            @Schema(description = "Author only: index of the right option.") Integer correct,
+            @Schema(description = "Author only: hidden from players by their flags.") Boolean hidden,
+            @Schema(description = "Author only: players with an open flag on it.") Integer flagCount,
+            @Schema(description = "Author only: the reason most of them gave.")
+            com.dhuelin.dev.watchguru.social.QuizStore.FlagReason flagReason
+    ) {
+    }
+
+    /** Open flags on a whole quiz for one reason, as its author sees them. */
+    public record QuizFlagCount(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            com.dhuelin.dev.watchguru.social.QuizStore.FlagReason reason,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int count
     ) {
     }
 
     /** A quiz to take. */
     public record QuizResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) QuizSummaryResponse quiz,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<QuizQuestionResponse> questions
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<QuizQuestionResponse> questions,
+            @Schema(description = "Author only: open flags on the quiz as a whole.")
+            List<QuizFlagCount> quizFlags
     ) {
     }
 

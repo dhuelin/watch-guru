@@ -8,8 +8,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 import dev.huelin.watchguru.api.models.BulkMarkResponse
+import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.api.models.LogEpisodeWatched
 import dev.huelin.watchguru.api.models.LogMovieWatched
+import dev.huelin.watchguru.api.models.MarkSeasonWatched
 import dev.huelin.watchguru.api.models.MarkWatchedUpTo
 import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.UpNextResponse
@@ -30,6 +32,20 @@ interface WatchHistoryControllerApi {
      */
     @DELETE("api/v1/me/watch-events/{eventId}")
     suspend fun deleteWatchEvent(@Path("eventId") eventId: kotlin.Long): Response<Unit>
+
+    /**
+     * GET api/v1/me/coming-up
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param from  (optional)
+     * @param to  (optional)
+     * @return [kotlin.collections.List<ComingUpResponse>]
+     */
+    @GET("api/v1/me/coming-up")
+    suspend fun getComingUp(@Query("from") from: java.time.LocalDate? = null, @Query("to") to: java.time.LocalDate? = null): Response<kotlin.collections.List<ComingUpResponse>>
 
 
     /**
@@ -123,6 +139,19 @@ interface WatchHistoryControllerApi {
      */
     @POST("api/v1/me/watch-events/movie")
     suspend fun logMovieWatched(@Body logMovieWatched: LogMovieWatched): Response<WatchEventResponse>
+
+    /**
+     * POST api/v1/me/watch-events/episodes/season
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param markSeasonWatched 
+     * @return [BulkMarkResponse]
+     */
+    @POST("api/v1/me/watch-events/episodes/season")
+    suspend fun markSeasonWatched(@Body markSeasonWatched: MarkSeasonWatched): Response<BulkMarkResponse>
 
     /**
      * POST api/v1/me/watch-events/episodes/up-to

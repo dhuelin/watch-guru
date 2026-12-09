@@ -34,7 +34,7 @@ the library, and every title detail screen.
 |---|---|---|---|
 | `WATCHLIST` | Intends to watch, not started | Neutral / muted | Bookmark |
 | `WATCHING` | In progress | **Accent** — the one status that draws the eye | Play |
-| `COMPLETED` | Finished everything aired | Success | Check |
+| `COMPLETED` | Finished everything aired; shown as **Watched** | Success | Check |
 | `ON_HOLD` | Paused, intends to resume | Warning | Pause |
 | `DROPPED` | Abandoned | Muted, de-emphasised | Stop / cross |
 
@@ -79,11 +79,17 @@ device. `screen` and `card` are violet-tinted neutrals of the same hue.
   `CardBackground` are colour sets with a light and a dark value; code reads
   them through `Color.accentColor`, `Color.screenBackground` and
   `Color.cardBackground` (`Design/Surfaces.swift`). The screen and card sets
-  have Increase Contrast variants that separate cards more. Everything else stays a
-  semantic system colour (`.primary`, `.secondary`, `.red`), so increased
-  contrast still works.
+  have Increase Contrast variants that separate cards more. The status roles
+  are colour sets too: `Positive` (success), `Caution` (warning) and
+  `Negative` (danger), read as `Color.positive`, `.caution` and `.negative`.
+  System green, orange and red measure 2.0 to 3.2:1 as text on the light
+  screen, so they are not used as a foreground; the sets are darker in light
+  mode, lighter in dark, and stronger again with Increase Contrast. Everything
+  else stays a semantic system colour (`.primary`, `.secondary`).
 - **Android:** `ui/theme/Theme.kt`, as Material 3 roles: `primary`,
   `tertiary` (success), `error` (danger), `onSurfaceVariant` (muted),
+  `ColorScheme.positive` and `ColorScheme.caution` (the iOS sets' values,
+  for success and warning shown as text),
   `background` (screen) and `ColorScheme.card`, which picks a surface
   container. Dynamic colour is off by default: with it on, Android 12+
   replaced the brand with the wallpaper's colours and almost nobody saw the
@@ -265,14 +271,15 @@ Identical wording on both platforms. Users switch devices; a status called
 "Watching" on one and "In progress" on the other is the same product
 contradicting itself.
 
-| Concept | Text |
-|---|---|
-| `WATCHLIST` | Watchlist |
-| `WATCHING` | Watching |
-| `COMPLETED` | Completed |
-| `ON_HOLD` | On hold |
-| `DROPPED` | Dropped |
-| Mark watched | Mark watched |
+| Concept | Text | German |
+|---|---|---|
+| `WATCHLIST` | Watchlist | Merkliste |
+| `WATCHING` | Watching | Am Schauen |
+| `COMPLETED` | Watched | Gesehen |
+| `ON_HOLD` | On hold | Pausiert |
+| `DROPPED` | Dropped | Abgebrochen |
+| Mark watched | Mark watched | Als gesehen markieren |
+| Save for later | Add to watchlist | Auf die Merkliste |
 | Mark up to here | Mark all up to here |
 | Empty library | Nothing tracked yet. Search for a film or series to get started. |
 | Empty search | No results for "{query}". |
@@ -282,6 +289,12 @@ contradicting itself.
 
 That last one is the product's whole posture in one sentence: TMDB being down
 is not the user's problem, and their own data is unaffected.
+
+**One word per idea (#167).** A finished title is *Watched* everywhere: the
+status, the Library chip, the taste deck's swipe, the selection bar. Never
+"Completed", "Seen" or "Finished". A title saved for later is *Watchlist*,
+never "Want it" or "Want to watch". The API enum stays `COMPLETED`; only the
+words change. A title with no status has no name at all: never "Unknown".
 
 ## Empty, loading and error states
 
@@ -312,7 +325,14 @@ Non-negotiable, and covered in full by issue #23.
   checkbox that announces "button" tells a blind user nothing; it should
   announce "Mark season 1 episode 4 watched".
 - Contrast meets WCAG AA in both themes. Status colours are the likeliest
-  failure — check them first.
+  failure, so `tools/check-accessibility.py` measures every text pair of both
+  themes in CI (including the system grouped backgrounds forms use), and
+  rejects system green, orange, yellow or red in any form on iOS (a
+  decorative glyph or a fill opts out with `// a11y: glyph`). Under white
+  text, such as a swipe action, use `Color.cautionFill` or `.negativeFill`.
+- Right-to-left works: iOS uses `chevron.backward/forward`, never
+  `left/right`, and Android uses `Icons.AutoMirrored`. The same check enforces
+  both; a physical swipe direction opts out with `// a11y: physical`.
 - Text scales to the largest accessibility size without clipping. Poster grids
   and episode rows break first.
 

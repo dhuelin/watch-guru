@@ -49,7 +49,8 @@ public class EpisodeWatch {
     @JoinColumn(name = "title_id", nullable = false)
     private Title title;
 
-    @Column(name = "watched_at", nullable = false)
+    /** Null for an episode ticked without a date (a series set to Watched, #168). */
+    @Column(name = "watched_at")
     private Instant watchedAt;
 
     @Column(name = "watch_count", nullable = false)

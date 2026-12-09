@@ -4,11 +4,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
+import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.CollectionLayout
+import dev.huelin.watchguru.data.LayoutStore
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
+import dev.huelin.watchguru.ui.components.QuickStatus
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.contentOrNull
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +26,13 @@ import javax.inject.Inject
 class LibraryViewModel @Inject constructor(
     private val repository: OfflineRepository,
     profileEvents: ProfileEvents,
+    private val layoutStore: LayoutStore,
 ) : ViewModel() {
+
+    /** Posters or rows, as last chosen on this device. */
+    val layout: StateFlow<CollectionLayout?> = layoutStore.library
+
+    fun setLayout(layout: CollectionLayout) = layoutStore.setLibrary(layout)
 
     private val _filter = MutableStateFlow<WatchlistControllerApi.StatusListWatchlist?>(null)
     val filter: StateFlow<WatchlistControllerApi.StatusListWatchlist?> = _filter.asStateFlow()
@@ -33,28 +45,37 @@ class LibraryViewModel @Inject constructor(
         // The taste setup (and region changes) can add to the library from
         // outside this screen; reload rather than show the old list.
         viewModelScope.launch { profileEvents.changes.drop(1).collect { refresh() } }
+        // A Plex or Trakt sync that finished moved the progress bars.
+        viewModelScope.launch { profileEvents.watches.drop(1).collect { refresh() } }
     }
 
     fun setFilter(status: WatchlistControllerApi.StatusListWatchlist?) {
         if (_filter.value == status) return
         _filter.value = status
+        // A new filter hides ticked titles; a new filter starts afresh.
+        _selection.value = null
         refresh()
     }
 
+    private var loading: Job? = null
+
     fun refresh() {
-        viewModelScope.launch {
+        // The newest request wins: a sync, a filter change and a return to
+        // the tab can all ask at once, and the slower answer must not land
+        // last (least of all one for the filter the user just left).
+        loading?.cancel()
+        loading = viewModelScope.launch {
             // Keep showing what is already on screen while the refresh runs.
             // Replacing a populated library with a spinner every time the user
             // returns to the tab is worse than briefly stale rows.
-            _items.value = when (val current = _items.value) {
-                is UiState.Content -> UiState.Refreshing(current.value)
-                else -> UiState.Loading
-            }
+            val previous = _items.value.contentOrNull()
+            _items.value = previous?.let { UiState.Refreshing(it) } ?: UiState.Loading
 
             _items.value = when (val result = repository.library(status = _filter.value)) {
                 is ApiResult.Success ->
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
-                is ApiResult.Failure -> UiState.Error(result)
+                // A failed refresh keeps the shelf that is on screen.
+                is ApiResult.Failure -> previous?.let { UiState.Content(it) } ?: UiState.Error(result)
             }
         }
     }
@@ -77,6 +98,63 @@ class LibraryViewModel @Inject constructor(
             if (repository.removeFromLibrary(item.id) is OfflineRepository.Written.Failed) {
                 _items.value = UiState.Content(before)
             }
+        }
+    }
+
+    /**
+     * The library items ticked for a quick status (#159), or null when not
+     * selecting. Held here rather than in the screen so a rotation keeps it.
+     */
+    private val _selection = MutableStateFlow<Set<Long>?>(null)
+    val selection: StateFlow<Set<Long>?> = _selection.asStateFlow()
+
+    /** A long press: start selecting, with that title ticked. */
+    fun startSelection(itemId: Long) {
+        _selection.value = setOf(itemId)
+    }
+
+    /** A tap while selecting. Unticking the last one leaves selection, as Photos does. */
+    fun toggleSelection(itemId: Long) {
+        val current = _selection.value ?: return
+        _selection.value = (if (itemId in current) current - itemId else current + itemId).ifEmpty { null }
+    }
+
+    fun clearSelection() {
+        _selection.value = null
+    }
+
+    /**
+     * Gives every ticked title one of the quick statuses, optimistically.
+     *
+     * The rows change at once, and one the filter no longer covers leaves the
+     * list. Sent one by one through the queue, so a selection made offline
+     * still lands; a refusal from the server reloads, so the screen shows
+     * what was actually kept.
+     */
+    fun applyToSelection(status: QuickStatus) {
+        val ids = _selection.value ?: return
+        _selection.value = null
+        val before = _items.value.contentOrNull() ?: return
+        val changing = before.filter { it.id in ids && it.status != status.status }
+        if (changing.isEmpty()) return
+
+        val filter = _filter.value
+        val after = before.mapNotNull { item ->
+            when {
+                item.id !in ids -> item
+                filter != null && filter.value != status.status.value -> null
+                else -> item.copy(status = status.status)
+            }
+        }
+        _items.value = if (after.isEmpty()) UiState.Empty else UiState.Content(after)
+
+        viewModelScope.launch {
+            val update = UpdateWatchlistItem(status = UpdateWatchlistItem.Status.valueOf(status.status.name))
+            var refused = false
+            for (item in changing) {
+                if (repository.updateLibraryItem(item.id, update) is OfflineRepository.Written.Failed) refused = true
+            }
+            if (refused) refresh()
         }
     }
 }

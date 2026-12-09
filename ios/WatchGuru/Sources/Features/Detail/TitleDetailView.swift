@@ -6,6 +6,7 @@ struct TitleDetailView: View {
     let titleId: Int64
 
     @Environment(Session.self) private var session
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: TitleDetailModel?
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
@@ -29,6 +30,9 @@ struct TitleDetailView: View {
     /// People the caller follows who watched this title; empty outside Friends.
     @State private var watchers: TitleWatchersResponse?
     @State private var openUser: String?
+    /// The episode whose details are up, by id, so the sheet reads the
+    /// current state from the list and a mark made in it shows at once.
+    @State private var openEpisode: EpisodeRoute?
 
     var body: some View {
         Group {
@@ -100,6 +104,20 @@ struct TitleDetailView: View {
                         }
                     },
                     markNext: { Task { await model.markNextEpisodeWatched() } }
+                )
+            }
+        }
+        .sheet(item: $openEpisode) { route in
+            // The copy taken on opening stands in if the season list fails
+            // to reload, so the sheet never goes blank.
+            if let model, case .content(let title) = model.state {
+                let episode = model.episode(id: route.id) ?? route.snapshot
+                EpisodeDetailView(
+                    episode: episode,
+                    seriesTitle: title.primaryTitle,
+                    posterURL: title.posterUrl.flatMap(URL.init(string:)),
+                    isMarking: model.isMarking,
+                    toggleWatched: { Task { await model.toggleEpisode(episode, offerCatchUp: false) } }
                 )
             }
         }
@@ -289,6 +307,12 @@ struct TitleDetailView: View {
                             },
                             markUpTo: { episode in
                                 Task { await model.markUpTo(episode) }
+                            },
+                            markSeason: {
+                                Task { await model.markSeason(season) }
+                            },
+                            openEpisode: { episode in
+                                openEpisode = EpisodeRoute(snapshot: episode)
                             }
                         )
                     }
@@ -316,6 +340,20 @@ struct TitleDetailView: View {
             return new > old
         }
         .readableWidth()
+        // An inset rather than an overlay, so the last rows can still be
+        // scrolled clear of it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let offer = model.catchUpOffer {
+                CatchUpBanner(
+                    offer: offer,
+                    isMarking: model.isMarking,
+                    accept: { Task { await model.acceptCatchUp() } },
+                    dismiss: { model.catchUpOffer = nil }
+                )
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy, value: model.catchUpOffer)
         .navigationTitle(title.primaryTitle)
     }
 
@@ -518,4 +556,10 @@ private struct EpisodeProgressView: View {
 private struct RecommendTarget: Identifiable {
     let id = UUID()
     let name: String
+}
+
+/// Which episode's details are showing; Identifiable for `.sheet(item:)`.
+private struct EpisodeRoute: Identifiable, Hashable {
+    let snapshot: EpisodeResponse
+    var id: Int64 { snapshot.id }
 }

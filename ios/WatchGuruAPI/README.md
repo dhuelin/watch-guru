@@ -57,11 +57,15 @@ Class | Method | HTTP request | Description
 *QuizControllerAPI* | [**answerQuiz**](docs/QuizControllerAPI.md#answerquiz) | **POST** /api/v1/social/quizzes/{id}/attempts | 
 *QuizControllerAPI* | [**createQuiz**](docs/QuizControllerAPI.md#createquiz) | **POST** /api/v1/social/quizzes | 
 *QuizControllerAPI* | [**deleteQuiz**](docs/QuizControllerAPI.md#deletequiz) | **DELETE** /api/v1/social/quizzes/{id} | 
+*QuizControllerAPI* | [**flagQuiz**](docs/QuizControllerAPI.md#flagquiz) | **POST** /api/v1/social/quizzes/{id}/flags | 
 *QuizControllerAPI* | [**getQuiz**](docs/QuizControllerAPI.md#getquiz) | **GET** /api/v1/social/quizzes/{id} | 
 *QuizControllerAPI* | [**listQuizzes**](docs/QuizControllerAPI.md#listquizzes) | **GET** /api/v1/social/quizzes | 
+*QuizControllerAPI* | [**rateQuiz**](docs/QuizControllerAPI.md#ratequiz) | **PUT** /api/v1/social/quizzes/{id}/rating | 
 *QuizControllerAPI* | [**reportQuiz**](docs/QuizControllerAPI.md#reportquiz) | **POST** /api/v1/social/quizzes/{id}/report | 
+*QuizControllerAPI* | [**updateQuiz**](docs/QuizControllerAPI.md#updatequiz) | **PUT** /api/v1/social/quizzes/{id} | 
 *SocialControllerAPI* | [**acceptFollowRequest**](docs/SocialControllerAPI.md#acceptfollowrequest) | **POST** /api/v1/social/requests/{handle}/accept | 
 *SocialControllerAPI* | [**blockUser**](docs/SocialControllerAPI.md#blockuser) | **PUT** /api/v1/social/blocks/{handle} | 
+*SocialControllerAPI* | [**checkSocialHandle**](docs/SocialControllerAPI.md#checksocialhandle) | **GET** /api/v1/social/handles/{handle} | 
 *SocialControllerAPI* | [**declineFollowRequest**](docs/SocialControllerAPI.md#declinefollowrequest) | **DELETE** /api/v1/social/requests/{handle} | 
 *SocialControllerAPI* | [**deleteSocialProfile**](docs/SocialControllerAPI.md#deletesocialprofile) | **DELETE** /api/v1/social/me | 
 *SocialControllerAPI* | [**dismissRecommendation**](docs/SocialControllerAPI.md#dismissrecommendation) | **DELETE** /api/v1/social/recommendations/{id} | 
@@ -107,11 +111,13 @@ Class | Method | HTTP request | Description
 *TraktControllerAPI* | [**getTraktStatus**](docs/TraktControllerAPI.md#gettraktstatus) | **GET** /api/v1/me/streaming-accounts/trakt | 
 *TraktControllerAPI* | [**syncTrakt**](docs/TraktControllerAPI.md#synctrakt) | **POST** /api/v1/me/streaming-accounts/trakt/sync | 
 *WatchHistoryControllerAPI* | [**deleteWatchEvent**](docs/WatchHistoryControllerAPI.md#deletewatchevent) | **DELETE** /api/v1/me/watch-events/{eventId} | 
+*WatchHistoryControllerAPI* | [**getComingUp**](docs/WatchHistoryControllerAPI.md#getcomingup) | **GET** /api/v1/me/coming-up | 
 *WatchHistoryControllerAPI* | [**getHistory**](docs/WatchHistoryControllerAPI.md#gethistory) | **GET** /api/v1/me/history | 
 *WatchHistoryControllerAPI* | [**getStats**](docs/WatchHistoryControllerAPI.md#getstats) | **GET** /api/v1/me/stats | 
 *WatchHistoryControllerAPI* | [**getUpNext**](docs/WatchHistoryControllerAPI.md#getupnext) | **GET** /api/v1/me/up-next | 
 *WatchHistoryControllerAPI* | [**logEpisodeWatched**](docs/WatchHistoryControllerAPI.md#logepisodewatched) | **POST** /api/v1/me/watch-events/episode | 
 *WatchHistoryControllerAPI* | [**logMovieWatched**](docs/WatchHistoryControllerAPI.md#logmoviewatched) | **POST** /api/v1/me/watch-events/movie | 
+*WatchHistoryControllerAPI* | [**markSeasonWatched**](docs/WatchHistoryControllerAPI.md#markseasonwatched) | **POST** /api/v1/me/watch-events/episodes/season | 
 *WatchHistoryControllerAPI* | [**markWatchedUpTo**](docs/WatchHistoryControllerAPI.md#markwatchedupto) | **POST** /api/v1/me/watch-events/episodes/up-to | 
 *WatchHistoryControllerAPI* | [**reviewEpisodeWatch**](docs/WatchHistoryControllerAPI.md#reviewepisodewatch) | **PUT** /api/v1/me/watch-events/episodes/{episodeId}/review | 
 *WatchHistoryControllerAPI* | [**unmarkEpisode**](docs/WatchHistoryControllerAPI.md#unmarkepisode) | **DELETE** /api/v1/me/watch-events/episodes/{episodeId} | 
@@ -131,6 +137,7 @@ Class | Method | HTTP request | Description
  - [Bucket](docs/Bucket.md)
  - [BulkMarkResponse](docs/BulkMarkResponse.md)
  - [CastMemberResponse](docs/CastMemberResponse.md)
+ - [ComingUpResponse](docs/ComingUpResponse.md)
  - [CommitImport](docs/CommitImport.md)
  - [CompletePlex](docs/CompletePlex.md)
  - [CompleteTrakt](docs/CompleteTrakt.md)
@@ -142,9 +149,11 @@ Class | Method | HTTP request | Description
  - [FavouriteTitleResponse](docs/FavouriteTitleResponse.md)
  - [FeedItemResponse](docs/FeedItemResponse.md)
  - [FeedPageResponse](docs/FeedPageResponse.md)
+ - [FlagQuiz](docs/FlagQuiz.md)
  - [FollowResponse](docs/FollowResponse.md)
  - [FollowState](docs/FollowState.md)
  - [GenreResponse](docs/GenreResponse.md)
+ - [HandleCheckResponse](docs/HandleCheckResponse.md)
  - [ImportCandidateResponse](docs/ImportCandidateResponse.md)
  - [ImportPreviewResponse](docs/ImportPreviewResponse.md)
  - [ImportResultResponse](docs/ImportResultResponse.md)
@@ -155,6 +164,7 @@ Class | Method | HTTP request | Description
  - [LinkedAccountResponse](docs/LinkedAccountResponse.md)
  - [LogEpisodeWatched](docs/LogEpisodeWatched.md)
  - [LogMovieWatched](docs/LogMovieWatched.md)
+ - [MarkSeasonWatched](docs/MarkSeasonWatched.md)
  - [MarkWatchedUpTo](docs/MarkWatchedUpTo.md)
  - [MediaServerConnectionResponse](docs/MediaServerConnectionResponse.md)
  - [MediaServerStatusResponse](docs/MediaServerStatusResponse.md)
@@ -164,11 +174,13 @@ Class | Method | HTTP request | Description
  - [PlexAccountStatusResponse](docs/PlexAccountStatusResponse.md)
  - [PlexAuthorizationResponse](docs/PlexAuthorizationResponse.md)
  - [PreviewImport](docs/PreviewImport.md)
+ - [QuizFlagCount](docs/QuizFlagCount.md)
  - [QuizQuestion](docs/QuizQuestion.md)
  - [QuizQuestionResponse](docs/QuizQuestionResponse.md)
  - [QuizResponse](docs/QuizResponse.md)
  - [QuizResultResponse](docs/QuizResultResponse.md)
  - [QuizSummaryResponse](docs/QuizSummaryResponse.md)
+ - [RateQuiz](docs/RateQuiz.md)
  - [Recommend](docs/Recommend.md)
  - [RecommendationResponse](docs/RecommendationResponse.md)
  - [RefreshSession](docs/RefreshSession.md)
@@ -207,6 +219,7 @@ Class | Method | HTTP request | Description
  - [UpNextResponse](docs/UpNextResponse.md)
  - [UpdateNotificationSettings](docs/UpdateNotificationSettings.md)
  - [UpdateProfile](docs/UpdateProfile.md)
+ - [UpdateQuiz](docs/UpdateQuiz.md)
  - [UpdateSeriesNotification](docs/UpdateSeriesNotification.md)
  - [UpdateWatchEvent](docs/UpdateWatchEvent.md)
  - [UpdateWatchlistItem](docs/UpdateWatchlistItem.md)

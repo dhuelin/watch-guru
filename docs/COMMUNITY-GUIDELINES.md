@@ -52,8 +52,13 @@ allows it.
 - **Remove a follower** without telling them.
 - **Block** anyone. You won't see each other, can't follow each other, and any
   follows between you end. They are not told.
-- **Report** a profile from its menu, or a recommendation or a quiz from its own
-  menu, if it breaks these guidelines. Reporting a recommendation also removes it.
+- **Report** a profile from its menu, or a recommendation from its own menu, if
+  it breaks these guidelines. Reporting a recommendation also removes it.
+- **Flag** a quiz from its menu, or one question from the result screen, if an
+  answer is wrong, it spoils more than it says, or it breaks these guidelines.
+  When several players flag the same question it is hidden, and when several
+  flag a quiz the whole quiz is hidden, until its author fixes it or a moderator
+  looks at it. Offensive and spam flags also reach the moderators.
 - **Dismiss** any recommendation. Only people you follow can send you one, so
   unfollowing someone stops theirs.
 - **Delete your Friends profile** at any time, which deletes it and every follow.

@@ -32,7 +32,7 @@ struct FriendsView: View {
     @State private var openRecommendations = false
     /// The newest recommendation not yet looked at, shown as a card in the feed.
     @State private var newestRecommendation: RecommendationResponse?
-    /// "Want to watch" taps on feed cards, by title.
+    /// "Add to watchlist" taps on feed cards, by title.
     @State private var wanted: [Int64: FeedCard.WantState] = [:]
     /// Likes as tapped, by feed entry, ahead of the feed itself.
     @State private var likes: [Int64: FeedCard.Likes] = [:]
@@ -66,6 +66,8 @@ struct FriendsView: View {
         // Every time the tab comes back into view: the screens it opens are
         // where counts and requests change.
         .task { await load() }
+        // Somebody just blocked leaves the feed and the results.
+        .onChange(of: session.socialRevision) { Task { await load() } }
         .navigationDestination(item: $openList) { destination in
             PeopleListView(kind: destination.kind, handle: destination.handle)
         }
@@ -111,13 +113,26 @@ struct FriendsView: View {
     }
 
     private func intro(_ status: SocialStatusResponse) -> some View {
-        ContentUnavailableView {
-            Label("Find your friends", systemImage: "person.2")
+        // A moderator has barred this account from Friends: saying so beats
+        // an invite whose button can only fail.
+        let banned = status.banned == true
+        return ContentUnavailableView {
+            if banned {
+                Label("Friends is not available", systemImage: "person.2.slash")
+            } else {
+                Label("Find your friends", systemImage: "person.2")
+            }
         } description: {
-            Text("Make a profile to find friends and follow each other. What you watch stays private unless you choose to share it with your followers.")
+            if banned {
+                Text("A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev.")
+            } else {
+                Text("Make a profile to find friends and follow each other. What you watch stays private unless you choose to share it with your followers.")
+            }
         } actions: {
-            Button("Create your profile") { editing = true }
-                .buttonStyle(.borderedProminent)
+            if !banned {
+                Button("Create your profile") { editing = true }
+                    .buttonStyle(.borderedProminent)
+            }
             if let url = URL(string: status.guidelinesUrl) {
                 Button("Community guidelines") { openURL(url) }
             }
@@ -413,6 +428,7 @@ struct FriendsView: View {
         do {
             let status = try await session.client.socialStatus()
             state = .content(status)
+            session.friendsBadge = Session.friendsBadge(status)
             if let own = status.profile, !own.hidden, own.guidelinesAccepted {
                 await loadFeed()
                 await loadNewestRecommendation(unseen: own.unseenRecommendations)

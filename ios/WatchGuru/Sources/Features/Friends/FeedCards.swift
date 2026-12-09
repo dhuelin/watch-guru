@@ -72,7 +72,7 @@ struct RecentPeopleRail: View {
 /// watched, then a way to keep it for later.
 ///
 /// Artwork leads, as on the other main screens. The person is their own
-/// button, the title another, and "Want to watch" a third, so a tap always
+/// button, the title another, and "Add to watchlist" a third, so a tap always
 /// does what it lands on.
 struct FeedCard: View {
     let item: FeedItemResponse

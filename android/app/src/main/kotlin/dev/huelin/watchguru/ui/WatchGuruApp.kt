@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +37,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -52,6 +56,7 @@ import dev.huelin.watchguru.analytics.AnalyticsViewModel
 import dev.huelin.watchguru.ui.navigation.TopLevelDestination
 import dev.huelin.watchguru.ui.navigation.WatchGuruNavHost
 import dev.huelin.watchguru.ui.signin.AuthState
+import dev.huelin.watchguru.ui.social.FriendsBadgeViewModel
 import dev.huelin.watchguru.ui.signin.SignInScreen
 import dev.huelin.watchguru.ui.signin.SignInViewModel
 import dev.huelin.watchguru.ui.sync.SyncViewModel
@@ -120,12 +125,19 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     // ever sees of the app. Only the first call in a process does anything.
     LaunchedEffect(Unit) { ads.gather(context.findActivity()) }
 
+    // The number on the Friends tab: requests and recommendations waiting.
+    val friendsBadge: FriendsBadgeViewModel = hiltViewModel()
+    val friendsWaiting by friendsBadge.count.collectAsStateWithLifecycle()
+
     // On every return to the foreground, not on a timer: the moment worth
     // trying is when the user picks the phone up, which is also when the signal
     // is most likely to have come back.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) sync.syncNow()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                sync.syncNow()
+                friendsBadge.refresh()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -197,7 +209,24 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
                                         }
                                     }
                                 },
-                                icon = { Icon(destination.icon, contentDescription = null) },
+                                icon = {
+                                    if (destination == TopLevelDestination.FRIENDS && friendsWaiting > 0) {
+                                        val waiting = pluralStringResource(
+                                            R.plurals.social_waiting, friendsWaiting, friendsWaiting,
+                                        )
+                                        BadgedBox(
+                                            badge = {
+                                                Badge(Modifier.semantics { contentDescription = waiting }) {
+                                                    Text(if (friendsWaiting > 99) "99+" else friendsWaiting.toString())
+                                                }
+                                            },
+                                        ) {
+                                            Icon(destination.icon, contentDescription = null)
+                                        }
+                                    } else {
+                                        Icon(destination.icon, contentDescription = null)
+                                    }
+                                },
                                 label = { Text(stringResource(destination.label)) },
                             )
                         }

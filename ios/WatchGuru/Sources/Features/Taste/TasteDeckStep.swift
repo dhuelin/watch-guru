@@ -131,8 +131,8 @@ struct TasteDeckStep: View {
                     .opacity(leaving != nil && (reduceMotion || leaving == .skip) ? 0 : 1)
                     .gesture(dragGesture)
                     .accessibilityElement(children: .combine)
-                    .accessibilityAction(named: Text("Seen it")) { decide(.seen) }
-                    .accessibilityAction(named: Text("Want to watch")) { decide(.want) }
+                    .accessibilityAction(named: Text("Mark watched")) { decide(.seen) }
+                    .accessibilityAction(named: Text("Add to watchlist")) { decide(.want) }
                     .accessibilityAction(named: Text("Not interested")) { decide(.notInterested) }
                     .accessibilityAction(named: Text("Don't know it")) { decide(.skip) }
                     .accessibilityAction(named: Text("Show details")) { details = OpenCard(card: card) }
@@ -183,18 +183,21 @@ struct TasteDeckStep: View {
             }
         }
         .disabled(model.cards.isEmpty || leaving != nil)
+        // Pinned left to right: a swipe right is "Watched" in every language,
+        // so the button for it stays on the right, under the stamp.
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private var notInterestedButton: some View {
-        RoundAction(systemImage: "xmark", tint: .orange, label: "Not interested") { decide(.notInterested) }
+        RoundAction(systemImage: "xmark", tint: .caution, label: "Not interested") { decide(.notInterested) }
     }
 
     private var wantButton: some View {
-        RoundAction(systemImage: "bookmark", tint: .accentColor, label: "Want to watch") { decide(.want) }
+        RoundAction(systemImage: "bookmark", tint: .accentColor, label: "Watchlist") { decide(.want) }
     }
 
     private var seenButton: some View {
-        RoundAction(systemImage: "checkmark", tint: .green, label: "Seen it") { decide(.seen) }
+        RoundAction(systemImage: "checkmark", tint: .positive, label: "Watched") { decide(.seen) }
     }
 
     private var dontKnowButton: some View {
@@ -233,7 +236,7 @@ struct TasteDeckStep: View {
             } else {
                 Group {
                     switch model.lastAction {
-                    case .seen: Text("Marked as seen")
+                    case .seen: Text("Marked as watched")
                     case .want: Text("Added to your watchlist")
                     case .notInterested: Text("Not for you. It can come back in a few months.")
                     case .skip: Text("Skipped")
@@ -246,7 +249,7 @@ struct TasteDeckStep: View {
             if model.unsaved > 0 {
                 Label("Some answers could not be saved. Check your connection.", systemImage: "wifi.exclamationmark")
                     .font(.footnote)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.caution)
             }
         }
         .multilineTextAlignment(.center)
@@ -257,7 +260,7 @@ struct TasteDeckStep: View {
     /// Says what the swipe did, for VoiceOver users who cannot see the caption change.
     private func announce(_ verdict: TasteSetupModel.Verdict) {
         let text: String = switch verdict {
-        case .seen: String(localized: "Marked as seen")
+        case .seen: String(localized: "Marked as watched")
         case .want: String(localized: "Added to your watchlist")
         case .notInterested: String(localized: "Not for you. It can come back in a few months.")
         case .skip: String(localized: "Skipped")
@@ -465,19 +468,21 @@ struct TasteCardView: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// SEEN, WANT and NOPE, fading in with the drag.
+    /// WATCHED, WATCHLIST and NOPE, fading in with the drag.
     private var stamps: some View {
         ZStack {
-            stamp("SEEN", color: .green, angle: -14, strength: drag.width / 110)
+            stamp("WATCHED", color: .green, angle: -14, strength: drag.width / 110) // a11y: glyph on artwork
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(.top, 70).padding(.leading, 20)
-            stamp("NOPE", color: .orange, angle: 14, strength: -drag.width / 110)
+            stamp("NOPE", color: .orange, angle: 14, strength: -drag.width / 110) // a11y: glyph on artwork
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .padding(.top, 70).padding(.trailing, 20)
-            stamp("WANT", color: .accentColor, angle: 0,
+            stamp("WATCHLIST", color: .accentColor, angle: 0,
                   strength: abs(drag.width) < 60 ? -drag.height / 110 : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         }
+        // WATCHED where the card goes when swiped right, whatever the language.
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
     }
 
@@ -533,12 +538,12 @@ private struct TasteDetailsSheet: View {
     private var decisionButtons: some View {
         Button("Not for me") { decide(.notInterested) }
             .buttonStyle(.bordered)
-            .tint(.orange)
-        Button("Want it") { decide(.want) }
+            .tint(Color.caution)
+        Button("Watchlist") { decide(.want) }
             .buttonStyle(.borderedProminent)
-        Button("Seen it") { decide(.seen) }
+        Button("Watched") { decide(.seen) }
             .buttonStyle(.bordered)
-            .tint(.green)
+            .tint(Color.positive)
     }
 }
 

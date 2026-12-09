@@ -18,12 +18,23 @@
 
     <string name="status_watchlist">Watchlist</string>
     <string name="status_watching">Watching</string>
-    <string name="status_completed">Completed</string>
+    <string name="status_completed">Watched</string>
     <string name="status_on_hold">On hold</string>
     <string name="status_dropped">Dropped</string>
 
     <string name="action_mark_watched">Mark watched</string>
+    <!-- Short, beside a question that already says what is marked. -->
+    <string name="action_mark">Mark</string>
     <string name="action_mark_up_to_here">Mark all up to here</string>
+    <string name="action_mark_unwatched">Mark unwatched</string>
+    <string name="action_mark_season_watched">Mark season watched</string>
+    <string name="action_episode_details">Show details</string>
+    <string name="episode_no_overview">No description yet.</string>
+    <!-- After ticking an episode with unwatched ones before it. %1$d = how many, %2$s = the episode ticked, e.g. S02E03. -->
+    <plurals name="catch_up_offer">
+        <item quantity="one">Also mark the episode before %2$s?</item>
+        <item quantity="other">Also mark the %1$d episodes before %2$s?</item>
+    </plurals>
     <string name="action_add_to_library">Add to library</string>
     <string name="action_retry">Retry</string>
     <string name="action_ok">OK</string>
@@ -363,6 +374,8 @@
     <string name="error_session">Your session has ended. Please sign in again.</string>
     <string name="error_server">The Watch Guru server ran into a problem. Try again in a moment.</string>
     <string name="action_clear_search">Clear search</string>
+    <string name="action_show_as_list">Show as list</string>
+    <string name="action_show_as_grid">Show as grid</string>
     <string name="cd_in_library">%1$s is in your library</string>
     <string name="cd_add_title_to_library">Add %1$s to your library</string>
     <string name="title_up_next">Up Next</string>
@@ -398,6 +411,21 @@
 
     <!-- Friends: profiles, following, blocking and reporting (#90). -->
     <string name="tab_friends">Friends</string>
+    <string name="social_banned_title">Friends is not available</string>
+    <string name="social_banned_body">A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev.</string>
+    <string name="social_follow_back">Follow back</string>
+    <string name="social_asked_to_follow">%1$s asked to follow you.</string>
+    <string name="social_discard_title">Discard your changes?</string>
+    <string name="social_discard">Discard changes</string>
+    <string name="social_keep_editing">Keep editing</string>
+    <string name="social_handle_available">@%1$s is available</string>
+    <string name="social_handle_taken_hint">@%1$s is taken</string>
+    <string name="social_handle_not_allowed">That handle isn\'t allowed</string>
+    <string name="social_handle_needs_letter">Use at least one letter</string>
+    <plurals name="social_waiting">
+        <item quantity="one">%d waiting</item>
+        <item quantity="other">%d waiting</item>
+    </plurals>
     <string name="social_intro_title">Find your friends</string>
     <string name="social_intro_body">Make a profile to find friends and follow each other. What you watch stays private unless you choose to share it with your followers.</string>
     <string name="social_create_profile">Create your profile</string>
@@ -582,6 +610,62 @@
     <string name="social_quiz_add_answer">Add answer</string>
     <string name="social_quiz_remove_answer">Remove answer %1$d</string>
     <string name="social_quiz_add_question">Add question</string>
+    <!-- Community quizzes (#151) -->
+    <plurals name="social_quiz_stars">
+        <item quantity="one">%1$d star</item>
+        <item quantity="other">%1$d stars</item>
+    </plurals>
+    <plurals name="social_quiz_rated_spoken">
+        <item quantity="one">Rated %1$s of 5 by %2$d player</item>
+        <item quantity="other">Rated %1$s of 5 by %2$d players</item>
+    </plurals>
+    <string name="social_quiz_level_easy">Easy</string>
+    <string name="social_quiz_level_medium">Medium</string>
+    <string name="social_quiz_level_hard">Hard</string>
+    <string name="social_quiz_season_one">Season 1 only</string>
+    <string name="social_quiz_seasons">Seasons 1–%1$d</string>
+    <string name="social_quiz_flag_wrong_answer">Wrong answer</string>
+    <string name="social_quiz_flag_unclear">Unclear or misleading</string>
+    <string name="social_quiz_flag_spoiler">Spoiler not marked</string>
+    <string name="social_quiz_flag_offensive">Offensive</string>
+    <string name="social_quiz_flag_spam">Spam or advertising</string>
+    <string name="social_quiz_flag_wrong_title">About a different title</string>
+    <string name="social_quiz_flag_duplicate">Copy of another quiz</string>
+    <string name="social_quiz_flag_other">Something else</string>
+    <string name="social_quiz_spoilers">Spoilers</string>
+    <string name="social_quiz_hidden">Hidden</string>
+    <string name="social_quiz_rate_title">Rate this quiz</string>
+    <string name="social_quiz_rate_level">How hard was it?</string>
+    <string name="social_quiz_rate_hint">Your rating helps others find the best quizzes.</string>
+    <string name="social_quiz_flag_quiz">Flag quiz</string>
+    <string name="social_quiz_flag_question">Flag question</string>
+    <string name="social_quiz_flag_note">Add a note (optional)</string>
+    <string name="social_quiz_flag_hint">When several players flag the same thing, it\'s hidden until the author fixes it. Offensive content also goes to our moderators.</string>
+    <string name="social_quiz_flag_thanks">Thanks for the flag. It helps keep quizzes right.</string>
+    <string name="social_quiz_edit">Edit quiz</string>
+    <string name="social_quiz_spoiler_title">Spoiler warning</string>
+    <string name="social_quiz_spoiler_seasons">This quiz goes up to season %1$d, and you haven\'t watched that far yet.</string>
+    <string name="social_quiz_spoiler_whole">This quiz covers the whole title, and you haven\'t finished it yet.</string>
+    <string name="social_quiz_spoiler_play">Play anyway</string>
+    <string name="social_quiz_spoiler_leave">Not now</string>
+    <string name="social_quiz_author_hidden">Hidden from players</string>
+    <string name="social_quiz_author_flagged">Players flagged this quiz</string>
+    <string name="social_quiz_author_question">Question %1$d: %2$s (%3$d)</string>
+    <string name="social_quiz_author_whole">Whole quiz: %1$s (%2$d)</string>
+    <string name="social_quiz_author_hidden_questions">Hidden questions are left out until you change them.</string>
+    <string name="social_quiz_flag_question_number">Flag question %1$d</string>
+    <string name="social_quiz_flag_footer">Is an answer wrong? Flag the question so the author can fix it.</string>
+    <string name="social_quiz_sort_top">Top rated</string>
+    <string name="social_quiz_sort_popular">Most played</string>
+    <string name="social_quiz_sort_new">Newest</string>
+    <string name="social_quizzes_empty_level">No quizzes of this difficulty.</string>
+    <string name="social_quiz_save">Save</string>
+    <string name="social_quiz_about">About this quiz</string>
+    <string name="social_quiz_difficulty">Difficulty</string>
+    <string name="social_quiz_covers">Covers</string>
+    <string name="social_quiz_whole_series">The whole series</string>
+    <string name="social_quiz_covers_hint">Players who haven\'t watched that far are warned about spoilers first.</string>
+    <string name="social_quiz_discard_changes">Discard your changes?</string>
     <string name="social_quiz_remove_question">Remove question %1$d</string>
     <string name="social_quiz_problem_question">Write the question.</string>
     <string name="social_quiz_problem_empty">Fill in every answer, or remove the empty ones.</string>
@@ -647,6 +731,8 @@
     <!-- Poster-first redesign (Dec 2026): Up Next's shelves and the line under a library poster. -->
     <string name="shelf_continue_watching">Continue watching</string>
     <string name="shelf_your_queue">Your queue</string>
+    <!-- Library row: episodes still to watch. -->
+    <string name="library_episodes_left">%1$d left</string>
     <string name="library_progress_short">%1$d of %2$d watched</string>
     <string name="region_suggested">Suggested</string>
     <string name="region_all">All countries</string>
@@ -665,8 +751,8 @@
     <string name="taste_welcome_title">Let\'s learn your taste</string>
     <string name="taste_welcome_body">Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next.</string>
     <string name="taste_welcome_footer">Takes about two minutes. You can do it again in Profile.</string>
-    <string name="taste_seen_it">Seen it</string>
-    <string name="taste_want_it">Want it</string>
+    <string name="taste_seen_it">Watched</string>
+    <string name="taste_want_it">Watchlist</string>
     <string name="taste_not_for_me">Not for me</string>
     <string name="taste_get_started">Get started</string>
     <string name="taste_close">Close</string>
@@ -704,7 +790,7 @@
     <string name="taste_done">Done</string>
     <string name="taste_learning">Learning</string>
     <string name="taste_swipe_to_start">Swipe to start</string>
-    <string name="taste_want_to_watch">Want to watch</string>
+    <string name="taste_want_to_watch">Watchlist</string>
     <string name="taste_not_interested">Not interested</string>
     <string name="taste_dont_know_it">Don\'t know it</string>
     <string name="taste_dont_know">Don\'t know</string>
@@ -712,7 +798,7 @@
     <string name="taste_all_done_title">That\'s all for now</string>
     <string name="taste_all_done_body">You have sorted every card we had. More arrive as new titles come out.</string>
     <string name="taste_see_your_taste">See your taste</string>
-    <string name="taste_feedback_seen">Marked as seen</string>
+    <string name="taste_feedback_seen">Marked as watched</string>
     <string name="taste_feedback_want">Added to your watchlist</string>
     <string name="taste_feedback_not_interested">Not for you. It can come back in a few months.</string>
     <string name="taste_feedback_skipped">Skipped</string>
@@ -722,13 +808,13 @@
     <string name="taste_reason_picked">Picked for you</string>
     <string name="taste_reason_genres">In your genres</string>
     <string name="taste_reason_new">Trying something new</string>
-    <string name="taste_stamp_seen">SEEN</string>
+    <string name="taste_stamp_seen">WATCHED</string>
     <string name="taste_stamp_nope">NOPE</string>
-    <string name="taste_stamp_want">WANT</string>
+    <string name="taste_stamp_want">WATCHLIST</string>
     <string name="taste_summary_title">Your library is ready</string>
     <string name="taste_summary_line">You like %1$s.</string>
-    <string name="taste_count_seen">Seen</string>
-    <string name="taste_count_want">Want to watch</string>
+    <string name="taste_count_seen">Watched</string>
+    <string name="taste_count_want">Watchlist</string>
     <string name="taste_top_genres">Your top genres</string>
     <string name="taste_summary_hint">Sharpen it any time in Profile, under Tune your taste. Titles you passed on can come back later, and Search always shows everything.</string>
     <string name="taste_go_to_up_next">Go to Up Next</string>
@@ -821,5 +907,38 @@
     <plurals name="friends_watched_episodes">
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <!-- Coming up (release calendar) -->
+    <string name="title_coming_up">Coming Up</string>
+    <string name="coming_up_show_as">Show as</string>
+    <string name="coming_up_layout_list">List</string>
+    <string name="coming_up_layout_week">Week</string>
+    <string name="coming_up_layout_month">Month</string>
+    <string name="coming_up_empty">Nothing coming up. When new episodes of your series are announced, they show up here.</string>
+    <string name="coming_up_today">Today</string>
+    <string name="coming_up_tomorrow">Tomorrow</string>
+    <string name="coming_up_later">Later</string>
+    <string name="coming_up_this_week">This week</string>
+    <string name="coming_up_nothing_this_day">Nothing airs this day.</string>
+    <string name="cd_previous_week">Previous week</string>
+    <string name="cd_next_week">Next week</string>
+    <string name="cd_previous_month">Previous month</string>
+    <string name="cd_next_month">Next month</string>
+    <string name="cd_new_episodes">New episodes</string>
+    <string name="badge_series_premiere">Series premiere</string>
+    <string name="badge_new_season">New season</string>
+    <string name="badge_mid_season_finale">Mid-season finale</string>
+    <string name="badge_season_finale">Season finale</string>
+    <string name="coming_up_open_series">open series</string>
+    <plurals name="coming_up_episode_count">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
+    </plurals>
+    <!-- Quick status and multi-select in Library and Search (#159). -->
+    <string name="cd_close_selection">Close selection</string>
+    <string name="action_select">Select</string>
+    <plurals name="selection_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
     </plurals>
 </resources>

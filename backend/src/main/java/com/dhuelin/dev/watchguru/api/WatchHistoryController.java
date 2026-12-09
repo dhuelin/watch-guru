@@ -11,6 +11,7 @@ import com.dhuelin.dev.watchguru.tracking.service.StatsPeriod;
 import com.dhuelin.dev.watchguru.tracking.service.WatchHistoryService;
 import com.dhuelin.dev.watchguru.tracking.service.StatsService;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
+import com.dhuelin.dev.watchguru.tracking.service.ComingUpService;
 import com.dhuelin.dev.watchguru.tracking.service.UpNextService;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -43,6 +45,7 @@ public class WatchHistoryController {
     private final WatchlistService watchlist;
     private final StatsService stats;
     private final UpNextService upNextService;
+    private final ComingUpService comingUp;
     private final WatchHistoryService history;
     private final CurrentUserService currentUser;
     private final ApiMapper mapper;
@@ -50,12 +53,14 @@ public class WatchHistoryController {
     public WatchHistoryController(WatchlistService watchlist,
                                   StatsService stats,
                                   UpNextService upNextService,
+                                  ComingUpService comingUp,
                                   WatchHistoryService history,
                                   CurrentUserService currentUser,
                                   ApiMapper mapper) {
         this.watchlist = watchlist;
         this.stats = stats;
         this.upNextService = upNextService;
+        this.comingUp = comingUp;
         this.history = history;
         this.currentUser = currentUser;
         this.mapper = mapper;
@@ -103,6 +108,19 @@ public class WatchHistoryController {
     }
 
     /**
+     * Marks every aired episode of one season, leaving other seasons alone.
+     *
+     * <p>Idempotent like {@code up-to}: what is already watched stays as it
+     * was, so finishing a half-watched season adds no rewatches.
+     */
+    @PostMapping("/watch-events/episodes/season")
+    @Operation(operationId = "markSeasonWatched")
+    public Responses.BulkMarkResponse markSeason(@Valid @RequestBody Requests.MarkSeasonWatched request) {
+        return mapper.toBulkMark(watchlist.markSeasonWatched(
+                currentUser.require().getId(), request.titleId(), request.seasonNumber(), request.watchedAt()));
+    }
+
+    /**
      * The next unwatched episode of every series in progress.
      *
      * <p>What the Home screen opens to. Server-side because the alternative is
@@ -118,6 +136,28 @@ public class WatchHistoryController {
         return entries.stream()
                 .map(mapper::toUpNext)
                 .toList();
+    }
+
+    /**
+     * Episodes of the series in the library that air between two days, both
+     * inclusive, in calendar order: the Coming up calendar.
+     *
+     * <p>Without {@code from} the window starts today in the user's time
+     * zone, and without {@code to} it runs 90 days. At most 200 days at a
+     * time. Days only: the catalogue holds no air times.
+     */
+    @GetMapping("/coming-up")
+    @Operation(operationId = "getComingUp")
+    public List<Responses.ComingUpResponse> comingUp(@RequestParam(required = false) LocalDate from,
+                                                     @RequestParam(required = false) LocalDate to) {
+        List<ComingUpService.ComingUp> entries;
+        try {
+            entries = comingUp.forUser(currentUser.require(), from, to);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+        mapper.prefetchComingUp(entries);
+        return entries.stream().map(mapper::toComingUp).toList();
     }
 
     /**

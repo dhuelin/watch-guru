@@ -180,6 +180,11 @@ class OfflineRepository(
             PendingMutation.MarkWatchedUpTo(id, episodeId)
         }
 
+    suspend fun markSeasonWatched(titleId: Long, seasonNumber: Int): Written =
+        write(network.markSeasonWatched(titleId, seasonNumber), UsageEvent.EPISODES_CAUGHT_UP) { id ->
+            PendingMutation.MarkSeasonWatched(id, titleId, seasonNumber)
+        }
+
     suspend fun addToLibrary(request: AddToWatchlist): Written =
         write(network.addToLibrary(request), UsageEvent.TITLE_ADDED) { id ->
             PendingMutation.AddToLibrary(
@@ -271,6 +276,7 @@ class OfflineRepository(
         )
         is PendingMutation.UnmarkEpisode -> network.unmarkEpisode(mutation.episodeId)
         is PendingMutation.MarkWatchedUpTo -> network.markWatchedUpTo(mutation.episodeId)
+        is PendingMutation.MarkSeasonWatched -> network.markSeasonWatched(mutation.titleId, mutation.seasonNumber)
         is PendingMutation.AddToLibrary -> network.addToLibrary(
             AddToWatchlist(
                 providerId = mutation.providerId,

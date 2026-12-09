@@ -11,5 +11,8 @@ public interface TitleAvailabilityRepository extends JpaRepository<TitleAvailabi
     @EntityGraph(attributePaths = "streamingService")
     List<TitleAvailability> findByTitleIdAndRegion(Long titleId, String region);
 
+    @EntityGraph(attributePaths = "streamingService")
+    List<TitleAvailability> findByTitleIdInAndRegion(java.util.Collection<Long> titleIds, String region);
+
     void deleteByTitleIdAndRegion(Long titleId, String region);
 }

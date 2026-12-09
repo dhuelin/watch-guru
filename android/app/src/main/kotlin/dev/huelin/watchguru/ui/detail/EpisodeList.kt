@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -53,7 +54,15 @@ fun SeasonSection(
     onToggle: () -> Unit,
     onToggleEpisode: (EpisodeResponse) -> Unit,
     onMarkUpTo: (EpisodeResponse) -> Unit,
+    onMarkSeason: () -> Unit,
+    onOpenEpisode: (EpisodeResponse) -> Unit,
 ) {
+    var seasonMenuOpen by remember { mutableStateOf(false) }
+    val seasonTitle = if (season.seasonNumber == 0) {
+        stringResource(R.string.season_specials)
+    } else {
+        season.name ?: stringResource(R.string.season_number, season.seasonNumber)
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -64,12 +73,7 @@ fun SeasonSection(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (season.seasonNumber == 0) {
-                        stringResource(R.string.season_specials)
-                    } else {
-                        season.name
-                            ?: stringResource(R.string.season_number, season.seasonNumber)
-                    },
+                    text = seasonTitle,
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
@@ -91,6 +95,27 @@ fun SeasonSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            // A menu rather than a bare button: marking a whole season is too
+            // big to sit one stray tap away.
+            if (season.episodes.any { it.aired && !it.watched }) {
+                Box {
+                    IconButton(onClick = { seasonMenuOpen = true }, enabled = !marking) {
+                        Icon(
+                            imageVector = Icons.Outlined.MoreVert,
+                            contentDescription = stringResource(R.string.cd_more_actions, seasonTitle),
+                        )
+                    }
+                    DropdownMenu(expanded = seasonMenuOpen, onDismissRequest = { seasonMenuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_mark_season_watched)) },
+                            onClick = {
+                                seasonMenuOpen = false
+                                onMarkSeason()
+                            },
+                        )
+                    }
+                }
+            }
             Icon(
                 imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 contentDescription = stringResource(
@@ -106,6 +131,7 @@ fun SeasonSection(
                     marking = marking,
                     onToggle = { onToggleEpisode(episode) },
                     onMarkUpTo = { onMarkUpTo(episode) },
+                    onOpen = { onOpenEpisode(episode) },
                 )
             }
         }
@@ -128,8 +154,10 @@ private fun EpisodeRow(
     marking: Boolean,
     onToggle: () -> Unit,
     onMarkUpTo: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val openLabel = stringResource(R.string.action_episode_details)
     // Hoisted: stringResource is composable and the semantics lambda is
     // not, so the label has to be resolved before the modifier is built.
     val watchLabel = stringResource(R.string.cd_mark_episode_watched, episode.code)
@@ -146,6 +174,11 @@ private fun EpisodeRow(
                 // Merged, so TalkBack has one node for the row to carry the
                 // swipe's action; the circle and the menu keep their own focus.
                 .semantics(mergeDescendants = true) {}
+                // Tapping the row opens the episode: its plot, still and air
+                // date have nowhere else to go. On the row rather than the
+                // text, so the one node TalkBack reads carries both this and
+                // the mark action.
+                .clickable(onClickLabel = openLabel, onClick = onOpen)
                 .markAction(
                     enabled = episode.aired && !marking,
                     label = if (episode.watched) unwatchLabel else watchLabel,
@@ -186,7 +219,11 @@ private fun EpisodeRow(
                 )
             }
 
-            Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+            ) {
                 Text(
                     text = "${episode.code}${episode.name?.let { " · $it" } ?: ""}",
                     style = MaterialTheme.typography.bodyMedium,

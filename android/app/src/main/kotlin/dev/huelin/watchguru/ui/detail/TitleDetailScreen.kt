@@ -69,6 +69,12 @@ import dev.huelin.watchguru.ui.social.RecommendAction
 import dev.huelin.watchguru.ui.social.FriendsWatched
 import dev.huelin.watchguru.ui.social.TitleQuizzes
 import java.time.LocalDate
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,7 +97,36 @@ fun TitleDetailScreen(
     val myServices by viewModel.myServices.collectAsStateWithLifecycle()
     val loggedEpisode by viewModel.loggedEpisode.collectAsStateWithLifecycle()
 
+    val catchUpOffer by viewModel.catchUpOffer.collectAsStateWithLifecycle()
+    // By id, so the sheet reads the current state from the list and a mark
+    // made in it shows at once.
+    var openEpisodeId by rememberSaveable { mutableStateOf<Long?>(null) }
+
     val snackbar = remember { SnackbarHostState() }
+
+    // A snackbar rather than a dialog: someone who skipped a recap on purpose
+    // should be able to ignore it. Keyed on the offer, so ticking another
+    // episode replaces the question rather than queueing a second one.
+    val markWatchedLabel = stringResource(R.string.action_mark)
+    val catchUpMessage = catchUpOffer?.let {
+        pluralStringResource(R.plurals.catch_up_offer, it.earlier, it.earlier, it.code)
+    }
+    LaunchedEffect(catchUpOffer) {
+        val offer = catchUpOffer ?: return@LaunchedEffect
+        try {
+            val result = snackbar.showSnackbar(
+                message = catchUpMessage.orEmpty(),
+                actionLabel = markWatchedLabel,
+                withDismissAction = true,
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.acceptCatchUp(offer)
+        } finally {
+            // Also when the screen is left or rotated mid-offer: the question
+            // was asked once, and coming back should not ask it again.
+            viewModel.dismissCatchUp(offer)
+        }
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -141,6 +176,8 @@ fun TitleDetailScreen(
                     viewModel.toggleEpisode(episode.id, episode.watched)
                 },
                 onMarkUpTo = { episode -> viewModel.markUpTo(episode.id) },
+                onMarkSeason = viewModel::markSeason,
+                onOpenEpisode = { episode -> openEpisodeId = episode.id },
                 notifyNewEpisodes = notifyNewEpisodes,
                 onNotifyNewEpisodes = viewModel::setNotifyNewEpisodes,
                 myServices = myServices,
@@ -159,6 +196,26 @@ fun TitleDetailScreen(
 
             UiState.Empty -> Unit
         }
+    }
+
+    // The last copy seen stays as a fallback, so a season list that fails to
+    // reload does not make the sheet vanish under the user's finger.
+    var lastOpenEpisode by remember { mutableStateOf<EpisodeResponse?>(null) }
+    val openEpisode = openEpisodeId?.let { id ->
+        seasons?.seasons.orEmpty().asSequence().flatMap { it.episodes }.firstOrNull { it.id == id }
+            ?: lastOpenEpisode?.takeIf { it.id == id }
+    }
+    LaunchedEffect(openEpisode) { if (openEpisode != null) lastOpenEpisode = openEpisode }
+    val openTitle = (title as? UiState.Content)?.value
+    if (openEpisode != null && openTitle != null) {
+        EpisodeDetailSheet(
+            episode = openEpisode,
+            seriesTitle = openTitle.primaryTitle,
+            posterUrl = openTitle.posterUrl,
+            marking = marking,
+            onToggleWatched = { viewModel.toggleEpisode(openEpisode.id, openEpisode.watched, offerCatchUp = false) },
+            onDismiss = { openEpisodeId = null },
+        )
     }
 
     loggedEpisode?.let { logged ->
@@ -191,6 +248,8 @@ private fun TitleDetailContent(
     onToggleSeason: (Int) -> Unit,
     onToggleEpisode: (EpisodeResponse) -> Unit,
     onMarkUpTo: (EpisodeResponse) -> Unit,
+    onMarkSeason: (Int) -> Unit,
+    onOpenEpisode: (EpisodeResponse) -> Unit,
     notifyNewEpisodes: Boolean?,
     onNotifyNewEpisodes: (Boolean) -> Unit,
     myServices: Set<Long>,
@@ -329,6 +388,8 @@ private fun TitleDetailContent(
                         onToggle = { onToggleSeason(season.seasonNumber) },
                         onToggleEpisode = onToggleEpisode,
                         onMarkUpTo = onMarkUpTo,
+                        onMarkSeason = { onMarkSeason(season.seasonNumber) },
+                        onOpenEpisode = onOpenEpisode,
                     )
                 }
             }

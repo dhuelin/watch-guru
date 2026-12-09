@@ -11,6 +11,9 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var model: HomeModel?
+    @State private var comingUp: ComingUpModel?
+    /// Up next or Coming up, remembered per device like Coming up's layout.
+    @AppStorage("home.section") private var section = HomeSection.upNext
     /// The series the user chose, the same state at both widths: shown beside
     /// the list at regular width, pushed at compact width. Shared so that
     /// resizing a window across the boundary keeps where the user was instead
@@ -19,6 +22,8 @@ struct HomeView: View {
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
+    /// How often an open Up Next re-reads itself, to pick up syncs.
+    private static let quietRefreshInterval = Duration.seconds(120)
 
     /// Its own navigation container, unlike the other tabs: at regular width
     /// Up Next is a list with the chosen series beside it, the way Mail shows
@@ -59,6 +64,10 @@ struct HomeView: View {
     /// left Up Next, does not linger beside a list it is no longer on, and the
     /// column is never empty while the list is not.
     private var shown: Int64? {
+        // Coming up lists series that may have nothing to watch yet, so its
+        // choice stands on its own, and with none made the column says so
+        // rather than showing an unrelated Up Next series.
+        if section == .comingUp { return chosen }
         let entries = model?.state.value ?? []
         if let chosen, entries.contains(where: { $0.titleId == chosen }) { return chosen }
         return entries.first?.titleId
@@ -66,13 +75,52 @@ struct HomeView: View {
 
     private var main: some View {
         Group {
-            if let model {
-                content(model)
-            } else {
-                ProgressView()
+            switch section {
+            case .upNext:
+                if let model {
+                    content(model)
+                } else {
+                    ProgressView()
+                }
+            case .comingUp:
+                if let comingUp {
+                    // Choosing a series sets `chosen`: beside the list at
+                    // regular width, pushed through the path at compact.
+                    if sizeClass == .regular {
+                        ComingUpView(model: comingUp) { chosen = $0 }
+                    } else {
+                        ComingUpView(model: comingUp) { chosen = $0 }
+                            .navigationDestination(for: Int64.self) { TitleDetailView(titleId: $0) }
+                    }
+                } else {
+                    ProgressView()
+                }
             }
         }
-        .navigationTitle("Up Next")
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Picker("Home", selection: $section) {
+                Text("Up Next").tag(HomeSection.upNext)
+                Text("Coming Up").tag(HomeSection.comingUp)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+            .background(Color.screenBackground)
+        }
+        .navigationTitle(section == .upNext ? "Up Next" : "Coming Up")
+        .task(id: section) {
+            guard section == .comingUp else { return }
+            if let comingUp {
+                // A first load cut short by switching away is tried again.
+                if comingUp.state.value == nil { await comingUp.load() }
+            } else {
+                let created = ComingUpModel(client: session.client)
+                comingUp = created
+                await created.load()
+            }
+        }
+        // A series chosen on one half means nothing on the other.
+        .onChange(of: section) { chosen = nil }
         .task {
             if model == nil {
                 let created = HomeModel(client: session.client, offline: session.offline)
@@ -100,8 +148,24 @@ struct HomeView: View {
         // to be tapped. onChange rather than .task(id:), so the first
         // appearance is not loaded twice.
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active, let model else { return }
-            Task { await model.load() }
+            guard phase == .active else { return }
+            if let model { Task { await model.load() } }
+            if let comingUp { Task { await comingUp.load() } }
+        }
+        // Plex, Jellyfin, Emby and Trakt record episodes on the server while
+        // this screen is open, with nothing telling the app. While Up Next is
+        // on screen and the app in front, it re-reads quietly every couple of
+        // minutes, so a synced episode leaves the queue without a pull. The
+        // task ends when the screen goes away or the app goes to the
+        // background, and starts again on the way back.
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.quietRefreshInterval)
+                guard !Task.isCancelled, let model else { return }
+                // Coming Up is air dates, which move in days, not minutes.
+                if section == .upNext { await model.load() }
+            }
         }
         .screenView(.home)
     }
@@ -182,6 +246,12 @@ struct HomeView: View {
     }
 }
 
+/// The two halves of Home: what to watch now, and what is about to air.
+enum HomeSection: String {
+    case upNext
+    case comingUp
+}
+
 private struct UpNextRow: View {
     let entry: UpNextResponse
     let busy: Bool
@@ -221,15 +291,17 @@ private struct UpNextRow: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(large ? 3 : 1)
 
-                        if entry.airedEpisodes > 0 {
-                            ProgressView(
-                                value: Double(entry.watchedEpisodes),
-                                total: Double(entry.airedEpisodes)
-                            )
-                            .accessibilityLabel(
-                                "\(entry.watchedEpisodes) of \(entry.airedEpisodes) episodes watched"
-                            )
-                        }
+                        // Always laid out, hidden when there is nothing to
+                        // count, so every queue row is the same height.
+                        ProgressView(
+                            value: Double(entry.watchedEpisodes),
+                            total: Double(max(entry.airedEpisodes, 1))
+                        )
+                        .opacity(entry.airedEpisodes > 0 ? 1 : 0)
+                        .accessibilityHidden(entry.airedEpisodes == 0)
+                        .accessibilityLabel(
+                            "\(entry.watchedEpisodes) of \(entry.airedEpisodes) episodes watched"
+                        )
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -508,15 +580,17 @@ private struct UpNextQueueRow: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                        if entry.airedEpisodes > 0 {
-                            ProgressView(
-                                value: Double(entry.watchedEpisodes),
-                                total: Double(entry.airedEpisodes)
-                            )
-                            .accessibilityLabel(
-                                "\(entry.watchedEpisodes) of \(entry.airedEpisodes) episodes watched"
-                            )
-                        }
+                        // Always laid out, hidden when there is nothing to
+                        // count, so every queue row is the same height.
+                        ProgressView(
+                            value: Double(entry.watchedEpisodes),
+                            total: Double(max(entry.airedEpisodes, 1))
+                        )
+                        .opacity(entry.airedEpisodes > 0 ? 1 : 0)
+                        .accessibilityHidden(entry.airedEpisodes == 0)
+                        .accessibilityLabel(
+                            "\(entry.watchedEpisodes) of \(entry.airedEpisodes) episodes watched"
+                        )
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

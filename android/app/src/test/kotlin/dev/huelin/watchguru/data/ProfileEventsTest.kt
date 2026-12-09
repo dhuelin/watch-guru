@@ -21,4 +21,14 @@ class ProfileEventsTest {
     fun `nothing is signalled until something changes`() {
         assertEquals(0, ProfileEvents().changes.value)
     }
+
+    @Test
+    fun `a finished sync is its own signal and leaves the profile signal alone`() {
+        val events = ProfileEvents()
+
+        events.watchesChanged()
+
+        assertEquals(1, events.watches.value)
+        assertEquals(0, events.changes.value)
+    }
 }

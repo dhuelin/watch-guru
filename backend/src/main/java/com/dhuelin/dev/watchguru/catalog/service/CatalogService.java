@@ -187,6 +187,38 @@ public class CatalogService {
         return title;
     }
 
+    /**
+     * Refetches a followed series so that its newest seasons and air dates
+     * are current, for the release calendar and new-episode alerts.
+     *
+     * <p>Only the seasons that can still change are refetched: one not held
+     * yet, one with no date, the latest, and any that began in the last
+     * {@value #RECENT_SEASON_DAYS} days or has yet to begin. A series in its
+     * thirtieth season costs three calls, not thirty-one.
+     */
+    @Transactional(noRollbackFor = MetadataProviderException.class)
+    public void refreshCurrentSeasons(long titleId) {
+        Title title = titles.findById(titleId).orElse(null);
+        if (title == null || title.getTitleType() != TitleType.TV_SERIES) {
+            return;
+        }
+        ProviderTitleDetail detail = provider.fetchDetail(TitleType.TV_SERIES, title.getTmdbId(), CANONICAL_LANGUAGE);
+        applyDetail(title, detail);
+        Title saved = titles.save(title);
+
+        int latest = detail.seasons().stream().mapToInt(ProviderSeasonSummary::seasonNumber).max().orElse(0);
+        java.time.LocalDate recent = java.time.LocalDate.now().minusDays(RECENT_SEASON_DAYS);
+        syncSeasons(saved, detail.seasons(), summary -> summary.seasonNumber() == latest
+                || summary.airDate() == null
+                || !summary.airDate().isBefore(recent)
+                || seasons.findByTitleIdAndSeasonNumber(saved.getId(), summary.seasonNumber()).isEmpty());
+    }
+
+    private static final java.util.Set<String> KNOWN_EPISODE_TYPES = java.util.Set.of("standard", "mid_season", "finale");
+
+    /** How long after it began a season is still refetched by {@link #refreshCurrentSeasons}. */
+    static final int RECENT_SEASON_DAYS = 120;
+
     /** Creates a lightweight row from a search result without a detail fetch. */
     @Transactional
     public Title saveStub(ProviderTitleSummary summary) {
@@ -241,7 +273,14 @@ public class CatalogService {
      * but callers that measure progress should exclude it.
      */
     private void syncSeasons(Title title, List<ProviderSeasonSummary> seasonSummaries) {
+        syncSeasons(title, seasonSummaries, summary -> true);
+    }
+
+    /** @param refetchEpisodes which seasons get their episode list fetched as well */
+    private void syncSeasons(Title title, List<ProviderSeasonSummary> seasonSummaries,
+                             java.util.function.Predicate<ProviderSeasonSummary> refetchEpisodes) {
         for (ProviderSeasonSummary summary : seasonSummaries) {
+            boolean withEpisodes = refetchEpisodes.test(summary);
             Season season = seasons.findByTitleIdAndSeasonNumber(title.getId(), summary.seasonNumber())
                     .orElseGet(() -> new Season(title, summary.seasonNumber()));
             season.setTmdbId(summary.providerId());
@@ -251,6 +290,9 @@ public class CatalogService {
             season.setEpisodeCount(summary.episodeCount());
             season.setPosterPath(summary.posterPath());
             Season saved = seasons.save(season);
+            if (!withEpisodes) {
+                continue;
+            }
 
             try {
                 syncEpisodes(title, saved);
@@ -274,6 +316,10 @@ public class CatalogService {
             episode.setRuntimeMinutes(source.runtimeMinutes());
             episode.setStillPath(source.stillPath());
             episode.setTmdbVoteAverage(source.voteAverage());
+            // Only the labels Coming up reads; anything else TMDB invents
+            // later must not overflow the column and fail the season.
+            String type = source.episodeType(); // often absent: Set.of refuses contains(null)
+            episode.setEpisodeType(type != null && KNOWN_EPISODE_TYPES.contains(type) ? type : null);
             episodes.save(episode);
         }
     }

@@ -112,9 +112,11 @@ private struct TasteWelcomeStep: View {
                 .padding(.top, 8)
 
             HStack(spacing: 8) {
-                GestureHint(systemImage: "arrow.right", tint: .green, text: "Seen it")
-                GestureHint(systemImage: "arrow.up", tint: .accentColor, text: "Want it")
-                GestureHint(systemImage: "arrow.left", tint: .orange, text: "Not for me")
+                // Physical directions on purpose: the swipe is to the right
+                // whatever the language, so these arrows must not mirror.
+                GestureHint(systemImage: "arrow.right", tint: .positive, text: "Watched") // a11y: physical
+                GestureHint(systemImage: "arrow.up", tint: .accentColor, text: "Watchlist")
+                GestureHint(systemImage: "arrow.left", tint: .caution, text: "Not for me") // a11y: physical
             }
             .padding(.top, 20)
             }
@@ -196,7 +198,9 @@ private struct TastePicksStep: View {
             HStack {
                 if let back {
                     Button(action: back) {
-                        Image(systemName: "chevron.left").font(.title3.weight(.semibold))
+                        Image(systemName: "chevron.backward")
+                            .font(.title3.weight(.semibold))
+                            .frame(minWidth: 44, minHeight: 44)
                     }
                     .accessibilityLabel("Back")
                 }
@@ -346,9 +350,9 @@ private struct TasteSummaryStep: View {
                             .textCase(.uppercase)
                             .padding(.top, 24)
                         HStack(spacing: 10) {
-                            CountTile(count: profile.seen, label: "Seen", tint: .green)
-                            CountTile(count: profile.want, label: "Want to watch", tint: .accentColor)
-                            CountTile(count: profile.notInterested, label: "Not for me", tint: .orange)
+                            CountTile(count: profile.seen, label: "Watched", tint: .positive)
+                            CountTile(count: profile.want, label: "Watchlist", tint: .accentColor)
+                            CountTile(count: profile.notInterested, label: "Not for me", tint: .caution)
                         }
                         .padding(.top, 10)
 

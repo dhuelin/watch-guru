@@ -9,6 +9,21 @@ struct LibraryView: View {
     @State private var pendingRemoval: WatchlistItemResponse?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Posters or rows, as last chosen on this device; posters until then.
+    @AppStorage(CollectionLayout.libraryKey) private var layout = CollectionLayout.grid
+    /// The last `watchRevision` this screen has loaded after.
+    @State private var seenWatchRevision = 0
+    /// The title a list row opened. A button rather than a link, so the card
+    /// can show it is pressed (see `PressableCardStyle`).
+    @State private var opened: Int64?
+    /// Multi-select (#159): whether a tap ticks rather than opens, and what
+    /// is ticked, by library item id.
+    @State private var selecting = false
+    @State private var selection: Set<Int64> = []
+    /// Asked before the selection's removal, as a single removal asks.
+    @State private var confirmingBulkRemoval = false
+    /// Bumped when a quick status lands, for the haptic.
+    @State private var statusChanges = 0
 
     var body: some View {
         Group {
@@ -18,13 +33,22 @@ struct LibraryView: View {
                 ProgressView()
             }
         }
-        .navigationTitle("Library")
+        // The large title stays, as in Photos and Mail; only its words change.
+        .navigationTitle(selecting ? selectionTitle(selection.count) : String(localized: "Library"))
         .task {
             if model == nil {
                 let created = LibraryModel(client: session.client, offline: session.offline)
+                seenWatchRevision = session.watchRevision
                 model = created
                 await created.load()
             }
+        }
+        // Episodes marked elsewhere, or brought in by a Plex or Trakt sync,
+        // move the progress bars here, so the shelf reloads behind the scenes.
+        .task(id: session.watchRevision) {
+            guard session.watchRevision > seenWatchRevision, let model else { return }
+            seenWatchRevision = session.watchRevision
+            await model.load()
         }
         .screenView(.library)
     }
@@ -38,22 +62,74 @@ struct LibraryView: View {
         // place of the large title and hid it until a pull to refresh. Now
         // the title shows, the chips sit under it and scroll away with the
         // shelf, the way Apple Music's library and the TV app do it, and
-        // the title collapses into the bar on scroll in every state.
-        ScrollView {
-            // Lazy, so the posters below the fold still load as they scroll in.
-            LazyVStack(alignment: .leading, spacing: 0) {
-                filterChips(model)
-                if let items = model.state.value {
-                    shelf(items)
-                } else {
-                    placeholder(model)
+        // the title collapses into the bar on scroll in every state. The
+        // rows are a List of their own, with the chips as its first row.
+        Group {
+            if let items = model.state.value, layout == .list {
+                rows(items, model: model)
+            } else {
+                ScrollView {
+                    // Lazy, so the posters below the fold still load as they scroll in.
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        filterChips(model)
+                        if let items = model.state.value {
+                            shelf(items, model: model)
+                        } else {
+                            placeholder(model)
+                        }
+                    }
+                }
+                .background(Color.screenBackground)
+            }
+        }
+        .pullToRefresh { await model.load() }
+        .toolbar {
+            if selecting {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { endSelecting() }
+                        .fontWeight(.semibold)
+                }
+                SelectionActions(
+                    count: selection.count,
+                    set: { status in apply(status, to: selection, model: model) },
+                    remove: { confirmingBulkRemoval = true }
+                )
+            } else {
+                ToolbarItem(placement: .topBarTrailing) {
+                    CollectionLayoutButton(layout: layout) { layout = $0 }
+                }
+                if model.state.value?.isEmpty == false {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Select") { selecting = true }
+                    }
                 }
             }
         }
-        .background(Color.screenBackground)
-        .pullToRefresh { await model.load() }
+        // The selection's actions take the tab bar's place, as in Photos.
+        .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
         .sensoryFeedback(.selection, trigger: model.filter)
+        .sensoryFeedback(.success, trigger: statusChanges)
+        // A filter change hides ticked titles; acting on what cannot be seen
+        // surprises, so a new filter starts a new selection, as in Photos.
+        .onChange(of: model.filter) { selection = [] }
+        .confirmationDialog(
+            bulkRemovalQuestion(selection.count),
+            isPresented: $confirmingBulkRemoval,
+            titleVisibility: .visible
+        ) {
+            Button("Remove from library", role: .destructive) {
+                let ids = selection
+                endSelecting()
+                Task { await model.remove(itemIds: ids) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Their status and your ratings go with them. Your viewing history is kept.")
+        }
         .navigationDestination(for: Int64.self) { titleId in
+            TitleDetailView(titleId: titleId)
+        }
+        .navigationDestination(item: $opened) { titleId in
             TitleDetailView(titleId: titleId)
         }
         // A swipe is easy to make by accident, and a removal takes the rating
@@ -80,7 +156,14 @@ struct LibraryView: View {
     private func placeholder(_ model: LibraryModel) -> some View {
         switch model.state {
         case .loading:
-            skeletonShelf
+            // The shape of the layout that will arrive, so nothing jumps.
+            if layout == .list {
+                SkeletonList(style: .insetGrouped)
+                    .scrollContentBackground(.hidden)
+                    .containerRelativeFrame(.vertical) { height, _ in height * 0.8 }
+            } else {
+                skeletonShelf
+            }
         case .failed(let failure):
             FailureView(failure: failure) { Task { await model.load() } }
                 .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
@@ -132,29 +215,168 @@ struct LibraryView: View {
     /// phone, as many as fit on an iPad. Posters are what people recognise a
     /// title by. Removal is in each poster's context menu, with the same
     /// confirmation the swipe used to ask.
-    private func shelf(_ items: [WatchlistItemResponse]) -> some View {
+    private func shelf(_ items: [WatchlistItemResponse], model: LibraryModel) -> some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
             ForEach(items, id: \.id) { item in
-                NavigationLink(value: item.title.id) {
-                    LibraryPosterCell(item: item)
-                }
-                .buttonStyle(.plain)
-                // VoiceOver reaches removal directly, without the
-                // long press the context menu needs.
-                .accessibilityAction(named: Text("Remove from library")) {
-                    pendingRemoval = item
-                }
-                .contextMenu {
-                    Button(role: .destructive) {
-                        pendingRemoval = item
-                    } label: {
-                        Label("Remove from library", systemImage: "trash")
+                Group {
+                    if selecting {
+                        Button {
+                            toggle(item)
+                        } label: {
+                            LibraryPosterCell(item: item)
+                                .overlay(alignment: .topLeading) {
+                                    SelectionMark(isSelected: selection.contains(item.id), onArtwork: true)
+                                        .padding(6)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        NavigationLink(value: item.title.id) {
+                            LibraryPosterCell(item: item)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
+                .modifier(itemMenu(item, model: model))
+                .modifier(itemAccessibility(item, model: model, offersRemoval: true))
             }
         }
         .padding([.horizontal, .bottom])
         .padding(.top, 4)
+    }
+
+    /// The library as rows: a small poster, the name, where it stands and how
+    /// far in. For scanning a long library by name, where a shelf makes you
+    /// look at every cover. A list rather than the shelf's scroll view, so a
+    /// row has the swipe to remove that a poster cannot.
+    private func rows(_ items: [WatchlistItemResponse], model: LibraryModel) -> some View {
+        List {
+            // The chips as the list's first row, so they scroll away with it
+            // exactly as they do above the shelf.
+            // No margin of their own: the list's section inset already
+            // lines the first chip up with the cards.
+            filterChips(model, margin: 0)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listSectionSeparator(.hidden)
+            ForEach(items, id: \.id) { item in
+                CardRow {
+                    Button {
+                        if selecting { toggle(item) } else { opened = item.title.id }
+                    } label: {
+                        HStack(spacing: 0) {
+                            if selecting {
+                                SelectionMark(isSelected: selection.contains(item.id))
+                                    .padding(.leading, TitleRowMetrics.padding.leading)
+                                    .transition(.move(edge: .leading).combined(with: .opacity))
+                            }
+                            LibraryRow(item: item)
+                        }
+                    }
+                    // The whole card darkens under the finger, edge to edge.
+                    .buttonStyle(PressableCardStyle())
+                    .listRowInsets(EdgeInsets())
+                    .modifier(itemMenu(item, model: model))
+                    // The swipe already offers removal to VoiceOver.
+                    .modifier(itemAccessibility(item, model: model, offersRemoval: false))
+                    // Not destructive-roled: that removes the row the moment
+                    // the swipe ends, before the dialog has asked anything.
+                    // VoiceOver offers the swipe as an action of its own, so
+                    // the row needs no separate accessibility action.
+                    .swipeActions(edge: .trailing) {
+                        if !selecting {
+                            Button {
+                                pendingRemoval = item
+                            } label: {
+                                Label("Remove from library", systemImage: "trash")
+                            }
+                            .tint(Color.negativeFill)
+                        }
+                    }
+                }
+            }
+        }
+        .cardList(spacing: 6)
+        // On an iPad, rows a readable width rather than 1,000pt long.
+        .contentMargins(.horizontal, sizeClass == .regular ? ListWidth.regularMargin : 0, for: .scrollContent)
+        .animation(.snappy(duration: 0.2), value: selecting)
+    }
+
+    // MARK: - Quick status and selection (#159)
+
+    /// A long press on a title: its preview, the two quick statuses, Select,
+    /// and removal.
+    private func itemMenu(_ item: WatchlistItemResponse, model: LibraryModel) -> some ViewModifier {
+        TitleContextMenu(isEnabled: !selecting) {
+            QuickStatusMenuItems(current: QuickStatus(raw: item.status.rawValue)) { status in
+                apply(status, to: [item.id], model: model)
+            }
+            Button {
+                selection = [item.id]
+                selecting = true
+            } label: {
+                Label("Select", systemImage: "checkmark.circle")
+            }
+            Divider()
+            Button(role: .destructive) {
+                pendingRemoval = item
+            } label: {
+                Label("Remove from library", systemImage: "trash")
+            }
+        } preview: {
+            TitlePreviewCard(
+                posterURL: item.title.posterUrl.flatMap(URL.init(string:)),
+                title: item.title.primaryTitle,
+                subtitle: item.title.kindAndYear,
+                overview: item.title.overview
+            )
+        }
+    }
+
+    /// VoiceOver reaches what the long press offers directly, and hears
+    /// whether a title is ticked while selecting.
+    private func itemAccessibility(
+        _ item: WatchlistItemResponse, model: LibraryModel, offersRemoval: Bool
+    ) -> some ViewModifier {
+        QuickStatusAccessibility(
+            isSelecting: selecting,
+            isSelected: selection.contains(item.id),
+            current: QuickStatus(raw: item.status.rawValue),
+            set: { apply($0, to: [item.id], model: model) },
+            remove: offersRemoval ? { pendingRemoval = item } : nil
+        )
+    }
+
+    private func toggle(_ item: WatchlistItemResponse) {
+        if selection.contains(item.id) {
+            selection.remove(item.id)
+        } else {
+            selection.insert(item.id)
+        }
+    }
+
+    private func endSelecting() {
+        selecting = false
+        selection = []
+    }
+
+    /// Sets a quick status on one title or a selection, then leaves
+    /// selection mode, so the rows show their new status at once.
+    private func apply(_ status: QuickStatus, to ids: Set<Int64>, model: LibraryModel) {
+        // Only what is still on screen: a filter change may have taken a
+        // ticked title out of view, and acting on what cannot be seen
+        // surprises.
+        let visible = Set(model.state.value?.map(\.id) ?? []).intersection(ids)
+        endSelecting()
+        guard !visible.isEmpty else { return }
+        Task {
+            if await model.setStatus(status, itemIds: visible) { statusChanges += 1 }
+            // Up Next and the widget follow a status change; this screen
+            // already shows it, so it does not reload itself.
+            session.watchRevision += 1
+            seenWatchRevision = session.watchRevision
+        }
     }
 
     /// Three columns on a phone, two at accessibility text sizes so a title
@@ -166,7 +388,7 @@ struct LibraryView: View {
         return Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: count)
     }
 
-    private func filterChips(_ model: LibraryModel) -> some View {
+    private func filterChips(_ model: LibraryModel, margin: CGFloat = 16) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 FilterChip(title: Text("All"), isSelected: model.filter == nil) {
@@ -183,7 +405,7 @@ struct LibraryView: View {
         // Margins on the scroll content rather than padding, so the first
         // chip lines up with the posters and the title yet still scrolls to
         // the screen edge.
-        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .contentMargins(.horizontal, margin, for: .scrollContent)
     }
 
     /// One sentence per status rather than "Nothing %@": German declines what
@@ -192,7 +414,7 @@ struct LibraryView: View {
         switch status {
         case .watchlist: String(localized: "Nothing on your watchlist")
         case .watching: String(localized: "Nothing you're watching")
-        case .completed: String(localized: "Nothing completed")
+        case .completed: String(localized: "Nothing watched")
         case .onHold: String(localized: "Nothing on hold")
         case .dropped: String(localized: "Nothing dropped")
         }
@@ -202,7 +424,7 @@ struct LibraryView: View {
         switch status {
         case .watchlist: String(localized: "Watchlist")
         case .watching: String(localized: "Watching")
-        case .completed: String(localized: "Completed")
+        case .completed: String(localized: "Watched")
         case .onHold: String(localized: "On hold")
         case .dropped: String(localized: "Dropped")
         }
@@ -229,7 +451,7 @@ private struct LibraryPosterCell: View {
                 if item.status == .completed {
                     Image(systemName: "checkmark.circle.fill")
                         .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, .green)
+                        .foregroundStyle(.white, .green) // a11y: glyph on artwork
                         .font(.title3)
                         .padding(6)
                         .accessibilityHidden(true)
@@ -248,6 +470,142 @@ private struct LibraryPosterCell: View {
         }
         // One element for VoiceOver: the title, its status and its progress.
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// One title as a row, the same height as every other: a poster beside three
+/// lines that are always there, like a connection in the SBB app.
+///
+/// 1. the name, on one line;
+/// 2. for a series under way, a bar of how far in with "watched/aired" at its
+///    end; otherwise what it is and when ("Film · 2019");
+/// 3. where it stands, with a short fact on the right: episodes left, the
+///    running time of a film, or the completed check.
+///
+/// A line with nothing to say still holds its place, so a long name or a film
+/// never makes a row taller than the next.
+private struct LibraryRow: View {
+    let item: WatchlistItemResponse
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // At accessibility sizes the poster goes above the text rather than
+        // beside it: beside, it squeezed a title into "Saltwater Ki…". Rows
+        // may then grow; equal height matters less than reading the name.
+        let large = typeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+
+        layout {
+            PosterView(
+                url: item.title.posterUrl.flatMap(URL.init(string:)),
+                title: item.title.primaryTitle
+            )
+            .frame(width: large ? TitleRowMetrics.accessibilityPosterWidth : TitleRowMetrics.posterWidth)
+
+            VStack(alignment: .leading, spacing: TitleRowMetrics.lineSpacing) {
+                Text(item.title.primaryTitle)
+                    .font(.headline)
+                    .lineLimit(large ? 4 : 1)
+
+                middleLine
+
+                // Stacked at accessibility sizes, so the status is not cut
+                // short to make room for the fact beside it.
+                let factLayout = large
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    : AnyLayout(HStackLayout(spacing: 8))
+                factLayout {
+                    LibraryStatusLabel(item: item)
+                    if !large { Spacer(minLength: 0) }
+                    trailingFact
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(TitleRowMetrics.padding)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var openProgress: SeriesProgress? {
+        guard let progress = item.progress, progress.airedEpisodes > 0, item.status != .completed else { return nil }
+        return progress
+    }
+
+    @ViewBuilder
+    private var middleLine: some View {
+        if let progress = openProgress {
+            HStack(spacing: 8) {
+                ProgressView(value: Double(progress.watchedEpisodes), total: Double(progress.airedEpisodes))
+                    // The count beside it says the same in words.
+                    .accessibilityHidden(true)
+                Text(verbatim: "\(progress.watchedEpisodes)/\(progress.airedEpisodes)")
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .accessibilityLabel(Text("\(progress.watchedEpisodes) of \(progress.airedEpisodes) watched"))
+            }
+        } else {
+            Text(item.title.kindAndYear)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+    }
+
+    @ViewBuilder
+    private var trailingFact: some View {
+        if item.status == .completed {
+            Image(systemName: "checkmark.circle.fill")
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, Color.positive)
+                .font(.subheadline)
+                .accessibilityHidden(true)
+        } else if let progress = openProgress, progress.airedEpisodes > progress.watchedEpisodes {
+            Text("\(progress.airedEpisodes - progress.watchedEpisodes) left")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        } else if item.title.titleType == .movie, let minutes = item.title.runtimeMinutes, minutes > 0 {
+            // Minutes, as the title screen and Android show it.
+            Text("\(minutes) min")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+    }
+}
+
+/// Where a title stands, as one line: the status with its icon.
+private struct LibraryStatusLabel: View {
+    let item: WatchlistItemResponse
+
+    var body: some View {
+        // Icon and label alongside the colour: status is never conveyed by
+        // colour alone.
+        Label {
+            Text(item.status.style.label)
+                .foregroundStyle(item.status.style.textColor)
+        } icon: {
+            Image(systemName: item.status.style.symbol)
+                .foregroundStyle(item.status.style.color)
+        }
+        .font(.caption)
+        .labelStyle(CompactLabelStyle())
+    }
+}
+
+private extension TitleResponse {
+    /// "Film · 2019" or "TV series · 2019", for a row with no progress to show.
+    var kindAndYear: String {
+        var parts = [
+            titleType == .movie ? String(localized: "Film") : String(localized: "TV series")
+        ]
+        if let date = releaseDate {
+            parts.append(date.formatted(.dateTime.year()))
+        }
+        return parts.joined(separator: " · ")
     }
 }
 

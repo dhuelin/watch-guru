@@ -15,6 +15,21 @@ extension Color {
     /// violet of light mode, a dark violet on the pale one of dark mode,
     /// where white would all but vanish.
     static let onAccent = Color("OnAccent")
+
+    /// Status colours that can carry text. System green, orange and red read
+    /// well as a glyph but measure 2.0 to 3.2:1 as text on the light screen,
+    /// under the 4.5:1 WCAG AA asks for; these are darker in light mode and
+    /// lighter in dark, with stronger Increase Contrast variants.
+    /// tools/check-accessibility.py measures them.
+    static let positive = Color("Positive")
+    static let caution = Color("Caution")
+    static let negative = Color("Negative")
+
+    /// Fills under white text, such as swipe actions: the light-mode status
+    /// values in both themes, 6.5:1 with white. System orange and red give
+    /// white text 2.2 and 3.6:1.
+    static let cautionFill = Color(red: 0x9A / 255, green: 0x44 / 255, blue: 0)
+    static let negativeFill = Color(red: 0xB3 / 255, green: 0x26 / 255, blue: 0x1E / 255)
 }
 
 extension View {
@@ -24,10 +39,14 @@ extension View {
     /// Inset-grouped, so each `CardRow` is a rounded card with a gap above
     /// and below it, and a swipe action is clipped to the card's corners
     /// rather than running the width of the screen.
-    func cardList() -> some View {
+    ///
+    /// `spacing` is the gap between cards: 10 for cards of differing kinds,
+    /// 6 for a run of same-height title rows, where a tighter rhythm reads
+    /// as one list (SBB's connections are 5 apart).
+    func cardList(spacing: CGFloat = 10) -> some View {
         self
             .listStyle(.insetGrouped)
-            .listSectionSpacing(10)
+            .listSectionSpacing(spacing)
             .scrollContentBackground(.hidden)
             .background(Color.screenBackground)
     }
@@ -59,6 +78,45 @@ struct CardRow<Content: View>: View {
                 .overlay(highlighted ? Color.accentColor.opacity(0.18) : .clear)
         )
     }
+}
+
+/// A whole card that darkens while a finger is on it, for a `Button` that
+/// fills a `CardRow` and opens the next screen.
+///
+/// A `NavigationLink` row is drawn by the list's cell, and the card's own
+/// background covers the cell's highlight, so a tap gave no sign until the
+/// next screen slid in. A button with its own style gets its own pressed
+/// state. Pair it with `.listRowInsets(EdgeInsets())` and
+/// `TitleRowMetrics.padding` inside the label, so the tint reaches the card's
+/// edges, and with `navigationDestination(item:)` for where it goes. No
+/// disclosure chevron: the whole card is the target, as in SBB's list.
+struct PressableCardStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .background(
+                Color.primary.opacity(configuration.isPressed ? 0.10 : 0),
+                // The inset-grouped card's own corners, so the tint does not
+                // show square corners past it.
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// The sizes every same-height title row shares, so Library and Search line
+/// up row for row.
+///
+/// A row is a 2:3 poster 56 wide (84 tall) beside three lines that are
+/// always there, each one line high, so a long name, a film without
+/// progress or a title not yet added never makes one row taller than the
+/// next. 12 above and below gives a 108pt card, the height of an SBB
+/// connection.
+enum TitleRowMetrics {
+    static let posterWidth: CGFloat = 56
+    static let accessibilityPosterWidth: CGFloat = 96
+    static let padding = EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12)
+    static let lineSpacing: CGFloat = 6
 }
 
 extension View {

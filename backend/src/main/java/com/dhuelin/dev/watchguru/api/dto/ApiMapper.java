@@ -4,6 +4,7 @@ import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.tracking.service.EpisodeListService;
 import com.dhuelin.dev.watchguru.tracking.service.SeriesProgressCounts;
+import com.dhuelin.dev.watchguru.tracking.service.ComingUpService;
 import com.dhuelin.dev.watchguru.tracking.service.UpNextService;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -266,6 +267,29 @@ public class ApiMapper {
                 listing.seasons().stream().map(this::toSeason).toList());
     }
 
+    /** As {@link #prefetchUpNext}, for a page of the calendar. */
+    public void prefetchComingUp(List<ComingUpService.ComingUp> entries) {
+        text.prefetch(entries.stream().map(e -> e.episode().getTitle()).distinct().toList(), List.of(),
+                entries.stream().map(ComingUpService.ComingUp::episode).toList());
+    }
+
+    public Responses.ComingUpResponse toComingUp(ComingUpService.ComingUp entry) {
+        Episode episode = entry.episode();
+        return new Responses.ComingUpResponse(
+                episode.getId(),
+                episode.getTitle().getId(),
+                text.titleName(episode.getTitle()),
+                images.poster(episode.getTitle().getPosterPath()),
+                episode.getSeasonNumber(),
+                episode.getEpisodeNumber(),
+                episode.code(),
+                text.episodeName(episode),
+                episode.getAirDate(),
+                images.still(episode.getStillPath()),
+                entry.kind(),
+                entry.serviceName());
+    }
+
     public Responses.UpNextResponse toUpNext(UpNextService.UpNext entry) {
         return new Responses.UpNextResponse(
                 entry.title().getId(),
@@ -372,14 +396,32 @@ public class ApiMapper {
                 s.yourScore(),
                 s.yourTotal(),
                 s.createdAt(),
-                card.mine());
+                card.mine(),
+                s.difficulty(),
+                s.playerDifficulty(),
+                s.upToSeason(),
+                s.ratings(),
+                s.averageStars() == null || s.ratings() == 0 ? null
+                        : Math.round(s.averageStars() * 10) / 10.0,
+                s.yourStars(),
+                s.yourDifficulty(),
+                s.ahead(),
+                card.mine() && s.hidden(),
+                s.updatedAt());
     }
 
     public Responses.QuizResponse toQuiz(com.dhuelin.dev.watchguru.social.QuizService.Quiz quiz) {
+        boolean mine = quiz.card().mine();
         return new Responses.QuizResponse(toQuizSummary(quiz.card()),
                 quiz.questions().stream()
-                        .map(q -> new Responses.QuizQuestionResponse(q.text(), q.options()))
-                        .toList());
+                        .map(q -> mine
+                                ? new Responses.QuizQuestionResponse(q.id(), q.text(), q.options(), q.correct(),
+                                q.hidden(), q.openFlags(), quiz.questionFlagReason().get(q.id()))
+                                : new Responses.QuizQuestionResponse(q.id(), q.text(), q.options(), null, null, null,
+                                null))
+                        .toList(),
+                mine ? quiz.quizFlags().entrySet().stream()
+                        .map(e -> new Responses.QuizFlagCount(e.getKey(), e.getValue())).toList() : null);
     }
 
     /** Loads the localised names of these titles in one go. */

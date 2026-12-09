@@ -186,7 +186,7 @@ struct Avatar: View {
     var size: CGFloat = 40
 
     var body: some View {
-        let colours: [Color] = [.blue, .purple, .teal, .orange, .pink, .indigo]
+        let colours: [Color] = [.blue, .purple, .teal, .orange, .pink, .indigo] // a11y: glyph, avatar fills
         let colour = colours[abs(Avatar.stableHash(handle)) % colours.count]
         Text(Avatar.initial(name))
             .font(size >= 64 ? .largeTitle : .headline)

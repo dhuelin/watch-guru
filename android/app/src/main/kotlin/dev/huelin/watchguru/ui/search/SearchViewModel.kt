@@ -6,9 +6,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.SearchHit
+import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.CollectionLayout
+import dev.huelin.watchguru.data.LayoutStore
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.ui.components.QuickStatus
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.navigation.TitleId
 import kotlinx.coroutines.FlowPreview
@@ -34,7 +38,16 @@ private const val DEBOUNCE_MS = 300L
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
+    private val layoutStore: LayoutStore,
 ) : ViewModel() {
+
+    /**
+     * Posters or rows, as last chosen on this device. Null until one is
+     * chosen: trending is then a shelf and results are rows.
+     */
+    val layout: StateFlow<CollectionLayout?> = layoutStore.search
+
+    fun setLayout(layout: CollectionLayout) = layoutStore.setSearch(layout)
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -202,6 +215,77 @@ class SearchViewModel @Inject constructor(
             is ApiResult.Success ->
                 result.value.results.let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
             is ApiResult.Failure -> UiState.Error(result)
+        }
+    }
+
+    /**
+     * Results ticked for a quick status (#159), by provider id, or null when
+     * not selecting. The hits themselves are kept, so a selection can be
+     * built across several searches ("Lost", then "Fringe") and set at once.
+     */
+    private val _selection = MutableStateFlow<Map<Long, SearchHit>?>(null)
+    val selection: StateFlow<Map<Long, SearchHit>?> = _selection.asStateFlow()
+
+    /** A long press: start selecting, with that result ticked. */
+    fun startSelection(hit: SearchHit) {
+        _selection.value = mapOf(hit.providerId to hit)
+    }
+
+    /** A tap while selecting. Unticking the last one leaves selection. */
+    fun toggleSelection(hit: SearchHit) {
+        val current = _selection.value ?: return
+        _selection.value = (
+            if (hit.providerId in current) current - hit.providerId else current + (hit.providerId to hit)
+            ).ifEmpty { null }
+    }
+
+    fun clearSelection() {
+        _selection.value = null
+    }
+
+    /**
+     * Gives every ticked result one of the quick statuses, adding those not
+     * yet in the library.
+     *
+     * A result already in the library is updated by its item id. One that is
+     * not is added with the status; if the add finds it there after all (it
+     * was added from here a moment ago), the status is set with a second
+     * call, because the server's add leaves an existing entry as it is.
+     */
+    fun applyToSelection(status: QuickStatus) {
+        val hits = _selection.value?.values?.toList() ?: return
+        _selection.value = null
+        val update = UpdateWatchlistItem(status = UpdateWatchlistItem.Status.valueOf(status.status.name))
+
+        viewModelScope.launch {
+            for (hit in hits) {
+                val known = _added.value[hit.providerId]
+                    ?: hit.library?.let { entry -> WatchlistItemResponse.Status.entries.firstOrNull { it.value == entry.status.value } }
+                if (known == status.status || hit.providerId in _adding.value) continue
+
+                _adding.value = _adding.value + hit.providerId
+                val itemId = hit.library?.itemId
+                val result = if (itemId != null) {
+                    repository.updateLibraryItem(itemId, update)
+                } else {
+                    val request = AddToWatchlist(
+                        providerId = hit.providerId,
+                        titleType = AddToWatchlist.TitleType.valueOf(hit.titleType.value),
+                        status = AddToWatchlist.Status.valueOf(status.status.name),
+                    )
+                    when (val added = repository.addToLibrary(request)) {
+                        is ApiResult.Success ->
+                            if (added.value.status == status.status) added
+                            else repository.updateLibraryItem(added.value.id, update)
+                        is ApiResult.Failure -> added
+                    }
+                }
+                when (result) {
+                    is ApiResult.Success -> _added.value = _added.value + (hit.providerId to result.value.status)
+                    is ApiResult.Failure -> _actionFailure.value = result
+                }
+                _adding.value = _adding.value - hit.providerId
+            }
         }
     }
 }

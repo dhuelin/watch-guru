@@ -43,7 +43,8 @@ public class OfficialQuizzes {
     static final String FILE = "social/quizzes/official.json";
 
     /** One quiz as written in the file; {@code answer} indexes {@code options}. */
-    record Entry(String key, TitleType type, long tmdbId, String title, List<Item> questions) {
+    record Entry(String key, TitleType type, long tmdbId, String title, QuizStore.Difficulty difficulty,
+                 List<Item> questions) {
     }
 
     record Item(String q, List<String> options, int answer) {
@@ -63,6 +64,16 @@ public class OfficialQuizzes {
         this.clock = clock;
         this.transaction = new TransactionTemplate(transactions);
     }
+
+    /**
+     * Whether the quizzes' titles are fetched in the background at start-up.
+     * Off in the tests: the thread calls the metadata provider while a test is
+     * stubbing its mock, and Mockito's stubbing is not thread-safe, so a stub
+     * could attach to the background call instead (a flaky
+     * AvailabilityFreshnessTest on 2026-12-09).
+     */
+    @org.springframework.beans.factory.annotation.Value("${watch-guru.social.official-quiz-titles-at-startup:true}")
+    private boolean importTitlesAtStartup = true;
 
     /** The file's quizzes. */
     static List<Entry> load() {
@@ -84,7 +95,9 @@ public class OfficialQuizzes {
             log.error("Official quizzes: could not bring them in line with {}", FILE, e);
             return;
         }
-        Thread.ofVirtual().name("official-quiz-titles").start(() -> importTitles(entries));
+        if (importTitlesAtStartup) {
+            Thread.ofVirtual().name("official-quiz-titles").start(() -> importTitles(entries));
+        }
     }
 
     /**
@@ -98,7 +111,9 @@ public class OfficialQuizzes {
     private void syncLocked(List<Entry> entries) {
         store.lockOfficial();
         for (Entry e : entries) {
-            store.upsertOfficial(e.key(), e.type(), e.tmdbId(), e.title(), "en", questions(e), clock.instant());
+            store.upsertOfficial(e.key(), e.type(), e.tmdbId(), e.title(), "en",
+                    e.difficulty() == null ? QuizStore.Difficulty.MEDIUM : e.difficulty(), questions(e),
+                    clock.instant());
         }
         int removed = store.removeOfficialExcept(entries.stream().map(Entry::key).toList(), clock.instant());
         log.info("Official quizzes: {} in step with {}, {} taken down", entries.size(), FILE, removed);

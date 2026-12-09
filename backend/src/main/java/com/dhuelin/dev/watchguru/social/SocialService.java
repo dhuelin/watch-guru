@@ -122,7 +122,7 @@ public class SocialService {
 
     /** The caller's own standing; the one route that works with the feature off or no profile. */
     public record Status(boolean enabled, int guidelinesVersion, String guidelinesUrl,
-                         Optional<Own> profile) {
+                         Optional<Own> profile, boolean banned) {
     }
 
     /** The caller's own profile, with what only its owner sees. */
@@ -137,7 +137,8 @@ public class SocialService {
      * from here, not followed.
      */
     public record View(SocialStore.Profile profile, SocialStore.Counts counts, FollowState following,
-                       boolean followsYou, boolean connectionsVisible, boolean self, boolean canFollow) {
+                       boolean followsYou, boolean connectionsVisible, boolean self, boolean canFollow,
+                       boolean requestedYou) {
 
         /** Whether the caller may see what this person has been watching. */
         public boolean watchingVisible() {
@@ -164,9 +165,14 @@ public class SocialService {
 
     public Status status(AppUser user) {
         if (!properties.enabled()) {
-            return new Status(false, properties.guidelinesVersion(), properties.guidelinesUrl(), Optional.empty());
+            return new Status(false, properties.guidelinesVersion(), properties.guidelinesUrl(), Optional.empty(),
+                    false);
         }
-        return new Status(true, properties.guidelinesVersion(), properties.guidelinesUrl(), own(user.getId()));
+        Optional<Own> own = own(user.getId());
+        // Asked only without a profile: a banned user has none, and the apps
+        // then say so instead of inviting them to make one.
+        boolean banned = own.isEmpty() && store.banned(user.getId());
+        return new Status(true, properties.guidelinesVersion(), properties.guidelinesUrl(), own, banned);
     }
 
     /**
@@ -195,6 +201,11 @@ public class SocialService {
         }
 
         String cleanHandle = handle(handle);
+        if (store.handleHeld(cleanHandle, id)) {
+            // Answered like a taken handle: whose it was is nobody's business.
+            throw new SocialException(HttpStatus.CONFLICT, SocialException.HANDLE_TAKEN,
+                    "That handle is taken.");
+        }
         String cleanName = name(name);
         Instant now = clock.instant();
         try {
@@ -226,6 +237,35 @@ public class SocialService {
         store.deleteProfile(user.getId());
     }
 
+    /** What a handle being typed would meet on saving. */
+    public enum HandleCheck { AVAILABLE, YOURS, TAKEN, INVALID, NOT_ALLOWED }
+
+    /**
+     * Whether {@code raw} could be the caller's handle, for a hint while it is
+     * typed. The same rules as saving, in the same order, so the hint never
+     * promises what the save then refuses. Says nothing a save attempt would
+     * not say already.
+     */
+    public HandleCheck checkHandle(AppUser user, String raw) {
+        enabled();
+        long id = user.getId();
+        if (store.banned(id)) {
+            throw new SocialException(HttpStatus.FORBIDDEN, SocialException.BANNED,
+                    "This account may not have a social profile.");
+        }
+        String value;
+        try {
+            value = handle(raw);
+        } catch (SocialException e) {
+            return SocialException.NOT_ALLOWED.equals(e.code()) ? HandleCheck.NOT_ALLOWED : HandleCheck.INVALID;
+        }
+        Optional<SocialStore.Profile> holder = store.byHandle(value);
+        if (holder.isPresent()) {
+            return holder.get().userId() == id ? HandleCheck.YOURS : HandleCheck.TAKEN;
+        }
+        return store.handleHeld(value, id) ? HandleCheck.TAKEN : HandleCheck.AVAILABLE;
+    }
+
     // ---- other people -----------------------------------------------------
 
     public List<Entry> search(AppUser user, String query) {
@@ -255,7 +295,7 @@ public class SocialService {
         SocialStore.Profile target = store.byHandle(normalisedHandle(handle)).orElseThrow(SocialException::notFound);
         if (target.userId() == viewer) {
             // One's own profile stays open, hidden or not.
-            return new View(target, store.counts(viewer, viewer), FollowState.NONE, false, true, true, false);
+            return new View(target, store.counts(viewer, viewer), FollowState.NONE, false, true, true, false, false);
         }
         if (caller.hidden()) {
             throw hidden();
@@ -265,13 +305,16 @@ public class SocialService {
         }
         Optional<String> towardsViewer = store.followStatus(target.userId(), viewer);
         boolean followsYou = "ACCEPTED".equals(towardsViewer.orElse(null));
+        // Waiting for the caller's answer, so the profile can offer it.
+        boolean requestedYou = "PENDING".equals(towardsViewer.orElse(null));
         FollowState following = followState(viewer, target.userId());
         if (target.discoverable()) {
             return new View(target, store.counts(target.userId(), viewer), following, followsYou,
-                    connectionsVisible(viewer, target, following), false, true);
+                    connectionsVisible(viewer, target, following), false, true, requestedYou);
         }
         if (towardsViewer.isPresent() && !target.hidden()) {
-            return new View(target, new SocialStore.Counts(0, 0), following, followsYou, false, false, false);
+            return new View(target, new SocialStore.Counts(0, 0), following, followsYou, false, false, false,
+                    requestedYou);
         }
         throw SocialException.notFound();
     }
@@ -527,10 +570,16 @@ public class SocialService {
         if (target.userId() == viewer) {
             throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.SELF, "You cannot follow yourself.");
         }
-        if (store.followStatus(viewer, target.userId()).isEmpty()
-                && store.followsSince(viewer, clock.instant().minus(Duration.ofDays(1))) >= FOLLOWS_PER_DAY) {
+        store.lockFollowCap(viewer);
+        boolean fresh = store.followStatus(viewer, target.userId()).isEmpty();
+        if (fresh && store.followsSince(viewer, clock.instant().minus(Duration.ofDays(1))) >= FOLLOWS_PER_DAY) {
             throw new SocialException(HttpStatus.TOO_MANY_REQUESTS, SocialException.TOO_MANY_FOLLOWS,
                     "Too many new follows today. Please try again tomorrow.");
+        }
+        if (fresh) {
+            // Logged apart from the follow itself, so unfollowing does not
+            // hand the cap back.
+            store.logFollow(viewer, clock.instant());
         }
         store.follow(viewer, target.userId(), target.visibility() == Visibility.EVERYONE, clock.instant());
         return followState(viewer, target.userId());
@@ -592,7 +641,17 @@ public class SocialService {
     @Transactional
     public void unblock(AppUser user, String handle) {
         enabled();
-        store.byHandle(normalisedHandle(handle)).ifPresent(target -> store.unblock(user.getId(), target.userId()));
+        String clean = normalisedHandle(handle);
+        // The handle names whoever holds it now if they are blocked; only
+        // otherwise somebody blocked who has left under it. Never both: the
+        // handle may have passed to somebody else since.
+        Optional<SocialStore.Profile> holder = store.byHandle(clean)
+                .filter(target -> store.blocks(user.getId(), target.userId()));
+        if (holder.isPresent()) {
+            store.unblock(user.getId(), holder.get().userId());
+        } else {
+            store.unblockLeft(user.getId(), clean);
+        }
     }
 
     public List<Entry> blocked(AppUser user, int page) {
@@ -753,12 +812,33 @@ public class SocialService {
     }
 
     /**
+     * Format characters to remove: bidi overrides, zero-width spaces and the
+     * like, which can fake a direction or hide a word from the filter. Except
+     * a zero-width joiner between two emoji (after a skin tone too), which is
+     * what makes one emoji of several (a family, a flag, "woman
+     * technologist"); taking it out broke them into their parts. Between
+     * letters it still goes, and so do tag characters (subdivision flags):
+     * they can carry hidden text.
+     */
+    private static final java.util.regex.Pattern FORMAT = java.util.regex.Pattern.compile(
+            "(\\p{IsExtended_Pictographic}(?:\\x{FE0F}|\\p{IsEmoji_Modifier})?\\x{200D})(?=\\p{IsExtended_Pictographic})"
+                    + "|\\p{Cf}");
+
+    /** {@code raw} without its format characters, joined emoji kept whole (see {@link #FORMAT}). */
+    static String withoutFormat(String raw) {
+        // A lookbehind over emoji, which are two chars each, misses some;
+        // matching the emoji and its joiner and putting them back does not.
+        return FORMAT.matcher(raw).replaceAll(m -> m.group(1) != null
+                ? java.util.regex.Matcher.quoteReplacement(m.group(1)) : "");
+    }
+
+    /**
      * Text as others will see it on one line: format characters (bidi
      * overrides, zero-width spaces) out, control characters and line breaks
      * to spaces, runs of spaces collapsed.
      */
     static String oneLine(String raw) {
-        return raw == null ? "" : raw.replaceAll("\\p{Cf}", "")
+        return raw == null ? "" : withoutFormat(raw)
                 .replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ")
                 .replaceAll("\\s+", " ").strip();
     }
@@ -922,7 +1002,9 @@ public class SocialService {
         // Control characters and line breaks out, runs of spaces collapsed:
         // a name is one line in a list, and must not be able to fake a second.
         // Format characters (bidi overrides, zero-width spaces) go entirely.
-        String value = raw == null ? "" : raw.replaceAll("\\p{Cf}", "")
+        // NFC, so "é" typed as e + accent is the same name, and the same word
+        // to search, as "é" typed as one character.
+        String value = raw == null ? "" : withoutFormat(java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC))
                 .replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]", " ")
                 .replaceAll("\\s+", " ").strip();
         if (value.isEmpty() || value.codePointCount(0, value.length()) > NAME_MAX) {

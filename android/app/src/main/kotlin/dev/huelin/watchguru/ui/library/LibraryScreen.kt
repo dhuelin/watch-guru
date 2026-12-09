@@ -1,8 +1,10 @@
 package dev.huelin.watchguru.ui.library
 
 import androidx.annotation.StringRes
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,9 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +32,7 @@ import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -36,6 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,12 +55,20 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
+import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
+import dev.huelin.watchguru.data.CollectionLayout
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.LayoutToggle
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
+import dev.huelin.watchguru.ui.components.RowCard
+import dev.huelin.watchguru.ui.components.RowCardList
+import dev.huelin.watchguru.ui.components.SelectionMark
+import dev.huelin.watchguru.ui.components.SelectionTopBar
 import dev.huelin.watchguru.ui.components.SkeletonList
+import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.navigation.TitleId
@@ -63,9 +82,38 @@ fun LibraryScreen(
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
+    // Posters unless rows were chosen: the shelf is the library's own look.
+    val layout = viewModel.layout.collectAsStateWithLifecycle().value ?: CollectionLayout.GRID
+    // Ticked items while selecting (#159), else null.
+    val selection by viewModel.selection.collectAsStateWithLifecycle()
+
+    // Back leaves selection before it leaves the screen.
+    BackHandler(enabled = selection != null) { viewModel.clearSelection() }
+
+    // A tap opens, or ticks while selecting; a long press starts selecting.
+    fun tapOn(item: WatchlistItemResponse) {
+        if (selection != null) viewModel.toggleSelection(item.id) else onOpenTitle(TitleId(item.title.id))
+    }
+    fun longPressOn(item: WatchlistItemResponse) {
+        if (selection != null) viewModel.toggleSelection(item.id) else viewModel.startSelection(item.id)
+    }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_library)) }) },
+        topBar = {
+            val ticked = selection
+            if (ticked != null) {
+                SelectionTopBar(
+                    count = ticked.size,
+                    onClose = viewModel::clearSelection,
+                    onSet = viewModel::applyToSelection,
+                )
+            } else {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.tab_library)) },
+                    actions = { LayoutToggle(layout = layout, onChange = viewModel::setLayout) },
+                )
+            }
+        },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             Row(
@@ -91,6 +139,23 @@ fun LibraryScreen(
 
             val content = items.contentOrNull()
             when {
+                content != null && layout == CollectionLayout.LIST -> LazyColumn(
+                    // A readable width on a tablet, centred, rather than rows
+                    // with a bar running across the whole screen.
+                    modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
+                    contentPadding = RowCardList.contentPadding,
+                    verticalArrangement = RowCardList.spacing,
+                ) {
+                    items(content, key = { it.id }) { item ->
+                        LibraryRow(
+                            item = item,
+                            selected = selection?.let { item.id in it },
+                            onOpen = { tapOn(item) },
+                            onLongPress = { longPressOn(item) },
+                        )
+                    }
+                }
+
                 // A shelf of posters: about three across on a phone, as many
                 // as fit on a tablet. Posters are what people recognise a title by.
                 content != null -> LazyVerticalGrid(
@@ -100,8 +165,13 @@ fun LibraryScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    items(content, key = { it.id }) { item ->
-                        LibraryPosterCell(item = item, onOpen = { onOpenTitle(TitleId(item.title.id)) })
+                    gridItems(content, key = { it.id }) { item ->
+                        LibraryPosterCell(
+                            item = item,
+                            selected = selection?.let { item.id in it },
+                            onOpen = { tapOn(item) },
+                            onLongPress = { longPressOn(item) },
+                        )
                     }
                 }
 
@@ -125,8 +195,15 @@ fun LibraryScreen(
  * One title on the shelf: its poster with how far in along the bottom edge,
  * then its name and where it stands. One node for TalkBack.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LibraryPosterCell(item: WatchlistItemResponse, onOpen: () -> Unit) {
+private fun LibraryPosterCell(
+    item: WatchlistItemResponse,
+    /** Null when not selecting; otherwise whether this one is ticked. */
+    selected: Boolean?,
+    onOpen: () -> Unit,
+    onLongPress: () -> Unit,
+) {
     val style = item.status.style()
     val completed = item.status == WatchlistItemResponse.Status.COMPLETED
 
@@ -134,11 +211,22 @@ private fun LibraryPosterCell(item: WatchlistItemResponse, onOpen: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onOpen)
-            .semantics(mergeDescendants = true) {},
+            .combinedClickable(
+                onClick = onOpen,
+                onLongClick = onLongPress,
+                onLongClickLabel = stringResource(R.string.action_select),
+            )
+            .semantics(mergeDescendants = true) { if (selected != null) this.selected = selected },
     ) {
         Box {
             Poster(url = item.title.posterUrl, title = item.title.primaryTitle, modifier = Modifier.fillMaxWidth())
+            if (selected != null) {
+                SelectionMark(
+                    selected = selected,
+                    onArtwork = true,
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                )
+            }
             val progress = item.progress
             if (completed) {
                 Icon(
@@ -198,6 +286,132 @@ private fun LibraryPosterCell(item: WatchlistItemResponse, onOpen: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 1.dp),
             )
+        }
+    }
+}
+
+/**
+ * One title as a row, the same height as every other: a poster beside three
+ * lines that are always there, like a connection in the SBB app.
+ *
+ * 1. the name, on one line;
+ * 2. for a series under way, a bar of how far in with "watched/aired" at its
+ *    end; otherwise what it is and when ("Film · 2019");
+ * 3. where it stands, with a short fact on the right: episodes left, a film's
+ *    running time, or the completed check.
+ *
+ * A line with nothing to say still holds its place, so a long name or a film
+ * never makes a row taller than the next.
+ */
+@Composable
+private fun LibraryRow(
+    item: WatchlistItemResponse,
+    /** Null when not selecting; otherwise whether this one is ticked. */
+    selected: Boolean?,
+    onOpen: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    val style = item.status.style()
+    val completed = item.status == WatchlistItemResponse.Status.COMPLETED
+    val progress = item.progress?.takeIf { !completed && it.airedEpisodes > 0 }
+
+    RowCard(onClick = onOpen, onLongClick = onLongPress, onLongClickLabel = stringResource(R.string.action_select)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(TitleRowMetrics.padding)
+                .semantics(mergeDescendants = true) { if (selected != null) this.selected = selected },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (selected != null) {
+                SelectionMark(selected = selected, modifier = Modifier.padding(end = 12.dp))
+            }
+            Poster(url = item.title.posterUrl, title = item.title.primaryTitle, modifier = Modifier.width(TitleRowMetrics.posterWidth))
+
+            Column(
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(TitleRowMetrics.lineSpacing),
+            ) {
+                Text(
+                    text = item.title.primaryTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    // More lines at the largest font sizes, where one line
+                    // holds two words.
+                    maxLines = TitleRowMetrics.titleMaxLines(),
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                if (progress != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LinearProgressIndicator(
+                            progress = { progress.watchedEpisodes.toFloat() / progress.airedEpisodes },
+                            modifier = Modifier
+                                .weight(1f)
+                                // The count beside it says the same; a
+                                // percentage on top of it is noise for TalkBack.
+                                .clearAndSetSemantics {},
+                        )
+                        val spoken = stringResource(R.string.library_progress_short, progress.watchedEpisodes, progress.airedEpisodes)
+                        Text(
+                            text = "${progress.watchedEpisodes}/${progress.airedEpisodes}",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .clearAndSetSemantics { contentDescription = spoken },
+                        )
+                    }
+                } else {
+                    val type = stringResource(
+                        if (item.title.titleType == TitleResponse.TitleType.MOVIE) R.string.title_type_film else R.string.title_type_series,
+                    )
+                    Text(
+                        text = listOfNotNull(type, item.title.releaseDate?.year?.toString()).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Icon and label alongside the colour: status is never
+                    // conveyed by colour alone.
+                    Icon(
+                        imageVector = style.icon,
+                        contentDescription = null,
+                        tint = style.color,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = stringResource(style.label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = style.color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 4.dp).weight(1f),
+                    )
+                    val runtime = item.title.runtimeMinutes?.takeIf { it > 0 && item.title.titleType == TitleResponse.TitleType.MOVIE }
+                    when {
+                        completed -> Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = Color(0xFF2FB36B),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        progress != null && progress.airedEpisodes > progress.watchedEpisodes -> Text(
+                            text = stringResource(R.string.library_episodes_left, progress.airedEpisodes - progress.watchedEpisodes),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        runtime != null -> Text(
+                            text = stringResource(R.string.detail_runtime_minutes, runtime),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
     }
 }

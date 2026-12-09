@@ -18,6 +18,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -69,7 +70,7 @@ class FriendsViewModel @Inject constructor(
     private val _newestRecommendation = MutableStateFlow<RecommendationResponse?>(null)
     val newestRecommendation: StateFlow<RecommendationResponse?> = _newestRecommendation.asStateFlow()
 
-    /** "Want to watch" taps on feed cards, by title. */
+    /** "Add to watchlist" taps on feed cards, by title. */
     private val _wanted = MutableStateFlow<Map<Long, WantState>>(emptyMap())
     val wanted: StateFlow<Map<Long, WantState>> = _wanted.asStateFlow()
 
@@ -90,6 +91,8 @@ class FriendsViewModel @Inject constructor(
     init {
         load()
         observeQuery()
+        // Somebody just blocked leaves the feed and the results.
+        viewModelScope.launch { social.peopleChanges.drop(1).collect { load() } }
     }
 
     fun load() {
@@ -308,7 +311,7 @@ class FriendsViewModel @Inject constructor(
 /** The foot of the feed: nothing more, more to fetch, fetching, or a fetch that failed. */
 enum class FeedMore { NONE, IDLE, LOADING, FAILED }
 
-/** Where a feed card's "Want to watch" stands. */
+/** Where a feed card's "Add to watchlist" stands. */
 enum class WantState { ADDING, ADDED, ALREADY_IN_LIBRARY }
 
 /** Likes on a feed entry as shown: how many, and whether the user is one of them. */

@@ -50,6 +50,49 @@ open class WatchHistoryControllerAPI {
     }
 
     /**
+
+     - parameter from: (query)  (optional)
+     - parameter to: (query)  (optional)
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: [ComingUpResponse]
+     */
+    open class func getComingUp(from: Date? = nil, to: Date? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [ComingUpResponse] {
+        return try await getComingUpWithRequestBuilder(from: from, to: to, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - GET /api/v1/me/coming-up
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter from: (query)  (optional)
+     - parameter to: (query)  (optional)
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<[ComingUpResponse]> 
+     */
+    open class func getComingUpWithRequestBuilder(from: Date? = nil, to: Date? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[ComingUpResponse]> {
+        let localVariablePath = "/api/v1/me/coming-up"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "from": (wrappedValue: from?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "to": (wrappedValue: to?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+        ])
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<[ComingUpResponse]>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
      * enum for parameter type
      */
     public enum ModelType_getHistory: String, Sendable, CaseIterable {
@@ -277,6 +320,43 @@ open class WatchHistoryControllerAPI {
         let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
 
         let localVariableRequestBuilder: RequestBuilder<WatchEventResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
+     - parameter markSeasonWatched: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: BulkMarkResponse
+     */
+    open class func markSeasonWatched(markSeasonWatched: MarkSeasonWatched, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> BulkMarkResponse {
+        return try await markSeasonWatchedWithRequestBuilder(markSeasonWatched: markSeasonWatched, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - POST /api/v1/me/watch-events/episodes/season
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter markSeasonWatched: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<BulkMarkResponse> 
+     */
+    open class func markSeasonWatchedWithRequestBuilder(markSeasonWatched: MarkSeasonWatched, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<BulkMarkResponse> {
+        let localVariablePath = "/api/v1/me/watch-events/episodes/season"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: markSeasonWatched, codableHelper: apiConfiguration.codableHelper)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<BulkMarkResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
     }

@@ -54,12 +54,61 @@ final class LibraryModel {
     /// there.
     func remove(_ item: WatchlistItemResponse) async {
         guard let before = state.value else { return }
-        state = .content(before.filter { $0.id != item.id })
+        let remaining = before.filter { $0.id != item.id }
+        // Empty rather than an empty list, so the screen says the library
+        // is empty instead of showing nothing under the chips.
+        state = remaining.isEmpty ? .empty : .content(remaining)
 
         // Queued counts as done for the undo snackbar: the row is gone locally
         // and the removal will reach the server. Only a refusal puts it back.
         if case .failed = await offline.removeFromLibrary(itemId: item.id) {
             state = .content(before)
         }
+    }
+
+    /// Gives several titles one of the quick statuses at once (#159).
+    ///
+    /// Optimistic, like removal: the rows change at once, and a title the
+    /// filter no longer covers leaves the list. Sent one by one through the
+    /// queue, so a selection made on a train still lands. A refusal from the
+    /// server reloads, so the screen shows what was actually kept.
+    ///
+    /// - Returns: whether every change was sent or queued, for the haptic.
+    @discardableResult
+    func setStatus(_ status: QuickStatus, itemIds: Set<Int64>) async -> Bool {
+        guard let before = state.value, !itemIds.isEmpty else { return false }
+        let changing = before.filter { itemIds.contains($0.id) && $0.status != status.itemStatus }
+        guard !changing.isEmpty else { return false }
+
+        let after: [WatchlistItemResponse] = before.compactMap { item in
+            guard itemIds.contains(item.id) else { return item }
+            if let filter, filter.rawValue != status.rawValue { return nil }
+            var changed = item
+            changed.status = status.itemStatus
+            return changed
+        }
+        state = after.isEmpty ? .empty : .content(after)
+
+        var refused = false
+        for item in changing {
+            let written = await offline.updateLibraryItem(
+                itemId: item.id, UpdateWatchlistItem(status: status.updateStatus))
+            if case .failed = written { refused = true }
+        }
+        if refused { await load() }
+        return !refused
+    }
+
+    /// Takes several titles out of the library at once.
+    func remove(itemIds: Set<Int64>) async {
+        guard let before = state.value, !itemIds.isEmpty else { return }
+        let remaining = before.filter { !itemIds.contains($0.id) }
+        state = remaining.isEmpty ? .empty : .content(remaining)
+
+        var refused = false
+        for id in itemIds {
+            if case .failed = await offline.removeFromLibrary(itemId: id) { refused = true }
+        }
+        if refused { await load() }
     }
 }

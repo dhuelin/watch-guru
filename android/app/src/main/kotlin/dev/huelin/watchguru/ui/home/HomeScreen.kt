@@ -19,6 +19,23 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CalendarViewWeek
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.selected
+import dev.huelin.watchguru.data.ComingUpLayout
+import dev.huelin.watchguru.data.HomeSection
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -35,6 +52,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +72,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.ui.components.CheckCircleButton
@@ -72,6 +91,7 @@ import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.components.markAction
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.card
+import kotlinx.coroutines.delay
 
 /**
  * Up Next: what to put on now.
@@ -85,8 +105,13 @@ import dev.huelin.watchguru.ui.theme.card
 fun HomeScreen(
     onOpenTitle: (TitleId) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
+    comingUpViewModel: ComingUpViewModel = hiltViewModel(),
 ) {
     val upNext by viewModel.upNext.collectAsStateWithLifecycle()
+    val section by comingUpViewModel.section.collectAsStateWithLifecycle()
+    val layout by comingUpViewModel.layout.collectAsStateWithLifecycle()
+    val comingUp by comingUpViewModel.state.collectAsStateWithLifecycle()
+    val window by comingUpViewModel.window.collectAsStateWithLifecycle()
     val marking by viewModel.marking.collectAsStateWithLifecycle()
     val lastMarked by viewModel.lastMarked.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
@@ -97,10 +122,29 @@ fun HomeScreen(
     // from another app. Either way something may have been marked meanwhile.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) viewModel.onResume()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.onResume()
+                comingUpViewModel.onResume()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Plex, Jellyfin, Emby and Trakt record episodes on the server while this
+    // screen is open, with nothing telling the app. While Up Next is in front,
+    // it re-reads quietly every couple of minutes, so a synced episode leaves
+    // the queue without a pull to refresh. Stops whenever the screen is
+    // covered or the app is in the background, and starts again on return.
+    val currentSection by rememberUpdatedState(section)
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(QUIET_REFRESH_MILLIS)
+                // Coming Up is air dates, which move in days, not minutes.
+                if (currentSection == HomeSection.UP_NEXT) viewModel.refresh()
+            }
+        }
     }
 
     val markedText = lastMarked?.let {
@@ -131,11 +175,50 @@ fun HomeScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            // Named for what it shows rather than for the tab: "Home" says
-            // where you are, "Up Next" says what the list is.
-            TopAppBar(title = { Text(stringResource(R.string.title_up_next)) })
+            Column {
+                // Named for what it shows rather than for the tab: "Home" says
+                // where you are, "Up Next" says what the list is.
+                TopAppBar(
+                    title = {
+                        Text(
+                            stringResource(
+                                if (section == HomeSection.UP_NEXT) R.string.title_up_next else R.string.title_coming_up,
+                            ),
+                        )
+                    },
+                    actions = {
+                        if (section == HomeSection.COMING_UP) {
+                            LayoutMenu(layout, comingUpViewModel::selectLayout)
+                        }
+                    },
+                )
+                SectionPicker(
+                    section = section,
+                    onSelect = comingUpViewModel::selectSection,
+                    modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                )
+            }
         },
     ) { padding ->
+        if (section == HomeSection.COMING_UP) {
+            val days = comingUp.contentOrNull()
+            when {
+                days != null -> ComingUpContent(
+                    byDay = days,
+                    layout = layout,
+                    window = window,
+                    onOpen = { onOpenTitle(TitleId(it.first.titleId)) },
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                )
+                comingUp is UiState.Error -> ErrorView(
+                    failure = (comingUp as UiState.Error).failure,
+                    onRetry = comingUpViewModel::refresh,
+                    modifier = Modifier.padding(padding),
+                )
+                else -> SkeletonList(modifier = Modifier.padding(padding), posterWidth = 42.dp)
+            }
+            return@Scaffold
+        }
         val content = upNext.contentOrNull()
         when {
             content != null -> UpNextShelves(
@@ -166,8 +249,67 @@ fun HomeScreen(
     }
 }
 
+/** Up next or Coming up, as a two-segment switch under the title. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SectionPicker(section: HomeSection, onSelect: (HomeSection) -> Unit, modifier: Modifier = Modifier) {
+    val options = listOf(
+        HomeSection.UP_NEXT to R.string.title_up_next,
+        HomeSection.COMING_UP to R.string.title_coming_up,
+    )
+    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, (option, label) ->
+            SegmentedButton(
+                selected = section == option,
+                onClick = { onSelect(option) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+            ) {
+                Text(stringResource(label))
+            }
+        }
+    }
+}
+
+/** Coming up's layout: list, week or month, from the top bar. */
+@Composable
+private fun LayoutMenu(layout: ComingUpLayout, onSelect: (ComingUpLayout) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val icon = when (layout) {
+        ComingUpLayout.LIST -> Icons.AutoMirrored.Outlined.ViewList
+        ComingUpLayout.WEEK -> Icons.Outlined.CalendarViewWeek
+        ComingUpLayout.MONTH -> Icons.Outlined.CalendarMonth
+    }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(icon, contentDescription = stringResource(R.string.coming_up_show_as))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(
+                ComingUpLayout.LIST to R.string.coming_up_layout_list,
+                ComingUpLayout.WEEK to R.string.coming_up_layout_week,
+                ComingUpLayout.MONTH to R.string.coming_up_layout_month,
+            ).forEach { (option, label) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = {
+                        onSelect(option)
+                        open = false
+                    },
+                    trailingIcon = {
+                        if (option == layout) Icon(Icons.Outlined.Check, contentDescription = null)
+                    },
+                    modifier = Modifier.semantics { selected = option == layout },
+                )
+            }
+        }
+    }
+}
+
 /** How many series get a large card: enough to swipe through, few enough that the queue is in reach. */
 private const val HERO_COUNT = 5
+
+/** How often an open Up Next re-reads itself, to pick up server-side syncs. */
+private const val QUIET_REFRESH_MILLIS = 120_000L
 
 /**
  * The series most recently watched as a row of large episode stills to swipe
@@ -391,21 +533,26 @@ private fun UpNextQueueRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (entry.airedEpisodes > 0) {
-                        val progressLabel = pluralStringResource(
-                            R.plurals.cd_progress,
-                            entry.airedEpisodes,
-                            entry.watchedEpisodes,
-                            entry.airedEpisodes,
-                        )
-                        LinearProgressIndicator(
-                            progress = { entry.watchedEpisodes.toFloat() / entry.airedEpisodes },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp)
-                                .semantics { contentDescription = progressLabel },
-                        )
-                    }
+                    // Always laid out, hidden when there is nothing to count,
+                    // so every queue row is the same height.
+                    val progressLabel = pluralStringResource(
+                        R.plurals.cd_progress,
+                        entry.airedEpisodes,
+                        entry.watchedEpisodes,
+                        entry.airedEpisodes,
+                    )
+                    val hasProgress = entry.airedEpisodes > 0
+                    LinearProgressIndicator(
+                        progress = { if (hasProgress) entry.watchedEpisodes.toFloat() / entry.airedEpisodes else 0f },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .alpha(if (hasProgress) 1f else 0f)
+                            .then(
+                                if (hasProgress) Modifier.semantics { contentDescription = progressLabel }
+                                else Modifier.clearAndSetSemantics {},
+                            ),
+                    )
                 }
 
                 CheckCircleButton(

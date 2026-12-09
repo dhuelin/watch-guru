@@ -1,7 +1,9 @@
 package dev.huelin.watchguru.ui.search
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,9 +12,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -46,6 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,11 +63,16 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.LibraryEntry
 import dev.huelin.watchguru.api.models.SearchHit
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
+import dev.huelin.watchguru.data.CollectionLayout
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.LayoutToggle
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
+import dev.huelin.watchguru.ui.components.SelectionMark
+import dev.huelin.watchguru.ui.components.SelectionTopBar
+import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
@@ -83,7 +95,21 @@ fun SearchScreen(
     val adding by viewModel.adding.collectAsStateWithLifecycle()
     val opening by viewModel.opening.collectAsStateWithLifecycle()
     val actionFailure by viewModel.actionFailure.collectAsStateWithLifecycle()
+    val chosenLayout by viewModel.layout.collectAsStateWithLifecycle()
+    // Ticked results while selecting (#159), else null.
+    val selection by viewModel.selection.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Back leaves selection before it leaves the screen.
+    BackHandler(enabled = selection != null) { viewModel.clearSelection() }
+
+    // A tap opens, or ticks while selecting; a long press starts selecting.
+    fun tapOn(hit: SearchHit) {
+        if (selection != null) viewModel.toggleSelection(hit) else viewModel.open(hit)
+    }
+    fun longPressOn(hit: SearchHit) {
+        if (selection != null) viewModel.toggleSelection(hit) else viewModel.startSelection(hit)
+    }
 
     // Collected here rather than handed down as state: each id is one
     // navigation, and the channel guarantees it happens exactly once.
@@ -103,48 +129,75 @@ fun SearchScreen(
     // than by whichever finished loading last.
     val state = if (isSearching) results else trending
 
-    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
+    // Until a layout is chosen, trending is a shelf of posters -- nobody is
+    // scanning it for a name they typed, so the artwork leads -- and results
+    // for a query are rows, where the year and rating beside each name tell
+    // two matches apart. Once chosen, both follow the choice.
+    val layout = chosenLayout ?: if (isSearching) CollectionLayout.LIST else CollectionLayout.GRID
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            selection?.let { ticked ->
+                SelectionTopBar(
+                    count = ticked.size,
+                    onClose = viewModel::clearSelection,
+                    onSet = viewModel::applyToSelection,
+                )
+            }
+        },
+    ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            SearchBar(
-                inputField = {
-                    SearchBarDefaults.InputField(
-                        query = query,
-                        onQueryChange = viewModel::onQueryChanged,
-                        onSearch = {},
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // In a box that takes the space, so the toggle stays at the
+                // trailing edge on a tablet, where the bar stops growing.
+                Box(modifier = Modifier.weight(1f)) {
+                    SearchBar(
+                        inputField = {
+                            SearchBarDefaults.InputField(
+                                query = query,
+                                onQueryChange = viewModel::onQueryChanged,
+                                onSearch = {},
+                                expanded = false,
+                                onExpandedChange = {},
+                                placeholder = { Text(stringResource(R.string.search_hint)) },
+                                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                                // Only once there is something to clear: an x in an
+                                // empty box is a control that does nothing.
+                                trailingIcon = if (query.isNotEmpty()) {
+                                    {
+                                        IconButton(onClick = viewModel::clearQuery) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Close,
+                                                contentDescription = stringResource(R.string.action_clear_search),
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
+                        },
                         expanded = false,
                         onExpandedChange = {},
-                        placeholder = { Text(stringResource(R.string.search_hint)) },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                        // Only once there is something to clear: an x in an
-                        // empty box is a control that does nothing.
-                        trailingIcon = if (query.isNotEmpty()) {
-                            {
-                                IconButton(onClick = viewModel::clearQuery) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = stringResource(R.string.action_clear_search),
-                                    )
-                                }
-                            }
-                        } else {
-                            null
-                        },
-                    )
-                },
-                expanded = false,
-                onExpandedChange = {},
-                // The screen's Scaffold has already cleared the status bar.
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            ) {}
+                        // The screen's Scaffold has already cleared the status bar.
+                        windowInsets = WindowInsets(0, 0, 0, 0),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {}
+                }
+                LayoutToggle(
+                    layout = layout,
+                    onChange = viewModel::setLayout,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
 
             val content = state.contentOrNull()
             when {
-                // Trending is a shelf of posters: nobody is scanning it for a
-                // name they typed, so the artwork leads. Results for a query
-                // stay rows, where the year and rating beside each name tell
-                // two matches apart.
-                content != null && !isSearching -> LazyVerticalGrid(
+                content != null && layout == CollectionLayout.GRID -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 96.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
@@ -154,8 +207,10 @@ fun SearchScreen(
                     // Labelled, because an unlabelled shelf of films on a
                     // search screen reads as results for something the user
                     // did not type.
-                    item(key = "trending-header", span = { GridItemSpan(maxLineSpan) }) {
-                        ShelfTitle(text = stringResource(R.string.trending_this_week))
+                    if (!isSearching) {
+                        item(key = "trending-header", span = { GridItemSpan(maxLineSpan) }) {
+                            ShelfTitle(text = stringResource(R.string.trending_this_week))
+                        }
                     }
                     gridItems(content, key = { it.providerId }) { hit ->
                         TrendingPosterCell(
@@ -163,17 +218,25 @@ fun SearchScreen(
                             addedAs = added[hit.providerId] ?: hit.library?.let(::libraryStatus),
                             adding = hit.providerId in adding,
                             opening = opening == hit.providerId,
-                            onOpen = { viewModel.open(hit) },
+                            selected = selection?.let { hit.providerId in it },
+                            onOpen = { tapOn(hit) },
+                            onLongPress = { longPressOn(hit) },
                             onAdd = { viewModel.addToLibrary(hit) },
                         )
                     }
                 }
 
                 content != null -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    // A readable width on a tablet, centred.
+                    modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
                     contentPadding = RowCardList.contentPadding,
                     verticalArrangement = RowCardList.spacing,
                 ) {
+                    if (!isSearching) {
+                        item(key = "trending-header") {
+                            ShelfTitle(text = stringResource(R.string.trending_this_week))
+                        }
+                    }
                     items(content, key = { it.providerId }) { hit ->
                         SearchResultRow(
                             hit = hit,
@@ -182,7 +245,9 @@ fun SearchScreen(
                             addedAs = added[hit.providerId] ?: hit.library?.let(::libraryStatus),
                             adding = hit.providerId in adding,
                             opening = opening == hit.providerId,
-                            onOpen = { viewModel.open(hit) },
+                            selected = selection?.let { hit.providerId in it },
+                            onOpen = { tapOn(hit) },
+                            onLongPress = { longPressOn(hit) },
                             onAdd = { viewModel.addToLibrary(hit) },
                         )
                     }
@@ -221,18 +286,30 @@ private fun SearchResultRow(
     addedAs: WatchlistItemResponse.Status?,
     adding: Boolean,
     opening: Boolean,
+    /** Null when not selecting; otherwise whether this one is ticked. */
+    selected: Boolean?,
     onOpen: () -> Unit,
+    onLongPress: () -> Unit,
     onAdd: () -> Unit,
 ) {
-    RowCard(onClick = onOpen, enabled = !opening) {
+    RowCard(
+        onClick = onOpen,
+        enabled = !opening,
+        onLongClick = onLongPress,
+        onLongClickLabel = stringResource(R.string.action_select),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
+                .semantics { if (selected != null) this.selected = selected },
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (selected != null) {
+                SelectionMark(selected = selected, modifier = Modifier.padding(end = 12.dp))
+            }
             Box(contentAlignment = Alignment.Center) {
-                Poster(url = hit.posterUrl, title = hit.title, modifier = Modifier.width(64.dp))
+                Poster(url = hit.posterUrl, title = hit.title, modifier = Modifier.width(TitleRowMetrics.posterWidth))
                 // Over the poster, because opening a result now waits on an import
                 // and a tap with no visible answer gets tapped again.
                 if (opening) {
@@ -243,15 +320,19 @@ private fun SearchResultRow(
                 }
             }
 
+            // Three lines, always: the third holds its place when the title is
+            // not in the library yet, so every result is the same height, as
+            // in the Library's rows.
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(TitleRowMetrics.lineSpacing),
             ) {
                 Text(
                     text = hit.title,
                     style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
+                    maxLines = TitleRowMetrics.titleMaxLines(),
                     overflow = TextOverflow.Ellipsis,
                 )
                 // Read before buildString, not inside it: stringResource is a
@@ -271,20 +352,32 @@ private fun SearchResultRow(
                         // titles genuinely have no rating yet.
                         hit.providerRating?.let { append(" · ${it.stripTrailingZeros().toPlainString()}") }
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                if (addedAs != null) {
-                    AddedBadge(addedAs)
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (addedAs != null) {
+                        AddedBadge(addedAs)
+                    } else {
+                        // An empty line of the badge's height.
+                        Text(text = " ", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 2.dp).heightIn(min = 16.dp).clearAndSetSemantics {})
+                    }
                 }
             }
 
-            AddControl(
-                title = hit.title,
-                added = addedAs != null,
-                adding = adding,
-                onAdd = onAdd,
-            )
+            // No add control while selecting: a tap there would add one
+            // title instead of ticking it. The spinner stays, for a quick
+            // status still on its way.
+            if (selected == null || adding) {
+                AddControl(
+                    title = hit.title,
+                    added = addedAs != null,
+                    adding = adding,
+                    onAdd = onAdd,
+                )
+            }
         }
     }
 }
@@ -294,13 +387,17 @@ private fun SearchResultRow(
  * corner, and the name under it. The poster and name open the title; the
  * control adds it without opening anything.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrendingPosterCell(
     hit: SearchHit,
     addedAs: WatchlistItemResponse.Status?,
     adding: Boolean,
     opening: Boolean,
+    /** Null when not selecting; otherwise whether this one is ticked. */
+    selected: Boolean?,
     onOpen: () -> Unit,
+    onLongPress: () -> Unit,
     onAdd: () -> Unit,
 ) {
     Box {
@@ -308,11 +405,23 @@ private fun TrendingPosterCell(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.small)
-                .clickable(enabled = !opening, onClick = onOpen)
-                .semantics(mergeDescendants = true) {},
+                .combinedClickable(
+                    enabled = !opening,
+                    onClick = onOpen,
+                    onLongClick = onLongPress,
+                    onLongClickLabel = stringResource(R.string.action_select),
+                )
+                .semantics(mergeDescendants = true) { if (selected != null) this.selected = selected },
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Poster(url = hit.posterUrl, title = hit.title, modifier = Modifier.fillMaxWidth())
+                if (selected != null) {
+                    SelectionMark(
+                        selected = selected,
+                        onArtwork = true,
+                        modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                    )
+                }
                 if (opening) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
@@ -331,7 +440,8 @@ private fun TrendingPosterCell(
         }
         // On artwork every state needs its own backdrop, or the check and
         // the spinner are only as legible as the poster lets them be.
-        AddControl(
+        // Hidden while selecting, so a tap on the corner ticks, not adds.
+        if (selected == null || adding) AddControl(
             title = hit.title,
             added = addedAs != null,
             adding = adding,
