@@ -1,10 +1,12 @@
 import Foundation
 import Testing
+import WatchGuruAPI
 @testable import WatchGuru
 
 /// The calendar's days: a bare air date from the server must land on the
 /// same day of the user's own calendar wherever they are, and the window the
 /// calendar asks for must cover what the week and month views show.
+@MainActor
 struct ComingUpTests {
 
     private func calendar(_ zone: String, firstWeekday: Int = 2) -> Calendar {
@@ -50,5 +52,34 @@ struct ComingUpTests {
         let days = zurich.dateComponents([.day], from: window.lowerBound, to: window.upperBound).day!
         #expect(days == ComingUpModel.windowDays - 1)
         #expect(window.contains(zurich.startOfDay(for: now)))
+    }
+
+    private func episode(_ id: Int64, title: Int64, season: Int, number: Int, day: Int,
+                         kind: ComingUpResponse.Kind = .episode) -> ComingUpResponse {
+        ComingUpResponse(
+            airDate: utcMidnight(2026, 12, day),
+            code: String(format: "S%02dE%02d", season, number),
+            episodeId: id, episodeName: "Name \(number)", episodeNumber: number, kind: kind,
+            primaryTitle: "Series \(title)", seasonNumber: season, titleId: title
+        )
+    }
+
+    @Test("a season dropped in one day is one row with a range, premiere badge first")
+    func seasonDrop() {
+        let zurich = calendar("Europe/Zurich")
+        let rows = ComingUpEntry.rows(from: [
+            episode(1, title: 7, season: 2, number: 1, day: 12, kind: .seasonPremiere),
+            episode(2, title: 7, season: 2, number: 2, day: 12),
+            episode(3, title: 7, season: 2, number: 8, day: 12, kind: .seasonFinale),
+            episode(4, title: 9, season: 1, number: 3, day: 12),
+            episode(5, title: 7, season: 2, number: 9, day: 19),
+        ], calendar: zurich)
+
+        #expect(rows.count == 3)
+        #expect(rows[0].episodes.count == 3)
+        #expect(rows[0].kind == .seasonPremiere)
+        #expect(rows[0].episodeLine.hasPrefix("S02E01–E08 · "))
+        #expect(rows[1].episodeLine == "S01E03 · Name 3")
+        #expect(rows[2].episodes.count == 1)
     }
 }

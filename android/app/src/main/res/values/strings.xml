@@ -830,12 +830,12 @@
         <item quantity="other">%1$d episodes</item>
     </plurals>
     <!-- Coming up (release calendar) -->
-    <string name="title_coming_up">Coming up</string>
+    <string name="title_coming_up">Coming Up</string>
     <string name="coming_up_show_as">Show as</string>
     <string name="coming_up_layout_list">List</string>
     <string name="coming_up_layout_week">Week</string>
     <string name="coming_up_layout_month">Month</string>
-    <string name="coming_up_empty">Nothing coming up. New episodes of the series in your library show up here.</string>
+    <string name="coming_up_empty">Nothing coming up. When new episodes of your series are announced, they show up here.</string>
     <string name="coming_up_today">Today</string>
     <string name="coming_up_tomorrow">Tomorrow</string>
     <string name="coming_up_later">Later</string>

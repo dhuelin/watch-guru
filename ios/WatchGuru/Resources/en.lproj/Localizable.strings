@@ -108,12 +108,12 @@
 "Start a series and it will show up here." = "Start a series and it will show up here.";
 "Up Next" = "Up Next";
 /* Coming up (release calendar) */
-"Coming up" = "Coming up";
+"Coming Up" = "Coming Up";
 "Show as" = "Show as";
 "List" = "List";
 "Week" = "Week";
 "Nothing coming up" = "Nothing coming up";
-"New episodes of the series in your library show up here." = "New episodes of the series in your library show up here.";
+"When new episodes of your series are announced, they show up here." = "When new episodes of your series are announced, they show up here.";
 "Later" = "Later";
 "Today" = "Today";
 "Tomorrow" = "Tomorrow";

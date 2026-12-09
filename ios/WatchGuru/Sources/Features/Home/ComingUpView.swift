@@ -40,7 +40,8 @@ struct ComingUpView: View {
     private var content: some View {
         if let entries = model.state.value {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                // Lazy: Later can hold months of a daily show.
+                LazyVStack(alignment: .leading, spacing: 16) {
                     switch layout {
                     case .list:
                         ComingUpList(entries: entries, today: model.today, open: open)
@@ -83,7 +84,7 @@ private struct ComingUpList: View {
             ContentUnavailableView(
                 "Nothing coming up",
                 systemImage: "calendar",
-                description: Text("New episodes of the series in your library show up here.")
+                description: Text("When new episodes of your series are announced, they show up here.")
             )
             .padding(.top, 40)
         } else {
@@ -97,8 +98,23 @@ private struct ComingUpList: View {
                 EpisodeCard(entries: soon[day] ?? [], showDate: false, open: open)
             }
             if !later.isEmpty {
+                // Later by month, each month's rows one by one so a long
+                // stretch of a daily show loads as it scrolls.
+                let months = Dictionary(grouping: later) {
+                    calendar.dateInterval(of: .month, for: $0.day)?.start ?? $0.day
+                }
                 DayHeader(title: String(localized: "Later"), subtitle: nil)
-                EpisodeCard(entries: later, showDate: true, open: open)
+                ForEach(months.keys.sorted(), id: \.self) { month in
+                    Text(month.formatted(.dateTime.month(.wide).year()))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(months[month] ?? []) { entry in
+                        ComingUpRow(entry: entry, showDate: true) { open(entry.response.titleId) }
+                            .background(Color.cardBackground,
+                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                }
             }
         }
     }
@@ -158,8 +174,8 @@ private struct ComingUpWeek: View {
             title: Self.rangeTitle(days, today: today, calendar: calendar),
             previousLabel: "Previous week",
             nextLabel: "Next week",
-            canGoBack: start > model.window.lowerBound,
-            canGoForward: next <= model.window.upperBound,
+            canGoBack: previous >= model.window.lowerBound,
+            canGoForward: (calendar.date(byAdding: .day, value: 6, to: next) ?? next) <= model.window.upperBound,
             back: { page(to: previous) },
             forward: { page(to: next) }
         )
@@ -178,6 +194,8 @@ private struct ComingUpWeek: View {
                 }
             }
         }
+        // Seven cells must fit across: cap the type size rather than overflow.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
 
         SelectedDay(day: chosen, entries: model.entries(on: chosen), today: today, open: open)
     }
@@ -230,8 +248,11 @@ private struct ComingUpMonth: View {
             title: start.formatted(.dateTime.month(.wide).year()),
             previousLabel: "Previous month",
             nextLabel: "Next month",
-            canGoBack: start > model.window.lowerBound,
-            canGoForward: next <= model.window.upperBound,
+            // Only months wholly inside what was loaded: a month half
+            // outside it would show days as empty that were never asked for.
+            canGoBack: previous >= model.window.lowerBound,
+            canGoForward: (calendar.dateInterval(of: .month, for: next)
+                .flatMap { calendar.date(byAdding: .day, value: -1, to: $0.end) } ?? next) <= model.window.upperBound,
             back: { page(to: previous) },
             forward: { page(to: next) }
         )
@@ -262,6 +283,8 @@ private struct ComingUpMonth: View {
                 }
             }
         }
+        // Seven cells must fit across: cap the type size rather than overflow.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
 
         SelectedDay(day: chosen, entries: model.entries(on: chosen), today: today, open: open)
     }
@@ -433,6 +456,7 @@ private struct ComingUpRow: View {
                 PosterView(url: response.posterUrl.flatMap(URL.init(string:)), title: response.primaryTitle)
                     .frame(width: large ? 64 : 42)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(response.primaryTitle)
@@ -442,14 +466,14 @@ private struct ComingUpRow: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(large ? 3 : 1)
-                    if let badge = KindBadge.text(for: response.kind) {
+                    if let badge = KindBadge.text(for: entry.kind) {
                         Text(badge)
                             .font(.caption2.weight(.heavy))
                             .textCase(.uppercase)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
-                            .foregroundStyle(Color.orange)
-                            .background(Color.orange.opacity(0.16), in: RoundedRectangle(cornerRadius: 6))
+                            .foregroundStyle(Color.accentColor)
+                            .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 6))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

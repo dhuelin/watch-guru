@@ -777,12 +777,12 @@
         <item quantity="other">%1$d Folgen</item>
     </plurals>
     <!-- Coming up (release calendar) -->
-    <string name="title_coming_up">Demnächst</string>
+    <string name="title_coming_up">Kalender</string>
     <string name="coming_up_show_as">Anzeigen als</string>
     <string name="coming_up_layout_list">Liste</string>
     <string name="coming_up_layout_week">Woche</string>
     <string name="coming_up_layout_month">Monat</string>
-    <string name="coming_up_empty">Nichts in Sicht. Neue Folgen der Serien in deiner Bibliothek erscheinen hier.</string>
+    <string name="coming_up_empty">Nichts in Sicht. Sobald neue Folgen deiner Serien angekündigt sind, erscheinen sie hier.</string>
     <string name="coming_up_today">Heute</string>
     <string name="coming_up_tomorrow">Morgen</string>
     <string name="coming_up_later">Später</string>

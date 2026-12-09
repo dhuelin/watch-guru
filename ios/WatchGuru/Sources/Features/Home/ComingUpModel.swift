@@ -29,33 +29,65 @@ enum ComingUpLayout: String, CaseIterable, Identifiable {
     }
 }
 
-/// One episode on the calendar, with the day it airs as a day of the user's
-/// own calendar.
+/// One row of the calendar: a series' episodes airing on one day.
+///
+/// Usually one episode. A whole season dropped at once is one row, "S02E01–E08
+/// · 8 episodes", rather than eight rows saying the same thing, the way the
+/// tracking apps people already use show it.
 ///
 /// The server sends a bare date, which the generated client turns into
 /// midnight UTC. Read in a zone west of Greenwich that is the evening before,
 /// so the day is rebuilt from its UTC components here, once, and everything
 /// downstream works in local days.
 struct ComingUpEntry: Identifiable, Hashable {
-    let response: ComingUpResponse
+    /// In broadcast order, never empty.
+    let episodes: [ComingUpResponse]
     let day: Date
 
+    var response: ComingUpResponse { episodes[0] }
     var id: Int64 { response.episodeId }
 
-    init(_ response: ComingUpResponse, calendar: Calendar = .current) {
-        self.response = response
-        self.day = Self.localDay(fromUTCMidnight: response.airDate, calendar: calendar)
+    /// The one badge the row carries: a premiere before a finale, since a
+    /// dropped season holds both and the start is the news.
+    var kind: ComingUpResponse.Kind {
+        let order: [ComingUpResponse.Kind] = [.seriesPremiere, .seasonPremiere, .seasonFinale, .midSeasonFinale]
+        return order.first { kind in episodes.contains { $0.kind == kind } } ?? .episode
     }
 
-    nonisolated static func localDay(fromUTCMidnight date: Date, calendar: Calendar = .current) -> Date {
+    var episodeLine: String {
+        if episodes.count == 1 {
+            return response.episodeName.map { "\(response.code) · \($0)" } ?? response.code
+        }
+        let last = episodes[episodes.count - 1]
+        // "S02E01–E08", or "S02E09–S03E02" across a season boundary.
+        let lastCode = last.seasonNumber == response.seasonNumber ? String(last.code.dropFirst(3)) : last.code
+        let range = response.code + "–" + lastCode // not copy
+        return "\(range) · " + String(localized: "\(episodes.count) episodes")
+    }
+
+    /// Groups the server's list, already in day order, into rows: one per
+    /// series per day.
+    static func rows(from responses: [ComingUpResponse], calendar: Calendar = .current) -> [ComingUpEntry] {
+        var rows: [ComingUpEntry] = []
+        var index: [String: Int] = [:]
+        for response in responses {
+            let day = localDay(fromUTCMidnight: response.airDate, calendar: calendar)
+            let key = "\(response.titleId)|\(day.timeIntervalSinceReferenceDate)"
+            if let at = index[key] {
+                rows[at] = ComingUpEntry(episodes: rows[at].episodes + [response], day: day)
+            } else {
+                index[key] = rows.count
+                rows.append(ComingUpEntry(episodes: [response], day: day))
+            }
+        }
+        return rows
+    }
+
+    static func localDay(fromUTCMidnight date: Date, calendar: Calendar = .current) -> Date {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(secondsFromGMT: 0)!
         let parts = utc.dateComponents([.year, .month, .day], from: date)
         return calendar.date(from: parts).map { calendar.startOfDay(for: $0) } ?? date
-    }
-
-    var episodeLine: String {
-        response.episodeName.map { "\(response.code) · \($0)" } ?? response.code
     }
 }
 
@@ -64,7 +96,7 @@ struct ComingUpEntry: Identifiable, Hashable {
 final class ComingUpModel {
 
     /// The longest window the server serves in one go.
-    static let windowDays = 200
+    nonisolated static let windowDays = 200
 
     private(set) var state: ViewState<[ComingUpEntry]> = .loading
     /// The days the loaded window covers. Week and month paging stop at its
@@ -92,14 +124,26 @@ final class ComingUpModel {
             state = .loading
         }
         do {
-            let entries = try await client.comingUp(from: window.lowerBound, to: window.upperBound)
-                .map { ComingUpEntry($0, calendar: calendar) }
+            let responses = try await client.comingUp(from: window.lowerBound, to: window.upperBound)
+            let entries = ComingUpEntry.rows(from: responses, calendar: calendar)
             byDay = Dictionary(grouping: entries, by: \.day)
             // Content even when empty: the week and month views still draw
             // their calendar, and say there is nothing on it.
             state = .content(entries)
         } catch {
-            state = .failed(error)
+            // Switching away mid-load cancels the request; that is not a
+            // failure to show anyone.
+            guard !Task.isCancelled else {
+                if let current = state.value { state = .content(current) } else { state = .loading }
+                return
+            }
+            // A failed refresh keeps what was on screen rather than replacing
+            // a calendar with an error.
+            if let current = state.value {
+                state = .content(current)
+            } else {
+                state = .failed(error)
+            }
         }
     }
 

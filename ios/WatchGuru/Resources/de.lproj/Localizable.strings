@@ -104,12 +104,12 @@
 "Start a series and it will show up here." = "Starte eine Serie, dann erscheint sie hier.";
 "Up Next" = "Als Nächstes";
 /* Coming up (release calendar) */
-"Coming up" = "Demnächst";
+"Coming Up" = "Kalender";
 "Show as" = "Anzeigen als";
 "List" = "Liste";
 "Week" = "Woche";
 "Nothing coming up" = "Nichts in Sicht";
-"New episodes of the series in your library show up here." = "Neue Folgen der Serien in deiner Bibliothek erscheinen hier.";
+"When new episodes of your series are announced, they show up here." = "Sobald neue Folgen deiner Serien angekündigt sind, erscheinen sie hier.";
 "Later" = "Später";
 "Today" = "Heute";
 "Tomorrow" = "Morgen";

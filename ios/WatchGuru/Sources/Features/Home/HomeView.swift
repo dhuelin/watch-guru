@@ -63,8 +63,9 @@ struct HomeView: View {
     /// column is never empty while the list is not.
     private var shown: Int64? {
         // Coming up lists series that may have nothing to watch yet, so its
-        // choice stands on its own.
-        if section == .comingUp, let chosen { return chosen }
+        // choice stands on its own, and with none made the column says so
+        // rather than showing an unrelated Up Next series.
+        if section == .comingUp { return chosen }
         let entries = model?.state.value ?? []
         if let chosen, entries.contains(where: { $0.titleId == chosen }) { return chosen }
         return entries.first?.titleId
@@ -97,22 +98,27 @@ struct HomeView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             Picker("Home", selection: $section) {
                 Text("Up Next").tag(HomeSection.upNext)
-                Text("Coming up").tag(HomeSection.comingUp)
+                Text("Coming Up").tag(HomeSection.comingUp)
             }
             .pickerStyle(.segmented)
             .padding(.horizontal)
             .padding(.bottom, 8)
             .background(Color.screenBackground)
         }
-        .navigationTitle(section == .upNext ? "Up Next" : "Coming up")
+        .navigationTitle(section == .upNext ? "Up Next" : "Coming Up")
         .task(id: section) {
             guard section == .comingUp else { return }
-            if comingUp == nil {
+            if let comingUp {
+                // A first load cut short by switching away is tried again.
+                if comingUp.state.value == nil { await comingUp.load() }
+            } else {
                 let created = ComingUpModel(client: session.client)
                 comingUp = created
                 await created.load()
             }
         }
+        // A series chosen on one half means nothing on the other.
+        .onChange(of: section) { chosen = nil }
         .task {
             if model == nil {
                 let created = HomeModel(client: session.client, offline: session.offline)
