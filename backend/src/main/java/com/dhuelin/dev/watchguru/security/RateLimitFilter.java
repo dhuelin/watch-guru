@@ -68,6 +68,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             // Search-as-you-type, and the profiles it leads to. Generous for a
             // person, tight for a script walking every handle.
             new Rule("social-lookup", HttpMethod.GET, "/api/v1/social/users", 120),
+            // The handle hint while typing: one check per pause, so a person
+            // stays far below this; a script probing handles does not.
+            new Rule("social-handle", HttpMethod.GET, "/api/v1/social/handles/", 60),
             // Follow, block and profile edits: a person taps these, a bot
             // following thousands of accounts loops them.
             new Rule("social-write", HttpMethod.PUT, "/api/v1/social/", 60),

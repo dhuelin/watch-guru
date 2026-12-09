@@ -154,7 +154,10 @@ struct UserProfileView: View {
                             .font(.subheadline).multilineTextAlignment(.center)
                         HStack {
                             Button("Decline") {
-                                Task { await act { try await session.client.declineFollowRequest(handle: handle) } }
+                                Task {
+                                    await act { try await session.client.declineFollowRequest(handle: handle) }
+                                    await session.refreshFriendsBadge()
+                                }
                             }
                             .buttonStyle(.bordered)
                             Button("Accept") {

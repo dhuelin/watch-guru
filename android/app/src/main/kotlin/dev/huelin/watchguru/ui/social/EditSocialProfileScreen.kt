@@ -86,7 +86,9 @@ fun EditSocialProfileScreen(
             onBack()
         }
     }
-    BackHandler(enabled = !saved) { leave() }
+    // Only while there is something to lose, so predictive back still
+    // previews the way out otherwise.
+    BackHandler(enabled = !saved && viewModel.hasChanges()) { confirmingDiscard = true }
     if (confirmingDiscard) {
         AlertDialog(
             onDismissRequest = { confirmingDiscard = false },
@@ -140,7 +142,9 @@ fun EditSocialProfileScreen(
                         prefix = { Text("@") },
                         supportingText = {
                             // What the server said about the handle as typed,
-                            // read out as it changes; the rule otherwise.
+                            // read out once it arrives; the rule otherwise.
+                            // Only the result is a live region, so typing
+                            // does not make TalkBack read the rule each time.
                             val hint = when (handleCheck) {
                                 HandleCheckResponse.Result.AVAILABLE ->
                                     stringResource(R.string.social_handle_available, form.handle)
@@ -148,17 +152,21 @@ fun EditSocialProfileScreen(
                                     stringResource(R.string.social_handle_taken_hint, form.handle)
                                 HandleCheckResponse.Result.NOT_ALLOWED -> stringResource(R.string.social_handle_not_allowed)
                                 HandleCheckResponse.Result.INVALID -> stringResource(R.string.social_handle_needs_letter)
-                                HandleCheckResponse.Result.YOURS, null -> stringResource(R.string.social_handle_supporting)
+                                HandleCheckResponse.Result.YOURS, null -> null
                             }
-                            Text(
-                                hint,
-                                color = if (handleCheck == HandleCheckResponse.Result.AVAILABLE) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    androidx.compose.ui.graphics.Color.Unspecified
-                                },
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            )
+                            if (hint != null) {
+                                Text(
+                                    hint,
+                                    color = if (handleCheck == HandleCheckResponse.Result.AVAILABLE) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        androidx.compose.ui.graphics.Color.Unspecified
+                                    },
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                )
+                            } else {
+                                Text(stringResource(R.string.social_handle_supporting))
+                            }
                         },
                         isError = code == SocialCodes.HANDLE_TAKEN || code == SocialCodes.HANDLE_INVALID ||
                             handleCheck == HandleCheckResponse.Result.TAKEN ||

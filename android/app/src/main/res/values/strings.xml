@@ -422,6 +422,10 @@
     <string name="social_handle_taken_hint">@%1$s is taken</string>
     <string name="social_handle_not_allowed">That handle isn\'t allowed</string>
     <string name="social_handle_needs_letter">Use at least one letter</string>
+    <plurals name="social_waiting">
+        <item quantity="one">%d waiting</item>
+        <item quantity="other">%d waiting</item>
+    </plurals>
     <string name="social_intro_title">Find your friends</string>
     <string name="social_intro_body">Make a profile to find friends and follow each other. What you watch stays private unless you choose to share it with your followers.</string>
     <string name="social_create_profile">Create your profile</string>

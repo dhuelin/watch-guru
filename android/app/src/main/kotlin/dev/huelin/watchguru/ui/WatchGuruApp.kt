@@ -37,6 +37,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -123,11 +125,13 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     // ever sees of the app. Only the first call in a process does anything.
     LaunchedEffect(Unit) { ads.gather(context.findActivity()) }
 
+    // The number on the Friends tab: requests and recommendations waiting.
+    val friendsBadge: FriendsBadgeViewModel = hiltViewModel()
+    val friendsWaiting by friendsBadge.count.collectAsStateWithLifecycle()
+
     // On every return to the foreground, not on a timer: the moment worth
     // trying is when the user picks the phone up, which is also when the signal
     // is most likely to have come back.
-    val friendsBadge: FriendsBadgeViewModel = hiltViewModel()
-    val friendsWaiting by friendsBadge.count.collectAsStateWithLifecycle()
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -207,7 +211,16 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
                                 },
                                 icon = {
                                     if (destination == TopLevelDestination.FRIENDS && friendsWaiting > 0) {
-                                        BadgedBox(badge = { Badge { Text(friendsWaiting.toString()) } }) {
+                                        val waiting = pluralStringResource(
+                                            R.plurals.social_waiting, friendsWaiting, friendsWaiting,
+                                        )
+                                        BadgedBox(
+                                            badge = {
+                                                Badge(Modifier.semantics { contentDescription = waiting }) {
+                                                    Text(if (friendsWaiting > 99) "99+" else friendsWaiting.toString())
+                                                }
+                                            },
+                                        ) {
                                             Icon(destination.icon, contentDescription = null)
                                         }
                                     } else {

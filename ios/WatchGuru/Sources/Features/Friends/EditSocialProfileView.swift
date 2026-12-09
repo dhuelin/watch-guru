@@ -96,6 +96,11 @@ struct EditSocialProfileView: View {
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
             handleCheck = try? await session.client.checkHandle(handle)
+            // Said out loud too: the hint changes under the field, out of
+            // VoiceOver's focus.
+            if let message = handleCheckMessage {
+                AccessibilityNotification.Announcement(message).post()
+            }
         }
         .screenView(.friendsEdit)
     }
@@ -185,6 +190,16 @@ struct EditSocialProfileView: View {
         }
         .onChange(of: handle) { failure = nil }
         .onChange(of: name) { failure = nil }
+    }
+
+    private var handleCheckMessage: String? {
+        switch handleCheck {
+        case .available: String(localized: "@\(handle) is available")
+        case .taken: String(localized: "@\(handle) is taken")
+        case .notAllowed: String(localized: "That handle isn't allowed")
+        case .invalid: String(localized: "Use at least one letter")
+        case .yours, nil: nil
+        }
     }
 
     /// What the check said, worded for the person typing. Nothing while it

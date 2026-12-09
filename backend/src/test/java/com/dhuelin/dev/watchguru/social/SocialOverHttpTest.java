@@ -438,6 +438,13 @@ class SocialOverHttpTest {
         profile(alice, "alice9_" + seed, "Alice", "EVERYONE").andExpect(status().isOk());
         as(bob, get("/api/v1/social/handles/" + aliceHandle)).andExpect(jsonPath("$.result").value("TAKEN"));
         as(alice, get("/api/v1/social/handles/" + aliceHandle)).andExpect(jsonPath("$.result").value("AVAILABLE"));
+
+        // A banned account hears what saving would tell it.
+        profile(carol, carolHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+        sanction(carolHandle, "banned_at");
+        as(carol, get("/api/v1/social/handles/carol9_" + seed))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(SocialException.BANNED));
     }
 
     @Test

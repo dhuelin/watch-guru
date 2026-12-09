@@ -249,6 +249,10 @@ public class SocialService {
     public HandleCheck checkHandle(AppUser user, String raw) {
         enabled();
         long id = user.getId();
+        if (store.banned(id)) {
+            throw new SocialException(HttpStatus.FORBIDDEN, SocialException.BANNED,
+                    "This account may not have a social profile.");
+        }
         String value;
         try {
             value = handle(raw);
