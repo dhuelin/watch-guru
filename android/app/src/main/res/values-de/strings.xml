@@ -59,7 +59,11 @@
     <string name="error_provider_down">Der Katalog war nicht erreichbar. Deine Bibliothek ist trotzdem aktuell.</string>
     <string name="error_generic">Etwas ist schiefgelaufen.</string>
 
-    <string name="sign_in_tagline">Wisse, was du gesehen hast und wo du stehengeblieben bist.</string>
+    <string name="welcome_headline">Immer wissen, bei welcher Folge du bist.</string>
+    <string name="welcome_subtitle">Behalte Filme und Serien im Blick, sieh, wo sie laufen, und teile mit Freunden, was du schaust.</string>
+    <string name="welcome_highlight_up_next">Als Nächstes</string>
+    <string name="welcome_highlight_where">Wo zu sehen</string>
+    <string name="welcome_highlight_friends">Freunde</string>
     <string name="action_sign_in_google">Mit Google anmelden</string>
     <string name="action_sign_out">Abmelden</string>
     <string name="action_delete_account">Konto löschen</string>
