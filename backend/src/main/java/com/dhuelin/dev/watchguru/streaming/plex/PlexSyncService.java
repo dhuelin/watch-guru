@@ -8,6 +8,7 @@ import com.dhuelin.dev.watchguru.imports.service.ImportMatcher;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
 import com.dhuelin.dev.watchguru.streaming.domain.SyncRun;
+import com.dhuelin.dev.watchguru.streaming.domain.SyncStatus;
 import com.dhuelin.dev.watchguru.streaming.repository.LinkedStreamingAccountRepository;
 import com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository;
 import com.dhuelin.dev.watchguru.streaming.service.StreamingWatchWriter;
@@ -136,6 +137,7 @@ public class PlexSyncService {
                 syncAlone(account, run);
             } catch (RuntimeException e) {
                 log.warn("Plex sync failed for link {}: {}", accountId, e.toString());
+                closeIfOpen(run);
             } finally {
                 running.remove(accountId);
             }
@@ -622,12 +624,28 @@ public class PlexSyncService {
         return json.writeValueAsString(cursors);
     }
 
+    /** Ends a run that a failure left open, so it does not say "in progress" until a restart. */
+    private void closeIfOpen(SyncRun run) {
+        try {
+            syncRuns.findById(run.getId())
+                    .filter(r -> r.getStatus() == SyncStatus.RUNNING)
+                    .ifPresent(r -> {
+                        r.fail(STOPPED);
+                        syncRuns.save(r);
+                    });
+        } catch (RuntimeException e) {
+            log.warn("Could not close sync run {}: {}", run.getId(), e.toString());
+        }
+    }
+
     private void markBroken(LinkedStreamingAccount account, String message, SyncRun started) {
         if (started != null) {
             started.fail(message);
             syncRuns.save(started);
         }
-        accounts.findById(account.getId()).ifPresent(current -> {
+        accounts.findById(account.getId())
+                .filter(current -> current.getStatus() != LinkStatus.DISCONNECTED)
+                .ifPresent(current -> {
             current.setStatus(LinkStatus.ERROR);
             current.setLastSyncError(message);
             current.setLastSyncAt(clock.instant());

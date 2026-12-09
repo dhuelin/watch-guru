@@ -188,6 +188,8 @@ class PlexAccountViewModel @Inject constructor(
                         is ApiResult.Success -> if (result.value.connected) {
                             pending = null
                             _status.value = UiState.Content(result.value)
+                            // The first sync starts with the sign-in.
+                            followRunningSync()
                             return@launch
                         }
                         is ApiResult.Failure -> {

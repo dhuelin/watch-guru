@@ -37,7 +37,8 @@ public final class NextEpisode {
     /**
      * @param aired   every aired episode, in broadcast order
      * @param watches the user's watches of this series
-     * @return the next episode, or null when every aired one is watched
+     * @return the next episode, or null when every aired one is watched or the
+     *         latest aired episode was the last one watched
      */
     public static Episode of(List<Episode> aired, Collection<EpisodeWatch> watches) {
         Map<Long, Instant> watchedAt = new HashMap<>();

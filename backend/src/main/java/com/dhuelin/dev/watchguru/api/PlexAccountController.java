@@ -10,6 +10,7 @@ import com.dhuelin.dev.watchguru.streaming.plex.PlexSyncService;
 import com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -82,7 +83,15 @@ public class PlexAccountController {
         // The first sync now rather than in up to fifteen minutes -- the reason
         // somebody connects is to see their history arrive -- but in the
         // background, so the sign-in answers at once whatever the server does.
-        connected.ifPresent(account -> sync.syncSoon(account.getId()));
+        connected.ifPresent(account -> {
+            try {
+                sync.syncSoon(account.getId());
+            } catch (RuntimeException e) {
+                // The sign-in worked; the schedule syncs within fifteen minutes.
+                LoggerFactory.getLogger(PlexAccountController.class)
+                        .warn("Could not start the first Plex sync for link {}: {}", account.getId(), e.toString());
+            }
+        });
         return status();
     }
 
