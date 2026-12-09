@@ -127,6 +127,8 @@ fun UserProfileScreen(
             else -> {
                 message?.let { snackbarHostState.showSnackbar(it) }
                 viewModel.consumeEvent()
+                // A report after a block that failed: the profile is still not theirs to see.
+                if (blocked) onBack()
             }
         }
     }

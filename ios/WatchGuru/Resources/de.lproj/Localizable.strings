@@ -446,8 +446,9 @@
 "Search your followers" = "Deine Follower durchsuchen";
 "None of your followers match “%@”." = "Keiner deiner Follower passt zu „%@“.";
 "%lld chosen" = "%lld ausgewählt";
-"Add %@ to your watchlist" = "%@ auf die Merkliste setzen";
-"%@ is blocked. Report them too?" = "%@ ist blockiert. Auch melden?";
+"Add %@ to your watchlist" = "%@ auf deine Merkliste setzen";
+"%@ is blocked" = "%@ ist blockiert";
+"Do you also want to report them? Reports go to our moderators, who check them within 24 hours." = "Möchtest du die Person auch melden? Meldungen gehen an unser Moderationsteam, das sie innerhalb von 24 Stunden prüft.";
 "Open %@'s profile" = "Profil von %@ öffnen";
 "Share what you watch" = "Teile, was du schaust";
 "Share what I watch" = "Teilen, was ich schaue";

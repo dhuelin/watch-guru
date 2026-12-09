@@ -48,6 +48,9 @@ class RecommendViewModel @Inject constructor(
     private var exhausted = false
     private var loadingMore = false
     private var loading: Job? = null
+    private var loadingMoreJob: Job? = null
+    /** Bumped by every new search, so a page that belongs to an older one is dropped. */
+    private var generation = 0
 
     /** What the search field holds; the list is narrowed on the server. */
     private val _query = MutableStateFlow("")
@@ -88,9 +91,9 @@ class RecommendViewModel @Inject constructor(
 
     /** Chosen people stay chosen while a search hides them. */
     fun setQuery(value: String) {
-        if (value == _query.value) return
+        val changed = value.trim() != _query.value.trim()
         _query.value = value
-        loadFollowers(debounce = true)
+        if (changed) loadFollowers(debounce = true)
     }
 
     private fun searched(): String? = _query.value.trim().ifEmpty { null }
@@ -100,17 +103,24 @@ class RecommendViewModel @Inject constructor(
     private fun loadFollowers(debounce: Boolean) {
         val handle = _ownHandle.value ?: return
         val query = searched()
-        // The newest search wins: one still running is dropped.
+        // The newest search wins: one still running is dropped, and so is
+        // a next page of the one before.
         loading?.cancel()
+        loadingMoreJob?.cancel()
+        loadingMore = false
+        val mine = ++generation
+        // No next page until this search's first one is in: the list on
+        // screen meanwhile belongs to the old search.
+        nextPage = 0
+        exhausted = true
         loading = viewModelScope.launch {
             // A pause while typing, so each letter is not a request.
             if (debounce && query != null) delay(SEARCH_DEBOUNCE_MILLIS)
-            nextPage = 0
-            exhausted = false
-            loadingMore = false
             // The list stays while a search runs, rather than a spinner per letter.
             if (_followers.value !is UiState.Content) _followers.value = UiState.Loading
-            _followers.value = when (val result = social.followers(handle, 0, query)) {
+            val result = social.followers(handle, 0, query)
+            if (mine != generation) return@launch
+            _followers.value = when (result) {
                 is ApiResult.Success -> {
                     nextPage = 1
                     exhausted = result.value.size < PAGE_SIZE
@@ -127,13 +137,11 @@ class RecommendViewModel @Inject constructor(
         if (exhausted || loadingMore) return
         loadingMore = true
         val query = searched()
-        viewModelScope.launch {
+        val mine = generation
+        loadingMoreJob = viewModelScope.launch {
             val result = social.followers(handle, nextPage, query)
             // Another search started meanwhile: this page belongs to the old one.
-            if (query != searched()) {
-                loadingMore = false
-                return@launch
-            }
+            if (mine != generation) return@launch
             if (result is ApiResult.Success) {
                 nextPage++
                 exhausted = result.value.size < PAGE_SIZE

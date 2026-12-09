@@ -121,6 +121,10 @@ struct UserProfileView: View {
                 // Blocked, the profile is no longer the caller's to see.
                 Button("OK", role: .cancel) { if blocked { dismiss() } }
             }
+        } message: {
+            if offerReport {
+                Text("Do you also want to report them? Reports go to our moderators, who check them within 24 hours.")
+            }
         }
         .screenView(.friendsUser)
     }
@@ -334,7 +338,7 @@ struct UserProfileView: View {
             if offeringReport {
                 blocked = true
                 offerReport = true
-                notice = String(localized: "\(displayName) is blocked. Report them too?")
+                notice = String(localized: "\(displayName) is blocked")
             } else {
                 dismiss()
             }

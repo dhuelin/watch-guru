@@ -212,26 +212,26 @@ private struct RecommendationRow: View {
             .buttonStyle(.borderless)
             .accessibilityLabel(Text("Open \(item.name)'s profile"))
             VStack(alignment: .leading, spacing: 0) {
-            Button(action: openTitle) {
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(item.name) recommends \(titleText)").lineLimit(2)
-                        if let note = item.note {
-                            Text(verbatim: "“\(note)”").font(.callout).lineLimit(4)
+                Button(action: openTitle) {
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(item.name) recommends \(titleText)").lineLimit(2)
+                            if let note = item.note {
+                                Text(verbatim: "“\(note)”").font(.callout).lineLimit(4)
+                            }
+                            Text(verbatim: item.createdAt.formatted(.relative(presentation: .named)))
+                                .font(.footnote).foregroundStyle(.secondary)
                         }
-                        Text(verbatim: item.createdAt.formatted(.relative(presentation: .named)))
-                            .font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
+                            .frame(width: 40)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
-                        .frame(width: 40)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .contentShape(Rectangle())
+                    .accessibilityElement(children: .combine)
                 }
-                .contentShape(Rectangle())
-                .accessibilityElement(children: .combine)
-            }
-            .buttonStyle(.plain)
-            libraryControl
+                .buttonStyle(.plain)
+                libraryControl
             }
             Menu {
                 Button("Dismiss", systemImage: "xmark", action: dismiss)

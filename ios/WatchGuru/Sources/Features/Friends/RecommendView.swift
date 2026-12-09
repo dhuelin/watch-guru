@@ -27,6 +27,8 @@ struct RecommendView: View {
     @State private var isSending = false
     @State private var failure: String?
     @State private var query = ""
+    /// Bumped by every load, so a page that belongs to an older search is dropped.
+    @State private var generation = 0
 
     var body: some View {
         Form {
@@ -115,6 +117,9 @@ struct RecommendView: View {
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: Text("Search your followers"))
         .task(id: trimmedQuery) {
+            // No next page until this search's first one is in: the list on
+            // screen meanwhile belongs to the old search.
+            exhausted = true
             // A pause while typing, so each letter is not a request.
             if !trimmedQuery.isEmpty {
                 try? await Task.sleep(for: .milliseconds(300))
@@ -147,18 +152,21 @@ struct RecommendView: View {
 
     private func load() async {
         let searched = trimmedQuery
+        generation += 1
+        let mine = generation
+        exhausted = true
         // The list stays while a search runs, rather than flashing a spinner per letter.
         if followers.value == nil { followers = .loading }
         do {
             let page = try await session.client.followers(
                 handle: ownHandle, page: 0, query: searched.isEmpty ? nil : searched)
             // A newer search has started: its answer is the one to show.
-            guard searched == trimmedQuery, !Task.isCancelled else { return }
+            guard mine == generation, !Task.isCancelled else { return }
             nextPage = 1
             exhausted = page.count < 50
             followers = page.isEmpty ? .empty : .content(page)
         } catch {
-            guard searched == trimmedQuery, !Task.isCancelled else { return }
+            guard mine == generation, !Task.isCancelled else { return }
             followers = .failed(error)
         }
     }
@@ -166,13 +174,14 @@ struct RecommendView: View {
     private func loadMore() async {
         guard let shown = followers.value, !exhausted else { return }
         let searched = trimmedQuery
+        let mine = generation
         exhausted = true
         guard let page = try? await session.client.followers(
             handle: ownHandle, page: nextPage, query: searched.isEmpty ? nil : searched) else {
             exhausted = false
             return
         }
-        guard searched == trimmedQuery else { return }
+        guard mine == generation else { return }
         nextPage += 1
         exhausted = page.count < 50
         followers = .content(shown + page.filter { new in !shown.contains { $0.handle == new.handle } })

@@ -455,7 +455,8 @@
 "None of your followers match “%@”." = "None of your followers match “%@”.";
 "%lld chosen" = "%lld chosen";
 "Add %@ to your watchlist" = "Add %@ to your watchlist";
-"%@ is blocked. Report them too?" = "%@ is blocked. Report them too?";
+"%@ is blocked" = "%@ is blocked";
+"Do you also want to report them? Reports go to our moderators, who check them within 24 hours." = "Do you also want to report them? Reports go to our moderators, who check them within 24 hours.";
 "Open %@'s profile" = "Open %@'s profile";
 "Share what you watch" = "Share what you watch";
 "Share what I watch" = "Share what I watch";
