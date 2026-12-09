@@ -26,6 +26,14 @@ spring:
       hibernate:
         jdbc.time_zone: UTC
         query.in_clause_parameter_padding: true
+        # Spring's default is to hold a connection from first use until the
+        # request ends, which with open-in-view means across any slow call
+        # a controller makes afterwards (TMDB for search, trending and the
+        # taste deck). Released after each transaction instead; a lazy read
+        # outside one borrows a connection just for that read. Side effect:
+        # readOnly = true now only marks the Hibernate session read-only, not
+        # the JDBC connection.
+        connection.handling_mode: DELAYED_ACQUISITION_AND_RELEASE_AFTER_TRANSACTION
 
   flyway:
     enabled: true

@@ -6,12 +6,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.OfflineRepository
+import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.UiState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -19,6 +21,7 @@ import javax.inject.Inject
 class HomeViewModel @Inject constructor(
     private val repository: OfflineRepository,
     private val network: WatchGuruRepository,
+    profileEvents: ProfileEvents,
 ) : ViewModel() {
 
     private val _upNext = MutableStateFlow<UiState<List<UpNextResponse>>>(UiState.Loading)
@@ -45,6 +48,9 @@ class HomeViewModel @Inject constructor(
 
     init {
         refresh()
+        // The taste setup (and region changes) can add to the library from
+        // outside this screen; reload rather than show the old list.
+        viewModelScope.launch { profileEvents.changes.drop(1).collect { refresh() } }
     }
 
     /** Whether [onResume] has fired yet; the first one is the initial load. */

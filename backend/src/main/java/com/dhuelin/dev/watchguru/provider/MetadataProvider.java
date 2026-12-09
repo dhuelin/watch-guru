@@ -1,10 +1,12 @@
 package com.dhuelin.dev.watchguru.provider;
 
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+import com.dhuelin.dev.watchguru.provider.model.ProviderGenre;
 import com.dhuelin.dev.watchguru.provider.model.ProviderOffer;
 import com.dhuelin.dev.watchguru.provider.model.ProviderSearchPage;
 import com.dhuelin.dev.watchguru.provider.model.ProviderSeasonDetail;
 import com.dhuelin.dev.watchguru.provider.model.ProviderTitleDetail;
+import com.dhuelin.dev.watchguru.provider.model.ProviderTitleSummary;
 import com.dhuelin.dev.watchguru.provider.model.ProviderWatchService;
 
 import java.util.List;
@@ -46,4 +48,33 @@ public interface MetadataProvider {
 
     /** The provider's full list of streaming services for a region. */
     List<ProviderWatchService> listWatchServices(String region);
+
+    /**
+     * Titles the provider suggests for people who liked this one.
+     *
+     * <p>The strongest signal the taste deck has: after somebody says they
+     * liked a title, these are what its next cards are drawn from. Defaults to
+     * nothing so a provider without the endpoint still works, with a deck that
+     * leans on {@link #discover} alone.
+     */
+    default List<ProviderTitleSummary> recommendations(TitleType titleType, long providerId, String language) {
+        return List.of();
+    }
+
+    /**
+     * One page of titles of one type, optionally in any of the given genres.
+     *
+     * @param byVoteCount true to rank by how many people rated a title (the
+     *                    ones everybody recognises), false for current
+     *                    popularity
+     */
+    default ProviderSearchPage discover(TitleType titleType, List<Long> genreIds, boolean byVoteCount,
+                                        int page, String language) {
+        return new ProviderSearchPage(List.of(), page, 0, 0);
+    }
+
+    /** The provider's genre names for one title type, in the given language. */
+    default List<ProviderGenre> genres(TitleType titleType, String language) {
+        return List.of();
+    }
 }

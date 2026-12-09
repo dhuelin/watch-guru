@@ -60,7 +60,9 @@ class EpisodeListingAndBulkMarkTest {
     void setUp() {
         user = users.save(new AppUser("lists-" + System.nanoTime() + "@example.com", "Viewer"));
 
-        series = new Title(8_000_000L + System.nanoTime() % 100_000, TitleType.TV_SERIES, "Listed Series");
+        // A range of its own: MediaServerWebhookIntegrationTest draws TV series
+        // ids from 8,000,000 + 0..99,999 too, and the two collided in CI.
+        series = new Title(8_300_000L + System.nanoTime() % 100_000, TitleType.TV_SERIES, "Listed Series");
         series.setRuntimeMinutes(45);
         series = titles.save(series);
 

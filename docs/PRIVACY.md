@@ -4,7 +4,7 @@ title: Watch Guru — Privacy Policy
 
 # Watch Guru — Privacy Policy
 
-**Last updated: 5 December 2026**
+**Last updated: 9 December 2026**
 
 <!--
 Published at https://dhuelin.github.io/watch-guru/PRIVACY.html, which is the
@@ -58,6 +58,14 @@ services carry a title where you are), your language, and your time zone.
 watchlist, your ratings, and the status you give a title — watching, finished,
 on hold, dropped. This is the substance of the app; without it there is nothing
 to show you.
+
+**Your taste, if you use the taste setup.** When you swipe through titles to
+set up your library, the service stores your answer for each title (seen it,
+want it, not for me, or don't know), when you gave it, the title's genres, and
+how often you have said "not for me" to it, along with whether you prefer
+films, series or both and the genres you picked. It uses these only to choose
+which titles to show you next and to keep a title you turned down away for a
+while (never for good, and never from search). Nobody else sees them.
 
 **A notification token, if you turn notifications on.** An identifier issued by
 Apple or Google so that a new-episode notice can reach your device. It identifies the
@@ -226,7 +234,7 @@ account exists. Delete your account and it goes with it.
 ## Deleting your account and your data
 
 In the app: **Profile → Delete account**. This removes your account record,
-your watchlist, your entire viewing history, your ratings, your notification
+your watchlist, your entire viewing history, your ratings, your taste answers and preferences, your notification
 tokens, and any connection you had set up. Third-party tokens are revoked with
 the provider before they are deleted here, so disconnecting at Trakt or Plex
 does not depend on you remembering to do it separately.

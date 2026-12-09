@@ -764,4 +764,55 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int firstScore
     ) {
     }
+
+    /** One card of the taste deck (#120). */
+    public record TasteCard(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long providerId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            String originalTitle,
+            LocalDate releaseDate,
+            String overview,
+            String posterUrl,
+            String backdropUrl,
+            BigDecimal providerRating,
+            Integer providerVoteCount,
+            /** Up to three genre names, in the content language. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> genres,
+            /** Send these back with the swipe. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Long> genreIds,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) com.dhuelin.dev.watchguru.taste.TasteReason reason,
+            /** For BECAUSE_YOU_LIKED: the liked title's name. */
+            String becauseOf
+    ) {
+    }
+
+    public record TasteDeckResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<TasteCard> cards) {
+    }
+
+    public record TasteSwipeResponse(
+            /** The library entry the swipe added, if it added one. */
+            Long libraryItemId) {
+    }
+
+    public record TasteGenreShare(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) com.dhuelin.dev.watchguru.taste.TasteGenre genre,
+            /** Share of all liked weight, 0 to 1. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double share) {
+    }
+
+    /** What the taste setup knows so far, and whether it has been done. */
+    public record TasteProfileResponse(
+            /** Null until the setup was finished or skipped: then the apps show it. */
+            Instant onboardedAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) com.dhuelin.dev.watchguru.taste.TasteKinds kinds,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<com.dhuelin.dev.watchguru.taste.TasteGenre> genres,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int seen,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int want,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int notInterested,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int skipped,
+            /** Liked genres, strongest first. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<TasteGenreShare> topGenres) {
+    }
 }

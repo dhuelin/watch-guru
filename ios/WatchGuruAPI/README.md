@@ -84,6 +84,12 @@ Class | Method | HTTP request | Description
 *StreamingControllerAPI* | [**listLinkedAccounts**](docs/StreamingControllerAPI.md#listlinkedaccounts) | **GET** /api/v1/me/streaming-accounts | 
 *StreamingControllerAPI* | [**listStreamingServices**](docs/StreamingControllerAPI.md#liststreamingservices) | **GET** /api/v1/streaming-services | 
 *StreamingControllerAPI* | [**reconcileStreamingServices**](docs/StreamingControllerAPI.md#reconcilestreamingservices) | **POST** /api/v1/streaming-services/reconcile | 
+*TasteControllerAPI* | [**finishTasteSetup**](docs/TasteControllerAPI.md#finishtastesetup) | **POST** /api/v1/me/taste/finish | 
+*TasteControllerAPI* | [**getTasteDeck**](docs/TasteControllerAPI.md#gettastedeck) | **GET** /api/v1/me/taste/deck | 
+*TasteControllerAPI* | [**getTasteProfile**](docs/TasteControllerAPI.md#gettasteprofile) | **GET** /api/v1/me/taste | 
+*TasteControllerAPI* | [**recordTasteSwipe**](docs/TasteControllerAPI.md#recordtasteswipe) | **POST** /api/v1/me/taste/swipes | 
+*TasteControllerAPI* | [**undoTasteSwipe**](docs/TasteControllerAPI.md#undotasteswipe) | **DELETE** /api/v1/me/taste/swipes/{titleType}/{providerId} | 
+*TasteControllerAPI* | [**updateTastePreferences**](docs/TasteControllerAPI.md#updatetastepreferences) | **PUT** /api/v1/me/taste/preferences | 
 *TitleControllerAPI* | [**getSeasons**](docs/TitleControllerAPI.md#getseasons) | **GET** /api/v1/titles/{titleId}/seasons | 
 *TitleControllerAPI* | [**getTitle**](docs/TitleControllerAPI.md#gettitle) | **GET** /api/v1/titles/{titleId} | 
 *TitleControllerAPI* | [**getTrending**](docs/TitleControllerAPI.md#gettrending) | **GET** /api/v1/titles/trending | 
@@ -173,6 +179,13 @@ Class | Method | HTTP request | Description
  - [StreamingServiceResponse](docs/StreamingServiceResponse.md)
  - [SyncResultResponse](docs/SyncResultResponse.md)
  - [SyncRunResponse](docs/SyncRunResponse.md)
+ - [TasteCard](docs/TasteCard.md)
+ - [TasteDeckResponse](docs/TasteDeckResponse.md)
+ - [TasteGenreShare](docs/TasteGenreShare.md)
+ - [TastePreferences](docs/TastePreferences.md)
+ - [TasteProfileResponse](docs/TasteProfileResponse.md)
+ - [TasteSwipe](docs/TasteSwipe.md)
+ - [TasteSwipeResponse](docs/TasteSwipeResponse.md)
  - [TitleProgress](docs/TitleProgress.md)
  - [TitleResponse](docs/TitleResponse.md)
  - [TraktAuthorizationResponse](docs/TraktAuthorizationResponse.md)
