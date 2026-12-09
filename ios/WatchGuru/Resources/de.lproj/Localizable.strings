@@ -788,3 +788,13 @@
 "1 episode" = "1 Folge";
 "Friends is not available" = "Freunde ist nicht verfügbar";
 "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "Ein Moderator hat dieses Konto wegen Verstößen gegen die Community-Richtlinien von Freunde ausgeschlossen. Alles andere in Watch Guru funktioniert wie bisher. Falls das ein Irrtum ist, schreib an support@huelin.dev.";
+"Discard your changes?" = "Änderungen verwerfen?";
+"Discard changes" = "Änderungen verwerfen";
+"Follow back" = "Zurückfolgen";
+"Not now" = "Nicht jetzt";
+"Block %@" = "%@ blockieren";
+"%@ asked to follow you." = "%@ möchte dir folgen.";
+"@%@ is available" = "@%@ ist frei";
+"@%@ is taken" = "@%@ ist vergeben";
+"That handle isn't allowed" = "Dieser Benutzername ist nicht erlaubt";
+"Use at least one letter" = "Mindestens einen Buchstaben verwenden";

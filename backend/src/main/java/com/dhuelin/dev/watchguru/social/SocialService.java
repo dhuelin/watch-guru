@@ -137,7 +137,8 @@ public class SocialService {
      * from here, not followed.
      */
     public record View(SocialStore.Profile profile, SocialStore.Counts counts, FollowState following,
-                       boolean followsYou, boolean connectionsVisible, boolean self, boolean canFollow) {
+                       boolean followsYou, boolean connectionsVisible, boolean self, boolean canFollow,
+                       boolean requestedYou) {
 
         /** Whether the caller may see what this person has been watching. */
         public boolean watchingVisible() {
@@ -236,6 +237,31 @@ public class SocialService {
         store.deleteProfile(user.getId());
     }
 
+    /** What a handle being typed would meet on saving. */
+    public enum HandleCheck { AVAILABLE, YOURS, TAKEN, INVALID, NOT_ALLOWED }
+
+    /**
+     * Whether {@code raw} could be the caller's handle, for a hint while it is
+     * typed. The same rules as saving, in the same order, so the hint never
+     * promises what the save then refuses. Says nothing a save attempt would
+     * not say already.
+     */
+    public HandleCheck checkHandle(AppUser user, String raw) {
+        enabled();
+        long id = user.getId();
+        String value;
+        try {
+            value = handle(raw);
+        } catch (SocialException e) {
+            return SocialException.NOT_ALLOWED.equals(e.code()) ? HandleCheck.NOT_ALLOWED : HandleCheck.INVALID;
+        }
+        Optional<SocialStore.Profile> holder = store.byHandle(value);
+        if (holder.isPresent()) {
+            return holder.get().userId() == id ? HandleCheck.YOURS : HandleCheck.TAKEN;
+        }
+        return store.handleHeld(value, id) ? HandleCheck.TAKEN : HandleCheck.AVAILABLE;
+    }
+
     // ---- other people -----------------------------------------------------
 
     public List<Entry> search(AppUser user, String query) {
@@ -265,7 +291,7 @@ public class SocialService {
         SocialStore.Profile target = store.byHandle(normalisedHandle(handle)).orElseThrow(SocialException::notFound);
         if (target.userId() == viewer) {
             // One's own profile stays open, hidden or not.
-            return new View(target, store.counts(viewer, viewer), FollowState.NONE, false, true, true, false);
+            return new View(target, store.counts(viewer, viewer), FollowState.NONE, false, true, true, false, false);
         }
         if (caller.hidden()) {
             throw hidden();
@@ -275,13 +301,16 @@ public class SocialService {
         }
         Optional<String> towardsViewer = store.followStatus(target.userId(), viewer);
         boolean followsYou = "ACCEPTED".equals(towardsViewer.orElse(null));
+        // Waiting for the caller's answer, so the profile can offer it.
+        boolean requestedYou = "PENDING".equals(towardsViewer.orElse(null));
         FollowState following = followState(viewer, target.userId());
         if (target.discoverable()) {
             return new View(target, store.counts(target.userId(), viewer), following, followsYou,
-                    connectionsVisible(viewer, target, following), false, true);
+                    connectionsVisible(viewer, target, following), false, true, requestedYou);
         }
         if (towardsViewer.isPresent() && !target.hidden()) {
-            return new View(target, new SocialStore.Counts(0, 0), following, followsYou, false, false, false);
+            return new View(target, new SocialStore.Counts(0, 0), following, followsYou, false, false, false,
+                    requestedYou);
         }
         throw SocialException.notFound();
     }

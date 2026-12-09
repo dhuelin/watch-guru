@@ -62,6 +62,7 @@ Class | Method | HTTP request | Description
 *QuizControllerAPI* | [**reportQuiz**](docs/QuizControllerAPI.md#reportquiz) | **POST** /api/v1/social/quizzes/{id}/report | 
 *SocialControllerAPI* | [**acceptFollowRequest**](docs/SocialControllerAPI.md#acceptfollowrequest) | **POST** /api/v1/social/requests/{handle}/accept | 
 *SocialControllerAPI* | [**blockUser**](docs/SocialControllerAPI.md#blockuser) | **PUT** /api/v1/social/blocks/{handle} | 
+*SocialControllerAPI* | [**checkSocialHandle**](docs/SocialControllerAPI.md#checksocialhandle) | **GET** /api/v1/social/handles/{handle} | 
 *SocialControllerAPI* | [**declineFollowRequest**](docs/SocialControllerAPI.md#declinefollowrequest) | **DELETE** /api/v1/social/requests/{handle} | 
 *SocialControllerAPI* | [**deleteSocialProfile**](docs/SocialControllerAPI.md#deletesocialprofile) | **DELETE** /api/v1/social/me | 
 *SocialControllerAPI* | [**dismissRecommendation**](docs/SocialControllerAPI.md#dismissrecommendation) | **DELETE** /api/v1/social/recommendations/{id} | 
@@ -148,6 +149,7 @@ Class | Method | HTTP request | Description
  - [FollowResponse](docs/FollowResponse.md)
  - [FollowState](docs/FollowState.md)
  - [GenreResponse](docs/GenreResponse.md)
+ - [HandleCheckResponse](docs/HandleCheckResponse.md)
  - [ImportCandidateResponse](docs/ImportCandidateResponse.md)
  - [ImportPreviewResponse](docs/ImportPreviewResponse.md)
  - [ImportResultResponse](docs/ImportResultResponse.md)

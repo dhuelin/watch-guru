@@ -93,6 +93,46 @@ open class SocialControllerAPI {
 
      - parameter handle: (path)  
      - parameter apiConfiguration: The configuration for the http request.
+     - returns: HandleCheckResponse
+     */
+    open class func checkSocialHandle(handle: String, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> HandleCheckResponse {
+        return try await checkSocialHandleWithRequestBuilder(handle: handle, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - GET /api/v1/social/handles/{handle}
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter handle: (path)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<HandleCheckResponse> 
+     */
+    open class func checkSocialHandleWithRequestBuilder(handle: String, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<HandleCheckResponse> {
+        var localVariablePath = "/api/v1/social/handles/{handle}"
+        let handlePreEscape = "\(APIHelper.mapValueToPathItem(handle))"
+        let handlePostEscape = handlePreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{handle}", with: handlePostEscape, options: .literal, range: nil)
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<HandleCheckResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
+     - parameter handle: (path)  
+     - parameter apiConfiguration: The configuration for the http request.
      - returns: Void
      */
     open class func declineFollowRequest(handle: String, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) {

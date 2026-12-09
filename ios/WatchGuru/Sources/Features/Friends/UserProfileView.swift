@@ -20,6 +20,9 @@ struct UserProfileView: View {
     /// What to say once the report sheet has gone: an alert raised while it
     /// is still up would never appear.
     @State private var afterReport: String?
+    /// After a report went through, the alert also offers to block.
+    @State private var offerBlock = false
+    @State private var reported = false
     @State private var openList: PeopleListDestination?
     /// What they have watched lately, when they share it with the caller.
     @State private var watching: [FeedItemResponse]?
@@ -77,6 +80,8 @@ struct UserProfileView: View {
         .sheet(isPresented: $reporting, onDismiss: {
             notice = afterReport
             afterReport = nil
+            offerBlock = reported
+            reported = false
         }) {
             NavigationStack {
                 ReportView(name: state.value?.name ?? handle) { reason, note in
@@ -88,7 +93,17 @@ struct UserProfileView: View {
             Text(verbatim: notice ?? ""),
             isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })
         ) {
-            Button("OK", role: .cancel) {}
+            // Reported, and still able to reach the caller: offer the one
+            // step that stops it now, the way Instagram and Threads do.
+            if offerBlock {
+                Button("Block \(displayName)", role: .destructive) {
+                    offerBlock = false
+                    Task { await block() }
+                }
+                Button("Not now", role: .cancel) { offerBlock = false }
+            } else {
+                Button("OK", role: .cancel) {}
+            }
         }
         .screenView(.friendsUser)
     }
@@ -131,6 +146,31 @@ struct UserProfileView: View {
                     Text("@\(user.handle)").foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)
+                if user.requestedYou == true {
+                    // Answered here too, not only from the requests list:
+                    // opening the profile is how people decide.
+                    VStack(spacing: 8) {
+                        Text("\(user.name) asked to follow you.")
+                            .font(.subheadline).multilineTextAlignment(.center)
+                        HStack {
+                            Button("Decline") {
+                                Task { await act { try await session.client.declineFollowRequest(handle: handle) } }
+                            }
+                            .buttonStyle(.bordered)
+                            Button("Accept") {
+                                Task {
+                                    await act { try await session.client.acceptFollowRequest(handle: handle) }
+                                    await session.refreshFriendsBadge()
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                        .disabled(isBusy)
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity)
+                    .background(.tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                }
                 if user.followsYou {
                     // A label, not a control: there is nothing to tap.
                     Text("Follows you")
@@ -268,6 +308,8 @@ struct UserProfileView: View {
         defer { isBusy = false }
         do {
             try await session.client.block(handle: handle)
+            session.socialRevision += 1
+            await session.refreshFriendsBadge()
             dismiss()
         } catch {
             notice = error.socialMessage
@@ -278,6 +320,7 @@ struct UserProfileView: View {
         do {
             try await session.client.report(handle: handle, reason: reason, note: note)
             afterReport = String(localized: "Thanks. We'll review this within 24 hours.")
+            reported = true
             return true
         } catch {
             afterReport = error.socialMessage

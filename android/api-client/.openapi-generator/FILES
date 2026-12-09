@@ -25,6 +25,7 @@ docs/FeedPageResponse.md
 docs/FollowResponse.md
 docs/FollowState.md
 docs/GenreResponse.md
+docs/HandleCheckResponse.md
 docs/ImportCandidateResponse.md
 docs/ImportControllerApi.md
 docs/ImportPreviewResponse.md
@@ -169,6 +170,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/FeedPageResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/FollowResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/FollowState.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/GenreResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/HandleCheckResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ImportCandidateResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ImportPreviewResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ImportResultResponse.kt
@@ -277,6 +279,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/FeedPageResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/FollowResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/FollowStateTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/GenreResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/HandleCheckResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ImportCandidateResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ImportPreviewResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ImportResultResponseTest.kt
