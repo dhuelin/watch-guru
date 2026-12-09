@@ -33,6 +33,8 @@ Class | Method | HTTP request | Description
 *AuthenticationAPI* | [**createSession**](docs/AuthenticationAPI.md#createsession) | **POST** /api/v1/auth/session | Exchange a provider ID token for a session
 *AuthenticationAPI* | [**endSession**](docs/AuthenticationAPI.md#endsession) | **POST** /api/v1/auth/logout | Revoke a session
 *AuthenticationAPI* | [**refreshSession**](docs/AuthenticationAPI.md#refreshsession) | **POST** /api/v1/auth/refresh | Exchange a refresh token for a new session
+*FavouritesControllerAPI* | [**getFavourites**](docs/FavouritesControllerAPI.md#getfavourites) | **GET** /api/v1/me/favourites | 
+*FavouritesControllerAPI* | [**setFavourites**](docs/FavouritesControllerAPI.md#setfavourites) | **PUT** /api/v1/me/favourites | 
 *ImportControllerAPI* | [**commitImport**](docs/ImportControllerAPI.md#commitimport) | **POST** /api/v1/me/imports | 
 *ImportControllerAPI* | [**previewImport**](docs/ImportControllerAPI.md#previewimport) | **POST** /api/v1/me/imports/preview | 
 *MeControllerAPI* | [**deleteAccount**](docs/MeControllerAPI.md#deleteaccount) | **DELETE** /api/v1/me | 
@@ -131,6 +133,7 @@ Class | Method | HTTP request | Description
  - [DayBucket](docs/DayBucket.md)
  - [EpisodeResponse](docs/EpisodeResponse.md)
  - [ExchangeToken](docs/ExchangeToken.md)
+ - [FavouriteTitleResponse](docs/FavouriteTitleResponse.md)
  - [FeedItemResponse](docs/FeedItemResponse.md)
  - [FeedPageResponse](docs/FeedPageResponse.md)
  - [FollowResponse](docs/FollowResponse.md)
@@ -173,6 +176,7 @@ Class | Method | HTTP request | Description
  - [SeriesNotificationResponse](docs/SeriesNotificationResponse.md)
  - [SeriesProgress](docs/SeriesProgress.md)
  - [SessionResponse](docs/SessionResponse.md)
+ - [SetFavourites](docs/SetFavourites.md)
  - [SocialProfileResponse](docs/SocialProfileResponse.md)
  - [SocialStatusResponse](docs/SocialStatusResponse.md)
  - [SocialUserResponse](docs/SocialUserResponse.md)

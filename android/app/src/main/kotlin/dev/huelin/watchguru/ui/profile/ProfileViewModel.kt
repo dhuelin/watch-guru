@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
+import dev.huelin.watchguru.api.models.FavouriteTitleResponse
 import dev.huelin.watchguru.api.models.UpdateProfile
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.api.models.WatchStats
@@ -12,6 +13,7 @@ import dev.huelin.watchguru.data.AccountIdentity
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.data.AppearanceStore
+import dev.huelin.watchguru.data.FavouritesRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.valueOrNull
@@ -29,6 +31,7 @@ class ProfileViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
     private val profileEvents: ProfileEvents,
     private val appearanceStore: AppearanceStore,
+    private val favouritesRepository: FavouritesRepository,
 ) : ViewModel() {
 
     val appearance: StateFlow<Appearance> = appearanceStore.appearance
@@ -72,6 +75,17 @@ class ProfileViewModel @Inject constructor(
     private val _diary = MutableStateFlow<List<WatchEventResponse>?>(null)
     val diary: StateFlow<List<WatchEventResponse>?> = _diary.asStateFlow()
 
+    /** The favourite four, in the chosen order; null until read. */
+    private val _favourites = MutableStateFlow<List<FavouriteTitleResponse>?>(null)
+    val favourites: StateFlow<List<FavouriteTitleResponse>?> = _favourites.asStateFlow()
+
+    /**
+     * The favourites editor, while it is open. Kept here rather than in the
+     * dialog so a rotation or a trip to the background keeps the picks.
+     */
+    private val _editor = MutableStateFlow<FavouritesEditorState?>(null)
+    val editor: StateFlow<FavouritesEditorState?> = _editor.asStateFlow()
+
     init {
         load()
     }
@@ -100,8 +114,10 @@ class ProfileViewModel @Inject constructor(
             coroutineScope {
                 val stats = async { repository.stats(1, WatchHistoryControllerApi.PeriodGetStats.ALL_TIME).valueOrNull() }
                 val diary = async { repository.history(page = 0, size = 5).valueOrNull() }
+                val favourites = async { favouritesRepository.favourites().valueOrNull() }
                 stats.await()?.let { _stats.value = it }
                 diary.await()?.let { _diary.value = it }
+                favourites.await()?.let { _favourites.value = it }
             }
         }
     }
@@ -179,6 +195,84 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    /** Opens the editor on the favourites as they are, and reads the library to pick from. */
+    fun editFavourites() {
+        _editor.value = FavouritesEditorState(
+            chosen = _favourites.value.orEmpty().map {
+                FavouriteChoice(it.titleId, it.title, it.posterUrl, it.year)
+            },
+        )
+        loadFavouriteChoices()
+    }
+
+    /**
+     * The library, as titles to pick from: one entry per title, by name.
+     * The largest page the server gives, since the picker searches what it
+     * holds rather than paging.
+     */
+    fun loadFavouriteChoices() {
+        _editor.value = _editor.value?.copy(library = UiState.Loading) ?: return
+        viewModelScope.launch {
+            val library = when (val result = repository.library(size = LIBRARY_PAGE)) {
+                is ApiResult.Success -> result.value
+                    .distinctBy { it.title.id }
+                    .map { FavouriteChoice(it.title.id, it.title.primaryTitle, it.title.posterUrl, it.title.releaseDate?.year) }
+                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+                    .let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
+                is ApiResult.Failure -> UiState.Error(result)
+            }
+            _editor.value = _editor.value?.copy(library = library)
+        }
+    }
+
+    /** Adds a title to the four, or takes it out if it is already there. */
+    fun toggleFavourite(choice: FavouriteChoice) {
+        val editor = _editor.value ?: return
+        val chosen = editor.chosen
+        _editor.value = editor.copy(
+            chosen = when {
+                chosen.any { it.id == choice.id } -> chosen.filterNot { it.id == choice.id }
+                chosen.size < MAX_FAVOURITES -> chosen + choice
+                else -> chosen
+            },
+        )
+    }
+
+    /** Moves the pick at [index] one place up (-1) or down (+1). */
+    fun moveFavourite(index: Int, by: Int) {
+        val editor = _editor.value ?: return
+        val target = index + by
+        if (index !in editor.chosen.indices || target !in editor.chosen.indices) return
+        _editor.value = editor.copy(
+            chosen = editor.chosen.toMutableList().apply { add(target, removeAt(index)) },
+        )
+    }
+
+    fun closeFavouritesEditor() {
+        if (_editor.value?.saving == true) return
+        _editor.value = null
+    }
+
+    /** Saves the four as a whole; the editor closes only once the server has them. */
+    fun saveFavourites() {
+        val editor = _editor.value ?: return
+        if (editor.saving) return
+        _editor.value = editor.copy(saving = true)
+        viewModelScope.launch {
+            when (val result = favouritesRepository.save(editor.chosen.map { it.id })) {
+                is ApiResult.Success -> {
+                    _favourites.value = result.value
+                    _editor.value = null
+                }
+                is ApiResult.Failure -> _editor.value = _editor.value?.copy(saving = false, saveFailed = true)
+            }
+        }
+    }
+
+    fun dismissFavouritesError() {
+        _editor.value = _editor.value?.copy(saveFailed = false)
+    }
+
     /** Acknowledges the snackbar shown after a failed rename. */
     fun dismissNameError() {
         _nameError.value = false
@@ -189,6 +283,21 @@ class ProfileViewModel @Inject constructor(
         _regionError.value = false
     }
 }
+
+/** A title in the favourites editor, whichever list it came from. */
+data class FavouriteChoice(val id: Long, val title: String, val posterUrl: String?, val year: Int?)
+
+data class FavouritesEditorState(
+    val chosen: List<FavouriteChoice>,
+    val library: UiState<List<FavouriteChoice>> = UiState.Loading,
+    val saving: Boolean = false,
+    val saveFailed: Boolean = false,
+)
+
+internal const val MAX_FAVOURITES = 4
+
+/** The server's largest library page. */
+private const val LIBRARY_PAGE = 100
 
 /** The media servers Profile offers, in the order it lists them. */
 internal val MEDIA_SERVERS = listOf("plex", "jellyfin", "emby")

@@ -90,6 +90,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         TraktController.class,
         PlexAccountController.class,
         TasteController.class,
+        FavouritesController.class,
         AuthController.class})
 @Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class,
         OpenApiConfig.class, OpenApiSpecTest.SpecTestConfig.class})
@@ -177,6 +178,8 @@ class OpenApiSpecTest {
     @MockitoBean private com.dhuelin.dev.watchguru.social.SocialService socialService;
     @MockitoBean private com.dhuelin.dev.watchguru.social.QuizService quizService;
     @MockitoBean private com.dhuelin.dev.watchguru.taste.TasteService tasteService;
+    @MockitoBean private com.dhuelin.dev.watchguru.tracking.favourites.FavouriteStore favouriteStore;
+    @MockitoBean private com.dhuelin.dev.watchguru.api.dto.ImageUrls imageUrls;
 
     /**
      * Fetches the document, insisting the endpoint actually served one.

@@ -393,4 +393,14 @@ public final class Requests {
             List<@NotNull TasteGenre> genres
     ) {
     }
+
+    /**
+     * The whole favourites list, in order: at most four titles, each once.
+     * An empty list clears it.
+     */
+    public record SetFavourites(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            @NotNull @Size(max = 4) List<@NotNull @Positive Long> titleIds
+    ) {
+    }
 }
