@@ -18,6 +18,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -90,6 +91,8 @@ class FriendsViewModel @Inject constructor(
     init {
         load()
         observeQuery()
+        // Somebody just blocked leaves the feed and the results.
+        viewModelScope.launch { social.peopleChanges.drop(1).collect { load() } }
     }
 
     fun load() {

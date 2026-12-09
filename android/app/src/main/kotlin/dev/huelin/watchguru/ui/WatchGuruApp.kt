@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +54,7 @@ import dev.huelin.watchguru.analytics.AnalyticsViewModel
 import dev.huelin.watchguru.ui.navigation.TopLevelDestination
 import dev.huelin.watchguru.ui.navigation.WatchGuruNavHost
 import dev.huelin.watchguru.ui.signin.AuthState
+import dev.huelin.watchguru.ui.social.FriendsBadgeViewModel
 import dev.huelin.watchguru.ui.signin.SignInScreen
 import dev.huelin.watchguru.ui.signin.SignInViewModel
 import dev.huelin.watchguru.ui.sync.SyncViewModel
@@ -123,9 +126,14 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     // On every return to the foreground, not on a timer: the moment worth
     // trying is when the user picks the phone up, which is also when the signal
     // is most likely to have come back.
+    val friendsBadge: FriendsBadgeViewModel = hiltViewModel()
+    val friendsWaiting by friendsBadge.count.collectAsStateWithLifecycle()
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) sync.syncNow()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                sync.syncNow()
+                friendsBadge.refresh()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -197,7 +205,15 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
                                         }
                                     }
                                 },
-                                icon = { Icon(destination.icon, contentDescription = null) },
+                                icon = {
+                                    if (destination == TopLevelDestination.FRIENDS && friendsWaiting > 0) {
+                                        BadgedBox(badge = { Badge { Text(friendsWaiting.toString()) } }) {
+                                            Icon(destination.icon, contentDescription = null)
+                                        }
+                                    } else {
+                                        Icon(destination.icon, contentDescription = null)
+                                    }
+                                },
                                 label = { Text(stringResource(destination.label)) },
                             )
                         }

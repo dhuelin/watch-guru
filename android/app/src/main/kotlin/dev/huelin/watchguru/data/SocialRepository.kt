@@ -10,6 +10,7 @@ import dev.huelin.watchguru.api.models.QuizResultResponse
 import dev.huelin.watchguru.api.models.QuizSummaryResponse
 import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.api.models.FeedPageResponse
+import dev.huelin.watchguru.api.models.HandleCheckResponse
 import dev.huelin.watchguru.api.models.LikesResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
 import dev.huelin.watchguru.api.models.Recommend
@@ -23,6 +24,10 @@ import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.api.models.TitleWatchersResponse
 import dev.huelin.watchguru.api.models.Visibility
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -46,7 +51,37 @@ class SocialRepository(
     private val onUsage: (UsageEvent) -> Unit = {},
 ) {
 
-    suspend fun status(): ApiResult<SocialStatusResponse> = call { api.getSocialStatus() }
+    private val _badge = MutableStateFlow(0)
+
+    /**
+     * Follow requests and recommendations waiting, for the badge on the
+     * Friends tab. Follows every status read, and the answers that change it.
+     */
+    val badge: StateFlow<Int> = _badge.asStateFlow()
+
+    private val _peopleChanges = MutableStateFlow(0)
+
+    /**
+     * Moves after blocking somebody, so the feed and the lists behind the
+     * profile stop showing them without a pull to refresh.
+     */
+    val peopleChanges: StateFlow<Int> = _peopleChanges.asStateFlow()
+
+    suspend fun status(): ApiResult<SocialStatusResponse> = call { api.getSocialStatus() }.also { result ->
+        if (result is ApiResult.Success) _badge.value = badgeCount(result.value)
+    }
+
+    /** Re-reads the badge; quietly keeps the last count when it cannot. */
+    suspend fun refreshBadge() {
+        status()
+    }
+
+    /** Whether a handle being typed could be the caller's. */
+    suspend fun checkHandle(handle: String): ApiResult<HandleCheckResponse.Result> =
+        when (val result = call { api.checkSocialHandle(handle) }) {
+            is ApiResult.Success -> ApiResult.Success(result.value.result)
+            is ApiResult.Failure -> result
+        }
 
     suspend fun saveProfile(
         handle: String,
@@ -93,13 +128,20 @@ class SocialRepository(
 
     suspend fun requests(page: Int): ApiResult<List<SocialUserResponse>> = call { api.listFollowRequests(page) }
 
-    suspend fun accept(handle: String): ApiResult<Unit> = call { api.acceptFollowRequest(handle) }
+    suspend fun accept(handle: String): ApiResult<Unit> =
+        call { api.acceptFollowRequest(handle) }.also { if (it is ApiResult.Success) refreshBadge() }
 
-    suspend fun decline(handle: String): ApiResult<Unit> = call { api.declineFollowRequest(handle) }
+    suspend fun decline(handle: String): ApiResult<Unit> =
+        call { api.declineFollowRequest(handle) }.also { if (it is ApiResult.Success) refreshBadge() }
 
     suspend fun blocked(page: Int): ApiResult<List<SocialUserResponse>> = call { api.listBlockedUsers(page) }
 
-    suspend fun block(handle: String): ApiResult<Unit> = call { api.blockUser(handle) }
+    suspend fun block(handle: String): ApiResult<Unit> = call { api.blockUser(handle) }.also {
+        if (it is ApiResult.Success) {
+            _peopleChanges.update { n -> n + 1 }
+            refreshBadge()
+        }
+    }
 
     suspend fun unblock(handle: String): ApiResult<Unit> = call { api.unblockUser(handle) }
 
@@ -114,7 +156,8 @@ class SocialRepository(
         call { api.listRecommendations(page) }
 
     /** Marks as seen everything up to [throughId], the newest one shown. */
-    suspend fun recommendationsSeen(throughId: Long): ApiResult<Unit> = call { api.markRecommendationsSeen(throughId) }
+    suspend fun recommendationsSeen(throughId: Long): ApiResult<Unit> =
+        call { api.markRecommendationsSeen(throughId) }.also { if (it is ApiResult.Success) refreshBadge() }
 
     suspend fun dismissRecommendation(id: Long): ApiResult<Unit> = call { api.dismissRecommendation(id) }
 
@@ -206,4 +249,14 @@ object SocialCodes {
     const val QUIZ_NOT_FOUND = "quiz_not_found"
     const val QUIZ_INVALID = "quiz_invalid"
     const val TOO_MANY_QUIZZES = "too_many_quizzes"
+}
+
+/**
+ * Requests waiting for an answer plus recommendations not yet seen; 0 without
+ * a profile, with Friends switched off, or for a hidden profile.
+ */
+internal fun badgeCount(status: SocialStatusResponse): Int {
+    val own = status.profile ?: return 0
+    if (!status.enabled || !own.guidelinesAccepted || own.hidden) return 0
+    return own.pendingRequests + own.unseenRecommendations
 }
