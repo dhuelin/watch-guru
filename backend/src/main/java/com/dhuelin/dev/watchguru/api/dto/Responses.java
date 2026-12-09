@@ -309,7 +309,9 @@ public final class Responses {
             String stillUrl,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ComingUpService.Kind kind,
             /** Where it streams in the user's region, when that is already known. */
-            String serviceName
+            String serviceName,
+            /** The caller has watched it. Optional, so an app reading an older server treats it as unknown. */
+            Boolean watched
     ) {
     }
 

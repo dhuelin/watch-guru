@@ -2808,6 +2808,9 @@
           "titleId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "watched" : {
+            "type" : "boolean"
           }
         },
         "required" : [ "airDate", "code", "episodeId", "episodeNumber", "kind", "primaryTitle", "seasonNumber", "titleId" ]

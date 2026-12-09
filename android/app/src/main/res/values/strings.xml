@@ -921,6 +921,7 @@
     <string name="coming_up_layout_month">Month</string>
     <string name="coming_up_empty">Nothing coming up. When new episodes of your series are announced, they show up here.</string>
     <string name="coming_up_today">Today</string>
+    <string name="coming_up_watched">Watched</string>
     <string name="coming_up_tomorrow">Tomorrow</string>
     <string name="coming_up_later">Later</string>
     <string name="coming_up_this_week">This week</string>

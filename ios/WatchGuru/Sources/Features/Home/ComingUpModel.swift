@@ -54,6 +54,10 @@ struct ComingUpEntry: Identifiable, Hashable {
         return order.first { kind in episodes.contains { $0.kind == kind } } ?? .episode
     }
 
+    /// Every episode on the row is in the watch history. False when the
+    /// server is too old to say.
+    var watched: Bool { episodes.allSatisfy { $0.watched == true } }
+
     var episodeLine: String {
         if episodes.count == 1 {
             return response.episodeName.map { "\(response.code) · \($0)" } ?? response.code

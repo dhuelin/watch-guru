@@ -12,6 +12,10 @@ import java.util.Set;
 
 public interface EpisodeWatchRepository extends JpaRepository<EpisodeWatch, Long> {
 
+    /** Which of {@code episodeIds} the user has watched, of any series. */
+    @Query("select ew.episode.id from EpisodeWatch ew where ew.user.id = :userId and ew.episode.id in :episodeIds")
+    Set<Long> findWatchedAmong(@Param("userId") Long userId, @Param("episodeIds") Collection<Long> episodeIds);
+
     Optional<EpisodeWatch> findByUserIdAndEpisodeId(Long userId, Long episodeId);
 
     List<EpisodeWatch> findByUserIdAndTitleId(Long userId, Long titleId);
