@@ -190,7 +190,15 @@ private fun NavGraphBuilder.titleDetail(tab: TopLevelDestination, navController:
         QuizScreen(
             onBack = { navController.popBackStack() },
             onOpenTitle = { navController.openTitle(tab, TitleId(it)) },
+            onEdit = { navController.navigate(Routes.editQuiz(tab, it)) },
         )
+    }
+    composable(
+        route = Routes.editQuizPattern(tab),
+        arguments = listOf(navArgument(Routes.ARG_QUIZ_ID) { type = NavType.LongType }),
+    ) {
+        // Back to the quiz it came from, which loads it again.
+        WriteQuizScreen(onBack = { navController.popBackStack() }, onSaved = { navController.popBackStack() })
     }
     composable(
         route = Routes.writeQuizPattern(tab),

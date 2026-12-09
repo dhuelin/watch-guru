@@ -23,6 +23,7 @@
 
 package dev.huelin.watchguru.api.models
 
+import dev.huelin.watchguru.api.models.QuizFlagCount
 import dev.huelin.watchguru.api.models.QuizQuestionResponse
 import dev.huelin.watchguru.api.models.QuizSummaryResponse
 
@@ -35,6 +36,7 @@ import kotlinx.serialization.Contextual
  *
  * @param questions 
  * @param quiz 
+ * @param quizFlags Author only: open flags on the quiz as a whole.
  */
 @Serializable
 
@@ -44,7 +46,11 @@ data class QuizResponse (
     val questions: kotlin.collections.List<QuizQuestionResponse>,
 
     @SerialName(value = "quiz")
-    val quiz: QuizSummaryResponse
+    val quiz: QuizSummaryResponse,
+
+    /* Author only: open flags on the quiz as a whole. */
+    @SerialName(value = "quizFlags")
+    val quizFlags: kotlin.collections.List<QuizFlagCount>? = null
 
 ) {
 

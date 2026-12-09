@@ -382,7 +382,38 @@ public final class Requests {
     public record CreateQuiz(
             @NotNull Long titleId,
             @Schema(description = "3 to 15 questions.")
-            @NotNull @Size(max = 30) List<@NotNull @Valid QuizQuestion> questions
+            @NotNull @Size(max = 30) List<@NotNull @Valid QuizQuestion> questions,
+            @Schema(description = "How hard the author says it is; MEDIUM when left out.")
+            com.dhuelin.dev.watchguru.social.QuizStore.Difficulty difficulty,
+            @Schema(description = "Series only: the quiz is about seasons 1 to this. Left out for the whole series.")
+            Integer upToSeason
+    ) {
+    }
+
+    /** A quiz changed by its author (#151). */
+    public record UpdateQuiz(
+            @Schema(description = "3 to 15 questions.")
+            @NotNull @Size(max = 30) List<@NotNull @Valid QuizQuestion> questions,
+            @Schema(description = "How hard the author says it is; unchanged when left out.")
+            com.dhuelin.dev.watchguru.social.QuizStore.Difficulty difficulty,
+            @Schema(description = "Series only: the quiz is about seasons 1 to this. Left out for the whole series.")
+            Integer upToSeason
+    ) {
+    }
+
+    /** A player's verdict on a quiz they took (#151): either half, or both. */
+    public record RateQuiz(
+            @Schema(description = "1 to 5.") Integer stars,
+            com.dhuelin.dev.watchguru.social.QuizStore.Difficulty difficulty
+    ) {
+    }
+
+    /** A flag on a quiz, or on one question of it when questionId is given (#151). */
+    public record FlagQuiz(
+            Long questionId,
+            @NotNull com.dhuelin.dev.watchguru.social.QuizStore.FlagReason reason,
+            @Schema(description = "Optional, up to 200 characters, no links.")
+            @Size(max = 1000) String note
     ) {
     }
 

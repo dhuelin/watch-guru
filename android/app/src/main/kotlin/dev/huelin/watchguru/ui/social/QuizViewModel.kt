@@ -4,10 +4,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.api.models.FlagQuiz
+import dev.huelin.watchguru.api.models.QuizQuestionResponse
 import dev.huelin.watchguru.api.models.QuizResponse
 import dev.huelin.watchguru.api.models.QuizResultResponse
-import dev.huelin.watchguru.api.models.ReportReason
+import dev.huelin.watchguru.api.models.QuizSummaryResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.QuizLevel
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.navigation.Routes
@@ -50,8 +53,16 @@ class QuizViewModel @Inject constructor(
     private val _failure = MutableStateFlow<ApiResult.Failure?>(null)
     val failure: StateFlow<ApiResult.Failure?> = _failure.asStateFlow()
 
-    private val _reported = MutableStateFlow(false)
-    val reported: StateFlow<Boolean> = _reported.asStateFlow()
+    /** A flag was sent; the screen thanks once. */
+    private val _flagged = MutableStateFlow(false)
+    val flagged: StateFlow<Boolean> = _flagged.asStateFlow()
+
+    /** The player chose to go on although the quiz goes further than they watched. */
+    private val _spoilersAccepted = MutableStateFlow(false)
+    val spoilersAccepted: StateFlow<Boolean> = _spoilersAccepted.asStateFlow()
+
+    /** The author went to edit it: load it again on coming back. */
+    private var editing = false
 
     /** Deleted, or its author blocked: the screen goes back. */
     private val _gone = MutableStateFlow(false)
@@ -66,8 +77,9 @@ class QuizViewModel @Inject constructor(
         viewModelScope.launch {
             _quiz.value = when (val loaded = social.quiz(quizId)) {
                 is ApiResult.Success -> {
-                    _answers.value = List(loaded.value.questions.size) { null }
+                    _answers.value = List(playable(loaded.value).size) { null }
                     _current.value = 0
+                    _result.value = null
                     UiState.Content(loaded.value)
                 }
                 is ApiResult.Failure -> UiState.Error(loaded)
@@ -111,8 +123,53 @@ class QuizViewModel @Inject constructor(
         _current.value = 0
     }
 
-    fun report(reason: ReportReason, note: String?) {
-        act({ social.reportQuiz(quizId, reason, note) }) { _reported.value = true }
+    fun acceptSpoilers() {
+        _spoilersAccepted.value = true
+    }
+
+    /** Called as the author leaves for the editor. */
+    fun startEditing() {
+        editing = true
+    }
+
+    /** Back on screen: after an edit, the quiz as it is now. */
+    fun resumed() {
+        if (editing) {
+            editing = false
+            load()
+        }
+    }
+
+    /** Saves the player's stars or felt difficulty, and shows the card as the server now has it. */
+    fun rate(stars: Int? = null, level: QuizLevel? = null) {
+        val shown = (_quiz.value as? UiState.Content)?.value ?: return
+        // Shown at once; put back if the server refuses.
+        _quiz.value = UiState.Content(
+            shown.copy(
+                quiz = shown.quiz.copy(
+                    yourStars = stars ?: shown.quiz.yourStars,
+                    yourDifficulty = level?.let { l ->
+                        QuizSummaryResponse.YourDifficulty.entries.first { it.value == l.value }
+                    } ?: shown.quiz.yourDifficulty,
+                ),
+            ),
+        )
+        viewModelScope.launch {
+            when (val rated = social.rateQuiz(quizId, stars, level)) {
+                is ApiResult.Success -> (_quiz.value as? UiState.Content)?.value?.let {
+                    _quiz.value = UiState.Content(it.copy(quiz = rated.value))
+                }
+                is ApiResult.Failure -> {
+                    _quiz.value = UiState.Content(shown)
+                    _failure.value = rated
+                }
+            }
+        }
+    }
+
+    /** Flags the quiz, or one question of it when [questionId] is given. */
+    fun flag(questionId: Long?, reason: FlagQuiz.Reason, note: String?) {
+        act({ social.flagQuiz(quizId, questionId, reason, note) }) { _flagged.value = true }
     }
 
     /** Blocks the author: their quizzes and everything else of theirs go, so the screen does too. */
@@ -136,11 +193,17 @@ class QuizViewModel @Inject constructor(
         }
     }
 
-    fun dismissReported() {
-        _reported.value = false
+    fun dismissFlagged() {
+        _flagged.value = false
     }
 
     fun dismissFailure() {
         _failure.value = null
     }
 }
+
+/**
+ * The questions to answer: those players' flags have hidden are left out,
+ * also for the author, who answers what players see.
+ */
+internal fun playable(quiz: QuizResponse): List<QuizQuestionResponse> = quiz.questions.filter { it.hidden != true }
