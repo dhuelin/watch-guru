@@ -67,6 +67,9 @@ struct PosterView: View {
 /// background, which is how a title with no artwork should look.
 struct BackdropView: View {
     let url: URL?
+    /// Drawn blurred when there is no backdrop: usually the poster, so a
+    /// title without a backdrop still gets a header in its own colours.
+    var fallbackURL: URL? = nil
 
     var body: some View {
         Color.clear
@@ -76,6 +79,14 @@ struct BackdropView: View {
                 if let url {
                     AsyncImage(url: url) { image in
                         image.resizable().scaledToFill()
+                    } placeholder: {
+                        Color.clear
+                    }
+                } else if let fallbackURL {
+                    AsyncImage(url: fallbackURL) { image in
+                        image.resizable().scaledToFill()
+                            .blur(radius: 28, opaque: true)
+                            .opacity(0.7)
                     } placeholder: {
                         Color.clear
                     }

@@ -242,6 +242,9 @@
 "iOS is not allowing Watch Guru to notify you." = "iOS is not allowing Watch Guru to notify you.";
 "Muted series" = "Muted series";
 "Notify me about new episodes" = "Notify me about new episodes";
+"About" = "About";
+"On" = "On";
+"Off" = "Off";
 "Turn a series off on its own screen. Switching one back on here removes it from this list." = "Turn a series off on its own screen. Switching one back on here removes it from this list.";
 "You have not muted anything. Every series in your library can notify you." = "You have not muted anything. Every series in your library can notify you.";
 

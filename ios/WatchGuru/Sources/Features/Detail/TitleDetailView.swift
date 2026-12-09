@@ -140,9 +140,47 @@ struct TitleDetailView: View {
             .listRowBackground(Color.clear)
 
             Group {
-                // Before the tracking actions, because whether this is in the
-                // library at all is the first thing somebody arriving from the
-                // trending shelf needs to know.
+                // The one action this screen exists for, straight under the
+                // header: the next episode by name, or logging the film.
+                if title.titleType == .movie {
+                    // A film is watched or it is not: there is no next episode
+                    // to offer, so this is the whole of its tracking, and
+                    // without it a film could reach the library but never the
+                    // history.
+                    LogFilmWatchedView(
+                        isMarking: model.isMarking,
+                        outcome: model.filmLog,
+                        log: { day in Task { await model.logFilmWatched(on: day) } },
+                        dismissOutcome: { model.clearFilmLog() }
+                    )
+                    .buttonStyle(.borderless)
+                }
+
+                if let progress = model.progress, progress.airedEpisodes > 0 {
+                    EpisodeProgressView(
+                        progress: progress,
+                        isMarking: model.isMarking,
+                        notifying: model.notifyNewEpisodes,
+                        markNext: { Task { await model.markNextEpisodeWatched() } },
+                        setNotifying: { on in Task { await model.setNotifyNewEpisodes(on) } }
+                    )
+                    .buttonStyle(.borderless)
+                } else if let notifying = model.notifyNewEpisodes {
+                    // No progress to sit beside (nothing aired yet): the
+                    // switch on its own. The only place a series can be muted;
+                    // nil means no switch, as a setting that could not be read
+                    // would be a guess.
+                    Toggle("Notify me about new episodes", isOn: Binding(
+                        get: { notifying },
+                        set: { on in Task { await model.setNotifyNewEpisodes(on) } }
+                    ))
+                    .font(.subheadline)
+                }
+
+                // Status, rating, or Add when it is not in the library yet --
+                // in which case there is no progress above and this comes
+                // first, which is what someone arriving from the trending
+                // shelf needs to see.
                 LibraryEntryView(
                     title: title,
                     isMarking: model.isMarking,
@@ -162,46 +200,8 @@ struct TitleDetailView: View {
                 // it too, and then never appear.
                 .buttonStyle(.borderless)
 
-                // A film is watched or it is not: there is no next episode to
-                // offer, so this is the whole of its tracking, and without it a
-                // film could reach the library but never the history.
-                if title.titleType == .movie {
-                    LogFilmWatchedView(
-                        isMarking: model.isMarking,
-                        outcome: model.filmLog,
-                        log: { day in Task { await model.logFilmWatched(on: day) } },
-                        dismissOutcome: { model.clearFilmLog() }
-                    )
-                    .buttonStyle(.borderless)
-                }
-
-                if let progress = model.progress, progress.airedEpisodes > 0 {
-                    EpisodeProgressView(progress: progress, isMarking: model.isMarking) {
-                        Task { await model.markNextEpisodeWatched() }
-                    }
-                }
-
-                // The only place a series can be muted. The settings screen
-                // lists what the server holds a row for, and an un-muted series
-                // has no row, so it can only undo what is done here.
-                //
-                // Nil means no switch: a film has no next episode to be told
-                // about, and a setting that could not be read would be a guess.
-                if let notifying = model.notifyNewEpisodes {
-                    Toggle("Notify me about new episodes", isOn: Binding(
-                        get: { notifying },
-                        set: { on in Task { await model.setNotifyNewEpisodes(on) } }
-                    ))
-                    .font(.subheadline)
-                }
-
-                if let overview = title.overview {
-                    Text(overview).font(.body)
-                }
-
-                // Above the episode list: for a film this is the only action
-                // the screen can offer, and for a series it is what someone
-                // does before they start rather than after.
+                // Before the overview: where it streams is what decides
+                // whether someone watches tonight.
                 WhereToWatchView(
                     offers: title.availability,
                     checkedAt: title.availabilityCheckedAt,
@@ -209,6 +209,13 @@ struct TitleDetailView: View {
                     mine: session.myServices.selected
                 )
                 .buttonStyle(.borderless)
+
+                if let overview = title.overview {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("About").font(.title3.bold())
+                        Text(overview).font(.body).foregroundStyle(.secondary)
+                    }
+                }
 
                 // After where to watch, before the episodes, which for a long
                 // series would bury it.
@@ -222,7 +229,7 @@ struct TitleDetailView: View {
                 // The episode list. For a series this is the screen's real
                 // content; everything above it is context.
                 if let seasons = model.seasons, !seasons.seasons.isEmpty {
-                    Text("Episodes").font(.headline)
+                    Text("Episodes").font(.title3.bold())
                     ForEach(seasons.seasons, id: \.seasonNumber) { season in
                         SeasonSection(
                             season: season,
@@ -268,110 +275,157 @@ struct TitleDetailView: View {
     }
 }
 
-/// The backdrop across the top, the poster overlapping its faded lower edge,
-/// and the title and its details beside the poster on the plain screen.
+/// A cinematic header: the backdrop (or the blurred poster when there is
+/// none) across the top, the poster centred over its faded lower edge, and
+/// the title, year, runtime and ratings centred under it on the plain screen.
 ///
 /// Only the poster sits on the artwork. Text on a backdrop is only as legible
 /// as the image behind it allows, and with a large text size or a long title
-/// it would climb into the part the fade does not cover. At accessibility
-/// sizes the details go under the poster, where a column beside it would hold
-/// two words a line.
+/// it would climb into the part the fade does not cover.
 private struct TitleHeader: View {
     let title: TitleResponse
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
     var body: some View {
-        let stacked = typeSize.isAccessibilitySize
-        let layout = stacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+        VStack(spacing: 0) {
+            BackdropView(
+                url: title.backdropUrl.flatMap(URL.init(string:)),
+                fallbackURL: title.posterUrl.flatMap(URL.init(string:))
+            )
+            PosterView(
+                url: title.posterUrl.flatMap(URL.init(string:)),
+                title: title.primaryTitle
+            )
+            .frame(width: 140)
+            .shadow(color: .black.opacity(0.35), radius: 18, y: 10)
+            // Up over the backdrop's faded edge. Negative padding rather
+            // than an offset, so the space it leaves is taken back too.
+            .padding(.top, -150)
 
-        VStack(alignment: .leading, spacing: 0) {
-            BackdropView(url: title.backdropUrl.flatMap(URL.init(string:)))
-            layout {
-                PosterView(
-                    url: title.posterUrl.flatMap(URL.init(string:)),
-                    title: title.primaryTitle
-                )
-                .frame(width: 120)
-                // Up over the backdrop's faded edge. Negative padding rather
-                // than an offset, so the space it leaves is taken back too.
-                .padding(.top, -88)
+            VStack(spacing: 6) {
+                Text(title.primaryTitle)
+                    .font(.title.bold())
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
 
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(title.primaryTitle).font(.title2.bold())
-
-                    if let date = title.releaseDate {
-                        Text(date.formatted(.dateTime.year()))
-                            .foregroundStyle(.secondary)
-                    }
-                    if let runtime = title.runtimeMinutes {
-                        Text("\(runtime) min").foregroundStyle(.secondary)
-                    }
-
-                    // Two rating sources, always labelled so they cannot be
-                    // confused, and each omitted entirely when absent
-                    // rather than rendered as 0.0.
-                    if let tmdb = title.providerRating {
-                        Text("TMDB \(tmdb.formatted(.number.precision(.fractionLength(1))))")
-                            .font(.subheadline)
-                    }
-                    if let imdb = title.imdbRating {
-                        Text("IMDb \(imdb.formatted(.number.precision(.fractionLength(1))))")
-                            .font(.subheadline)
-                    }
+                if let facts = facts {
+                    Text(facts)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
-                .padding(.top, stacked ? 0 : 12)
+
+                // Two rating sources, always labelled so they cannot be
+                // confused, and each omitted entirely when absent rather
+                // than rendered as 0.0.
+                let ratings = ratingLabels
+                if !ratings.isEmpty {
+                    HStack(spacing: 8) {
+                        ForEach(ratings, id: \.self) { label in
+                            Text(label)
+                                .font(.footnote.weight(.bold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                    }
+                    .padding(.top, 6)
+                }
             }
             .padding(.horizontal, 16)
+            .padding(.top, 14)
         }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// "2024 · 44 min", from whichever of the two are known.
+    private var facts: String? {
+        var parts: [String] = []
+        if let date = title.releaseDate {
+            parts.append(date.formatted(.dateTime.year()))
+        }
+        if let runtime = title.runtimeMinutes {
+            parts.append(String(localized: "\(runtime) min"))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private var ratingLabels: [String] {
+        var labels: [String] = []
+        if let tmdb = title.providerRating {
+            labels.append(String(localized: "TMDB \(tmdb.formatted(.number.precision(.fractionLength(1))))"))
+        }
+        if let imdb = title.imdbRating {
+            labels.append(String(localized: "IMDb \(imdb.formatted(.number.precision(.fractionLength(1))))"))
+        }
+        return labels
     }
 }
 
 /// Where the user is, and the single action that moves them forward.
 ///
-/// The whole product is judged on this button, so it is full width and
-/// reachable without scrolling: people press it repeatedly, on a sofa,
-/// one-handed.
+/// The whole product is judged on this button, so it is full width, names
+/// the episode it records and sits straight under the header: people press it
+/// repeatedly, on a sofa, one-handed. The bell beside it is the new-episode
+/// switch, which used to be a row of its own further down.
 private struct EpisodeProgressView: View {
     let progress: TitleProgress
     let isMarking: Bool
+    /// Nil: no bell, because the setting could not be read.
+    let notifying: Bool?
     let markNext: () -> Void
+    let setNotifying: (Bool) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("\(progress.watchedEpisodes) of \(progress.airedEpisodes) episodes")
-                .font(.headline)
-                .monospacedDigit()
-
-            ProgressView(value: Double(progress.percentComplete), total: 100)
-                .accessibilityLabel(
-                    "\(progress.watchedEpisodes) of \(progress.airedEpisodes) episodes watched"
-                )
-
-            if let code = progress.nextEpisodeCode {
-                if let name = progress.nextEpisodeName {
-                    Text("Next: \(code) · \(name)").font(.subheadline)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                if let code = progress.nextEpisodeCode {
+                    Button(action: markNext) {
+                        // A check, not a play symbol: this records the
+                        // episode, it does not play it, and play is the
+                        // WATCHING status's.
+                        Label("Mark \(code) watched", systemImage: "checkmark")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 34)
+                    }
+                    .prominentAction()
+                    .controlSize(.large)
+                    .disabled(isMarking)
                 } else {
-                    Text("Next: \(code)").font(.subheadline)
+                    // Caught up is a real state and deserves saying, not a gap.
+                    Label("You're all caught up.", systemImage: "checkmark.circle.fill")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                Button(action: markNext) {
-                    // A check, not a play symbol: this records the episode, it
-                    // does not play it, and play is the WATCHING status's.
-                    Label("Mark watched", systemImage: "checkmark.circle")
-                        .frame(maxWidth: .infinity)
+                if let notifying {
+                    Button {
+                        setNotifying(!notifying)
+                    } label: {
+                        Image(systemName: notifying ? "bell.fill" : "bell")
+                            .font(.title3)
+                            .frame(width: 50, height: 50)
+                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .accessibilityLabel("Notify me about new episodes")
+                    .accessibilityValue(notifying ? Text("On") : Text("Off"))
+                    .accessibilityAddTraits(.isToggle)
                 }
-                .prominentAction()
-                .controlSize(.large)
-                .disabled(isMarking)
-                // Names the episode, so VoiceOver says which one is about to be
-                // marked rather than just "button".
-                .accessibilityLabel("Mark \(code) watched")
-            } else {
-                // Caught up is a real state and deserves saying, not a gap.
-                Text("You're all caught up.")
+            }
+
+            HStack(spacing: 10) {
+                ProgressView(value: Double(progress.percentComplete), total: 100)
+                    .accessibilityLabel(
+                        "\(progress.watchedEpisodes) of \(progress.airedEpisodes) episodes watched"
+                    )
+                Text("\(progress.watchedEpisodes) of \(progress.airedEpisodes) episodes")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .accessibilityHidden(true)
+            }
+
+            if progress.nextEpisodeCode != nil, let name = progress.nextEpisodeName {
+                Text("Next: \(name)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
