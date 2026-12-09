@@ -25,6 +25,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -83,6 +89,7 @@ fun UserProfileScreen(
         UserProfileViewModel.Event.Blocked -> null
         null -> null
     }
+    val blockLabel = stringResource(R.string.social_block)
     LaunchedEffect(event) {
         when (event) {
             UserProfileViewModel.Event.Blocked -> {
@@ -90,6 +97,18 @@ fun UserProfileScreen(
                 onBack()
             }
             null -> Unit
+            UserProfileViewModel.Event.Reported -> {
+                // Reported, and still able to reach the caller: offer the
+                // one step that stops it now, the way Instagram does.
+                val result = snackbarHostState.showSnackbar(
+                    message = message.orEmpty(),
+                    actionLabel = blockLabel,
+                    withDismissAction = true,
+                    duration = SnackbarDuration.Long,
+                )
+                viewModel.consumeEvent()
+                if (result == SnackbarResult.ActionPerformed) viewModel.block()
+            }
             else -> {
                 message?.let { snackbarHostState.showSnackbar(it) }
                 viewModel.consumeEvent()
@@ -143,6 +162,8 @@ fun UserProfileScreen(
             is UiState.Content -> Profile(
                 user = state.value,
                 busy = busy,
+                onAccept = viewModel::acceptRequest,
+                onDecline = viewModel::declineRequest,
                 onFollowButton = {
                     when (state.value.followState) {
                         FollowState.NONE -> viewModel.follow()
@@ -205,6 +226,8 @@ fun UserProfileScreen(
 private fun Profile(
     user: SocialProfileResponse,
     busy: Boolean,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
     onFollowButton: () -> Unit,
     onEditOwn: () -> Unit,
     onOpenFollowers: () -> Unit,
@@ -231,6 +254,33 @@ private fun Profile(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (user.requestedYou == true) {
+            // Answered here too, not only from the requests list: opening
+            // the profile is how people decide.
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = stringResource(R.string.social_asked_to_follow, user.name),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        textAlign = TextAlign.Center,
+                    )
+                    Row(modifier = Modifier.padding(top = 8.dp)) {
+                        OutlinedButton(onClick = onDecline, enabled = !busy) {
+                            Text(stringResource(R.string.social_decline))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Button(onClick = onAccept, enabled = !busy) {
+                            Text(stringResource(R.string.social_accept))
+                        }
+                    }
+                }
+            }
+        }
         if (user.followsYou) {
             // A label, not a chip: there is nothing to tap.
             Surface(

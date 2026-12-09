@@ -797,3 +797,13 @@
 "1 episode" = "1 episode";
 "Friends is not available" = "Friends is not available";
 "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev.";
+"Discard your changes?" = "Discard your changes?";
+"Discard changes" = "Discard changes";
+"Follow back" = "Follow back";
+"Not now" = "Not now";
+"Block %@" = "Block %@";
+"%@ asked to follow you." = "%@ asked to follow you.";
+"@%@ is available" = "@%@ is available";
+"@%@ is taken" = "@%@ is taken";
+"That handle isn't allowed" = "That handle isn't allowed";
+"Use at least one letter" = "Use at least one letter";

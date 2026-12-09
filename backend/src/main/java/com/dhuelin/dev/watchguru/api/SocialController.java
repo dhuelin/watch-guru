@@ -83,7 +83,17 @@ public class SocialController {
         return new Responses.SocialProfileResponse(p.handle(), p.name(), view.counts().followers(),
                 view.counts().following(), p.visibility() != Visibility.EVERYONE, view.following(),
                 view.followsYou(), view.connectionsVisible(), view.self(), view.canFollow(),
-                view.watchingVisible());
+                view.watchingVisible(), view.requestedYou());
+    }
+
+    /**
+     * Whether a handle could be the caller's, for a hint while it is typed.
+     * The same rules as saving the profile.
+     */
+    @GetMapping("/handles/{handle}")
+    @Operation(operationId = "checkSocialHandle")
+    public Responses.HandleCheckResponse checkHandle(@PathVariable String handle) {
+        return new Responses.HandleCheckResponse(social.checkHandle(currentUser.require(), handle));
     }
 
     @GetMapping("/users/{handle}/followers")

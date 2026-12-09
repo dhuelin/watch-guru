@@ -24,6 +24,9 @@ struct PeopleListView: View {
     /// A profile opened from a request row, which holds buttons of its own and
     /// so cannot be a link.
     @State private var opened: String?
+    /// Requests accepted on this screen: their rows stay, offering to
+    /// follow back, until the user leaves.
+    @State private var accepted: Set<String> = []
 
     /// The server's page size for every people list.
     private static let pageSize = 50
@@ -51,6 +54,8 @@ struct PeopleListView: View {
         .navigationTitle(title)
         .navigationDestination(item: $opened) { UserProfileView(handle: $0) }
         .task { await load() }
+        // Somebody blocked from a profile opened here leaves the list.
+        .onChange(of: session.socialRevision) { Task { await load() } }
         .pullToRefresh { await load() }
         .alert(
             Text(verbatim: failure ?? ""),
@@ -71,6 +76,24 @@ struct PeopleListView: View {
             } label: {
                 PersonRow(user: user)
             }
+        case .requests where accepted.contains(user.handle):
+            HStack(spacing: 8) {
+                Button { opened = user.handle } label: {
+                    PersonRow(user: user).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Spacer(minLength: 0)
+                switch user.followState {
+                case ._none:
+                    Button("Follow back") { Task { await followBack(user) } }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(busy)
+                case .requested:
+                    Text("Requested").font(.subheadline).foregroundStyle(.secondary)
+                case .following:
+                    Text("Following").font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
         case .requests:
             // Three separate targets in one row: the person, Decline and
             // Accept. A NavigationLink would swallow taps on the other two.
@@ -87,7 +110,7 @@ struct PeopleListView: View {
                 }
                 .buttonStyle(.bordered)
                 .accessibilityLabel(Text("Decline"))
-                Button("Accept") { Task { await answer(user.handle) { try await $0.acceptFollowRequest(handle: $1) } } }
+                Button("Accept") { Task { await accept(user.handle) } }
                     .buttonStyle(.borderedProminent)
             }
             .disabled(busy)
@@ -162,6 +185,39 @@ struct PeopleListView: View {
         state = .content(current + more.filter { !seen.contains($0.handle) })
     }
 
+    /// Accepts, and keeps the row to offer following back, the way Instagram
+    /// does: the moment someone is let in is when following them is wanted.
+    private func accept(_ handle: String) async {
+        guard !pending.contains(handle) else { return }
+        pending.insert(handle)
+        defer { pending.remove(handle) }
+        do {
+            try await session.client.acceptFollowRequest(handle: handle)
+            accepted.insert(handle)
+            await session.refreshFriendsBadge()
+        } catch {
+            failure = error.socialMessage
+        }
+    }
+
+    private func followBack(_ user: SocialUserResponse) async {
+        guard !pending.contains(user.handle) else { return }
+        pending.insert(user.handle)
+        defer { pending.remove(user.handle) }
+        do {
+            let now = try await session.client.follow(handle: user.handle)
+            guard let people = state.value else { return }
+            state = .content(people.map { person in
+                guard person.handle == user.handle else { return person }
+                var changed = person
+                changed.followState = now
+                return changed
+            })
+        } catch {
+            failure = error.socialMessage
+        }
+    }
+
     /// Does it, then takes the row out: it has been dealt with.
     private func answer(
         _ handle: String,
@@ -174,6 +230,7 @@ struct PeopleListView: View {
             try await operation(session.client, handle)
             let rest = (state.value ?? []).filter { $0.handle != handle }
             state = rest.isEmpty ? .empty : .content(rest)
+            if kind == .requests { await session.refreshFriendsBadge() }
         } catch {
             failure = (error as? APIFailure)?.socialMessage
                 ?? String(localized: "That didn't work. Please try again.")
