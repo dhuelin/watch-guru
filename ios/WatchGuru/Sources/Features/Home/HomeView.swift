@@ -22,6 +22,8 @@ struct HomeView: View {
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
+    /// How often an open Up Next re-reads itself, to pick up syncs.
+    private static let quietRefreshInterval = Duration.seconds(120)
 
     /// Its own navigation container, unlike the other tabs: at regular width
     /// Up Next is a list with the chosen series beside it, the way Mail shows
@@ -149,6 +151,21 @@ struct HomeView: View {
             guard phase == .active else { return }
             if let model { Task { await model.load() } }
             if let comingUp { Task { await comingUp.load() } }
+        }
+        // Plex, Jellyfin, Emby and Trakt record episodes on the server while
+        // this screen is open, with nothing telling the app. While Up Next is
+        // on screen and the app in front, it re-reads quietly every couple of
+        // minutes, so a synced episode leaves the queue without a pull. The
+        // task ends when the screen goes away or the app goes to the
+        // background, and starts again on the way back.
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.quietRefreshInterval)
+                guard !Task.isCancelled, let model else { return }
+                // Coming Up is air dates, which move in days, not minutes.
+                if section == .upNext { await model.load() }
+            }
         }
         .screenView(.home)
     }

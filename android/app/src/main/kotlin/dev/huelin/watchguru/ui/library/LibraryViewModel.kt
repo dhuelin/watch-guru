@@ -11,6 +11,8 @@ import dev.huelin.watchguru.data.LayoutStore
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.contentOrNull
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +43,8 @@ class LibraryViewModel @Inject constructor(
         // The taste setup (and region changes) can add to the library from
         // outside this screen; reload rather than show the old list.
         viewModelScope.launch { profileEvents.changes.drop(1).collect { refresh() } }
+        // A Plex or Trakt sync that finished moved the progress bars.
+        viewModelScope.launch { profileEvents.watches.drop(1).collect { refresh() } }
     }
 
     fun setFilter(status: WatchlistControllerApi.StatusListWatchlist?) {
@@ -49,20 +53,25 @@ class LibraryViewModel @Inject constructor(
         refresh()
     }
 
+    private var loading: Job? = null
+
     fun refresh() {
-        viewModelScope.launch {
+        // The newest request wins: a sync, a filter change and a return to
+        // the tab can all ask at once, and the slower answer must not land
+        // last (least of all one for the filter the user just left).
+        loading?.cancel()
+        loading = viewModelScope.launch {
             // Keep showing what is already on screen while the refresh runs.
             // Replacing a populated library with a spinner every time the user
             // returns to the tab is worse than briefly stale rows.
-            _items.value = when (val current = _items.value) {
-                is UiState.Content -> UiState.Refreshing(current.value)
-                else -> UiState.Loading
-            }
+            val previous = _items.value.contentOrNull()
+            _items.value = previous?.let { UiState.Refreshing(it) } ?: UiState.Loading
 
             _items.value = when (val result = repository.library(status = _filter.value)) {
                 is ApiResult.Success ->
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
-                is ApiResult.Failure -> UiState.Error(result)
+                // A failed refresh keeps the shelf that is on screen.
+                is ApiResult.Failure -> previous?.let { UiState.Content(it) } ?: UiState.Error(result)
             }
         }
     }

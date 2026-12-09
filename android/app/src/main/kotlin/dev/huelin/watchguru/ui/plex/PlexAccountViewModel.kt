@@ -9,6 +9,7 @@ import dev.huelin.watchguru.api.models.PlexAccountStatusResponse
 import dev.huelin.watchguru.api.models.SyncResultResponse
 import dev.huelin.watchguru.api.models.SyncRunResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.UiState
 import kotlinx.coroutines.Job
@@ -31,6 +32,7 @@ import javax.inject.Inject
 class PlexAccountViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
     private val saved: SavedStateHandle,
+    private val profileEvents: ProfileEvents,
 ) : ViewModel() {
 
     private val _status = MutableStateFlow<UiState<PlexAccountStatusResponse>>(UiState.Loading)
@@ -84,6 +86,18 @@ class PlexAccountViewModel @Inject constructor(
     private data class Pending(val state: String, val pinId: Long, val code: String)
 
     init {
+        // Whatever loaded the status (following the run, coming back to the
+        // screen, a sync now), a run that was running and is not any more is
+        // a finished sync: Up Next and the library reload on it.
+        viewModelScope.launch {
+            var runningId: Long? = null
+            _status.collect { state ->
+                val status = (state as? UiState.Content)?.value ?: return@collect
+                val now = status.syncInProgress()?.id
+                if (runningId != null && now != runningId) profileEvents.watchesChanged()
+                runningId = now
+            }
+        }
         load()
     }
 
@@ -220,6 +234,8 @@ class PlexAccountViewModel @Inject constructor(
                     // A sync carrying on in the background has nothing to
                     // report yet; its progress shows on the running run.
                     _lastSync.value = result.value.takeUnless { it.running == true }
+                    // An older server syncs before answering: it is done.
+                    if (result.value.running != true) profileEvents.watchesChanged()
                     refresh()
                 }
                 is ApiResult.Failure -> _error.value = R.string.plex_sync_failed

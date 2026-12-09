@@ -11,6 +11,8 @@ struct LibraryView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Posters or rows, as last chosen on this device; posters until then.
     @AppStorage(CollectionLayout.libraryKey) private var layout = CollectionLayout.grid
+    /// The last `watchRevision` this screen has loaded after.
+    @State private var seenWatchRevision = 0
 
     var body: some View {
         Group {
@@ -24,9 +26,17 @@ struct LibraryView: View {
         .task {
             if model == nil {
                 let created = LibraryModel(client: session.client, offline: session.offline)
+                seenWatchRevision = session.watchRevision
                 model = created
                 await created.load()
             }
+        }
+        // Episodes marked elsewhere, or brought in by a Plex or Trakt sync,
+        // move the progress bars here, so the shelf reloads behind the scenes.
+        .task(id: session.watchRevision) {
+            guard session.watchRevision > seenWatchRevision, let model else { return }
+            seenWatchRevision = session.watchRevision
+            await model.load()
         }
         .screenView(.library)
     }

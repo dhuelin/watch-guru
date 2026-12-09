@@ -30,4 +30,17 @@ class ProfileEvents {
     fun profileChanged() {
         _changes.value += 1
     }
+
+    private val _watches = MutableStateFlow(0)
+
+    /**
+     * Increments when watch history changed outside the screens showing it:
+     * a Plex or Trakt sync that finished. Up Next and the library reload on
+     * it, so a synced episode leaves the queue without a pull to refresh.
+     */
+    val watches: StateFlow<Int> = _watches.asStateFlow()
+
+    fun watchesChanged() {
+        _watches.value += 1
+    }
 }

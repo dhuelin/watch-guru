@@ -15,12 +15,19 @@ final class PlexAccountModel {
 
     private let client: WatchGuruClient
 
-    var state: ViewState<PlexAccountStatusResponse> = .loading
+    var state: ViewState<PlexAccountStatusResponse> = .loading {
+        didSet { noticeFinishedSync() }
+    }
+    /// The run last seen running, until a status shows it ended.
+    private var runningId: Int64?
     var lastSync: SyncResultResponse?
     var isBusy = false
     /// From starting a sign-in until the server has answered for it.
     var isConnecting = false
     var failureMessage: String?
+    /// Called when a sync has finished, so screens showing watch history
+    /// (Up Next above all) can reload instead of waiting for a pull.
+    var onSyncFinished: (() -> Void)?
 
     /// The sign-in in progress, if any.
     private var pending: PlexAuthorizationResponse?
@@ -66,6 +73,16 @@ final class PlexAccountModel {
                 state = .content(status)
             }
         }
+    }
+
+    /// Whatever loaded the status (following the run, coming back to the
+    /// app, reopening the screen), a run that was running and is not any
+    /// more is a finished sync.
+    private func noticeFinishedSync() {
+        guard case .content(let status) = state else { return }
+        let nowRunning = status.recentRuns.first.flatMap { $0.status == .running ? $0.id : nil }
+        if runningId != nil, nowRunning != runningId { onSyncFinished?() }
+        runningId = nowRunning
     }
 
     /// - Returns: where to send the user to sign in, or nil if it could not start.
@@ -144,6 +161,8 @@ final class PlexAccountModel {
             // its progress shows on the running run.
             lastSync = result.running == true ? nil : result
             await load()
+            // An older server syncs before answering: it is already done.
+            if result.running != true { onSyncFinished?() }
         } catch {
             failureMessage = String(localized: "That sync did not work. Try again.")
         }

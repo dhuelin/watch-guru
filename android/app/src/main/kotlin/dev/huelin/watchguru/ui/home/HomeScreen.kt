@@ -51,6 +51,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +71,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.ui.components.CheckCircleButton
@@ -88,6 +90,7 @@ import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.components.markAction
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.card
+import kotlinx.coroutines.delay
 
 /**
  * Up Next: what to put on now.
@@ -125,6 +128,22 @@ fun HomeScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Plex, Jellyfin, Emby and Trakt record episodes on the server while this
+    // screen is open, with nothing telling the app. While Up Next is in front,
+    // it re-reads quietly every couple of minutes, so a synced episode leaves
+    // the queue without a pull to refresh. Stops whenever the screen is
+    // covered or the app is in the background, and starts again on return.
+    val currentSection by rememberUpdatedState(section)
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(QUIET_REFRESH_MILLIS)
+                // Coming Up is air dates, which move in days, not minutes.
+                if (currentSection == HomeSection.UP_NEXT) viewModel.refresh()
+            }
+        }
     }
 
     val markedText = lastMarked?.let {
@@ -287,6 +306,9 @@ private fun LayoutMenu(layout: ComingUpLayout, onSelect: (ComingUpLayout) -> Uni
 
 /** How many series get a large card: enough to swipe through, few enough that the queue is in reach. */
 private const val HERO_COUNT = 5
+
+/** How often an open Up Next re-reads itself, to pick up server-side syncs. */
+private const val QUIET_REFRESH_MILLIS = 120_000L
 
 /**
  * The series most recently watched as a row of large episode stills to swipe
