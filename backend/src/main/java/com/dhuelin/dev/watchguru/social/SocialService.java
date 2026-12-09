@@ -122,7 +122,7 @@ public class SocialService {
 
     /** The caller's own standing; the one route that works with the feature off or no profile. */
     public record Status(boolean enabled, int guidelinesVersion, String guidelinesUrl,
-                         Optional<Own> profile) {
+                         Optional<Own> profile, boolean banned) {
     }
 
     /** The caller's own profile, with what only its owner sees. */
@@ -164,9 +164,14 @@ public class SocialService {
 
     public Status status(AppUser user) {
         if (!properties.enabled()) {
-            return new Status(false, properties.guidelinesVersion(), properties.guidelinesUrl(), Optional.empty());
+            return new Status(false, properties.guidelinesVersion(), properties.guidelinesUrl(), Optional.empty(),
+                    false);
         }
-        return new Status(true, properties.guidelinesVersion(), properties.guidelinesUrl(), own(user.getId()));
+        Optional<Own> own = own(user.getId());
+        // Asked only without a profile: a banned user has none, and the apps
+        // then say so instead of inviting them to make one.
+        boolean banned = own.isEmpty() && store.banned(user.getId());
+        return new Status(true, properties.guidelinesVersion(), properties.guidelinesUrl(), own, banned);
     }
 
     /**
@@ -195,6 +200,11 @@ public class SocialService {
         }
 
         String cleanHandle = handle(handle);
+        if (store.handleHeld(cleanHandle, id)) {
+            // Answered like a taken handle: whose it was is nobody's business.
+            throw new SocialException(HttpStatus.CONFLICT, SocialException.HANDLE_TAKEN,
+                    "That handle is taken.");
+        }
         String cleanName = name(name);
         Instant now = clock.instant();
         try {
@@ -527,10 +537,15 @@ public class SocialService {
         if (target.userId() == viewer) {
             throw new SocialException(HttpStatus.BAD_REQUEST, SocialException.SELF, "You cannot follow yourself.");
         }
-        if (store.followStatus(viewer, target.userId()).isEmpty()
-                && store.followsSince(viewer, clock.instant().minus(Duration.ofDays(1))) >= FOLLOWS_PER_DAY) {
+        boolean fresh = store.followStatus(viewer, target.userId()).isEmpty();
+        if (fresh && store.followsSince(viewer, clock.instant().minus(Duration.ofDays(1))) >= FOLLOWS_PER_DAY) {
             throw new SocialException(HttpStatus.TOO_MANY_REQUESTS, SocialException.TOO_MANY_FOLLOWS,
                     "Too many new follows today. Please try again tomorrow.");
+        }
+        if (fresh) {
+            // Logged apart from the follow itself, so unfollowing does not
+            // hand the cap back.
+            store.logFollow(viewer, clock.instant());
         }
         store.follow(viewer, target.userId(), target.visibility() == Visibility.EVERYONE, clock.instant());
         return followState(viewer, target.userId());

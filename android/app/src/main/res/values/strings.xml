@@ -407,6 +407,8 @@
 
     <!-- Friends: profiles, following, blocking and reporting (#90). -->
     <string name="tab_friends">Friends</string>
+    <string name="social_banned_title">Friends is not available</string>
+    <string name="social_banned_body">A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before.</string>
     <string name="social_intro_title">Find your friends</string>
     <string name="social_intro_body">Make a profile to find friends and follow each other. What you watch stays private unless you choose to share it with your followers.</string>
     <string name="social_create_profile">Create your profile</string>

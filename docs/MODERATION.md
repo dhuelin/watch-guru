@@ -124,6 +124,17 @@ WHERE id = :report_id;
 
 **Lifting** a sanction after an appeal: `DELETE FROM social_sanction WHERE user_id = :user_id;`
 
+A ban outlives the account. If a banned account is deleted, a SHA-256 of its
+sign-in subject goes to `social_ban` (a database trigger, V26), and an account
+signing in with the same Apple or Google ID cannot make a profile; the app
+tells it Friends is not available. To lift one for an account that no longer
+exists, ask the person for their new account's id and run
+`DELETE FROM social_ban WHERE subject_hash = (SELECT encode(sha256(convert_to(auth_subject, 'UTF8')), 'hex') FROM app_user WHERE id = :user_id);`
+
+A handle someone gives up (leaving, deleting the account, renaming) is held
+for its former owner for 14 days in `social_handle_hold`, and reads as taken to
+everybody else. To release one early: `DELETE FROM social_handle_hold WHERE handle = :handle;`
+
 ## Changing the guidelines
 
 A change to what people agree to (not a typo) needs everybody to agree again:

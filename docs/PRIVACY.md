@@ -246,7 +246,13 @@ moderator's decision about you, so that leaving and returning is not a way
 around either.
 
 Deleting your account removes the Friends profile with everything else,
-including blocks and any moderator's decision. Reports are kept without the
+including blocks and any moderator's decision, with two exceptions that stop
+deleting from being a way around a decision. If a moderator had banned you from
+Friends, a one-way scrambled form (a SHA-256 hash) of your Apple or Google
+sign-in ID is kept, so that signing in again with the same ID does not lift
+the ban; it cannot be turned back into the ID and names nobody. Your Friends
+handle is held for 14 days, so nobody else can take it and pass for you.
+Reports are kept without the
 account they were linked to: one you filed, because what it points at may
 still need dealing with, and one about you, holding only the handle and name
 your profile showed when it was reported, because it is the record of what

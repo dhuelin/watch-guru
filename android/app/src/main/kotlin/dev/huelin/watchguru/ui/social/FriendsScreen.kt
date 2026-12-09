@@ -260,23 +260,28 @@ private fun Intro(status: SocialStatusResponse, onCreate: () -> Unit, onOpenQuiz
             modifier = Modifier.size(64.dp),
             tint = MaterialTheme.colorScheme.primary,
         )
+        // A moderator has barred this account from Friends: saying so beats an
+        // invite whose button can only fail.
+        val banned = status.banned == true
         Text(
-            text = stringResource(R.string.social_intro_title),
+            text = stringResource(if (banned) R.string.social_banned_title else R.string.social_intro_title),
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 16.dp).semantics { heading() },
         )
         Text(
-            text = stringResource(R.string.social_intro_body),
+            text = stringResource(if (banned) R.string.social_banned_body else R.string.social_intro_body),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp),
         )
-        Button(onClick = onCreate, modifier = Modifier.padding(top = 24.dp)) {
-            Icon(Icons.Outlined.PersonAddAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.social_create_profile))
+        if (!banned) {
+            Button(onClick = onCreate, modifier = Modifier.padding(top = 24.dp)) {
+                Icon(Icons.Outlined.PersonAddAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.social_create_profile))
+            }
         }
         TextButton(onClick = { uriHandler.openUri(status.guidelinesUrl) }) {
             Text(stringResource(R.string.social_guidelines))

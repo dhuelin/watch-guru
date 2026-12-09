@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  * @param enabled 
  * @param guidelinesUrl 
  * @param guidelinesVersion 
+ * @param banned 
  * @param profile 
  */
 @Serializable
@@ -49,6 +50,9 @@ data class SocialStatusResponse (
 
     @SerialName(value = "guidelinesVersion")
     val guidelinesVersion: kotlin.Int,
+
+    @SerialName(value = "banned")
+    val banned: kotlin.Boolean? = null,
 
     @SerialName(value = "profile")
     val profile: OwnSocialProfileResponse? = null

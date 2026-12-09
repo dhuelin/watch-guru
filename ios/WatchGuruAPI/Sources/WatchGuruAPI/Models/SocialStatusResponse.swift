@@ -9,12 +9,14 @@ import Foundation
 
 public struct SocialStatusResponse: Sendable, Codable, Hashable {
 
+    public var banned: Bool?
     public var enabled: Bool
     public var guidelinesUrl: String
     public var guidelinesVersion: Int
     public var profile: OwnSocialProfileResponse?
 
-    public init(enabled: Bool, guidelinesUrl: String, guidelinesVersion: Int, profile: OwnSocialProfileResponse? = nil) {
+    public init(banned: Bool? = nil, enabled: Bool, guidelinesUrl: String, guidelinesVersion: Int, profile: OwnSocialProfileResponse? = nil) {
+        self.banned = banned
         self.enabled = enabled
         self.guidelinesUrl = guidelinesUrl
         self.guidelinesVersion = guidelinesVersion
@@ -22,6 +24,7 @@ public struct SocialStatusResponse: Sendable, Codable, Hashable {
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
+        case banned
         case enabled
         case guidelinesUrl
         case guidelinesVersion
@@ -32,6 +35,7 @@ public struct SocialStatusResponse: Sendable, Codable, Hashable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(banned, forKey: .banned)
         try container.encode(enabled, forKey: .enabled)
         try container.encode(guidelinesUrl, forKey: .guidelinesUrl)
         try container.encode(guidelinesVersion, forKey: .guidelinesVersion)

@@ -111,13 +111,23 @@ struct FriendsView: View {
     }
 
     private func intro(_ status: SocialStatusResponse) -> some View {
-        ContentUnavailableView {
-            Label("Find your friends", systemImage: "person.2")
+        // A moderator has barred this account from Friends: saying so beats
+        // an invite whose button can only fail.
+        let banned = status.banned == true
+        return ContentUnavailableView {
+            Label(banned ? "Friends is not available" : "Find your friends",
+                  systemImage: banned ? "person.2.slash" : "person.2")
         } description: {
-            Text("Make a profile to find friends and follow each other. What you watch stays private unless you choose to share it with your followers.")
+            if banned {
+                Text("A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before.")
+            } else {
+                Text("Make a profile to find friends and follow each other. What you watch stays private unless you choose to share it with your followers.")
+            }
         } actions: {
-            Button("Create your profile") { editing = true }
-                .buttonStyle(.borderedProminent)
+            if !banned {
+                Button("Create your profile") { editing = true }
+                    .buttonStyle(.borderedProminent)
+            }
             if let url = URL(string: status.guidelinesUrl) {
                 Button("Community guidelines") { openURL(url) }
             }

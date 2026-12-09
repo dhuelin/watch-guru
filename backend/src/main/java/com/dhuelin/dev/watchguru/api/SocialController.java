@@ -50,7 +50,7 @@ public class SocialController {
     public Responses.SocialStatusResponse status() {
         SocialService.Status status = social.status(currentUser.require());
         return new Responses.SocialStatusResponse(status.enabled(), status.guidelinesVersion(),
-                status.guidelinesUrl(), status.profile().map(SocialController::own).orElse(null));
+                status.guidelinesUrl(), status.profile().map(SocialController::own).orElse(null), status.banned());
     }
 
     /** Creates the caller's profile, or changes it. */
