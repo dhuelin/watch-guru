@@ -25,6 +25,17 @@ struct LogSheetView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        // In a navigation container only so the keyboard's Done button shows;
+        // the bar itself is hidden.
+        NavigationStack {
+            content
+                .toolbar(.hidden, for: .navigationBar)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header
@@ -58,9 +69,9 @@ struct LogSheetView: View {
             .animation(.default, value: logged)
         }
         .scrollBounceBehavior(.basedOnSize)
+        // A way out of the keyboard however the toolbar fares in a sheet.
+        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) { actions }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
     }
 
     private var noteField: some View {

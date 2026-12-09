@@ -75,10 +75,10 @@ struct TitleDetailView: View {
             set: { newValue in
                 // Closing the sheet sends what it still holds: typically a
                 // note typed and not submitted.
-                if newValue == nil, let model, let closing = model.loggedEpisode {
-                    model.saveReview(closing)
-                }
+                let closing = newValue == nil ? model?.loggedEpisode : nil
                 model?.loggedEpisode = newValue
+                // After clearing, so the model files it as a closed sheet.
+                if let closing { model?.saveReview(closing) }
             }
         )) { logged in
             if let model {
