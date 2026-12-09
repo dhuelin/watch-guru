@@ -35,6 +35,7 @@ import dev.huelin.watchguru.api.models.PlexAuthorizationResponse
 import dev.huelin.watchguru.api.models.TraktAuthorizationResponse
 import dev.huelin.watchguru.api.models.TraktStatusResponse
 import dev.huelin.watchguru.api.models.SeasonsResponse
+import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.api.models.SearchResponse
 import dev.huelin.watchguru.api.models.TitleProgress
@@ -187,6 +188,10 @@ class WatchGuruRepository(
     /** The next unwatched episode of every series in progress. */
     suspend fun upNext(limit: Int = 20): ApiResult<List<UpNextResponse>> =
         call { history.getUpNext(limit) }
+
+    /** Episodes of the series in the library airing between two days, both inclusive, in calendar order. */
+    suspend fun comingUp(from: LocalDate, to: LocalDate): ApiResult<List<ComingUpResponse>> =
+        call { history.getComingUp(from, to) }
 
     /**
      * Aggregates over the viewing history.

@@ -829,4 +829,25 @@
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>
     </plurals>
+    <!-- Coming up (release calendar) -->
+    <string name="title_coming_up">Coming up</string>
+    <string name="coming_up_show_as">Show as</string>
+    <string name="coming_up_layout_list">List</string>
+    <string name="coming_up_layout_week">Week</string>
+    <string name="coming_up_layout_month">Month</string>
+    <string name="coming_up_empty">Nothing coming up. New episodes of the series in your library show up here.</string>
+    <string name="coming_up_today">Today</string>
+    <string name="coming_up_tomorrow">Tomorrow</string>
+    <string name="coming_up_later">Later</string>
+    <string name="coming_up_this_week">This week</string>
+    <string name="coming_up_nothing_this_day">Nothing airs this day.</string>
+    <string name="cd_previous_week">Previous week</string>
+    <string name="cd_next_week">Next week</string>
+    <string name="cd_previous_month">Previous month</string>
+    <string name="cd_next_month">Next month</string>
+    <string name="cd_new_episodes">New episodes</string>
+    <string name="badge_series_premiere">Series premiere</string>
+    <string name="badge_new_season">New season</string>
+    <string name="badge_mid_season_finale">Mid-season finale</string>
+    <string name="badge_season_finale">Season finale</string>
 </resources>
