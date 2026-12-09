@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +52,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
+import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.CollectionLayout
 import dev.huelin.watchguru.ui.components.ErrorView
@@ -61,6 +63,7 @@ import dev.huelin.watchguru.ui.components.ProgressStrip
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SkeletonList
+import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.navigation.TitleId
@@ -233,36 +236,83 @@ private fun LibraryPosterCell(item: WatchlistItemResponse, onOpen: () -> Unit) {
 }
 
 /**
- * One title as a row: a small poster, then its name, where it stands and, for
- * a series, a bar of how far in. For scanning a long library by name, where a
- * shelf of posters makes you look at every cover.
+ * One title as a row, the same height as every other: a poster beside three
+ * lines that are always there, like a connection in the SBB app.
+ *
+ * 1. the name, on one line;
+ * 2. for a series under way, a bar of how far in with "watched/aired" at its
+ *    end; otherwise what it is and when ("Film · 2019");
+ * 3. where it stands, with a short fact on the right: episodes left, a film's
+ *    running time, or the completed check.
+ *
+ * A line with nothing to say still holds its place, so a long name or a film
+ * never makes a row taller than the next.
  */
 @Composable
 private fun LibraryRow(item: WatchlistItemResponse, onOpen: () -> Unit) {
     val style = item.status.style()
     val completed = item.status == WatchlistItemResponse.Status.COMPLETED
+    val progress = item.progress?.takeIf { !completed && it.airedEpisodes > 0 }
 
     RowCard(onClick = onOpen) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp)
+                .padding(TitleRowMetrics.padding)
                 .semantics(mergeDescendants = true) {},
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Poster(url = item.title.posterUrl, title = item.title.primaryTitle, modifier = Modifier.width(56.dp))
+            Poster(url = item.title.posterUrl, title = item.title.primaryTitle, modifier = Modifier.width(TitleRowMetrics.posterWidth))
 
-            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Column(
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(TitleRowMetrics.lineSpacing),
+            ) {
                 Text(
                     text = item.title.primaryTitle,
                     style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
+                    // More lines at the largest font sizes, where one line
+                    // holds two words.
+                    maxLines = TitleRowMetrics.titleMaxLines(),
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                // Icon and label alongside the colour: status is never
-                // conveyed by colour alone.
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                if (progress != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LinearProgressIndicator(
+                            progress = { progress.watchedEpisodes.toFloat() / progress.airedEpisodes },
+                            modifier = Modifier
+                                .weight(1f)
+                                // The count beside it says the same; a
+                                // percentage on top of it is noise for TalkBack.
+                                .clearAndSetSemantics {},
+                        )
+                        val spoken = stringResource(R.string.library_progress_short, progress.watchedEpisodes, progress.airedEpisodes)
+                        Text(
+                            text = "${progress.watchedEpisodes}/${progress.airedEpisodes}",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .clearAndSetSemantics { contentDescription = spoken },
+                        )
+                    }
+                } else {
+                    val type = stringResource(
+                        if (item.title.titleType == TitleResponse.TitleType.MOVIE) R.string.title_type_film else R.string.title_type_series,
+                    )
+                    Text(
+                        text = listOfNotNull(type, item.title.releaseDate?.year?.toString()).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Icon and label alongside the colour: status is never
+                    // conveyed by colour alone.
                     Icon(
                         imageVector = style.icon,
                         contentDescription = null,
@@ -273,37 +323,30 @@ private fun LibraryRow(item: WatchlistItemResponse, onOpen: () -> Unit) {
                         text = stringResource(style.label),
                         style = MaterialTheme.typography.labelMedium,
                         color = style.color,
-                        modifier = Modifier.padding(start = 4.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 4.dp).weight(1f),
                     )
+                    val runtime = item.title.runtimeMinutes?.takeIf { it > 0 && item.title.titleType == TitleResponse.TitleType.MOVIE }
+                    when {
+                        completed -> Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = Color(0xFF2FB36B),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        progress != null && progress.airedEpisodes > progress.watchedEpisodes -> Text(
+                            text = stringResource(R.string.library_episodes_left, progress.airedEpisodes - progress.watchedEpisodes),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        runtime != null -> Text(
+                            text = stringResource(R.string.detail_runtime_minutes, runtime),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
-
-                // Null for films, which have no episode progress.
-                item.progress?.takeIf { !completed && it.airedEpisodes > 0 }?.let { progress ->
-                    LinearProgressIndicator(
-                        progress = { progress.watchedEpisodes.toFloat() / progress.airedEpisodes },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp)
-                            // The line under it says the same in words; a
-                            // percentage on top of it is noise for TalkBack.
-                            .clearAndSetSemantics {},
-                    )
-                    Text(
-                        text = stringResource(R.string.library_progress_short, progress.watchedEpisodes, progress.airedEpisodes),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
-
-            if (completed) {
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = null,
-                    tint = Color(0xFF2FB36B),
-                    modifier = Modifier.size(24.dp),
-                )
             }
         }
     }

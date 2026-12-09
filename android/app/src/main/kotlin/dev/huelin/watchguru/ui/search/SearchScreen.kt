@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +67,7 @@ import dev.huelin.watchguru.ui.components.LayoutToggle
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
+import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
@@ -257,11 +260,11 @@ private fun SearchResultRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Poster(url = hit.posterUrl, title = hit.title, modifier = Modifier.width(64.dp))
+                Poster(url = hit.posterUrl, title = hit.title, modifier = Modifier.width(TitleRowMetrics.posterWidth))
                 // Over the poster, because opening a result now waits on an import
                 // and a tap with no visible answer gets tapped again.
                 if (opening) {
@@ -272,15 +275,19 @@ private fun SearchResultRow(
                 }
             }
 
+            // Three lines, always: the third holds its place when the title is
+            // not in the library yet, so every result is the same height, as
+            // in the Library's rows.
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(TitleRowMetrics.lineSpacing),
             ) {
                 Text(
                     text = hit.title,
                     style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
+                    maxLines = TitleRowMetrics.titleMaxLines(),
                     overflow = TextOverflow.Ellipsis,
                 )
                 // Read before buildString, not inside it: stringResource is a
@@ -300,11 +307,18 @@ private fun SearchResultRow(
                         // titles genuinely have no rating yet.
                         hit.providerRating?.let { append(" · ${it.stripTrailingZeros().toPlainString()}") }
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                if (addedAs != null) {
-                    AddedBadge(addedAs)
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (addedAs != null) {
+                        AddedBadge(addedAs)
+                    } else {
+                        // An empty line of the badge's height.
+                        Text(text = " ", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 2.dp).heightIn(min = 16.dp).clearAndSetSemantics {})
+                    }
                 }
             }
 

@@ -8,7 +8,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.ui.theme.card
 
@@ -42,8 +44,36 @@ fun RowCard(
     )
 }
 
-/** The padding around, and the gap between, every list of [RowCard]s. */
+/**
+ * The padding around, and the gap between, every list of [RowCard]s.
+ *
+ * 6 apart rather than 10: the rows are all one height now, and a tighter
+ * rhythm reads as one list (SBB's connections are 5 apart).
+ */
 object RowCardList {
     val contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp)
-    val spacing = Arrangement.spacedBy(10.dp)
+    val spacing = Arrangement.spacedBy(6.dp)
+}
+
+/**
+ * The sizes every same-height title row shares, so Library and Search line up
+ * row for row: a 2:3 poster 56 wide (84 tall) beside three one-line lines, with
+ * 12 around it, which makes a 108dp card, the height of an SBB connection.
+ */
+object TitleRowMetrics {
+    val posterWidth = 56.dp
+    val padding = PaddingValues(12.dp)
+    val lineSpacing = 6.dp
+
+    /**
+     * One line for a name, so rows stay one height; three from 130% font
+     * scale up, where one line holds only a word or two and reading the name
+     * matters more than an even list.
+     */
+    @Composable
+    @ReadOnlyComposable
+    fun titleMaxLines(): Int = if (LocalDensity.current.fontScale >= 1.3f) 3 else 1
+
+    /** Even-width digits, so counts and years line up down the list. */
+    const val TABULAR_DIGITS = "tnum"
 }
