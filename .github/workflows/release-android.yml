@@ -124,7 +124,7 @@ jobs:
             echo "It is the Google *web* client id, and the backend's WATCH_GURU_AUTH_AUDIENCES"
             echo "must list the same value."
             fail=1
-          elif ! printf '%s' "$GOOGLE_WEB_CLIENT_ID" | grep -Eq '^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$'; then
+          elif ! [[ $GOOGLE_WEB_CLIENT_ID =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]]; then
             # A stray space or newline pasted with the secret makes a client id
             # Google does not know: the account picker opens, then the sign-in
             # is silently cancelled.
