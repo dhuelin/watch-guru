@@ -438,7 +438,7 @@
     <string name="social_recently_watched_empty">In den letzten 30 Tagen nichts geteilt.</string>
     <string name="social_feed_watched">%1$s hat %2$s geschaut</string>
     <string name="social_feed_episode">%1$s, %2$s</string>
-    <string name="social_feed_rewatch">Erneut geschaut</string>
+    <string name="social_feed_rewatch">Erneut gesehen</string>
     <plurals name="social_feed_episodes">
         <item quantity="one">%1$d Folge von %2$s</item>
         <item quantity="other">%1$d Folgen von %2$s</item>
@@ -622,8 +622,8 @@
     <!-- Profile summary -->
     <string name="profile_strip_episodes">Folgen</string>
     <string name="profile_strip_films">Filme</string>
-    <string name="profile_strip_hours_value">%1$d Std.</string>
-    <string name="profile_strip_past_year">Letztes Jahr</string>
+    <string name="profile_strip_hours_value">%1$s Std.</string>
+    <string name="profile_strip_past_year">Letzte 12 Monate</string>
     <string name="profile_strip_streak">Tage in Folge</string>
     <string name="profile_diary">Tagebuch</string>
     <string name="profile_diary_all">Ganzes Tagebuch ansehen</string>

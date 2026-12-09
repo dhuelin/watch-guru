@@ -675,8 +675,8 @@
     <!-- Profile summary -->
     <string name="profile_strip_episodes">Episodes</string>
     <string name="profile_strip_films">Films</string>
-    <string name="profile_strip_hours_value">%1$d h</string>
-    <string name="profile_strip_past_year">Past year</string>
+    <string name="profile_strip_hours_value">%1$s h</string>
+    <string name="profile_strip_past_year">Past 12 months</string>
     <string name="profile_strip_streak">Day streak</string>
     <string name="profile_diary">Diary</string>
     <string name="profile_diary_all">See your whole diary</string>

@@ -217,7 +217,8 @@ fun ProfileScreen(
                 // What the person has watched, before any settings: the
                 // figures (opening the statistics) and the latest diary
                 // entries (opening the whole history).
-                val shownStats = stats
+                // Not for a new account: four zeroes read as broken.
+                val shownStats = stats?.takeIf { it.totalEpisodeViewings + it.totalMovieViewings > 0 }
                 if (shownStats != null) {
                     ProfileStatsStrip(shownStats, onOpenStats = onOpenStats)
                 } else {

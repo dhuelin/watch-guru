@@ -3,6 +3,8 @@ package dev.huelin.watchguru.ui.profile
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
@@ -54,18 +57,36 @@ fun ProfileStatsStrip(stats: WatchStats, onOpenStats: () -> Unit) {
     val tiles = listOf(
         Triple(numbers.format(stats.totalEpisodeViewings), stringResource(R.string.profile_strip_episodes), false),
         Triple(numbers.format(stats.totalMovieViewings), stringResource(R.string.profile_strip_films), false),
-        Triple(stringResource(R.string.profile_strip_hours_value, hours), stringResource(R.string.profile_strip_past_year), false),
+        Triple(stringResource(R.string.profile_strip_hours_value, numbers.format(hours)), stringResource(R.string.profile_strip_past_year), false),
         Triple(numbers.format(stats.currentStreakDays), stringResource(R.string.profile_strip_streak), stats.currentStreakDays >= 2),
     )
     val description = tiles.joinToString(", ") { "${it.first} ${it.second}" }
     val openLabel = stringResource(R.string.action_view_stats)
-    // Two rows of two at large font scales, where four in a row would clip.
-    val rows = if (LocalDensity.current.fontScale >= 1.5f) tiles.chunked(2) else listOf(tiles)
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        // Four in a row only where each tile gets room for its figure and
+        // label at the current font scale; two rows of two otherwise, so
+        // nothing is cut off.
+        val tileMin = 80.dp * LocalDensity.current.fontScale
+        val rows = if (maxWidth >= tileMin * 4 + 24.dp) listOf(tiles) else tiles.chunked(2)
+        StripRows(rows, description, openLabel, onOpenStats)
+    }
+}
+
+@Composable
+private fun StripRows(
+    rows: List<List<Triple<String, String, Boolean>>>,
+    description: String,
+    openLabel: String,
+    onOpenStats: () -> Unit,
+) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(MaterialTheme.shapes.large)
             .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpenStats)
             .clearAndSetSemantics { contentDescription = description },
@@ -88,12 +109,14 @@ fun ProfileStatsStrip(stats: WatchStats, onOpenStats: () -> Unit) {
                             fontWeight = FontWeight.Bold,
                             color = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -113,7 +136,7 @@ fun DiaryRow(event: WatchEventResponse, onOpenTitle: (Long) -> Unit) {
             ?: stringResource(R.string.profile_diary_film),
         stringResource(R.string.social_feed_rewatch).takeIf { event.rewatch },
     ).joinToString(" · ")
-    val spoken = "${event.primaryTitle}, $detail, ${local.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))}"
+    val spoken = listOf(event.primaryTitle, detail.replace(" · ", ", "), local.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))).joinToString(", ")
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -127,7 +150,8 @@ fun DiaryRow(event: WatchEventResponse, onOpenTitle: (Long) -> Unit) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .size(width = 44.dp, height = 48.dp)
+                .sizeIn(minWidth = 44.dp, minHeight = 48.dp)
+                .padding(horizontal = 2.dp)
                 .clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.card),
         ) {

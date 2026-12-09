@@ -12,7 +12,7 @@ struct ProfileStatsStrip: View {
             HStack(spacing: 8) { tiles }
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow { tile(episodesValue, "Episodes"); tile(filmsValue, "Films") }
-                GridRow { tile(Text("\(hours) h"), "Past year"); streakTile }
+                GridRow { tile(Text("\(hours.formatted()) h"), "Past 12 months"); streakTile }
             }
         }
         .accessibilityElement(children: .combine)
@@ -26,12 +26,12 @@ struct ProfileStatsStrip: View {
     private var tiles: some View {
         tile(episodesValue, "Episodes")
         tile(filmsValue, "Films")
-        tile(Text("\(hours) h"), "Past year")
+        tile(Text("\(hours.formatted()) h"), "Past 12 months")
         streakTile
     }
 
-    private var episodesValue: Text { Text(stats.totalEpisodeViewings, format: .number) }
-    private var filmsValue: Text { Text(stats.totalMovieViewings, format: .number) }
+    private var episodesValue: Text { Text(verbatim: stats.totalEpisodeViewings.formatted()) }
+    private var filmsValue: Text { Text(verbatim: stats.totalMovieViewings.formatted()) }
 
     private var streakTile: some View {
         tile(Text(stats.currentStreakDays, format: .number), "Day streak", accent: stats.currentStreakDays >= 2)
@@ -48,7 +48,8 @@ struct ProfileStatsStrip: View {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
         }
         .frame(maxWidth: .infinity, minHeight: 58)
         .padding(.horizontal, 4)
@@ -61,6 +62,9 @@ struct ProfileStatsStrip: View {
 struct DiaryRow: View {
     let event: WatchEventResponse
 
+    @ScaledMetric(relativeTo: .title3) private var tileWidth: CGFloat = 44
+    @ScaledMetric(relativeTo: .title3) private var tileHeight: CGFloat = 48
+
     var body: some View {
         HStack(spacing: 12) {
             VStack(spacing: 0) {
@@ -71,7 +75,8 @@ struct DiaryRow: View {
                     .font(.title3.weight(.bold))
                     .monospacedDigit()
             }
-            .frame(width: 44, height: 48)
+            .frame(minWidth: tileWidth, minHeight: tileHeight)
+            .padding(.horizontal, 2)
             .background(Color.screenBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .accessibilityHidden(true)
 
@@ -84,7 +89,7 @@ struct DiaryRow: View {
                 Text(event.primaryTitle)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                Text(verbatim: detail)
+                Text(verbatim: detail(separator: " · "))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -92,17 +97,17 @@ struct DiaryRow: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(event.primaryTitle), \(detail), \(event.watchedAt.formatted(date: .long, time: .omitted))"))
+        .accessibilityLabel(Text(verbatim: [event.primaryTitle, detail(separator: ", "), event.watchedAt.formatted(date: .long, time: .omitted)].joined(separator: ", ")))
     }
 
-    private var detail: String {
+    private func detail(separator: String) -> String {
         var parts: [String] = []
         if let code = event.episodeCode {
-            parts.append([code, event.episodeName].compactMap { $0 }.joined(separator: " · "))
+            parts.append([code, event.episodeName].compactMap { $0 }.joined(separator: separator))
         } else {
             parts.append(String(localized: "Film"))
         }
         if event.rewatch { parts.append(String(localized: "Rewatch")) }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: separator)
     }
 }

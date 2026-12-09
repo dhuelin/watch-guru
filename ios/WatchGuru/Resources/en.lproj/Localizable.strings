@@ -334,7 +334,6 @@
 "Saved for today. It will be sent when you are back online." = "Saved for today. It will be sent when you are back online.";
 "Offers in %@." = "Offers in %@.";
 /* Profile */
-"Your viewing" = "Your viewing";
 "Connections" = "Connections";
 "Data" = "Data";
 /* History */
@@ -636,7 +635,8 @@
 "Slide across the stars, or tap. Half a star is an odd number." = "Slide across the stars, or tap. Half a star is an odd number.";
 
 /* Profile summary */
-"Past year" = "Past year";
 "Diary" = "Diary";
 "See your whole diary" = "See your whole diary";
 "Opens your statistics" = "Opens your statistics";
+"Past 12 months" = "Past 12 months";
+"%@ h" = "%@ h";

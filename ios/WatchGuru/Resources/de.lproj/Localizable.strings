@@ -326,7 +326,6 @@
 "Saved for today. It will be sent when you are back online." = "Für heute gespeichert. Wird gesendet, sobald du wieder online bist.";
 "Offers in %@." = "Angebote in dieser Region: %@.";
 /* Profile */
-"Your viewing" = "Was du gesehen hast";
 "Connections" = "Verbindungen";
 "Data" = "Daten";
 /* History */
@@ -627,7 +626,8 @@
 "Slide across the stars, or tap. Half a star is an odd number." = "Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl.";
 
 /* Profile summary */
-"Past year" = "Letztes Jahr";
 "Diary" = "Tagebuch";
 "See your whole diary" = "Ganzes Tagebuch ansehen";
 "Opens your statistics" = "Öffnet deine Statistik";
+"Past 12 months" = "Letzte 12 Monate";
+"%@ h" = "%@ Std.";

@@ -47,7 +47,8 @@ struct ProfileView: View {
                     // figures (opening the statistics) and the latest diary
                     // entries (opening the whole history).
                     Section {
-                        if let stats {
+                        // Not for a new account: four zeroes read as broken.
+                        if let stats, stats.totalEpisodeViewings + stats.totalMovieViewings > 0 {
                             NavigationLink {
                                 StatsView()
                             } label: {
@@ -431,7 +432,11 @@ struct ProfileView: View {
         // After the profile, and allowed to fail on their own: the settings
         // below them matter more than the figures, and must not wait or
         // vanish because of them. Kept on a failed refresh.
-        if let fresh = try? await session.client.stats(months: 1, period: .allTime) { stats = fresh }
-        if let fresh = try? await session.client.history(page: 0, size: 5) { diary = fresh }
+        // Side by side: neither waits on the other.
+        let client = session.client
+        async let freshStats = try? await client.stats(months: 1, period: .allTime)
+        async let freshDiary = try? await client.history(page: 0, size: 5)
+        if let fresh = await freshStats { stats = fresh }
+        if let fresh = await freshDiary { diary = fresh }
     }
 }
