@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
 
 import dev.huelin.watchguru.api.models.FeedPageResponse
 import dev.huelin.watchguru.api.models.FollowResponse
+import dev.huelin.watchguru.api.models.LikesResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
 import dev.huelin.watchguru.api.models.Recommend
 import dev.huelin.watchguru.api.models.RecommendationResponse
@@ -147,6 +148,19 @@ interface SocialControllerApi {
      */
     @GET("api/v1/social/users/{handle}/watching")
     suspend fun getSocialWatching(@Path("handle") handle: kotlin.String, @Query("cursor") cursor: kotlin.String? = null): Response<FeedPageResponse>
+
+    /**
+     * PUT api/v1/social/viewings/{viewingId}/like
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param viewingId 
+     * @return [LikesResponse]
+     */
+    @PUT("api/v1/social/viewings/{viewingId}/like")
+    suspend fun likeViewing(@Path("viewingId") viewingId: kotlin.Long): Response<LikesResponse>
 
     /**
      * GET api/v1/social/blocks
@@ -333,5 +347,18 @@ interface SocialControllerApi {
      */
     @DELETE("api/v1/social/users/{handle}/follow")
     suspend fun unfollowUser(@Path("handle") handle: kotlin.String): Response<Unit>
+
+    /**
+     * DELETE api/v1/social/viewings/{viewingId}/like
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param viewingId 
+     * @return [LikesResponse]
+     */
+    @DELETE("api/v1/social/viewings/{viewingId}/like")
+    suspend fun unlikeViewing(@Path("viewingId") viewingId: kotlin.Long): Response<LikesResponse>
 
 }

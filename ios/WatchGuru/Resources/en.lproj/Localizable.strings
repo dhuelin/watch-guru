@@ -743,3 +743,8 @@
 "%@ as %@" = "%@ as %@";
 /* Settings screen */
 "Settings" = "Settings";
+
+/* Likes on feed cards */
+"Like" = "Like";
+"Unlike" = "Unlike";
+"%lld likes" = "%lld likes";

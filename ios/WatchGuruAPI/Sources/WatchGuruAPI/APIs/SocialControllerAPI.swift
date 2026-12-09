@@ -406,6 +406,46 @@ open class SocialControllerAPI {
 
     /**
 
+     - parameter viewingId: (path)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: LikesResponse
+     */
+    open class func likeViewing(viewingId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> LikesResponse {
+        return try await likeViewingWithRequestBuilder(viewingId: viewingId, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - PUT /api/v1/social/viewings/{viewingId}/like
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter viewingId: (path)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<LikesResponse> 
+     */
+    open class func likeViewingWithRequestBuilder(viewingId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<LikesResponse> {
+        var localVariablePath = "/api/v1/social/viewings/{viewingId}/like"
+        let viewingIdPreEscape = "\(APIHelper.mapValueToPathItem(viewingId))"
+        let viewingIdPostEscape = viewingIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{viewingId}", with: viewingIdPostEscape, options: .literal, range: nil)
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<LikesResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "PUT", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
      - parameter page: (query)  (optional, default to 0)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: [SocialUserResponse]
@@ -968,6 +1008,46 @@ open class SocialControllerAPI {
         let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
 
         let localVariableRequestBuilder: RequestBuilder<Void>.Type = apiConfiguration.requestBuilderFactory.getNonDecodableBuilder()
+
+        return localVariableRequestBuilder.init(method: "DELETE", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
+     - parameter viewingId: (path)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: LikesResponse
+     */
+    open class func unlikeViewing(viewingId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> LikesResponse {
+        return try await unlikeViewingWithRequestBuilder(viewingId: viewingId, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - DELETE /api/v1/social/viewings/{viewingId}/like
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter viewingId: (path)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<LikesResponse> 
+     */
+    open class func unlikeViewingWithRequestBuilder(viewingId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<LikesResponse> {
+        var localVariablePath = "/api/v1/social/viewings/{viewingId}/like"
+        let viewingIdPreEscape = "\(APIHelper.mapValueToPathItem(viewingId))"
+        let viewingIdPostEscape = viewingIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{viewingId}", with: viewingIdPostEscape, options: .literal, range: nil)
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<LikesResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "DELETE", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
     }

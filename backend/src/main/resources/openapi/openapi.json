@@ -2032,6 +2032,58 @@
         "tags" : [ "social-controller" ]
       }
     },
+    "/api/v1/social/viewings/{viewingId}/like" : {
+      "delete" : {
+        "operationId" : "unlikeViewing",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "viewingId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LikesResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      },
+      "put" : {
+        "operationId" : "likeViewing",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "viewingId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LikesResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
     "/api/v1/streaming-services" : {
       "get" : {
         "operationId" : "listStreamingServices",
@@ -2624,6 +2676,17 @@
           "handle" : {
             "type" : "string"
           },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "liked" : {
+            "type" : "boolean"
+          },
+          "likes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "name" : {
             "type" : "string"
           },
@@ -2649,7 +2712,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "episodeCount", "handle", "name", "rewatch", "title", "titleId", "titleType", "watchedAt" ]
+        "required" : [ "episodeCount", "handle", "id", "liked", "likes", "name", "rewatch", "title", "titleId", "titleType", "watchedAt" ]
       },
       "FeedPageResponse" : {
         "type" : "object",
@@ -2881,6 +2944,19 @@
           }
         },
         "required" : [ "itemId", "status" ]
+      },
+      "LikesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "liked" : {
+            "type" : "boolean"
+          },
+          "likes" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "liked", "likes" ]
       },
       "LinkedAccountResponse" : {
         "type" : "object",

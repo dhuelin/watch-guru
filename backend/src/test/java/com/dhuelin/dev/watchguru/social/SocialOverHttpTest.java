@@ -445,6 +445,53 @@ class SocialOverHttpTest {
     }
 
     /** Moves the start of sharing back, as if it had been turned on {@code ago}. */
+    @Test
+    @DisplayName("a feed entry can be liked by the people whose feed shows it, and by nobody else")
+    void likes() throws Exception {
+        sharing(alice, aliceHandle, "Alice", true).andExpect(status().isOk());
+        sharingSince(aliceHandle, java.time.Duration.ofDays(10));
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        profile(carol, carolHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        long film = title("Arrival " + seed, "MOVIE", false);
+        watched(aliceHandle, film, null, java.time.Duration.ofDays(1));
+
+        String body = as(bob, get("/api/v1/social/feed"))
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].likes").value(0))
+                .andExpect(jsonPath("$.items[0].liked").value(false))
+                .andReturn().getResponse().getContentAsString();
+        long id = com.jayway.jsonpath.JsonPath.<Number>read(body, "$.items[0].id").longValue();
+        String like = "/api/v1/social/viewings/" + id + "/like";
+
+        as(bob, put(like)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.likes").value(1))
+                .andExpect(jsonPath("$.liked").value(true));
+        // Twice is still one like.
+        as(bob, put(like)).andExpect(jsonPath("$.likes").value(1));
+        as(bob, get("/api/v1/social/feed"))
+                .andExpect(jsonPath("$.items[0].likes").value(1))
+                .andExpect(jsonPath("$.items[0].liked").value(true));
+        // The owner sees the count on their own page, but cannot like it.
+        as(alice, get("/api/v1/social/users/" + aliceHandle + "/watching"))
+                .andExpect(jsonPath("$.items[0].likes").value(1))
+                .andExpect(jsonPath("$.items[0].liked").value(false));
+        as(alice, put(like)).andExpect(status().isNotFound());
+        // Somebody who does not follow Alice, and a viewing that does not exist.
+        as(carol, put(like)).andExpect(status().isNotFound());
+        as(bob, put("/api/v1/social/viewings/" + (id + 1_000_000) + "/like")).andExpect(status().isNotFound());
+
+        as(bob, delete(like)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.likes").value(0))
+                .andExpect(jsonPath("$.liked").value(false));
+
+        // A block takes the like away.
+        as(bob, put(like)).andExpect(jsonPath("$.likes").value(1));
+        as(alice, put("/api/v1/social/blocks/" + bobHandle)).andExpect(status().isNoContent());
+        as(alice, get("/api/v1/social/users/" + aliceHandle + "/watching"))
+                .andExpect(jsonPath("$.items[0].likes").value(0));
+    }
+
     private void sharingSince(String handle, java.time.Duration ago) {
         jdbc.update("UPDATE social_profile SET share_watching_since = ? WHERE handle = ?",
                 java.sql.Timestamp.from(Instant.now().minus(ago)), handle);

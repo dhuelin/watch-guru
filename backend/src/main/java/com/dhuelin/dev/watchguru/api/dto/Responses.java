@@ -639,6 +639,9 @@ public final class Responses {
      * @param episodeCode  the newest episode's code, "S01E04"; null for a film
      * @param episodeName  the newest episode's name, when known
      * @param watchedAt    when the newest of them was watched
+     * @param id           the newest viewing, which a like is on
+     * @param likes        how many people like it
+     * @param liked        whether the caller is one of them
      */
     public record FeedItemResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String handle,
@@ -651,7 +654,17 @@ public final class Responses {
             String episodeCode,
             String episodeName,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant watchedAt,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean rewatch
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean rewatch,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int likes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean liked
+    ) {
+    }
+
+    /** Likes on one feed entry after liking it or taking the like back. */
+    public record LikesResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int likes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean liked
     ) {
     }
 

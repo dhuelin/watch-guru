@@ -320,7 +320,10 @@ public class ApiMapper {
                 event.getEpisode() == null ? null : event.getEpisode().code(),
                 event.getEpisode() == null ? null : text.episodeName(event.getEpisode()),
                 event.getWatchedAt(),
-                event.isRewatch());
+                event.isRewatch(),
+                event.getId(),
+                viewing.likes().count(),
+                viewing.likes().liked());
     }
 
     /** One recommendation. Call {@link CatalogText#prefetch} with the titles first for a list. */

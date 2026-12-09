@@ -738,4 +738,10 @@
     <string name="detail_cast">Besetzung</string>
     <string name="detail_cast_as">%1$s als %2$s</string>
     <string name="title_settings">Einstellungen</string>
+    <string name="social_feed_like">Gefällt mir</string>
+    <string name="social_feed_unlike">Gefällt mir nicht mehr</string>
+    <plurals name="social_feed_likes">
+        <item quantity="one">%1$d „Gefällt mir“</item>
+        <item quantity="other">%1$d „Gefällt mir“</item>
+    </plurals>
 </resources>

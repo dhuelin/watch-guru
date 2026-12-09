@@ -693,6 +693,15 @@ actor WatchGuruClient {
         try await runVoid { try await SocialControllerAPI.removeFollower(handle: handle, apiConfiguration: $0) }
     }
 
+    /// Likes a feed entry by its id, or takes the like back.
+    func setLiked(viewingId: Int64, _ liked: Bool) async throws(APIFailure) -> LikesResponse {
+        if liked {
+            try await run { try await SocialControllerAPI.likeViewing(viewingId: viewingId, apiConfiguration: $0) }
+        } else {
+            try await run { try await SocialControllerAPI.unlikeViewing(viewingId: viewingId, apiConfiguration: $0) }
+        }
+    }
+
     func socialFeed(cursor: String?) async throws(APIFailure) -> FeedPageResponse {
         try await run { try await SocialControllerAPI.getSocialFeed(cursor: cursor, apiConfiguration: $0) }
     }

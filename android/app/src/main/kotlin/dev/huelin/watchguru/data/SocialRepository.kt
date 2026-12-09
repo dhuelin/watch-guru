@@ -10,6 +10,7 @@ import dev.huelin.watchguru.api.models.QuizResultResponse
 import dev.huelin.watchguru.api.models.QuizSummaryResponse
 import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.api.models.FeedPageResponse
+import dev.huelin.watchguru.api.models.LikesResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
 import dev.huelin.watchguru.api.models.Recommend
 import dev.huelin.watchguru.api.models.RecommendationResponse
@@ -60,6 +61,10 @@ class SocialRepository(
 
     suspend fun watching(handle: String, cursor: String?): ApiResult<FeedPageResponse> =
         call { api.getSocialWatching(handle, cursor) }
+
+    /** Likes a feed entry by its id, or takes the like back. */
+    suspend fun setLiked(viewingId: Long, liked: Boolean): ApiResult<LikesResponse> =
+        call { if (liked) api.likeViewing(viewingId) else api.unlikeViewing(viewingId) }
 
     suspend fun leave(): ApiResult<Unit> = call { api.deleteSocialProfile() }
 

@@ -142,6 +142,22 @@ public class SocialController {
         return page(social.watching(currentUser.require(), handle, cursor));
     }
 
+    /** Likes a feed entry, by its {@code id}; 404 unless the caller's feed shows it. */
+    @PutMapping("/viewings/{viewingId}/like")
+    @Operation(operationId = "likeViewing")
+    public Responses.LikesResponse like(@PathVariable long viewingId) {
+        var likes = social.like(currentUser.require(), viewingId, true);
+        return new Responses.LikesResponse(likes.count(), likes.liked());
+    }
+
+    /** Takes a like back; always allowed. */
+    @DeleteMapping("/viewings/{viewingId}/like")
+    @Operation(operationId = "unlikeViewing")
+    public Responses.LikesResponse unlike(@PathVariable long viewingId) {
+        var likes = social.like(currentUser.require(), viewingId, false);
+        return new Responses.LikesResponse(likes.count(), likes.liked());
+    }
+
     private Responses.FeedPageResponse page(SocialService.Viewings viewings) {
         mapper.prefetchEvents(viewings.items().stream().map(SocialService.Viewing::latest).toList());
         return new Responses.FeedPageResponse(viewings.items().stream().map(mapper::toFeedItem).toList(),

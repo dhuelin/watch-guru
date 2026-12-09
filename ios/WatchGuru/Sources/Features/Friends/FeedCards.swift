@@ -77,9 +77,17 @@ struct RecentPeopleRail: View {
 struct FeedCard: View {
     let item: FeedItemResponse
     let want: WantState?
+    /// Likes as shown, which may be ahead of the server while a tap is sent.
+    let likes: Likes
     let openTitle: () -> Void
     let openPerson: () -> Void
     let wantToWatch: () -> Void
+    let toggleLike: () -> Void
+
+    struct Likes: Equatable {
+        var count: Int
+        var liked: Bool
+    }
 
     enum WantState: Equatable {
         case adding
@@ -143,9 +151,39 @@ struct FeedCard: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
 
-            wantButton
+            HStack(spacing: 10) {
+                likeButton
+                wantButton
+            }
         }
         .padding(.vertical, 6)
+    }
+
+    /// A heart and how many, as on every social feed: the lightest way to
+    /// say "nice one" to somebody.
+    private var likeButton: some View {
+        Button(action: toggleLike) {
+            HStack(spacing: 5) {
+                Image(systemName: likes.liked ? "heart.fill" : "heart")
+                    .foregroundStyle(likes.liked ? Color.pink : Color.secondary)
+                    .symbolEffect(.bounce, value: likes.liked)
+                if likes.count > 0 {
+                    Text(verbatim: likes.count.formatted())
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .contentTransition(.numericText())
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .frame(minWidth: 44, minHeight: 34)
+            .contentShape(Rectangle())
+            .animation(.snappy, value: likes)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.impact(weight: .light), trigger: likes.liked) { _, now in now }
+        .accessibilityLabel(likes.liked ? Text("Unlike") : Text("Like"))
+        .accessibilityValue(likes.count > 0 ? Text("\(likes.count) likes") : Text(verbatim: ""))
+        .accessibilityAddTraits(likes.liked ? .isSelected : [])
     }
 
     @ViewBuilder

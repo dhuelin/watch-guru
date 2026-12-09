@@ -734,3 +734,8 @@
 "%@ as %@" = "%@ als %@";
 /* Settings screen */
 "Settings" = "Einstellungen";
+
+/* Likes on feed cards */
+"Like" = "Gefällt mir";
+"Unlike" = "Gefällt mir nicht mehr";
+"%lld likes" = "%lld „Gefällt mir“";

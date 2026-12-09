@@ -122,6 +122,9 @@ public class SocialStore {
         jdbc.update("DELETE FROM follow WHERE follower_id = ? OR followee_id = ?", userId, userId);
         jdbc.update("DELETE FROM recommendation WHERE sender_id = ? OR recipient_id = ?", userId, userId);
         jdbc.update("DELETE FROM quiz WHERE author_id = ?", userId);
+        jdbc.update("""
+                        DELETE FROM viewing_like WHERE user_id = ?
+                           OR watch_event_id IN (SELECT id FROM watch_event WHERE user_id = ?)""", userId, userId);
         jdbc.update("DELETE FROM social_profile WHERE user_id = ?", userId);
     }
 
@@ -269,6 +272,11 @@ public class SocialStore {
                         DELETE FROM recommendation
                         WHERE (sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?)""",
                 blockerId, blockedId, blockedId, blockerId);
+        jdbc.update("""
+                        DELETE FROM viewing_like l USING watch_event e
+                        WHERE e.id = l.watch_event_id
+                          AND ((l.user_id = ? AND e.user_id = ?) OR (l.user_id = ? AND e.user_id = ?))""",
+                blockerId, blockedId, blockedId, blockerId);
     }
 
     public void unblock(long blockerId, long blockedId) {
@@ -325,6 +333,76 @@ public class SocialStore {
                 "SELECT count(*) FROM user_report WHERE reporter_id = ? AND created_at >= ?",
                 Integer.class, reporterId, Timestamp.from(since));
         return count == null ? 0 : count;
+    }
+
+    // ---- likes ------------------------------------------------------------
+
+    /** Likes on one viewing: how many, and whether the viewer is one of them. */
+    public record Likes(int count, boolean liked) {
+        public static final Likes NONE = new Likes(0, false);
+    }
+
+    /**
+     * Whether the viewer may like a viewing: it is someone else's, and the
+     * feed would show it to them, by the same rules as {@link #sharedViewings}.
+     */
+    public boolean likeable(long viewerId, long eventId, Instant since, Instant now) {
+        Boolean found = jdbc.queryForObject("""
+                        SELECT EXISTS (
+                            SELECT 1 FROM watch_event e
+                            JOIN social_profile p ON p.user_id = e.user_id
+                            LEFT JOIN social_sanction s ON s.user_id = p.user_id
+                            JOIN title t ON t.id = e.title_id
+                            WHERE e.id = ?
+                              AND e.user_id <> ?
+                              AND p.share_watching
+                              AND e.created_at >= p.share_watching_since
+                              AND e.watched_at >= p.share_watching_since
+                              AND e.watched_at >= ? AND e.watched_at <= ?
+                              AND e.origin <> 'FILE_IMPORT'
+                              AND NOT t.adult
+                              AND s.hidden_at IS NULL
+                              AND p.visibility <> 'ONLY_ME'
+                              AND""" + NOT_BLOCKED + """
+                              AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = ?
+                                          AND f.followee_id = e.user_id AND f.status = 'ACCEPTED'))""",
+                Boolean.class, eventId, viewerId, Timestamp.from(since), Timestamp.from(now),
+                viewerId, viewerId, viewerId);
+        return Boolean.TRUE.equals(found);
+    }
+
+    public void like(long userId, long eventId, Instant now) {
+        jdbc.update("""
+                        INSERT INTO viewing_like (watch_event_id, user_id, created_at) VALUES (?, ?, ?)
+                        ON CONFLICT DO NOTHING""", eventId, userId, Timestamp.from(now));
+    }
+
+    public void unlike(long userId, long eventId) {
+        jdbc.update("DELETE FROM viewing_like WHERE watch_event_id = ? AND user_id = ?", eventId, userId);
+    }
+
+    /**
+     * Likes on each of the viewings, as the viewer sees them: likes from
+     * people a moderator has hidden are not counted.
+     */
+    public java.util.Map<Long, Likes> likes(long viewerId, java.util.Collection<Long> eventIds) {
+        if (eventIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        java.util.Map<Long, Likes> out = new java.util.HashMap<>();
+        jdbc.query(con -> {
+            var statement = con.prepareStatement("""
+                    SELECT l.watch_event_id, COUNT(*) AS likes, BOOL_OR(l.user_id = ?) AS liked
+                    FROM viewing_like l
+                    LEFT JOIN social_sanction s ON s.user_id = l.user_id
+                    WHERE l.watch_event_id = ANY (?) AND s.hidden_at IS NULL
+                    GROUP BY l.watch_event_id""");
+            statement.setLong(1, viewerId);
+            statement.setArray(2, con.createArrayOf("bigint", eventIds.toArray()));
+            return statement;
+        }, (org.springframework.jdbc.core.RowCallbackHandler) rs ->
+                out.put(rs.getLong("watch_event_id"), new Likes(rs.getInt("likes"), rs.getBoolean("liked"))));
+        return out;
     }
 
     // ---- watching ---------------------------------------------------------

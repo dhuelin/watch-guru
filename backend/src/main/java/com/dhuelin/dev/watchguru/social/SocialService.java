@@ -149,7 +149,7 @@ public class SocialService {
      * One entry in the feed: a film, or a run of episodes of one series that
      * {@code latest} is the newest of.
      */
-    public record Viewing(SocialStore.Profile person, WatchEvent latest, int episodes) {
+    public record Viewing(SocialStore.Profile person, WatchEvent latest, int episodes, SocialStore.Likes likes) {
     }
 
     /** A page of viewings and where the next one starts, or null at the end. */
@@ -377,13 +377,40 @@ public class SocialService {
             }
             SocialStore.Profile person = people.get(newest.getUser().getId());
             if (person != null) {
-                items.add(new Viewing(person, newest, run.episodes));
+                items.add(new Viewing(person, newest, run.episodes, SocialStore.Likes.NONE));
             }
         }
+        Map<Long, SocialStore.Likes> likes = store.likes(viewer, items.stream().map(v -> v.latest().getId()).toList());
+        items.replaceAll(v -> new Viewing(v.person(), v.latest(), v.episodes(),
+                likes.getOrDefault(v.latest().getId(), SocialStore.Likes.NONE)));
         WatchEvent last = ordered.isEmpty() ? null : ordered.getLast();
         String next = ids.size() < FEED_BATCH || last == null ? null
                 : micros(last.getWatchedAt()) + "." + last.getId();
         return new Viewings(items, next);
+    }
+
+    /**
+     * Likes, or takes back a like on, a viewing the caller's feed shows: one
+     * from someone they follow, in the feed's window. Liking anything else
+     * is the one 404, so a like cannot probe what somebody watched.
+     */
+    @Transactional
+    public SocialStore.Likes like(AppUser user, long eventId, boolean on) {
+        long viewer = active(user).userId();
+        Instant now = clock.instant();
+        boolean likeable = store.likeable(viewer, eventId, now.minus(WATCHING_WINDOW), now);
+        if (!on) {
+            // Always possible, even once the viewing has left the feed; the
+            // count is told only while the caller may still see it.
+            store.unlike(viewer, eventId);
+            return likeable ? store.likes(viewer, List.of(eventId)).getOrDefault(eventId, SocialStore.Likes.NONE)
+                    : SocialStore.Likes.NONE;
+        }
+        if (!likeable) {
+            throw SocialException.notFound();
+        }
+        store.like(viewer, eventId, now);
+        return store.likes(viewer, List.of(eventId)).getOrDefault(eventId, SocialStore.Likes.NONE);
     }
 
     /** A run being built: its newest event, its oldest so far, and how many episodes. */
