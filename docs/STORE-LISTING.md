@@ -291,16 +291,30 @@ followed by other users, who see each other's chosen name and @handle, and can
 recommend a title to their own followers with a short note (200 characters,
 filtered, reportable), and write multiple-choice quizzes about a title that
 everybody in Friends can take (filtered, no links, reportable, removable by a
-moderator). There is no chat and no messaging; besides the name and handle,
+moderator), and like what people they follow watched. There is no chat and no messaging; besides the name and handle,
 those notes and quizzes are the only things a user writes that another user
 sees. Answer the "can users interact or exchange content"
-questions **yes**, and the "shares location" one **no**. Moderation, reporting
-and blocking are described in [`MODERATION.md`](MODERATION.md). Re-submit the
-questionnaire before the first build with Friends goes out: the rating
-certificate is tied to the answers. The app displays film and TV artwork and descriptions supplied by
-TMDB, which can include mature titles; answer the "does the app display
-user-generated or third-party content" question honestly as **yes, third-party
-catalogue content**.
+questions **yes**, and the "shares location" one **no**.
+
+The questionnaire as submitted on 2026-12-09 (category **All Other App
+Types**): downloaded content with ratings-relevant material **no**; users
+interact **yes**; user-generated content is the primary content **no**;
+public sharing of nudity or graphic violence permitted **no**; users can be
+blocked **yes** and reported **yes**; **chat moderation no** (there is no
+chat; the Dec 6 answer said yes and was corrected); interactions limited to
+invited friends **no**; online content **no**; age-restricted products,
+precise location, digital purchases, cash rewards, web browser, news or
+education **no**. Result: 3+ / PEGI 3 / USK 0 / ESRB Everyone, with "Users
+Interact". Moderation, reporting
+and blocking are described in [`MODERATION.md`](MODERATION.md). Submit the
+questionnaire again whenever a feature changes one of these answers: the
+rating certificate is tied to them.
+
+Open point: the app shows film and TV artwork and descriptions from TMDB,
+which can include mature titles. IARC's "online content" question ("content
+that isn't part of the initial app download") arguably covers that, but it
+has been answered **no** since Dec 1; answering yes adds follow-up questions
+and may raise the rating. Decide before the production release.
 
 ## From nothing to an internal test
 

@@ -183,11 +183,24 @@ banner); this is its own question in the current questionnaire.
 person's chosen name and @handle, whom they follow, and, if they turn sharing
 on, what they watched lately. A user can recommend a title to their own
 followers with a short note, and write a multiple-choice quiz about a title
-for everybody in Friends to take. There is no chat or messaging. Apple's guideline 1.2 then asks for a filter, reporting, blocking
+for everybody in Friends to take, like a viewing in the feed, and rate or
+flag a quiz. There is no chat or messaging. Apple's guideline 1.2 then asks for a filter, reporting, blocking
 and published terms; where each one is lives in [`MODERATION.md`](MODERATION.md).
-Answer the age-rating questions again before submitting a build with Friends;
-the resulting rating may change and has not been checked against App Store
-Connect.
+**Social Media: Yes.** Friends has a feed of what followed people watched,
+with likes, and community quizzes everybody can find, sorted by rating and
+plays. That is Apple's "interaction with user-generated content through a
+social feed or similar discovery method". **Messaging and Chat: No**,
+**Shared Location: No**, **Unrestricted Web Access: No**, **Parental
+Controls / Age Assurance: No**.
+
+Checked in App Store Connect on 2026-12-09: with these answers the calculated
+rating is **13+** (14+ in Brazil, 12+ in Korea), the same as before Social
+Media was answered Yes.
+
+Nothing in App Privacy changed with likes, viewing ratings and notes, quiz
+ratings and flags, favourite titles or the taste setup: they all fall under
+User Content → Other User Content, linked, App Functionality. A note on a
+viewing is private; only the person who wrote it sees it.
 
 ## App Review information
 
