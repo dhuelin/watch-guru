@@ -232,6 +232,7 @@
 
     <!-- Title detail figures. Format strings rather than concatenation, so a
          translation can put the unit where its language puts it. -->
+    <string name="detail_about">About</string>
     <string name="detail_runtime_minutes">%1$d min</string>
     <string name="detail_rating_tmdb">TMDB %1$s</string>
     <string name="detail_rating_imdb">IMDb %1$s</string>

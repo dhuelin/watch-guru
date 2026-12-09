@@ -235,6 +235,9 @@
 "iOS is not allowing Watch Guru to notify you." = "iOS erlaubt Watch Guru nicht, dich zu benachrichtigen.";
 "Muted series" = "Stummgeschaltete Serien";
 "Notify me about new episodes" = "Über neue Folgen benachrichtigen";
+"About" = "Handlung";
+"On" = "Ein";
+"Off" = "Aus";
 "Turn a series off on its own screen. Switching one back on here removes it from this list." = "Eine Serie schaltest du auf ihrem eigenen Bildschirm ab. Schaltest du sie hier wieder ein, verschwindet sie aus dieser Liste.";
 "You have not muted anything. Every series in your library can notify you." = "Du hast nichts stummgeschaltet. Jede Serie in deiner Bibliothek kann dich benachrichtigen.";
 

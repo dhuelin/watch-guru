@@ -199,6 +199,7 @@
     <string name="cd_loading">Wird geladen</string>
     <string name="cd_delete_entry">Diesen Eintrag für %1$s löschen</string>
 
+    <string name="detail_about">Handlung</string>
     <string name="detail_runtime_minutes">%1$d Min.</string>
     <string name="detail_rating_tmdb">TMDB %1$s</string>
     <string name="detail_rating_imdb">IMDb %1$s</string>

@@ -12,6 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -93,6 +95,10 @@ internal fun initialsOf(title: String): String = title.trim()
 fun Backdrop(
     url: String?,
     modifier: Modifier = Modifier,
+    // Drawn blurred when there is no backdrop: usually the poster, so a title
+    // without a backdrop still gets a header in its own colours. The blur
+    // needs Android 12; before that the image is only dimmed.
+    fallbackUrl: String? = null,
 ) {
     val fadeTo = MaterialTheme.colorScheme.background
     Box(
@@ -106,6 +112,16 @@ fun Backdrop(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
+            )
+        } else if (!fallbackUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = fallbackUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alpha = 0.6f,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .blur(28.dp, BlurredEdgeTreatment.Rectangle),
             )
         }
         // From clear at the top to the background at the bottom, so the
