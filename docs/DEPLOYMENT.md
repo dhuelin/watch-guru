@@ -310,7 +310,9 @@ imports one stored certificate and creates nothing:
 1. On the Mac: Keychain Access → login → My Certificates → **Apple
    Development: Denis Huelin** (the entry with a triangle, i.e. with its
    private key; the newest if there are several) → right-click → Export →
-   `.p12`, with a password.
+   `.p12`, with a password. Right-click the certificate row itself, not
+   the key row under it: a key-only `.p12` fails the build with "must hold
+   the certificate and its private key".
 2. `base64 -i ~/Desktop/Certificates.p12 | pbcopy`
 3. GitHub → Settings → Secrets and variables → Actions: `IOS_DEV_CERT_P12`
    (paste) and `IOS_DEV_CERT_PASSWORD`. Then delete the `.p12` file.
