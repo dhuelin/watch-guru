@@ -297,10 +297,18 @@ it sends no failure e-mails.
    tester in the group. Export compliance is already answered
    (`ITSAppUsesNonExemptEncryption` in `ios/project.yml`).
 
-The archive step signs with automatic signing on a fresh runner, which can
-leave an "Apple Development" certificate behind per run (only the
-distribution certificate is cloud-managed). Every few months, revoke stale
-ones under developer.apple.com → Certificates. Re-running a run reuses its
+The archive step signs with automatic signing on a fresh runner, so Xcode
+creates a new "Apple Development" certificate ("Created via API") on every
+run; only the distribution certificate is cloud-managed. Those pile up, and
+after about a dozen Apple refuses new ones and every archive fails with
+"reached the maximum number of certificates" (2026-12-09). The workflow now
+cleans up with `tools/asc-certificates.py`: it revokes leftovers older than
+two hours before archiving, and its own certificate at the end. It never
+touches certificates made in Xcode with an Apple ID or any distribution
+certificate. The Schuessele app's workflow makes the same kind of
+certificate on the same team, and this cleanup clears those too.
+`python3 tools/asc-certificates.py list` (with `ASC_KEY_ID`,
+`ASC_ISSUER_ID`, `ASC_KEY_PATH`) shows them. Re-running a run reuses its
 build number, which App Store Connect rejects; start a new run instead.
 
 Xcode Cloud is not used. If App Store Connect shows an Xcode Cloud product
