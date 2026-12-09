@@ -48,6 +48,13 @@ public class CacheConfig {
      */
     public static final String TASTE_CACHE = "tmdbTaste";
 
+    /**
+     * A title's cast, by provider id and language. Kept for a day rather than
+     * a minute: a cast hardly changes, and every viewer of a popular title
+     * asks for the same one.
+     */
+    public static final String CAST_CACHE = "tmdbCast";
+
     @Bean
     CaffeineCacheManager cacheManager(TmdbProperties properties) {
         TmdbProperties.Search search = properties.search();
@@ -65,6 +72,11 @@ public class CacheConfig {
         // user typing a title that does not exist is exactly the case that
         // would otherwise pound the provider with misses.
         manager.setAllowNullValues(false);
+        manager.registerCustomCache(CAST_CACHE, Caffeine.newBuilder()
+                .expireAfterWrite(java.time.Duration.ofHours(24))
+                .maximumSize(5_000)
+                .recordStats()
+                .build());
         return manager;
     }
 }

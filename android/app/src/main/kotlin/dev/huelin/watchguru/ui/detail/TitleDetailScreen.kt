@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.CastMemberResponse
 import dev.huelin.watchguru.api.models.EpisodeResponse
 import dev.huelin.watchguru.api.models.SeasonsResponse
 import dev.huelin.watchguru.api.models.TitleProgress
@@ -78,6 +79,7 @@ fun TitleDetailScreen(
     viewModel: TitleDetailViewModel = hiltViewModel(),
 ) {
     val title by viewModel.title.collectAsStateWithLifecycle()
+    val cast by viewModel.cast.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val marking by viewModel.marking.collectAsStateWithLifecycle()
     val seasons by viewModel.seasons.collectAsStateWithLifecycle()
@@ -140,6 +142,7 @@ fun TitleDetailScreen(
                 notifyNewEpisodes = notifyNewEpisodes,
                 onNotifyNewEpisodes = viewModel::setNotifyNewEpisodes,
                 myServices = myServices,
+                cast = cast,
                 quizzes = {
                     TitleQuizzes(
                         onOpenQuiz = onOpenQuiz,
@@ -189,6 +192,7 @@ private fun TitleDetailContent(
     onNotifyNewEpisodes: (Boolean) -> Unit,
     myServices: Set<Long>,
     quizzes: @Composable () -> Unit,
+    cast: List<CastMemberResponse> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -297,6 +301,8 @@ private fun TitleDetailContent(
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
+
+            if (cast.isNotEmpty()) CastRow(cast, modifier = Modifier.padding(top = 28.dp))
 
             // After where to watch, before the episodes, which for a long
             // series would bury it.

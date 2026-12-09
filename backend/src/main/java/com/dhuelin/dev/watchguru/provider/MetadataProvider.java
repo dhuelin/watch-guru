@@ -77,4 +77,13 @@ public interface MetadataProvider {
     default List<ProviderGenre> genres(TitleType titleType, String language) {
         return List.of();
     }
+
+    /**
+     * The title's main cast, in billing order, at most {@code limit} people.
+     * Defaults to nobody, so a provider without credits still works.
+     */
+    default List<com.dhuelin.dev.watchguru.provider.model.ProviderCastMember> cast(
+            TitleType titleType, long providerId, String language, int limit) {
+        return List.of();
+    }
 }

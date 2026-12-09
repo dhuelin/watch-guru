@@ -7,6 +7,8 @@ docs/AuthenticationApi.md
 docs/AvailabilityResponse.md
 docs/Bucket.md
 docs/BulkMarkResponse.md
+docs/CastControllerApi.md
+docs/CastMemberResponse.md
 docs/CommitImport.md
 docs/CompletePlex.md
 docs/CompleteTrakt.md
@@ -109,6 +111,7 @@ gradlew.bat
 proguard-rules.pro
 settings.gradle
 src/main/kotlin/dev/huelin/watchguru/api/apis/AuthenticationApi.kt
+src/main/kotlin/dev/huelin/watchguru/api/apis/CastControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/FavouritesControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/ImportControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/MeControllerApi.kt
@@ -145,6 +148,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/AnswerQuiz.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/AvailabilityResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/Bucket.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/BulkMarkResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/CastMemberResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CommitImport.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CompletePlex.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CompleteTrakt.kt
@@ -227,6 +231,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/WatchEventResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/WatchStats.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/WatchlistItemResponse.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/AuthenticationApiTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/apis/CastControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/FavouritesControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/ImportControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/MeControllerApiTest.kt
@@ -246,6 +251,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/AnswerQuizTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/AvailabilityResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/BucketTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/BulkMarkResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/CastMemberResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CommitImportTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CompletePlexTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CompleteTraktTest.kt

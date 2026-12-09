@@ -800,5 +800,7 @@
     <string name="log_note_hint">What stayed with you? Only you see this.</string>
     <string name="log_note_count">%1$d / %2$d</string>
     <string name="log_review_failed">Couldn\'t save your review. It will be tried again when you close this.</string>
+    <string name="detail_cast">Cast</string>
+    <string name="detail_cast_as">%1$s as %2$s</string>
     <string name="title_settings">Settings</string>
 </resources>

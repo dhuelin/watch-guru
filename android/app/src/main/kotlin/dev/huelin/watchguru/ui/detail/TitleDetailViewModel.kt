@@ -5,38 +5,42 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.huelin.watchguru.api.models.AddToWatchlist
-import dev.huelin.watchguru.api.models.SeasonsResponse
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
-import dev.huelin.watchguru.api.models.UpdateWatchlistItem
+import dev.huelin.watchguru.api.models.AddToWatchlist
+import dev.huelin.watchguru.api.models.CastMemberResponse
+import dev.huelin.watchguru.api.models.SeasonsResponse
 import dev.huelin.watchguru.api.models.TitleProgress
 import dev.huelin.watchguru.api.models.TitleResponse
+import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.CastRepository
 import dev.huelin.watchguru.data.MyServices
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.data.valueOrNull
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.navigation.Routes
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class TitleDetailViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
     private val offline: OfflineRepository,
     private val services: MyServices,
+    private val castRepository: CastRepository,
     profileEvents: ProfileEvents,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -85,6 +89,10 @@ class TitleDetailViewModel @Inject constructor(
     private val _loggedEpisode = MutableStateFlow<LoggedEpisode?>(null)
     val loggedEpisode: StateFlow<LoggedEpisode?> = _loggedEpisode.asStateFlow()
 
+    /** The main cast; empty until read, and when it could not be. */
+    private val _cast = MutableStateFlow<List<CastMemberResponse>>(emptyList())
+    val cast: StateFlow<List<CastMemberResponse>> = _cast.asStateFlow()
+
     /** Null for films, which have no seasons. */
     private val _seasons = MutableStateFlow<SeasonsResponse?>(null)
     val seasons: StateFlow<SeasonsResponse?> = _seasons.asStateFlow()
@@ -105,6 +113,9 @@ class TitleDetailViewModel @Inject constructor(
 
     init {
         load()
+        // Once per screen, beside the title rather than after it: the cast
+        // does not depend on the region, and the screen is complete without it.
+        viewModelScope.launch { castRepository.cast(titleId).valueOrNull()?.let { _cast.value = it.distinctBy { m -> m.personId } } }
 
         // Offers are per country and are loaded once. This screen stays on the
         // back stack while the user changes their region in Profile, so

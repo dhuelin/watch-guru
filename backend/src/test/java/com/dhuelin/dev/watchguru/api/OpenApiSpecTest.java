@@ -91,6 +91,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         PlexAccountController.class,
         TasteController.class,
         FavouritesController.class,
+        CastController.class,
         AuthController.class})
 @Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class,
         OpenApiConfig.class, OpenApiSpecTest.SpecTestConfig.class})
@@ -173,6 +174,7 @@ class OpenApiSpecTest {
     @MockitoBean private SyncRunRepository syncRunRepository;
     @MockitoBean private ImportService importService;
     @MockitoBean private ContentLanguage contentLanguage;
+    @MockitoBean private com.dhuelin.dev.watchguru.catalog.service.TitleCast titleCast;
     @MockitoBean private TranslationService translationService;
     @MockitoBean private CatalogText catalogText;
     @MockitoBean private com.dhuelin.dev.watchguru.social.SocialService socialService;
