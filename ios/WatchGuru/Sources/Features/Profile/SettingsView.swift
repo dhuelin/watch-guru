@@ -42,7 +42,7 @@ struct SettingsView: View {
                         }
                         .foregroundStyle(.secondary)
                     } label: {
-                        SettingsLabel("Region", systemImage: "globe.europe.africa.fill", tint: .green)
+                        SettingsLabel("Region", systemImage: "globe.europe.africa.fill", tint: .green) // a11y: glyph on a fill
                     }
                 }
                 .foregroundStyle(.primary)
@@ -74,7 +74,7 @@ struct SettingsView: View {
                 NavigationLink {
                     PlexAccountView()
                 } label: {
-                    SettingsLabel("Connect Plex", systemImage: "server.rack", tint: .orange)
+                    SettingsLabel("Connect Plex", systemImage: "server.rack", tint: .orange) // a11y: glyph on a fill
                 }
                 NavigationLink {
                     MediaServerView(service: "jellyfin")
@@ -89,7 +89,7 @@ struct SettingsView: View {
                 NavigationLink {
                     TraktView()
                 } label: {
-                    SettingsLabel("Connect Trakt", systemImage: "arrow.triangle.2.circlepath", tint: .red)
+                    SettingsLabel("Connect Trakt", systemImage: "arrow.triangle.2.circlepath", tint: .red) // a11y: glyph on a fill
                 }
             }
             Section("Data") {

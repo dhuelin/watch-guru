@@ -100,6 +100,24 @@ internal val DarkScheme = darkColorScheme(
 val ColorScheme.card: Color
     get() = if (background.luminance() > 0.5f) surfaceContainerLowest else surfaceContainerHigh
 
+/**
+ * Status colours that can carry text, the iOS asset catalog's Positive and
+ * Caution. Bright green and orange read as a glyph but fall under WCAG AA's
+ * 4.5:1 as text on the light background; these are darker in light mode and
+ * lighter in dark. Danger is [ColorScheme.error]. tools/check-accessibility.py
+ * measures both.
+ */
+val ColorScheme.positive: Color
+    get() = if (background.luminance() > 0.5f) PositiveLight else PositiveDark
+
+val ColorScheme.caution: Color
+    get() = if (background.luminance() > 0.5f) CautionLight else CautionDark
+
+internal val PositiveLight = Color(0xFF17703F)
+internal val PositiveDark = Color(0xFF4CD787)
+internal val CautionLight = Color(0xFF9A4400)
+internal val CautionDark = Color(0xFFFFB066)
+
 @Composable
 fun WatchGuruTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

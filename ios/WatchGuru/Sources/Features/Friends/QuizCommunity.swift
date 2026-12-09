@@ -20,9 +20,9 @@ enum QuizLevel: String, CaseIterable, Identifiable, Hashable {
 
     var color: Color {
         switch self {
-        case .easy: .green
-        case .medium: .orange
-        case .hard: .red
+        case .easy: .positive
+        case .medium: .caution
+        case .hard: .negative
         }
     }
 
@@ -90,7 +90,7 @@ struct StarsSummary: View {
     var body: some View {
         if let average, count > 0 {
             HStack(spacing: 2) {
-                Image(systemName: "star.fill").foregroundStyle(.yellow)
+                Image(systemName: "star.fill").foregroundStyle(.yellow) // a11y: glyph, the number beside it says it
                 Text(verbatim: average.formatted(.number.precision(.fractionLength(1))))
                 Text(verbatim: "(\(count))").foregroundStyle(.secondary)
             }
@@ -126,7 +126,7 @@ struct RateQuizSection: View {
                     } label: {
                         Image(systemName: value <= (stars ?? 0) ? "star.fill" : "star")
                             .font(.title2)
-                            .foregroundStyle(value <= (stars ?? 0) ? AnyShapeStyle(.yellow) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(value <= (stars ?? 0) ? AnyShapeStyle(.yellow) : AnyShapeStyle(.secondary)) // a11y: glyph, filled vs outline
                             .frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.borderless)
@@ -143,7 +143,7 @@ struct RateQuizSection: View {
             }
             .pickerStyle(.segmented)
             if let failure {
-                Text(verbatim: failure).font(.footnote).foregroundStyle(.red)
+                Text(verbatim: failure).font(.footnote).foregroundStyle(Color.negative)
             }
         } header: {
             Text("Rate this quiz")
@@ -220,7 +220,7 @@ struct FlagQuizView: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     if let failure {
-                        Text(verbatim: failure).foregroundStyle(.red)
+                        Text(verbatim: failure).foregroundStyle(Color.negative)
                     }
                     Text("When several players flag the same thing, it's hidden until the author fixes it. Offensive content also goes to our moderators.")
                 }

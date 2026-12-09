@@ -335,7 +335,7 @@ private struct PagingHeader: View {
     var body: some View {
         HStack {
             Button(action: back) {
-                Image(systemName: "chevron.left").frame(width: 44, height: 44)
+                Image(systemName: "chevron.backward").frame(width: 44, height: 44)
             }
             .disabled(!canGoBack)
             .accessibilityLabel(previousLabel)
@@ -346,7 +346,7 @@ private struct PagingHeader: View {
                 .accessibilityAddTraits(.isHeader)
 
             Button(action: forward) {
-                Image(systemName: "chevron.right").frame(width: 44, height: 44)
+                Image(systemName: "chevron.forward").frame(width: 44, height: 44)
             }
             .disabled(!canGoForward)
             .accessibilityLabel(nextLabel)

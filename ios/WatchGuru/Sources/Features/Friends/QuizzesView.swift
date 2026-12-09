@@ -195,10 +195,10 @@ struct QuizRow: View {
                     }
                     if item.spoilerRisk {
                         Label("Spoilers", systemImage: "eye.trianglebadge.exclamationmark")
-                            .font(.caption).foregroundStyle(.orange)
+                            .font(.caption).foregroundStyle(Color.caution)
                     }
                     if item.hidden {
-                        Label("Hidden", systemImage: "eye.slash").font(.caption).foregroundStyle(.red)
+                        Label("Hidden", systemImage: "eye.slash").font(.caption).foregroundStyle(Color.negative)
                     }
                 }
             }

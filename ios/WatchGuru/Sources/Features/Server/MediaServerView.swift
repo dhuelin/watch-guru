@@ -199,8 +199,8 @@ private struct StatusRow: View {
 
     private var tint: Color {
         switch health {
-        case .needsAttention: .orange
-        case .working: .green
+        case .needsAttention: .caution
+        case .working: .positive
         default: .secondary
         }
     }

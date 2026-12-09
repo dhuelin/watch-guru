@@ -15,6 +15,21 @@ extension Color {
     /// violet of light mode, a dark violet on the pale one of dark mode,
     /// where white would all but vanish.
     static let onAccent = Color("OnAccent")
+
+    /// Status colours that can carry text. System green, orange and red read
+    /// well as a glyph but measure 2.0 to 3.2:1 as text on the light screen,
+    /// under the 4.5:1 WCAG AA asks for; these are darker in light mode and
+    /// lighter in dark, with stronger Increase Contrast variants.
+    /// tools/check-accessibility.py measures them.
+    static let positive = Color("Positive")
+    static let caution = Color("Caution")
+    static let negative = Color("Negative")
+
+    /// Fills under white text, such as swipe actions: the light-mode status
+    /// values in both themes, 6.5:1 with white. System orange and red give
+    /// white text 2.2 and 3.6:1.
+    static let cautionFill = Color(red: 0x9A / 255, green: 0x44 / 255, blue: 0)
+    static let negativeFill = Color(red: 0xB3 / 255, green: 0x26 / 255, blue: 0x1E / 255)
 }
 
 extension View {
