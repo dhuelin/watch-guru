@@ -14,6 +14,8 @@ struct ProfileStatsStrip: View {
                 GridRow { tile(episodesValue, "Episodes"); tile(filmsValue, "Films") }
                 GridRow { tile(Text("\(hours.formatted()) h"), "Past 12 months"); streakTile }
             }
+            // One a row at the largest text sizes, where even two clip.
+            VStack(spacing: 8) { tiles }
         }
         .accessibilityElement(children: .combine)
     }

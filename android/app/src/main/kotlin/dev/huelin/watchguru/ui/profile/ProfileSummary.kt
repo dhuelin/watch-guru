@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,11 +69,21 @@ fun ProfileStatsStrip(stats: WatchStats, onOpenStats: () -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        // Four in a row only where each tile gets room for its figure and
-        // label at the current font scale; two rows of two otherwise, so
-        // nothing is cut off.
-        val tileMin = 80.dp * LocalDensity.current.fontScale
-        val rows = if (maxWidth >= tileMin * 4 + 24.dp) listOf(tiles) else tiles.chunked(2)
+        // As many tiles to a row as leave room for the widest figure on one
+        // line, measured rather than guessed: four on a wide phone, two,
+        // or one at the largest font scales. Labels may wrap.
+        val measurer = rememberTextMeasurer()
+        val figureStyle = MaterialTheme.typography.titleLarge.copy(
+            fontWeight = FontWeight.Bold,
+            fontFeatureSettings = TABULAR_DIGITS,
+        )
+        val density = LocalDensity.current
+        val widest = remember(tiles, figureStyle, density) {
+            tiles.maxOf { measurer.measure(it.first, figureStyle).size.width }
+        }
+        val widestDp = with(density) { widest.toDp() } + 12.dp
+        val columns = listOf(4, 2, 1).first { n -> (maxWidth - 8.dp * (n - 1)) / n >= widestDp || n == 1 }
+        val rows = tiles.chunked(columns)
         StripRows(rows, description, openLabel, onOpenStats)
     }
 }
@@ -151,9 +163,9 @@ fun DiaryRow(event: WatchEventResponse, onOpenTitle: (Long) -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .sizeIn(minWidth = 44.dp, minHeight = 48.dp)
-                .padding(horizontal = 2.dp)
                 .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.card),
+                .background(MaterialTheme.colorScheme.card)
+                .padding(horizontal = 2.dp),
         ) {
             Spacer(Modifier.size(4.dp))
             Text(month, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
