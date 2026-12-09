@@ -878,4 +878,11 @@
         <item quantity="one">%d episode</item>
         <item quantity="other">%d episodes</item>
     </plurals>
+    <!-- Quick status and multi-select in Library and Search (#159). -->
+    <string name="cd_close_selection">Close selection</string>
+    <string name="action_quick_watched">Watched</string>
+    <plurals name="selection_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
 </resources>

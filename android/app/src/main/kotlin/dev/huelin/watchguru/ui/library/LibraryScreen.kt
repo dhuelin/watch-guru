@@ -1,8 +1,10 @@
 package dev.huelin.watchguru.ui.library
 
 import androidx.annotation.StringRes
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +65,8 @@ import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
+import dev.huelin.watchguru.ui.components.SelectionMark
+import dev.huelin.watchguru.ui.components.SelectionTopBar
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
@@ -79,13 +84,35 @@ fun LibraryScreen(
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     // Posters unless rows were chosen: the shelf is the library's own look.
     val layout = viewModel.layout.collectAsStateWithLifecycle().value ?: CollectionLayout.GRID
+    // Ticked items while selecting (#159), else null.
+    val selection by viewModel.selection.collectAsStateWithLifecycle()
+
+    // Back leaves selection before it leaves the screen.
+    BackHandler(enabled = selection != null) { viewModel.clearSelection() }
+
+    // A tap opens, or ticks while selecting; a long press starts selecting.
+    fun tapOn(item: WatchlistItemResponse) {
+        if (selection != null) viewModel.toggleSelection(item.id) else onOpenTitle(TitleId(item.title.id))
+    }
+    fun longPressOn(item: WatchlistItemResponse) {
+        if (selection != null) viewModel.toggleSelection(item.id) else viewModel.startSelection(item.id)
+    }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.tab_library)) },
-                actions = { LayoutToggle(layout = layout, onChange = viewModel::setLayout) },
-            )
+            val ticked = selection
+            if (ticked != null) {
+                SelectionTopBar(
+                    count = ticked.size,
+                    onClose = viewModel::clearSelection,
+                    onSet = viewModel::applyToSelection,
+                )
+            } else {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.tab_library)) },
+                    actions = { LayoutToggle(layout = layout, onChange = viewModel::setLayout) },
+                )
+            }
         },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -120,7 +147,12 @@ fun LibraryScreen(
                     verticalArrangement = RowCardList.spacing,
                 ) {
                     items(content, key = { it.id }) { item ->
-                        LibraryRow(item = item, onOpen = { onOpenTitle(TitleId(item.title.id)) })
+                        LibraryRow(
+                            item = item,
+                            selected = selection?.let { item.id in it },
+                            onOpen = { tapOn(item) },
+                            onLongPress = { longPressOn(item) },
+                        )
                     }
                 }
 
@@ -134,7 +166,12 @@ fun LibraryScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     gridItems(content, key = { it.id }) { item ->
-                        LibraryPosterCell(item = item, onOpen = { onOpenTitle(TitleId(item.title.id)) })
+                        LibraryPosterCell(
+                            item = item,
+                            selected = selection?.let { item.id in it },
+                            onOpen = { tapOn(item) },
+                            onLongPress = { longPressOn(item) },
+                        )
                     }
                 }
 
@@ -158,8 +195,15 @@ fun LibraryScreen(
  * One title on the shelf: its poster with how far in along the bottom edge,
  * then its name and where it stands. One node for TalkBack.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LibraryPosterCell(item: WatchlistItemResponse, onOpen: () -> Unit) {
+private fun LibraryPosterCell(
+    item: WatchlistItemResponse,
+    /** Null when not selecting; otherwise whether this one is ticked. */
+    selected: Boolean?,
+    onOpen: () -> Unit,
+    onLongPress: () -> Unit,
+) {
     val style = item.status.style()
     val completed = item.status == WatchlistItemResponse.Status.COMPLETED
 
@@ -167,11 +211,18 @@ private fun LibraryPosterCell(item: WatchlistItemResponse, onOpen: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onOpen)
-            .semantics(mergeDescendants = true) {},
+            .combinedClickable(onClick = onOpen, onLongClick = onLongPress)
+            .semantics(mergeDescendants = true) { if (selected != null) this.selected = selected },
     ) {
         Box {
             Poster(url = item.title.posterUrl, title = item.title.primaryTitle, modifier = Modifier.fillMaxWidth())
+            if (selected != null) {
+                SelectionMark(
+                    selected = selected,
+                    onArtwork = true,
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                )
+            }
             val progress = item.progress
             if (completed) {
                 Icon(
@@ -249,19 +300,28 @@ private fun LibraryPosterCell(item: WatchlistItemResponse, onOpen: () -> Unit) {
  * never makes a row taller than the next.
  */
 @Composable
-private fun LibraryRow(item: WatchlistItemResponse, onOpen: () -> Unit) {
+private fun LibraryRow(
+    item: WatchlistItemResponse,
+    /** Null when not selecting; otherwise whether this one is ticked. */
+    selected: Boolean?,
+    onOpen: () -> Unit,
+    onLongPress: () -> Unit,
+) {
     val style = item.status.style()
     val completed = item.status == WatchlistItemResponse.Status.COMPLETED
     val progress = item.progress?.takeIf { !completed && it.airedEpisodes > 0 }
 
-    RowCard(onClick = onOpen) {
+    RowCard(onClick = onOpen, onLongClick = onLongPress) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(TitleRowMetrics.padding)
-                .semantics(mergeDescendants = true) {},
+                .semantics(mergeDescendants = true) { if (selected != null) this.selected = selected },
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (selected != null) {
+                SelectionMark(selected = selected, modifier = Modifier.padding(end = 12.dp))
+            }
             Poster(url = item.title.posterUrl, title = item.title.primaryTitle, modifier = Modifier.width(TitleRowMetrics.posterWidth))
 
             Column(

@@ -1,7 +1,9 @@
 package dev.huelin.watchguru.ui.search
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +70,8 @@ import dev.huelin.watchguru.ui.components.LayoutToggle
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
+import dev.huelin.watchguru.ui.components.SelectionMark
+import dev.huelin.watchguru.ui.components.SelectionTopBar
 import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
@@ -91,7 +96,20 @@ fun SearchScreen(
     val opening by viewModel.opening.collectAsStateWithLifecycle()
     val actionFailure by viewModel.actionFailure.collectAsStateWithLifecycle()
     val chosenLayout by viewModel.layout.collectAsStateWithLifecycle()
+    // Ticked results while selecting (#159), else null.
+    val selection by viewModel.selection.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Back leaves selection before it leaves the screen.
+    BackHandler(enabled = selection != null) { viewModel.clearSelection() }
+
+    // A tap opens, or ticks while selecting; a long press starts selecting.
+    fun tapOn(hit: SearchHit) {
+        if (selection != null) viewModel.toggleSelection(hit) else viewModel.open(hit)
+    }
+    fun longPressOn(hit: SearchHit) {
+        if (selection != null) viewModel.toggleSelection(hit) else viewModel.startSelection(hit)
+    }
 
     // Collected here rather than handed down as state: each id is one
     // navigation, and the channel guarantees it happens exactly once.
@@ -117,7 +135,18 @@ fun SearchScreen(
     // two matches apart. Once chosen, both follow the choice.
     val layout = chosenLayout ?: if (isSearching) CollectionLayout.LIST else CollectionLayout.GRID
 
-    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            selection?.let { ticked ->
+                SelectionTopBar(
+                    count = ticked.size,
+                    onClose = viewModel::clearSelection,
+                    onSet = viewModel::applyToSelection,
+                )
+            }
+        },
+    ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
@@ -189,7 +218,9 @@ fun SearchScreen(
                             addedAs = added[hit.providerId] ?: hit.library?.let(::libraryStatus),
                             adding = hit.providerId in adding,
                             opening = opening == hit.providerId,
-                            onOpen = { viewModel.open(hit) },
+                            selected = selection?.let { hit.providerId in it },
+                            onOpen = { tapOn(hit) },
+                            onLongPress = { longPressOn(hit) },
                             onAdd = { viewModel.addToLibrary(hit) },
                         )
                     }
@@ -214,7 +245,9 @@ fun SearchScreen(
                             addedAs = added[hit.providerId] ?: hit.library?.let(::libraryStatus),
                             adding = hit.providerId in adding,
                             opening = opening == hit.providerId,
-                            onOpen = { viewModel.open(hit) },
+                            selected = selection?.let { hit.providerId in it },
+                            onOpen = { tapOn(hit) },
+                            onLongPress = { longPressOn(hit) },
                             onAdd = { viewModel.addToLibrary(hit) },
                         )
                     }
@@ -253,16 +286,23 @@ private fun SearchResultRow(
     addedAs: WatchlistItemResponse.Status?,
     adding: Boolean,
     opening: Boolean,
+    /** Null when not selecting; otherwise whether this one is ticked. */
+    selected: Boolean?,
     onOpen: () -> Unit,
+    onLongPress: () -> Unit,
     onAdd: () -> Unit,
 ) {
-    RowCard(onClick = onOpen, enabled = !opening) {
+    RowCard(onClick = onOpen, enabled = !opening, onLongClick = onLongPress) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
+                .semantics { if (selected != null) this.selected = selected },
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (selected != null) {
+                SelectionMark(selected = selected, modifier = Modifier.padding(end = 12.dp))
+            }
             Box(contentAlignment = Alignment.Center) {
                 Poster(url = hit.posterUrl, title = hit.title, modifier = Modifier.width(TitleRowMetrics.posterWidth))
                 // Over the poster, because opening a result now waits on an import
@@ -322,12 +362,17 @@ private fun SearchResultRow(
                 }
             }
 
-            AddControl(
-                title = hit.title,
-                added = addedAs != null,
-                adding = adding,
-                onAdd = onAdd,
-            )
+            // No add control while selecting: a tap there would add one
+            // title instead of ticking it. The spinner stays, for a quick
+            // status still on its way.
+            if (selected == null || adding) {
+                AddControl(
+                    title = hit.title,
+                    added = addedAs != null,
+                    adding = adding,
+                    onAdd = onAdd,
+                )
+            }
         }
     }
 }
@@ -337,13 +382,17 @@ private fun SearchResultRow(
  * corner, and the name under it. The poster and name open the title; the
  * control adds it without opening anything.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrendingPosterCell(
     hit: SearchHit,
     addedAs: WatchlistItemResponse.Status?,
     adding: Boolean,
     opening: Boolean,
+    /** Null when not selecting; otherwise whether this one is ticked. */
+    selected: Boolean?,
     onOpen: () -> Unit,
+    onLongPress: () -> Unit,
     onAdd: () -> Unit,
 ) {
     Box {
@@ -351,11 +400,18 @@ private fun TrendingPosterCell(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.small)
-                .clickable(enabled = !opening, onClick = onOpen)
-                .semantics(mergeDescendants = true) {},
+                .combinedClickable(enabled = !opening, onClick = onOpen, onLongClick = onLongPress)
+                .semantics(mergeDescendants = true) { if (selected != null) this.selected = selected },
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Poster(url = hit.posterUrl, title = hit.title, modifier = Modifier.fillMaxWidth())
+                if (selected != null) {
+                    SelectionMark(
+                        selected = selected,
+                        onArtwork = true,
+                        modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                    )
+                }
                 if (opening) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
@@ -374,7 +430,8 @@ private fun TrendingPosterCell(
         }
         // On artwork every state needs its own backdrop, or the check and
         // the spinner are only as legible as the poster lets them be.
-        AddControl(
+        // Hidden while selecting, so a tap on the corner ticks, not adds.
+        if (selected == null || adding) AddControl(
             title = hit.title,
             added = addedAs != null,
             adding = adding,

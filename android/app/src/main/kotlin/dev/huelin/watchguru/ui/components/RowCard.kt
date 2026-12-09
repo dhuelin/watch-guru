@@ -1,5 +1,7 @@
 package dev.huelin.watchguru.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.ui.theme.card
@@ -21,27 +24,45 @@ import dev.huelin.watchguru.ui.theme.card
  * colour, the corners and the gap between rows. Flat rows on the background
  * read as a page of text; a card reads as a thing you can open.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RowCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** A long press, for entering selection (#159). The card's own onClick
+     *  cannot take one, so a card with it is clicked through a modifier. */
+    onLongClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        enabled = enabled,
-        shape = MaterialTheme.shapes.large,
-        // The same colour when disabled: a card is disabled only while its
-        // tap is already being answered, which is not a reason to grey it.
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.card,
-            disabledContainerColor = MaterialTheme.colorScheme.card,
-            disabledContentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        content = content,
+    // The same colour when disabled: a card is disabled only while its
+    // tap is already being answered, which is not a reason to grey it.
+    val colors = CardDefaults.cardColors(
+        containerColor = MaterialTheme.colorScheme.card,
+        disabledContainerColor = MaterialTheme.colorScheme.card,
+        disabledContentColor = MaterialTheme.colorScheme.onSurface,
     )
+    val shape = MaterialTheme.shapes.large
+    if (onLongClick == null) {
+        Card(
+            onClick = onClick,
+            modifier = modifier.fillMaxWidth(),
+            enabled = enabled,
+            shape = shape,
+            colors = colors,
+            content = content,
+        )
+    } else {
+        Card(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick),
+            shape = shape,
+            colors = colors,
+            content = content,
+        )
+    }
 }
 
 /**
