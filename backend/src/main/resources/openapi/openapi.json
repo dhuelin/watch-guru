@@ -978,6 +978,34 @@
         "tags" : [ "watch-history-controller" ]
       }
     },
+    "/api/v1/me/watch-events/episodes/season" : {
+      "post" : {
+        "operationId" : "markSeasonWatched",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MarkSeasonWatched"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BulkMarkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "watch-history-controller" ]
+      }
+    },
     "/api/v1/me/watch-events/episodes/up-to" : {
       "post" : {
         "operationId" : "markWatchedUpTo",
@@ -3097,6 +3125,26 @@
           }
         },
         "required" : [ "titleId" ]
+      },
+      "MarkSeasonWatched" : {
+        "type" : "object",
+        "properties" : {
+          "seasonNumber" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 0
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "watchedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "seasonNumber", "titleId" ]
       },
       "MarkWatchedUpTo" : {
         "type" : "object",

@@ -103,6 +103,19 @@ public class WatchHistoryController {
     }
 
     /**
+     * Marks every aired episode of one season, leaving other seasons alone.
+     *
+     * <p>Idempotent like {@code up-to}: what is already watched stays as it
+     * was, so finishing a half-watched season adds no rewatches.
+     */
+    @PostMapping("/watch-events/episodes/season")
+    @Operation(operationId = "markSeasonWatched")
+    public Responses.BulkMarkResponse markSeason(@Valid @RequestBody Requests.MarkSeasonWatched request) {
+        return mapper.toBulkMark(watchlist.markSeasonWatched(
+                currentUser.require().getId(), request.titleId(), request.seasonNumber(), request.watchedAt()));
+    }
+
+    /**
      * The next unwatched episode of every series in progress.
      *
      * <p>What the Home screen opens to. Server-side because the alternative is

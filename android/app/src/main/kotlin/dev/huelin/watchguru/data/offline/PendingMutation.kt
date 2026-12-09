@@ -88,6 +88,17 @@ sealed interface PendingMutation {
         override val target: String get() = "up-to:$episodeId"
     }
 
+    @Serializable
+    data class MarkSeasonWatched(
+        override val id: Long,
+        val titleId: Long,
+        val seasonNumber: Int,
+    ) : PendingMutation {
+        // Its own target for the same reason as MarkWatchedUpTo: it covers a
+        // range, so it must never swallow or be swallowed by a single mark.
+        override val target: String get() = "season:$titleId:$seasonNumber"
+    }
+
     /**
      * Adding a title the local catalogue may not have yet.
      *

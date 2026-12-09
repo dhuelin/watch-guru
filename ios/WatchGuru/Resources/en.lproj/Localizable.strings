@@ -47,6 +47,10 @@
 "Add to library" = "Add to library";
 "Episodes" = "Episodes";
 "Mark all up to here" = "Mark all up to here";
+"Mark season watched" = "Mark season watched";
+"Actions for %@" = "Actions for %@";
+"Shows the episode's details" = "Shows the episode's details";
+"No description yet." = "No description yet.";
 "Mark" = "Mark";
 "Also mark the episode before %@?" = "Also mark the episode before %@?";
 "Also mark the %lld episodes before %@?" = "Also mark the %lld episodes before %@?";

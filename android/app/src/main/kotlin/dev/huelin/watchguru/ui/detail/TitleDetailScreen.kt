@@ -72,6 +72,9 @@ import java.time.LocalDate
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,6 +98,9 @@ fun TitleDetailScreen(
     val loggedEpisode by viewModel.loggedEpisode.collectAsStateWithLifecycle()
 
     val catchUpOffer by viewModel.catchUpOffer.collectAsStateWithLifecycle()
+    // By id, so the sheet reads the current state from the list and a mark
+    // made in it shows at once.
+    var openEpisodeId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val snackbar = remember { SnackbarHostState() }
 
@@ -170,6 +176,8 @@ fun TitleDetailScreen(
                     viewModel.toggleEpisode(episode.id, episode.watched)
                 },
                 onMarkUpTo = { episode -> viewModel.markUpTo(episode.id) },
+                onMarkSeason = viewModel::markSeason,
+                onOpenEpisode = { episode -> openEpisodeId = episode.id },
                 notifyNewEpisodes = notifyNewEpisodes,
                 onNotifyNewEpisodes = viewModel::setNotifyNewEpisodes,
                 myServices = myServices,
@@ -188,6 +196,21 @@ fun TitleDetailScreen(
 
             UiState.Empty -> Unit
         }
+    }
+
+    val openEpisode = openEpisodeId?.let { id ->
+        seasons?.seasons.orEmpty().asSequence().flatMap { it.episodes }.firstOrNull { it.id == id }
+    }
+    val openTitle = (title as? UiState.Content)?.value
+    if (openEpisode != null && openTitle != null) {
+        EpisodeDetailSheet(
+            episode = openEpisode,
+            seriesTitle = openTitle.primaryTitle,
+            posterUrl = openTitle.posterUrl,
+            marking = marking,
+            onToggleWatched = { viewModel.toggleEpisode(openEpisode.id, openEpisode.watched) },
+            onDismiss = { openEpisodeId = null },
+        )
     }
 
     loggedEpisode?.let { logged ->
@@ -220,6 +243,8 @@ private fun TitleDetailContent(
     onToggleSeason: (Int) -> Unit,
     onToggleEpisode: (EpisodeResponse) -> Unit,
     onMarkUpTo: (EpisodeResponse) -> Unit,
+    onMarkSeason: (Int) -> Unit,
+    onOpenEpisode: (EpisodeResponse) -> Unit,
     notifyNewEpisodes: Boolean?,
     onNotifyNewEpisodes: (Boolean) -> Unit,
     myServices: Set<Long>,
@@ -358,6 +383,8 @@ private fun TitleDetailContent(
                         onToggle = { onToggleSeason(season.seasonNumber) },
                         onToggleEpisode = onToggleEpisode,
                         onMarkUpTo = onMarkUpTo,
+                        onMarkSeason = { onMarkSeason(season.seasonNumber) },
+                        onOpenEpisode = onOpenEpisode,
                     )
                 }
             }

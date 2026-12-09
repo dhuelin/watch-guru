@@ -30,6 +30,9 @@ struct TitleDetailView: View {
     /// People the caller follows who watched this title; empty outside Friends.
     @State private var watchers: TitleWatchersResponse?
     @State private var openUser: String?
+    /// The episode whose details are up, by id, so the sheet reads the
+    /// current state from the list and a mark made in it shows at once.
+    @State private var openEpisode: EpisodeRoute?
 
     var body: some View {
         Group {
@@ -101,6 +104,17 @@ struct TitleDetailView: View {
                         }
                     },
                     markNext: { Task { await model.markNextEpisodeWatched() } }
+                )
+            }
+        }
+        .sheet(item: $openEpisode) { route in
+            if let model, let episode = model.episode(id: route.id), case .content(let title) = model.state {
+                EpisodeDetailView(
+                    episode: episode,
+                    seriesTitle: title.primaryTitle,
+                    posterURL: title.posterUrl.flatMap(URL.init(string:)),
+                    isMarking: model.isMarking,
+                    toggleWatched: { Task { await model.toggleEpisode(episode) } }
                 )
             }
         }
@@ -290,6 +304,12 @@ struct TitleDetailView: View {
                             },
                             markUpTo: { episode in
                                 Task { await model.markUpTo(episode) }
+                            },
+                            markSeason: {
+                                Task { await model.markSeason(season) }
+                            },
+                            openEpisode: { episode in
+                                openEpisode = EpisodeRoute(id: episode.id)
                             }
                         )
                     }
@@ -533,4 +553,9 @@ private struct EpisodeProgressView: View {
 private struct RecommendTarget: Identifiable {
     let id = UUID()
     let name: String
+}
+
+/// Which episode's details are showing; Identifiable for `.sheet(item:)`.
+private struct EpisodeRoute: Identifiable, Hashable {
+    let id: Int64
 }

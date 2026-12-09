@@ -112,6 +112,7 @@ Class | Method | HTTP request | Description
 *WatchHistoryControllerAPI* | [**getUpNext**](docs/WatchHistoryControllerAPI.md#getupnext) | **GET** /api/v1/me/up-next | 
 *WatchHistoryControllerAPI* | [**logEpisodeWatched**](docs/WatchHistoryControllerAPI.md#logepisodewatched) | **POST** /api/v1/me/watch-events/episode | 
 *WatchHistoryControllerAPI* | [**logMovieWatched**](docs/WatchHistoryControllerAPI.md#logmoviewatched) | **POST** /api/v1/me/watch-events/movie | 
+*WatchHistoryControllerAPI* | [**markSeasonWatched**](docs/WatchHistoryControllerAPI.md#markseasonwatched) | **POST** /api/v1/me/watch-events/episodes/season | 
 *WatchHistoryControllerAPI* | [**markWatchedUpTo**](docs/WatchHistoryControllerAPI.md#markwatchedupto) | **POST** /api/v1/me/watch-events/episodes/up-to | 
 *WatchHistoryControllerAPI* | [**reviewEpisodeWatch**](docs/WatchHistoryControllerAPI.md#reviewepisodewatch) | **PUT** /api/v1/me/watch-events/episodes/{episodeId}/review | 
 *WatchHistoryControllerAPI* | [**unmarkEpisode**](docs/WatchHistoryControllerAPI.md#unmarkepisode) | **DELETE** /api/v1/me/watch-events/episodes/{episodeId} | 
@@ -155,6 +156,7 @@ Class | Method | HTTP request | Description
  - [LinkedAccountResponse](docs/LinkedAccountResponse.md)
  - [LogEpisodeWatched](docs/LogEpisodeWatched.md)
  - [LogMovieWatched](docs/LogMovieWatched.md)
+ - [MarkSeasonWatched](docs/MarkSeasonWatched.md)
  - [MarkWatchedUpTo](docs/MarkWatchedUpTo.md)
  - [MediaServerConnectionResponse](docs/MediaServerConnectionResponse.md)
  - [MediaServerStatusResponse](docs/MediaServerStatusResponse.md)

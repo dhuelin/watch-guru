@@ -35,6 +35,7 @@ docs/LikesResponse.md
 docs/LinkedAccountResponse.md
 docs/LogEpisodeWatched.md
 docs/LogMovieWatched.md
+docs/MarkSeasonWatched.md
 docs/MarkWatchedUpTo.md
 docs/MeControllerApi.md
 docs/MediaServerConnectionResponse.md
@@ -176,6 +177,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/LikesResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/LinkedAccountResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/LogEpisodeWatched.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/LogMovieWatched.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/MarkSeasonWatched.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/MarkWatchedUpTo.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/MediaServerConnectionResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/MediaServerStatusResponse.kt
@@ -282,6 +284,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/LikesResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/LinkedAccountResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/LogEpisodeWatchedTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/LogMovieWatchedTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/MarkSeasonWatchedTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/MarkWatchedUpToTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/MediaServerConnectionResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/MediaServerStatusResponseTest.kt

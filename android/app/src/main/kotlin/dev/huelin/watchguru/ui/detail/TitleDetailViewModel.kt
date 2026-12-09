@@ -253,6 +253,36 @@ class TitleDetailViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Marks every aired episode of one season, and no other season.
+     *
+     * For someone who watched a season elsewhere, or binged it before logging.
+     * Earlier seasons are left alone, but if they have gaps the same offer as
+     * after ticking one episode follows, counted from the season's first
+     * episode.
+     */
+    fun markSeason(seasonNumber: Int) {
+        if (_marking.value) return
+        val all = _seasons.value?.seasons.orEmpty()
+        val season = all.firstOrNull { it.seasonNumber == seasonNumber } ?: return
+        if (season.episodes.none { it.aired && !it.watched }) return
+        _catchUpOffer.value = null
+        viewModelScope.launch {
+            _marking.value = true
+            val first = season.episodes.filter { it.aired }.minByOrNull { it.episodeNumber }
+            val earlier = first?.let { earlierUnwatched(it, all) } ?: 0
+            val written = offline.markSeasonWatched(titleId, seasonNumber)
+            if (written is OfflineRepository.Written.Sent) {
+                refreshProgress()
+                refreshSeasons()
+            }
+            if (written !is OfflineRepository.Written.Failed && first != null && earlier > 0) {
+                _catchUpOffer.value = CatchUpOffer(episodeId = first.id, code = first.code, earlier = earlier)
+            }
+            _marking.value = false
+        }
+    }
+
     /** Takes up the offer: marks everything before the episode just ticked. */
     fun acceptCatchUp(offer: CatchUpOffer) {
         if (_catchUpOffer.value == offer) _catchUpOffer.value = null

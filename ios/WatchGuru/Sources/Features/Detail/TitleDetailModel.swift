@@ -167,6 +167,42 @@ final class TitleDetailModel {
         }
     }
 
+    /// Marks every aired episode of one season, and no other season.
+    ///
+    /// For someone who watched a season elsewhere, or binged it before
+    /// logging. Earlier seasons are left alone, but if they have gaps the
+    /// same offer as after ticking one episode follows, counted from the
+    /// season's first episode.
+    func markSeason(_ season: SeasonResponse) async {
+        guard !isMarking, Self.canMarkSeason(season) else { return }
+
+        isMarking = true
+        defer { isMarking = false }
+        catchUpOffer = nil
+
+        let first = season.episodes.filter(\.aired).min { $0.episodeNumber < $1.episodeNumber }
+        let earlier = first.map { Self.earlierUnwatched(before: $0, in: seasons?.seasons ?? []) } ?? 0
+        let written = await offline.markSeasonWatched(titleId: titleId, seasonNumber: season.seasonNumber)
+        if written == .sent {
+            onWatched?()
+            await refreshProgress()
+            await refreshSeasons()
+        }
+        if case .failed = written {} else if let first, earlier > 0 {
+            catchUpOffer = CatchUpOffer(episode: first, earlier: earlier)
+        }
+    }
+
+    /// One episode as the latest season list has it, or nil.
+    func episode(id: Int64) -> EpisodeResponse? {
+        seasons?.seasons.lazy.flatMap(\.episodes).first { $0.id == id }
+    }
+
+    /// Whether a season has anything left to mark: an aired episode not yet watched.
+    nonisolated static func canMarkSeason(_ season: SeasonResponse) -> Bool {
+        season.episodes.contains { $0.aired && !$0.watched }
+    }
+
     /// Takes up the offer: marks everything before the episode just ticked.
     func acceptCatchUp() async {
         guard let offer = catchUpOffer else { return }

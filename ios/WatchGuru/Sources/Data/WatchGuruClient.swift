@@ -342,6 +342,19 @@ actor WatchGuruClient {
         }
     }
 
+    /// Marks every aired episode of one season, and no other season.
+    ///
+    /// Idempotent on the server like `markWatchedUpTo`, so finishing a
+    /// half-watched season adds no rewatches.
+    func markSeasonWatched(titleId: Int64, seasonNumber: Int) async throws(APIFailure) -> BulkMarkResponse {
+        try await run {
+            try await WatchHistoryControllerAPI.markSeasonWatched(
+                markSeasonWatched: MarkSeasonWatched(seasonNumber: seasonNumber, titleId: titleId),
+                apiConfiguration: $0
+            )
+        }
+    }
+
     /// Removes an episode from the watched history entirely.
     ///
     /// Idempotent server-side, so a retry after a dropped response is safe.

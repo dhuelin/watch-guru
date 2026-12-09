@@ -36,6 +36,10 @@
     <!-- Short, beside a question that already says what is marked. -->
     <string name="action_mark">Markieren</string>
     <string name="action_mark_up_to_here">Alle bis hierhin als gesehen markieren</string>
+    <string name="action_mark_unwatched">Als ungesehen markieren</string>
+    <string name="action_mark_season_watched">Staffel als gesehen markieren</string>
+    <string name="action_episode_details">Details anzeigen</string>
+    <string name="episode_no_overview">Noch keine Beschreibung.</string>
     <!-- After ticking an episode with unwatched ones before it. %1$d = how many, %2$s = the episode ticked, e.g. S02E03. -->
     <plurals name="catch_up_offer">
         <item quantity="one">Auch die Folge vor %2$s als gesehen markieren?</item>

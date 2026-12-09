@@ -155,6 +155,15 @@ actor OfflineClient {
         return counted(written, .episodesCaughtUp)
     }
 
+    func markSeasonWatched(titleId: Int64, seasonNumber: Int) async -> Written {
+        let written = await write {
+            _ = try await client.markSeasonWatched(titleId: titleId, seasonNumber: seasonNumber)
+        } queueing: { id in
+            .markSeasonWatched(id: id, titleId: titleId, seasonNumber: seasonNumber)
+        }
+        return counted(written, .episodesCaughtUp)
+    }
+
     func addToLibrary(_ request: AddToWatchlist) async -> Written {
         let written = await write {
             _ = try await client.addToLibrary(request)
@@ -329,6 +338,8 @@ actor OfflineClient {
                 try await client.unmarkEpisode(episodeId: episodeId)
             case .markWatchedUpTo(_, let episodeId):
                 _ = try await client.markWatchedUpTo(episodeId: episodeId)
+            case .markSeasonWatched(_, let titleId, let seasonNumber):
+                _ = try await client.markSeasonWatched(titleId: titleId, seasonNumber: seasonNumber)
             case .addToLibrary(_, let providerId, let titleType, let status):
                 guard let type = AddToWatchlist.TitleType(rawValue: titleType) else {
                     // Written by a version that knew a type this one does not.
