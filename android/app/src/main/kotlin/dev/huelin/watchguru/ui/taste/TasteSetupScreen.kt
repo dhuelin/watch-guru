@@ -1,8 +1,9 @@
 package dev.huelin.watchguru.ui.taste
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -13,6 +14,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -43,6 +45,10 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,8 +67,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,20 +79,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -101,6 +116,8 @@ import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.detail.TitleDetailScreen
 import dev.huelin.watchguru.ui.navigation.Routes
 import kotlin.math.abs
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val SeenColor = Color(0xFF2E9E62)
@@ -120,18 +137,26 @@ fun TasteSetupOverlay(viewModel: TasteViewModel) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         NavHost(navController = nav, startDestination = "taste/steps") {
             composable("taste/steps") {
-                TasteSteps(viewModel = viewModel, onOpenTitle = { nav.navigate("taste/title/$it") })
+                TasteSteps(viewModel = viewModel, onOpenTitle = { details ->
+                    nav.navigate("taste/title/${details.titleId}?card=${details.cardKey}") { launchSingleTop = true }
+                })
             }
             composable(
-                route = "taste/title/{${Routes.ARG_TITLE_ID}}",
-                arguments = listOf(navArgument(Routes.ARG_TITLE_ID) { type = NavType.LongType }),
-            ) {
+                route = "taste/title/{${Routes.ARG_TITLE_ID}}?card={card}",
+                arguments = listOf(
+                    navArgument(Routes.ARG_TITLE_ID) { type = NavType.LongType },
+                    navArgument("card") { type = NavType.StringType; defaultValue = "" },
+                ),
+            ) { entry ->
+                val cardKey = entry.arguments?.getString("card").orEmpty()
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) {
                         TitleDetailScreen(onBack = { nav.popBackStack() })
                     }
                     DetailsDecisionBar(onDecide = { verdict ->
-                        viewModel.swipe(verdict)
+                        // The card these details were opened for, and only if
+                        // it is still on top.
+                        viewModel.swipe(verdict, cardKey)
                         nav.popBackStack()
                     })
                 }
@@ -141,12 +166,12 @@ fun TasteSetupOverlay(viewModel: TasteViewModel) {
 }
 
 @Composable
-private fun TasteSteps(viewModel: TasteViewModel, onOpenTitle: (Long) -> Unit) {
+private fun TasteSteps(viewModel: TasteViewModel, onOpenTitle: (TasteViewModel.OpenDetails) -> Unit) {
     val step by viewModel.step.collectAsStateWithLifecycle()
-    val detailsId by viewModel.detailsTitleId.collectAsStateWithLifecycle()
+    val details by viewModel.details.collectAsStateWithLifecycle()
 
-    LaunchedEffect(detailsId) {
-        detailsId?.let {
+    LaunchedEffect(details) {
+        details?.let {
             viewModel.detailsShown()
             onOpenTitle(it)
         }
@@ -190,6 +215,9 @@ private fun WelcomeStep(viewModel: TasteViewModel) {
                 Text(stringResource(R.string.taste_skip_setup))
             }
         }
+        // Scrolls at large font sizes, so "Get started" is never pushed off
+        // the screen.
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         Box(
             modifier = Modifier.fillMaxWidth().height(290.dp),
             contentAlignment = Alignment.Center,
@@ -215,10 +243,10 @@ private fun WelcomeStep(viewModel: TasteViewModel) {
             GestureHint(Icons.Outlined.ArrowUpward, MaterialTheme.colorScheme.primary, stringResource(R.string.taste_want_it), Modifier.weight(1f))
             GestureHint(Icons.Outlined.Close, NopeColor, stringResource(R.string.taste_not_for_me), Modifier.weight(1f))
         }
-        Spacer(Modifier.weight(1f))
+        }
         Button(
             onClick = { viewModel.goTo(TasteStep.PICKS) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 52.dp),
         ) {
             Text(stringResource(R.string.taste_get_started))
         }
@@ -286,7 +314,7 @@ private fun PicksStep(viewModel: TasteViewModel) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { viewModel.savePicksAndStart() }) { Text(stringResource(R.string.taste_skip)) }
+            TextButton(onClick = { viewModel.savePicksAndStart() }) { Text(stringResource(R.string.taste_no_preference)) }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text(
@@ -375,7 +403,10 @@ object TasteGenres {
 
 // ---------- Deck ----------
 
-private const val THRESHOLD = 300f
+/** How far a card travels, in dp, before letting go counts as a swipe. Same as iOS. */
+private const val THRESHOLD_DP = 110
+/** How far ahead a fling is projected, in seconds: a quick flick counts. */
+private const val FLING_PROJECTION = 0.15f
 
 @Composable
 private fun DeckStep(viewModel: TasteViewModel) {
@@ -385,45 +416,64 @@ private fun DeckStep(viewModel: TasteViewModel) {
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val lastAction by viewModel.lastAction.collectAsStateWithLifecycle()
+    val canMarkStillWatching by viewModel.canMarkStillWatching.collectAsStateWithLifecycle()
+    val unsaved by viewModel.unsaved.collectAsStateWithLifecycle()
+    val openingDetails by viewModel.openingDetails.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
+    val threshold = with(LocalDensity.current) { THRESHOLD_DP.dp.toPx() }
+    val reduceMotion = rememberReduceMotion()
 
     val top = cards.firstOrNull()
-    val offsetX = remember(top?.providerId) { Animatable(0f) }
-    val offsetY = remember(top?.providerId) { Animatable(0f) }
-    var leaving by remember { mutableStateOf(false) }
-    var armed by remember(top?.providerId) { mutableStateOf<TasteVerdict?>(null) }
+    // Keyed by type and id: a film and a series can share a TMDB id.
+    val topKey = top?.let(viewModel::key)
+    var dragX by remember(topKey) { mutableFloatStateOf(0f) }
+    var dragY by remember(topKey) { mutableFloatStateOf(0f) }
+    var leaving by remember { mutableStateOf<TasteVerdict?>(null) }
+    var armed by remember(topKey) { mutableStateOf<TasteVerdict?>(null) }
+    val velocity = remember(topKey) { VelocityTracker() }
+    // "Don't know" fades the card instead of throwing it; the next card
+    // fades in the same way, which also covers a card brought back by undo.
+    val cardAlpha by animateFloatAsState(if (leaving == TasteVerdict.SKIP) 0f else 1f, label = "card alpha")
 
     fun verdictFor(x: Float, y: Float): TasteVerdict? = when {
-        x > THRESHOLD -> TasteVerdict.SEEN
-        x < -THRESHOLD -> TasteVerdict.NOT_INTERESTED
-        y < -THRESHOLD && abs(x) < THRESHOLD -> TasteVerdict.WANT
+        x > threshold -> TasteVerdict.SEEN
+        x < -threshold -> TasteVerdict.NOT_INTERESTED
+        y < -threshold && abs(x) < threshold -> TasteVerdict.WANT
         else -> null
     }
 
     fun decide(verdict: TasteVerdict) {
-        if (leaving || top == null) return
-        leaving = true
+        val card = top ?: return
+        if (leaving != null) return
+        leaving = verdict
+        val key = viewModel.key(card)
         scope.launch {
             val (tx, ty) = when (verdict) {
-                TasteVerdict.SEEN -> 2000f to offsetY.value
-                TasteVerdict.NOT_INTERESTED -> -2000f to offsetY.value
-                TasteVerdict.WANT -> offsetX.value to -3000f
-                TasteVerdict.SKIP -> 0f to 0f
+                TasteVerdict.SEEN -> 2000f to dragY
+                TasteVerdict.NOT_INTERESTED -> -2000f to dragY
+                TasteVerdict.WANT -> dragX to -3000f
+                TasteVerdict.SKIP -> dragX to dragY + threshold
             }
-            if (verdict != TasteVerdict.SKIP) {
-                launch { offsetX.animateTo(tx, tween(220)) }
-                offsetY.animateTo(ty, tween(220))
+            if (reduceMotion) {
+                delay(120)
+            } else {
+                coroutineScope {
+                    launch { animate(dragX, tx, animationSpec = tween(220)) { value, _ -> dragX = value } }
+                    animate(dragY, ty, animationSpec = tween(220)) { value, _ -> dragY = value }
+                }
             }
-            viewModel.swipe(verdict)
-            leaving = false
+            viewModel.swipe(verdict, key)
+            leaving = null
         }
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 8.dp)) {
         // Header: undo, progress, done.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalIconButton(onClick = viewModel::undo, enabled = history.isNotEmpty()) {
+            // Not while a card is flying out: its verdict would land on the
+            // card the undo brings back.
+            FilledTonalIconButton(onClick = viewModel::undo, enabled = history.isNotEmpty() && leaving == null) {
                 Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = stringResource(R.string.taste_undo))
             }
             Text(
@@ -481,6 +531,7 @@ private fun DeckStep(viewModel: TasteViewModel) {
                     card = next,
                     dragX = 0f,
                     dragY = 0f,
+                    threshold = threshold,
                     onDetails = {},
                     modifier = Modifier.graphicsLayer(scaleX = 0.94f, scaleY = 0.94f, translationY = 30f, alpha = 0.7f),
                 )
@@ -493,25 +544,29 @@ private fun DeckStep(viewModel: TasteViewModel) {
                 val detailsLabel = stringResource(R.string.taste_show_details)
                 TasteCardView(
                     card = top,
-                    dragX = offsetX.value,
-                    dragY = offsetY.value,
+                    dragX = dragX,
+                    dragY = dragY,
+                    threshold = threshold,
                     onDetails = { viewModel.openDetails(top) },
                     modifier = Modifier
-                        .graphicsLayer(
-                            translationX = offsetX.value,
-                            translationY = offsetY.value,
-                            rotationZ = offsetX.value / 40f,
-                        )
-                        .pointerInput(top.providerId) {
+                        // The lambda form reads the offsets while drawing, so
+                        // a drag does not recompose the card every frame.
+                        .graphicsLayer {
+                            translationX = dragX
+                            translationY = dragY
+                            rotationZ = if (reduceMotion) 0f else dragX / 40f
+                            alpha = if (reduceMotion && leaving != null) 0f else cardAlpha
+                        }
+                        .pointerInput(topKey) {
                             detectDragGestures(
+                                onDragStart = { velocity.resetTracking() },
                                 onDrag = { change, amount ->
                                     change.consume()
-                                    if (!leaving) {
-                                        scope.launch {
-                                            offsetX.snapTo(offsetX.value + amount.x)
-                                            offsetY.snapTo(offsetY.value + amount.y)
-                                        }
-                                        val now = verdictFor(offsetX.value, offsetY.value)
+                                    if (leaving == null) {
+                                        dragX += amount.x
+                                        dragY += amount.y
+                                        velocity.addPosition(change.uptimeMillis, Offset(dragX, dragY))
+                                        val now = verdictFor(dragX, dragY)
                                         if (now != armed) {
                                             armed = now
                                             if (now != null) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -519,19 +574,27 @@ private fun DeckStep(viewModel: TasteViewModel) {
                                     }
                                 },
                                 onDragEnd = {
-                                    val verdict = verdictFor(offsetX.value, offsetY.value)
+                                    val fling = velocity.calculateVelocity()
+                                    val verdict = verdictFor(
+                                        dragX + fling.x * FLING_PROJECTION,
+                                        dragY + fling.y * FLING_PROJECTION,
+                                    ) ?: verdictFor(dragX, dragY)
                                     if (verdict != null) {
                                         decide(verdict)
                                     } else {
+                                        armed = null
                                         scope.launch {
-                                            launch { offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy)) }
-                                            offsetY.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                                            val spec = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy)
+                                            launch { animate(dragX, 0f, animationSpec = spec) { value, _ -> dragX = value } }
+                                            animate(dragY, 0f, animationSpec = spec) { value, _ -> dragY = value }
                                         }
                                     }
                                 },
                             )
                         }
-                        .semantics {
+                        // Merged, so TalkBack focuses the card itself and
+                        // offers the four choices as its actions.
+                        .semantics(mergeDescendants = true) {
                             customActions = listOf(
                                 CustomAccessibilityAction(seenLabel) { decide(TasteVerdict.SEEN); true },
                                 CustomAccessibilityAction(wantLabel) { decide(TasteVerdict.WANT); true },
@@ -541,6 +604,9 @@ private fun DeckStep(viewModel: TasteViewModel) {
                             )
                         },
                 )
+                if (openingDetails) {
+                    CircularProgressIndicator()
+                }
             } else if (loading) {
                 CircularProgressIndicator()
             } else if (failure != null) {
@@ -565,41 +631,102 @@ private fun DeckStep(viewModel: TasteViewModel) {
             }
         }
 
-        // The same four choices as the gestures.
-        val enabled = top != null && !leaving
-        Row(
-            Modifier.fillMaxWidth().padding(top = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RoundAction(Icons.Outlined.Close, NopeColor, stringResource(R.string.taste_not_interested), enabled) {
-                decide(TasteVerdict.NOT_INTERESTED)
+        // The same four choices as the gestures. Three round buttons and
+        // "Don't know" need about 340 dp; on a narrow screen or with large
+        // text "Don't know" moves under them.
+        val enabled = top != null && leaving == null
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+            val narrow = maxWidth < 340.dp || LocalDensity.current.fontScale > 1.3f
+            val dontKnow = @Composable {
+                OutlinedButton(onClick = { decide(TasteVerdict.SKIP) }, enabled = enabled) {
+                    Text(stringResource(R.string.taste_dont_know), maxLines = 1)
+                }
             }
-            OutlinedButton(onClick = { decide(TasteVerdict.SKIP) }, enabled = enabled) {
-                Text(stringResource(R.string.taste_dont_know))
-            }
-            RoundAction(Icons.Outlined.BookmarkBorder, MaterialTheme.colorScheme.primary, stringResource(R.string.taste_want_to_watch), enabled) {
-                decide(TasteVerdict.WANT)
-            }
-            RoundAction(Icons.Outlined.Check, SeenColor, stringResource(R.string.taste_seen_it), enabled) {
-                decide(TasteVerdict.SEEN)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(if (narrow) 20.dp else 12.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RoundAction(Icons.Outlined.Close, NopeColor, stringResource(R.string.taste_not_interested), enabled) {
+                        decide(TasteVerdict.NOT_INTERESTED)
+                    }
+                    if (!narrow) dontKnow()
+                    RoundAction(Icons.Outlined.BookmarkBorder, MaterialTheme.colorScheme.primary, stringResource(R.string.taste_want_to_watch), enabled) {
+                        decide(TasteVerdict.WANT)
+                    }
+                    RoundAction(Icons.Outlined.Check, SeenColor, stringResource(R.string.taste_seen_it), enabled) {
+                        decide(TasteVerdict.SEEN)
+                    }
+                }
+                if (narrow) {
+                    Spacer(Modifier.height(8.dp))
+                    dontKnow()
+                }
             }
         }
-        Text(
-            stringResource(
-                when (lastAction) {
-                    TasteVerdict.SEEN -> R.string.taste_feedback_seen
-                    TasteVerdict.WANT -> R.string.taste_feedback_want
-                    TasteVerdict.NOT_INTERESTED -> R.string.taste_feedback_not_interested
-                    TasteVerdict.SKIP -> R.string.taste_feedback_skipped
-                    null -> R.string.taste_feedback_hint
-                },
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
-        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, bottom = 4.dp)
+                // Read out after each swipe, for TalkBack users who cannot
+                // see the caption change.
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (canMarkStillWatching) {
+                AssistChip(
+                    onClick = viewModel::markStillWatching,
+                    label = { Text(stringResource(R.string.taste_still_watching)) },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.PlayCircleOutline, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize))
+                    },
+                )
+            } else {
+                Text(
+                    stringResource(
+                        when (lastAction) {
+                            TasteVerdict.SEEN -> R.string.taste_feedback_seen
+                            TasteVerdict.WANT -> R.string.taste_feedback_want
+                            TasteVerdict.NOT_INTERESTED -> R.string.taste_feedback_not_interested
+                            TasteVerdict.SKIP -> R.string.taste_feedback_skipped
+                            null -> R.string.taste_feedback_hint
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (unsaved > 0) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(top = 4.dp),
+                ) {
+                    Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = NopeColor, modifier = Modifier.size(16.dp))
+                    Text(
+                        stringResource(R.string.taste_unsaved),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NopeColor,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Whether the system's animations are off (Settings › Accessibility › Remove animations). */
+@Composable
+private fun rememberReduceMotion(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        android.provider.Settings.Global.getFloat(
+            context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        ) == 0f
     }
 }
 
@@ -627,9 +754,16 @@ private fun TasteCardView(
     card: TasteCard,
     dragX: Float,
     dragY: Float,
+    threshold: Float,
     onDetails: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // The card has a fixed shape: past this font scale the caption would push
+    // the title off it. The details screen has the full text at any size.
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)),
+    ) {
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -650,13 +784,13 @@ private fun TasteCardView(
                 .fillMaxSize()
                 .background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.88f))),
         )
-        Stamp(stringResource(R.string.taste_stamp_seen), SeenColor, -14f, dragX / THRESHOLD, Alignment.TopStart)
-        Stamp(stringResource(R.string.taste_stamp_nope), NopeColor, 14f, -dragX / THRESHOLD, Alignment.TopEnd)
+        Stamp(stringResource(R.string.taste_stamp_seen), SeenColor, -14f, dragX / threshold, Alignment.TopStart)
+        Stamp(stringResource(R.string.taste_stamp_nope), NopeColor, 14f, -dragX / threshold, Alignment.TopEnd)
         Stamp(
             stringResource(R.string.taste_stamp_want),
             Color(0xFFCCB7FF),
             0f,
-            if (abs(dragX) < THRESHOLD / 2) -dragY / THRESHOLD else 0f,
+            if (abs(dragX) < threshold / 2) -dragY / threshold else 0f,
             Alignment.Center,
         )
 
@@ -750,6 +884,7 @@ private fun TasteCardView(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -821,7 +956,7 @@ private fun SummaryStep(viewModel: TasteViewModel) {
                     .padding(16.dp),
             )
             Text(
-                stringResource(R.string.taste_summary_title),
+                stringResource(if (viewModel.startsAtPicks) R.string.taste_summary_title_updated else R.string.taste_summary_title),
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 20.dp),
@@ -830,13 +965,19 @@ private fun SummaryStep(viewModel: TasteViewModel) {
             if (top.isNotEmpty()) {
                 val names = top.take(3).map { stringResource(TasteGenres.label(it.genre.value)) }
                 Text(
-                    stringResource(R.string.taste_summary_line, names.joinToString(", ")),
+                    stringResource(R.string.taste_summary_line, andList(names)),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
             profile?.let { p ->
-                Row(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    stringResource(R.string.taste_so_far).uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 24.dp),
+                )
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CountTile(p.seen, stringResource(R.string.taste_count_seen), SeenColor, Modifier.weight(1f))
                     CountTile(p.want, stringResource(R.string.taste_count_want), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                     CountTile(p.notInterested, stringResource(R.string.taste_not_for_me), NopeColor, Modifier.weight(1f))
@@ -898,7 +1039,7 @@ private fun SummaryStep(viewModel: TasteViewModel) {
             onClick = { viewModel.close(skipped = false) },
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 52.dp),
         ) {
-            Text(stringResource(R.string.taste_go_to_up_next))
+            Text(stringResource(if (viewModel.startsAtPicks) R.string.taste_done else R.string.taste_go_to_up_next))
         }
         TextButton(
             onClick = { viewModel.goTo(TasteStep.DECK) },
@@ -920,4 +1061,11 @@ private fun CountTile(count: Int, label: String, tint: Color, modifier: Modifier
         Text(count.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = tint)
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
     }
+}
+
+/** "crime, sci-fi and comedy", in the app's language. */
+@Composable
+private fun andList(names: List<String>): String {
+    val locale = LocalContext.current.resources.configuration.locales[0]
+    return android.icu.text.ListFormatter.getInstance(locale).format(names)
 }

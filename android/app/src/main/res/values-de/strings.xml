@@ -594,7 +594,11 @@
     <string name="taste_not_for_me">Nichts für mich</string>
     <string name="taste_get_started">Los geht\'s</string>
     <string name="taste_close">Schließen</string>
-    <string name="taste_skip">Überspringen</string>
+    <string name="taste_no_preference">Keine Vorliebe</string>
+    <string name="taste_still_watching">Schaust du sie noch? In „Als Nächstes“ behalten</string>
+    <string name="taste_unsaved">Einige Antworten konnten nicht gespeichert werden. Prüfe deine Verbindung.</string>
+    <string name="taste_summary_title_updated">Dein Geschmack ist aktualisiert</string>
+    <string name="taste_so_far">Bisher</string>
     <string name="taste_picks_title">Was schaust du?</string>
     <string name="taste_picks_body">Ein Vorsprung für deine ersten Karten. Freiwillig.</string>
     <string name="taste_kind_series">Serien</string>

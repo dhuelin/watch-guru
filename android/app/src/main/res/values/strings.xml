@@ -647,7 +647,11 @@
     <string name="taste_not_for_me">Not for me</string>
     <string name="taste_get_started">Get started</string>
     <string name="taste_close">Close</string>
-    <string name="taste_skip">Skip</string>
+    <string name="taste_no_preference">No preference</string>
+    <string name="taste_still_watching">Still watching it? Keep it in Up Next</string>
+    <string name="taste_unsaved">Some answers could not be saved. Check your connection.</string>
+    <string name="taste_summary_title_updated">Your taste is updated</string>
+    <string name="taste_so_far">So far</string>
     <string name="taste_picks_title">What do you watch?</string>
     <string name="taste_picks_body">A head start for your first cards. Optional.</string>
     <string name="taste_kind_series">Series</string>

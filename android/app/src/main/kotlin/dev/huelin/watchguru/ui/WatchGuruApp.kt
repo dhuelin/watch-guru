@@ -3,6 +3,11 @@ package dev.huelin.watchguru.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -14,9 +19,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -144,6 +150,9 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
+            // Hidden from TalkBack while the taste setup covers it, so focus
+            // cannot wander into the tabs underneath.
+            modifier = if (tasteOpen) Modifier.clearAndSetSemantics {} else Modifier,
             // No insets of its own. Every screen inside draws its own top bar, and
             // that bar already pads for the status bar; when this outer Scaffold
             // padded for it too, every screen opened with about 100dp of blank
@@ -154,7 +163,11 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
                 Column {
                     // Above the navigation bar, so the bar stays where thumbs expect
                     // it and keeps handling the gesture inset itself.
-                    AdBanner(canShowAds = adsState.canShowAds)
+                    // Not while the taste setup covers the screen: an ad that is
+                    // loaded and counted but cannot be seen breaks AdMob's rules.
+                    if (!tasteOpen) {
+                        AdBanner(canShowAds = adsState.canShowAds)
+                    }
                     NavigationBar {
                         TopLevelDestination.entries.forEach { destination ->
                             // Works for sub-screens too, because each one sits in its
@@ -219,7 +232,11 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
                 )
             }
         }
-        if (tasteOpen) {
+        AnimatedVisibility(
+            visible = tasteOpen,
+            enter = fadeIn() + slideInVertically { it / 8 },
+            exit = fadeOut() + slideOutVertically { it / 8 },
+        ) {
             TasteSetupOverlay(viewModel = taste)
         }
     }

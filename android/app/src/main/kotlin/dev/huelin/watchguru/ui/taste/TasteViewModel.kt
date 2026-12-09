@@ -16,6 +16,7 @@ import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.WatchGuruRepository
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -82,14 +83,35 @@ class TasteViewModel @Inject constructor(
     private val _lastAction = MutableStateFlow<TasteVerdict?>(null)
     val lastAction: StateFlow<TasteVerdict?> = _lastAction.asStateFlow()
 
-    /** Opening a card's full details: the catalogue id once it has been resolved. */
-    private val _detailsTitleId = MutableStateFlow<Long?>(null)
-    val detailsTitleId: StateFlow<Long?> = _detailsTitleId.asStateFlow()
+    /** The last swipe was a series marked as seen: the caption offers "still watching". */
+    private val _canMarkStillWatching = MutableStateFlow(false)
+    val canMarkStillWatching: StateFlow<Boolean> = _canMarkStillWatching.asStateFlow()
+
+    /** Answers that did not reach the server even after retrying. */
+    private val _unsaved = MutableStateFlow(0)
+    val unsaved: StateFlow<Int> = _unsaved.asStateFlow()
+
+    /** A card's details being opened: shows a spinner and ignores repeat taps. */
+    private val _openingDetails = MutableStateFlow(false)
+    val openingDetails: StateFlow<Boolean> = _openingDetails.asStateFlow()
+
+    /** Opening a card's full details, once the catalogue id has been resolved. */
+    data class OpenDetails(val titleId: Long, val cardKey: String)
+
+    private val _details = MutableStateFlow<OpenDetails?>(null)
+    val details: StateFlow<OpenDetails?> = _details.asStateFlow()
 
     val suggested = 30
 
     private var queue: Job? = null
     private val seenKeys = mutableSetOf<String>()
+
+    /**
+     * Bumped when the quick picks change: a batch asked for before that is in
+     * the old genres and is dropped when it arrives.
+     */
+    private var generation = 0
+    private var loadingGeneration: Int? = null
 
     /** After sign-in: a new account (never finished or skipped) gets the setup. */
     fun checkOnboarding() {
@@ -110,6 +132,8 @@ class TasteViewModel @Inject constructor(
         _history.value = emptyList()
         _lastAction.value = null
         _failure.value = null
+        _canMarkStillWatching.value = false
+        _unsaved.value = 0
         seenKeys.clear()
         _step.value = if (fromProfile) TasteStep.PICKS else TasteStep.WELCOME
         _open.value = true
@@ -145,41 +169,73 @@ class TasteViewModel @Inject constructor(
     /** Saves the quick picks and starts the deck over in their genres. */
     fun savePicksAndStart() {
         _step.value = TasteStep.DECK
-        viewModelScope.launch {
-            repository.savePreferences(
-                TastePreferences(genres = _genres.value.sortedBy { it.value }, kinds = _kinds.value),
-            )
-            _cards.value = emptyList()
-            loadMoreIfNeeded()
-        }
+        generation += 1
+        // The deck loaded before the picks is in the wrong genres now.
+        _cards.value = emptyList()
+        val preferences = TastePreferences(genres = _genres.value.sortedBy { it.value }, kinds = _kinds.value)
+        enqueue { retrying { repository.savePreferences(preferences) } }
+        loadMoreIfNeeded()
     }
 
     /** Keeps a few cards ahead so the deck never stalls on the network. */
     fun loadMoreIfNeeded() {
-        if (_cards.value.size > 4 || _loading.value) return
+        if (_cards.value.size > 4 || loadingGeneration == generation) return
+        val mine = generation
+        loadingGeneration = mine
         _loading.value = true
         viewModelScope.launch {
-            // Waits for swipes still on their way, or the server would send
-            // some of those titles again.
+            // Waits for swipes (and picks) still on their way, or the server
+            // would send some of those titles again, or the old genres.
             queue?.join()
-            when (val result = repository.deck(10)) {
-                is ApiResult.Success -> {
-                    _failure.value = null
-                    val shown = _cards.value.map(::key).toSet()
-                    _cards.value = _cards.value + result.value.filter { key(it) !in shown && key(it) !in seenKeys }
+            val result = repository.deck(10)
+            if (mine == generation) {
+                when (result) {
+                    is ApiResult.Success -> {
+                        _failure.value = null
+                        val shown = _cards.value.map(::key).toSet()
+                        _cards.value = _cards.value +
+                            result.value.filter { key(it) !in shown && key(it) !in seenKeys }
+                    }
+                    is ApiResult.Failure -> _failure.value = result
                 }
-                is ApiResult.Failure -> _failure.value = result
             }
-            _loading.value = false
+            if (loadingGeneration == mine) {
+                loadingGeneration = null
+                _loading.value = false
+            }
         }
     }
 
-    fun swipe(verdict: TasteVerdict) {
+    /**
+     * Sorts the top card, but only if it is still the one the person decided
+     * on: an animation or a details screen can outlive the card it was for.
+     */
+    fun swipe(verdict: TasteVerdict, cardKey: String) {
         val card = _cards.value.firstOrNull() ?: return
+        if (key(card) != cardKey) return
         _cards.value = _cards.value.drop(1)
         _history.value = _history.value + Swiped(card, verdict)
         seenKeys += key(card)
         _lastAction.value = verdict
+        _canMarkStillWatching.value = verdict == TasteVerdict.SEEN && card.titleType != TasteCard.TitleType.MOVIE
+        send(card, verdict, stillWatching = null)
+        val learnNow = _history.value.size % 5 == 0
+        if (learnNow) refreshProfile()
+        loadMoreIfNeeded()
+    }
+
+    /**
+     * The series just swiped as seen is one the person is still watching: in
+     * progress rather than finished, so Up Next keeps it.
+     */
+    fun markStillWatching() {
+        val last = _history.value.lastOrNull() ?: return
+        if (!_canMarkStillWatching.value || last.verdict != TasteVerdict.SEEN) return
+        _canMarkStillWatching.value = false
+        send(last.card, TasteVerdict.SEEN, stillWatching = true)
+    }
+
+    private fun send(card: TasteCard, verdict: TasteVerdict, stillWatching: Boolean?) {
         val request = TasteSwipe(
             providerId = card.providerId,
             titleType = if (card.titleType == TasteCard.TitleType.MOVIE) {
@@ -189,12 +245,23 @@ class TasteViewModel @Inject constructor(
             },
             verdict = verdict.api,
             genreIds = card.genreIds,
+            stillWatching = stillWatching,
             title = card.title,
         )
-        val learnNow = _history.value.size % 5 == 0
-        enqueue { repository.swipe(request) }
-        if (learnNow) refreshProfile()
-        loadMoreIfNeeded()
+        enqueue { retrying { repository.swipe(request) } }
+    }
+
+    /**
+     * Three tries over about seven seconds: long enough for a tunnel or a
+     * lift, short enough that the queue behind it does not stall for long.
+     * Counted as unsaved if all three fail, which the deck says.
+     */
+    private suspend fun retrying(call: suspend () -> ApiResult<*>) {
+        repeat(3) { attempt ->
+            if (call() is ApiResult.Success) return
+            if (attempt < 2) delay(if (attempt == 0) 2_000 else 5_000)
+        }
+        _unsaved.value += 1
     }
 
     fun undo() {
@@ -203,11 +270,14 @@ class TasteViewModel @Inject constructor(
         _cards.value = listOf(last.card) + _cards.value
         seenKeys -= key(last.card)
         _lastAction.value = null
-        enqueue { repository.undo(last.card.titleType, last.card.providerId) }
+        _canMarkStillWatching.value = false
+        enqueue { retrying { repository.undo(last.card.titleType, last.card.providerId) } }
     }
 
     /** Resolves a card to the catalogue's own title, for the details screen. */
     fun openDetails(card: TasteCard) {
+        if (_openingDetails.value) return
+        _openingDetails.value = true
         viewModelScope.launch {
             val type = if (card.titleType == TasteCard.TitleType.MOVIE) {
                 TitleControllerApi.TitleTypeImportTitle.MOVIE
@@ -215,14 +285,15 @@ class TasteViewModel @Inject constructor(
                 TitleControllerApi.TitleTypeImportTitle.TV_SERIES
             }
             when (val result = titles.importTitle(type, card.providerId)) {
-                is ApiResult.Success -> _detailsTitleId.value = result.value.id
+                is ApiResult.Success -> _details.value = OpenDetails(result.value.id, key(card))
                 is ApiResult.Failure -> _failure.value = result
             }
+            _openingDetails.value = false
         }
     }
 
     fun detailsShown() {
-        _detailsTitleId.value = null
+        _details.value = null
     }
 
     private fun refreshProfile() {
@@ -263,5 +334,5 @@ class TasteViewModel @Inject constructor(
         }
     }
 
-    private fun key(card: TasteCard) = "${card.titleType.value}:${card.providerId}"
+    fun key(card: TasteCard) = "${card.titleType.value}:${card.providerId}"
 }

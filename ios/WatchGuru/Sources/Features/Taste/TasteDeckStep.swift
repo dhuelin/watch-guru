@@ -42,9 +42,10 @@ struct TasteDeckStep: View {
             let card = open.card
             TasteDetailsSheet(card: card) { verdict in
                 details = nil
-                if model.cards.first?.providerId == card.providerId {
-                    model.swipe(verdict)
-                }
+                // Sorts the card the sheet was opened for, and only if it is
+                // still on top.
+                model.swipe(verdict, cardKey: open.id)
+                announce(verdict)
             }
         }
     }
@@ -62,7 +63,9 @@ struct TasteDeckStep: View {
                         .frame(width: 44, height: 44)
                         .background(.quaternary.opacity(0.5), in: Circle())
                 }
-                .disabled(model.history.isEmpty)
+                // Not while a card is flying out: its verdict would land on
+                // the card the undo brings back.
+                .disabled(model.history.isEmpty || leaving != nil)
                 .accessibilityLabel("Undo last swipe")
 
                 Spacer()
@@ -117,13 +120,13 @@ struct TasteDeckStep: View {
                     .opacity(0.7)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
-                    .id("next-\(next.providerId)")
+                    .id("next-" + TasteSetupModel.key(next))
             }
             if let card = model.cards.first {
                 TasteCardView(card: card, drag: drag, onDetails: { details = OpenCard(card: card) })
                     .offset(drag)
                     .rotationEffect(.degrees(reduceMotion ? 0 : Double(drag.width / 18)))
-                    .opacity(reduceMotion && leaving != nil ? 0 : 1)
+                    .opacity(leaving != nil && (reduceMotion || leaving == .skip) ? 0 : 1)
                     .gesture(dragGesture)
                     .accessibilityElement(children: .combine)
                     .accessibilityAction(named: Text("Seen it")) { decide(.seen) }
@@ -131,8 +134,10 @@ struct TasteDeckStep: View {
                     .accessibilityAction(named: Text("Not interested")) { decide(.notInterested) }
                     .accessibilityAction(named: Text("Don't know it")) { decide(.skip) }
                     .accessibilityAction(named: Text("Show details")) { details = OpenCard(card: card) }
-                    .id(card.providerId)
+                    .id(TasteSetupModel.key(card))
                     .zIndex(1)
+                    .transition(.asymmetric(insertion: reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity),
+                                            removal: .identity))
             } else if model.isLoading {
                 ProgressView()
             } else if let failure = model.failure {
@@ -155,39 +160,105 @@ struct TasteDeckStep: View {
     }
 
     private var buttons: some View {
-        HStack(spacing: 14) {
-            RoundAction(systemImage: "xmark", tint: .orange, label: "Not interested") { decide(.notInterested) }
-            Button {
-                decide(.skip)
-            } label: {
-                Text("Don't know")
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 48)
-                    .overlay(Capsule().strokeBorder(.secondary.opacity(0.4)))
+        // Three round buttons and "Don't know" need about 340 points; with
+        // large text or on a narrow phone "Don't know" moves under them.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) {
+                notInterestedButton
+                dontKnowButton
+                wantButton
+                seenButton
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .accessibilityLabel("Don't know it")
-            RoundAction(systemImage: "bookmark", tint: .accentColor, label: "Want to watch") { decide(.want) }
-            RoundAction(systemImage: "checkmark", tint: .green, label: "Seen it") { decide(.seen) }
+            VStack(spacing: 10) {
+                HStack(spacing: 20) {
+                    notInterestedButton
+                    wantButton
+                    seenButton
+                }
+                dontKnowButton
+            }
         }
         .disabled(model.cards.isEmpty || leaving != nil)
     }
 
+    private var notInterestedButton: some View {
+        RoundAction(systemImage: "xmark", tint: .orange, label: "Not interested") { decide(.notInterested) }
+    }
+
+    private var wantButton: some View {
+        RoundAction(systemImage: "bookmark", tint: .accentColor, label: "Want to watch") { decide(.want) }
+    }
+
+    private var seenButton: some View {
+        RoundAction(systemImage: "checkmark", tint: .green, label: "Seen it") { decide(.seen) }
+    }
+
+    private var dontKnowButton: some View {
+        Button {
+            decide(.skip)
+        } label: {
+            Text("Don't know")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 16)
+                .frame(minHeight: 48)
+                .overlay(Capsule().strokeBorder(.secondary.opacity(0.4)))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .accessibilityLabel("Don't know it")
+    }
+
+    @ViewBuilder
     private var caption: some View {
-        Group {
-            switch model.lastAction {
-            case .seen: Text("Marked as seen")
-            case .want: Text("Added to your watchlist")
-            case .notInterested: Text("Not for you. It can come back in a few months.")
-            case .skip: Text("Skipped")
-            case nil: Text("Drag the card, or use the buttons")
+        VStack(spacing: 6) {
+            if model.canMarkStillWatching {
+                Button {
+                    model.markStillWatching()
+                } label: {
+                    Label("Still watching it? Keep it in Up Next", systemImage: "play.circle")
+                        .font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 36)
+                        .background(Color.accentColor.opacity(0.15), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
+                .transition(.opacity)
+            } else {
+                Group {
+                    switch model.lastAction {
+                    case .seen: Text("Marked as seen")
+                    case .want: Text("Added to your watchlist")
+                    case .notInterested: Text("Not for you. It can come back in a few months.")
+                    case .skip: Text("Skipped")
+                    case nil: Text("Drag the card, or use the buttons")
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+            if model.unsaved > 0 {
+                Label("Some answers could not be saved. Check your connection.", systemImage: "wifi.exclamationmark")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
             }
         }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
+        .multilineTextAlignment(.center)
         .frame(minHeight: 18)
+        .animation(.easeInOut(duration: 0.2), value: model.canMarkStillWatching)
+    }
+
+    /// Says what the swipe did, for VoiceOver users who cannot see the caption change.
+    private func announce(_ verdict: TasteSetupModel.Verdict) {
+        let text: String = switch verdict {
+        case .seen: String(localized: "Marked as seen")
+        case .want: String(localized: "Added to your watchlist")
+        case .notInterested: String(localized: "Not for you. It can come back in a few months.")
+        case .skip: String(localized: "Skipped")
+        }
+        AccessibilityNotification.Announcement(text).post()
     }
 
     // MARK: Swiping
@@ -219,20 +290,22 @@ struct TasteDeckStep: View {
 
     /// Sends the card off the way the verdict points, then sorts it.
     private func decide(_ verdict: TasteSetupModel.Verdict) {
-        guard leaving == nil, !model.cards.isEmpty else { return }
+        guard leaving == nil, let top = model.cards.first else { return }
+        let key = TasteSetupModel.key(top)
         leaving = verdict
         let exit: CGSize = switch verdict {
         case .seen: CGSize(width: 700, height: drag.height)
         case .notInterested: CGSize(width: -700, height: drag.height)
         case .want: CGSize(width: drag.width, height: -1000)
-        case .skip: CGSize(width: 0, height: 0)
+        case .skip: CGSize(width: drag.width, height: drag.height + 40)
         }
         withAnimation(.easeIn(duration: 0.22)) {
-            if !reduceMotion && verdict != .skip { drag = exit }
+            if !reduceMotion { drag = exit }
         }
         Task {
             try? await Task.sleep(for: .milliseconds(220))
-            model.swipe(verdict)
+            model.swipe(verdict, cardKey: key)
+            announce(verdict)
             var instant = Transaction()
             instant.disablesAnimations = true
             withTransaction(instant) {
@@ -275,6 +348,8 @@ struct TasteCardView: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             Rectangle().fill(.quaternary)
+            // The card under this one is drawn too, so its poster is already
+            // loading by the time it reaches the top.
             if let url = card.posterUrl.flatMap(URL.init(string:)) {
                 AsyncImage(url: url) { image in
                     image.resizable().scaledToFill()
@@ -295,6 +370,9 @@ struct TasteCardView: View {
         }
         .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 24))
+        // The card has a fixed shape: past this size the caption would push
+        // the title off it. The details sheet has the full text at any size.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .shadow(color: .black.opacity(0.3), radius: 16, y: 10)
         .environment(\.colorScheme, .dark)
     }

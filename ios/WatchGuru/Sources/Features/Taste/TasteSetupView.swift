@@ -41,7 +41,7 @@ struct TasteSetupView: View {
                         go(.summary)
                     }
                 case .summary:
-                    TasteSummaryStep(model: model, keepSwiping: { go(.deck) }) {
+                    TasteSummaryStep(model: model, firstTime: firstStep == .welcome, keepSwiping: { go(.deck) }) {
                         Task { await close(skipped: false) }
                     }
                 }
@@ -90,9 +90,13 @@ private struct TasteWelcomeStep: View {
                 Spacer()
                 Button("Skip setup", action: skip)
                     .foregroundStyle(.secondary)
+                    .frame(minWidth: 44, minHeight: 44)
             }
-            .padding(.top, 8)
 
+            // Scrolls at large text sizes, so "Get started" is never pushed
+            // off the screen.
+            ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
             fan
                 .frame(maxWidth: .infinity)
                 .frame(height: 300)
@@ -113,8 +117,9 @@ private struct TasteWelcomeStep: View {
                 GestureHint(systemImage: "arrow.left", tint: .orange, text: "Not for me")
             }
             .padding(.top, 20)
-
-            Spacer(minLength: 16)
+            }
+            }
+            .scrollBounceBehavior(.basedOnSize)
 
             Button(action: next) {
                 Text("Get started").frame(maxWidth: .infinity)
@@ -122,6 +127,7 @@ private struct TasteWelcomeStep: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .buttonBorderShape(.capsule)
+            .padding(.top, 12)
             Text("Takes about two minutes. You can do it again in Profile.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -195,7 +201,9 @@ private struct TastePicksStep: View {
                     .accessibilityLabel("Back")
                 }
                 Spacer()
-                Button("Skip", action: next).foregroundStyle(.secondary)
+                Button("No preference", action: next)
+                    .foregroundStyle(.secondary)
+                    .frame(minHeight: 44)
             }
             .frame(minHeight: 44)
 
@@ -306,6 +314,8 @@ struct ChipFlow: Layout {
 private struct TasteSummaryStep: View {
 
     let model: TasteSetupModel
+    /// After the first sign-in rather than from Profile.
+    let firstTime: Bool
     let keepSwiping: () -> Void
     let done: () -> Void
 
@@ -320,7 +330,7 @@ private struct TasteSummaryStep: View {
                         .background(Color.accentColor.opacity(0.15), in: Circle())
                         .padding(.top, 40)
                         .accessibilityHidden(true)
-                    Text("Your library is ready")
+                    (firstTime ? Text("Your library is ready") : Text("Your taste is updated"))
                         .font(.largeTitle.bold())
                         .padding(.top, 20)
                     if let line = tasteLine {
@@ -330,12 +340,17 @@ private struct TasteSummaryStep: View {
                     }
 
                     if let profile = model.profile {
+                        Text("So far")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .textCase(.uppercase)
+                            .padding(.top, 24)
                         HStack(spacing: 10) {
                             CountTile(count: profile.seen, label: "Seen", tint: .green)
                             CountTile(count: profile.want, label: "Want to watch", tint: .accentColor)
                             CountTile(count: profile.notInterested, label: "Not for me", tint: .orange)
                         }
-                        .padding(.top, 24)
+                        .padding(.top, 10)
 
                         if !profile.topGenres.isEmpty {
                             Text("Your top genres")
@@ -367,7 +382,7 @@ private struct TasteSummaryStep: View {
             }
 
             Button(action: done) {
-                Text("Go to Up Next").frame(maxWidth: .infinity)
+                (firstTime ? Text("Go to Up Next") : Text("Done")).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
