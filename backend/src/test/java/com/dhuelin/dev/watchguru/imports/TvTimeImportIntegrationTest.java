@@ -58,6 +58,8 @@ class TvTimeImportIntegrationTest {
     @Autowired
     private ImportService imports;
     @Autowired
+    private com.dhuelin.dev.watchguru.imports.service.ImportMatcher matcher;
+    @Autowired
     private AppUserRepository users;
     @Autowired
     private TitleRepository titles;
@@ -265,5 +267,21 @@ class TvTimeImportIntegrationTest {
         assertThat(first.continuation()).isNull();
         assertThat(first.rows()).singleElement()
                 .satisfies(row -> assertThat(row.status()).isEqualTo(MatchStatus.UNMATCHED));
+    }
+
+    @Test
+    @DisplayName("a provider failure never holds a history sync's cursor: it is pending for batches only")
+    void providerFailureDoesNotStopASync() {
+        when(provider.fetchDetail(any(), org.mockito.ArgumentMatchers.anyLong(), any()))
+                .thenThrow(new com.dhuelin.dev.watchguru.provider.MetadataProviderException("404"));
+        var row = new com.dhuelin.dev.watchguru.imports.domain.ImportRow("plex:1", "Gone", null, null,
+                TitleType.MOVIE, null, null, null, null, null, 987_654_321L);
+
+        var counted = matcher.matchCounting(List.of(row), 5);
+
+        assertThat(counted.firstRefused()).isEqualTo(-1);
+        assertThat(counted.refused()).containsExactly(0);
+        assertThat(counted.rows()).singleElement()
+                .satisfies(r -> assertThat(r.status()).isEqualTo(MatchStatus.UNMATCHED));
     }
 }

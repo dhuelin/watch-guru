@@ -213,12 +213,11 @@ public class ImportMatcher {
                         found = 0L;
                     } catch (MetadataProviderException e) {
                         log.warn("Provider lookup by external id failed for \"{}\": {}", row.titleText(), e.getMessage());
-                        // Pending, not final: a batched import asks again,
-                        // and stops once a call settles nothing.
+                        // Pending for a batched import, which asks again and
+                        // stops once a call settles nothing. Not firstRefused:
+                        // a history sync holds its cursor there, and a title
+                        // TMDB answers 404 for would stop it for good.
                         refusedRows.add(matched.size());
-                        if (firstRefused < 0) {
-                            firstRefused = matched.size();
-                        }
                         matched.add(MatchedRow.unmatched(row,
                                 "The catalogue provider could not be reached for \"" + row.titleText()
                                         + "\". Nothing is wrong with this row -- try again later."));
@@ -260,10 +259,8 @@ public class ImportMatcher {
                         pass.byProviderId.put(row.titleType() + ":" + row.tmdbId(), Optional.ofNullable(local));
                     } catch (MetadataProviderException e) {
                         log.warn("Provider lookup by id failed for \"{}\": {}", row.titleText(), e.getMessage());
+                        // Pending for a batched import only; see above.
                         refusedRows.add(matched.size());
-                        if (firstRefused < 0) {
-                            firstRefused = matched.size();
-                        }
                         matched.add(MatchedRow.unmatched(row,
                                 "The catalogue provider could not be reached for \"" + row.titleText()
                                         + "\". Nothing is wrong with this row -- try again later."));

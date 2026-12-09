@@ -166,6 +166,9 @@ fun ImportScreen(
     }
 }
 
+/** Below this many rows the commit is one request and needs no count. */
+private const val COMMIT_PROGRESS_FROM = 250
+
 /**
  * What the file picker will show.
  *
@@ -174,9 +177,6 @@ fun ImportScreen(
  * greys out the file the user just downloaded is a dead end with no
  * explanation.
  */
-/** Below this many rows the commit is one request and needs no count. */
-private const val COMMIT_PROGRESS_FROM = 250
-
 private val ImportMimeTypes = arrayOf(
     "text/csv",
     "text/comma-separated-values",

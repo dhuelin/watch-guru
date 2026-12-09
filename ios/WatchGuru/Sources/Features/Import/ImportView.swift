@@ -69,7 +69,7 @@ struct ImportView: View {
             // time; a count that moves says it has not stalled.
             busy("Matching titles… \(done) of \(total)")
         case .committing:
-            if let progress = model.commitProgress, progress.total > 250 {
+            if let progress = model.commitProgress, progress.total > ImportModel.commitSlice {
                 busy("Importing… \(progress.done) of \(progress.total)")
             } else {
                 busy("Importing…")

@@ -51,7 +51,7 @@ final class ImportModel {
 
     /// Rows per commit request. Small enough that one finishes well inside a
     /// request timeout on the server's single shared CPU.
-    private static let commitSlice = 250
+    static let commitSlice = 250
 
     /// A backstop on preview batches; the server normally ends them first.
     private static let maximumBatches = 200
