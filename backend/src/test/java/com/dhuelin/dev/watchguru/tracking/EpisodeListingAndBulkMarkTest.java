@@ -12,6 +12,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.tracking.service.EpisodeListService;
 import com.dhuelin.dev.watchguru.tracking.service.SeriesProgressCounts;
@@ -53,6 +54,7 @@ class EpisodeListingAndBulkMarkTest {
     @Autowired private TitleRepository titles;
     @Autowired private SeasonRepository seasons;
     @Autowired private WatchlistItemRepository items;
+    @Autowired private WatchEventRepository watchEvents;
 
     private AppUser user;
     private Title series;
@@ -248,7 +250,7 @@ class EpisodeListingAndBulkMarkTest {
         WatchlistItem item = items.save(new WatchlistItem(user, series, WatchStatus.WATCHLIST));
         watchlist.logEpisodeWatched(user.getId(), seasonOne.getFirst().getId(), Instant.now(), null);
 
-        var result = watchlist.markSeriesWatched(user.getId(), series.getId(), null);
+        var result = watchlist.markSeriesWatched(user.getId(), series.getId());
 
         // 5 aired in seasons 1 and 2, one already watched; the special and
         // the unaired S02E03 are left alone.
@@ -259,8 +261,12 @@ class EpisodeListingAndBulkMarkTest {
         assertThat(specials.watchedEpisodes()).isZero();
         assertThat(items.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(WatchStatus.COMPLETED);
 
+        // Undated: nothing lands in the history, so stats and the feed are
+        // untouched; the one dated watch keeps its date.
+        assertThat(watchEvents.findByUserIdAndTitleIdOrderByWatchedAtDesc(user.getId(), series.getId())).hasSize(1);
+
         // Twice is the same as once: no rewatches.
-        assertThat(watchlist.markSeriesWatched(user.getId(), series.getId(), null).newlyMarked()).isZero();
+        assertThat(watchlist.markSeriesWatched(user.getId(), series.getId()).newlyMarked()).isZero();
     }
 
     @Test

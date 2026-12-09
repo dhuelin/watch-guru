@@ -316,28 +316,39 @@ public class WatchlistService {
     }
 
     /**
-     * Marks every aired episode of a series' main run watched and leaves the
-     * library entry, if there is one, at Completed.
+     * Ticks every aired episode of a series' main run, without a date, and
+     * leaves the library entry, if there is one, at Completed.
      *
      * <p>What "Watched" means for a series (#168): setting the status ticks
      * the episodes too, so progress, Up Next and the episode list agree with
-     * it. Idempotent like the other bulk marks; specials are left alone, as
-     * with up-to. Not used by the taste deck, whose "seen" records past
-     * viewing in bulk and would otherwise flood today's history.
+     * it. The ticks carry no date and write no {@code watch_event}: the
+     * person said they have seen it, not when, so history, stats, the streak
+     * and the Friends feed are left as they were (user's decision,
+     * 2026-12-09). Episodes already watched keep their dates; specials are
+     * left alone, as with up-to. Not used by the taste deck.
      */
     @Transactional
-    public BulkMarkResult markSeriesWatched(Long userId, Long titleId, Instant watchedAt) {
+    public BulkMarkResult markSeriesWatched(Long userId, Long titleId) {
         AppUser user = requireUser(userId);
         Title title = titles.findById(titleId)
                 .filter(t -> t.getTitleType() == TitleType.TV_SERIES)
                 .orElseThrow(() -> NotFoundException.of("Series", titleId));
-        Instant when = watchedAt == null ? Instant.now() : watchedAt;
-        List<Episode> mainRun = episodes.findAiredByTitleId(titleId).stream()
-                .filter(e -> e.getSeasonNumber() != null && e.getSeasonNumber() > 0)
-                .toList();
-        BulkMarkResult result = markAll(user, title, mainRun, when);
-        // markAll moves the entry by its counts, which include specials; the
-        // person said Watched, so that is what it ends as.
+        Set<Long> alreadyWatched = episodeWatches.findWatchedEpisodeIdSet(userId, titleId);
+        int newlyMarked = 0;
+        int skipped = 0;
+        for (Episode episode : episodes.findAiredByTitleId(titleId)) {
+            if (episode.getSeasonNumber() == null || episode.getSeasonNumber() <= 0) continue;
+            if (alreadyWatched.contains(episode.getId())) {
+                skipped++;
+                continue;
+            }
+            episodeWatches.save(new EpisodeWatch(user, episode, null));
+            newlyMarked++;
+        }
+        long aired = episodes.countAiredByTitleId(titleId);
+        long watched = episodeWatches.countByUserIdAndTitleId(userId, titleId);
+        BulkMarkResult result = new BulkMarkResult(titleId, newlyMarked, skipped, (int) watched, (int) aired);
+        // The person said Watched, so that is what it ends as, specials or not.
         items.findByUserIdAndTitleId(userId, titleId).ifPresent(item -> {
             if (item.getStatus() != WatchStatus.COMPLETED) {
                 item.transitionTo(WatchStatus.COMPLETED);
@@ -355,7 +366,7 @@ public class WatchlistService {
     public WatchlistItem markWatched(Long userId, Long itemId) {
         WatchlistItem item = updateStatus(userId, itemId, WatchStatus.COMPLETED);
         if (item.getTitle().getTitleType() == TitleType.TV_SERIES) {
-            markSeriesWatched(userId, item.getTitle().getId(), null);
+            markSeriesWatched(userId, item.getTitle().getId());
         }
         return requireItem(userId, itemId);
     }
