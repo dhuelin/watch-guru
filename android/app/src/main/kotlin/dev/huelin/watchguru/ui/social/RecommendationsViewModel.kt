@@ -3,15 +3,19 @@ package dev.huelin.watchguru.ui.social
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.OfflineRepository
+import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.ui.components.UiState
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -25,7 +29,16 @@ private const val PAGE_SIZE = 50
 @HiltViewModel
 class RecommendationsViewModel @Inject constructor(
     private val social: SocialRepository,
+    private val offline: OfflineRepository,
+    private val profileEvents: ProfileEvents,
 ) : ViewModel() {
+
+    /**
+     * Titles added from this list, by title id, so every recommendation of
+     * the same title shows it at once without reading the list again.
+     */
+    private val _wanted = MutableStateFlow<Map<Long, WantState>>(emptyMap())
+    val wanted: StateFlow<Map<Long, WantState>> = _wanted.asStateFlow()
 
     private val _items = MutableStateFlow<UiState<List<RecommendationResponse>>>(UiState.Loading)
     val items: StateFlow<UiState<List<RecommendationResponse>>> = _items.asStateFlow()
@@ -113,6 +126,32 @@ class RecommendationsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Onto the watchlist, through the offline layer like every other add.
+     * The recommendation stays: adding it is not dismissing it.
+     */
+    fun addToWatchlist(item: RecommendationResponse) {
+        val providerId = item.providerId ?: return
+        if (item.titleId in _wanted.value) return
+        _wanted.update { it + (item.titleId to WantState.ADDING) }
+        viewModelScope.launch {
+            val written = offline.addToLibrary(
+                AddToWatchlist(
+                    providerId = providerId,
+                    titleType = AddToWatchlist.TitleType.valueOf(item.titleType.value),
+                    status = AddToWatchlist.Status.WATCHLIST,
+                ),
+            )
+            if (written is OfflineRepository.Written.Failed) {
+                _wanted.update { it - item.titleId }
+                _failure.value = written.failure
+            } else {
+                _wanted.update { it + (item.titleId to WantState.ADDED) }
+                profileEvents.watchesChanged()
+            }
+        }
+    }
+
     fun dismissFailure() {
         _failure.value = null
     }
@@ -121,3 +160,16 @@ class RecommendationsViewModel @Inject constructor(
         _reported.value = false
     }
 }
+
+/**
+ * What a recommendation offers about the library: nothing when an older
+ * server sent neither field, else add, adding, or already there.
+ */
+internal fun libraryState(item: RecommendationResponse, wanted: WantState?): WantState? = when {
+    wanted != null -> wanted
+    item.inLibrary == true -> WantState.ALREADY_IN_LIBRARY
+    else -> null
+}
+
+/** Whether the add button can be offered at all. */
+internal fun canAdd(item: RecommendationResponse): Boolean = item.inLibrary == false && item.providerId != null

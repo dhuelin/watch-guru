@@ -439,6 +439,11 @@
     <string name="social_recommend_who">Nur wer dir folgt, kann sie bekommen.</string>
     <string name="social_recommend_note">Notiz hinzufügen (optional)</string>
     <string name="social_recommend_no_followers">Noch folgt dir niemand. Sobald dir jemand folgt, kannst du ihm Titel empfehlen.</string>
+    <string name="social_recommend_search">Deine Follower durchsuchen</string>
+    <string name="social_recommend_no_match">Keiner deiner Follower passt zu „%1$s“.</string>
+    <string name="social_blocked_report_title">%1$s ist blockiert</string>
+    <string name="social_blocked_report_text">Möchtest du die Person auch melden? Meldungen gehen an unser Moderationsteam, das sie innerhalb von 24 Stunden prüft.</string>
+    <string name="social_not_now">Nicht jetzt</string>
     <string name="social_recommend_send">Senden</string>
     <string name="social_recommend_max">Du kannst bis zu %1$d Personen auswählen.</string>
     <string name="social_recommendations_open">Empfehlungen öffnen</string>

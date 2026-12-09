@@ -9,6 +9,7 @@ import com.dhuelin.dev.watchguru.social.SocialService;
 import com.dhuelin.dev.watchguru.social.SocialStore;
 import com.dhuelin.dev.watchguru.social.Visibility;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -120,15 +121,23 @@ public class SocialController {
     @GetMapping("/users/{handle}/followers")
     @Operation(operationId = "listSocialFollowers")
     public List<Responses.SocialUserResponse> followers(@PathVariable String handle,
-                                                        @RequestParam(name = "page", defaultValue = "0") int page) {
-        return users(social.followers(currentUser.require(), handle, page));
+                                                        @RequestParam(name = "page", defaultValue = "0") int page,
+                                                        @Parameter(description = "Only people whose handle starts with"
+                                                                + " this, or whose name has a word starting with each"
+                                                                + " word of it, as in people search.")
+                                                        @RequestParam(name = "q", required = false) String q) {
+        return users(social.followers(currentUser.require(), handle, q, page));
     }
 
     @GetMapping("/users/{handle}/following")
     @Operation(operationId = "listSocialFollowing")
     public List<Responses.SocialUserResponse> following(@PathVariable String handle,
-                                                        @RequestParam(name = "page", defaultValue = "0") int page) {
-        return users(social.following(currentUser.require(), handle, page));
+                                                        @RequestParam(name = "page", defaultValue = "0") int page,
+                                                        @Parameter(description = "Only people whose handle starts with"
+                                                                + " this, or whose name has a word starting with each"
+                                                                + " word of it, as in people search.")
+                                                        @RequestParam(name = "q", required = false) String q) {
+        return users(social.following(currentUser.require(), handle, q, page));
     }
 
     /** Follows, or asks to; idempotent. */

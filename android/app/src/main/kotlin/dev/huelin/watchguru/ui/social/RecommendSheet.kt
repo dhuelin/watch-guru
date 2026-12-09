@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -88,6 +89,7 @@ private fun RecommendSheet(titleName: String, viewModel: RecommendViewModel, onC
     val note by viewModel.note.collectAsStateWithLifecycle()
     val sending by viewModel.sending.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
     val full = selected.size >= RECOMMEND_RECIPIENTS_MAX
 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -110,6 +112,15 @@ private fun RecommendSheet(titleName: String, viewModel: RecommendViewModel, onC
                     singleLine = true,
                     enabled = !sending,
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                )
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = viewModel::setQuery,
+                    placeholder = { Text(stringResource(R.string.social_recommend_search)) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    singleLine = true,
+                    enabled = !sending,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 )
             }
             Box(Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 360.dp)) {
@@ -142,7 +153,11 @@ private fun RecommendSheet(titleName: String, viewModel: RecommendViewModel, onC
                         }
                     }
                     else -> Text(
-                        text = stringResource(R.string.social_recommend_no_followers),
+                        text = if (query.isBlank()) {
+                            stringResource(R.string.social_recommend_no_followers)
+                        } else {
+                            stringResource(R.string.social_recommend_no_match, query.trim())
+                        },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
                     )

@@ -23,6 +23,10 @@ struct UserProfileView: View {
     /// After a report went through, the alert also offers to block.
     @State private var offerBlock = false
     @State private var reported = false
+    /// After a block from this screen, the alert offers to report too, the
+    /// mirror of offerBlock. The screen closes once that is answered.
+    @State private var offerReport = false
+    @State private var blocked = false
     @State private var openList: PeopleListDestination?
     /// What they have watched lately, when they share it with the caller.
     @State private var watching: [FeedItemResponse]?
@@ -66,7 +70,7 @@ struct UserProfileView: View {
             case .removeFollower:
                 Button("Remove follower", role: .destructive) { Task { await removeFollower() } }
             case .block:
-                Button("Block", role: .destructive) { Task { await block() } }
+                Button("Block", role: .destructive) { Task { await block(offeringReport: true) } }
             }
             Button("Cancel", role: .cancel) {}
         } message: { choice in
@@ -80,8 +84,10 @@ struct UserProfileView: View {
         .sheet(isPresented: $reporting, onDismiss: {
             notice = afterReport
             afterReport = nil
-            offerBlock = reported
+            offerBlock = reported && !blocked
             reported = false
+            // Blocked, and the report was cancelled: nothing left to say here.
+            if blocked, notice == nil { dismiss() }
         }) {
             NavigationStack {
                 ReportView(name: state.value?.name ?? handle) { reason, note in
@@ -95,14 +101,25 @@ struct UserProfileView: View {
         ) {
             // Reported, and still able to reach the caller: offer the one
             // step that stops it now, the way Instagram and Threads do.
-            if offerBlock {
+            if offerReport {
+                // Blocked: reporting as well is what tells the moderators.
+                Button("Report \(displayName)", role: .destructive) {
+                    offerReport = false
+                    reporting = true
+                }
+                Button("Not now", role: .cancel) {
+                    offerReport = false
+                    dismiss()
+                }
+            } else if offerBlock {
                 Button("Block \(displayName)", role: .destructive) {
                     offerBlock = false
-                    Task { await block() }
+                    Task { await block(offeringReport: false) }
                 }
                 Button("Not now", role: .cancel) { offerBlock = false }
             } else {
-                Button("OK", role: .cancel) {}
+                // Blocked, the profile is no longer the caller's to see.
+                Button("OK", role: .cancel) { if blocked { dismiss() } }
             }
         }
         .screenView(.friendsUser)
@@ -304,8 +321,9 @@ struct UserProfileView: View {
     }
 
     /// Blocked, the profile is no longer the caller's to see, so the screen
-    /// closes.
-    private func block() async {
+    /// closes: at once after a report, or once the offer to report as well
+    /// is answered.
+    private func block(offeringReport: Bool) async {
         guard !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
@@ -313,7 +331,13 @@ struct UserProfileView: View {
             try await session.client.block(handle: handle)
             session.socialRevision += 1
             await session.refreshFriendsBadge()
-            dismiss()
+            if offeringReport {
+                blocked = true
+                offerReport = true
+                notice = String(localized: "\(displayName) is blocked. Report them too?")
+            } else {
+                dismiss()
+            }
         } catch {
             notice = error.socialMessage
         }

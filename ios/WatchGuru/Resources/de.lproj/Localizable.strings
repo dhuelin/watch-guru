@@ -443,6 +443,11 @@
 "When people you follow recommend something to you, it shows up here." = "Wenn Leute, denen du folgst, dir etwas empfehlen, erscheint es hier.";
 "You've sent a lot of recommendations today. Please try again tomorrow." = "Du hast heute schon viele Empfehlungen verschickt. Versuch es bitte morgen wieder.";
 "You can choose up to %lld people." = "Du kannst bis zu %lld Personen auswählen.";
+"Search your followers" = "Deine Follower durchsuchen";
+"None of your followers match “%@”." = "Keiner deiner Follower passt zu „%@“.";
+"%lld chosen" = "%lld ausgewählt";
+"Add %@ to your watchlist" = "%@ auf die Merkliste setzen";
+"%@ is blocked. Report them too?" = "%@ ist blockiert. Auch melden?";
 "Open %@'s profile" = "Profil von %@ öffnen";
 "Share what you watch" = "Teile, was du schaust";
 "Share what I watch" = "Teilen, was ich schaue";

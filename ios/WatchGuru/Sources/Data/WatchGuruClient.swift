@@ -703,15 +703,17 @@ actor WatchGuruClient {
         try await run { try await SocialControllerAPI.getSocialProfile(handle: handle, apiConfiguration: $0) }
     }
 
-    func followers(handle: String, page: Int) async throws(APIFailure) -> [SocialUserResponse] {
+    /// `query` narrows the list as people search matches; nil for all of it.
+    func followers(handle: String, page: Int, query: String? = nil) async throws(APIFailure) -> [SocialUserResponse] {
         try await run {
-            try await SocialControllerAPI.listSocialFollowers(handle: handle, page: page, apiConfiguration: $0)
+            try await SocialControllerAPI.listSocialFollowers(handle: handle, page: page, q: query, apiConfiguration: $0)
         }
     }
 
-    func following(handle: String, page: Int) async throws(APIFailure) -> [SocialUserResponse] {
+    /// `query` narrows the list as people search matches; nil for all of it.
+    func following(handle: String, page: Int, query: String? = nil) async throws(APIFailure) -> [SocialUserResponse] {
         try await run {
-            try await SocialControllerAPI.listSocialFollowing(handle: handle, page: page, apiConfiguration: $0)
+            try await SocialControllerAPI.listSocialFollowing(handle: handle, page: page, q: query, apiConfiguration: $0)
         }
     }
 
