@@ -1,66 +1,40 @@
-name: TEMP signing test
+name: TEMP create CI development certificate
 on:
   push:
     branches: [bugfix/ios-no-certificate-churn]
 permissions:
   contents: read
 jobs:
-  test:
-    runs-on: macos-15
-    timeout-minutes: 45
-    env:
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      HOMEBREW_NO_AUTO_UPDATE: '1'
-    defaults:
-      run:
-        working-directory: ios
+  create:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: |
-          xcode=$(ls -d /Applications/Xcode_*.app | grep -v -i -E 'beta|rc' | sort -V | tail -1)
-          sudo xcode-select -s "$xcode"
-          brew install xcodegen
-          xcodegen generate
       - env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
-      - name: Archive ad-hoc signed
+          CSR: MIICajCCAVICAQAwJTEWMBQGA1UEAwwNV2F0Y2ggR3VydSBDSTELMAkGA1UEBhMCREUwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDYqmUJ1AZhQ15Df5oR6/ICh09UmKa3dDcAq650hs6eHpH8W4ihSSWApZAn51fnFe4LX+2zXa4n/QyOayr0dKViaXxeMGxuFtCrfGv9oFKj8f4jDJ3ZuqL+GxTzl+AQ4WhtZeiOboA3vDp7g7FOWVvETN45S1abvvDi1PsDh3z2skh5expKeczQmYWUGyRC0FmwrNRpHV58maurL/OA2m1mgNH6vplPEzlooCJsCF2JFvELjzxxdqC3S8QjE8N5m3IUNCsMIZHBe3s/CZmer6dUGPyARpTuNpwQJ8cgxeL/oEu8JCxzcsdF+OqMBRujDYmOXdQUIOVbmLIFtg7Lby0tAgMBAAGgADANBgkqhkiG9w0BAQsFAAOCAQEADpBdzZRxwNS16QBxvNlSYlfYBwPFwzU8kAYjJBe9We9kfevm1W7QrsNch1hBaneu8hWaI02mnOlckd4HMJgeGiPJbyx9iEYB6Z4IxRRp052GnvseLDQKzFsg1NNF/C7Ti12xORAkfUxEvqiuITcUXeDWQFeAlTaAywGQlhSOOFV+H9pa9A8mDQDpTed8hF8LfhpAXELWzubq6MEsrbfNkusoEHOgTIK6jHJMtHlJv5LVwUaAm04MgRS/LTR3N2ghfzkiWyepfZldZHXwEFbVZkzhsBAV2WlMa1JyYLmgpIMOsEpTRmxGxkwt1c1aL3hlgzTdJy7xuHg3PNAPZZ8uig==
         run: |
-          set -o pipefail
-          xcodebuild archive -project WatchGuru.xcodeproj -scheme WatchGuru -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/W.xcarchive" \
-            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- PROVISIONING_PROFILE_SPECIFIER= \
-            CURRENT_PROJECT_VERSION=1 | xcbeautify
-      - name: Archive entitlements
-        if: always()
-        run: |
-          app="$RUNNER_TEMP/W.xcarchive/Products/Applications/WatchGuru.app"
-          codesign -dvv "$app" 2>&1 | head -20 || true
-          codesign -d --entitlements - --xml "$app" | plutil -p - || true
-          codesign -d --entitlements - --xml "$app/PlugIns/WatchGuruWidgets.appex" | plutil -p - || true
-      - name: Export (local ipa, no upload)
-        run: |
-          cat > "$RUNNER_TEMP/E.plist" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>export</string>
-            <key>signingStyle</key><string>automatic</string>
-            <key>teamID</key><string>P46W22T3X8</string>
-          </dict></plist>
-          PLIST
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/W.xcarchive" -exportPath "$RUNNER_TEMP/out" \
-            -exportOptionsPlist "$RUNNER_TEMP/E.plist" -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-      - name: Exported entitlements
-        run: |
-          cd "$RUNNER_TEMP/out" && unzip -q *.ipa
-          app=$(ls -d Payload/*.app)
-          codesign -dvv "$app" 2>&1 | grep -E "Authority|TeamIdentifier" || true
-          codesign -d --entitlements - --xml "$app" | plutil -p -
-          codesign -d --entitlements - --xml "$app/PlugIns/WatchGuruWidgets.appex" | plutil -p -
-          security find-identity -v -p codesigning
-      - if: always()
-        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+          pip install -q pyjwt cryptography
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/k.p8"
+          export ASC_KEY_PATH="$RUNNER_TEMP/k.p8"
+          python3 - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+          sys.path.insert(0, "tools")
+          import importlib.util
+          spec = importlib.util.spec_from_file_location("asc", "tools/asc-certificates.py")
+          asc = importlib.util.module_from_spec(spec); spec.loader.exec_module(asc)
+          body = json.dumps({"data": {"type": "certificates", "attributes": {
+              "certificateType": "DEVELOPMENT", "csrContent": os.environ["CSR"]}}}).encode()
+          req = urllib.request.Request(asc.API + "/certificates", data=body, method="POST",
+              headers={"Authorization": "Bearer " + asc.token(), "Content-Type": "application/json"})
+          try:
+              r = json.load(urllib.request.urlopen(req))
+          except urllib.error.HTTPError as e:
+              sys.exit(f"HTTP {e.code}: {e.read().decode()}")
+          a = r["data"]["attributes"]
+          print("ID", r["data"]["id"], a.get("displayName"), a.get("serialNumber"), a.get("expirationDate"))
+          print("CERT-BEGIN"); print(a["certificateContent"]); print("CERT-END")
+          PY
+          rm -f "$RUNNER_TEMP/k.p8"
