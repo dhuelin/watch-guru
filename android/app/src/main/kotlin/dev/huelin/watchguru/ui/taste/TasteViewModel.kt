@@ -210,9 +210,9 @@ class TasteViewModel @Inject constructor(
      * Sorts the top card, but only if it is still the one the person decided
      * on: an animation or a details screen can outlive the card it was for.
      */
-    fun swipe(verdict: TasteVerdict, cardKey: String) {
-        val card = _cards.value.firstOrNull() ?: return
-        if (key(card) != cardKey) return
+    fun swipe(verdict: TasteVerdict, cardKey: String): Boolean {
+        val card = _cards.value.firstOrNull() ?: return false
+        if (key(card) != cardKey) return false
         _cards.value = _cards.value.drop(1)
         _history.value = _history.value + Swiped(card, verdict)
         seenKeys += key(card)
@@ -222,6 +222,7 @@ class TasteViewModel @Inject constructor(
         val learnNow = _history.value.size % 5 == 0
         if (learnNow) refreshProfile()
         loadMoreIfNeeded()
+        return true
     }
 
     /**
@@ -285,7 +286,13 @@ class TasteViewModel @Inject constructor(
                 TitleControllerApi.TitleTypeImportTitle.TV_SERIES
             }
             when (val result = titles.importTitle(type, card.providerId)) {
-                is ApiResult.Success -> _details.value = OpenDetails(result.value.id, key(card))
+                is ApiResult.Success -> {
+                    // Only if the card is still on top: the deck is locked
+                    // while this runs, but undo or "Done" are not.
+                    if (_cards.value.firstOrNull()?.let(::key) == key(card)) {
+                        _details.value = OpenDetails(result.value.id, key(card))
+                    }
+                }
                 is ApiResult.Failure -> _failure.value = result
             }
             _openingDetails.value = false

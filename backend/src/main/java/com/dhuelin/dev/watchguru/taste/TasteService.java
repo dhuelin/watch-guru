@@ -82,7 +82,9 @@ public class TasteService {
      * Not transactional on purpose: the provider calls below can take a few
      * seconds, and the reads are three small independent queries that need no
      * shared snapshot. Holding a pooled connection across TMDB would let a few
-     * slow decks starve the rest of the API.
+     * slow decks starve the rest of the API. (The connection the request
+     * used to look up the caller is released too: see
+     * hibernate.connection.handling_mode in application.yaml.)
      */
     public List<Card> deck(long userId, int count, String language) {
         int wanted = Math.clamp(count, 1, MAX_DECK);
@@ -105,7 +107,7 @@ public class TasteService {
 
         List<TasteGenre> favourites = taste.top(3);
         // Deeper pages as the deck goes on: page one is soon all swiped.
-        int depth = swipes.size() / 15;
+        int depth = (int) swipes.stream().filter(s -> !s.swipedAt().equals(UNDONE)).count() / 15;
         for (TitleType type : types) {
             List<Long> ids = TasteGenre.providerIds(type, favourites);
             if (!ids.isEmpty()) {

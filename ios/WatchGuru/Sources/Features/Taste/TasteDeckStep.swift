@@ -44,8 +44,7 @@ struct TasteDeckStep: View {
                 details = nil
                 // Sorts the card the sheet was opened for, and only if it is
                 // still on top.
-                model.swipe(verdict, cardKey: open.id)
-                announce(verdict)
+                if model.swipe(verdict, cardKey: open.id) { announce(verdict) }
             }
         }
     }
@@ -292,20 +291,24 @@ struct TasteDeckStep: View {
     private func decide(_ verdict: TasteSetupModel.Verdict) {
         guard leaving == nil, let top = model.cards.first else { return }
         let key = TasteSetupModel.key(top)
-        leaving = verdict
         let exit: CGSize = switch verdict {
         case .seen: CGSize(width: 700, height: drag.height)
         case .notInterested: CGSize(width: -700, height: drag.height)
         case .want: CGSize(width: drag.width, height: -1000)
         case .skip: CGSize(width: drag.width, height: drag.height + 40)
         }
+        // Inside the animation, so "Don't know" fades rather than vanishes.
         withAnimation(.easeIn(duration: 0.22)) {
+            leaving = verdict
             if !reduceMotion { drag = exit }
         }
         Task {
             try? await Task.sleep(for: .milliseconds(220))
-            model.swipe(verdict, cardKey: key)
-            announce(verdict)
+            // Animated, so the next card's entrance plays.
+            let sorted = withAnimation(reduceMotion ? nil : .snappy) {
+                model.swipe(verdict, cardKey: key)
+            }
+            if sorted { announce(verdict) }
             var instant = Transaction()
             instant.disablesAnimations = true
             withTransaction(instant) {
@@ -505,15 +508,10 @@ private struct TasteDetailsSheet: View {
                     }
                 }
                 .safeAreaInset(edge: .bottom) {
-                    HStack(spacing: 8) {
-                        Button("Not for me") { decide(.notInterested) }
-                            .buttonStyle(.bordered)
-                            .tint(.orange)
-                        Button("Want it") { decide(.want) }
-                            .buttonStyle(.borderedProminent)
-                        Button("Seen it") { decide(.seen) }
-                            .buttonStyle(.bordered)
-                            .tint(.green)
+                    // One row while it fits; stacked at large text sizes.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { decisionButtons }
+                        VStack(spacing: 8) { decisionButtons }
                     }
                     .controlSize(.large)
                     .buttonBorderShape(.capsule)
@@ -524,6 +522,18 @@ private struct TasteDetailsSheet: View {
                 }
         }
         .presentationDragIndicator(.visible)
+    }
+
+    @ViewBuilder
+    private var decisionButtons: some View {
+        Button("Not for me") { decide(.notInterested) }
+            .buttonStyle(.bordered)
+            .tint(.orange)
+        Button("Want it") { decide(.want) }
+            .buttonStyle(.borderedProminent)
+        Button("Seen it") { decide(.seen) }
+            .buttonStyle(.bordered)
+            .tint(.green)
     }
 }
 

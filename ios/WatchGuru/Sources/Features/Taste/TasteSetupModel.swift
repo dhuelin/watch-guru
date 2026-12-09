@@ -110,8 +110,9 @@ final class TasteSetupModel {
 
     /// Sorts the top card, but only if it is still the one the person decided
     /// on: an animation or a details sheet can outlive the card it was for.
-    func swipe(_ verdict: Verdict, cardKey: String) {
-        guard let card = cards.first, Self.key(card) == cardKey else { return }
+    @discardableResult
+    func swipe(_ verdict: Verdict, cardKey: String) -> Bool {
+        guard let card = cards.first, Self.key(card) == cardKey else { return false }
         cards.removeFirst()
         history.append((card, verdict))
         seenKeys.insert(Self.key(card))
@@ -123,6 +124,7 @@ final class TasteSetupModel {
             if learnNow { await refreshProfile() }
             await loadMoreIfNeeded()
         }
+        return true
     }
 
     /// The series just swiped as seen is one the person is still watching:

@@ -90,9 +90,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -116,6 +118,7 @@ import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.detail.TitleDetailScreen
 import dev.huelin.watchguru.ui.navigation.Routes
 import kotlin.math.abs
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -432,6 +435,16 @@ private fun DeckStep(viewModel: TasteViewModel) {
     var leaving by remember { mutableStateOf<TasteVerdict?>(null) }
     var armed by remember(topKey) { mutableStateOf<TasteVerdict?>(null) }
     val velocity = remember(topKey) { VelocityTracker() }
+    // The spring back after a short drag: cancelled when the card is grabbed
+    // again or sent off, or it would overwrite the finger's movement.
+    var settle by remember(topKey) { mutableStateOf<Job?>(null) }
+    val view = LocalView.current
+    val announcements = mapOf(
+        TasteVerdict.SEEN to stringResource(R.string.taste_feedback_seen),
+        TasteVerdict.WANT to stringResource(R.string.taste_feedback_want),
+        TasteVerdict.NOT_INTERESTED to stringResource(R.string.taste_feedback_not_interested),
+        TasteVerdict.SKIP to stringResource(R.string.taste_feedback_skipped),
+    )
     // "Don't know" fades the card instead of throwing it; the next card
     // fades in the same way, which also covers a card brought back by undo.
     val cardAlpha by animateFloatAsState(if (leaving == TasteVerdict.SKIP) 0f else 1f, label = "card alpha")
@@ -446,6 +459,7 @@ private fun DeckStep(viewModel: TasteViewModel) {
     fun decide(verdict: TasteVerdict) {
         val card = top ?: return
         if (leaving != null) return
+        settle?.cancel()
         leaving = verdict
         val key = viewModel.key(card)
         scope.launch {
@@ -463,7 +477,9 @@ private fun DeckStep(viewModel: TasteViewModel) {
                     animate(dragY, ty, animationSpec = tween(220)) { value, _ -> dragY = value }
                 }
             }
-            viewModel.swipe(verdict, key)
+            // Said out loud each time: a live region only speaks when its
+            // text changes, so two "seen" in a row would be announced once.
+            if (viewModel.swipe(verdict, key)) view.announceForAccessibility(announcements.getValue(verdict))
             leaving = null
         }
     }
@@ -533,7 +549,10 @@ private fun DeckStep(viewModel: TasteViewModel) {
                     dragY = 0f,
                     threshold = threshold,
                     onDetails = {},
-                    modifier = Modifier.graphicsLayer(scaleX = 0.94f, scaleY = 0.94f, translationY = 30f, alpha = 0.7f),
+                    modifier = Modifier
+                        .graphicsLayer(scaleX = 0.94f, scaleY = 0.94f, translationY = 30f, alpha = 0.7f)
+                        // Only the top card is there for TalkBack.
+                        .clearAndSetSemantics {},
                 )
             }
             if (top != null) {
@@ -559,10 +578,13 @@ private fun DeckStep(viewModel: TasteViewModel) {
                         }
                         .pointerInput(topKey) {
                             detectDragGestures(
-                                onDragStart = { velocity.resetTracking() },
+                                onDragStart = {
+                                    settle?.cancel()
+                                    velocity.resetTracking()
+                                },
                                 onDrag = { change, amount ->
                                     change.consume()
-                                    if (leaving == null) {
+                                    if (leaving == null && !viewModel.openingDetails.value) {
                                         dragX += amount.x
                                         dragY += amount.y
                                         velocity.addPosition(change.uptimeMillis, Offset(dragX, dragY))
@@ -583,7 +605,7 @@ private fun DeckStep(viewModel: TasteViewModel) {
                                         decide(verdict)
                                     } else {
                                         armed = null
-                                        scope.launch {
+                                        settle = scope.launch {
                                             val spec = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy)
                                             launch { animate(dragX, 0f, animationSpec = spec) { value, _ -> dragX = value } }
                                             animate(dragY, 0f, animationSpec = spec) { value, _ -> dragY = value }
@@ -634,7 +656,7 @@ private fun DeckStep(viewModel: TasteViewModel) {
         // The same four choices as the gestures. Three round buttons and
         // "Don't know" need about 340 dp; on a narrow screen or with large
         // text "Don't know" moves under them.
-        val enabled = top != null && leaving == null
+        val enabled = top != null && leaving == null && !openingDetails
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 16.dp)) {
             val narrow = maxWidth < 340.dp || LocalDensity.current.fontScale > 1.3f
             val dontKnow = @Composable {
