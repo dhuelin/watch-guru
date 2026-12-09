@@ -611,3 +611,17 @@
 "Shown on your profile. Your Friends profile has its own name." = "Wird in deinem Profil angezeigt. Dein Freunde-Profil hat einen eigenen Namen.";
 "Couldn't change your name" = "Name konnte nicht geändert werden";
 "Your name is unchanged. Please try again." = "Dein Name ist unverändert. Bitte versuch es noch einmal.";
+
+/* Log sheet after marking an episode */
+"Watched · %@" = "Gesehen · %@";
+"Watched" = "Gesehen";
+"%@ · Today, %@" = "%@ · Heute, %@";
+"Next: %@ %@" = "Weiter: %@ %@";
+"%lld-day streak" = "%lld Tage in Folge";
+"Your longest yet." = "Deine längste Strähne bisher.";
+"Your best is %lld days." = "Dein Rekord sind %lld Tage.";
+"Rate the series" = "Serie bewerten";
+"%lld / 10" = "%lld / 10";
+"%lld out of 10" = "%lld von 10";
+"Saved. It will be sent when you are back online." = "Gespeichert. Wird gesendet, sobald du wieder online bist.";
+"Slide across the stars, or tap. Half a star is an odd number." = "Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl.";

@@ -70,6 +70,27 @@ struct TitleDetailView: View {
                 }
             }
         }
+        .sheet(item: Binding(
+            get: { model?.loggedEpisode },
+            set: { model?.loggedEpisode = $0 }
+        )) { logged in
+            if let model {
+                LogSheetView(
+                    logged: logged,
+                    isMarking: model.isMarking,
+                    isRating: model.isRating,
+                    setRating: { rating in
+                        // Set before the task starts, so the stars never
+                        // flash the old value when the finger lifts.
+                        guard !model.isRating else { return }
+                        let previous = model.loggedEpisode?.rating
+                        model.loggedEpisode?.rating = rating
+                        Task { await model.rateFromSheet(rating, previous: previous) }
+                    },
+                    markNext: { Task { await model.markNextEpisodeWatched() } }
+                )
+            }
+        }
         .navigationDestination(item: $quizRoute) { QuizDestination(route: $quizRoute, value: $0) }
         // Again on coming back from a quiz, so the score just taken shows.
         .onAppear { Task { quizzes = try? await session.client.quizzes(titleId: titleId, page: 0) } }

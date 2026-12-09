@@ -1,0 +1,267 @@
+import SwiftUI
+import WatchGuruAPI
+
+/// The sheet after "Mark … watched": what was logged, the streak it kept
+/// going, a rating, and the next episode one tap away.
+///
+/// The moment after finishing an episode is when people have an opinion and
+/// the next one queued, so both are offered here instead of somewhere further
+/// down the title screen. Nothing on it is required: Done, or a swipe down,
+/// leaves the log exactly as the button made it.
+///
+/// The rating is the series' rating, the one the library entry keeps. Ratings
+/// per episode would need the server to store them; until then the sheet says
+/// what it rates, so nobody thinks they scored this one episode.
+struct LogSheetView: View {
+    let logged: TitleDetailModel.LoggedEpisode
+    let isMarking: Bool
+    let isRating: Bool
+    let setRating: (Int?) -> Void
+    let markNext: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                header
+                if let streak = logged.streak, streak.current >= 2 {
+                    StreakLine(streak: streak)
+                        .transition(.opacity)
+                }
+                if logged.itemId != nil {
+                    RatingBlock(rating: logged.rating, isBusy: isRating, setRating: setRating)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.top, 28)
+            .padding(.bottom, 12)
+            .animation(.default, value: logged)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom) { actions }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label {
+                if let code = logged.code {
+                    Text("Watched · \(code)")
+                } else {
+                    Text("Watched")
+                }
+            } icon: {
+                Image(systemName: "checkmark.circle.fill")
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.accentColor)
+
+            if let name = logged.name {
+                Text(name)
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+            }
+
+            Text("\(logged.titleName) · Today, \(logged.watchedAt.formatted(date: .omitted, time: .shortened))")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            if logged.queued {
+                Label("Saved. It will be sent when you are back online.", systemImage: "icloud.slash")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+            }
+        }
+    }
+
+    /// Side by side while both fit; stacked at large text sizes, where a
+    /// one-line "Next: S01E04 Name" squeezed beside Done would be cut to
+    /// nothing.
+    private var actions: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { doneButton(fills: logged.next == nil); nextButton }
+            VStack(spacing: 10) { nextButton; doneButton(fills: true) }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .background(.bar)
+    }
+
+    private func doneButton(fills: Bool) -> some View {
+        Button { dismiss() } label: {
+            Text("Done")
+                .frame(maxWidth: fills ? .infinity : nil)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+    }
+
+    @ViewBuilder
+    private var nextButton: some View {
+        if let next = logged.next {
+            Button(action: markNext) {
+                Group {
+                    if let name = next.name {
+                        Text("Next: \(next.code) \(name)")
+                    } else {
+                        Text("Mark \(next.code) watched")
+                    }
+                }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+            }
+            .prominentAction()
+            .controlSize(.large)
+            .disabled(isMarking)
+        }
+    }
+}
+
+/// "6-day streak. Your best is 9." Only from two days: a one-day streak is
+/// just today, and congratulating it would be noise.
+private struct StreakLine: View {
+    let streak: TitleDetailModel.LoggedEpisode.Streak
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "flame.fill")
+                .font(.title3)
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 40, height: 40)
+                .background(Color.accentColor.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(streak.current)-day streak")
+                    .font(.headline)
+                Group {
+                    if streak.current >= streak.longest {
+                        Text("Your longest yet.")
+                    } else {
+                        Text("Your best is \(streak.longest) days.")
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Five stars holding the ten-point scale: half a star is the odd number,
+/// a whole star the even one, as rating apps people already know do it.
+/// A finger can slide across the row to pick a value, so the halves need no
+/// precise tap; tapping the current value again takes the rating back.
+private struct RatingBlock: View {
+    let rating: Int?
+    let isBusy: Bool
+    let setRating: (Int?) -> Void
+
+    @ScaledMetric(relativeTo: .largeTitle) private var starSize: CGFloat = 34
+    /// The value under the finger while it is down, nil otherwise. Gesture
+    /// state, so it resets itself when the scroll view or the sheet takes the
+    /// touch over and the drag never ends.
+    @GestureState private var dragging: Int?
+
+    private var shown: Int? { dragging ?? rating }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Rate the series")
+                    .font(.headline)
+                Spacer()
+                Group {
+                    if let shown {
+                        Text("\(shown) / 10")
+                    } else {
+                        Text("Not rated")
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+            }
+
+            stars
+                .disabled(isBusy)
+                .accessibilityElement()
+                .accessibilityLabel("Your rating out of ten")
+                .accessibilityValue(rating.map { Text("\($0) out of 10") } ?? Text("Not rated"))
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: commit(min(10, (rating ?? 0) + 1), toggles: false)
+                    case .decrement:
+                        let lower = (rating ?? 0) - 1
+                        commit(lower > 0 ? lower : nil, toggles: false)
+                    @unknown default: break
+                    }
+                }
+
+            Text("Slide across the stars, or tap. Half a star is an odd number.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .sensoryFeedback(.selection, trigger: dragging) { _, new in new != nil }
+    }
+
+    private var stars: some View {
+        // Capped, or five stars at the largest text sizes overflow the sheet.
+        let size = min(starSize, 52)
+        let cell = size + 12
+        return HStack(spacing: 0) {
+            ForEach(1...5, id: \.self) { star in
+                Image(systemName: symbol(for: star))
+                    .font(.system(size: size))
+                    .foregroundStyle(fill(of: star) > 0 ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
+                    .frame(width: cell, height: cell)
+            }
+        }
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .updating($dragging) { drag, state, _ in
+                    guard !isBusy else { return }
+                    state = value(at: drag.location.x, cell: cell)
+                }
+                .onEnded { drag in
+                    let picked = value(at: drag.location.x, cell: cell)
+                    // A tap barely moves; a slide is a deliberate choice, so
+                    // only a tap takes the rating back.
+                    let tapped = abs(drag.translation.width) < 8
+                    commit(picked, toggles: tapped)
+                }
+        )
+    }
+
+    /// 1 to 10 for a point along the row: each star's left half is the odd
+    /// value, its right half the even one.
+    private func value(at x: CGFloat, cell: CGFloat) -> Int {
+        let halves = Int((x / (cell / 2)).rounded(.up))
+        return min(10, max(1, halves))
+    }
+
+    /// 0 empty, 1 half, 2 full.
+    private func fill(of star: Int) -> Int {
+        max(0, min(2, (shown ?? 0) - (star - 1) * 2))
+    }
+
+    private func symbol(for star: Int) -> String {
+        switch fill(of: star) {
+        case 2: "star.fill"
+        case 1: "star.leadinghalf.filled"
+        default: "star"
+        }
+    }
+
+    private func commit(_ value: Int?, toggles: Bool = true) {
+        guard !isBusy else { return }
+        let next = toggles && value == rating ? nil : value
+        guard next != rating else { return }
+        setRating(next)
+    }
+}

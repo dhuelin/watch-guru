@@ -16,6 +16,9 @@ final class TitleDetailModel {
     var expandedSeason: Int?
     /// What happened to the last film viewing logged here, if any.
     private(set) var filmLog: FilmLog?
+    /// The episode just marked with the big button, for the sheet that
+    /// follows it. Nil when no sheet should show.
+    var loggedEpisode: LoggedEpisode?
 
     /// Whether new episodes of this series are announced, or nil for no switch.
     ///
@@ -269,18 +272,80 @@ final class TitleDetailModel {
     /// re-read from the server rather than guessed at — the server owns what
     /// "next" means, and the two must not disagree.
     func markNextEpisodeWatched() async {
-        guard let next = progress?.nextEpisodeId, !isMarking else { return }
+        guard let progress, let next = progress.nextEpisodeId, !isMarking else { return }
 
         isMarking = true
-        defer { isMarking = false }
+        // Read before the mark: afterwards progress points at the episode
+        // after this one.
+        let code = progress.nextEpisodeCode
+        let name = progress.nextEpisodeName
+        let outcome = await offline.markEpisodeWatched(episodeId: next, titleId: titleId)
+        // Busy until progress has moved on: before that the big button still
+        // names the episode just logged, and a second tap would log it twice.
+        // The rating on the sheet has its own busy state, so it answers
+        // throughout.
+        if case .failed = outcome { isMarking = false; return }
 
-        if await offline.markEpisodeWatched(episodeId: next, titleId: titleId) == .sent {
-            onWatched?()
-            // The episode list as well: its row and its season's "5 of 6"
-            // went stale otherwise, beside a progress bar that had moved on.
-            await refreshProgress()
-            await refreshSeasons()
+        // The sheet opens as soon as the mark is in, and holds its own copy
+        // of the title's name and rating: the screen behind it reloads after
+        // a rating, and a reload that fails offline must not empty the sheet.
+        // From the sheet's last copy when one is open, so a failed reload in
+        // between cannot blank it on Next either.
+        let previous = loggedEpisode
+        let title = state.value
+        let sent = outcome == .sent
+        loggedEpisode = LoggedEpisode(
+            code: code,
+            name: name,
+            titleName: previous?.titleName ?? title?.primaryTitle ?? "",
+            itemId: previous?.itemId ?? title?.library?.itemId,
+            rating: previous.map(\.rating) ?? title?.library?.rating.map { Int($0.rounded()) },
+            watchedAt: .now,
+            queued: !sent,
+            // Kept until the new figure arrives, so the line does not blink.
+            streak: previous?.streak)
+
+        guard sent else { isMarking = false; return }
+        onWatched?()
+        // The episode list as well: its row and its season's "5 of 6"
+        // went stale otherwise, beside a progress bar that had moved on.
+        await refreshProgress()
+        loggedEpisode?.next = self.progress.flatMap { progress in
+            progress.nextEpisodeCode.map { LoggedEpisode.Next(code: $0, name: progress.nextEpisodeName) }
         }
+        isMarking = false
+        await refreshSeasons()
+        if let streak = await streak() { loggedEpisode?.streak = streak }
+    }
+
+    /// Whether a rating from the sheet is on its way.
+    private(set) var isRating = false
+
+    /// Rates the series from the sheet after a mark.
+    ///
+    /// The sheet shows the new value at once rather than after the reload
+    /// behind it, which offline would never come, and puts the old one back
+    /// if the write is refused.
+    func rateFromSheet(_ rating: Int?, previous: Int?) async {
+        guard let itemId = loggedEpisode?.itemId, !isRating else { return }
+        loggedEpisode?.rating = rating
+
+        isRating = true
+        defer { isRating = false }
+        if case .failed = await offline.updateLibraryItem(itemId: itemId, Self.ratingUpdate(rating)) {
+            loggedEpisode?.rating = previous
+            return
+        }
+        await load()
+    }
+
+    /// The streak the sheet congratulates, or nil when it could not be read.
+    ///
+    /// Streaks are whole-history whatever the period, so the smallest one is
+    /// asked for: the figure wanted here is the same, for less work.
+    private func streak() async -> LoggedEpisode.Streak? {
+        guard let stats = try? await client.stats(months: 1, period: .month) else { return nil }
+        return LoggedEpisode.Streak(current: stats.currentStreakDays, longest: stats.longestStreakDays)
     }
 
     /// Re-reads progress and episodes after a mark made somewhere else, such
@@ -307,5 +372,38 @@ extension TitleDetailModel {
         case queued(Date)
         /// The server refused it, and the user needs to know.
         case failed(APIFailure)
+    }
+
+    /// One episode just logged, as the sheet after the big button shows it.
+    ///
+    /// A snapshot rather than a view of the screen behind it, so the sheet
+    /// stays whole whatever that screen is doing.
+    struct LoggedEpisode: Identifiable, Equatable {
+        struct Streak: Equatable {
+            let current: Int
+            let longest: Int
+        }
+
+        struct Next: Equatable {
+            let code: String
+            let name: String?
+        }
+
+        var code: String?
+        var name: String?
+        var titleName: String
+        /// Nil when the title is not in the library, so there is nothing to rate.
+        var itemId: Int64?
+        var rating: Int?
+        var watchedAt: Date
+        /// Stored on the device, waiting for a network.
+        var queued: Bool
+        /// The episode after this one, once the server has said what it is.
+        var next: Next?
+        var streak: Streak?
+
+        /// Constant, so "Next" updates the open sheet instead of closing it
+        /// and opening another.
+        var id: String { "log" }
     }
 }

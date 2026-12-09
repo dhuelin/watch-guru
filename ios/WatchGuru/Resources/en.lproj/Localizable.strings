@@ -620,3 +620,17 @@
 "Shown on your profile. Your Friends profile has its own name." = "Shown on your profile. Your Friends profile has its own name.";
 "Couldn't change your name" = "Couldn't change your name";
 "Your name is unchanged. Please try again." = "Your name is unchanged. Please try again.";
+
+/* Log sheet after marking an episode */
+"Watched · %@" = "Watched · %@";
+"Watched" = "Watched";
+"%@ · Today, %@" = "%@ · Today, %@";
+"Next: %@ %@" = "Next: %@ %@";
+"%lld-day streak" = "%lld-day streak";
+"Your longest yet." = "Your longest yet.";
+"Your best is %lld days." = "Your best is %lld days.";
+"Rate the series" = "Rate the series";
+"%lld / 10" = "%lld / 10";
+"%lld out of 10" = "%lld out of 10";
+"Saved. It will be sent when you are back online." = "Saved. It will be sent when you are back online.";
+"Slide across the stars, or tap. Half a star is an odd number." = "Slide across the stars, or tap. Half a star is an odd number.";
