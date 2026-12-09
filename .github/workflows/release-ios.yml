@@ -152,6 +152,7 @@ jobs:
           security create-keychain -p "$kcpass" "$kc"
           security set-keychain-settings -lut 21600 "$kc"
           security unlock-keychain -p "$kcpass" "$kc"
+          trap 'rm -f "$RUNNER_TEMP/dev.p12"' EXIT
           printf '%s' "$IOS_DEV_CERT_P12" | base64 --decode > "$RUNNER_TEMP/dev.p12"
           # Exporting the key row instead of the certificate row in Keychain
           # Access gives a .p12 with no certificate in it (2026-12-09).
@@ -159,7 +160,7 @@ jobs:
           keys=$(/usr/bin/openssl pkcs12 -in "$RUNNER_TEMP/dev.p12" -passin env:IOS_DEV_CERT_PASSWORD -nocerts -nodes 2>/dev/null | grep -c 'BEGIN.*PRIVATE KEY' || true)
           echo "IOS_DEV_CERT_P12 holds $certs certificate(s) and $keys private key(s)."
           if [ "$certs" -lt 1 ] || [ "$keys" -lt 1 ]; then
-            echo "::error::IOS_DEV_CERT_P12 must hold the certificate and its private key (has $certs and $keys; wrong password gives 0 and 0). In Keychain Access → My Certificates, export the certificate row itself. See docs/DEPLOYMENT.md."
+            echo "::error::IOS_DEV_CERT_P12 must hold the certificate and its private key (has $certs and $keys; 0 and 0 means a wrong password or an unreadable file). In Keychain Access → My Certificates, export the certificate row itself. See docs/DEPLOYMENT.md."
             exit 1
           fi
           security import "$RUNNER_TEMP/dev.p12" -P "$IOS_DEV_CERT_PASSWORD" -A -f pkcs12 -k "$kc"
@@ -171,7 +172,8 @@ jobs:
           # again, with nothing revoking them: stop here instead.
           identities=$(security find-identity -v -p codesigning "$kc")
           echo "$identities" | tail -1
-          if [ "$(echo "$identities" | awk '/valid identities found/ {print $1}')" -lt 1 ]; then
+          n=$(echo "$identities" | awk '/valid identities found/ {print $1}')
+          if [ "${n:-0}" -lt 1 ]; then
             echo "::error::IOS_DEV_CERT_P12 holds no valid signing identity (expired or revoked?). See docs/DEPLOYMENT.md."
             exit 1
           fi
