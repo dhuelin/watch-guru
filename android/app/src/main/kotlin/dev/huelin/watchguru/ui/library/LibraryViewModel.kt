@@ -41,6 +41,8 @@ class LibraryViewModel @Inject constructor(
         // The taste setup (and region changes) can add to the library from
         // outside this screen; reload rather than show the old list.
         viewModelScope.launch { profileEvents.changes.drop(1).collect { refresh() } }
+        // A Plex or Trakt sync that finished moved the progress bars.
+        viewModelScope.launch { profileEvents.watches.drop(1).collect { refresh() } }
     }
 
     fun setFilter(status: WatchlistControllerApi.StatusListWatchlist?) {
@@ -62,7 +64,11 @@ class LibraryViewModel @Inject constructor(
             _items.value = when (val result = repository.library(status = _filter.value)) {
                 is ApiResult.Success ->
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
-                is ApiResult.Failure -> UiState.Error(result)
+                // A failed refresh keeps the shelf that is on screen.
+                is ApiResult.Failure -> when (val current = _items.value) {
+                    is UiState.Refreshing -> UiState.Content(current.stale)
+                    else -> UiState.Error(result)
+                }
             }
         }
     }

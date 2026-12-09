@@ -9,6 +9,7 @@ import dev.huelin.watchguru.api.models.PlexAccountStatusResponse
 import dev.huelin.watchguru.api.models.SyncResultResponse
 import dev.huelin.watchguru.api.models.SyncRunResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.UiState
 import kotlinx.coroutines.Job
@@ -31,6 +32,7 @@ import javax.inject.Inject
 class PlexAccountViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
     private val saved: SavedStateHandle,
+    private val profileEvents: ProfileEvents,
 ) : ViewModel() {
 
     private val _status = MutableStateFlow<UiState<PlexAccountStatusResponse>>(UiState.Loading)
@@ -127,7 +129,10 @@ class PlexAccountViewModel @Inject constructor(
                     is ApiResult.Success -> {
                         failures = 0
                         _status.value = UiState.Content(result.value)
-                        if (result.value.syncInProgress() == null) break
+                        if (result.value.syncInProgress() == null) {
+                            profileEvents.watchesChanged()
+                            break
+                        }
                     }
                     is ApiResult.Failure -> failures++
                 }
@@ -220,6 +225,8 @@ class PlexAccountViewModel @Inject constructor(
                     // A sync carrying on in the background has nothing to
                     // report yet; its progress shows on the running run.
                     _lastSync.value = result.value.takeUnless { it.running == true }
+                    // An older server syncs before answering: it is done.
+                    if (result.value.running != true) profileEvents.watchesChanged()
                     refresh()
                 }
                 is ApiResult.Failure -> _error.value = R.string.plex_sync_failed

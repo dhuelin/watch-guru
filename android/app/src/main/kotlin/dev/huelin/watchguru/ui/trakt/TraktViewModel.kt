@@ -7,6 +7,7 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.SyncResultResponse
 import dev.huelin.watchguru.api.models.TraktStatusResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.TraktCallback
 import dev.huelin.watchguru.data.TraktCallbacks
 import dev.huelin.watchguru.data.WatchGuruRepository
@@ -32,6 +33,7 @@ import javax.inject.Inject
 class TraktViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
     private val callbacks: TraktCallbacks,
+    private val profileEvents: ProfileEvents,
 ) : ViewModel() {
 
     private val _status = MutableStateFlow<UiState<TraktStatusResponse>>(UiState.Loading)
@@ -129,6 +131,7 @@ class TraktViewModel @Inject constructor(
             when (val result = repository.syncTrakt()) {
                 is ApiResult.Success -> {
                     _lastSync.value = result.value
+                    profileEvents.watchesChanged()
                     load()
                 }
                 is ApiResult.Failure -> _error.value = R.string.trakt_sync_failed

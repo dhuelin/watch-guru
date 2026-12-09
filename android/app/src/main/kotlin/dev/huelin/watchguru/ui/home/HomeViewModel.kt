@@ -51,6 +51,8 @@ class HomeViewModel @Inject constructor(
         // The taste setup (and region changes) can add to the library from
         // outside this screen; reload rather than show the old list.
         viewModelScope.launch { profileEvents.changes.drop(1).collect { refresh() } }
+        // A Plex or Trakt sync that finished brought in episodes.
+        viewModelScope.launch { profileEvents.watches.drop(1).collect { refresh() } }
     }
 
     /** Whether [onResume] has fired yet; the first one is the initial load. */
@@ -90,7 +92,13 @@ class HomeViewModel @Inject constructor(
             _upNext.value = when (val result = repository.upNext()) {
                 is ApiResult.Success ->
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
-                is ApiResult.Failure -> UiState.Error(result)
+                // A failed refresh keeps the cards on screen: this also runs
+                // quietly every few minutes, and a blip on the network must
+                // not swap Up Next for an error page.
+                is ApiResult.Failure -> when (val current = _upNext.value) {
+                    is UiState.Refreshing -> UiState.Content(current.stale)
+                    else -> UiState.Error(result)
+                }
             }
         }
     }

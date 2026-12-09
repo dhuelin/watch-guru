@@ -38,6 +38,7 @@ struct TraktView: View {
         .task {
             if model == nil {
                 let created = TraktModel(client: session.client)
+                created.onSyncFinished = { [session] in session.watchRevision += 1 }
                 model = created
                 await created.load()
             }

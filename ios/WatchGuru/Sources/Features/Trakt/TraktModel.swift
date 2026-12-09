@@ -23,6 +23,9 @@ final class TraktModel {
     /// From asking for an authorisation URL until the browser hands back.
     var isConnecting = false
     var failureMessage: String?
+    /// Called when a sync has finished, so screens showing watch history
+    /// (Up Next above all) can reload instead of waiting for a pull.
+    var onSyncFinished: (() -> Void)?
 
     init(client: WatchGuruClient) {
         self.client = client
@@ -123,6 +126,7 @@ final class TraktModel {
             // long version of this note.
             let result = try await client.syncTrakt()
             lastSync = result
+            onSyncFinished?()
             await load()
         } catch {
             failureMessage = "That sync did not work. Try again."

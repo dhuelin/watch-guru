@@ -31,7 +31,14 @@ final class HomeModel {
             let entries = try await offline.upNext()
             state = entries.isEmpty ? .empty : .content(entries)
         } catch {
-            state = .failed(error)
+            // A failed refresh keeps the cards on screen: this also runs
+            // quietly every few minutes, and a blip on the network must not
+            // swap Up Next for an error page.
+            if case .refreshing(let current) = state {
+                state = .content(current)
+            } else {
+                state = .failed(error)
+            }
         }
     }
 

@@ -21,6 +21,9 @@ final class PlexAccountModel {
     /// From starting a sign-in until the server has answered for it.
     var isConnecting = false
     var failureMessage: String?
+    /// Called when a sync has finished, so screens showing watch history
+    /// (Up Next above all) can reload instead of waiting for a pull.
+    var onSyncFinished: (() -> Void)?
 
     /// The sign-in in progress, if any.
     private var pending: PlexAuthorizationResponse?
@@ -59,6 +62,7 @@ final class PlexAccountModel {
     /// seconds so the progress bar moves. Returns once the run has ended; the
     /// view runs it in a task tied to the screen, so leaving stops it.
     func followRunningSync() async {
+        guard running != nil else { return }
         while running != nil, !Task.isCancelled {
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
@@ -66,6 +70,7 @@ final class PlexAccountModel {
                 state = .content(status)
             }
         }
+        if !Task.isCancelled { onSyncFinished?() }
     }
 
     /// - Returns: where to send the user to sign in, or nil if it could not start.
@@ -144,6 +149,8 @@ final class PlexAccountModel {
             // its progress shows on the running run.
             lastSync = result.running == true ? nil : result
             await load()
+            // An older server syncs before answering: it is already done.
+            if result.running != true { onSyncFinished?() }
         } catch {
             failureMessage = String(localized: "That sync did not work. Try again.")
         }
