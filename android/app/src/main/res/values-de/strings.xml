@@ -323,7 +323,6 @@
     <string name="snackbar_entry_deleted">%1$s aus deinem Verlauf gelöscht</string>
     <string name="action_edit_entry">Bearbeiten</string>
     <string name="action_delete_entry">Löschen</string>
-    <string name="profile_group_viewing">Was du schaust</string>
     <string name="profile_group_connections">Verbindungen</string>
     <string name="profile_group_data">Daten</string>
     <string name="profile_group_appearance">Erscheinungsbild</string>
@@ -439,7 +438,7 @@
     <string name="social_recently_watched_empty">In den letzten 30 Tagen nichts geteilt.</string>
     <string name="social_feed_watched">%1$s hat %2$s geschaut</string>
     <string name="social_feed_episode">%1$s, %2$s</string>
-    <string name="social_feed_rewatch">Erneut geschaut</string>
+    <string name="social_feed_rewatch">Erneut gesehen</string>
     <plurals name="social_feed_episodes">
         <item quantity="one">%1$d Folge von %2$s</item>
         <item quantity="other">%1$d Folgen von %2$s</item>
@@ -696,6 +695,15 @@
     <string name="log_rate_series">Serie bewerten</string>
     <string name="log_rating_spoken">%1$d von 10</string>
     <string name="log_rating_hint">Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl.</string>
+    <!-- Profile summary -->
+    <string name="profile_strip_episodes">Folgen</string>
+    <string name="profile_strip_films">Filme</string>
+    <string name="profile_strip_hours_value">%1$s Std.</string>
+    <string name="profile_strip_past_year">Letzte 12 Monate</string>
+    <string name="profile_strip_streak">Tage in Folge</string>
+    <string name="profile_diary">Tagebuch</string>
+    <string name="profile_diary_all">Ganzes Tagebuch ansehen</string>
+    <string name="profile_diary_film">Film</string>
     <!-- Friends feed cards -->
     <string name="social_feed_person_recent">%1$s, hat in den letzten 24 Stunden etwas gesehen</string>
     <plurals name="social_feed_card_episodes">

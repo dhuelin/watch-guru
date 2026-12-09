@@ -3,7 +3,10 @@ package dev.huelin.watchguru.ui.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.models.UpdateProfile
+import dev.huelin.watchguru.api.models.WatchEventResponse
+import dev.huelin.watchguru.api.models.WatchStats
 import dev.huelin.watchguru.api.models.UserResponse
 import dev.huelin.watchguru.data.AccountIdentity
 import dev.huelin.watchguru.data.ApiResult
@@ -61,6 +64,14 @@ class ProfileViewModel @Inject constructor(
     private val _connections = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val connections: StateFlow<Map<String, Boolean>> = _connections.asStateFlow()
 
+    /** The figures under the header; null until read, or when they could not be. */
+    private val _stats = MutableStateFlow<WatchStats?>(null)
+    val stats: StateFlow<WatchStats?> = _stats.asStateFlow()
+
+    /** The last few viewings, newest first; null until read. */
+    private val _diary = MutableStateFlow<List<WatchEventResponse>?>(null)
+    val diary: StateFlow<List<WatchEventResponse>?> = _diary.asStateFlow()
+
     init {
         load()
     }
@@ -73,6 +84,26 @@ class ProfileViewModel @Inject constructor(
             }
         }
         loadConnections()
+        loadSummary()
+    }
+
+    /**
+     * The stats strip and the diary, each allowed to fail on its own: the
+     * settings below them matter more than the figures, and must not wait or
+     * vanish because of them. A failed refresh keeps what is shown.
+     *
+     * Also called when the screen comes back, since a viewing logged
+     * elsewhere belongs at the top of the diary.
+     */
+    fun loadSummary() {
+        viewModelScope.launch {
+            coroutineScope {
+                val stats = async { repository.stats(1, WatchHistoryControllerApi.PeriodGetStats.ALL_TIME).valueOrNull() }
+                val diary = async { repository.history(page = 0, size = 5).valueOrNull() }
+                stats.await()?.let { _stats.value = it }
+                diary.await()?.let { _diary.value = it }
+            }
+        }
     }
 
     /**

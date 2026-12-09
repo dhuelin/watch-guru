@@ -19,6 +19,10 @@ struct ProfileView: View {
     @State private var editingName = false
     @State private var nameDraft = ""
     @State private var nameFailed = false
+    /// The figures under the header; nil until read, or when they could not be.
+    @State private var stats: WatchStats?
+    /// The last few viewings, newest first; nil until read.
+    @State private var diary: [WatchEventResponse]?
     @State private var tuningTaste = false
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
     @Environment(\.openURL) private var openURL
@@ -40,19 +44,50 @@ struct ProfileView: View {
                         }
                         .accessibilityHint("Changes your name")
                     }
-                    // Grouped by what each row is about, rather than one card
-                    // of nine unrelated links.
-                    Section("Your viewing") {
+                    // What the person has watched, before any settings: the
+                    // figures (opening the statistics) and the latest diary
+                    // entries (opening the whole history).
+                    Section {
+                        // Not for a new account: four zeroes read as broken.
+                        if let stats, stats.totalEpisodeViewings + stats.totalMovieViewings > 0 {
+                            NavigationLink {
+                                StatsView()
+                            } label: {
+                                ProfileStatsStrip(stats: stats)
+                            }
+                            .accessibilityHint("Opens your statistics")
+                        } else {
+                            NavigationLink {
+                                StatsView()
+                            } label: {
+                                SettingsLabel("Statistics", systemImage: "chart.bar.fill", tint: .blue)
+                            }
+                        }
+                    }
+                    Section {
+                        if let diary, !diary.isEmpty {
+                            ForEach(diary, id: \.id) { event in
+                                NavigationLink {
+                                    TitleDetailView(titleId: event.titleId)
+                                } label: {
+                                    DiaryRow(event: event)
+                                }
+                            }
+                        }
                         NavigationLink {
                             HistoryView()
                         } label: {
-                            SettingsLabel("Viewing history", systemImage: "clock.arrow.circlepath", tint: .purple)
+                            if let diary, !diary.isEmpty {
+                                Text("See your whole diary")
+                                    .foregroundStyle(Color.accentColor)
+                            } else {
+                                SettingsLabel("Viewing history", systemImage: "clock.arrow.circlepath", tint: .purple)
+                            }
                         }
-                        NavigationLink {
-                            StatsView()
-                        } label: {
-                            SettingsLabel("Statistics", systemImage: "chart.bar.fill", tint: .blue)
-                        }
+                    } header: {
+                        Text("Diary")
+                    }
+                    Section {
                         Button {
                             tuningTaste = true
                         } label: {
@@ -404,6 +439,16 @@ struct ProfileView: View {
             session.region = profile.region
         } catch {
             state = .failed(error)
+            return
         }
+        // After the profile, and allowed to fail on their own: the settings
+        // below them matter more than the figures, and must not wait or
+        // vanish because of them. Kept on a failed refresh.
+        // Side by side: neither waits on the other.
+        let client = session.client
+        async let freshStats = try? await client.stats(months: 1, period: .allTime)
+        async let freshDiary = try? await client.history(page: 0, size: 5)
+        if let fresh = await freshStats { stats = fresh }
+        if let fresh = await freshDiary { diary = fresh }
     }
 }

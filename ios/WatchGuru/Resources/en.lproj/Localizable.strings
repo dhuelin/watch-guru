@@ -334,7 +334,6 @@
 "Saved for today. It will be sent when you are back online." = "Saved for today. It will be sent when you are back online.";
 "Offers in %@." = "Offers in %@.";
 /* Profile */
-"Your viewing" = "Your viewing";
 "Connections" = "Connections";
 "Data" = "Data";
 /* History */
@@ -708,14 +707,19 @@
 "Saved. It will be sent when you are back online." = "Saved. It will be sent when you are back online.";
 "Slide across the stars, or tap. Half a star is an odd number." = "Slide across the stars, or tap. Half a star is an odd number.";
 
+/* Profile summary */
+"Diary" = "Diary";
+"See your whole diary" = "See your whole diary";
+"Opens your statistics" = "Opens your statistics";
+"Past 12 months" = "Past 12 months";
+"%@ h" = "%@ h";
 /* Friends feed cards */
-"Added to your watchlist" = "Added to your watchlist";
 "Opens their profile" = "Opens their profile";
 "See all recommendations" = "See all recommendations";
-"Want to watch" = "Want to watch";
 "%@, watched in the last day" = "%@, watched in the last day";
 "Adds %@ to your watchlist" = "Adds %@ to your watchlist";
 "watched · %@" = "watched · %@";
 "%lld episodes" = "%lld episodes";
 "%@ recommends to you" = "%@ recommends to you";
 "“%@”" = "“%@”";
+"Add to watchlist" = "Add to watchlist";

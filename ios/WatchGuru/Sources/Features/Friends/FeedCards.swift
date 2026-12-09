@@ -167,7 +167,7 @@ struct FeedCard: View {
                     if want == .adding {
                         ProgressView()
                     } else {
-                        Label("Want to watch", systemImage: "bookmark")
+                        Label("Add to watchlist", systemImage: "bookmark")
                     }
                 }
                 .font(.subheadline.weight(.semibold))
