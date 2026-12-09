@@ -149,16 +149,27 @@ final class SearchModel {
     /// A result in the library is updated by its item id; one that is not,
     /// or was added from here a moment ago, is added with the status, and
     /// the client sets the status if the add found it already there.
-    func setStatus(_ status: QuickStatus, hits: [SearchHit]) async {
-        let changing = hits.filter { quickStatus(of: $0) != status }
-        guard !changing.isEmpty else { return }
+    ///
+    /// A result with a write already in flight (an add, or a quick status a
+    /// moment ago) is skipped, so two quick taps cannot race and leave the
+    /// server on the older status while the row shows the newer.
+    ///
+    /// - Returns: whether anything changed and nothing was refused, for the
+    ///   haptic.
+    @discardableResult
+    func setStatus(_ status: QuickStatus, hits: [SearchHit]) async -> Bool {
+        let changing = hits.filter { quickStatus(of: $0) != status && !adding.contains($0.providerId) }
+        guard !changing.isEmpty else { return false }
         var previous: [Int64: QuickStatus?] = [:]
         for hit in changing {
             previous[hit.providerId] = statuses[hit.providerId]
             statuses[hit.providerId] = status
+            adding.insert(hit.providerId)
         }
+        var refused = false
 
         for hit in changing {
+            defer { adding.remove(hit.providerId) }
             let written: OfflineClient.Written
             if let itemId = hit.library?.itemId {
                 written = await offline.updateLibraryItem(
@@ -168,14 +179,16 @@ final class SearchModel {
                     providerId: hit.providerId,
                     status: status.addStatus,
                     titleType: AddToWatchlist.TitleType(rawValue: hit.titleType.rawValue) ?? .movie
-                ))
+                ), forceStatus: true)
             }
             if case .failed = written {
                 // Back to what the row showed before, for this one only.
                 statuses[hit.providerId] = previous[hit.providerId] ?? nil
+                refused = true
             } else {
                 added.insert(hit.providerId)
             }
         }
+        return !refused
     }
 }

@@ -211,7 +211,11 @@ private fun LibraryPosterCell(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .combinedClickable(onClick = onOpen, onLongClick = onLongPress)
+            .combinedClickable(
+                onClick = onOpen,
+                onLongClick = onLongPress,
+                onLongClickLabel = stringResource(R.string.action_select),
+            )
             .semantics(mergeDescendants = true) { if (selected != null) this.selected = selected },
     ) {
         Box {
@@ -311,7 +315,7 @@ private fun LibraryRow(
     val completed = item.status == WatchlistItemResponse.Status.COMPLETED
     val progress = item.progress?.takeIf { !completed && it.airedEpisodes > 0 }
 
-    RowCard(onClick = onOpen, onLongClick = onLongPress) {
+    RowCard(onClick = onOpen, onLongClick = onLongPress, onLongClickLabel = stringResource(R.string.action_select)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

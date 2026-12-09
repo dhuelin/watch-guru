@@ -33,8 +33,8 @@ struct LibraryView: View {
                 ProgressView()
             }
         }
+        // The large title stays, as in Photos and Mail; only its words change.
         .navigationTitle(selecting ? selectionTitle(selection.count) : String(localized: "Library"))
-        .navigationBarTitleDisplayMode(selecting ? .inline : .automatic)
         .task {
             if model == nil {
                 let created = LibraryModel(client: session.client, offline: session.offline)
@@ -109,8 +109,11 @@ struct LibraryView: View {
         .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
         .sensoryFeedback(.selection, trigger: model.filter)
         .sensoryFeedback(.success, trigger: statusChanges)
+        // A filter change hides ticked titles; acting on what cannot be seen
+        // surprises, so a new filter starts a new selection, as in Photos.
+        .onChange(of: model.filter) { selection = [] }
         .confirmationDialog(
-            String(localized: "Remove \(selection.count) titles from your library?"),
+            bulkRemovalQuestion(selection.count),
             isPresented: $confirmingBulkRemoval,
             titleVisibility: .visible
         ) {
@@ -235,7 +238,7 @@ struct LibraryView: View {
                     }
                 }
                 .modifier(itemMenu(item, model: model))
-                .modifier(itemAccessibility(item, model: model))
+                .modifier(itemAccessibility(item, model: model, offersRemoval: true))
             }
         }
         .padding([.horizontal, .bottom])
@@ -275,7 +278,8 @@ struct LibraryView: View {
                     .buttonStyle(PressableCardStyle())
                     .listRowInsets(EdgeInsets())
                     .modifier(itemMenu(item, model: model))
-                    .modifier(itemAccessibility(item, model: model))
+                    // The swipe already offers removal to VoiceOver.
+                    .modifier(itemAccessibility(item, model: model, offersRemoval: false))
                     // Not destructive-roled: that removes the row the moment
                     // the swipe ends, before the dialog has asked anything.
                     // VoiceOver offers the swipe as an action of its own, so
@@ -332,13 +336,15 @@ struct LibraryView: View {
 
     /// VoiceOver reaches what the long press offers directly, and hears
     /// whether a title is ticked while selecting.
-    private func itemAccessibility(_ item: WatchlistItemResponse, model: LibraryModel) -> some ViewModifier {
+    private func itemAccessibility(
+        _ item: WatchlistItemResponse, model: LibraryModel, offersRemoval: Bool
+    ) -> some ViewModifier {
         QuickStatusAccessibility(
             isSelecting: selecting,
             isSelected: selection.contains(item.id),
             current: QuickStatus(raw: item.status.rawValue),
             set: { apply($0, to: [item.id], model: model) },
-            remove: { pendingRemoval = item }
+            remove: offersRemoval ? { pendingRemoval = item } : nil
         )
     }
 
@@ -365,7 +371,7 @@ struct LibraryView: View {
         endSelecting()
         guard !visible.isEmpty else { return }
         Task {
-            await model.setStatus(status, itemIds: visible)
+            guard await model.setStatus(status, itemIds: visible) else { return }
             statusChanges += 1
             // Up Next and the widget follow a status change; this screen
             // already shows it, so it does not reload itself.

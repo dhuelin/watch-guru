@@ -40,7 +40,6 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
     // The generated client has one status enum per model, all with the same
     // raw values, so each conversion is by raw value and cannot fail.
     var itemStatus: WatchlistItemResponse.Status { .init(rawValue: rawValue)! }
-    var entryStatus: LibraryEntry.Status { .init(rawValue: rawValue)! }
     var updateStatus: UpdateWatchlistItem.Status { .init(rawValue: rawValue)! }
     var addStatus: AddToWatchlist.Status { .init(rawValue: rawValue)! }
 
@@ -150,16 +149,21 @@ struct SelectionMark: View {
 
 /// A long press's menu and preview, only while the screen is not selecting:
 /// in selection mode a press is a tick, and a menu would get in its way.
+///
+/// Always applied, with no items while selecting (the system shows no menu
+/// for empty items), rather than added and taken away: swapping modifiers
+/// would give every row a new identity on entering selection, reloading
+/// the posters and skipping the selection marks' transition.
 struct TitleContextMenu<Items: View, Preview: View>: ViewModifier {
     let isEnabled: Bool
     @ViewBuilder let items: () -> Items
     @ViewBuilder let preview: () -> Preview
 
     func body(content: Content) -> some View {
-        if isEnabled {
-            content.contextMenu(menuItems: items, preview: preview)
-        } else {
-            content
+        content.contextMenu {
+            if isEnabled { items() }
+        } preview: {
+            preview()
         }
     }
 }
@@ -232,4 +236,11 @@ struct SelectionActions: ToolbarContent {
 /// "3 selected", or "Select titles" before the first tick.
 func selectionTitle(_ count: Int) -> String {
     count == 0 ? String(localized: "Select titles") : String(localized: "\(count) selected")
+}
+
+/// The question before a selection is removed, with one title said as one.
+func bulkRemovalQuestion(_ count: Int) -> String {
+    count == 1
+        ? String(localized: "Remove 1 title from your library?")
+        : String(localized: "Remove \(count) titles from your library?")
 }

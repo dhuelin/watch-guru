@@ -164,30 +164,35 @@ actor OfflineClient {
         return counted(written, .episodesCaughtUp)
     }
 
-    func addToLibrary(_ request: AddToWatchlist) async -> Written {
+    /// - Parameter forceStatus: make the requested status win over an entry
+    ///   already in the library (a quick status, #159). Off for a plain add,
+    ///   which leaves an existing entry as the server has it.
+    func addToLibrary(_ request: AddToWatchlist, forceStatus: Bool = false) async -> Written {
         let written = await write {
-            try await addApplyingStatus(request)
+            try await add(request, forceStatus: forceStatus)
         } queueing: { id in
             .addToLibrary(
                 id: id,
                 providerId: request.providerId,
                 titleType: request.titleType.rawValue,
-                status: request.status?.rawValue
+                status: request.status?.rawValue,
+                forceStatus: forceStatus ? true : nil
             )
         }
         return counted(written, .titleAdded)
     }
 
-    /// Adds a title, and makes sure it ends up in the status asked for.
+    /// Adds a title and, when asked, makes sure it ends up in the status
+    /// asked for.
     ///
     /// The server's add leaves a title that is already in the library as it
     /// is, which is right for a bare add but not for "mark these watched"
     /// (#159): a title added a moment ago from the same results would stay
-    /// on the watchlist. So a requested status that did not stick is set
+    /// on the watchlist. So for a quick status, one that did not stick is set
     /// with a second call.
-    private func addApplyingStatus(_ request: AddToWatchlist) async throws(APIFailure) {
+    private func add(_ request: AddToWatchlist, forceStatus: Bool) async throws(APIFailure) {
         let item = try await client.addToLibrary(request)
-        guard let wanted = request.status, item.status.rawValue != wanted.rawValue,
+        guard forceStatus, let wanted = request.status, item.status.rawValue != wanted.rawValue,
               let update = UpdateWatchlistItem.Status(rawValue: wanted.rawValue) else { return }
         _ = try await client.updateLibraryItem(itemId: item.id, UpdateWatchlistItem(status: update))
     }
@@ -354,7 +359,7 @@ actor OfflineClient {
                 _ = try await client.markWatchedUpTo(episodeId: episodeId)
             case .markSeasonWatched(_, let titleId, let seasonNumber):
                 _ = try await client.markSeasonWatched(titleId: titleId, seasonNumber: seasonNumber)
-            case .addToLibrary(_, let providerId, let titleType, let status):
+            case .addToLibrary(_, let providerId, let titleType, let status, let forceStatus):
                 guard let type = AddToWatchlist.TitleType(rawValue: titleType) else {
                     // Written by a version that knew a type this one does not.
                     // Permanent, so report it as such and let it be dropped.
@@ -362,11 +367,11 @@ actor OfflineClient {
                 }
                 // Argument order follows the generated initialiser
                 // (providerId, status, titleType), which Swift enforces.
-                try await addApplyingStatus(AddToWatchlist(
+                try await add(AddToWatchlist(
                     providerId: providerId,
                     status: status.flatMap(AddToWatchlist.Status.init(rawValue:)),
                     titleType: type
-                ))
+                ), forceStatus: forceStatus == true)
             case .updateLibraryItem(_, let itemId, let status, let rating, let clearRating):
                 _ = try await client.updateLibraryItem(
                     itemId: itemId,

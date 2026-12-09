@@ -292,7 +292,12 @@ private fun SearchResultRow(
     onLongPress: () -> Unit,
     onAdd: () -> Unit,
 ) {
-    RowCard(onClick = onOpen, enabled = !opening, onLongClick = onLongPress) {
+    RowCard(
+        onClick = onOpen,
+        enabled = !opening,
+        onLongClick = onLongPress,
+        onLongClickLabel = stringResource(R.string.action_select),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -400,7 +405,12 @@ private fun TrendingPosterCell(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.small)
-                .combinedClickable(enabled = !opening, onClick = onOpen, onLongClick = onLongPress)
+                .combinedClickable(
+                    enabled = !opening,
+                    onClick = onOpen,
+                    onLongClick = onLongPress,
+                    onLongClickLabel = stringResource(R.string.action_select),
+                )
                 .semantics(mergeDescendants = true) { if (selected != null) this.selected = selected },
         ) {
             Box(contentAlignment = Alignment.Center) {

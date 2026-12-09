@@ -72,10 +72,13 @@ final class LibraryModel {
     /// filter no longer covers leaves the list. Sent one by one through the
     /// queue, so a selection made on a train still lands. A refusal from the
     /// server reloads, so the screen shows what was actually kept.
-    func setStatus(_ status: QuickStatus, itemIds: Set<Int64>) async {
-        guard let before = state.value, !itemIds.isEmpty else { return }
+    ///
+    /// - Returns: whether every change was sent or queued, for the haptic.
+    @discardableResult
+    func setStatus(_ status: QuickStatus, itemIds: Set<Int64>) async -> Bool {
+        guard let before = state.value, !itemIds.isEmpty else { return false }
         let changing = before.filter { itemIds.contains($0.id) && $0.status != status.itemStatus }
-        guard !changing.isEmpty else { return }
+        guard !changing.isEmpty else { return false }
 
         let after: [WatchlistItemResponse] = before.compactMap { item in
             guard itemIds.contains(item.id) else { return item }
@@ -93,6 +96,7 @@ final class LibraryModel {
             if case .failed = written { refused = true }
         }
         if refused { await load() }
+        return !refused
     }
 
     /// Takes several titles out of the library at once.

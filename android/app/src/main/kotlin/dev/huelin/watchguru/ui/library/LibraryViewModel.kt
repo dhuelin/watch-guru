@@ -52,6 +52,8 @@ class LibraryViewModel @Inject constructor(
     fun setFilter(status: WatchlistControllerApi.StatusListWatchlist?) {
         if (_filter.value == status) return
         _filter.value = status
+        // A new filter hides ticked titles; a new filter starts afresh.
+        _selection.value = null
         refresh()
     }
 

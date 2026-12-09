@@ -33,6 +33,8 @@ fun RowCard(
     /** A long press, for entering selection (#159). The card's own onClick
      *  cannot take one, so a card with it is clicked through a modifier. */
     onLongClick: (() -> Unit)? = null,
+    /** What TalkBack says a long press does, beside [onLongClick]. */
+    onLongClickLabel: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // The same colour when disabled: a card is disabled only while its
@@ -57,7 +59,12 @@ fun RowCard(
             modifier = modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick),
+                .combinedClickable(
+                    enabled = enabled,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    onLongClickLabel = onLongClickLabel,
+                ),
             shape = shape,
             colors = colors,
             content = content,

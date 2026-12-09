@@ -29,8 +29,8 @@ struct SearchView: View {
                 ProgressView()
             }
         }
+        // The large title stays, as in Photos and Mail; only its words change.
         .navigationTitle(selecting ? selectionTitle(selection.count) : String(localized: "Search"))
-        .navigationBarTitleDisplayMode(selecting ? .inline : .automatic)
         .task {
             if model == nil {
                 let fresh = SearchModel(client: session.client, offline: session.offline)
@@ -317,7 +317,7 @@ struct SearchView: View {
         endSelecting()
         guard !hits.isEmpty else { return }
         Task {
-            await model.setStatus(status, hits: hits)
+            guard await model.setStatus(status, hits: hits) else { return }
             statusChanges += 1
             // The Library and Up Next pick the change up on their next look.
             session.watchRevision += 1

@@ -2,7 +2,6 @@ package dev.huelin.watchguru.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -16,7 +15,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -61,13 +59,13 @@ fun SelectionTopBar(
         },
         title = { Text(pluralStringResource(R.plurals.selection_count, count, count)) },
         actions = {
-            TextButton(onClick = { onSet(QuickStatus.WATCHED) }, enabled = count > 0) {
-                Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.action_quick_watched), modifier = Modifier.padding(start = 6.dp))
+            // Icons, as in Google Photos: with words they left the count
+            // no room on a 360dp phone in German. Long-press shows the name.
+            IconButton(onClick = { onSet(QuickStatus.WATCHED) }, enabled = count > 0) {
+                Icon(Icons.Outlined.CheckCircle, contentDescription = stringResource(R.string.action_quick_mark_watched))
             }
-            TextButton(onClick = { onSet(QuickStatus.WATCHLIST) }, enabled = count > 0) {
-                Icon(Icons.Outlined.BookmarkBorder, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.status_watchlist), modifier = Modifier.padding(start = 6.dp))
+            IconButton(onClick = { onSet(QuickStatus.WATCHLIST) }, enabled = count > 0) {
+                Icon(Icons.Outlined.BookmarkBorder, contentDescription = stringResource(R.string.social_feed_want))
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(

@@ -809,4 +809,5 @@
 "%lld selected" = "%lld ausgewählt";
 "On your watchlist" = "Auf deiner Merkliste";
 "Remove %lld titles from your library?" = "%lld Titel aus der Bibliothek entfernen?";
+"Remove 1 title from your library?" = "1 Titel aus der Bibliothek entfernen?";
 "Their status and your ratings go with them. Your viewing history is kept." = "Status und Bewertungen werden mit entfernt. Dein Verlauf bleibt erhalten.";

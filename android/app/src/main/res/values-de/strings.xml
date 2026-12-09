@@ -827,7 +827,8 @@
     </plurals>
     <!-- Quick status and multi-select in Library and Search (#159). -->
     <string name="cd_close_selection">Auswahl schließen</string>
-    <string name="action_quick_watched">Gesehen</string>
+    <string name="action_quick_mark_watched">Als gesehen markieren</string>
+    <string name="action_select">Auswählen</string>
     <plurals name="selection_count">
         <item quantity="one">%1$d ausgewählt</item>
         <item quantity="other">%1$d ausgewählt</item>
