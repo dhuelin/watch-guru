@@ -15,6 +15,9 @@ final class SearchModel {
     /// Provider ids with an add in flight, so a second tap cannot send a second
     /// request before the first has answered.
     private(set) var adding: Set<Int64> = []
+    /// Quick statuses set from this screen (#159), by provider id, so a row
+    /// says "Watched" at once rather than after the next search.
+    private(set) var statuses: [Int64: QuickStatus] = [:]
 
     /// What people are watching this week, shown while the box is empty.
     ///
@@ -125,5 +128,54 @@ final class SearchModel {
         // refusal from the server leaves the row untouched.
         if case .failed = await offline.addToLibrary(request) { return }
         added.insert(hit.providerId)
+    }
+
+    /// The quick status a hit is known to have: one set here since the
+    /// screen opened, else the server's. Nil for anything else, including
+    /// titles not in the library.
+    func quickStatus(of hit: SearchHit) -> QuickStatus? {
+        statuses[hit.providerId] ?? QuickStatus(raw: hit.library?.status.rawValue)
+    }
+
+    /// Whether a hit is in the library, as far as this screen knows.
+    func isInLibrary(_ hit: SearchHit) -> Bool {
+        hit.library != nil || added.contains(hit.providerId) || statuses[hit.providerId] != nil
+    }
+
+    /// Gives one or many results a quick status, adding those not yet in
+    /// the library (#159).
+    ///
+    /// The rows change at once; the writes go one by one through the queue.
+    /// A result in the library is updated by its item id; one that is not,
+    /// or was added from here a moment ago, is added with the status, and
+    /// the client sets the status if the add found it already there.
+    func setStatus(_ status: QuickStatus, hits: [SearchHit]) async {
+        let changing = hits.filter { quickStatus(of: $0) != status }
+        guard !changing.isEmpty else { return }
+        var previous: [Int64: QuickStatus?] = [:]
+        for hit in changing {
+            previous[hit.providerId] = statuses[hit.providerId]
+            statuses[hit.providerId] = status
+        }
+
+        for hit in changing {
+            let written: OfflineClient.Written
+            if let itemId = hit.library?.itemId {
+                written = await offline.updateLibraryItem(
+                    itemId: itemId, UpdateWatchlistItem(status: status.updateStatus))
+            } else {
+                written = await offline.addToLibrary(AddToWatchlist(
+                    providerId: hit.providerId,
+                    status: status.addStatus,
+                    titleType: AddToWatchlist.TitleType(rawValue: hit.titleType.rawValue) ?? .movie
+                ))
+            }
+            if case .failed = written {
+                // Back to what the row showed before, for this one only.
+                statuses[hit.providerId] = previous[hit.providerId] ?? nil
+            } else {
+                added.insert(hit.providerId)
+            }
+        }
     }
 }

@@ -16,6 +16,14 @@ struct LibraryView: View {
     /// The title a list row opened. A button rather than a link, so the card
     /// can show it is pressed (see `PressableCardStyle`).
     @State private var opened: Int64?
+    /// Multi-select (#159): whether a tap ticks rather than opens, and what
+    /// is ticked, by library item id.
+    @State private var selecting = false
+    @State private var selection: Set<Int64> = []
+    /// Asked before the selection's removal, as a single removal asks.
+    @State private var confirmingBulkRemoval = false
+    /// Bumped when a quick status lands, for the haptic.
+    @State private var statusChanges = 0
 
     var body: some View {
         Group {
@@ -25,7 +33,8 @@ struct LibraryView: View {
                 ProgressView()
             }
         }
-        .navigationTitle("Library")
+        .navigationTitle(selecting ? selectionTitle(selection.count) : String(localized: "Library"))
+        .navigationBarTitleDisplayMode(selecting ? .inline : .automatic)
         .task {
             if model == nil {
                 let created = LibraryModel(client: session.client, offline: session.offline)
@@ -64,7 +73,7 @@ struct LibraryView: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         filterChips(model)
                         if let items = model.state.value {
-                            shelf(items)
+                            shelf(items, model: model)
                         } else {
                             placeholder(model)
                         }
@@ -75,11 +84,45 @@ struct LibraryView: View {
         }
         .pullToRefresh { await model.load() }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                CollectionLayoutButton(layout: layout) { layout = $0 }
+            if selecting {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { endSelecting() }
+                        .fontWeight(.semibold)
+                }
+                SelectionActions(
+                    count: selection.count,
+                    set: { status in apply(status, to: selection, model: model) },
+                    remove: { confirmingBulkRemoval = true }
+                )
+            } else {
+                ToolbarItem(placement: .topBarTrailing) {
+                    CollectionLayoutButton(layout: layout) { layout = $0 }
+                }
+                if model.state.value?.isEmpty == false {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Select") { selecting = true }
+                    }
+                }
             }
         }
+        // The selection's actions take the tab bar's place, as in Photos.
+        .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
         .sensoryFeedback(.selection, trigger: model.filter)
+        .sensoryFeedback(.success, trigger: statusChanges)
+        .confirmationDialog(
+            String(localized: "Remove \(selection.count) titles from your library?"),
+            isPresented: $confirmingBulkRemoval,
+            titleVisibility: .visible
+        ) {
+            Button("Remove from library", role: .destructive) {
+                let ids = selection
+                endSelecting()
+                Task { await model.remove(itemIds: ids) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Their status and your ratings go with them. Your viewing history is kept.")
+        }
         .navigationDestination(for: Int64.self) { titleId in
             TitleDetailView(titleId: titleId)
         }
@@ -169,25 +212,30 @@ struct LibraryView: View {
     /// phone, as many as fit on an iPad. Posters are what people recognise a
     /// title by. Removal is in each poster's context menu, with the same
     /// confirmation the swipe used to ask.
-    private func shelf(_ items: [WatchlistItemResponse]) -> some View {
+    private func shelf(_ items: [WatchlistItemResponse], model: LibraryModel) -> some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
             ForEach(items, id: \.id) { item in
-                NavigationLink(value: item.title.id) {
-                    LibraryPosterCell(item: item)
-                }
-                .buttonStyle(.plain)
-                // VoiceOver reaches removal directly, without the
-                // long press the context menu needs.
-                .accessibilityAction(named: Text("Remove from library")) {
-                    pendingRemoval = item
-                }
-                .contextMenu {
-                    Button(role: .destructive) {
-                        pendingRemoval = item
-                    } label: {
-                        Label("Remove from library", systemImage: "trash")
+                Group {
+                    if selecting {
+                        Button {
+                            toggle(item)
+                        } label: {
+                            LibraryPosterCell(item: item)
+                                .overlay(alignment: .topLeading) {
+                                    SelectionMark(isSelected: selection.contains(item.id), onArtwork: true)
+                                        .padding(6)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        NavigationLink(value: item.title.id) {
+                            LibraryPosterCell(item: item)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
+                .modifier(itemMenu(item, model: model))
+                .modifier(itemAccessibility(item, model: model))
             }
         }
         .padding([.horizontal, .bottom])
@@ -212,30 +260,34 @@ struct LibraryView: View {
             ForEach(items, id: \.id) { item in
                 CardRow {
                     Button {
-                        opened = item.title.id
+                        if selecting { toggle(item) } else { opened = item.title.id }
                     } label: {
-                        LibraryRow(item: item)
+                        HStack(spacing: 0) {
+                            if selecting {
+                                SelectionMark(isSelected: selection.contains(item.id))
+                                    .padding(.leading, TitleRowMetrics.padding.leading)
+                                    .transition(.move(edge: .leading).combined(with: .opacity))
+                            }
+                            LibraryRow(item: item)
+                        }
                     }
                     // The whole card darkens under the finger, edge to edge.
                     .buttonStyle(PressableCardStyle())
                     .listRowInsets(EdgeInsets())
+                    .modifier(itemMenu(item, model: model))
+                    .modifier(itemAccessibility(item, model: model))
                     // Not destructive-roled: that removes the row the moment
                     // the swipe ends, before the dialog has asked anything.
                     // VoiceOver offers the swipe as an action of its own, so
                     // the row needs no separate accessibility action.
                     .swipeActions(edge: .trailing) {
-                        Button {
-                            pendingRemoval = item
-                        } label: {
-                            Label("Remove from library", systemImage: "trash")
-                        }
-                        .tint(.red)
-                    }
-                    .contextMenu {
-                        Button(role: .destructive) {
-                            pendingRemoval = item
-                        } label: {
-                            Label("Remove from library", systemImage: "trash")
+                        if !selecting {
+                            Button {
+                                pendingRemoval = item
+                            } label: {
+                                Label("Remove from library", systemImage: "trash")
+                            }
+                            .tint(.red)
                         }
                     }
                 }
@@ -244,6 +296,82 @@ struct LibraryView: View {
         .cardList(spacing: 6)
         // On an iPad, rows a readable width rather than 1,000pt long.
         .contentMargins(.horizontal, sizeClass == .regular ? ListWidth.regularMargin : 0, for: .scrollContent)
+        .animation(.snappy(duration: 0.2), value: selecting)
+    }
+
+    // MARK: - Quick status and selection (#159)
+
+    /// A long press on a title: its preview, the two quick statuses, Select,
+    /// and removal.
+    private func itemMenu(_ item: WatchlistItemResponse, model: LibraryModel) -> some ViewModifier {
+        TitleContextMenu(isEnabled: !selecting) {
+            QuickStatusMenuItems(current: QuickStatus(raw: item.status.rawValue)) { status in
+                apply(status, to: [item.id], model: model)
+            }
+            Button {
+                selection = [item.id]
+                selecting = true
+            } label: {
+                Label("Select", systemImage: "checkmark.circle")
+            }
+            Divider()
+            Button(role: .destructive) {
+                pendingRemoval = item
+            } label: {
+                Label("Remove from library", systemImage: "trash")
+            }
+        } preview: {
+            TitlePreviewCard(
+                posterURL: item.title.posterUrl.flatMap(URL.init(string:)),
+                title: item.title.primaryTitle,
+                subtitle: item.title.kindAndYear,
+                overview: item.title.overview
+            )
+        }
+    }
+
+    /// VoiceOver reaches what the long press offers directly, and hears
+    /// whether a title is ticked while selecting.
+    private func itemAccessibility(_ item: WatchlistItemResponse, model: LibraryModel) -> some ViewModifier {
+        QuickStatusAccessibility(
+            isSelecting: selecting,
+            isSelected: selection.contains(item.id),
+            current: QuickStatus(raw: item.status.rawValue),
+            set: { apply($0, to: [item.id], model: model) },
+            remove: { pendingRemoval = item }
+        )
+    }
+
+    private func toggle(_ item: WatchlistItemResponse) {
+        if selection.contains(item.id) {
+            selection.remove(item.id)
+        } else {
+            selection.insert(item.id)
+        }
+    }
+
+    private func endSelecting() {
+        selecting = false
+        selection = []
+    }
+
+    /// Sets a quick status on one title or a selection, then leaves
+    /// selection mode, so the rows show their new status at once.
+    private func apply(_ status: QuickStatus, to ids: Set<Int64>, model: LibraryModel) {
+        // Only what is still on screen: a filter change may have taken a
+        // ticked title out of view, and acting on what cannot be seen
+        // surprises.
+        let visible = Set(model.state.value?.map(\.id) ?? []).intersection(ids)
+        endSelecting()
+        guard !visible.isEmpty else { return }
+        Task {
+            await model.setStatus(status, itemIds: visible)
+            statusChanges += 1
+            // Up Next and the widget follow a status change; this screen
+            // already shows it, so it does not reload itself.
+            session.watchRevision += 1
+            seenWatchRevision = session.watchRevision
+        }
     }
 
     /// Three columns on a phone, two at accessibility text sizes so a title

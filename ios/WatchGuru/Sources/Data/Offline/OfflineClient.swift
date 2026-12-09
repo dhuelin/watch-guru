@@ -166,7 +166,7 @@ actor OfflineClient {
 
     func addToLibrary(_ request: AddToWatchlist) async -> Written {
         let written = await write {
-            _ = try await client.addToLibrary(request)
+            try await addApplyingStatus(request)
         } queueing: { id in
             .addToLibrary(
                 id: id,
@@ -176,6 +176,20 @@ actor OfflineClient {
             )
         }
         return counted(written, .titleAdded)
+    }
+
+    /// Adds a title, and makes sure it ends up in the status asked for.
+    ///
+    /// The server's add leaves a title that is already in the library as it
+    /// is, which is right for a bare add but not for "mark these watched"
+    /// (#159): a title added a moment ago from the same results would stay
+    /// on the watchlist. So a requested status that did not stick is set
+    /// with a second call.
+    private func addApplyingStatus(_ request: AddToWatchlist) async throws(APIFailure) {
+        let item = try await client.addToLibrary(request)
+        guard let wanted = request.status, item.status.rawValue != wanted.rawValue,
+              let update = UpdateWatchlistItem.Status(rawValue: wanted.rawValue) else { return }
+        _ = try await client.updateLibraryItem(itemId: item.id, UpdateWatchlistItem(status: update))
     }
 
     /// Reports a write to analytics once it is sent or queued (docs/ANALYTICS.md).
@@ -348,7 +362,7 @@ actor OfflineClient {
                 }
                 // Argument order follows the generated initialiser
                 // (providerId, status, titleType), which Swift enforces.
-                _ = try await client.addToLibrary(AddToWatchlist(
+                try await addApplyingStatus(AddToWatchlist(
                     providerId: providerId,
                     status: status.flatMap(AddToWatchlist.Status.init(rawValue:)),
                     titleType: type
