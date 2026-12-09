@@ -93,6 +93,21 @@ class UserProfileViewModel @Inject constructor(
         }
     }
 
+    /** Answers their request from the profile, not only from the requests list. */
+    fun acceptRequest() = act {
+        when (val result = social.accept(handle)) {
+            is ApiResult.Success -> reloadCounts()
+            is ApiResult.Failure -> fail(result)
+        }
+    }
+
+    fun declineRequest() = act {
+        when (val result = social.decline(handle)) {
+            is ApiResult.Success -> update { copy(requestedYou = false) }
+            is ApiResult.Failure -> fail(result)
+        }
+    }
+
     fun removeFollower() = act {
         when (val result = social.removeFollower(handle)) {
             is ApiResult.Success -> update { copy(followsYou = false) }.also { reloadCounts() }

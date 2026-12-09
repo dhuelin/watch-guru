@@ -423,6 +423,47 @@ class SocialOverHttpTest {
     }
 
     @Test
+    @DisplayName("a handle can be checked while typed, with the same answers saving would give")
+    void checkingAHandle() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        as(bob, get("/api/v1/social/handles/" + aliceHandle.toUpperCase()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result").value("TAKEN"));
+        as(alice, get("/api/v1/social/handles/@" + aliceHandle))
+                .andExpect(jsonPath("$.result").value("YOURS"));
+        as(bob, get("/api/v1/social/handles/" + bobHandle)).andExpect(jsonPath("$.result").value("AVAILABLE"));
+        as(bob, get("/api/v1/social/handles/ab")).andExpect(jsonPath("$.result").value("INVALID"));
+        as(bob, get("/api/v1/social/handles/admin")).andExpect(jsonPath("$.result").value("NOT_ALLOWED"));
+
+        // Held for its former owner: taken to anybody else.
+        profile(alice, "alice9_" + seed, "Alice", "EVERYONE").andExpect(status().isOk());
+        as(bob, get("/api/v1/social/handles/" + aliceHandle)).andExpect(jsonPath("$.result").value("TAKEN"));
+        as(alice, get("/api/v1/social/handles/" + aliceHandle)).andExpect(jsonPath("$.result").value("AVAILABLE"));
+
+        // A banned account hears what saving would tell it.
+        profile(carol, carolHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+        sanction(carolHandle, "banned_at");
+        as(carol, get("/api/v1/social/handles/carol9_" + seed))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(SocialException.BANNED));
+    }
+
+    @Test
+    @DisplayName("a profile that asked to follow you says so, until you answer")
+    void requestShownOnProfile() throws Exception {
+        profile(alice, aliceHandle, "Alice", "APPROVED").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+
+        as(alice, get("/api/v1/social/users/" + bobHandle))
+                .andExpect(jsonPath("$.requestedYou").value(true))
+                .andExpect(jsonPath("$.followsYou").value(false));
+        as(alice, post("/api/v1/social/requests/" + bobHandle + "/accept")).andExpect(status().is2xxSuccessful());
+        as(alice, get("/api/v1/social/users/" + bobHandle))
+                .andExpect(jsonPath("$.requestedYou").value(false))
+                .andExpect(jsonPath("$.followsYou").value(true));
+    }
+
+    @Test
     @DisplayName("a handle given up is held for its former owner, who can take it back")
     void handleHold() throws Exception {
         profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());

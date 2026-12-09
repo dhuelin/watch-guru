@@ -670,7 +670,17 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
                     description = "Whether the caller may see what this person has been watching: they share it, "
                             + "and the caller is an approved follower or the person themselves.")
-            boolean watchingVisible
+            boolean watchingVisible,
+            @Schema(description = "This person has asked to follow the caller and is waiting for an answer, so "
+                    + "the profile can offer Accept and Decline. Optional, for older servers.")
+            Boolean requestedYou
+    ) {
+    }
+
+    /** What saving a handle would meet: free, already the caller's, taken, malformed or not allowed. */
+    public record HandleCheckResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            com.dhuelin.dev.watchguru.social.SocialService.HandleCheck result
     ) {
     }
 

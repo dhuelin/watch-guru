@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchGuruAPI
 
 @main
 struct WatchGuruApp: App {
@@ -109,6 +110,29 @@ final class Session {
     /// recorded it twice. Screens reload when this moves, skipping a change
     /// they made themselves.
     var watchRevision = 0
+
+    /// Bumped after blocking somebody, so the lists and the feed behind the
+    /// profile stop showing them without a pull to refresh.
+    var socialRevision = 0
+
+    /// Follow requests and recommendations waiting, for the badge on the
+    /// Friends tab. Refreshed on every return to the foreground and whenever
+    /// the Friends screen loads.
+    var friendsBadge = 0
+
+    /// Asks the server what is waiting in Friends. Quietly keeps the last
+    /// count when it cannot.
+    func refreshFriendsBadge() async {
+        guard let status = try? await client.socialStatus() else { return }
+        friendsBadge = Self.friendsBadge(status)
+    }
+
+    /// Requests waiting for an answer plus recommendations not yet seen; 0
+    /// without a profile, with Friends switched off, or for a hidden one.
+    static func friendsBadge(_ status: SocialStatusResponse) -> Int {
+        guard status.enabled, let own = status.profile, own.guidelinesAccepted, !own.hidden else { return 0 }
+        return own.pendingRequests + own.unseenRecommendations
+    }
 
     /// The profile's country code, once something has read it.
     ///

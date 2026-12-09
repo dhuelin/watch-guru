@@ -694,6 +694,11 @@ actor WatchGuruClient {
         try await run { try await SocialControllerAPI.searchSocialUsers(query: query, apiConfiguration: $0) }
     }
 
+    /// Whether a handle being typed could be the caller's.
+    func checkHandle(_ handle: String) async throws(APIFailure) -> HandleCheckResponse.Result {
+        try await run { try await SocialControllerAPI.checkSocialHandle(handle: handle, apiConfiguration: $0) }.result
+    }
+
     func socialProfile(handle: String) async throws(APIFailure) -> SocialProfileResponse {
         try await run { try await SocialControllerAPI.getSocialProfile(handle: handle, apiConfiguration: $0) }
     }
