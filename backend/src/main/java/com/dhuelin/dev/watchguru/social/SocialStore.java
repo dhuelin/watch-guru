@@ -331,7 +331,7 @@ public class SocialStore {
 
     /**
      * Unblocks somebody who has left Friends, known only by the handle they
-     * had when blocked: the one way to undo such a block.
+     * had when they left: the one way to undo such a block.
      */
     public void unblockLeft(long blockerId, String handle) {
         jdbc.update("""
@@ -350,7 +350,7 @@ public class SocialStore {
     /**
      * People the user has blocked, newest first: their profile as it is now,
      * or for somebody who has left Friends, the handle and name they had when
-     * blocked, so the block can still be seen and undone.
+     * they left, so the block can still be seen and undone.
      */
     public List<Profile> blocked(long blockerId, int limit, int offset) {
         return jdbc.query("""
