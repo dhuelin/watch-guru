@@ -737,5 +737,4 @@
 
 /* Likes on feed cards */
 "Like" = "Gefällt mir";
-"Unlike" = "Gefällt mir nicht mehr";
-"%lld likes" = "%lld „Gefällt mir“";
+"Likes: %lld" = "„Gefällt mir“-Angaben: %lld";

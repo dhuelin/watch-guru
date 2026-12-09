@@ -746,5 +746,4 @@
 
 /* Likes on feed cards */
 "Like" = "Like";
-"Unlike" = "Unlike";
-"%lld likes" = "%lld likes";
+"Likes: %lld" = "Likes: %lld";

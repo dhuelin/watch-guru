@@ -356,6 +356,7 @@ public class SocialService {
             if (run != null && Duration.between(event.getWatchedAt(), run.oldest.getWatchedAt()).compareTo(BINGE_GAP) <= 0) {
                 run.oldest = event;
                 run.episodes++;
+                run.ids.add(event.getId());
                 continue;
             }
             Run started = new Run(event);
@@ -380,9 +381,14 @@ public class SocialService {
                 items.add(new Viewing(person, newest, run.episodes, SocialStore.Likes.NONE));
             }
         }
-        Map<Long, SocialStore.Likes> likes = store.likes(viewer, items.stream().map(v -> v.latest().getId()).toList());
+        // Likes count over the whole card, so a binge that grows by an
+        // episode keeps the likes it had.
+        Map<Long, List<Long>> cardIds = new HashMap<>();
+        runs.forEach(run -> cardIds.put(run.newest.getId(), run.ids));
+        Map<Long, java.util.Set<Long>> likers = store.likers(
+                items.stream().flatMap(v -> cardIds.get(v.latest().getId()).stream()).toList());
         items.replaceAll(v -> new Viewing(v.person(), v.latest(), v.episodes(),
-                likes.getOrDefault(v.latest().getId(), SocialStore.Likes.NONE)));
+                SocialStore.Likes.of(viewer, cardIds.get(v.latest().getId()), likers)));
         WatchEvent last = ordered.isEmpty() ? null : ordered.getLast();
         String next = ids.size() < FEED_BATCH || last == null ? null
                 : micros(last.getWatchedAt()) + "." + last.getId();
@@ -398,19 +404,42 @@ public class SocialService {
     public SocialStore.Likes like(AppUser user, long eventId, boolean on) {
         long viewer = active(user).userId();
         Instant now = clock.instant();
-        boolean likeable = store.likeable(viewer, eventId, now.minus(WATCHING_WINDOW), now);
-        if (!on) {
-            // Always possible, even once the viewing has left the feed; the
-            // count is told only while the caller may still see it.
-            store.unlike(viewer, eventId);
-            return likeable ? store.likes(viewer, List.of(eventId)).getOrDefault(eventId, SocialStore.Likes.NONE)
-                    : SocialStore.Likes.NONE;
-        }
-        if (!likeable) {
+        Instant since = now.minus(WATCHING_WINDOW);
+        boolean likeable = store.likeable(viewer, eventId, since, now);
+        if (on && !likeable) {
             throw SocialException.notFound();
         }
-        store.like(viewer, eventId, now);
-        return store.likes(viewer, List.of(eventId)).getOrDefault(eventId, SocialStore.Likes.NONE);
+        List<Long> card = card(eventId, since);
+        if (on) {
+            store.like(viewer, eventId, now);
+        } else {
+            // From the whole card: the like may be on an episode the binge
+            // has grown past. Always possible, even once the viewing has left
+            // the feed; the count is told only while the caller may see it.
+            store.unlike(viewer, card);
+            if (!likeable) {
+                return SocialStore.Likes.NONE;
+            }
+        }
+        return SocialStore.Likes.of(viewer, card, store.likers(card));
+    }
+
+    /**
+     * The viewings the feed puts on one card with this one as its newest:
+     * the episodes before it of the same series, back while each is within
+     * the binge gap of the one after, as {@link #page} groups them.
+     */
+    private List<Long> card(long eventId, Instant since) {
+        List<Long> ids = new ArrayList<>();
+        Instant oldest = null;
+        for (SocialStore.Moment moment : store.before(eventId, since)) {
+            if (oldest != null && Duration.between(moment.watchedAt(), oldest).compareTo(BINGE_GAP) > 0) {
+                break;
+            }
+            ids.add(moment.id());
+            oldest = moment.watchedAt();
+        }
+        return ids.isEmpty() ? List.of(eventId) : ids;
     }
 
     /** A run being built: its newest event, its oldest so far, and how many episodes. */
@@ -418,11 +447,13 @@ public class SocialService {
         final WatchEvent newest;
         WatchEvent oldest;
         int episodes;
+        final List<Long> ids = new ArrayList<>();
 
         Run(WatchEvent event) {
             this.newest = event;
             this.oldest = event;
             this.episodes = event.getEpisode() == null ? 0 : 1;
+            this.ids.add(event.getId());
         }
     }
 

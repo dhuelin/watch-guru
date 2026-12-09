@@ -175,14 +175,15 @@ struct FeedCard: View {
                 }
             }
             .font(.subheadline.weight(.semibold))
-            .frame(minWidth: 44, minHeight: 34)
+            .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
             .animation(.snappy, value: likes)
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.impact(weight: .light), trigger: likes.liked) { _, now in now }
-        .accessibilityLabel(likes.liked ? Text("Unlike") : Text("Like"))
-        .accessibilityValue(likes.count > 0 ? Text("\(likes.count) likes") : Text(verbatim: ""))
+        // The label stays "Like"; selected says whether it is.
+        .accessibilityLabel(Text("Like"))
+        .accessibilityValue(likes.count > 0 ? Text("Likes: \(likes.count)") : Text(verbatim: ""))
         .accessibilityAddTraits(likes.liked ? .isSelected : [])
     }
 

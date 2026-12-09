@@ -436,13 +436,18 @@ struct FriendsView: View {
     private func loadFeed() async {
         feedGeneration += 1
         let generation = feedGeneration
+        let likesBefore = likes
+        let sendingBefore = likesSending
         do {
             let page = try await session.client.socialFeed(cursor: nil)
             guard generation == feedGeneration else { return }
             feedNext = page.next
             feedMoreFailed = false
-            // The fresh page knows the likes now, except those still on their way.
-            likes = likes.filter { likesSending.contains($0.key) }
+            // The fresh page knows the likes that were settled before it was
+            // asked for; any tap since, or still on its way, stays ahead of it.
+            likes = likes.filter { id, shown in
+                sendingBefore.contains(id) || likesSending.contains(id) || likesBefore[id] != shown
+            }
             feed = page.items.isEmpty ? .empty : .content(page.items)
         } catch {
             // A refresh that fails keeps the entries already shown.

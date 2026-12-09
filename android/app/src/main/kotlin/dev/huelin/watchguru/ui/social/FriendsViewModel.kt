@@ -76,7 +76,6 @@ class FriendsViewModel @Inject constructor(
     private val _leaving = MutableStateFlow(false)
     val leaving: StateFlow<Boolean> = _leaving.asStateFlow()
 
-    /** A failed leave, reported once as a snackbar. */
     /** Likes as tapped, by feed entry, ahead of the feed itself. */
     private val _likes = MutableStateFlow<Map<Long, Likes>>(emptyMap())
     val likes: StateFlow<Map<Long, Likes>> = _likes.asStateFlow()
@@ -84,6 +83,7 @@ class FriendsViewModel @Inject constructor(
     /** Entries with a like on its way; a tap meanwhile is sent after it. */
     private val likesSending = mutableSetOf<Long>()
 
+    /** A failed leave, reported once as a snackbar. */
     private val _actionFailure = MutableStateFlow<ApiResult.Failure?>(null)
     val actionFailure: StateFlow<ApiResult.Failure?> = _actionFailure.asStateFlow()
 
@@ -202,14 +202,19 @@ class FriendsViewModel @Inject constructor(
     private suspend fun loadFeed() {
         val generation = ++feedGeneration
         val shown = _feed.value
+        val likesBefore = _likes.value
+        val sendingBefore = likesSending.toSet()
         val result = social.feed(null)
         if (generation != feedGeneration) return
         when (result) {
             is ApiResult.Success -> {
                 feedNext = result.value.next
                 _feedMore.value = if (feedNext == null) FeedMore.NONE else FeedMore.IDLE
-                // The fresh page knows the likes now, except those still on their way.
-                _likes.update { likes -> likes.filterKeys { it in likesSending } }
+                // The fresh page knows the likes that were settled before it
+                // was asked for; any tap since, or still on its way, stays ahead.
+                _likes.update { likes ->
+                    likes.filter { (id, now) -> id in sendingBefore || id in likesSending || likesBefore[id] != now }
+                }
                 _feed.value = if (result.value.items.isEmpty()) UiState.Empty else UiState.Content(result.value.items)
             }
             // A refresh that fails keeps the entries already shown, and frees

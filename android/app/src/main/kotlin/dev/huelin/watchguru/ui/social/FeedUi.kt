@@ -12,7 +12,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -110,7 +111,12 @@ fun FeedRow(
         } else {
             poster
         },
-        trailingContent = if (showPerson && onOpenPerson != null) poster else null,
+        trailingContent = when {
+            showPerson && onOpenPerson != null -> poster
+            // So the person liked sees it on their own list too.
+            item.likes > 0 -> @Composable { LikeCount(item.likes) }
+            else -> null
+        },
         modifier = Modifier.clickable(
             onClickLabel = stringResource(R.string.social_feed_open_title),
             role = Role.Button,
@@ -319,6 +325,7 @@ private fun LikeButton(likes: Likes, onToggle: () -> Unit) {
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "like",
     )
+    val label = stringResource(R.string.social_feed_like)
     val countText = if (likes.count > 0) {
         pluralStringResource(R.plurals.social_feed_likes, likes.count, likes.count)
     } else {
@@ -331,14 +338,17 @@ private fun LikeButton(likes: Likes, onToggle: () -> Unit) {
         },
         modifier = Modifier
             .heightIn(min = 48.dp)
-            .semantics {
-                stateDescription = countText.orEmpty()
+            // One announcement: "Like", its count, and selected when liked.
+            .clearAndSetSemantics {
+                contentDescription = listOfNotNull(label, countText).joinToString(", ")
                 selected = likes.liked
+                role = Role.Button
+                onClick(label = label) { onToggle(); true }
             },
     ) {
         Icon(
             imageVector = if (likes.liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-            contentDescription = stringResource(if (likes.liked) R.string.social_feed_unlike else R.string.social_feed_like),
+            contentDescription = null,
             tint = if (likes.liked) LikeRed else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(22.dp).scale(scale),
         )
@@ -347,9 +357,27 @@ private fun LikeButton(likes: Likes, onToggle: () -> Unit) {
                 text = likes.count.toString(),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 6.dp).clearAndSetSemantics {},
+                modifier = Modifier.padding(start = 6.dp),
             )
         }
+    }
+}
+
+/** A read-only heart and count, on a person's own list of what they watched. */
+@Composable
+private fun LikeCount(count: Int) {
+    val description = pluralStringResource(R.plurals.social_feed_likes, count, count)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+    ) {
+        Icon(Icons.Filled.Favorite, contentDescription = null, tint = LikeRed, modifier = Modifier.size(16.dp))
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp),
+        )
     }
 }
 

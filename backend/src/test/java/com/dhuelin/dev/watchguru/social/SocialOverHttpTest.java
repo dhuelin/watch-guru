@@ -444,7 +444,6 @@ class SocialOverHttpTest {
                         .formatted(handle, name, share)));
     }
 
-    /** Moves the start of sharing back, as if it had been turned on {@code ago}. */
     @Test
     @DisplayName("a feed entry can be liked by the people whose feed shows it, and by nobody else")
     void likes() throws Exception {
@@ -492,6 +491,61 @@ class SocialOverHttpTest {
                 .andExpect(jsonPath("$.items[0].likes").value(0));
     }
 
+    @Test
+    @DisplayName("likes stay on a binge as it grows, and can be taken back from its newest episode")
+    void likesOnABinge() throws Exception {
+        sharing(alice, aliceHandle, "Alice", true).andExpect(status().isOk());
+        sharingSince(aliceHandle, java.time.Duration.ofDays(60));
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        profile(carol, carolHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        as(carol, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        long series = title("Dark " + seed, "TV_SERIES", false);
+        watched(aliceHandle, series, episode(series, 1), java.time.Duration.ofHours(5));
+
+        long first = feedId(bob);
+        as(bob, put("/api/v1/social/viewings/" + first + "/like")).andExpect(jsonPath("$.likes").value(1));
+        as(carol, put("/api/v1/social/viewings/" + first + "/like")).andExpect(jsonPath("$.likes").value(2));
+        // Carol is hidden by a moderator: her like no longer counts.
+        sanction(carolHandle, "hidden_at");
+        // One more episode: the card's newest viewing changes, its likes do not.
+        watched(aliceHandle, series, episode(series, 2), java.time.Duration.ofHours(4));
+        long second = feedId(bob);
+        org.assertj.core.api.Assertions.assertThat(second).isNotEqualTo(first);
+        as(bob, get("/api/v1/social/feed"))
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].episodeCount").value(2))
+                .andExpect(jsonPath("$.items[0].likes").value(1))
+                .andExpect(jsonPath("$.items[0].liked").value(true));
+        // Taken back from the new card, it goes from the whole binge.
+        as(bob, delete("/api/v1/social/viewings/" + second + "/like"))
+                .andExpect(jsonPath("$.likes").value(0))
+                .andExpect(jsonPath("$.liked").value(false));
+        as(bob, get("/api/v1/social/feed")).andExpect(jsonPath("$.items[0].liked").value(false));
+
+        // Liked, then unfollowed: it can still be taken back, and says nothing.
+        as(bob, put("/api/v1/social/viewings/" + second + "/like")).andExpect(jsonPath("$.likes").value(1));
+        as(bob, delete("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isNoContent());
+        as(bob, put("/api/v1/social/viewings/" + second + "/like")).andExpect(status().isNotFound());
+        as(bob, delete("/api/v1/social/viewings/" + second + "/like")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.likes").value(0));
+        org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM viewing_like WHERE watch_event_id = ?", Integer.class, second)).isZero();
+
+        // Outside the feed's 30 days: not likeable.
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        long film = title("Old " + seed, "MOVIE", false);
+        watched(aliceHandle, film, null, java.time.Duration.ofDays(40), "MANUAL", java.time.Duration.ofDays(40));
+        long old = jdbc.queryForObject("SELECT max(id) FROM watch_event WHERE title_id = ?", Long.class, film);
+        as(bob, put("/api/v1/social/viewings/" + old + "/like")).andExpect(status().isNotFound());
+    }
+
+    private long feedId(String bearer) throws Exception {
+        String body = as(bearer, get("/api/v1/social/feed")).andReturn().getResponse().getContentAsString();
+        return com.jayway.jsonpath.JsonPath.<Number>read(body, "$.items[0].id").longValue();
+    }
+
+    /** Moves the start of sharing back, as if it had been turned on {@code ago}. */
     private void sharingSince(String handle, java.time.Duration ago) {
         jdbc.update("UPDATE social_profile SET share_watching_since = ? WHERE handle = ?",
                 java.sql.Timestamp.from(Instant.now().minus(ago)), handle);

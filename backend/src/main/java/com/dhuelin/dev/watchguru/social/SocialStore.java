@@ -61,6 +61,26 @@ public class SocialStore {
             + " WHERE (b.blocker_id = ? AND b.blocked_id = p.user_id)"
             + " OR (b.blocker_id = p.user_id AND b.blocked_id = ?)) ";
 
+    /**
+     * What makes a viewing {@code e} of {@code p}'s shareable, for every query
+     * that shows or acts on shared viewings, so they cannot drift apart: the
+     * owner turned sharing on before it was both watched and logged; it is
+     * not a file import nor part of a catch-up mark ("watched up to here"),
+     * which writes many episodes at one instant; the title {@code t} is not
+     * adult; and the owner is not hidden by a moderator ({@code s}).
+     */
+    private static final String SHAREABLE = """
+             p.share_watching
+              AND e.created_at >= p.share_watching_since
+              AND e.watched_at >= p.share_watching_since
+              AND NOT EXISTS (SELECT 1 FROM watch_event o
+                              WHERE o.user_id = e.user_id AND o.title_id = e.title_id
+                                AND o.watched_at = e.watched_at AND o.id <> e.id)
+              AND e.origin <> 'FILE_IMPORT'
+              AND NOT t.adult
+              AND s.hidden_at IS NULL
+            """;
+
     private final JdbcTemplate jdbc;
 
     public SocialStore(JdbcTemplate jdbc) {
@@ -337,14 +357,23 @@ public class SocialStore {
 
     // ---- likes ------------------------------------------------------------
 
-    /** Likes on one viewing: how many, and whether the viewer is one of them. */
+    /** Likes on one feed card: how many people, and whether the viewer is one of them. */
     public record Likes(int count, boolean liked) {
         public static final Likes NONE = new Likes(0, false);
+
+        /** Likes on a card from who likes each of its viewings. */
+        public static Likes of(long viewerId, java.util.Collection<Long> eventIds,
+                               java.util.Map<Long, java.util.Set<Long>> likers) {
+            java.util.Set<Long> people = new java.util.HashSet<>();
+            eventIds.forEach(id -> people.addAll(likers.getOrDefault(id, java.util.Set.of())));
+            return new Likes(people.size(), people.contains(viewerId));
+        }
     }
 
     /**
      * Whether the viewer may like a viewing: it is someone else's, and the
-     * feed would show it to them, by the same rules as {@link #sharedViewings}.
+     * feed would show it to them, by the same rules as {@link #sharedViewings}
+     * (as a viewing; whether it is the newest of its card does not matter).
      */
     public boolean likeable(long viewerId, long eventId, Instant since, Instant now) {
         Boolean found = jdbc.queryForObject("""
@@ -355,13 +384,8 @@ public class SocialStore {
                             JOIN title t ON t.id = e.title_id
                             WHERE e.id = ?
                               AND e.user_id <> ?
-                              AND p.share_watching
-                              AND e.created_at >= p.share_watching_since
-                              AND e.watched_at >= p.share_watching_since
                               AND e.watched_at >= ? AND e.watched_at <= ?
-                              AND e.origin <> 'FILE_IMPORT'
-                              AND NOT t.adult
-                              AND s.hidden_at IS NULL
+                              AND""" + SHAREABLE + """
                               AND p.visibility <> 'ONLY_ME'
                               AND""" + NOT_BLOCKED + """
                               AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = ?
@@ -377,32 +401,63 @@ public class SocialStore {
                         ON CONFLICT DO NOTHING""", eventId, userId, Timestamp.from(now));
     }
 
-    public void unlike(long userId, long eventId) {
-        jdbc.update("DELETE FROM viewing_like WHERE watch_event_id = ? AND user_id = ?", eventId, userId);
-    }
-
     /**
-     * Likes on each of the viewings, as the viewer sees them: likes from
-     * people a moderator has hidden are not counted.
+     * Who likes each of the viewings, by viewing. Likes from people a
+     * moderator has hidden are left out.
      */
-    public java.util.Map<Long, Likes> likes(long viewerId, java.util.Collection<Long> eventIds) {
+    public java.util.Map<Long, java.util.Set<Long>> likers(java.util.Collection<Long> eventIds) {
         if (eventIds.isEmpty()) {
             return java.util.Map.of();
         }
-        java.util.Map<Long, Likes> out = new java.util.HashMap<>();
+        java.util.Map<Long, java.util.Set<Long>> out = new java.util.HashMap<>();
         jdbc.query(con -> {
             var statement = con.prepareStatement("""
-                    SELECT l.watch_event_id, COUNT(*) AS likes, BOOL_OR(l.user_id = ?) AS liked
+                    SELECT l.watch_event_id, l.user_id
                     FROM viewing_like l
                     LEFT JOIN social_sanction s ON s.user_id = l.user_id
-                    WHERE l.watch_event_id = ANY (?) AND s.hidden_at IS NULL
-                    GROUP BY l.watch_event_id""");
-            statement.setLong(1, viewerId);
+                    WHERE l.watch_event_id = ANY (?) AND s.hidden_at IS NULL""");
+            statement.setArray(1, con.createArrayOf("bigint", eventIds.toArray()));
+            return statement;
+        }, (org.springframework.jdbc.core.RowCallbackHandler) rs -> out
+                .computeIfAbsent(rs.getLong("watch_event_id"), k -> new java.util.HashSet<>())
+                .add(rs.getLong("user_id")));
+        return out;
+    }
+
+    public void unlike(long userId, java.util.Collection<Long> eventIds) {
+        jdbc.update(con -> {
+            var statement = con.prepareStatement(
+                    "DELETE FROM viewing_like WHERE user_id = ? AND watch_event_id = ANY (?)");
+            statement.setLong(1, userId);
             statement.setArray(2, con.createArrayOf("bigint", eventIds.toArray()));
             return statement;
-        }, (org.springframework.jdbc.core.RowCallbackHandler) rs ->
-                out.put(rs.getLong("watch_event_id"), new Likes(rs.getInt("likes"), rs.getBoolean("liked"))));
-        return out;
+        });
+    }
+
+    /** A viewing's time, for walking back through a binge. */
+    public record Moment(long id, Instant watchedAt) {
+    }
+
+    /**
+     * The episodes of the same series the same person watched at or before
+     * this viewing and no earlier than {@code since}, newest first, without
+     * imports and catch-up marks: what the feed would put on one card with
+     * it, before the binge gap is applied. Just the viewing itself for a film.
+     */
+    public List<Moment> before(long eventId, Instant since) {
+        return jdbc.query("""
+                        SELECT o.id, o.watched_at FROM watch_event e
+                        JOIN watch_event o ON o.user_id = e.user_id AND o.title_id = e.title_id
+                        WHERE e.id = ?
+                          AND (o.id = e.id OR (e.episode_id IS NOT NULL AND o.episode_id IS NOT NULL
+                               AND o.watched_at <= e.watched_at AND o.watched_at >= ?
+                               AND o.origin <> 'FILE_IMPORT'
+                               AND NOT EXISTS (SELECT 1 FROM watch_event d
+                                               WHERE d.user_id = o.user_id AND d.title_id = o.title_id
+                                                 AND d.watched_at = o.watched_at AND d.id <> o.id)))
+                        ORDER BY o.watched_at DESC, o.id DESC""",
+                (rs, n) -> new Moment(rs.getLong("id"), rs.getTimestamp("watched_at").toInstant()),
+                eventId, Timestamp.from(since));
     }
 
     // ---- watching ---------------------------------------------------------
@@ -431,17 +486,8 @@ public class SocialStore {
                 JOIN social_profile p ON p.user_id = e.user_id
                 LEFT JOIN social_sanction s ON s.user_id = p.user_id
                 JOIN title t ON t.id = e.title_id
-                WHERE p.share_watching
-                  AND e.created_at >= p.share_watching_since
-                  AND e.watched_at >= p.share_watching_since
-                  AND e.watched_at >= ? AND e.watched_at <= ?
-                  AND NOT EXISTS (SELECT 1 FROM watch_event o
-                                  WHERE o.user_id = e.user_id AND o.title_id = e.title_id
-                                    AND o.watched_at = e.watched_at AND o.id <> e.id)
-                  AND e.origin <> 'FILE_IMPORT'
-                  AND NOT t.adult
-                  AND s.hidden_at IS NULL
-                """);
+                WHERE e.watched_at >= ? AND e.watched_at <= ? AND
+                """).append(SHAREABLE);
         List<Object> args = new java.util.ArrayList<>(List.of(Timestamp.from(since), Timestamp.from(now)));
         if (onlyUserId != null && onlyUserId == viewerId) {
             sql.append(" AND e.user_id = ?");
