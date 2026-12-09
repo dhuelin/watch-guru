@@ -302,7 +302,10 @@ public class ApiMapper {
                 event.isRewatch(),
                 event.getStreamingService() == null ? null : event.getStreamingService().getName(),
                 event.getStreamingService() == null ? null : event.getStreamingService().getId(),
-                images.poster(event.getTitle().getPosterPath()));
+                images.poster(event.getTitle().getPosterPath()),
+                event.getRating() == null ? null : event.getRating().intValue(),
+                event.getMood(),
+                event.getNote());
     }
 
     /** One feed entry. Call {@link #prefetchEvents} with the entries' events first. */

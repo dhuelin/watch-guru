@@ -227,7 +227,11 @@ public final class Responses {
             // of the history, which throws away the cached library to fix a
             // cosmetic gap.
             Long streamingServiceId,
-            String posterUrl
+            String posterUrl,
+            // Optional like the two above, for the same reason.
+            Integer rating,
+            com.dhuelin.dev.watchguru.tracking.domain.WatchMood mood,
+            String note
     ) {
     }
 

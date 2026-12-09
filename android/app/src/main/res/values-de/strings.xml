@@ -693,7 +693,6 @@
         <item quantity="one">Dein Rekord ist %d Tag.</item>
         <item quantity="other">Dein Rekord sind %d Tage.</item>
     </plurals>
-    <string name="log_rate_series">Serie bewerten</string>
     <string name="log_rating_spoken">%1$d von 10</string>
     <string name="log_rating_hint">Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl.</string>
     <!-- Profile summary -->
@@ -735,6 +734,19 @@
     <string name="favourites_move_down">%1$s nach unten verschieben</string>
     <string name="favourites_remove">%1$s entfernen</string>
     <string name="favourites_full">Vier gewählt. Entferne einen, um einen anderen zu wählen.</string>
+    <string name="log_rate_episode">Folge bewerten</string>
+    <string name="log_mood_title">Wie war\'s?</string>
+    <string name="mood_hooked">Gefesselt</string>
+    <string name="mood_mind_blown">Umgehauen</string>
+    <string name="mood_laughed">Gelacht</string>
+    <string name="mood_moved">Berührt</string>
+    <string name="mood_tense">Angespannt</string>
+    <string name="mood_meh">Na ja</string>
+    <string name="mood_chip">%1$s %2$s</string>
+    <string name="log_note_title">Notiz</string>
+    <string name="log_note_hint">Was ist hängen geblieben? Nur du siehst das.</string>
+    <string name="log_note_count">%1$d / %2$d</string>
+    <string name="log_review_failed">Deine Reaktion konnte nicht gespeichert werden. Wir versuchen es beim Schließen noch einmal.</string>
     <string name="detail_cast">Besetzung</string>
     <string name="detail_cast_as">%1$s als %2$s</string>
     <string name="title_settings">Einstellungen</string>

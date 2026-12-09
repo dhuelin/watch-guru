@@ -46,6 +46,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.ReviewWatch
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
@@ -78,9 +89,9 @@ import androidx.compose.ui.unit.LayoutDirection
  * screen. Nothing on it is required: Done, or a swipe down, leaves the log
  * exactly as the button made it.
  *
- * The rating is the series' rating, the one the library entry keeps. Ratings
- * per episode would need the server to store them; until then the sheet says
- * what it rates, so nobody thinks they scored this one episode.
+ * The review (rating, mood, note) is of this episode, on this viewing. Rating
+ * and mood are saved as they are picked; the note when the field is left, and
+ * in any case when the sheet closes or moves on to the next episode.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,9 +99,8 @@ fun LogSheet(
     logged: TitleDetailViewModel.LoggedEpisode,
     /** The mark itself is being written: Next waits. */
     marking: Boolean,
-    /** A rating is on its way: the stars wait. */
-    ratingBusy: Boolean,
-    onRating: (Int?) -> Unit,
+    onReview: ((TitleDetailViewModel.LoggedEpisode.Review) -> TitleDetailViewModel.LoggedEpisode.Review) -> Unit,
+    onSaveReview: () -> Unit,
     onMarkNext: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -114,7 +124,30 @@ fun LogSheet(
         ) {
             Header(logged)
             logged.streak?.takeIf { it.current >= 2 }?.let { StreakLine(it) }
-            if (logged.itemId != null) RatingBlock(logged.rating, ratingBusy, onRating)
+            // A viewing still waiting for a network has nothing on the server
+            // to attach a review to yet.
+            if (!logged.queued) {
+                RatingBlock(logged.review.rating, busy = false) { rating ->
+                    onReview { it.copy(rating = rating) }
+                    onSaveReview()
+                }
+                MoodChips(logged.review.mood) { mood ->
+                    onReview { it.copy(mood = mood) }
+                    onSaveReview()
+                }
+                NoteField(
+                    note = logged.review.note,
+                    onNote = { note -> onReview { it.copy(note = note.take(MAX_NOTE)) } },
+                    onLeave = onSaveReview,
+                )
+                if (logged.reviewFailed) {
+                    Text(
+                        stringResource(R.string.log_review_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
             Actions(next = logged.next, marking = marking, onDone = close, onMarkNext = onMarkNext)
         }
     }
@@ -302,7 +335,7 @@ private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = stringResource(R.string.log_rate_series),
+                text = stringResource(R.string.log_rate_episode),
                 style = MaterialTheme.typography.titleMedium,
             )
             Spacer(Modifier.weight(1f))
@@ -360,6 +393,77 @@ private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
             text = stringResource(R.string.log_rating_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The moods on offer, each with an emoji and its label. */
+private val MOODS = listOf(
+    ReviewWatch.Mood.HOOKED to ("🍿" to R.string.mood_hooked),
+    ReviewWatch.Mood.MIND_BLOWN to ("🤯" to R.string.mood_mind_blown),
+    ReviewWatch.Mood.LAUGHED to ("😂" to R.string.mood_laughed),
+    ReviewWatch.Mood.MOVED to ("🥹" to R.string.mood_moved),
+    ReviewWatch.Mood.TENSE to ("😬" to R.string.mood_tense),
+    ReviewWatch.Mood.MEH to ("😐" to R.string.mood_meh),
+)
+
+/** One mood for the episode, as chips that wrap; the chosen one again takes it back. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoodChips(mood: ReviewWatch.Mood?, onMood: (ReviewWatch.Mood?) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            stringResource(R.string.log_mood_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MOODS.forEach { (option, look) ->
+                val (emoji, label) = look
+                val selected = option == mood
+                FilterChip(
+                    selected = selected,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onMood(if (selected) null else option)
+                    },
+                    label = { Text(stringResource(R.string.mood_chip, emoji, stringResource(label))) },
+                )
+            }
+        }
+    }
+}
+
+/** A short private note, saved when the field is left or the sheet closes. */
+@Composable
+private fun NoteField(note: String, onNote: (String) -> Unit, onLeave: () -> Unit) {
+    val focus = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.log_note_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        OutlinedTextField(
+            value = note,
+            onValueChange = onNote,
+            placeholder = { Text(stringResource(R.string.log_note_hint)) },
+            minLines = 3,
+            maxLines = 6,
+            supportingText = { Text(stringResource(R.string.log_note_count, note.length, MAX_NOTE)) },
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { state ->
+                    if (focused && !state.isFocused) onLeave()
+                    focused = state.isFocused
+                },
         )
     }
 }

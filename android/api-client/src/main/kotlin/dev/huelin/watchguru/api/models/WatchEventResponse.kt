@@ -40,7 +40,10 @@ import kotlinx.serialization.Contextual
  * @param episodeId 
  * @param episodeName 
  * @param minutesWatched 
+ * @param mood 
+ * @param note 
  * @param posterUrl 
+ * @param rating 
  * @param streamingServiceId 
  * @param streamingServiceName 
  */
@@ -75,8 +78,17 @@ data class WatchEventResponse (
     @SerialName(value = "minutesWatched")
     val minutesWatched: kotlin.Int? = null,
 
+    @SerialName(value = "mood")
+    val mood: WatchEventResponse.Mood? = null,
+
+    @SerialName(value = "note")
+    val note: kotlin.String? = null,
+
     @SerialName(value = "posterUrl")
     val posterUrl: kotlin.String? = null,
+
+    @SerialName(value = "rating")
+    val rating: kotlin.Int? = null,
 
     @SerialName(value = "streamingServiceId")
     val streamingServiceId: kotlin.Long? = null,
@@ -86,6 +98,20 @@ data class WatchEventResponse (
 
 ) {
 
+    /**
+     * 
+     *
+     * Values: HOOKED,MIND_BLOWN,LAUGHED,MOVED,TENSE,MEH
+     */
+    @Serializable
+    enum class Mood(val value: kotlin.String) {
+        @SerialName(value = "HOOKED") HOOKED("HOOKED"),
+        @SerialName(value = "MIND_BLOWN") MIND_BLOWN("MIND_BLOWN"),
+        @SerialName(value = "LAUGHED") LAUGHED("LAUGHED"),
+        @SerialName(value = "MOVED") MOVED("MOVED"),
+        @SerialName(value = "TENSE") TENSE("TENSE"),
+        @SerialName(value = "MEH") MEH("MEH");
+    }
 
 }
 
