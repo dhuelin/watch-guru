@@ -7,6 +7,9 @@ struct SearchView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: SearchModel?
+    /// Posters or rows, once chosen on this device; empty until then, so the
+    /// screen keeps its own default (see `layout(for:)`).
+    @AppStorage(CollectionLayout.searchKey) private var chosenLayout = ""
 
     var body: some View {
         Group {
@@ -31,15 +34,18 @@ struct SearchView: View {
     private func content(_ model: SearchModel) -> some View {
         @Bindable var model = model
 
+        let shown = layout(for: model)
         Group {
-            // Trending is a shelf of posters at every width: nobody is
-            // scanning it for a name they typed, so the artwork leads.
-            // Results for a query stay rows on a phone, where the year and
-            // rating beside each name are what tells two matches apart.
-            if let hits = model.visible.value, sizeClass == .regular || !model.isSearching {
+            if let hits = model.visible.value, shown == .grid {
                 grid(hits, model: model)
             } else if let hits = model.visible.value {
                 List {
+                    if !model.isSearching {
+                        ShelfTitle("Trending this week")
+                            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
                     rows(hits, model: model)
                 }
                 .cardList()
@@ -62,6 +68,11 @@ struct SearchView: View {
             }
         }
         .searchable(text: $model.query, prompt: "Search films and series")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                CollectionLayoutButton(layout: shown) { chosenLayout = $0.rawValue }
+            }
+        }
         // A provider title, never a bare number: a hit's id is TMDB's, and the
         // detail screen takes ours. ProviderTitleView turns one into the other.
         .navigationDestination(for: ProviderTitle.self) { title in
@@ -69,7 +80,17 @@ struct SearchView: View {
         }
     }
 
-    /// Regular width: results and the trending shelf as a grid of posters,
+    /// The layout chosen on this device, or until one is: trending as a
+    /// shelf of posters at every width -- nobody is scanning it for a name
+    /// they typed, so the artwork leads -- and results for a query as rows on
+    /// a phone, where the year and rating beside each name are what tells two
+    /// matches apart.
+    private func layout(for model: SearchModel) -> CollectionLayout {
+        if let chosen = CollectionLayout(rawValue: chosenLayout) { return chosen }
+        return sizeClass == .regular || !model.isSearching ? .grid : .list
+    }
+
+    /// Results and the trending shelf as a grid of posters,
     /// each with the same add control the rows have, under the poster rather
     /// than inside the link so a tap on it adds instead of opening.
     private func grid(_ hits: [SearchHit], model: SearchModel) -> some View {

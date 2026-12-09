@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.CollectionLayout
+import dev.huelin.watchguru.data.LayoutStore
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.ui.components.UiState
@@ -20,7 +22,13 @@ import javax.inject.Inject
 class LibraryViewModel @Inject constructor(
     private val repository: OfflineRepository,
     profileEvents: ProfileEvents,
+    private val layoutStore: LayoutStore,
 ) : ViewModel() {
+
+    /** Posters or rows, as last chosen on this device. */
+    val layout: StateFlow<CollectionLayout?> = layoutStore.library
+
+    fun setLayout(layout: CollectionLayout) = layoutStore.setLibrary(layout)
 
     private val _filter = MutableStateFlow<WatchlistControllerApi.StatusListWatchlist?>(null)
     val filter: StateFlow<WatchlistControllerApi.StatusListWatchlist?> = _filter.asStateFlow()

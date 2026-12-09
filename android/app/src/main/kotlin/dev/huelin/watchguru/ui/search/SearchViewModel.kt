@@ -8,6 +8,8 @@ import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.SearchHit
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.CollectionLayout
+import dev.huelin.watchguru.data.LayoutStore
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.navigation.TitleId
@@ -34,7 +36,16 @@ private const val DEBOUNCE_MS = 300L
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
+    private val layoutStore: LayoutStore,
 ) : ViewModel() {
+
+    /**
+     * Posters or rows, as last chosen on this device. Null until one is
+     * chosen: trending is then a shelf and results are rows.
+     */
+    val layout: StateFlow<CollectionLayout?> = layoutStore.search
+
+    fun setLayout(layout: CollectionLayout) = layoutStore.setSearch(layout)
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
