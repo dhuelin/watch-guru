@@ -64,6 +64,8 @@ extension FlagQuiz.Reason {
     static let forQuestion: [FlagQuiz.Reason] = [.wrongAnswer, .unclear, .spoiler, .offensive, .other]
     /// The reasons that fit a whole quiz.
     static let forQuiz: [FlagQuiz.Reason] = [.offensive, .spam, .spoiler, .wrongTitle, .duplicate, .other]
+    /// Before taking a quiz only what shows on its face can be judged.
+    static let forUntakenQuiz: [FlagQuiz.Reason] = [.offensive, .spam]
 }
 
 /// A small coloured capsule: how hard a quiz is.
@@ -94,7 +96,9 @@ struct StarsSummary: View {
             }
             .font(.caption)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Rated \(average.formatted(.number.precision(.fractionLength(1)))) of 5 by \(count) players"))
+            .accessibilityLabel(count == 1
+                ? Text("Rated \(average.formatted(.number.precision(.fractionLength(1)))) of 5 by 1 player")
+                : Text("Rated \(average.formatted(.number.precision(.fractionLength(1)))) of 5 by \(count) players"))
         }
     }
 }
@@ -126,7 +130,7 @@ struct RateQuizSection: View {
                             .frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.borderless)
-                    .accessibilityLabel(Text("\(value) stars"))
+                    .accessibilityLabel(value == 1 ? Text("1 star") : Text("\(value) stars"))
                     .accessibilityAddTraits(stars == value ? .isSelected : [])
                 }
             }
@@ -171,14 +175,21 @@ struct RateQuizSection: View {
 struct FlagQuizView: View {
     /// What is flagged, to say so in the title: the question's text, or nil for the quiz.
     let question: String?
-    let send: @MainActor (FlagQuiz.Reason, String) async -> Bool
+    /// The player took the quiz: every reason fits, not only offensive and spam.
+    let taken: Bool
+    /// Sends the flag; returns what went wrong, or nil once it is in.
+    let send: @MainActor (FlagQuiz.Reason, String) async -> String?
 
     @Environment(\.dismiss) private var dismiss
     @State private var reason: FlagQuiz.Reason?
     @State private var note = ""
     @State private var isSending = false
+    @State private var failure: String?
 
-    private var reasons: [FlagQuiz.Reason] { question == nil ? FlagQuiz.Reason.forQuiz : FlagQuiz.Reason.forQuestion }
+    private var reasons: [FlagQuiz.Reason] {
+        if question != nil { return FlagQuiz.Reason.forQuestion }
+        return taken ? FlagQuiz.Reason.forQuiz : FlagQuiz.Reason.forUntakenQuiz
+    }
 
     var body: some View {
         Form {
@@ -207,7 +218,12 @@ struct FlagQuizView: View {
                     .lineLimit(2...4)
                     .onChange(of: note) { _, value in note = WriteQuizView.cut(value, 200) }
             } footer: {
-                Text("When several players flag the same thing, it's hidden until the author fixes it. Offensive content also goes to our moderators.")
+                VStack(alignment: .leading, spacing: 6) {
+                    if let failure {
+                        Text(verbatim: failure).foregroundStyle(.red)
+                    }
+                    Text("When several players flag the same thing, it's hidden until the author fixes it. Offensive content also goes to our moderators.")
+                }
             }
         }
         .navigationTitle(question == nil ? Text("Flag quiz") : Text("Flag question"))
@@ -224,9 +240,9 @@ struct FlagQuizView: View {
                         guard let reason else { return }
                         Task {
                             isSending = true
-                            let ok = await send(reason, note)
+                            failure = await send(reason, note)
                             isSending = false
-                            if ok { dismiss() }
+                            if failure == nil { dismiss() }
                         }
                     }
                     .disabled(reason == nil)

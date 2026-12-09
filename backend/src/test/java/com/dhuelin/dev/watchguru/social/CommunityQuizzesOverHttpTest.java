@@ -300,7 +300,7 @@ class CommunityQuizzesOverHttpTest {
 
         for (int i = 1; i < 4; i++) {
             take(players.get(i), id, "[0,0,1,0]");
-            flag(players.get(i), id, "{\"reason\":\"DUPLICATE\"}").andExpect(status().isNoContent());
+            flag(players.get(i), id, "{\"reason\":\"SPOILER\"}").andExpect(status().isNoContent());
         }
         as(players.get(5), get("/api/v1/social/quizzes/" + id)).andExpect(status().isOk());
         flag(players.get(4), id, "{\"reason\":\"SPAM\"}").andExpect(status().isNoContent());
@@ -311,8 +311,13 @@ class CommunityQuizzesOverHttpTest {
                 .andExpect(jsonPath("$.quiz.hidden").value(true))
                 .andExpect(jsonPath("$.quizFlags", hasSize(3)));
 
-        // An edit settles the duplicates; offensive and spam stay for a moderator, and two is not enough to hide.
+        // Saving it unchanged settles nothing.
         json(author, put("/api/v1/social/quizzes/" + id), "{\"questions\":" + FOUR + "}")
+                .andExpect(jsonPath("$.quiz.hidden").value(true))
+                .andExpect(jsonPath("$.quizFlags", hasSize(3)));
+        // A real change settles the spoiler flags; offensive and spam stay for a moderator, and two do not hide it.
+        json(author, put("/api/v1/social/quizzes/" + id), "{\"questions\":" + FOUR.replace("What year?", "Which year?")
+                + "}")
                 .andExpect(jsonPath("$.quiz.hidden").value(false))
                 .andExpect(jsonPath("$.quizFlags", hasSize(2)));
         as(players.get(5), get("/api/v1/social/quizzes/" + id)).andExpect(status().isOk());

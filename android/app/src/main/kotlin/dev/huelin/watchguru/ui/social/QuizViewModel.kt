@@ -8,6 +8,7 @@ import dev.huelin.watchguru.api.models.FlagQuiz
 import dev.huelin.watchguru.api.models.QuizQuestionResponse
 import dev.huelin.watchguru.api.models.QuizResponse
 import dev.huelin.watchguru.api.models.QuizResultResponse
+import dev.huelin.watchguru.api.models.QuizSummaryResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.QuizLevel
 import dev.huelin.watchguru.data.SocialRepository
@@ -142,10 +143,26 @@ class QuizViewModel @Inject constructor(
     /** Saves the player's stars or felt difficulty, and shows the card as the server now has it. */
     fun rate(stars: Int? = null, level: QuizLevel? = null) {
         val shown = (_quiz.value as? UiState.Content)?.value ?: return
+        // Shown at once; put back if the server refuses.
+        _quiz.value = UiState.Content(
+            shown.copy(
+                quiz = shown.quiz.copy(
+                    yourStars = stars ?: shown.quiz.yourStars,
+                    yourDifficulty = level?.let { l ->
+                        QuizSummaryResponse.YourDifficulty.entries.first { it.value == l.value }
+                    } ?: shown.quiz.yourDifficulty,
+                ),
+            ),
+        )
         viewModelScope.launch {
             when (val rated = social.rateQuiz(quizId, stars, level)) {
-                is ApiResult.Success -> _quiz.value = UiState.Content(shown.copy(quiz = rated.value))
-                is ApiResult.Failure -> _failure.value = rated
+                is ApiResult.Success -> (_quiz.value as? UiState.Content)?.value?.let {
+                    _quiz.value = UiState.Content(it.copy(quiz = rated.value))
+                }
+                is ApiResult.Failure -> {
+                    _quiz.value = UiState.Content(shown)
+                    _failure.value = rated
+                }
             }
         }
     }

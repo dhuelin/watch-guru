@@ -220,6 +220,7 @@ fun QuizScreen(
         val question = content.questions.firstOrNull { it.id == target }
         FlagQuizDialog(
             question = question?.text,
+            taken = content.quiz.yourScore != null || result != null,
             onSend = { reason, note -> viewModel.flag(question?.id, reason, note) },
             onDismiss = { flagTarget = null },
         )
@@ -322,10 +323,10 @@ private fun SpoilerGate(
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(top = 12.dp).semantics { heading() },
         )
-        val scope = seasonScope(summary.upToSeason)
+        val season = summary.upToSeason
         Text(
-            text = if (scope != null) {
-                stringResource(R.string.social_quiz_spoiler_seasons, scope)
+            text = if (season != null) {
+                stringResource(R.string.social_quiz_spoiler_seasons, season)
             } else {
                 stringResource(R.string.social_quiz_spoiler_whole)
             },

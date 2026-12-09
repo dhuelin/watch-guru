@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -383,21 +384,39 @@ public class QuizStore {
 
     // ---- editing (#151) -----------------------------------------------------
 
+    /** What an author's edit did. */
+    public enum Edit {
+        /** Not the author's quiz, or taken down. */
+        NOT_FOUND,
+        /** Saved as it already was. */
+        UNCHANGED,
+        CHANGED
+    }
+
     /**
      * Replaces an author's quiz, question by question: one left as it was
      * keeps its flags; one that changed is a new question, its flags settled
-     * and shown again. Returns false when the quiz is not the author's.
+     * and shown again.
      */
-    public boolean update(long authorId, long quizId, Difficulty difficulty, Integer upToSeason,
-                          List<Question> questions, Instant now) {
-        int touched = jdbc.update("""
-                        UPDATE quiz SET difficulty = ?, up_to_season = ?, updated_at = ?
-                        WHERE id = ? AND author_id = ? AND removed_at IS NULL""",
-                difficulty.name(), upToSeason, Timestamp.from(now), quizId, authorId);
-        if (touched == 0) {
-            return false;
+    public Edit update(long authorId, long quizId, Difficulty difficulty, Integer upToSeason,
+                       List<Question> questions, Instant now) {
+        // Locks the quiz row: flags filed meanwhile wait (see lockQuiz).
+        List<Map<String, Object>> current = jdbc.queryForList("""
+                        SELECT difficulty, up_to_season FROM quiz
+                        WHERE id = ? AND author_id = ? AND removed_at IS NULL FOR UPDATE""",
+                quizId, authorId);
+        if (current.isEmpty()) {
+            return Edit.NOT_FOUND;
         }
         List<Stored> before = stored(quizId);
+        boolean same = difficulty.name().equals(current.get(0).get("difficulty"))
+                && java.util.Objects.equals(upToSeason, current.get(0).get("up_to_season"))
+                && before.stream().map(Stored::question).toList().equals(questions);
+        if (same) {
+            return Edit.UNCHANGED;
+        }
+        jdbc.update("UPDATE quiz SET difficulty = ?, up_to_season = ?, updated_at = ? WHERE id = ?",
+                difficulty.name(), upToSeason, Timestamp.from(now), quizId);
         for (int i = 0; i < Math.min(before.size(), questions.size()); i++) {
             Stored old = before.get(i);
             Question q = questions.get(i);
@@ -420,7 +439,15 @@ public class QuizStore {
         }
         jdbc.update("DELETE FROM quiz_question WHERE quiz_id = ? AND position >= ?", quizId, questions.size());
         insertQuestions(quizId, questions, before.size());
-        return true;
+        return Edit.CHANGED;
+    }
+
+    /**
+     * Locks a quiz's row to the end of the transaction, so that flags on it
+     * are counted one after another and none is missed at the threshold.
+     */
+    public void lockQuiz(long quizId) {
+        jdbc.queryForList("SELECT 1 FROM quiz WHERE id = ? FOR UPDATE", quizId);
     }
 
     private void resolveQuestionFlags(long questionId, Instant now) {
@@ -430,13 +457,14 @@ public class QuizStore {
 
     /**
      * Settles the flags on the quiz as a whole that its author can fix by
-     * editing it: all but offensive and spam, which a moderator settles.
+     * changing it: unmarked spoilers and "something else". A wrong title,
+     * a copy, offensive and spam no edit can fix; a moderator settles those.
      */
     public void resolveFixableQuizFlags(long quizId, Instant now) {
         jdbc.update("""
                         UPDATE quiz_flag SET resolved_at = ?
                         WHERE quiz_id = ? AND question_id IS NULL AND resolved_at IS NULL
-                          AND reason NOT IN ('OFFENSIVE', 'SPAM')""",
+                          AND reason IN ('SPOILER', 'OTHER')""",
                 Timestamp.from(now), quizId);
     }
 

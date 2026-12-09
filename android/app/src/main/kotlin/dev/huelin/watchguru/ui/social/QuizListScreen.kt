@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +23,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -135,6 +137,8 @@ private fun SortAndFilter(
         sorts.forEach { (value, label) ->
             FilterChip(selected = sort == value, onClick = { onSort(value) }, label = { Text(stringResource(label)) })
         }
+        // Order on one side, difficulty on the other.
+        VerticalDivider(Modifier.height(32.dp).align(Alignment.CenterVertically))
         QuizLevel.entries.forEach { value ->
             FilterChip(
                 selected = level == value,

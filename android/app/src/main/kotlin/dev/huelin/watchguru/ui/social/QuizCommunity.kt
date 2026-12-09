@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,10 +38,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -66,8 +70,9 @@ internal fun levelLabel(level: QuizLevel): Int = when (level) {
 }
 
 private fun levelColor(level: QuizLevel): Color = when (level) {
-    QuizLevel.EASY -> Color(0xFF2E7D32)
-    QuizLevel.MEDIUM -> Color(0xFFEF6C00)
+    // Dark enough for small text on their own 15% tint, in light and dark themes.
+    QuizLevel.EASY -> Color(0xFF1B7F3B)
+    QuizLevel.MEDIUM -> Color(0xFFB45309)
     QuizLevel.HARD -> Color(0xFFC62828)
 }
 
@@ -103,6 +108,9 @@ private val QUIZ_REASONS = listOf(
     FlagQuiz.Reason.WRONG_TITLE, FlagQuiz.Reason.DUPLICATE, FlagQuiz.Reason.OTHER,
 )
 
+/** Before taking a quiz only what shows on its face can be judged. */
+private val UNTAKEN_QUIZ_REASONS = listOf(FlagQuiz.Reason.OFFENSIVE, FlagQuiz.Reason.SPAM)
+
 /** A small coloured capsule: how hard a quiz is. */
 @Composable
 internal fun DifficultyPill(level: QuizLevel) {
@@ -122,7 +130,7 @@ internal fun DifficultyPill(level: QuizLevel) {
 internal fun StarsSummary(average: Double?, count: Int) {
     if (average == null || count == 0) return
     val shown = String.format(Locale.getDefault(), "%.1f", average)
-    val spoken = stringResource(R.string.social_quiz_rated_spoken, shown, count)
+    val spoken = pluralStringResource(R.plurals.social_quiz_rated_spoken, count, shown, count)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
@@ -133,11 +141,13 @@ internal fun StarsSummary(average: Double?, count: Int) {
 }
 
 /** The difficulty, stars, season scope and warnings of one quiz, in one line. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun QuizBadges(item: QuizSummaryResponse) {
-    Row(
+    // Wraps rather than overflows on a narrow screen or at a large font size.
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.padding(top = 4.dp),
     ) {
         DifficultyPill(item.playerLevel ?: item.level)
@@ -194,10 +204,13 @@ internal fun RateQuizCard(
         Row(Modifier.selectableGroup()) {
             for (value in 1..5) {
                 val filled = value <= (stars ?: 0)
-                val label = stringResource(R.string.social_quiz_stars, value)
+                val label = pluralStringResource(R.plurals.social_quiz_stars, value, value)
                 IconButton(
                     onClick = { onStars(value) },
-                    modifier = Modifier.semantics { selected = stars == value },
+                    modifier = Modifier.semantics {
+                        role = Role.RadioButton
+                        selected = stars == value
+                    },
                 ) {
                     Icon(
                         imageVector = if (filled) Icons.Filled.Star else Icons.Outlined.StarOutline,
@@ -230,6 +243,7 @@ internal fun RateQuizCard(
 @Composable
 internal fun FlagQuizDialog(
     question: String?,
+    taken: Boolean,
     onSend: (FlagQuiz.Reason, String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -246,7 +260,11 @@ internal fun FlagQuizDialog(
                     Text(question, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
                 }
                 Column(Modifier.selectableGroup()) {
-                    (if (question == null) QUIZ_REASONS else QUESTION_REASONS).forEach { option ->
+                    when {
+                        question != null -> QUESTION_REASONS
+                        taken -> QUIZ_REASONS
+                        else -> UNTAKEN_QUIZ_REASONS
+                    }.forEach { option ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier

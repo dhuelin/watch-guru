@@ -218,12 +218,15 @@ public class QuizService {
         Integer season = season(summary.titleType(), upToSeason);
         List<QuizStore.Question> questions = clean(raw);
         Instant now = clock.instant();
-        if (!store.update(author, id, difficulty == null ? summary.difficulty() : difficulty, season, questions,
-                now)) {
+        QuizStore.Edit edit = store.update(author, id, difficulty == null ? summary.difficulty() : difficulty,
+                season, questions, now);
+        if (edit == QuizStore.Edit.NOT_FOUND) {
             throw quizNotFound();
         }
-        store.resolveFixableQuizFlags(id, now);
-        store.settleQuiz(id, QUIZ_HIDE_FLAGS, now);
+        if (edit == QuizStore.Edit.CHANGED) {
+            store.resolveFixableQuizFlags(id, now);
+            store.settleQuiz(id, QUIZ_HIDE_FLAGS, now);
+        }
         return get(user, id);
     }
 
@@ -292,6 +295,8 @@ public class QuizService {
         }
         Instant now = clock.instant();
         people.lockSender(user.getId());
+        // Flags on one quiz one after another, so two at once both count.
+        store.lockQuiz(id);
         if (store.flagsSince(user.getId(), now.minus(Duration.ofDays(1))) >= FLAGS_PER_DAY) {
             throw new SocialException(HttpStatus.TOO_MANY_REQUESTS, SocialException.TOO_MANY_REPORTS,
                     "Too many flags today. Please try again tomorrow.");
@@ -320,8 +325,9 @@ public class QuizService {
             return; // the flag still counts towards hiding it
         }
         SocialStore.Profile author = people.profile(summary.authorId()).orElse(null);
-        if (author == null) {
-            return;
+        if (author == null
+                || people.reportsSince(viewer, now.minus(Duration.ofDays(1))) >= SocialService.REPORTS_PER_DAY) {
+            return; // the flag still counts; the report queue keeps its own daily cap
         }
         String text = "quiz " + summary.id() + " on " + summary.titleName() + ":"
                 + (question == null ? quizText(summary.id())

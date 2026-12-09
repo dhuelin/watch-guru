@@ -810,7 +810,6 @@
 "Flag quiz" = "Quiz melden";
 "Flag question" = "Frage melden";
 "Spoiler warning" = "Spoiler-Warnung";
-"This quiz is about %@, and you haven't watched all of it yet." = "Dieses Quiz behandelt %@, und du hast noch nicht alles davon gesehen.";
 "This quiz covers the whole title, and you haven't finished it yet." = "Dieses Quiz behandelt den ganzen Titel, und du hast ihn noch nicht beendet.";
 "Play anyway" = "Trotzdem spielen";
 "Not now" = "Nicht jetzt";
@@ -838,3 +837,6 @@
 "Discard your changes?" = "Änderungen verwerfen?";
 "Spoilers" = "Spoiler";
 "Hidden" = "Ausgeblendet";
+"1 star" = "1 Stern";
+"Rated %@ of 5 by 1 player" = "Mit %@ von 5 bewertet von 1 Spieler";
+"This quiz goes up to season %lld, and you haven't watched that far yet." = "Dieses Quiz reicht bis Staffel %lld, und so weit hast du noch nicht geschaut.";

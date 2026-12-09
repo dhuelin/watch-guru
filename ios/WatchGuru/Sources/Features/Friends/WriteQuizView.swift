@@ -49,6 +49,8 @@ struct WriteQuizView: View {
     @State private var seasons: Int?
     /// Editing: the quiz has been loaded into the form.
     @State private var loaded = false
+    /// Editing: the form as loaded, to tell whether anything changed.
+    @State private var original: [String] = []
 
     struct Draft: Identifiable {
         let id = UUID()
@@ -77,7 +79,15 @@ struct WriteQuizView: View {
     }
 
     /// Whether leaving would throw something away.
-    private var hasEdits: Bool { quizId != nil ? loaded : questions.contains { !$0.isBlank } }
+    private var hasEdits: Bool {
+        quizId != nil ? loaded && snapshot != original : questions.contains { !$0.isBlank }
+    }
+
+    /// Everything the form holds, as plain values to compare.
+    private var snapshot: [String] {
+        [difficulty.rawValue, upToSeason.map(String.init) ?? "-"]
+            + questions.map { "\($0.text)|\($0.options.joined(separator: "|"))|\($0.correct)" }
+    }
 
     var body: some View {
         Form {
@@ -222,6 +232,7 @@ struct WriteQuizView: View {
                 upToSeason = quiz.quiz.upToSeason
                 titleName = quiz.quiz.title
                 titleToLoad = quiz.quiz.titleId
+                original = snapshot
                 loaded = true
             } catch {
                 failure = error.socialMessage

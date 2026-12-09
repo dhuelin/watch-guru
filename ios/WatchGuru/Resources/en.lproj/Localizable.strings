@@ -819,7 +819,6 @@
 "Flag quiz" = "Flag quiz";
 "Flag question" = "Flag question";
 "Spoiler warning" = "Spoiler warning";
-"This quiz is about %@, and you haven't watched all of it yet." = "This quiz is about %@, and you haven't watched all of it yet.";
 "This quiz covers the whole title, and you haven't finished it yet." = "This quiz covers the whole title, and you haven't finished it yet.";
 "Play anyway" = "Play anyway";
 "Not now" = "Not now";
@@ -847,3 +846,6 @@
 "Discard your changes?" = "Discard your changes?";
 "Spoilers" = "Spoilers";
 "Hidden" = "Hidden";
+"1 star" = "1 star";
+"Rated %@ of 5 by 1 player" = "Rated %@ of 5 by 1 player";
+"This quiz goes up to season %lld, and you haven't watched that far yet." = "This quiz goes up to season %lld, and you haven't watched that far yet.";

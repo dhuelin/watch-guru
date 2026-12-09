@@ -596,6 +596,14 @@
     <string name="social_quiz_remove_answer">Remove answer %1$d</string>
     <string name="social_quiz_add_question">Add question</string>
     <!-- Community quizzes (#151) -->
+    <plurals name="social_quiz_stars">
+        <item quantity="one">%1$d star</item>
+        <item quantity="other">%1$d stars</item>
+    </plurals>
+    <plurals name="social_quiz_rated_spoken">
+        <item quantity="one">Rated %1$s of 5 by %2$d player</item>
+        <item quantity="other">Rated %1$s of 5 by %2$d players</item>
+    </plurals>
     <string name="social_quiz_level_easy">Easy</string>
     <string name="social_quiz_level_medium">Medium</string>
     <string name="social_quiz_level_hard">Hard</string>
@@ -609,11 +617,9 @@
     <string name="social_quiz_flag_wrong_title">About a different title</string>
     <string name="social_quiz_flag_duplicate">Copy of another quiz</string>
     <string name="social_quiz_flag_other">Something else</string>
-    <string name="social_quiz_rated_spoken">Rated %1$s of 5 by %2$d players</string>
     <string name="social_quiz_spoilers">Spoilers</string>
     <string name="social_quiz_hidden">Hidden</string>
     <string name="social_quiz_rate_title">Rate this quiz</string>
-    <string name="social_quiz_stars">%1$d stars</string>
     <string name="social_quiz_rate_level">How hard was it?</string>
     <string name="social_quiz_rate_hint">Your rating helps others find the best quizzes.</string>
     <string name="social_quiz_flag_quiz">Flag quiz</string>
@@ -623,7 +629,7 @@
     <string name="social_quiz_flag_thanks">Thanks for the flag. It helps keep quizzes right.</string>
     <string name="social_quiz_edit">Edit quiz</string>
     <string name="social_quiz_spoiler_title">Spoiler warning</string>
-    <string name="social_quiz_spoiler_seasons">This quiz is about %1$s, and you haven\'t watched all of it yet.</string>
+    <string name="social_quiz_spoiler_seasons">This quiz goes up to season %1$d, and you haven\'t watched that far yet.</string>
     <string name="social_quiz_spoiler_whole">This quiz covers the whole title, and you haven\'t finished it yet.</string>
     <string name="social_quiz_spoiler_play">Play anyway</string>
     <string name="social_quiz_spoiler_leave">Not now</string>

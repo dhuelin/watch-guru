@@ -105,7 +105,7 @@ struct QuizView: View {
                 FlagQuizView(question: {
                     if case .question(_, let text) = target { return text }
                     return nil
-                }()) { reason, note in
+                }(), taken: state.value?.quiz.yourScore != nil || result != nil) { reason, note in
                     await flag(target, reason: reason, note: note)
                 }
             }
@@ -178,8 +178,8 @@ struct QuizView: View {
                     .accessibilityHidden(true)
                 Text("Spoiler warning").font(.title2.weight(.semibold))
                 Group {
-                    if let scope = summary.seasonScope {
-                        Text("This quiz is about \(scope), and you haven't watched all of it yet.")
+                    if let season = summary.upToSeason {
+                        Text("This quiz goes up to season \(season), and you haven't watched that far yet.")
                     } else {
                         Text("This quiz covers the whole title, and you haven't finished it yet.")
                     }
@@ -411,15 +411,14 @@ struct QuizView: View {
         }
     }
 
-    private func flag(_ target: FlagTarget, reason: FlagQuiz.Reason, note: String) async -> Bool {
-        let questionId = target.questionId
+    /// Sends a flag; what went wrong is shown in the sheet, the thanks after it closes.
+    private func flag(_ target: FlagTarget, reason: FlagQuiz.Reason, note: String) async -> String? {
         do {
-            try await session.client.flagQuiz(id: quizId, questionId: questionId, reason: reason, note: note)
+            try await session.client.flagQuiz(id: quizId, questionId: target.questionId, reason: reason, note: note)
             afterFlag = String(localized: "Thanks for the flag. It helps keep quizzes right.")
-            return true
+            return nil
         } catch {
-            afterFlag = error.socialMessage
-            return false
+            return error.socialMessage
         }
     }
 

@@ -104,6 +104,7 @@ class WriteQuizViewModel @Inject constructor(
                         _upToSeason.value = q.quiz.upToSeason
                         _titleName.value = q.quiz.title
                         titleId = q.quiz.titleId
+                        original = snapshot()
                         _loaded.value = true
                     }
                     is ApiResult.Failure -> {
@@ -193,7 +194,15 @@ class WriteQuizViewModel @Inject constructor(
     }
 
     /** Whether leaving would throw something away. */
-    fun hasEdits(): Boolean = if (quizId != null) _loaded.value else _questions.value.any { !it.blank }
+    fun hasEdits(): Boolean =
+        if (quizId != null) _loaded.value && snapshot() != original else _questions.value.any { !it.blank }
+
+    /** Editing: the form as loaded, to tell whether anything changed. */
+    private var original: List<Any?> = emptyList()
+
+    /** Everything the form holds, without the drafts' own ids. */
+    private fun snapshot(): List<Any?> =
+        listOf(_difficulty.value, _upToSeason.value) + _questions.value.map { Triple(it.text, it.options, it.correct) }
 
     fun dismissFailure() {
         _failure.value = null
