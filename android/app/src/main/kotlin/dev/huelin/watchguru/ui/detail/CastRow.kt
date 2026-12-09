@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -33,6 +35,9 @@ import coil.compose.AsyncImage
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.CastMemberResponse
 import dev.huelin.watchguru.ui.components.initialsOf
+
+/** The page margin the row reaches past, to run to the screen's edges. */
+private val EDGE = 16.dp
 
 /**
  * The main cast as a row of round headshots, name and role, that scrolls
@@ -49,9 +54,25 @@ fun CastRow(cast: List<CastMemberResponse>, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.semantics { heading() },
         )
+        // To the screen's edges like the Home rails, while the heading keeps
+        // the page margin: measured 16dp wider on each side than the column.
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.padding(top = 10.dp),
+            contentPadding = PaddingValues(horizontal = EDGE),
+            modifier = Modifier
+                .padding(top = 10.dp)
+                .layout { measurable, constraints ->
+                    val extra = (EDGE * 2).roundToPx()
+                    val placeable = measurable.measure(
+                        constraints.copy(
+                            minWidth = constraints.maxWidth + extra,
+                            maxWidth = constraints.maxWidth + extra,
+                        ),
+                    )
+                    layout(constraints.maxWidth, placeable.height) {
+                        placeable.placeRelative(-extra / 2, 0)
+                    }
+                },
         ) {
             items(cast, key = { it.personId }) { member ->
                 val spoken = member.character

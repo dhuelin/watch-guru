@@ -88,11 +88,11 @@ class TitleDetailViewModel @Inject constructor(
     private val _loggedEpisode = MutableStateFlow<LoggedEpisode?>(null)
     val loggedEpisode: StateFlow<LoggedEpisode?> = _loggedEpisode.asStateFlow()
 
-    /** Null for films, which have no seasons. */
     /** The main cast; empty until read, and when it could not be. */
     private val _cast = MutableStateFlow<List<CastMemberResponse>>(emptyList())
     val cast: StateFlow<List<CastMemberResponse>> = _cast.asStateFlow()
 
+    /** Null for films, which have no seasons. */
     private val _seasons = MutableStateFlow<SeasonsResponse?>(null)
     val seasons: StateFlow<SeasonsResponse?> = _seasons.asStateFlow()
 
@@ -114,7 +114,7 @@ class TitleDetailViewModel @Inject constructor(
         load()
         // Once per screen, beside the title rather than after it: the cast
         // does not depend on the region, and the screen is complete without it.
-        viewModelScope.launch { castRepository.cast(titleId).valueOrNull()?.let { _cast.value = it } }
+        viewModelScope.launch { castRepository.cast(titleId).valueOrNull()?.let { _cast.value = it.distinctBy { m -> m.personId } } }
 
         // Offers are per country and are loaded once. This screen stays on the
         // back stack while the user changes their region in Profile, so

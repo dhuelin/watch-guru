@@ -7,7 +7,11 @@ import WatchGuruAPI
 struct CastRow: View {
     let cast: [CastMemberResponse]
 
-    @ScaledMetric(relativeTo: .caption) private var photo: CGFloat = 72
+    @ScaledMetric(relativeTo: .caption) private var scaledPhoto: CGFloat = 72
+
+    /// Grows with the text, but no further than Android's 1.5x: at the
+    /// largest accessibility sizes a 240pt face would push the names off.
+    private var photo: CGFloat { min(scaledPhoto, 108) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -15,8 +19,9 @@ struct CastRow: View {
                 .accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 14) {
-                    ForEach(cast, id: \.personId) { member in
-                        person(member)
+                    // By position: ids repeat if a person is listed twice.
+                    ForEach(Array(cast.enumerated()), id: \.offset) { item in
+                        person(item.element)
                     }
                 }
                 .padding(.horizontal, 16)

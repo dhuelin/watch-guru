@@ -264,12 +264,34 @@ public class TmdbMetadataProvider implements MetadataProvider {
         if (credits == null || credits.cast() == null) {
             return List.of();
         }
-        return credits.cast().stream()
+        return mergeCast(credits.cast(), limit);
+    }
+
+    /**
+     * Billing order, one entry per person. A film's credits list someone
+     * once per part (Peter Sellers three times in Dr. Strangelove); those
+     * become one entry at their first billing, the parts joined with " / "
+     * as TMDB's own site does. The limit applies after merging.
+     */
+    static List<ProviderCastMember> mergeCast(List<TmdbResponses.CastCredit> cast, int limit) {
+        java.util.LinkedHashMap<Long, java.util.List<TmdbResponses.CastCredit>> byPerson = new java.util.LinkedHashMap<>();
+        cast.stream()
                 .filter(c -> c.id() != null && c.name() != null && !c.name().isBlank())
                 .sorted(java.util.Comparator.comparing(
                         (TmdbResponses.CastCredit c) -> c.order() == null ? Integer.MAX_VALUE : c.order()))
+                .forEach(c -> byPerson.computeIfAbsent(c.id(), id -> new java.util.ArrayList<>()).add(c));
+        return byPerson.values().stream()
                 .limit(Math.max(limit, 0))
-                .map(c -> new ProviderCastMember(c.id(), c.name(), character(c), c.profilePath()))
+                .map(credits -> {
+                    TmdbResponses.CastCredit first = credits.getFirst();
+                    String characters = credits.stream()
+                            .map(TmdbMetadataProvider::character)
+                            .filter(Objects::nonNull)
+                            .distinct()
+                            .collect(java.util.stream.Collectors.joining(" / "));
+                    return new ProviderCastMember(first.id(), first.name(),
+                            characters.isEmpty() ? null : characters, first.profilePath());
+                })
                 .toList();
     }
 
