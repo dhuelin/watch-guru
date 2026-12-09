@@ -862,3 +862,13 @@
 "@%@ is taken" = "@%@ is taken";
 "That handle isn't allowed" = "That handle isn't allowed";
 "Use at least one letter" = "Use at least one letter";
+
+/* Quick status and multi-select in Library and Search (#159). */
+"Mark as watched" = "Mark as watched";
+"Select" = "Select";
+"Select titles" = "Select titles";
+"%lld selected" = "%lld selected";
+"On your watchlist" = "On your watchlist";
+"Remove %lld titles from your library?" = "Remove %lld titles from your library?";
+"Remove 1 title from your library?" = "Remove 1 title from your library?";
+"Their status and your ratings go with them. Your viewing history is kept." = "Their status and your ratings go with them. Your viewing history is kept.";

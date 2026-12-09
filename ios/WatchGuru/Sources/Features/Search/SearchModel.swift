@@ -15,6 +15,9 @@ final class SearchModel {
     /// Provider ids with an add in flight, so a second tap cannot send a second
     /// request before the first has answered.
     private(set) var adding: Set<Int64> = []
+    /// Quick statuses set from this screen (#159), by provider id, so a row
+    /// says "Watched" at once rather than after the next search.
+    private(set) var statuses: [Int64: QuickStatus] = [:]
 
     /// What people are watching this week, shown while the box is empty.
     ///
@@ -125,5 +128,67 @@ final class SearchModel {
         // refusal from the server leaves the row untouched.
         if case .failed = await offline.addToLibrary(request) { return }
         added.insert(hit.providerId)
+    }
+
+    /// The quick status a hit is known to have: one set here since the
+    /// screen opened, else the server's. Nil for anything else, including
+    /// titles not in the library.
+    func quickStatus(of hit: SearchHit) -> QuickStatus? {
+        statuses[hit.providerId] ?? QuickStatus(raw: hit.library?.status.rawValue)
+    }
+
+    /// Whether a hit is in the library, as far as this screen knows.
+    func isInLibrary(_ hit: SearchHit) -> Bool {
+        hit.library != nil || added.contains(hit.providerId) || statuses[hit.providerId] != nil
+    }
+
+    /// Gives one or many results a quick status, adding those not yet in
+    /// the library (#159).
+    ///
+    /// The rows change at once; the writes go one by one through the queue.
+    /// A result in the library is updated by its item id; one that is not,
+    /// or was added from here a moment ago, is added with the status, and
+    /// the client sets the status if the add found it already there.
+    ///
+    /// A result with a write already in flight (an add, or a quick status a
+    /// moment ago) is skipped, so two quick taps cannot race and leave the
+    /// server on the older status while the row shows the newer.
+    ///
+    /// - Returns: whether anything changed and nothing was refused, for the
+    ///   haptic.
+    @discardableResult
+    func setStatus(_ status: QuickStatus, hits: [SearchHit]) async -> Bool {
+        let changing = hits.filter { quickStatus(of: $0) != status && !adding.contains($0.providerId) }
+        guard !changing.isEmpty else { return false }
+        var previous: [Int64: QuickStatus?] = [:]
+        for hit in changing {
+            previous[hit.providerId] = statuses[hit.providerId]
+            statuses[hit.providerId] = status
+            adding.insert(hit.providerId)
+        }
+        var refused = false
+
+        for hit in changing {
+            defer { adding.remove(hit.providerId) }
+            let written: OfflineClient.Written
+            if let itemId = hit.library?.itemId {
+                written = await offline.updateLibraryItem(
+                    itemId: itemId, UpdateWatchlistItem(status: status.updateStatus))
+            } else {
+                written = await offline.addToLibrary(AddToWatchlist(
+                    providerId: hit.providerId,
+                    status: status.addStatus,
+                    titleType: AddToWatchlist.TitleType(rawValue: hit.titleType.rawValue) ?? .movie
+                ), forceStatus: true)
+            }
+            if case .failed = written {
+                // Back to what the row showed before, for this one only.
+                statuses[hit.providerId] = previous[hit.providerId] ?? nil
+                refused = true
+            } else {
+                added.insert(hit.providerId)
+            }
+        }
+        return !refused
     }
 }

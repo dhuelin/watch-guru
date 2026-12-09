@@ -853,3 +853,13 @@
 "@%@ is taken" = "@%@ ist vergeben";
 "That handle isn't allowed" = "Dieser Benutzername ist nicht erlaubt";
 "Use at least one letter" = "Mindestens einen Buchstaben verwenden";
+
+/* Quick status and multi-select in Library and Search (#159). */
+"Mark as watched" = "Als gesehen markieren";
+"Select" = "Auswählen";
+"Select titles" = "Titel auswählen";
+"%lld selected" = "%lld ausgewählt";
+"On your watchlist" = "Auf deiner Merkliste";
+"Remove %lld titles from your library?" = "%lld Titel aus der Bibliothek entfernen?";
+"Remove 1 title from your library?" = "1 Titel aus der Bibliothek entfernen?";
+"Their status and your ratings go with them. Your viewing history is kept." = "Status und Bewertungen werden mit entfernt. Dein Verlauf bleibt erhalten.";

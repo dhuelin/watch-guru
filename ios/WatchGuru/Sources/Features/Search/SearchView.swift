@@ -10,6 +10,13 @@ struct SearchView: View {
     /// The result a list row opened. A button rather than a link, so the card
     /// can show it is pressed (see `PressableCardStyle`).
     @State private var opened: ProviderTitle?
+    /// Multi-select (#159). Kept by provider id with the hit itself, so a
+    /// selection can be built across several searches ("Lost", then
+    /// "Fringe") and marked in one go.
+    @State private var selecting = false
+    @State private var selection: [Int64: SearchHit] = [:]
+    /// Bumped when a quick status lands, for the haptic.
+    @State private var statusChanges = 0
     /// Posters or rows, once chosen on this device; empty until then, so the
     /// screen keeps its own default (see `layout(for:)`).
     @AppStorage(CollectionLayout.searchKey) private var chosenLayout = ""
@@ -22,7 +29,8 @@ struct SearchView: View {
                 ProgressView()
             }
         }
-        .navigationTitle("Search")
+        // The large title stays, as in Photos and Mail; only its words change.
+        .navigationTitle(selecting ? selectionTitle(selection.count) : String(localized: "Search"))
         .task {
             if model == nil {
                 let fresh = SearchModel(client: session.client, offline: session.offline)
@@ -74,10 +82,28 @@ struct SearchView: View {
         }
         .searchable(text: $model.query, prompt: "Search films and series")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                CollectionLayoutButton(layout: shown) { chosenLayout = $0.rawValue }
+            if selecting {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { endSelecting() }
+                        .fontWeight(.semibold)
+                }
+                SelectionActions(count: selection.count) { status in
+                    apply(status, to: Array(selection.values), model: model)
+                }
+            } else {
+                ToolbarItem(placement: .topBarTrailing) {
+                    CollectionLayoutButton(layout: shown) { chosenLayout = $0.rawValue }
+                }
+                if model.visible.value?.isEmpty == false {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Select") { selecting = true }
+                    }
+                }
             }
         }
+        // The selection's actions take the tab bar's place, as in Photos.
+        .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
+        .sensoryFeedback(.success, trigger: statusChanges)
         // A provider title, never a bare number: a hit's id is TMDB's, and the
         // detail screen takes ours. ProviderTitleView turns one into the other.
         .navigationDestination(for: ProviderTitle.self) { title in
@@ -109,52 +135,72 @@ struct SearchView: View {
             }
             LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
                 ForEach(hits, id: \.providerId) { hit in
-                    let alreadyAdded = hit.library != nil || model.added.contains(hit.providerId)
+                    let alreadyAdded = model.isInLibrary(hit)
+                    let caption = PosterCell(url: hit.posterUrl.flatMap(URL.init(string:)), title: hit.title) {
+                        if alreadyAdded {
+                            Text(libraryCaption(model.quickStatus(of: hit)))
+                                .font(.caption)
+                                .foregroundStyle(.tint)
+                        } else {
+                            Text(hit.subtitle)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     // The add control on the poster's corner, beside the
                     // link rather than inside it, so a tap on it adds instead
                     // of opening; 44pt, on a material so it reads on any art.
                     ZStack(alignment: .topTrailing) {
-                        NavigationLink(value: ProviderTitle(hit)) {
-                            PosterCell(url: hit.posterUrl.flatMap(URL.init(string:)), title: hit.title) {
-                                if alreadyAdded {
-                                    Text("In your library")
-                                        .font(.caption)
-                                        .foregroundStyle(.tint)
-                                } else {
-                                    Text(hit.subtitle)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
+                        if selecting {
+                            Button {
+                                toggle(hit)
+                            } label: {
+                                caption
+                                    .overlay(alignment: .topLeading) {
+                                        SelectionMark(isSelected: selection[hit.providerId] != nil, onArtwork: true)
+                                            .padding(6)
+                                    }
                             }
+                            .buttonStyle(.plain)
+                        } else {
+                            NavigationLink(value: ProviderTitle(hit)) {
+                                caption
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
 
-                        Group {
-                            if alreadyAdded {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundStyle(.tint)
-                                    .accessibilityHidden(true)
-                            } else if model.adding.contains(hit.providerId) {
-                                ProgressView()
-                            } else {
-                                Button {
-                                    Task { await model.addToLibrary(hit) }
-                                } label: {
-                                    Image(systemName: "plus")
+                        // No add control while selecting: a tap there would add
+                        // one title instead of ticking it.
+                        if !selecting {
+                            Group {
+                                if alreadyAdded {
+                                    Image(systemName: "checkmark")
                                         .font(.system(size: 16, weight: .bold))
-                                        .frame(width: 44, height: 44)
-                                        .contentShape(Circle())
+                                        .foregroundStyle(.tint)
+                                        .accessibilityHidden(true)
+                                } else if model.adding.contains(hit.providerId) {
+                                    ProgressView()
+                                } else {
+                                    Button {
+                                        Task { await model.addToLibrary(hit) }
+                                    } label: {
+                                        Image(systemName: "plus")
+                                            .font(.system(size: 16, weight: .bold))
+                                            .frame(width: 44, height: 44)
+                                            .contentShape(Circle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .foregroundStyle(.tint)
+                                    .accessibilityLabel("Add \(hit.title) to your library")
                                 }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(.tint)
-                                .accessibilityLabel("Add \(hit.title) to your library")
                             }
+                            .frame(width: 44, height: 44)
+                            .background(.regularMaterial, in: Circle())
+                            .padding(4)
                         }
-                        .frame(width: 44, height: 44)
-                        .background(.regularMaterial, in: Circle())
-                        .padding(4)
                     }
+                    .modifier(itemMenu(hit, model: model))
+                    .modifier(itemAccessibility(hit, model: model))
                 }
             }
             .padding()
@@ -179,21 +225,25 @@ struct SearchView: View {
                 // The server's entry covers anything added before this screen
                 // opened, on this device or another; `added` covers what was added
                 // since, without waiting for a reload.
-                let alreadyAdded = hit.library != nil || model.added.contains(hit.providerId)
+                let alreadyAdded = model.isInLibrary(hit)
                 SearchResultRow(
                     hit: hit,
                     alreadyAdded: alreadyAdded,
+                    libraryCaption: libraryCaption(model.quickStatus(of: hit)),
                     isAdding: model.adding.contains(hit.providerId),
-                    open: { opened = ProviderTitle(hit) },
+                    selectionMark: selecting ? selection[hit.providerId] != nil : nil,
+                    open: { if selecting { toggle(hit) } else { opened = ProviderTitle(hit) } },
                     add: { Task { await model.addToLibrary(hit) } }
                 )
                 // The row pads itself, so the pressed tint reaches the card's
                 // edges.
                 .listRowInsets(EdgeInsets())
+                .modifier(itemMenu(hit, model: model))
+                .modifier(itemAccessibility(hit, model: model))
                 // Kept as a shortcut beside the visible button. On its own it was
                 // the only way to add from here, and nothing on screen said so.
                 .swipeActions(edge: .trailing) {
-                    if !alreadyAdded {
+                    if !alreadyAdded && !selecting {
                         Button {
                             Task { await model.addToLibrary(hit) }
                         } label: {
@@ -205,12 +255,83 @@ struct SearchView: View {
             }
         }
     }
+
+    // MARK: - Quick status and selection (#159)
+
+    /// "Watched", "On your watchlist", or "In your library" for any other
+    /// status.
+    private func libraryCaption(_ status: QuickStatus?) -> LocalizedStringKey {
+        switch status {
+        case .watched: "Watched"
+        case .watchlist: "On your watchlist"
+        case nil: "In your library"
+        }
+    }
+
+    /// A long press on a result: its preview, the two quick statuses, and
+    /// Select.
+    private func itemMenu(_ hit: SearchHit, model: SearchModel) -> some ViewModifier {
+        TitleContextMenu(isEnabled: !selecting) {
+            QuickStatusMenuItems(current: model.quickStatus(of: hit)) { status in
+                apply(status, to: [hit], model: model)
+            }
+            Button {
+                selection = [hit.providerId: hit]
+                selecting = true
+            } label: {
+                Label("Select", systemImage: "checkmark.circle")
+            }
+        } preview: {
+            TitlePreviewCard(
+                posterURL: hit.posterUrl.flatMap(URL.init(string:)),
+                title: hit.title,
+                subtitle: hit.subtitle,
+                overview: hit.overview
+            )
+        }
+    }
+
+    private func itemAccessibility(_ hit: SearchHit, model: SearchModel) -> some ViewModifier {
+        QuickStatusAccessibility(
+            isSelecting: selecting,
+            isSelected: selection[hit.providerId] != nil,
+            current: model.quickStatus(of: hit),
+            set: { apply($0, to: [hit], model: model) }
+        )
+    }
+
+    private func toggle(_ hit: SearchHit) {
+        if selection[hit.providerId] != nil {
+            selection[hit.providerId] = nil
+        } else {
+            selection[hit.providerId] = hit
+        }
+    }
+
+    private func endSelecting() {
+        selecting = false
+        selection = [:]
+    }
+
+    private func apply(_ status: QuickStatus, to hits: [SearchHit], model: SearchModel) {
+        endSelecting()
+        guard !hits.isEmpty else { return }
+        Task {
+            if await model.setStatus(status, hits: hits) { statusChanges += 1 }
+            // The Library and Up Next pick the change up on their next look.
+            session.watchRevision += 1
+        }
+    }
 }
 
 private struct SearchResultRow: View {
     let hit: SearchHit
     let alreadyAdded: Bool
+    /// What the third line says when the title is in the library.
+    let libraryCaption: LocalizedStringKey
     let isAdding: Bool
+    /// Nil when not selecting; otherwise whether this row is ticked.
+    let selectionMark: Bool?
     let open: () -> Void
     let add: () -> Void
 
@@ -222,14 +343,21 @@ private struct SearchResultRow: View {
             // other, so each keeps its own tap and only the opening part
             // darkens under the finger.
             Button(action: open) {
-                details
-                    .padding(EdgeInsets(top: TitleRowMetrics.padding.top, leading: TitleRowMetrics.padding.leading,
-                                        bottom: TitleRowMetrics.padding.bottom, trailing: 8))
+                HStack(spacing: 12) {
+                    if let selectionMark {
+                        SelectionMark(isSelected: selectionMark)
+                    }
+                    details
+                }
+                .padding(EdgeInsets(top: TitleRowMetrics.padding.top, leading: TitleRowMetrics.padding.leading,
+                                    bottom: TitleRowMetrics.padding.bottom, trailing: 8))
             }
             .buttonStyle(PressableCardStyle())
 
-            addControl
-                .padding(.trailing, 4)
+            if selectionMark == nil {
+                addControl
+                    .padding(.trailing, 4)
+            }
         }
     }
 
@@ -252,7 +380,7 @@ private struct SearchResultRow: View {
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 // Words as well as the check, which on its own reads as
                 // "selected" as easily as "tracked".
-                Text("In your library")
+                Text(libraryCaption)
                     .font(.caption)
                     .foregroundStyle(.tint)
                     .opacity(alreadyAdded ? 1 : 0)

@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
+import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.CollectionLayout
 import dev.huelin.watchguru.data.LayoutStore
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
+import dev.huelin.watchguru.ui.components.QuickStatus
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import kotlinx.coroutines.Job
@@ -50,6 +52,8 @@ class LibraryViewModel @Inject constructor(
     fun setFilter(status: WatchlistControllerApi.StatusListWatchlist?) {
         if (_filter.value == status) return
         _filter.value = status
+        // A new filter hides ticked titles; a new filter starts afresh.
+        _selection.value = null
         refresh()
     }
 
@@ -94,6 +98,63 @@ class LibraryViewModel @Inject constructor(
             if (repository.removeFromLibrary(item.id) is OfflineRepository.Written.Failed) {
                 _items.value = UiState.Content(before)
             }
+        }
+    }
+
+    /**
+     * The library items ticked for a quick status (#159), or null when not
+     * selecting. Held here rather than in the screen so a rotation keeps it.
+     */
+    private val _selection = MutableStateFlow<Set<Long>?>(null)
+    val selection: StateFlow<Set<Long>?> = _selection.asStateFlow()
+
+    /** A long press: start selecting, with that title ticked. */
+    fun startSelection(itemId: Long) {
+        _selection.value = setOf(itemId)
+    }
+
+    /** A tap while selecting. Unticking the last one leaves selection, as Photos does. */
+    fun toggleSelection(itemId: Long) {
+        val current = _selection.value ?: return
+        _selection.value = (if (itemId in current) current - itemId else current + itemId).ifEmpty { null }
+    }
+
+    fun clearSelection() {
+        _selection.value = null
+    }
+
+    /**
+     * Gives every ticked title one of the quick statuses, optimistically.
+     *
+     * The rows change at once, and one the filter no longer covers leaves the
+     * list. Sent one by one through the queue, so a selection made offline
+     * still lands; a refusal from the server reloads, so the screen shows
+     * what was actually kept.
+     */
+    fun applyToSelection(status: QuickStatus) {
+        val ids = _selection.value ?: return
+        _selection.value = null
+        val before = _items.value.contentOrNull() ?: return
+        val changing = before.filter { it.id in ids && it.status != status.status }
+        if (changing.isEmpty()) return
+
+        val filter = _filter.value
+        val after = before.mapNotNull { item ->
+            when {
+                item.id !in ids -> item
+                filter != null && filter.value != status.status.value -> null
+                else -> item.copy(status = status.status)
+            }
+        }
+        _items.value = if (after.isEmpty()) UiState.Empty else UiState.Content(after)
+
+        viewModelScope.launch {
+            val update = UpdateWatchlistItem(status = UpdateWatchlistItem.Status.valueOf(status.status.name))
+            var refused = false
+            for (item in changing) {
+                if (repository.updateLibraryItem(item.id, update) is OfflineRepository.Written.Failed) refused = true
+            }
+            if (refused) refresh()
         }
     }
 }
