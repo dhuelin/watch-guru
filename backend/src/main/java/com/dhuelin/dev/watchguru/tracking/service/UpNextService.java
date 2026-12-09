@@ -14,10 +14,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * What to watch next, across every series a user is part-way through.
@@ -99,26 +97,10 @@ public class UpNextService {
         return result.size() > limit ? result.subList(0, limit) : result;
     }
 
-    /**
-     * The first aired, unwatched episode in broadcast order.
-     *
-     * <p>Broadcast order, not "one after the highest watched": someone who
-     * jumped ahead to S03E05 has still not seen season one, and the next thing
-     * to watch is S01E01. Specials are skipped — they are optional viewing, and
-     * offering one as the next episode of a series someone is working through
-     * is wrong.
-     */
+    /** What to watch next, by the rule {@link NextEpisode} keeps for both screens. */
     private Episode nextEpisode(Long userId, Long titleId) {
-        Set<Long> watched = new HashSet<>(episodeWatches.findWatchedEpisodeIdSet(userId, titleId));
-        for (Episode episode : episodes.findAiredByTitleId(titleId)) {
-            if (episode.getSeasonNumber() != null && episode.getSeasonNumber() == 0) {
-                continue;
-            }
-            if (!watched.contains(episode.getId())) {
-                return episode;
-            }
-        }
-        return null;
+        return NextEpisode.of(episodes.findAiredByTitleId(titleId),
+                episodeWatches.findByUserIdAndTitleId(userId, titleId));
     }
 
     /**

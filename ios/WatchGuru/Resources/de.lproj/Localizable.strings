@@ -187,7 +187,8 @@
 "Your webhook URL" = "Deine Webhook-URL";
 
 /* MARK: SignIn */
-"Know what you've watched and where you left off." = "Wisse, was du gesehen hast und wo du stehengeblieben bist.";
+"Always know which episode you're on." = "Immer wissen, bei welcher Folge du bist.";
+"Track films and series, see where to stream them, and share what you watch with friends." = "Behalte Filme und Serien im Blick, sieh, wo sie laufen, und teile mit Freunden, was du schaust.";
 "Sign in with Apple" = "Mit Apple anmelden";
 "Watch Guru" = "Watch Guru";
 
@@ -215,6 +216,8 @@
 "Signed in as %@" = "Angemeldet als %@";
 "That did not work. Try again." = "Das hat nicht geklappt. Versuch es noch einmal.";
 "That sync did not work. Try again." = "Diese Synchronisierung hat nicht geklappt. Versuch es noch einmal.";
+"Syncing your Plex history…" = "Dein Plex-Verlauf wird synchronisiert…";
+"Read %lld of %lld viewings, %lld recorded so far" = "%lld von %lld Einträgen gelesen, bisher %lld erfasst";
 "Syncing also runs by itself every 15 minutes." = "Die Synchronisierung läuft außerdem alle 15 Minuten von selbst.";
 "Remote Access must be on in your Plex server's settings, so Watch Guru can reach it." = "In den Einstellungen deines Plex-Servers muss der Fernzugriff an sein, damit Watch Guru ihn erreicht.";
 "Use a webhook instead" = "Stattdessen einen Webhook nutzen";
@@ -234,6 +237,9 @@
 "iOS is not allowing Watch Guru to notify you." = "iOS erlaubt Watch Guru nicht, dich zu benachrichtigen.";
 "Muted series" = "Stummgeschaltete Serien";
 "Notify me about new episodes" = "Über neue Folgen benachrichtigen";
+"About" = "Handlung";
+"On" = "Ein";
+"Off" = "Aus";
 "Turn a series off on its own screen. Switching one back on here removes it from this list." = "Eine Serie schaltest du auf ihrem eigenen Bildschirm ab. Schaltest du sie hier wieder ein, verschwindet sie aus dieser Liste.";
 "You have not muted anything. Every series in your library can notify you." = "Du hast nichts stummgeschaltet. Jede Serie in deiner Bibliothek kann dich benachrichtigen.";
 
@@ -322,13 +328,20 @@
 "Saved for today. It will be sent when you are back online." = "Für heute gespeichert. Wird gesendet, sobald du wieder online bist.";
 "Offers in %@." = "Angebote in dieser Region: %@.";
 /* Profile */
-"Your viewing" = "Was du gesehen hast";
 "Connections" = "Verbindungen";
 "Data" = "Daten";
 /* History */
 "Rewatch" = "Erneut gesehen";
 /* Stats */
-"Time watched" = "Gesehene Zeit";
+"Time watched · %@" = "Geschaut · %@";
+"That's %lld days of stories." = "Das sind %lld Tage voller Geschichten.";
+"%lld hours of films and series, tracked with Watch Guru." = "%lld Stunden Filme und Serien, festgehalten mit Watch Guru.";
+"Share" = "Teilen";
+"Every day you watched" = "Jeder Tag, an dem du geschaut hast";
+"Last 26 weeks" = "Letzte 26 Wochen";
+"Less" = "Weniger";
+"More" = "Mehr";
+"Watched on %lld of the last %lld days" = "An %lld der letzten %lld Tage geschaut";
 "Hours" = "Stunden";
 /* Failures */
 "Offline" = "Offline";
@@ -599,3 +612,148 @@
 "Shown on your profile. Your Friends profile has its own name." = "Wird in deinem Profil angezeigt. Dein Freunde-Profil hat einen eigenen Namen.";
 "Couldn't change your name" = "Name konnte nicht geändert werden";
 "Your name is unchanged. Please try again." = "Dein Name ist unverändert. Bitte versuch es noch einmal.";
+
+/* Taste setup (#120): the swipe deck after the first sign-in, and Profile > Tune your taste. */
+"Tune your taste" = "Geschmack verfeinern";
+"Skip setup" = "Einrichtung überspringen";
+"Let's learn your taste" = "Lass uns deinen Geschmack kennenlernen";
+"Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next." = "Wische durch ein paar Serien und Filme. Watch Guru füllt deine Bibliothek und schlägt dir immer besser vor, was du als Nächstes schauen kannst.";
+"Seen it" = "Gesehen";
+"Want it" = "Will ich sehen";
+"Not for me" = "Nichts für mich";
+"Get started" = "Los geht's";
+"Takes about two minutes. You can do it again in Profile." = "Dauert etwa zwei Minuten. Du kannst es im Profil jederzeit wiederholen.";
+"Skip" = "Überspringen";
+"What do you watch?" = "Was schaust du?";
+"A head start for your first cards. Optional." = "Ein Vorsprung für deine ersten Karten. Freiwillig.";
+"Series or movies" = "Serien oder Filme";
+"Movies" = "Filme";
+"Both" = "Beides";
+"Genres you like" = "Genres, die du magst";
+"Start swiping" = "Wischen starten";
+"Action" = "Action";
+"Animation" = "Animation";
+"Comedy" = "Komödie";
+"Crime" = "Krimi";
+"Documentary" = "Dokumentation";
+"Drama" = "Drama";
+"Family" = "Familie";
+"Fantasy" = "Fantasy";
+"History & war" = "Geschichte & Krieg";
+"Horror" = "Horror";
+"Mystery" = "Mystery";
+"Reality & talk" = "Reality & Talk";
+"Romance" = "Romantik";
+"Sci-fi" = "Sci-Fi";
+"Thriller" = "Thriller";
+"Undo last swipe" = "Letztes Wischen rückgängig machen";
+"%lld of about %lld" = "%lld von etwa %lld";
+"Learning" = "Lerne";
+"Swipe to start" = "Wische, um zu beginnen";
+"Want to watch" = "Will ich sehen";
+"Not interested" = "Kein Interesse";
+"Don't know it" = "Kenne ich nicht";
+"Don't know" = "Kenne ich nicht";
+"Show details" = "Details anzeigen";
+"That's all for now" = "Das war's fürs Erste";
+"You have sorted every card we had. More arrive as new titles come out." = "Du hast alle Karten sortiert, die wir hatten. Neue kommen, sobald neue Titel erscheinen.";
+"See your taste" = "Deinen Geschmack ansehen";
+"Marked as seen" = "Als gesehen markiert";
+"Added to your watchlist" = "Zu deiner Merkliste hinzugefügt";
+"Not for you. It can come back in a few months." = "Nichts für dich. Der Titel kann in ein paar Monaten wiederkommen.";
+"Skipped" = "Übersprungen";
+"Drag the card, or use the buttons" = "Ziehe die Karte oder nutze die Tasten";
+"Movie" = "Film";
+"Tap for details" = "Für Details tippen";
+"Shows everything about this title" = "Zeigt alles über diesen Titel";
+"Because you liked %@" = "Weil dir %@ gefallen hat";
+"Picked for you" = "Für dich ausgewählt";
+"In your genres" = "In deinen Genres";
+"Trying something new" = "Mal etwas Neues";
+"SEEN" = "GESEHEN";
+"NOPE" = "NÖ";
+"WANT" = "WILL";
+"Close" = "Schließen";
+"Your library is ready" = "Deine Bibliothek ist bereit";
+"Seen" = "Gesehen";
+"Your top genres" = "Deine Top-Genres";
+"Sharpen it any time in Profile, under Tune your taste. Titles you passed on can come back later, and Search always shows everything." = "Du kannst ihn jederzeit im Profil unter „Geschmack verfeinern“ schärfen. Abgelehnte Titel können später wiederkommen, und die Suche zeigt immer alles.";
+"Go to Up Next" = "Zu „Als Nächstes“";
+"Keep swiping" = "Weiter wischen";
+"You like %@." = "Du magst %@.";
+"No preference" = "Keine Vorliebe";
+"So far" = "Bisher";
+"Some answers could not be saved. Check your connection." = "Einige Antworten konnten nicht gespeichert werden. Prüfe deine Verbindung.";
+"Still watching it? Keep it in Up Next" = "Schaust du sie noch? In „Als Nächstes“ behalten";
+"Your taste is updated" = "Dein Geschmack ist aktualisiert";
+/* Log sheet after marking an episode */
+"Watched · %@" = "Gesehen · %@";
+"Watched" = "Gesehen";
+"%@ · Today, %@" = "%@ · Heute, %@";
+"Next: %@ %@" = "Weiter: %@ %@";
+"%lld-day streak" = "%lld Tage in Folge";
+"Your longest yet." = "Deine längste Strähne bisher.";
+"Your best is %lld days." = "Dein Rekord sind %lld Tage.";
+"%lld / 10" = "%lld / 10";
+"%lld out of 10" = "%lld von 10";
+"Saved. It will be sent when you are back online." = "Gespeichert. Wird gesendet, sobald du wieder online bist.";
+"Slide across the stars, or tap. Half a star is an odd number." = "Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl.";
+
+/* Profile summary */
+"Diary" = "Tagebuch";
+"See your whole diary" = "Ganzes Tagebuch ansehen";
+"Opens your statistics" = "Öffnet deine Statistik";
+"Past 12 months" = "Letzte 12 Monate";
+"%@ h" = "%@ Std.";
+/* Friends feed cards */
+"Opens their profile" = "Öffnet das Profil";
+"See all recommendations" = "Alle Empfehlungen ansehen";
+"%@, watched in the last day" = "%@, hat in den letzten 24 Stunden etwas gesehen";
+"Adds %@ to your watchlist" = "Fügt %@ deiner Merkliste hinzu";
+"watched · %@" = "gesehen · %@";
+"%lld episodes" = "%lld Folgen";
+"%@ recommends to you" = "%@ empfiehlt dir";
+"“%@”" = "„%@“";
+"Add to watchlist" = "Auf die Merkliste";
+
+/* Favourite four */
+"Add a favourite" = "Favorit hinzufügen";
+"Drag to change the order." = "Ziehen, um die Reihenfolge zu ändern.";
+"Edit" = "Bearbeiten";
+"Favourite four" = "Meine Top 4";
+"From your library" = "Aus deiner Bibliothek";
+"Nothing in your library matches." = "Keine Treffer in deiner Bibliothek.";
+"Pick up to four titles from your library." = "Wähle bis zu vier Titel aus deiner Bibliothek.";
+"Search your library" = "Bibliothek durchsuchen";
+"Your favourites are unchanged. Please try again." = "Deine Favoriten sind unverändert. Bitte versuch es noch einmal.";
+"Your four" = "Deine Top 4";
+"Your library is empty. Add titles first, then pick your favourites." = "Deine Bibliothek ist leer. Füge zuerst Titel hinzu und wähle dann deine Favoriten.";
+"Couldn't save your favourites" = "Favoriten konnten nicht gespeichert werden";
+
+/* Log sheet review */
+"Rate this episode" = "Folge bewerten";
+"How was it?" = "Wie war's?";
+"Hooked" = "Gefesselt";
+"Mind-blown" = "Umgehauen";
+"Laughed" = "Gelacht";
+"Moved" = "Berührt";
+"Tense" = "Angespannt";
+"Meh" = "Na ja";
+"Note" = "Notiz";
+"What stayed with you? Only you see this." = "Was ist hängen geblieben? Nur du siehst das.";
+"Couldn't save your review. It will be tried again when you close this." = "Deine Reaktion konnte nicht gespeichert werden. Wir versuchen es beim Schließen noch einmal.";
+/* Cast row */
+"Cast" = "Besetzung";
+"%@ as %@" = "%@ als %@";
+/* Settings screen */
+"Settings" = "Einstellungen";
+
+/* Likes on feed cards */
+"Like" = "Gefällt mir";
+"Likes: %lld" = "„Gefällt mir“-Angaben: %lld";
+/* Friends who watched (title screen) */
+"Friends who watched" = "Von Freunden gesehen";
+"%@ watched this" = "%@ hat das gesehen";
+"%@ and %@ watched this" = "%1$@ und %2$@ haben das gesehen";
+"%@ and %lld others watched this" = "%1$@ und %2$lld weitere haben das gesehen";
+"1 episode" = "1 Folge";

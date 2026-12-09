@@ -62,7 +62,7 @@ struct RecommendationsView: View {
                         }
                     }
                 }
-                .refreshable { await load() }
+                .pullToRefresh { await load() }
             }
         }
         .navigationTitle("Recommended to you")

@@ -79,6 +79,9 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       HOMEBREW_NO_AUTO_UPDATE: '1'
+      # A stored Apple Development certificate (see "Install the signing
+      # certificate"). Without it the run falls back to a throwaway one.
+      HAS_DEV_CERT: ${{ secrets.IOS_DEV_CERT_P12 != '' }}
     defaults:
       run:
         working-directory: ios
@@ -126,6 +129,78 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
 
+      # The archive signs for development before the export re-signs it for
+      # the App Store in Apple's cloud, so it needs an Apple Development
+      # identity. Xcode refuses to archive ad-hoc signed. A fresh runner has
+      # none, and Xcode would create a new certificate with the API key on
+      # every run: they piled up until Apple refused new ones (2026-12-09),
+      # and revoking them sends the account holder an e-mail each time. So
+      # one long-lived certificate is stored as a secret and imported into a
+      # throwaway keychain: Xcode finds it and creates nothing.
+      #   IOS_DEV_CERT_P12       base64 of an exported .p12 (identity + key)
+      #   IOS_DEV_CERT_PASSWORD  the .p12's password
+      # docs/DEPLOYMENT.md#the-signing-certificate-once-a-year
+      - name: Install the signing certificate
+        if: env.HAS_DEV_CERT == 'true'
+        env:
+          IOS_DEV_CERT_P12: ${{ secrets.IOS_DEV_CERT_P12 }}
+          IOS_DEV_CERT_PASSWORD: ${{ secrets.IOS_DEV_CERT_PASSWORD }}
+        run: |
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          kcpass=$(uuidgen)
+          echo "::add-mask::$kcpass"
+          security create-keychain -p "$kcpass" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$kcpass" "$kc"
+          trap 'rm -f "$RUNNER_TEMP/dev.p12"' EXIT
+          printf '%s' "$IOS_DEV_CERT_P12" | base64 --decode > "$RUNNER_TEMP/dev.p12"
+          # Exporting the key row instead of the certificate row in Keychain
+          # Access gives a .p12 with no certificate in it (2026-12-09).
+          certs=$(/usr/bin/openssl pkcs12 -in "$RUNNER_TEMP/dev.p12" -passin env:IOS_DEV_CERT_PASSWORD -nokeys 2>/dev/null | grep -c 'BEGIN CERTIFICATE' || true)
+          keys=$(/usr/bin/openssl pkcs12 -in "$RUNNER_TEMP/dev.p12" -passin env:IOS_DEV_CERT_PASSWORD -nocerts -nodes 2>/dev/null | grep -c 'BEGIN.*PRIVATE KEY' || true)
+          echo "IOS_DEV_CERT_P12 holds $certs certificate(s) and $keys private key(s)."
+          if [ "$certs" -lt 1 ] || [ "$keys" -lt 1 ]; then
+            echo "::error::IOS_DEV_CERT_P12 must hold the certificate and its private key (has $certs and $keys; 0 and 0 means a wrong password or an unreadable file). In Keychain Access → My Certificates, export the certificate row itself. See docs/DEPLOYMENT.md."
+            exit 1
+          fi
+          security import "$RUNNER_TEMP/dev.p12" -P "$IOS_DEV_CERT_PASSWORD" -A -f pkcs12 -k "$kc"
+          rm -f "$RUNNER_TEMP/dev.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$kcpass" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -d user -s "$kc"
+          # An unusable identity would make Xcode quietly create certificates
+          # again, with nothing revoking them: stop here instead.
+          identities=$(security find-identity -v -p codesigning "$kc")
+          echo "$identities" | tail -1
+          n=$(echo "$identities" | awk '/valid identities found/ {print $1}')
+          if [ "${n:-0}" -lt 1 ]; then
+            echo "::error::IOS_DEV_CERT_P12 holds no valid signing identity (expired or revoked?). See docs/DEPLOYMENT.md."
+            exit 1
+          fi
+          # One warning a month ahead, not a failed build on the day.
+          security find-certificate -a -p "$kc" > "$RUNNER_TEMP/dev.pem"
+          if ! openssl x509 -in "$RUNNER_TEMP/dev.pem" -noout -checkend 2592000 > /dev/null; then
+            echo "::warning::The CI signing certificate expires on $(openssl x509 -in "$RUNNER_TEMP/dev.pem" -noout -enddate | cut -d= -f2). Replace IOS_DEV_CERT_P12 (docs/DEPLOYMENT.md)."
+          fi
+
+      # Fallback while IOS_DEV_CERT_P12 is not set: Xcode makes a throwaway
+      # certificate, so clear earlier runs' leftovers here and revoke this
+      # run's own at the end (one Apple e-mail per build). Only "Created via
+      # API" development certificates are touched (tools/asc-certificates.py).
+      - name: Free a certificate slot
+        if: env.HAS_DEV_CERT != 'true'
+        env:
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+        run: |
+          python3 -m venv "$RUNNER_TEMP/asc"
+          "$RUNNER_TEMP/asc/bin/pip" install --quiet pyjwt cryptography
+          # --hours must stay above the longest signing job on the team
+          # (this job's timeout is 45 minutes), or another run's fresh
+          # certificate could be revoked mid-build. A failure here only warns:
+          # the archive may still find a free slot.
+          "$RUNNER_TEMP/asc/bin/python" ../tools/asc-certificates.py revoke-stale --hours 2 \
+            || echo "::warning::Could not clear old development certificates; the archive may hit Apple's limit."
+
       # Build number = run number + 100. It only goes up, and the offset
       # keeps it clear of builds uploaded by hand from Xcode (1, 2, ...).
       # The version comes from project.yml, which check-version.py has just
@@ -145,6 +220,18 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             CURRENT_PROJECT_VERSION="$(( ${{ github.run_number }} + 100 ))" \
             | xcbeautify
+
+      # The whole point of the stored certificate: check Xcode really used it
+      # and made no new one (it would pile up unrevoked).
+      - name: Check no certificate was created
+        if: always() && env.HAS_DEV_CERT == 'true'
+        run: |
+          # find-certificate -a exits 0 even when nothing matches: test output.
+          if [ -n "$(security find-certificate -a -c "Apple Development: Created via API" 2>/dev/null)" ]; then
+            echo "::error::Xcode created a new development certificate despite IOS_DEV_CERT_P12. Revoke it under developer.apple.com → Certificates and check the stored certificate."
+            exit 1
+          fi
+          echo "No certificate created; signed with the stored one."
 
       # Build 102 went out with no entitlements at all (XcodeGen had written
       # an empty file), and nothing failed until Sign in with Apple did on a
@@ -209,7 +296,27 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           echo "::notice::Uploaded $(cat ../VERSION) build $(( ${{ github.run_number }} + 100 )) to App Store Connect."
 
-      - name: Remove the API key
+      - name: Revoke this run's development certificate
+        if: always() && env.HAS_DEV_CERT != 'true'
+        env:
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+        run: |
+          [ -x "$RUNNER_TEMP/asc/bin/python" ] && [ -f "$ASC_KEY_PATH" ] || exit 0
+          serials=$(security find-certificate -a -c "Apple Development: Created via API" -p 2>/dev/null \
+            | awk '/BEGIN CERT/{f=1;c=""} f{c=c $0 "\n"} /END CERT/{f=0; printf "%s", c | "openssl x509 -noout -serial"; close("openssl x509 -noout -serial")}' \
+            | sed 's/^serial=//')
+          if [ -z "$serials" ]; then
+            echo "No API-made development certificate in this runner's keychain."
+            exit 0
+          fi
+          for serial in $serials; do
+            "$RUNNER_TEMP/asc/bin/python" ../tools/asc-certificates.py revoke-serial "$serial" \
+              || echo "::warning::Could not revoke certificate $serial; the next run clears it."
+          done
+
+      - name: Remove the API key and the keychain
         if: always()
         working-directory: ${{ runner.temp }}
-        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+        run: |
+          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/dev.p12" "$RUNNER_TEMP/dev.pem"
+          [ ! -f "$RUNNER_TEMP/signing.keychain-db" ] || security delete-keychain "$RUNNER_TEMP/signing.keychain-db"

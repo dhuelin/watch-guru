@@ -144,4 +144,24 @@ class StatsPeriodIntegrationTest {
             assertThat(bucket.month()).isEqualTo(today.getMonthValue());
         });
     }
+
+    @Test
+    @DisplayName("the activity grid covers the last half year whatever the period, in local days")
+    void dailyActivityIgnoresThePeriod() {
+        // The grid always shows the same 26 weeks: a heatmap that shrank to
+        // one month under "this month" would be a different picture each tab.
+        LocalDate today = LocalDate.now(user.zone());
+        watchlist.logMovieWatched(user.getId(), lastYear.getId(),
+                today.minusDays(40).atTime(21, 0).atZone(user.zone()).toInstant(), null);
+
+        WatchStats month = stats.forUser(user.getId(), 12, StatsPeriod.MONTH);
+        WatchStats all = stats.forUser(user.getId(), 12, StatsPeriod.ALL_TIME);
+
+        assertThat(month.byDay()).isEqualTo(all.byDay());
+        // Today's viewing and the one 40 days ago; the one two years ago is
+        // outside the grid.
+        assertThat(all.byDay()).extracting(WatchStats.DayBucket::date)
+                .containsExactly(today.minusDays(40), today);
+        assertThat(all.byDay().getLast().minutes()).isEqualTo(90);
+    }
 }

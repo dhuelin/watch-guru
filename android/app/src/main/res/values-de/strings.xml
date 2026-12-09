@@ -11,7 +11,7 @@
   the Android word is the one a reader understands either way.
 
   The formal "Sie" is not used. The English copy speaks plainly and directly
-  ("Know what you've watched"), and "du" keeps that; "Sie" would make the same
+  ("Always know which episode you're on"), and "du" keeps that; "Sie" would make the same
   sentences sound like a bank's.
 -->
 <resources>
@@ -36,6 +36,7 @@
     <string name="action_mark_up_to_here">Alle bis hierhin als gesehen markieren</string>
     <string name="action_add_to_library">Zur Bibliothek hinzufügen</string>
     <string name="action_retry">Erneut versuchen</string>
+    <string name="action_ok">OK</string>
 
     <string name="empty_up_next">Nichts angefangen. Starte eine Serie, dann erscheint sie hier.</string>
     <string name="title_history">Verlauf</string>
@@ -59,7 +60,12 @@
     <string name="error_provider_down">Der Katalog war nicht erreichbar. Deine Bibliothek ist trotzdem aktuell.</string>
     <string name="error_generic">Etwas ist schiefgelaufen.</string>
 
-    <string name="sign_in_tagline">Wisse, was du gesehen hast und wo du stehengeblieben bist.</string>
+    <string name="welcome_headline">Immer wissen, bei welcher Folge du bist.</string>
+    <string name="welcome_subtitle">Behalte Filme und Serien im Blick, sieh, wo sie laufen, und teile mit Freunden, was du schaust.</string>
+    <string name="welcome_highlight_up_next">Als Nächstes</string>
+    <string name="welcome_highlight_where">Wo zu sehen</string>
+    <string name="welcome_highlight_friends">Freunde</string>
+    <string name="sign_in_progress">Anmeldung läuft…</string>
     <string name="action_sign_in_google">Mit Google anmelden</string>
     <string name="action_sign_out">Abmelden</string>
     <string name="action_delete_account">Konto löschen</string>
@@ -113,6 +119,21 @@
     <string name="stats_hero_detail">%1$s · %2$s · %3$s</string>
     <string name="stats_current_streak">Tage in Folge</string>
     <string name="stats_longest_streak">Längste Strähne</string>
+    <string name="stats_hero_label">Geschaut · %1$s</string>
+    <plurals name="stats_hero_days">
+        <item quantity="one">Das ist %1$d Tag voller Geschichten.</item>
+        <item quantity="other">Das sind %1$d Tage voller Geschichten.</item>
+    </plurals>
+    <string name="stats_share">Teilen</string>
+    <plurals name="stats_share_text">
+        <item quantity="one">%1$d Stunde Filme und Serien, festgehalten mit Watch Guru.</item>
+        <item quantity="other">%1$d Stunden Filme und Serien, festgehalten mit Watch Guru.</item>
+    </plurals>
+    <string name="stats_activity_title">Jeder Tag, an dem du geschaut hast</string>
+    <string name="stats_activity_span">Letzte 26 Wochen</string>
+    <string name="stats_activity_less">Weniger</string>
+    <string name="stats_activity_more">Mehr</string>
+    <string name="cd_stats_activity">An %1$d der letzten %2$d Tage geschaut</string>
     <string name="stats_streak_rule">Gezählt werden aufeinanderfolgende Tage mit mindestens einer Sichtung. Gestern zählt noch mit, die Strähne reißt also nicht, bevor der Tag vorbei ist.</string>
     <string name="stats_by_month">Nach Monat</string>
     <string name="stats_by_genre">Nach Genre</string>
@@ -194,6 +215,7 @@
     <string name="cd_loading">Wird geladen</string>
     <string name="cd_delete_entry">Diesen Eintrag für %1$s löschen</string>
 
+    <string name="detail_about">Handlung</string>
     <string name="detail_runtime_minutes">%1$d Min.</string>
     <string name="detail_rating_tmdb">TMDB %1$s</string>
     <string name="detail_rating_imdb">IMDb %1$s</string>
@@ -302,7 +324,6 @@
     <string name="snackbar_entry_deleted">%1$s aus deinem Verlauf gelöscht</string>
     <string name="action_edit_entry">Bearbeiten</string>
     <string name="action_delete_entry">Löschen</string>
-    <string name="profile_group_viewing">Was du schaust</string>
     <string name="profile_group_connections">Verbindungen</string>
     <string name="profile_group_data">Daten</string>
     <string name="profile_group_appearance">Erscheinungsbild</string>
@@ -418,7 +439,7 @@
     <string name="social_recently_watched_empty">In den letzten 30 Tagen nichts geteilt.</string>
     <string name="social_feed_watched">%1$s hat %2$s geschaut</string>
     <string name="social_feed_episode">%1$s, %2$s</string>
-    <string name="social_feed_rewatch">Erneut geschaut</string>
+    <string name="social_feed_rewatch">Erneut gesehen</string>
     <plurals name="social_feed_episodes">
         <item quantity="one">%1$d Folge von %2$s</item>
         <item quantity="other">%1$d Folgen von %2$s</item>
@@ -536,6 +557,8 @@
     <string name="plex_waiting">Angemeldet. Dein Verlauf kommt mit der ersten Synchronisierung.</string>
     <string name="plex_signed_in_as">Angemeldet als %1$s</string>
     <string name="plex_remote_access_hint">In den Einstellungen deines Plex-Servers muss der Fernzugriff an sein, damit Watch Guru ihn erreicht.</string>
+    <string name="plex_sync_running">Dein Plex-Verlauf wird synchronisiert…</string>
+    <string name="plex_sync_progress">%1$d von %2$d Einträgen gelesen, bisher %3$d erfasst</string>
     <string name="plex_schedule_note">Die Synchronisierung läuft außerdem alle 15 Minuten von selbst.</string>
     <string name="plex_no_browser">Kein Browser verfügbar, um die Plex-Anmeldung zu öffnen.</string>
     <string name="plex_unavailable">Plex kann von diesem Server aus gerade nicht verbunden werden.</string>
@@ -581,4 +604,169 @@
     <string name="edit_name_label">Name</string>
     <string name="edit_name_explainer">Wird in deinem Profil angezeigt. Dein Freunde-Profil hat einen eigenen Namen.</string>
     <string name="error_name_update">Name konnte nicht geändert werden. Bitte versuch es noch einmal.</string>
+
+    <!-- Taste setup (#120): the swipe deck after the first sign-in, and Profile > Tune your taste. -->
+    <string name="taste_profile_row">Geschmack verfeinern</string>
+    <string name="taste_profile_row_detail">Wische durch Titel für bessere Vorschläge</string>
+    <string name="taste_skip_setup">Einrichtung überspringen</string>
+    <string name="taste_welcome_title">Lass uns deinen Geschmack kennenlernen</string>
+    <string name="taste_welcome_body">Wische durch ein paar Serien und Filme. Watch Guru füllt deine Bibliothek und schlägt dir immer besser vor, was du als Nächstes schauen kannst.</string>
+    <string name="taste_welcome_footer">Dauert etwa zwei Minuten. Du kannst es im Profil jederzeit wiederholen.</string>
+    <string name="taste_seen_it">Gesehen</string>
+    <string name="taste_want_it">Will ich sehen</string>
+    <string name="taste_not_for_me">Nichts für mich</string>
+    <string name="taste_get_started">Los geht\'s</string>
+    <string name="taste_close">Schließen</string>
+    <string name="taste_no_preference">Keine Vorliebe</string>
+    <string name="taste_still_watching">Schaust du sie noch? In „Als Nächstes“ behalten</string>
+    <string name="taste_unsaved">Einige Antworten konnten nicht gespeichert werden. Prüfe deine Verbindung.</string>
+    <string name="taste_summary_title_updated">Dein Geschmack ist aktualisiert</string>
+    <string name="taste_so_far">Bisher</string>
+    <string name="taste_picks_title">Was schaust du?</string>
+    <string name="taste_picks_body">Ein Vorsprung für deine ersten Karten. Freiwillig.</string>
+    <string name="taste_kind_series">Serien</string>
+    <string name="taste_kind_movies">Filme</string>
+    <string name="taste_kind_both">Beides</string>
+    <string name="taste_kind_movie">Film</string>
+    <string name="taste_kind_one_series">Serie</string>
+    <string name="taste_genres_you_like">Genres, die du magst</string>
+    <string name="taste_start_swiping">Wischen starten</string>
+    <string name="taste_genre_action">Action</string>
+    <string name="taste_genre_animation">Animation</string>
+    <string name="taste_genre_comedy">Komödie</string>
+    <string name="taste_genre_crime">Krimi</string>
+    <string name="taste_genre_documentary">Dokumentation</string>
+    <string name="taste_genre_drama">Drama</string>
+    <string name="taste_genre_family">Familie</string>
+    <string name="taste_genre_fantasy">Fantasy</string>
+    <string name="taste_genre_history">Geschichte &amp; Krieg</string>
+    <string name="taste_genre_horror">Horror</string>
+    <string name="taste_genre_mystery">Mystery</string>
+    <string name="taste_genre_reality">Reality &amp; Talk</string>
+    <string name="taste_genre_romance">Romantik</string>
+    <string name="taste_genre_scifi">Sci-Fi</string>
+    <string name="taste_genre_thriller">Thriller</string>
+    <string name="taste_undo">Letztes Wischen rückgängig machen</string>
+    <string name="taste_progress">%1$d von etwa %2$d</string>
+    <string name="taste_done">Fertig</string>
+    <string name="taste_learning">Lerne</string>
+    <string name="taste_swipe_to_start">Wische, um zu beginnen</string>
+    <string name="taste_want_to_watch">Will ich sehen</string>
+    <string name="taste_not_interested">Kein Interesse</string>
+    <string name="taste_dont_know_it">Kenne ich nicht</string>
+    <string name="taste_dont_know">Kenne ich nicht</string>
+    <string name="taste_show_details">Details anzeigen</string>
+    <string name="taste_all_done_title">Das war\'s fürs Erste</string>
+    <string name="taste_all_done_body">Du hast alle Karten sortiert, die wir hatten. Neue kommen, sobald neue Titel erscheinen.</string>
+    <string name="taste_see_your_taste">Deinen Geschmack ansehen</string>
+    <string name="taste_feedback_seen">Als gesehen markiert</string>
+    <string name="taste_feedback_want">Zu deiner Merkliste hinzugefügt</string>
+    <string name="taste_feedback_not_interested">Nichts für dich. Der Titel kann in ein paar Monaten wiederkommen.</string>
+    <string name="taste_feedback_skipped">Übersprungen</string>
+    <string name="taste_feedback_hint">Ziehe die Karte oder nutze die Tasten</string>
+    <string name="taste_tap_for_details">Für Details tippen</string>
+    <string name="taste_reason_because">Weil dir %1$s gefallen hat</string>
+    <string name="taste_reason_picked">Für dich ausgewählt</string>
+    <string name="taste_reason_genres">In deinen Genres</string>
+    <string name="taste_reason_new">Mal etwas Neues</string>
+    <string name="taste_stamp_seen">GESEHEN</string>
+    <string name="taste_stamp_nope">NÖ</string>
+    <string name="taste_stamp_want">WILL</string>
+    <string name="taste_summary_title">Deine Bibliothek ist bereit</string>
+    <string name="taste_summary_line">Du magst %1$s.</string>
+    <string name="taste_count_seen">Gesehen</string>
+    <string name="taste_count_want">Will ich sehen</string>
+    <string name="taste_top_genres">Deine Top-Genres</string>
+    <string name="taste_summary_hint">Du kannst ihn jederzeit im Profil unter „Geschmack verfeinern“ schärfen. Abgelehnte Titel können später wiederkommen, und die Suche zeigt immer alles.</string>
+    <string name="taste_go_to_up_next">Zu „Als Nächstes“</string>
+    <string name="taste_keep_swiping">Weiter wischen</string>
+    <!-- Log sheet after marking an episode -->
+    <string name="log_watched_code">Gesehen · %1$s</string>
+    <string name="log_watched">Gesehen</string>
+    <string name="log_when">%1$s · Heute, %2$s</string>
+    <string name="log_queued">Gespeichert. Wird gesendet, sobald du wieder online bist.</string>
+    <string name="log_next">Weiter: %1$s %2$s</string>
+    <plurals name="log_streak">
+        <item quantity="one">%d Tag in Folge</item>
+        <item quantity="other">%d Tage in Folge</item>
+    </plurals>
+    <string name="log_streak_longest">Deine längste Strähne bisher.</string>
+    <plurals name="log_streak_best">
+        <item quantity="one">Dein Rekord ist %d Tag.</item>
+        <item quantity="other">Dein Rekord sind %d Tage.</item>
+    </plurals>
+    <string name="log_rating_spoken">%1$d von 10</string>
+    <string name="log_rating_hint">Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl.</string>
+    <!-- Profile summary -->
+    <string name="profile_strip_episodes">Folgen</string>
+    <string name="profile_strip_films">Filme</string>
+    <string name="profile_strip_hours_value">%1$s Std.</string>
+    <string name="profile_strip_past_year">Letzte 12 Monate</string>
+    <string name="profile_strip_streak">Tage in Folge</string>
+    <string name="profile_diary">Tagebuch</string>
+    <string name="profile_diary_all">Ganzes Tagebuch ansehen</string>
+    <string name="profile_diary_film">Film</string>
+    <!-- Friends feed cards -->
+    <string name="social_feed_person_recent">%1$s, hat in den letzten 24 Stunden etwas gesehen</string>
+    <plurals name="social_feed_card_episodes">
+        <item quantity="one">%d Folge</item>
+        <item quantity="other">%d Folgen</item>
+    </plurals>
+    <string name="social_feed_card_watched">gesehen · %1$s</string>
+    <string name="social_feed_want">Auf die Merkliste</string>
+    <string name="social_feed_want_added">Zu deiner Merkliste hinzugefügt</string>
+    <string name="social_feed_want_already">Schon in deiner Bibliothek</string>
+    <string name="social_feed_recommends">%1$s empfiehlt dir</string>
+    <string name="social_feed_quote">„%1$s“</string>
+    <string name="social_feed_see_all_recommendations">Alle Empfehlungen ansehen</string>
+    <string name="profile_favourites">Meine Top 4</string>
+    <string name="profile_favourites_edit">Bearbeiten</string>
+    <string name="profile_favourites_edit_label">Deine Top 4 bearbeiten</string>
+    <string name="profile_favourites_add">Favorit hinzufügen</string>
+    <string name="favourites_yours">Deine Top 4</string>
+    <string name="favourites_pick_hint">Wähle bis zu vier Titel aus deiner Bibliothek.</string>
+    <string name="favourites_order_hint">Mit den Pfeilen änderst du die Reihenfolge.</string>
+    <string name="favourites_from_library">Aus deiner Bibliothek</string>
+    <string name="favourites_search">Bibliothek durchsuchen</string>
+    <string name="favourites_no_match">Keine Treffer in deiner Bibliothek.</string>
+    <string name="favourites_library_empty">Deine Bibliothek ist leer. Füge zuerst Titel hinzu und wähle dann deine Favoriten.</string>
+    <string name="favourites_save_failed_title">Favoriten konnten nicht gespeichert werden</string>
+    <string name="favourites_save_failed_body">Deine Favoriten sind unverändert. Bitte versuch es noch einmal.</string>
+    <string name="favourites_move_up">%1$s nach oben verschieben</string>
+    <string name="favourites_move_down">%1$s nach unten verschieben</string>
+    <string name="favourites_remove">%1$s entfernen</string>
+    <string name="favourites_full">Vier gewählt. Entferne einen, um einen anderen zu wählen.</string>
+    <string name="log_rate_episode">Folge bewerten</string>
+    <string name="log_mood_title">Wie war\'s?</string>
+    <string name="mood_hooked">Gefesselt</string>
+    <string name="mood_mind_blown">Umgehauen</string>
+    <string name="mood_laughed">Gelacht</string>
+    <string name="mood_moved">Berührt</string>
+    <string name="mood_tense">Angespannt</string>
+    <string name="mood_meh">Na ja</string>
+    <string name="mood_chip">%1$s %2$s</string>
+    <string name="log_note_title">Notiz</string>
+    <string name="log_note_hint">Was ist hängen geblieben? Nur du siehst das.</string>
+    <string name="log_note_count">%1$d / %2$d</string>
+    <string name="log_review_failed">Deine Reaktion konnte nicht gespeichert werden. Wir versuchen es beim Schließen noch einmal.</string>
+    <string name="detail_cast">Besetzung</string>
+    <string name="detail_cast_as">%1$s als %2$s</string>
+    <string name="title_settings">Einstellungen</string>
+    <string name="social_feed_like">Gefällt mir</string>
+    <plurals name="social_feed_likes">
+        <item quantity="one">%1$d „Gefällt mir“-Angabe</item>
+        <item quantity="other">%1$d „Gefällt mir“-Angaben</item>
+    </plurals>
+    <string name="friends_watched">Von Freunden gesehen</string>
+    <string name="friends_watched_open_profile">Profil öffnen</string>
+    <string name="friends_watched_one">%1$s hat das gesehen</string>
+    <string name="friends_watched_two">%1$s und %2$s haben das gesehen</string>
+    <plurals name="friends_watched_many">
+        <item quantity="one">%1$s und %2$d weitere Person haben das gesehen</item>
+        <item quantity="other">%1$s und %2$d weitere haben das gesehen</item>
+    </plurals>
+    <plurals name="friends_watched_episodes">
+        <item quantity="one">%1$d Folge</item>
+        <item quantity="other">%1$d Folgen</item>
+    </plurals>
 </resources>

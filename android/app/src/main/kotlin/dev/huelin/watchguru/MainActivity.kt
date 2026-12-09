@@ -9,11 +9,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.data.AppearanceStore
 import dev.huelin.watchguru.ui.WatchGuruApp
+import dev.huelin.watchguru.ui.signin.AuthState
+import dev.huelin.watchguru.ui.signin.SignInViewModel
 import dev.huelin.watchguru.ui.theme.WatchGuruTheme
 import javax.inject.Inject
 
@@ -36,19 +39,28 @@ class MainActivity : ComponentActivity() {
                 Appearance.DARK -> true
             }
 
-            // Again whenever the theme changes: by default the bar icons
-            // follow the system, which leaves dark icons on a dark app when
-            // the phone is light and the app was set to dark.
-            DisposableEffect(darkTheme) {
+            // The same instance WatchGuruApp uses: both are scoped to this
+            // Activity. Read here because the welcome is always dark (see
+            // SignInScreen), so the system bars must be dark-styled while it
+            // shows, whatever the theme.
+            val signIn: SignInViewModel = hiltViewModel()
+            val authState by signIn.state.collectAsStateWithLifecycle()
+            val welcomeShowing = authState != AuthState.SignedIn && authState != AuthState.Checking
+            val barsDark = darkTheme || welcomeShowing
+
+            // Again whenever that changes: by default the bar icons follow the
+            // system, which leaves dark icons on a dark app when the phone is
+            // light and the app was set to dark.
+            DisposableEffect(barsDark) {
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(
                         Color.TRANSPARENT,
                         Color.TRANSPARENT,
-                    ) { darkTheme },
+                    ) { barsDark },
                     navigationBarStyle = SystemBarStyle.auto(
                         LIGHT_SCRIM,
                         DARK_SCRIM,
-                    ) { darkTheme },
+                    ) { barsDark },
                 )
                 onDispose {}
             }

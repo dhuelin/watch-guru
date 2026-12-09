@@ -1,38 +1,46 @@
 package dev.huelin.watchguru.ui.detail
 
+import dev.huelin.watchguru.api.models.ReviewWatch
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.models.AddToWatchlist
+import dev.huelin.watchguru.api.models.CastMemberResponse
 import dev.huelin.watchguru.api.models.SeasonsResponse
-import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.api.models.TitleProgress
 import dev.huelin.watchguru.api.models.TitleResponse
+import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.CastRepository
 import dev.huelin.watchguru.data.MyServices
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.data.valueOrNull
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.navigation.Routes
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import javax.inject.Inject
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class TitleDetailViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
     private val offline: OfflineRepository,
     private val services: MyServices,
+    private val castRepository: CastRepository,
     profileEvents: ProfileEvents,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -74,6 +82,17 @@ class TitleDetailViewModel @Inject constructor(
     private val _filmLog = MutableStateFlow<FilmLog?>(null)
     val filmLog: StateFlow<FilmLog?> = _filmLog.asStateFlow()
 
+    /**
+     * The episode just marked with the big button, for the sheet that follows
+     * it. Null when no sheet should show.
+     */
+    private val _loggedEpisode = MutableStateFlow<LoggedEpisode?>(null)
+    val loggedEpisode: StateFlow<LoggedEpisode?> = _loggedEpisode.asStateFlow()
+
+    /** The main cast; empty until read, and when it could not be. */
+    private val _cast = MutableStateFlow<List<CastMemberResponse>>(emptyList())
+    val cast: StateFlow<List<CastMemberResponse>> = _cast.asStateFlow()
+
     /** Null for films, which have no seasons. */
     private val _seasons = MutableStateFlow<SeasonsResponse?>(null)
     val seasons: StateFlow<SeasonsResponse?> = _seasons.asStateFlow()
@@ -94,6 +113,9 @@ class TitleDetailViewModel @Inject constructor(
 
     init {
         load()
+        // Once per screen, beside the title rather than after it: the cast
+        // does not depend on the region, and the screen is complete without it.
+        viewModelScope.launch { castRepository.cast(titleId).valueOrNull()?.let { _cast.value = it.distinctBy { m -> m.personId } } }
 
         // Offers are per country and are loaded once. This screen stays on the
         // back stack while the user changes their region in Profile, so
@@ -310,17 +332,157 @@ class TitleDetailViewModel @Inject constructor(
      * server owns what "next" means and the two must not disagree.
      */
     fun markNextEpisodeWatched() {
-        val next = _progress.value?.nextEpisodeId ?: return
+        val progress = _progress.value ?: return
+        val next = progress.nextEpisodeId ?: return
         if (_marking.value) return
 
         viewModelScope.launch {
             _marking.value = true
-            if (offline.markEpisodeWatched(next, titleId) is OfflineRepository.Written.Sent) {
-                refreshProgress()
+            // Read before the mark: afterwards progress points at the episode
+            // after this one.
+            val code = progress.nextEpisodeCode
+            val name = progress.nextEpisodeName
+            val written = offline.markEpisodeWatched(next, titleId)
+            // Busy until progress has moved on: before that the big button
+            // still names the episode just logged, and a second tap would log
+            // it twice. The rating on the sheet has its own busy state, so it
+            // answers throughout.
+            if (written is OfflineRepository.Written.Failed) {
+                _marking.value = false
+                return@launch
+            }
+
+            // The sheet opens as soon as the mark is in, and holds its own
+            // copy of the title's name and rating: the screen behind it
+            // reloads after a rating, and a reload that fails offline must not
+            // take the sheet with it. From the sheet's last copy when one is
+            // open, so a failed reload in between cannot blank it on Next.
+            val previous = _loggedEpisode.value
+            val title = _title.value.contentOrNull()
+            val sent = written is OfflineRepository.Written.Sent
+            _loggedEpisode.value = LoggedEpisode(
+                episodeId = next,
+                code = code,
+                name = name,
+                titleName = previous?.titleName ?: title?.primaryTitle.orEmpty(),
+                watchedAt = LocalTime.now(),
+                queued = !sent,
+                // Kept until the new figure arrives, so the line does not blink.
+                streak = previous?.streak,
+            )
+            // What was said about the episode before this one goes to the
+            // server in the background: Next must not wait on it.
+            previous?.let { saveReview(it) }
+            if (!sent) {
+                _marking.value = false
+                return@launch
+            }
+
+            refreshProgress()
+            val after = _progress.value
+            _loggedEpisode.update { logged ->
+                logged?.copy(
+                    next = after?.nextEpisodeCode?.let { LoggedEpisode.Next(it, after.nextEpisodeName) },
+                )
             }
             _marking.value = false
+            streak()?.let { streak -> _loggedEpisode.update { it?.copy(streak = streak) } }
         }
     }
+
+    /** Whether reviews are being sent; one write at a time, on the main thread. */
+    private var sendingReviews = false
+
+    /** Sheets that closed or moved on with a review the server may not have. */
+    private val closedReviews = ArrayDeque<LoggedEpisode>()
+
+    /** Changes what the open sheet says about the episode, without sending it. */
+    fun editReview(change: (LoggedEpisode.Review) -> LoggedEpisode.Review) {
+        _loggedEpisode.update { it?.copy(review = change(it.review)) }
+    }
+
+    /** Sends what the open sheet says about its episode, if anything changed. */
+    fun saveReview() {
+        _loggedEpisode.value?.let { saveReview(it) }
+    }
+
+    /**
+     * Sends rating, mood and note together for the latest viewing of the
+     * episode. Returns at once.
+     *
+     * For the open sheet, what is sent is whatever it says when the write
+     * goes out, and the loop goes round again until the server has the
+     * latest, so a quick change and change back cannot leave the first on
+     * the server. A sheet that has closed is sent from its last snapshot.
+     * Writes go one at a time, in order; repeating one is harmless.
+     */
+    private fun saveReview(logged: LoggedEpisode) {
+        if (_loggedEpisode.value?.sameViewing(logged) != true) closedReviews.addLast(logged)
+        if (sendingReviews) return
+        sendingReviews = true
+        viewModelScope.launch {
+            try {
+                sendReviews()
+            } finally {
+                sendingReviews = false
+            }
+        }
+    }
+
+    private suspend fun sendReviews() {
+        while (true) {
+            val closed = closedReviews.firstOrNull()
+            val target = closed ?: _loggedEpisode.value ?: return
+            val review = target.review
+            if (target.queued || review.sameContentAs(target.savedReview)) {
+                if (closed != null) {
+                    closedReviews.removeFirst()
+                    continue
+                }
+                return
+            }
+            val result = repository.reviewEpisodeWatch(
+                target.episodeId,
+                ReviewWatch(rating = review.rating, mood = review.mood, note = review.trimmedNote),
+            )
+            val saved = result is ApiResult.Success
+            if (closed != null) {
+                // Nowhere left to show a failure; the viewing itself is logged.
+                closedReviews.removeFirst()
+                continue
+            }
+            val open = _loggedEpisode.value
+            if (open == null || !open.sameViewing(target)) continue
+            if (saved) {
+                _loggedEpisode.update { it?.copy(savedReview = review, reviewFailed = false) }
+            } else {
+                _loggedEpisode.update { it?.copy(reviewFailed = true) }
+                return
+            }
+        }
+    }
+
+    /** Closes the sheet after a mark, sending what it still holds (typically a note). */
+    fun dismissLoggedEpisode() {
+        val closing = _loggedEpisode.value ?: return
+        _loggedEpisode.value = null
+        saveReview(closing)
+    }
+
+    /**
+     * The streak the sheet congratulates, or null when it could not be read.
+     *
+     * Streaks are whole-history whatever the period, so the smallest one is
+     * asked for: the figure wanted here is the same, for less work.
+     */
+    private suspend fun streak(): LoggedEpisode.Streak? =
+        when (val result = repository.stats(1, WatchHistoryControllerApi.PeriodGetStats.MONTH)) {
+            is ApiResult.Success -> LoggedEpisode.Streak(
+                current = result.value.currentStreakDays,
+                longest = result.value.longestStreakDays,
+            )
+            is ApiResult.Failure -> null
+        }
 
     private suspend fun refreshProgress() {
         // A film has no episode progress, and the endpoint says so with a 404
@@ -343,7 +505,52 @@ class TitleDetailViewModel @Inject constructor(
         /** The server refused it, and the user needs to know. */
         data class Failed(val failure: ApiResult.Failure) : FilmLog
     }
+
+    /**
+     * One episode just logged, as the sheet after the big button shows it.
+     *
+     * A snapshot rather than a view of the screen behind it, so the sheet
+     * stays whole whatever that screen is doing.
+     */
+    data class LoggedEpisode(
+        val episodeId: Long,
+        val code: String?,
+        val name: String?,
+        val titleName: String,
+        val watchedAt: LocalTime,
+        /** Stored on the device, waiting for a network. */
+        val queued: Boolean,
+        /** The episode after this one, once the server has said what it is. */
+        val next: Next? = null,
+        val streak: Streak? = null,
+        /** What the sheet shows, and what the server last accepted. */
+        val review: Review = Review(),
+        val savedReview: Review = Review(),
+        val reviewFailed: Boolean = false,
+    ) {
+        fun sameViewing(other: LoggedEpisode) = episodeId == other.episodeId && watchedAt == other.watchedAt
+
+        /** What the person thought of the episode: 1 to 10, one mood, a short note. */
+        data class Review(
+            val rating: Int? = null,
+            val mood: ReviewWatch.Mood? = null,
+            val note: String = "",
+        ) {
+            /** The note as sent: trimmed, null when empty. */
+            val trimmedNote: String? get() = note.trim().take(MAX_NOTE).ifEmpty { null }
+
+            /** Whether the server would store the same thing for both. */
+            fun sameContentAs(other: Review): Boolean =
+                rating == other.rating && mood == other.mood && trimmedNote == other.trimmedNote
+        }
+
+        data class Next(val code: String, val name: String?)
+        data class Streak(val current: Int, val longest: Int)
+    }
 }
+
+/** The server's limit on a note. */
+internal const val MAX_NOTE = 500
 
 /**
  * Null becomes `clearRating` rather than a null rating: the client leaves null

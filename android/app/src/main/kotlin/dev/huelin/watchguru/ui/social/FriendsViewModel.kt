@@ -3,11 +3,15 @@ package dev.huelin.watchguru.ui.social
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.FeedItemResponse
+import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.SocialRepository
+import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import kotlinx.coroutines.FlowPreview
@@ -18,6 +22,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -35,6 +40,8 @@ private const val DEBOUNCE_MS = 300L
 @HiltViewModel
 class FriendsViewModel @Inject constructor(
     private val social: SocialRepository,
+    private val catalog: WatchGuruRepository,
+    private val offline: OfflineRepository,
 ) : ViewModel() {
 
     private val _status = MutableStateFlow<UiState<SocialStatusResponse>>(UiState.Loading)
@@ -58,8 +65,23 @@ class FriendsViewModel @Inject constructor(
     private val _feedMore = MutableStateFlow(FeedMore.NONE)
     val feedMore: StateFlow<FeedMore> = _feedMore.asStateFlow()
 
+    /** The newest recommendation not yet looked at, shown as a card in the feed. */
+    private val _newestRecommendation = MutableStateFlow<RecommendationResponse?>(null)
+    val newestRecommendation: StateFlow<RecommendationResponse?> = _newestRecommendation.asStateFlow()
+
+    /** "Want to watch" taps on feed cards, by title. */
+    private val _wanted = MutableStateFlow<Map<Long, WantState>>(emptyMap())
+    val wanted: StateFlow<Map<Long, WantState>> = _wanted.asStateFlow()
+
     private val _leaving = MutableStateFlow(false)
     val leaving: StateFlow<Boolean> = _leaving.asStateFlow()
+
+    /** Likes as tapped, by feed entry, ahead of the feed itself. */
+    private val _likes = MutableStateFlow<Map<Long, Likes>>(emptyMap())
+    val likes: StateFlow<Map<Long, Likes>> = _likes.asStateFlow()
+
+    /** Entries with a like on its way; a tap meanwhile is sent after it. */
+    private val likesSending = mutableSetOf<Long>()
 
     /** A failed leave, reported once as a snackbar. */
     private val _actionFailure = MutableStateFlow<ApiResult.Failure?>(null)
@@ -71,6 +93,8 @@ class FriendsViewModel @Inject constructor(
     }
 
     fun load() {
+        // A title added here may have been removed elsewhere since.
+        _wanted.update { wanted -> wanted.filterValues { it == WantState.ADDING } }
         viewModelScope.launch {
             val current = _status.value
             if (current is UiState.Content) _status.value = UiState.Refreshing(current.value)
@@ -80,19 +104,117 @@ class FriendsViewModel @Inject constructor(
                 is ApiResult.Failure -> if (current is UiState.Content) current else UiState.Error(result)
             }
             val own = _status.value.contentOrNull()?.profile
-            if (own != null && !own.hidden && own.guidelinesAccepted) loadFeed()
+            if (own != null && !own.hidden && own.guidelinesAccepted) {
+                loadFeed()
+                loadNewestRecommendation(own.unseenRecommendations)
+            }
+        }
+    }
+
+    /**
+     * Only asked for when there is something unseen: the count is already on
+     * the status, so a user with nothing new costs no request.
+     */
+    private suspend fun loadNewestRecommendation(unseen: Int) {
+        if (unseen <= 0) {
+            _newestRecommendation.value = null
+            return
+        }
+        val result = social.recommendations(0)
+        if (result is ApiResult.Success) _newestRecommendation.value = result.value.firstOrNull { !it.seen }
+    }
+
+    /**
+     * Adds a title from the feed to the watchlist.
+     *
+     * The feed knows the title but not the caller's library, so the title is
+     * read first: one already in the library is left as it is, whatever its
+     * status, rather than moved back to the watchlist.
+     */
+    fun wantToWatch(titleId: Long) {
+        if (_wanted.value[titleId] != null) return
+        _wanted.update { it + (titleId to WantState.ADDING) }
+        viewModelScope.launch {
+            val outcome = when (val title = catalog.title(titleId)) {
+                is ApiResult.Failure -> title
+                is ApiResult.Success -> if (title.value.library != null) {
+                    WantState.ALREADY_IN_LIBRARY
+                } else {
+                    // Through the offline layer like every other add, so it is
+                    // counted, refreshes the widget, and survives a dropped
+                    // network. Queued counts as added: it will be sent.
+                    val written = offline.addToLibrary(
+                        AddToWatchlist(
+                            providerId = title.value.providerId,
+                            titleType = AddToWatchlist.TitleType.valueOf(title.value.titleType.value),
+                            status = AddToWatchlist.Status.WATCHLIST,
+                        ),
+                    )
+                    if (written is OfflineRepository.Written.Failed) written.failure else WantState.ADDED
+                }
+            }
+            when (outcome) {
+                is WantState -> _wanted.update { it + (titleId to outcome) }
+                is ApiResult.Failure -> {
+                    _wanted.update { it - titleId }
+                    _actionFailure.value = outcome
+                }
+            }
+        }
+    }
+
+    /**
+     * Flips the heart at once and sends it. Taps while one is on its way are
+     * not lost: the sender keeps going until the server agrees with what is
+     * shown.
+     */
+    fun toggleLike(item: FeedItemResponse) {
+        val shown = _likes.value[item.id] ?: Likes(item.likes, item.liked)
+        _likes.update { it + (item.id to Likes(maxOf(0, shown.count + if (shown.liked) -1 else 1), !shown.liked)) }
+        if (!likesSending.add(item.id)) return
+        viewModelScope.launch {
+            try {
+                while (true) {
+                    val wanted = _likes.value[item.id]?.liked ?: return@launch
+                    val result = social.setLiked(item.id, wanted)
+                    // Tapped again meanwhile: send that too.
+                    if (_likes.value[item.id]?.liked != wanted) continue
+                    when (result) {
+                        is ApiResult.Success -> _likes.update {
+                            it + (item.id to Likes(result.value.likes, result.value.liked))
+                        }
+                        is ApiResult.Failure -> {
+                            _likes.update { likes ->
+                                val now = likes[item.id] ?: return@update likes
+                                likes + (item.id to Likes(maxOf(0, now.count + if (wanted) -1 else 1), !wanted))
+                            }
+                            _actionFailure.value = result
+                        }
+                    }
+                    return@launch
+                }
+            } finally {
+                likesSending.remove(item.id)
+            }
         }
     }
 
     private suspend fun loadFeed() {
         val generation = ++feedGeneration
         val shown = _feed.value
+        val likesBefore = _likes.value
+        val sendingBefore = likesSending.toSet()
         val result = social.feed(null)
         if (generation != feedGeneration) return
         when (result) {
             is ApiResult.Success -> {
                 feedNext = result.value.next
                 _feedMore.value = if (feedNext == null) FeedMore.NONE else FeedMore.IDLE
+                // The fresh page knows the likes that were settled before it
+                // was asked for; any tap since, or still on its way, stays ahead.
+                _likes.update { likes ->
+                    likes.filter { (id, now) -> id in sendingBefore || id in likesSending || likesBefore[id] != now }
+                }
                 _feed.value = if (result.value.items.isEmpty()) UiState.Empty else UiState.Content(result.value.items)
             }
             // A refresh that fails keeps the entries already shown, and frees
@@ -185,3 +307,9 @@ class FriendsViewModel @Inject constructor(
 
 /** The foot of the feed: nothing more, more to fetch, fetching, or a fetch that failed. */
 enum class FeedMore { NONE, IDLE, LOADING, FAILED }
+
+/** Where a feed card's "Want to watch" stands. */
+enum class WantState { ADDING, ADDED, ALREADY_IN_LIBRARY }
+
+/** Likes on a feed entry as shown: how many, and whether the user is one of them. */
+data class Likes(val count: Int, val liked: Boolean)

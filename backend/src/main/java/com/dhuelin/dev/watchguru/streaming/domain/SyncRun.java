@@ -52,6 +52,17 @@ public class SyncRun {
     @Column(name = "items_failed", nullable = false)
     private int itemsFailed;
 
+    /**
+     * How many entries the source said there were to read when the run
+     * began, where it says. Null for a source that does not.
+     */
+    @Column(name = "items_total")
+    private Integer itemsTotal;
+
+    /** How many of them the run has been through, whatever came of each. */
+    @Column(name = "items_processed", nullable = false)
+    private int itemsProcessed;
+
     @Column(name = "error_message", columnDefinition = "text")
     private String errorMessage;
 

@@ -297,10 +297,43 @@ it sends no failure e-mails.
    tester in the group. Export compliance is already answered
    (`ITSAppUsesNonExemptEncryption` in `ios/project.yml`).
 
-The archive step signs with automatic signing on a fresh runner, which can
-leave an "Apple Development" certificate behind per run (only the
-distribution certificate is cloud-managed). Every few months, revoke stale
-ones under developer.apple.com → Certificates. Re-running a run reuses its
+### The signing certificate, once a year
+
+The archive is signed for development first and re-signed for the App Store
+in Apple's cloud at export, so the runner needs an Apple Development
+identity (Xcode refuses ad-hoc signing for an archive). Without one, Xcode
+creates a new certificate with the API key on every run: they piled up
+until Apple refused new ones (2026-12-09), and revoking them sends you an
+"Your Certificate Has Been Revoked" e-mail each time. So the workflow
+imports one stored certificate and creates nothing:
+
+1. On the Mac: Keychain Access → login → My Certificates → **Apple
+   Development: Denis Huelin** (the entry with a triangle, i.e. with its
+   private key; the newest if there are several) → right-click → Export →
+   `.p12`, with a password. Right-click the certificate row itself, not
+   the key row under it: a key-only `.p12` fails the build with "must hold
+   the certificate and its private key".
+2. `base64 -i ~/Desktop/Certificates.p12 | pbcopy`
+3. GitHub → Settings → Secrets and variables → Actions: `IOS_DEV_CERT_P12`
+   (paste) and `IOS_DEV_CERT_PASSWORD`. Then delete the `.p12` file.
+
+The certificate is valid for a year; the workflow warns 30 days ahead. Then
+make a new one in Xcode → Settings → Accounts → Manage Certificates → + →
+Apple Development, export it the same way and replace the secret. Letting
+the old one expire sends no e-mail. Revoking it (for example from Xcode on a
+new Mac) breaks CI until the secret is replaced; a build with an unusable
+certificate fails at "Install the signing certificate" rather than quietly
+creating new ones.
+
+Until `IOS_DEV_CERT_P12` is set the workflow falls back to a throwaway
+certificate per run, which `tools/asc-certificates.py` revokes at the end
+(and clears leftovers older than two hours first): builds work, but each
+sends one Apple e-mail. It only touches "Created via API" development
+certificates, never one made in Xcode or a distribution certificate.
+`python3 tools/asc-certificates.py list` (with `ASC_KEY_ID`, `ASC_ISSUER_ID`,
+`ASC_KEY_PATH`) shows them.
+
+Re-running a run reuses its
 build number, which App Store Connect rejects; start a new run instead.
 
 Xcode Cloud is not used. If App Store Connect shows an Xcode Cloud product

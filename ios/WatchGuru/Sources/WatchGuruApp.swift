@@ -15,6 +15,15 @@ struct WatchGuruApp: App {
     @State private var ads = AdsConsent()
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
 
+    /// The appearance actually applied: the user's choice, except on the
+    /// welcome, which is always dark because the logo is drawn for it.
+    private var effectiveAppearance: Appearance {
+        switch session.signIn.state {
+        case .signedOut, .signingIn, .failed: .dark
+        case .checking, .signedIn: appearance
+        }
+    }
+
     init() {
         // Before anything can log. Firebase keeps the last launch's collection
         // switch, so it is set again here from the consent answer UMP stored,
@@ -41,12 +50,14 @@ struct WatchGuruApp: App {
                 }
             }
             // At the root, sign-in included, so the choice made in Profile
-            // holds from the first frame of the next launch.
-            .preferredColorScheme(appearance.colorScheme)
+            // holds from the first frame of the next launch. The welcome is
+            // the exception: it is always dark (see SignInView), status bar
+            // included, so it overrides the choice until sign-in.
+            .preferredColorScheme(effectiveAppearance.colorScheme)
             // And on the windows themselves: what UIKit presents (share
             // sheets, the Safari sheet for Trakt sign-in, alerts) reads the
             // window's style, not SwiftUI's preference.
-            .onChange(of: appearance, initial: true) { _, appearance in
+            .onChange(of: effectiveAppearance, initial: true) { _, appearance in
                 for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
                     for window in scene.windows {
                         window.overrideUserInterfaceStyle = appearance.interfaceStyle

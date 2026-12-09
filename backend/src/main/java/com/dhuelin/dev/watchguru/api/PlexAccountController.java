@@ -10,6 +10,7 @@ import com.dhuelin.dev.watchguru.streaming.plex.PlexSyncService;
 import com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -82,7 +83,15 @@ public class PlexAccountController {
         // The first sync now rather than in up to fifteen minutes -- the reason
         // somebody connects is to see their history arrive -- but in the
         // background, so the sign-in answers at once whatever the server does.
-        connected.ifPresent(account -> sync.syncSoon(account.getId()));
+        connected.ifPresent(account -> {
+            try {
+                sync.syncSoon(account.getId());
+            } catch (RuntimeException e) {
+                // The sign-in worked; the schedule syncs within fifteen minutes.
+                LoggerFactory.getLogger(PlexAccountController.class)
+                        .warn("Could not start the first Plex sync for link {}: {}", account.getId(), e.toString());
+            }
+        });
         return status();
     }
 
@@ -102,16 +111,23 @@ public class PlexAccountController {
                 runs);
     }
 
+    /**
+     * Starts a sync and answers at once.
+     *
+     * <p>A first sync of years of viewing takes minutes, longer than a request
+     * may wait. The app follows the newest of the status's recent runs, whose
+     * progress is updated as it reads. Asking while a sync is under way joins
+     * it rather than starting a second.
+     */
     @PostMapping("/sync")
     @Operation(operationId = "syncPlexAccount")
     public Responses.SyncResultResponse syncNow() {
         LinkedStreamingAccount account = connections.find(currentUser.require())
+                .filter(LinkedStreamingAccount::isSyncable)
                 .orElseThrow(() -> new PlexConnectionService.NotAvailableException(
                         "Plex is not signed in."));
-        return sync.sync(account)
-                .map(result -> new Responses.SyncResultResponse(
-                        result.imported(), result.skipped(), result.failed(), result.problems()))
-                .orElseGet(() -> new Responses.SyncResultResponse(0, 0, 0, List.of()));
+        sync.syncSoon(account.getId());
+        return new Responses.SyncResultResponse(0, 0, 0, List.of(), true);
     }
 
     /** Signs out at plex.tv and forgets the token here. */

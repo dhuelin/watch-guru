@@ -195,7 +195,8 @@
 "Your webhook URL" = "Your webhook URL";
 
 /* MARK: SignIn */
-"Know what you've watched and where you left off." = "Know what you've watched and where you left off.";
+"Always know which episode you're on." = "Always know which episode you're on.";
+"Track films and series, see where to stream them, and share what you watch with friends." = "Track films and series, see where to stream them, and share what you watch with friends.";
 "Sign in with Apple" = "Sign in with Apple";
 "Watch Guru" = "Watch Guru";
 
@@ -223,6 +224,8 @@
 "Signed in as %@" = "Signed in as %@";
 "That did not work. Try again." = "That did not work. Try again.";
 "That sync did not work. Try again." = "That sync did not work. Try again.";
+"Syncing your Plex history…" = "Syncing your Plex history…";
+"Read %lld of %lld viewings, %lld recorded so far" = "Read %lld of %lld viewings, %lld recorded so far";
 "Syncing also runs by itself every 15 minutes." = "Syncing also runs by itself every 15 minutes.";
 "Remote Access must be on in your Plex server's settings, so Watch Guru can reach it." = "Remote Access must be on in your Plex server's settings, so Watch Guru can reach it.";
 "Use a webhook instead" = "Use a webhook instead";
@@ -242,6 +245,9 @@
 "iOS is not allowing Watch Guru to notify you." = "iOS is not allowing Watch Guru to notify you.";
 "Muted series" = "Muted series";
 "Notify me about new episodes" = "Notify me about new episodes";
+"About" = "About";
+"On" = "On";
+"Off" = "Off";
 "Turn a series off on its own screen. Switching one back on here removes it from this list." = "Turn a series off on its own screen. Switching one back on here removes it from this list.";
 "You have not muted anything. Every series in your library can notify you." = "You have not muted anything. Every series in your library can notify you.";
 
@@ -330,13 +336,20 @@
 "Saved for today. It will be sent when you are back online." = "Saved for today. It will be sent when you are back online.";
 "Offers in %@." = "Offers in %@.";
 /* Profile */
-"Your viewing" = "Your viewing";
 "Connections" = "Connections";
 "Data" = "Data";
 /* History */
 "Rewatch" = "Rewatch";
 /* Stats */
-"Time watched" = "Time watched";
+"Time watched · %@" = "Time watched · %@";
+"That's %lld days of stories." = "That's %lld days of stories.";
+"%lld hours of films and series, tracked with Watch Guru." = "%lld hours of films and series, tracked with Watch Guru.";
+"Share" = "Share";
+"Every day you watched" = "Every day you watched";
+"Last 26 weeks" = "Last 26 weeks";
+"Less" = "Less";
+"More" = "More";
+"Watched on %lld of the last %lld days" = "Watched on %lld of the last %lld days";
 "Hours" = "Hours";
 /* Failures */
 "Offline" = "Offline";
@@ -608,3 +621,148 @@
 "Shown on your profile. Your Friends profile has its own name." = "Shown on your profile. Your Friends profile has its own name.";
 "Couldn't change your name" = "Couldn't change your name";
 "Your name is unchanged. Please try again." = "Your name is unchanged. Please try again.";
+
+/* Taste setup (#120): the swipe deck after the first sign-in, and Profile > Tune your taste. */
+"Tune your taste" = "Tune your taste";
+"Skip setup" = "Skip setup";
+"Let's learn your taste" = "Let's learn your taste";
+"Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next." = "Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next.";
+"Seen it" = "Seen it";
+"Want it" = "Want it";
+"Not for me" = "Not for me";
+"Get started" = "Get started";
+"Takes about two minutes. You can do it again in Profile." = "Takes about two minutes. You can do it again in Profile.";
+"Skip" = "Skip";
+"What do you watch?" = "What do you watch?";
+"A head start for your first cards. Optional." = "A head start for your first cards. Optional.";
+"Series or movies" = "Series or movies";
+"Movies" = "Movies";
+"Both" = "Both";
+"Genres you like" = "Genres you like";
+"Start swiping" = "Start swiping";
+"Action" = "Action";
+"Animation" = "Animation";
+"Comedy" = "Comedy";
+"Crime" = "Crime";
+"Documentary" = "Documentary";
+"Drama" = "Drama";
+"Family" = "Family";
+"Fantasy" = "Fantasy";
+"History & war" = "History & war";
+"Horror" = "Horror";
+"Mystery" = "Mystery";
+"Reality & talk" = "Reality & talk";
+"Romance" = "Romance";
+"Sci-fi" = "Sci-fi";
+"Thriller" = "Thriller";
+"Undo last swipe" = "Undo last swipe";
+"%lld of about %lld" = "%lld of about %lld";
+"Learning" = "Learning";
+"Swipe to start" = "Swipe to start";
+"Want to watch" = "Want to watch";
+"Not interested" = "Not interested";
+"Don't know it" = "Don't know it";
+"Don't know" = "Don't know";
+"Show details" = "Show details";
+"That's all for now" = "That's all for now";
+"You have sorted every card we had. More arrive as new titles come out." = "You have sorted every card we had. More arrive as new titles come out.";
+"See your taste" = "See your taste";
+"Marked as seen" = "Marked as seen";
+"Added to your watchlist" = "Added to your watchlist";
+"Not for you. It can come back in a few months." = "Not for you. It can come back in a few months.";
+"Skipped" = "Skipped";
+"Drag the card, or use the buttons" = "Drag the card, or use the buttons";
+"Movie" = "Movie";
+"Tap for details" = "Tap for details";
+"Shows everything about this title" = "Shows everything about this title";
+"Because you liked %@" = "Because you liked %@";
+"Picked for you" = "Picked for you";
+"In your genres" = "In your genres";
+"Trying something new" = "Trying something new";
+"SEEN" = "SEEN";
+"NOPE" = "NOPE";
+"WANT" = "WANT";
+"Close" = "Close";
+"Your library is ready" = "Your library is ready";
+"Seen" = "Seen";
+"Your top genres" = "Your top genres";
+"Sharpen it any time in Profile, under Tune your taste. Titles you passed on can come back later, and Search always shows everything." = "Sharpen it any time in Profile, under Tune your taste. Titles you passed on can come back later, and Search always shows everything.";
+"Go to Up Next" = "Go to Up Next";
+"Keep swiping" = "Keep swiping";
+"You like %@." = "You like %@.";
+"No preference" = "No preference";
+"So far" = "So far";
+"Some answers could not be saved. Check your connection." = "Some answers could not be saved. Check your connection.";
+"Still watching it? Keep it in Up Next" = "Still watching it? Keep it in Up Next";
+"Your taste is updated" = "Your taste is updated";
+/* Log sheet after marking an episode */
+"Watched · %@" = "Watched · %@";
+"Watched" = "Watched";
+"%@ · Today, %@" = "%@ · Today, %@";
+"Next: %@ %@" = "Next: %@ %@";
+"%lld-day streak" = "%lld-day streak";
+"Your longest yet." = "Your longest yet.";
+"Your best is %lld days." = "Your best is %lld days.";
+"%lld / 10" = "%lld / 10";
+"%lld out of 10" = "%lld out of 10";
+"Saved. It will be sent when you are back online." = "Saved. It will be sent when you are back online.";
+"Slide across the stars, or tap. Half a star is an odd number." = "Slide across the stars, or tap. Half a star is an odd number.";
+
+/* Profile summary */
+"Diary" = "Diary";
+"See your whole diary" = "See your whole diary";
+"Opens your statistics" = "Opens your statistics";
+"Past 12 months" = "Past 12 months";
+"%@ h" = "%@ h";
+/* Friends feed cards */
+"Opens their profile" = "Opens their profile";
+"See all recommendations" = "See all recommendations";
+"%@, watched in the last day" = "%@, watched in the last day";
+"Adds %@ to your watchlist" = "Adds %@ to your watchlist";
+"watched · %@" = "watched · %@";
+"%lld episodes" = "%lld episodes";
+"%@ recommends to you" = "%@ recommends to you";
+"“%@”" = "“%@”";
+"Add to watchlist" = "Add to watchlist";
+
+/* Favourite four */
+"Add a favourite" = "Add a favourite";
+"Drag to change the order." = "Drag to change the order.";
+"Edit" = "Edit";
+"Favourite four" = "Favourite four";
+"From your library" = "From your library";
+"Nothing in your library matches." = "Nothing in your library matches.";
+"Pick up to four titles from your library." = "Pick up to four titles from your library.";
+"Search your library" = "Search your library";
+"Your favourites are unchanged. Please try again." = "Your favourites are unchanged. Please try again.";
+"Your four" = "Your four";
+"Your library is empty. Add titles first, then pick your favourites." = "Your library is empty. Add titles first, then pick your favourites.";
+"Couldn't save your favourites" = "Couldn't save your favourites";
+
+/* Log sheet review */
+"Rate this episode" = "Rate this episode";
+"How was it?" = "How was it?";
+"Hooked" = "Hooked";
+"Mind-blown" = "Mind-blown";
+"Laughed" = "Laughed";
+"Moved" = "Moved";
+"Tense" = "Tense";
+"Meh" = "Meh";
+"Note" = "Note";
+"What stayed with you? Only you see this." = "What stayed with you? Only you see this.";
+"Couldn't save your review. It will be tried again when you close this." = "Couldn't save your review. It will be tried again when you close this.";
+/* Cast row */
+"Cast" = "Cast";
+"%@ as %@" = "%@ as %@";
+/* Settings screen */
+"Settings" = "Settings";
+
+/* Likes on feed cards */
+"Like" = "Like";
+"Likes: %lld" = "Likes: %lld";
+/* Friends who watched (title screen) */
+"Friends who watched" = "Friends who watched";
+"%@ watched this" = "%@ watched this";
+"%@ and %@ watched this" = "%1$@ and %2$@ watched this";
+"%@ and %lld others watched this" = "%1$@ and %2$lld others watched this";
+"1 episode" = "1 episode";

@@ -11,6 +11,7 @@ import dev.huelin.watchguru.api.models.BulkMarkResponse
 import dev.huelin.watchguru.api.models.LogEpisodeWatched
 import dev.huelin.watchguru.api.models.LogMovieWatched
 import dev.huelin.watchguru.api.models.MarkWatchedUpTo
+import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.api.models.UpdateWatchEvent
 import dev.huelin.watchguru.api.models.WatchEventResponse
@@ -135,6 +136,20 @@ interface WatchHistoryControllerApi {
      */
     @POST("api/v1/me/watch-events/episodes/up-to")
     suspend fun markWatchedUpTo(@Body markWatchedUpTo: MarkWatchedUpTo): Response<BulkMarkResponse>
+
+    /**
+     * PUT api/v1/me/watch-events/episodes/{episodeId}/review
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param episodeId 
+     * @param reviewWatch 
+     * @return [WatchEventResponse]
+     */
+    @PUT("api/v1/me/watch-events/episodes/{episodeId}/review")
+    suspend fun reviewEpisodeWatch(@Path("episodeId") episodeId: kotlin.Long, @Body reviewWatch: ReviewWatch): Response<WatchEventResponse>
 
     /**
      * DELETE api/v1/me/watch-events/episodes/{episodeId}

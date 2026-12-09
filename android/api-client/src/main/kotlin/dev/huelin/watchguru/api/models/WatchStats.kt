@@ -24,6 +24,7 @@
 package dev.huelin.watchguru.api.models
 
 import dev.huelin.watchguru.api.models.Bucket
+import dev.huelin.watchguru.api.models.DayBucket
 import dev.huelin.watchguru.api.models.MonthBucket
 
 import kotlinx.serialization.Serializable
@@ -46,6 +47,7 @@ import kotlinx.serialization.Contextual
  * @param totalEpisodeViewings 
  * @param totalMinutes 
  * @param totalMovieViewings 
+ * @param byDay 
  * @param firstWatchedAt 
  * @param lastWatchedAt 
  */
@@ -91,6 +93,9 @@ data class WatchStats (
 
     @SerialName(value = "totalMovieViewings")
     val totalMovieViewings: kotlin.Long,
+
+    @SerialName(value = "byDay")
+    val byDay: kotlin.collections.List<DayBucket>? = null,
 
     @Contextual @SerialName(value = "firstWatchedAt")
     val firstWatchedAt: java.time.OffsetDateTime? = null,

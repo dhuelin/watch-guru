@@ -151,12 +151,76 @@ actor WatchGuruClient {
         }
     }
 
+    // MARK: - Taste setup
+
+    /// What the swipe setup knows so far, and whether it was ever done.
+    func tasteProfile() async throws(APIFailure) -> TasteProfileResponse {
+        try await run { try await TasteControllerAPI.getTasteProfile(apiConfiguration: $0) }
+    }
+
+    /// The next cards of the taste deck, best first.
+    func tasteDeck(count: Int = 10) async throws(APIFailure) -> [TasteCard] {
+        try await run { try await TasteControllerAPI.getTasteDeck(count: count, apiConfiguration: $0) }.cards
+    }
+
+    func recordTasteSwipe(_ swipe: TasteSwipe) async throws(APIFailure) -> TasteSwipeResponse {
+        try await run { try await TasteControllerAPI.recordTasteSwipe(tasteSwipe: swipe, apiConfiguration: $0) }
+    }
+
+    func undoTasteSwipe(providerId: Int64, titleType: TasteControllerAPI.TitleType_undoTasteSwipe)
+        async throws(APIFailure) {
+        try await runVoid {
+            try await TasteControllerAPI.undoTasteSwipe(
+                titleType: titleType, providerId: providerId, apiConfiguration: $0)
+        }
+    }
+
+    func updateTastePreferences(_ preferences: TastePreferences) async throws(APIFailure) {
+        try await runVoid {
+            try await TasteControllerAPI.updateTastePreferences(tastePreferences: preferences, apiConfiguration: $0)
+        }
+    }
+
+    /// Finished or skipped: the setup is not offered on sign-in again.
+    func finishTasteSetup() async throws(APIFailure) {
+        try await runVoid { try await TasteControllerAPI.finishTasteSetup(apiConfiguration: $0) }
+    }
+
     // MARK: - Library
 
     func library(
-        status: WatchlistControllerAPI.Status_listWatchlist? = nil
+        status: WatchlistControllerAPI.Status_listWatchlist? = nil,
+        page: Int? = nil,
+        size: Int? = nil
     ) async throws(APIFailure) -> [WatchlistItemResponse] {
-        try await run { try await WatchlistControllerAPI.listWatchlist(status: status, apiConfiguration: $0) }
+        try await run {
+            try await WatchlistControllerAPI.listWatchlist(status: status, page: page, size: size, apiConfiguration: $0)
+        }
+    }
+
+    /// Rating, mood and note on the latest viewing of an episode, replaced together.
+    func reviewEpisodeWatch(episodeId: Int64, _ review: ReviewWatch) async throws(APIFailure) -> WatchEventResponse {
+        try await run {
+            try await WatchHistoryControllerAPI.reviewEpisodeWatch(episodeId: episodeId, reviewWatch: review, apiConfiguration: $0)
+        }
+    }
+
+    /// The title's main cast in billing order; empty when the provider is down.
+    func cast(titleId: Int64) async throws(APIFailure) -> [CastMemberResponse] {
+        try await run { try await CastControllerAPI.getCast(titleId: titleId, apiConfiguration: $0) }
+    }
+
+    /// The profile's favourite four, in the order the user chose.
+    func favourites() async throws(APIFailure) -> [FavouriteTitleResponse] {
+        try await run { try await FavouritesControllerAPI.getFavourites(apiConfiguration: $0) }
+    }
+
+    /// Replaces the favourites as a whole: at most four titles, each once.
+    func setFavourites(_ titleIds: [Int64]) async throws(APIFailure) -> [FavouriteTitleResponse] {
+        try await run {
+            try await FavouritesControllerAPI.setFavourites(
+                setFavourites: SetFavourites(titleIds: titleIds), apiConfiguration: $0)
+        }
     }
 
     func addToLibrary(_ request: AddToWatchlist) async throws(APIFailure) -> WatchlistItemResponse {
@@ -636,6 +700,15 @@ actor WatchGuruClient {
         try await runVoid { try await SocialControllerAPI.removeFollower(handle: handle, apiConfiguration: $0) }
     }
 
+    /// Likes a feed entry by its id, or takes the like back.
+    func setLiked(viewingId: Int64, _ liked: Bool) async throws(APIFailure) -> LikesResponse {
+        if liked {
+            try await run { try await SocialControllerAPI.likeViewing(viewingId: viewingId, apiConfiguration: $0) }
+        } else {
+            try await run { try await SocialControllerAPI.unlikeViewing(viewingId: viewingId, apiConfiguration: $0) }
+        }
+    }
+
     func socialFeed(cursor: String?) async throws(APIFailure) -> FeedPageResponse {
         try await run { try await SocialControllerAPI.getSocialFeed(cursor: cursor, apiConfiguration: $0) }
     }
@@ -709,6 +782,11 @@ actor WatchGuruClient {
     }
 
     // MARK: - Quizzes (#90)
+
+    /// People the caller follows who watched a title; empty outside Friends.
+    func titleWatchers(titleId: Int64) async throws(APIFailure) -> TitleWatchersResponse {
+        try await run { try await SocialControllerAPI.getTitleWatchers(titleId: titleId, apiConfiguration: $0) }
+    }
 
     func quizzes(titleId: Int64?, page: Int) async throws(APIFailure) -> [QuizSummaryResponse] {
         try await run { try await QuizControllerAPI.listQuizzes(titleId: titleId, page: page, apiConfiguration: $0) }

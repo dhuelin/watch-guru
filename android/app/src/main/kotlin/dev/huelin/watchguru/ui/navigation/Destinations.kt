@@ -57,6 +57,7 @@ object Routes {
     const val IMPORT = "import"
     const val NOTIFICATIONS = "notifications"
     const val MY_SERVICES = "my-services"
+    const val SETTINGS = "settings"
 
     /**
      * Title detail, once per tab that can open it.
@@ -79,6 +80,20 @@ object Routes {
 
     fun quizList(tab: TopLevelDestination, titleId: Long? = null) =
         if (titleId == null) "${tab.route}/quizzes" else "${tab.route}/quizzes?$ARG_TITLE_ID=$titleId"
+
+    /**
+     * A Friends profile opened from a title screen in another tab, so the
+     * person stays in that tab's stack. "person", not "user": under Friends
+     * the plain route already exists.
+     */
+    fun titlePersonPattern(tab: TopLevelDestination) = "${tab.route}/person/{$ARG_HANDLE}"
+
+    fun titlePerson(tab: TopLevelDestination, handle: String) = "${tab.route}/person/$handle"
+
+    /** Followers or following of a person opened from another tab's title screen. */
+    fun titlePeoplePattern(tab: TopLevelDestination) = "${tab.route}/people/{$ARG_LIST}?handle={$ARG_HANDLE}"
+
+    fun titlePeople(tab: TopLevelDestination, list: String, handle: String) = "${tab.route}/people/$list?handle=$handle"
 
     fun quizPattern(tab: TopLevelDestination) = "${tab.route}/quiz/{$ARG_QUIZ_ID}"
 

@@ -18,6 +18,9 @@ import dev.huelin.watchguru.api.apis.SocialControllerApi
 import dev.huelin.watchguru.api.apis.StreamingControllerApi
 import dev.huelin.watchguru.api.apis.PlexAccountControllerApi
 import dev.huelin.watchguru.api.apis.TraktControllerApi
+import dev.huelin.watchguru.api.apis.TasteControllerApi
+import dev.huelin.watchguru.api.apis.FavouritesControllerApi
+import dev.huelin.watchguru.api.apis.CastControllerApi
 import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
@@ -28,6 +31,9 @@ import dev.huelin.watchguru.data.ContentLanguageInterceptor
 import dev.huelin.watchguru.data.DeviceRegionInterceptor
 import dev.huelin.watchguru.data.EncryptedTokenStore
 import dev.huelin.watchguru.data.ProfileEvents
+import dev.huelin.watchguru.data.TasteRepository
+import dev.huelin.watchguru.data.FavouritesRepository
+import dev.huelin.watchguru.data.CastRepository
 import dev.huelin.watchguru.data.SessionAuthenticator
 import dev.huelin.watchguru.data.SessionEvents
 import dev.huelin.watchguru.data.SocialRepository
@@ -212,6 +218,24 @@ object NetworkModule {
     fun notificationApi(retrofit: Retrofit): NotificationControllerApi = retrofit.create()
     @Provides @Singleton fun socialApi(retrofit: Retrofit): SocialControllerApi = retrofit.create()
     @Provides @Singleton fun quizApi(retrofit: Retrofit): QuizControllerApi = retrofit.create()
+    @Provides @Singleton fun tasteApi(retrofit: Retrofit): TasteControllerApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun tasteRepository(api: TasteControllerApi): TasteRepository = TasteRepository(api, ioDispatcher())
+
+    @Provides @Singleton fun castApi(retrofit: Retrofit): CastControllerApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun castRepository(api: CastControllerApi): CastRepository = CastRepository(api, ioDispatcher())
+
+    @Provides @Singleton fun favouritesApi(retrofit: Retrofit): FavouritesControllerApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun favouritesRepository(api: FavouritesControllerApi): FavouritesRepository =
+        FavouritesRepository(api, ioDispatcher())
 
     @Provides
     @Singleton

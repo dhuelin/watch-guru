@@ -1,6 +1,8 @@
 package dev.huelin.watchguru.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -18,6 +20,8 @@ import dev.huelin.watchguru.ui.library.LibraryScreen
 import dev.huelin.watchguru.ui.notifications.NotificationSettingsScreen
 import dev.huelin.watchguru.ui.server.MediaServerScreen
 import dev.huelin.watchguru.ui.profile.ProfileScreen
+import dev.huelin.watchguru.ui.profile.ProfileViewModel
+import dev.huelin.watchguru.ui.profile.SettingsScreen
 import dev.huelin.watchguru.ui.services.MyServicesScreen
 import dev.huelin.watchguru.ui.social.EditSocialProfileScreen
 import dev.huelin.watchguru.ui.social.FriendsScreen
@@ -44,6 +48,7 @@ import dev.huelin.watchguru.ui.signin.SignInViewModel
 fun WatchGuruNavHost(
     navController: NavHostController,
     signIn: SignInViewModel,
+    onOpenTaste: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     NavHost(
@@ -92,7 +97,7 @@ fun WatchGuruNavHost(
             startDestination = TopLevelDestination.PROFILE.rootRoute,
             route = TopLevelDestination.PROFILE.route,
         ) {
-            profileGraph(navController, signIn)
+            profileGraph(navController, signIn, onOpenTaste)
         }
     }
 }
@@ -104,6 +109,11 @@ private fun NavHostController.openTitle(tab: TopLevelDestination, titleId: Title
 private fun NavGraphBuilder.titleDetail(tab: TopLevelDestination, navController: NavHostController) {
     val openQuiz: (Long) -> Unit = { navController.navigate(Routes.quiz(tab, it)) }
     val writeQuiz: (Long) -> Unit = { navController.navigate(Routes.writeQuiz(tab, it)) }
+    val openUser: (String) -> Unit = {
+        navController.navigate(
+            if (tab == TopLevelDestination.FRIENDS) Routes.socialUser(it) else Routes.titlePerson(tab, it),
+        )
+    }
     composable(
         route = Routes.titleDetailPattern(tab),
         arguments = listOf(navArgument(Routes.ARG_TITLE_ID) { type = NavType.LongType }),
@@ -113,7 +123,39 @@ private fun NavGraphBuilder.titleDetail(tab: TopLevelDestination, navController:
             onOpenQuiz = openQuiz,
             onOpenQuizzes = { navController.navigate(Routes.quizList(tab, it)) },
             onWriteQuiz = writeQuiz,
+            onOpenUser = openUser,
         )
+    }
+    // Friends registers its own profile and people routes; every other tab
+    // gets copies here, so a person opened from a title stays in that tab.
+    if (tab != TopLevelDestination.FRIENDS) {
+        composable(
+            route = Routes.titlePersonPattern(tab),
+            arguments = listOf(navArgument(Routes.ARG_HANDLE) { type = NavType.StringType }),
+        ) {
+            UserProfileScreen(
+                onBack = { navController.popBackStack() },
+                // Only reachable for one's own profile through a followers
+                // list; editing it belongs to Friends.
+                onEditOwn = { navController.navigate(Routes.SOCIAL_EDIT) },
+                onOpenFollowers = { navController.navigate(Routes.titlePeople(tab, PeopleList.FOLLOWERS.route, it)) },
+                onOpenFollowing = { navController.navigate(Routes.titlePeople(tab, PeopleList.FOLLOWING.route, it)) },
+                onOpenTitle = { navController.openTitle(tab, TitleId(it)) },
+            )
+        }
+        composable(
+            route = Routes.titlePeoplePattern(tab),
+            arguments = listOf(
+                navArgument(Routes.ARG_LIST) { type = NavType.StringType },
+                navArgument(Routes.ARG_HANDLE) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+            ),
+        ) {
+            PeopleListScreen(onBack = { navController.popBackStack() }, onOpenUser = openUser)
+        }
     }
     composable(
         route = Routes.quizListPattern(tab),
@@ -206,11 +248,28 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
     }
 }
 
-private fun NavGraphBuilder.profileGraph(navController: NavHostController, signIn: SignInViewModel) {
+private fun NavGraphBuilder.profileGraph(
+    navController: NavHostController,
+    signIn: SignInViewModel,
+    onOpenTaste: () -> Unit,
+) {
     composable(TopLevelDestination.PROFILE.rootRoute) {
         ProfileScreen(
             onOpenHistory = { navController.navigate(Routes.HISTORY) },
             onOpenStats = { navController.navigate(Routes.STATS) },
+            onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+            onOpenTitle = { navController.openTitle(TopLevelDestination.PROFILE, TitleId(it)) },
+            onOpenTaste = onOpenTaste,
+        )
+    }
+    composable(Routes.SETTINGS) { entry ->
+        // The profile's own view model, so a region or name changed here is
+        // on the profile on the way back without loading it again.
+        val profileEntry = remember(entry) {
+            navController.getBackStackEntry(TopLevelDestination.PROFILE.rootRoute)
+        }
+        SettingsScreen(
+            onBack = { navController.popBackStack() },
             onOpenServer = { navController.navigate(Routes.mediaServer(it)) },
             onOpenTrakt = { navController.navigate(Routes.TRAKT) },
             onOpenPlex = { navController.navigate(Routes.PLEX_ACCOUNT) },
@@ -218,8 +277,10 @@ private fun NavGraphBuilder.profileGraph(navController: NavHostController, signI
             onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
             onOpenMyServices = { navController.navigate(Routes.MY_SERVICES) },
             signIn = signIn,
+            viewModel = hiltViewModel<ProfileViewModel>(profileEntry),
         )
     }
+    titleDetail(TopLevelDestination.PROFILE, navController)
     composable(Routes.HISTORY) {
         HistoryScreen(onBack = { navController.popBackStack() })
     }

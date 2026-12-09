@@ -1,0 +1,469 @@
+package dev.huelin.watchguru.ui.detail
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.StarHalf
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.ReviewWatch
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlin.math.roundToInt
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.launch
+import kotlin.math.ceil
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+
+/**
+ * The sheet after "Mark ... watched": what was logged, the streak it kept
+ * going, a rating, and the next episode one tap away.
+ *
+ * The moment after finishing an episode is when people have an opinion and the
+ * next one queued, so both are offered here rather than further down the title
+ * screen. Nothing on it is required: Done, or a swipe down, leaves the log
+ * exactly as the button made it.
+ *
+ * The review (rating, mood, note) is of this episode, on this viewing. Rating
+ * and mood are saved as they are picked; the note when the field is left, and
+ * in any case when the sheet closes or moves on to the next episode.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LogSheet(
+    logged: TitleDetailViewModel.LoggedEpisode,
+    /** The mark itself is being written: Next waits. */
+    marking: Boolean,
+    onReview: ((TitleDetailViewModel.LoggedEpisode.Review) -> TitleDetailViewModel.LoggedEpisode.Review) -> Unit,
+    onSaveReview: () -> Unit,
+    onMarkNext: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    // Done slides the sheet away as a swipe would, then clears it.
+    val close: () -> Unit = {
+        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 16.dp)
+                .navigationBarsPadding()
+                .animateContentSize(),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            Header(logged)
+            logged.streak?.takeIf { it.current >= 2 }?.let { StreakLine(it) }
+            // A viewing still waiting for a network has nothing on the server
+            // to attach a review to yet.
+            if (!logged.queued) {
+                RatingBlock(logged.review.rating, busy = false) { rating ->
+                    onReview { it.copy(rating = rating) }
+                    onSaveReview()
+                }
+                MoodChips(logged.review.mood) { mood ->
+                    onReview { it.copy(mood = mood) }
+                    onSaveReview()
+                }
+                NoteField(
+                    note = logged.review.note,
+                    onNote = { note -> onReview { it.copy(note = note.take(MAX_NOTE)) } },
+                    onLeave = onSaveReview,
+                )
+                if (logged.reviewFailed) {
+                    Text(
+                        stringResource(R.string.log_review_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+            Actions(next = logged.next, marking = marking, onDone = close, onMarkNext = onMarkNext)
+        }
+    }
+}
+
+/**
+ * Done and Next side by side, or stacked at large font scales, where a
+ * one-line "Next: S01E04 Name" beside Done would be cut to nothing.
+ */
+@Composable
+private fun Actions(
+    next: TitleDetailViewModel.LoggedEpisode.Next?,
+    marking: Boolean,
+    onDone: () -> Unit,
+    onMarkNext: () -> Unit,
+) {
+    val stacked = LocalDensity.current.fontScale >= 1.5f
+    val done: @Composable (Modifier) -> Unit = { modifier ->
+        OutlinedButton(onClick = onDone, modifier = modifier) { Text(stringResource(R.string.action_done)) }
+    }
+    val nextButton: @Composable (Modifier) -> Unit = { modifier ->
+        if (next != null) {
+            Button(onClick = onMarkNext, enabled = !marking, modifier = modifier) {
+                Text(
+                    text = if (next.name != null) {
+                        stringResource(R.string.log_next, next.code, next.name)
+                    } else {
+                        stringResource(R.string.cd_mark_episode_watched, next.code)
+                    },
+                    maxLines = if (stacked) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+    if (stacked) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            nextButton(Modifier.fillMaxWidth())
+            done(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            done(if (next == null) Modifier.weight(1f) else Modifier)
+            if (next != null) nextButton(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Header(logged: TitleDetailViewModel.LoggedEpisode) {
+    val time = logged.watchedAt.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Filled.CheckCircle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = logged.code?.let { stringResource(R.string.log_watched_code, it) }
+                    ?: stringResource(R.string.log_watched),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 6.dp),
+            )
+        }
+        logged.name?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+        Text(
+            text = stringResource(R.string.log_when, logged.titleName, time),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (logged.queued) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                Icon(
+                    Icons.Filled.CloudOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = stringResource(R.string.log_queued),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * "6-day streak. Your best is 9 days." Only from two days: a one-day streak is
+ * just today, and congratulating it would be noise.
+ */
+@Composable
+private fun StreakLine(streak: TitleDetailViewModel.LoggedEpisode.Streak) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer),
+        ) {
+            Icon(
+                Icons.Filled.LocalFireDepartment,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+        Column(modifier = Modifier.padding(start = 12.dp)) {
+            Text(
+                text = pluralStringResource(R.plurals.log_streak, streak.current, streak.current),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = if (streak.current >= streak.longest) {
+                    stringResource(R.string.log_streak_longest)
+                } else {
+                    pluralStringResource(R.plurals.log_streak_best, streak.longest, streak.longest)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Five stars holding the ten-point scale: half a star is the odd number, a
+ * whole star the even one, as rating apps people already know do it. A finger
+ * can slide across the row to pick a value, so the halves need no precise tap;
+ * tapping the current value again takes the rating back.
+ */
+@Composable
+private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
+    val label = stringResource(R.string.cd_your_rating)
+    val spoken = rating?.let { stringResource(R.string.log_rating_spoken, it) }
+        ?: stringResource(R.string.library_not_rated)
+    val haptics = LocalHapticFeedback.current
+    var width by remember { mutableIntStateOf(1) }
+    // The value under the finger while it is down, null otherwise.
+    var dragging by remember { mutableStateOf<Int?>(null) }
+    val shown = dragging ?: rating
+    val latestBusy by rememberUpdatedState(busy)
+    val latestRating by rememberUpdatedState(rating)
+
+    fun commit(picked: Int?, toggles: Boolean): Boolean {
+        if (latestBusy) return false
+        val next = if (toggles && picked == latestRating) null else picked
+        if (next == latestRating) return false
+        onRating(next)
+        return true
+    }
+
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
+    // Touches are measured from the left edge; in a right-to-left layout the
+    // first star is on the right.
+    fun valueAt(x: Float): Int {
+        val fromStart = if (rtl) width - x else x
+        return ceil(fromStart / (width / 10f)).toInt().coerceIn(1, 10)
+    }
+
+    fun preview(x: Float) {
+        val value = valueAt(x)
+        if (value != dragging) {
+            dragging = value
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(R.string.log_rate_episode),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = shown?.let { stringResource(R.string.library_rating_value, it) }
+                    ?: stringResource(R.string.library_not_rated),
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(
+            modifier = Modifier
+                .onSizeChanged { width = it.width.coerceAtLeast(1) }
+                .pointerInput(Unit) {
+                    detectTapGestures { offset -> commit(valueAt(offset.x), toggles = true) }
+                }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset -> if (!latestBusy) preview(offset.x) },
+                        onHorizontalDrag = { change, _ -> if (!latestBusy) preview(change.position.x) },
+                        onDragEnd = {
+                            dragging?.let { commit(it, toggles = false) }
+                            dragging = null
+                        },
+                        onDragCancel = { dragging = null },
+                    )
+                }
+                .clearAndSetSemantics {
+                    contentDescription = label
+                    stateDescription = spoken
+                    progressBarRangeInfo = ProgressBarRangeInfo((rating ?: 0).toFloat(), 0f..10f, steps = 9)
+                    setProgress { target ->
+                        val rounded = target.roundToInt().coerceIn(0, 10)
+                        commit(rounded.takeIf { it > 0 }, toggles = false)
+                    }
+                },
+        ) {
+            for (star in 1..5) {
+                val fill = ((shown ?: 0) - (star - 1) * 2).coerceIn(0, 2)
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(52.dp)) {
+                    Icon(
+                        imageVector = when (fill) {
+                            2 -> Icons.Filled.Star
+                            1 -> Icons.AutoMirrored.Filled.StarHalf
+                            else -> Icons.Filled.StarBorder
+                        },
+                        contentDescription = null,
+                        tint = if (fill > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.size(38.dp),
+                    )
+                }
+            }
+        }
+        Text(
+            text = stringResource(R.string.log_rating_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The moods on offer, each with an emoji and its label. */
+private val MOODS = listOf(
+    ReviewWatch.Mood.HOOKED to ("🍿" to R.string.mood_hooked),
+    ReviewWatch.Mood.MIND_BLOWN to ("🤯" to R.string.mood_mind_blown),
+    ReviewWatch.Mood.LAUGHED to ("😂" to R.string.mood_laughed),
+    ReviewWatch.Mood.MOVED to ("🥹" to R.string.mood_moved),
+    ReviewWatch.Mood.TENSE to ("😬" to R.string.mood_tense),
+    ReviewWatch.Mood.MEH to ("😐" to R.string.mood_meh),
+)
+
+/** One mood for the episode, as chips that wrap; the chosen one again takes it back. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoodChips(mood: ReviewWatch.Mood?, onMood: (ReviewWatch.Mood?) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            stringResource(R.string.log_mood_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MOODS.forEach { (option, look) ->
+                val (emoji, label) = look
+                val selected = option == mood
+                FilterChip(
+                    selected = selected,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onMood(if (selected) null else option)
+                    },
+                    label = { Text(stringResource(R.string.mood_chip, emoji, stringResource(label))) },
+                )
+            }
+        }
+    }
+}
+
+/** A short private note, saved when the field is left or the sheet closes. */
+@Composable
+private fun NoteField(note: String, onNote: (String) -> Unit, onLeave: () -> Unit) {
+    val focus = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.log_note_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        OutlinedTextField(
+            value = note,
+            onValueChange = onNote,
+            placeholder = { Text(stringResource(R.string.log_note_hint)) },
+            minLines = 3,
+            maxLines = 6,
+            supportingText = { Text(stringResource(R.string.log_note_count, note.length, MAX_NOTE)) },
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { state ->
+                    if (focused && !state.isFocused) onLeave()
+                    focused = state.isFocused
+                },
+        )
+    }
+}

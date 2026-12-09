@@ -6,6 +6,7 @@ import com.dhuelin.dev.watchguru.provider.MetadataProvider;
 import com.dhuelin.dev.watchguru.provider.MetadataProviderException;
 import com.dhuelin.dev.watchguru.provider.MetadataProviderNotConfiguredException;
 import com.dhuelin.dev.watchguru.provider.resilience.ResilientCaller;
+import com.dhuelin.dev.watchguru.provider.model.ProviderCastMember;
 import com.dhuelin.dev.watchguru.provider.model.ProviderEpisode;
 import com.dhuelin.dev.watchguru.provider.model.ProviderGenre;
 import com.dhuelin.dev.watchguru.provider.model.ProviderOffer;
@@ -227,8 +228,147 @@ public class TmdbMetadataProvider implements MetadataProvider {
         return new ProviderSearchPage(summaries, response.page(), response.totalPages(), response.totalResults());
     }
 
+    @Override
+    public List<ProviderTitleSummary> recommendations(TitleType titleType, long providerId, String language) {
+        requireToken();
+        TmdbResponses.MultiSearch response = get(uriBuilder -> uriBuilder
+                        .path("/{type}/{id}/recommendations")
+                        .queryParam("language", language(language))
+                        .build(titleType.tmdbPath(), providerId),
+                TmdbResponses.MultiSearch.class,
+                "recommendations");
+        if (response == null || response.results() == null) {
+            return List.of();
+        }
+        // Recommendations of a film can be series and the other way round, so
+        // media_type is trusted where TMDB sends it and the asked-for type is
+        // only the fallback.
+        return response.results().stream()
+                .map(result -> toSummary(result, titleType))
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    @Override
+    public List<ProviderCastMember> cast(TitleType titleType, long providerId, String language, int limit) {
+        requireToken();
+        // A series' plain credits list only its latest season; the aggregate
+        // covers the whole run, which is what the title screen is about.
+        String path = titleType == TitleType.MOVIE ? "/{type}/{id}/credits" : "/{type}/{id}/aggregate_credits";
+        TmdbResponses.Credits credits = get(uriBuilder -> uriBuilder
+                        .path(path)
+                        .queryParam("language", language(language))
+                        .build(titleType.tmdbPath(), providerId),
+                TmdbResponses.Credits.class,
+                "credits");
+        if (credits == null || credits.cast() == null) {
+            return List.of();
+        }
+        return mergeCast(credits.cast(), limit);
+    }
+
+    /**
+     * Billing order, one entry per person. A film's credits list someone
+     * once per part (Peter Sellers three times in Dr. Strangelove); those
+     * become one entry at their first billing, the parts joined with " / "
+     * as TMDB's own site does. The limit applies after merging.
+     */
+    static List<ProviderCastMember> mergeCast(List<TmdbResponses.CastCredit> cast, int limit) {
+        java.util.LinkedHashMap<Long, java.util.List<TmdbResponses.CastCredit>> byPerson = new java.util.LinkedHashMap<>();
+        cast.stream()
+                .filter(c -> c.id() != null && c.name() != null && !c.name().isBlank())
+                .sorted(java.util.Comparator.comparing(
+                        (TmdbResponses.CastCredit c) -> c.order() == null ? Integer.MAX_VALUE : c.order()))
+                .forEach(c -> byPerson.computeIfAbsent(c.id(), id -> new java.util.ArrayList<>()).add(c));
+        return byPerson.values().stream()
+                .limit(Math.max(limit, 0))
+                .map(credits -> {
+                    TmdbResponses.CastCredit first = credits.getFirst();
+                    String characters = credits.stream()
+                            .map(TmdbMetadataProvider::character)
+                            .filter(Objects::nonNull)
+                            .distinct()
+                            .collect(java.util.stream.Collectors.joining(" / "));
+                    return new ProviderCastMember(first.id(), first.name(),
+                            characters.isEmpty() ? null : characters, first.profilePath());
+                })
+                .toList();
+    }
+
+    /** The role, or for a series the role with the most episodes. */
+    private static String character(TmdbResponses.CastCredit credit) {
+        String character = credit.character();
+        if ((character == null || character.isBlank()) && credit.roles() != null) {
+            character = credit.roles().stream()
+                    .filter(r -> r.character() != null && !r.character().isBlank())
+                    .max(java.util.Comparator.comparing(
+                            (TmdbResponses.Role r) -> r.episodeCount() == null ? 0 : r.episodeCount()))
+                    .map(TmdbResponses.Role::character)
+                    .orElse(null);
+        }
+        return character == null || character.isBlank() ? null : character;
+    }
+
+    @Override
+    public ProviderSearchPage discover(TitleType titleType, List<Long> genreIds, boolean byVoteCount,
+                                       int page, String language) {
+        requireToken();
+        // A pipe means "any of": a deck that asked for all of somebody's genres
+        // at once would only ever show the few titles that are crime, sci-fi
+        // and comedy together.
+        String genres = genreIds == null ? "" : genreIds.stream()
+                .map(String::valueOf)
+                .collect(java.util.stream.Collectors.joining("|"));
+        TmdbResponses.MultiSearch response = get(uriBuilder -> {
+                    var builder = uriBuilder
+                            .path("/discover/{type}")
+                            .queryParam("page", Math.max(page, 1))
+                            .queryParam("language", language(language))
+                            .queryParam("include_adult", false)
+                            .queryParam("sort_by", byVoteCount ? "vote_count.desc" : "popularity.desc")
+                            // Keeps out the long tail of titles with three votes and no poster.
+                            .queryParam("vote_count.gte", byVoteCount ? 1000 : 200);
+                    if (!genres.isEmpty()) {
+                        builder = builder.queryParam("with_genres", genres);
+                    }
+                    return builder.build(titleType.tmdbPath());
+                },
+                TmdbResponses.MultiSearch.class,
+                "discover");
+        if (response == null || response.results() == null) {
+            return new ProviderSearchPage(List.of(), page, 0, 0);
+        }
+        List<ProviderTitleSummary> summaries = response.results().stream()
+                .map(result -> toSummary(result, titleType))
+                .filter(Objects::nonNull)
+                .toList();
+        return new ProviderSearchPage(summaries, response.page(), response.totalPages(), response.totalResults());
+    }
+
+    @Override
+    public List<ProviderGenre> genres(TitleType titleType, String language) {
+        requireToken();
+        TmdbResponses.GenreList response = get(uriBuilder -> uriBuilder
+                        .path("/genre/{type}/list")
+                        .queryParam("language", language(language))
+                        .build(titleType.tmdbPath()),
+                TmdbResponses.GenreList.class,
+                "genres");
+        if (response == null || response.genres() == null) {
+            return List.of();
+        }
+        return response.genres().stream()
+                .filter(g -> g.id() != null && g.name() != null)
+                .map(g -> new ProviderGenre(g.id(), g.name()))
+                .toList();
+    }
+
     private ProviderTitleSummary toSummary(TmdbResponses.MultiSearchResult result) {
-        TitleType type = mediaType(result.mediaType());
+        return toSummary(result, null);
+    }
+
+    private ProviderTitleSummary toSummary(TmdbResponses.MultiSearchResult result, TitleType fallbackType) {
+        TitleType type = result.mediaType() == null ? fallbackType : mediaType(result.mediaType());
         if (type == null || result.id() == null) {
             return null;
         }

@@ -1,5 +1,9 @@
 package com.dhuelin.dev.watchguru.api.dto;
 
+import com.dhuelin.dev.watchguru.taste.TasteGenre;
+import com.dhuelin.dev.watchguru.taste.TasteKinds;
+import com.dhuelin.dev.watchguru.taste.TasteVerdict;
+
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
@@ -12,6 +16,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -279,6 +285,20 @@ public final class Requests {
     }
 
     /**
+     * What the person thought of a viewing. Replaces all three: the sheet
+     * always sends what it shows, and null clears.
+     *
+     * @param rating 1 to 10 (five half-stars), or null for none
+     * @param note   at most 500 characters; blank is stored as none
+     */
+    public record ReviewWatch(
+            @Min(1) @Max(10) Integer rating,
+            com.dhuelin.dev.watchguru.tracking.domain.WatchMood mood,
+            @Size(max = 500) String note
+    ) {
+    }
+
+    /**
      * Correcting one history entry (#22).
      *
      * <p>Both fields optional, and null means "leave it alone" rather than
@@ -364,6 +384,39 @@ public final class Requests {
     /** An attempt: for each question in order, the index of the answer chosen, or null to skip it. */
     public record AnswerQuiz(
             @NotNull @Size(max = 30) List<Integer> answers
+    ) {
+    }
+
+    /** One card of the taste deck sorted (#120). */
+    public record TasteSwipe(
+            @NotNull com.dhuelin.dev.watchguru.catalog.domain.TitleType titleType,
+            @NotNull @Positive Long providerId,
+            @NotNull TasteVerdict verdict,
+            /** The card's provider genre ids, as the deck sent them. */
+            @jakarta.validation.constraints.Size(max = 10)
+            List<@NotNull @Positive @jakarta.validation.constraints.Max(9_999_999) Long> genreIds,
+            /** The card's title, for "Because you liked ..." on later cards. */
+            @jakarta.validation.constraints.Size(max = 300) String title,
+            /** A series swiped as seen that the person is still watching. */
+            Boolean stillWatching
+    ) {
+    }
+
+    /** The quick picks before the deck. */
+    public record TastePreferences(
+            @NotNull TasteKinds kinds,
+            @NotNull @jakarta.validation.constraints.Size(max = 20)
+            List<@NotNull TasteGenre> genres
+    ) {
+    }
+
+    /**
+     * The whole favourites list, in order: at most four titles, each once.
+     * An empty list clears it.
+     */
+    public record SetFavourites(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            @NotNull @Size(max = 4) List<@NotNull @Positive Long> titleIds
     ) {
     }
 }

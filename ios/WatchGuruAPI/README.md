@@ -33,6 +33,9 @@ Class | Method | HTTP request | Description
 *AuthenticationAPI* | [**createSession**](docs/AuthenticationAPI.md#createsession) | **POST** /api/v1/auth/session | Exchange a provider ID token for a session
 *AuthenticationAPI* | [**endSession**](docs/AuthenticationAPI.md#endsession) | **POST** /api/v1/auth/logout | Revoke a session
 *AuthenticationAPI* | [**refreshSession**](docs/AuthenticationAPI.md#refreshsession) | **POST** /api/v1/auth/refresh | Exchange a refresh token for a new session
+*CastControllerAPI* | [**getCast**](docs/CastControllerAPI.md#getcast) | **GET** /api/v1/titles/{titleId}/cast | 
+*FavouritesControllerAPI* | [**getFavourites**](docs/FavouritesControllerAPI.md#getfavourites) | **GET** /api/v1/me/favourites | 
+*FavouritesControllerAPI* | [**setFavourites**](docs/FavouritesControllerAPI.md#setfavourites) | **PUT** /api/v1/me/favourites | 
 *ImportControllerAPI* | [**commitImport**](docs/ImportControllerAPI.md#commitimport) | **POST** /api/v1/me/imports | 
 *ImportControllerAPI* | [**previewImport**](docs/ImportControllerAPI.md#previewimport) | **POST** /api/v1/me/imports/preview | 
 *MeControllerAPI* | [**deleteAccount**](docs/MeControllerAPI.md#deleteaccount) | **DELETE** /api/v1/me | 
@@ -67,6 +70,8 @@ Class | Method | HTTP request | Description
 *SocialControllerAPI* | [**getSocialProfile**](docs/SocialControllerAPI.md#getsocialprofile) | **GET** /api/v1/social/users/{handle} | 
 *SocialControllerAPI* | [**getSocialStatus**](docs/SocialControllerAPI.md#getsocialstatus) | **GET** /api/v1/social/me | 
 *SocialControllerAPI* | [**getSocialWatching**](docs/SocialControllerAPI.md#getsocialwatching) | **GET** /api/v1/social/users/{handle}/watching | 
+*SocialControllerAPI* | [**getTitleWatchers**](docs/SocialControllerAPI.md#gettitlewatchers) | **GET** /api/v1/social/titles/{titleId}/watchers | 
+*SocialControllerAPI* | [**likeViewing**](docs/SocialControllerAPI.md#likeviewing) | **PUT** /api/v1/social/viewings/{viewingId}/like | 
 *SocialControllerAPI* | [**listBlockedUsers**](docs/SocialControllerAPI.md#listblockedusers) | **GET** /api/v1/social/blocks | 
 *SocialControllerAPI* | [**listFollowRequests**](docs/SocialControllerAPI.md#listfollowrequests) | **GET** /api/v1/social/requests | 
 *SocialControllerAPI* | [**listRecommendations**](docs/SocialControllerAPI.md#listrecommendations) | **GET** /api/v1/social/recommendations | 
@@ -81,9 +86,16 @@ Class | Method | HTTP request | Description
 *SocialControllerAPI* | [**searchSocialUsers**](docs/SocialControllerAPI.md#searchsocialusers) | **GET** /api/v1/social/users | 
 *SocialControllerAPI* | [**unblockUser**](docs/SocialControllerAPI.md#unblockuser) | **DELETE** /api/v1/social/blocks/{handle} | 
 *SocialControllerAPI* | [**unfollowUser**](docs/SocialControllerAPI.md#unfollowuser) | **DELETE** /api/v1/social/users/{handle}/follow | 
+*SocialControllerAPI* | [**unlikeViewing**](docs/SocialControllerAPI.md#unlikeviewing) | **DELETE** /api/v1/social/viewings/{viewingId}/like | 
 *StreamingControllerAPI* | [**listLinkedAccounts**](docs/StreamingControllerAPI.md#listlinkedaccounts) | **GET** /api/v1/me/streaming-accounts | 
 *StreamingControllerAPI* | [**listStreamingServices**](docs/StreamingControllerAPI.md#liststreamingservices) | **GET** /api/v1/streaming-services | 
 *StreamingControllerAPI* | [**reconcileStreamingServices**](docs/StreamingControllerAPI.md#reconcilestreamingservices) | **POST** /api/v1/streaming-services/reconcile | 
+*TasteControllerAPI* | [**finishTasteSetup**](docs/TasteControllerAPI.md#finishtastesetup) | **POST** /api/v1/me/taste/finish | 
+*TasteControllerAPI* | [**getTasteDeck**](docs/TasteControllerAPI.md#gettastedeck) | **GET** /api/v1/me/taste/deck | 
+*TasteControllerAPI* | [**getTasteProfile**](docs/TasteControllerAPI.md#gettasteprofile) | **GET** /api/v1/me/taste | 
+*TasteControllerAPI* | [**recordTasteSwipe**](docs/TasteControllerAPI.md#recordtasteswipe) | **POST** /api/v1/me/taste/swipes | 
+*TasteControllerAPI* | [**undoTasteSwipe**](docs/TasteControllerAPI.md#undotasteswipe) | **DELETE** /api/v1/me/taste/swipes/{titleType}/{providerId} | 
+*TasteControllerAPI* | [**updateTastePreferences**](docs/TasteControllerAPI.md#updatetastepreferences) | **PUT** /api/v1/me/taste/preferences | 
 *TitleControllerAPI* | [**getSeasons**](docs/TitleControllerAPI.md#getseasons) | **GET** /api/v1/titles/{titleId}/seasons | 
 *TitleControllerAPI* | [**getTitle**](docs/TitleControllerAPI.md#gettitle) | **GET** /api/v1/titles/{titleId} | 
 *TitleControllerAPI* | [**getTrending**](docs/TitleControllerAPI.md#gettrending) | **GET** /api/v1/titles/trending | 
@@ -101,6 +113,7 @@ Class | Method | HTTP request | Description
 *WatchHistoryControllerAPI* | [**logEpisodeWatched**](docs/WatchHistoryControllerAPI.md#logepisodewatched) | **POST** /api/v1/me/watch-events/episode | 
 *WatchHistoryControllerAPI* | [**logMovieWatched**](docs/WatchHistoryControllerAPI.md#logmoviewatched) | **POST** /api/v1/me/watch-events/movie | 
 *WatchHistoryControllerAPI* | [**markWatchedUpTo**](docs/WatchHistoryControllerAPI.md#markwatchedupto) | **POST** /api/v1/me/watch-events/episodes/up-to | 
+*WatchHistoryControllerAPI* | [**reviewEpisodeWatch**](docs/WatchHistoryControllerAPI.md#reviewepisodewatch) | **PUT** /api/v1/me/watch-events/episodes/{episodeId}/review | 
 *WatchHistoryControllerAPI* | [**unmarkEpisode**](docs/WatchHistoryControllerAPI.md#unmarkepisode) | **DELETE** /api/v1/me/watch-events/episodes/{episodeId} | 
 *WatchHistoryControllerAPI* | [**updateWatchEvent**](docs/WatchHistoryControllerAPI.md#updatewatchevent) | **PATCH** /api/v1/me/watch-events/{eventId} | 
 *WatchlistControllerAPI* | [**addToWatchlist**](docs/WatchlistControllerAPI.md#addtowatchlist) | **POST** /api/v1/me/watchlist | 
@@ -117,13 +130,16 @@ Class | Method | HTTP request | Description
  - [AvailabilityResponse](docs/AvailabilityResponse.md)
  - [Bucket](docs/Bucket.md)
  - [BulkMarkResponse](docs/BulkMarkResponse.md)
+ - [CastMemberResponse](docs/CastMemberResponse.md)
  - [CommitImport](docs/CommitImport.md)
  - [CompletePlex](docs/CompletePlex.md)
  - [CompleteTrakt](docs/CompleteTrakt.md)
  - [ConnectMediaServer](docs/ConnectMediaServer.md)
  - [CreateQuiz](docs/CreateQuiz.md)
+ - [DayBucket](docs/DayBucket.md)
  - [EpisodeResponse](docs/EpisodeResponse.md)
  - [ExchangeToken](docs/ExchangeToken.md)
+ - [FavouriteTitleResponse](docs/FavouriteTitleResponse.md)
  - [FeedItemResponse](docs/FeedItemResponse.md)
  - [FeedPageResponse](docs/FeedPageResponse.md)
  - [FollowResponse](docs/FollowResponse.md)
@@ -135,6 +151,7 @@ Class | Method | HTTP request | Description
  - [ImportRowResponse](docs/ImportRowResponse.md)
  - [ImportSelection](docs/ImportSelection.md)
  - [LibraryEntry](docs/LibraryEntry.md)
+ - [LikesResponse](docs/LikesResponse.md)
  - [LinkedAccountResponse](docs/LinkedAccountResponse.md)
  - [LogEpisodeWatched](docs/LogEpisodeWatched.md)
  - [LogMovieWatched](docs/LogMovieWatched.md)
@@ -158,6 +175,7 @@ Class | Method | HTTP request | Description
  - [RegisterDevice](docs/RegisterDevice.md)
  - [ReportReason](docs/ReportReason.md)
  - [ReportUser](docs/ReportUser.md)
+ - [ReviewWatch](docs/ReviewWatch.md)
  - [SaveSocialProfile](docs/SaveSocialProfile.md)
  - [SearchHit](docs/SearchHit.md)
  - [SearchResponse](docs/SearchResponse.md)
@@ -166,14 +184,24 @@ Class | Method | HTTP request | Description
  - [SeriesNotificationResponse](docs/SeriesNotificationResponse.md)
  - [SeriesProgress](docs/SeriesProgress.md)
  - [SessionResponse](docs/SessionResponse.md)
+ - [SetFavourites](docs/SetFavourites.md)
  - [SocialProfileResponse](docs/SocialProfileResponse.md)
  - [SocialStatusResponse](docs/SocialStatusResponse.md)
  - [SocialUserResponse](docs/SocialUserResponse.md)
  - [StreamingServiceResponse](docs/StreamingServiceResponse.md)
  - [SyncResultResponse](docs/SyncResultResponse.md)
  - [SyncRunResponse](docs/SyncRunResponse.md)
+ - [TasteCard](docs/TasteCard.md)
+ - [TasteDeckResponse](docs/TasteDeckResponse.md)
+ - [TasteGenreShare](docs/TasteGenreShare.md)
+ - [TastePreferences](docs/TastePreferences.md)
+ - [TasteProfileResponse](docs/TasteProfileResponse.md)
+ - [TasteSwipe](docs/TasteSwipe.md)
+ - [TasteSwipeResponse](docs/TasteSwipeResponse.md)
  - [TitleProgress](docs/TitleProgress.md)
  - [TitleResponse](docs/TitleResponse.md)
+ - [TitleWatcherResponse](docs/TitleWatcherResponse.md)
+ - [TitleWatchersResponse](docs/TitleWatchersResponse.md)
  - [TraktAuthorizationResponse](docs/TraktAuthorizationResponse.md)
  - [TraktStatusResponse](docs/TraktStatusResponse.md)
  - [UpNextResponse](docs/UpNextResponse.md)

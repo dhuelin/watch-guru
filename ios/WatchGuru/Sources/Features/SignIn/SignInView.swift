@@ -1,34 +1,101 @@
 import AuthenticationServices
 import SwiftUI
 
-/// The screen shown when there is no usable token.
+/// The screen shown when there is no usable token: the app's welcome.
 ///
 /// Deliberately sparse. There is nothing to configure and no account to create
 /// — the first valid token provisions one — so the only thing to do here is
-/// sign in.
+/// sign in. What it does have is the brand: this is the first screen anyone
+/// sees, so it leads with the logo, not a stock icon.
+///
+/// Always dark, whatever the appearance setting (`WatchGuruApp` forces it,
+/// status bar included). The logo is drawn for a dark ground: its "watch" is
+/// white.
+///
+/// The sign-in button is pinned to the bottom and the brand scrolls above it,
+/// so the one thing to do here is on screen even on an iPhone SE at large
+/// text sizes.
 struct SignInView: View {
 
     let model: SignInModel
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    Image("WatchGuruLogo")
+                        .resizable()
+                        .scaledToFit()
+                        // A decorative brand image: it does not grow with the
+                        // text, and gives way to it on short screens.
+                        .frame(maxWidth: 280, maxHeight: proxy.size.height * 0.3)
+                        .accessibilityLabel("Watch Guru")
 
-            Image(systemName: "play.tv")
-                .font(.system(size: 56))
-                .foregroundStyle(.tint)
-
-            VStack(spacing: 8) {
-                Text("Watch Guru")
-                    .font(.largeTitle.bold())
-                Text("Know what you've watched and where you left off.")
-                    .font(.body)
-                    .foregroundStyle(.secondary)
+                    VStack(spacing: 10) {
+                        Text("Always know which episode you're on.")
+                            .font(.title.bold())
+                            .foregroundStyle(.primary)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("Track films and series, see where to stream them, and share what you watch with friends.")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                    }
                     .multilineTextAlignment(.center)
+                    .padding(.top, 24)
+
+                    highlights
+                        .padding(.top, 24)
+                }
+                .padding(.horizontal, 28)
+                .padding(.vertical, 24)
+                .frame(maxWidth: 520)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        // Outside the reader, so its height is the visible area above the
+        // sign-in block: the brand centres in it and stops scrolling once it
+        // fits.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            signInArea
+                // Opaque, so text scrolled under it passes behind the button
+                // rather than through it.
+                .background { Color.screenBackground.ignoresSafeArea(edges: .bottom) }
+        }
+        .background { WelcomeBackground().ignoresSafeArea() }
+        .environment(\.colorScheme, .dark)
+        .onChange(of: model.state) { _, state in
+            // Android announces this through a live region; VoiceOver needs
+            // telling, or a failed sign-in sounds like nothing happened.
+            if case .failed(let message) = state {
+                AccessibilityNotification.Announcement(message).post()
+            }
+        }
+    }
 
-            Spacer()
+    /// The three things the app is for. Side by side, or stacked as rows once
+    /// the text is too large for three columns.
+    @ViewBuilder
+    private var highlights: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 12) {
+                Highlight(symbol: "checkmark.circle.fill", label: "Up Next", stacked: true)
+                Highlight(symbol: "play.tv.fill", label: "Where to watch", stacked: true)
+                Highlight(symbol: "person.2.fill", label: "Friends", stacked: true)
+            }
+        } else {
+            HStack(alignment: .top, spacing: 12) {
+                Highlight(symbol: "checkmark.circle.fill", label: "Up Next", stacked: false)
+                Highlight(symbol: "play.tv.fill", label: "Where to watch", stacked: false)
+                Highlight(symbol: "person.2.fill", label: "Friends", stacked: false)
+            }
+        }
+    }
 
+    private var signInArea: some View {
+        VStack(spacing: 0) {
             SignInWithAppleButton(.signIn) { request in
                 // .fullName because Apple returns the name only in this first
                 // authorisation and never again; .email so the backend can link
@@ -43,23 +110,97 @@ struct SignInView: View {
             } onCompletion: { result in
                 Task { await model.complete(result) }
             }
-            .signInWithAppleButtonStyle(.black)
-            .frame(height: 50)
+            // White on the dark welcome: Apple's guidelines allow the white
+            // style on dark backgrounds, and black would vanish.
+            .signInWithAppleButtonStyle(.white)
+            .frame(height: 54)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .disabled(model.state == .signingIn)
             .accessibilityLabel("Sign in with Apple")
+            .overlay {
+                if model.state == .signingIn {
+                    ProgressView()
+                        .tint(.black)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+            }
 
             if case .failed(let message) = model.state {
                 Text(message)
                     .font(.footnote)
                     .foregroundStyle(.red)
                     .multilineTextAlignment(.center)
+                    .padding(.top, 10)
             }
 
             Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+                .padding(.top, 12)
         }
-        .padding(32)
+        .padding(.horizontal, 28)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// One of the three things the app is for, under the tagline.
+private struct Highlight: View {
+    let symbol: String
+    let label: LocalizedStringKey
+    let stacked: Bool
+
+    var body: some View {
+        Group {
+            if stacked {
+                HStack(spacing: 12) {
+                    icon
+                    text
+                }
+            } else {
+                VStack(spacing: 8) {
+                    icon
+                    text.multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var icon: some View {
+        Image(systemName: symbol)
+            .font(.title3)
+            .foregroundStyle(Color.accentColor)
+            .frame(width: 48, height: 48)
+            .background(.quaternary, in: Circle())
+            .accessibilityHidden(true)
+    }
+
+    private var text: some View {
+        Text(label)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.primary)
+    }
+}
+
+/// The dark screen colour with a glow of the brand violet behind the logo.
+/// Both are the dark values of the usual roles, because the welcome forces
+/// the dark appearance.
+private struct WelcomeBackground: View {
+    var body: some View {
+        ZStack {
+            Color.screenBackground
+            RadialGradient(
+                colors: [Color.accentColor.opacity(0.28), Color.accentColor.opacity(0)],
+                center: UnitPoint(x: 0.5, y: 0.22),
+                startRadius: 0,
+                endRadius: 360
+            )
+        }
     }
 }

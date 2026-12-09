@@ -10,6 +10,7 @@ import dev.huelin.watchguru.api.apis.TraktControllerApi
 import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
+import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.BulkMarkResponse
 import dev.huelin.watchguru.api.models.LogEpisodeWatched
@@ -224,6 +225,10 @@ class WatchGuruRepository(
             query = query?.trim()?.ifBlank { null },
         )
     }
+
+    /** Rating, mood and note on the latest viewing of an episode, replaced together. */
+    suspend fun reviewEpisodeWatch(episodeId: Long, review: ReviewWatch): ApiResult<WatchEventResponse> =
+        call { history.reviewEpisodeWatch(episodeId, review) }
 
     /**
      * Corrects one entry: when it was watched, or where.

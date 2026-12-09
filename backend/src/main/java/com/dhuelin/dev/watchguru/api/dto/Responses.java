@@ -227,7 +227,11 @@ public final class Responses {
             // of the history, which throws away the cached library to fix a
             // cosmetic gap.
             Long streamingServiceId,
-            String posterUrl
+            String posterUrl,
+            // Optional like the two above, for the same reason.
+            Integer rating,
+            com.dhuelin.dev.watchguru.tracking.domain.WatchMood mood,
+            String note
     ) {
     }
 
@@ -477,7 +481,12 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int itemsImported,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int itemsSkipped,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int itemsFailed,
-            String errorMessage
+            String errorMessage,
+            @Schema(description = "While RUNNING: how many entries the source had to read, "
+                    + "where it says") Integer itemsTotal,
+            // Optional in the spec, though always sent: an app built against it
+            // must still read the status from a backend that predates it.
+            @Schema(description = "While RUNNING: how many of them have been read") Integer itemsProcessed
     ) {
     }
 
@@ -548,8 +557,16 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int imported,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int skipped,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int failed,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> problems
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> problems,
+            @Schema(description = "True when the sync carries on in the background; the counts are "
+                    + "then empty and the newest of the status's recent runs shows its progress. "
+                    + "Optional for apps talking to a backend that predates it")
+            Boolean running
     ) {
+        /** A sync that finished before answering. */
+        public SyncResultResponse(int imported, int skipped, int failed, List<String> problems) {
+            this(imported, skipped, failed, problems, false);
+        }
     }
 
     // ---- social (#90) -----------------------------------------------------
@@ -639,6 +656,9 @@ public final class Responses {
      * @param episodeCode  the newest episode's code, "S01E04"; null for a film
      * @param episodeName  the newest episode's name, when known
      * @param watchedAt    when the newest of them was watched
+     * @param id           the newest viewing, which a like is on
+     * @param likes        how many people like it
+     * @param liked        whether the caller is one of them
      */
     public record FeedItemResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String handle,
@@ -651,7 +671,17 @@ public final class Responses {
             String episodeCode,
             String episodeName,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant watchedAt,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean rewatch
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean rewatch,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int likes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean liked
+    ) {
+    }
+
+    /** Likes on one feed entry after liking it or taking the like back. */
+    public record LikesResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int likes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean liked
     ) {
     }
 
@@ -762,6 +792,100 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Integer> correct,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean first,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int firstScore
+    ) {
+    }
+
+    /** One card of the taste deck (#120). */
+    public record TasteCard(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long providerId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            String originalTitle,
+            LocalDate releaseDate,
+            String overview,
+            String posterUrl,
+            String backdropUrl,
+            BigDecimal providerRating,
+            Integer providerVoteCount,
+            /** Up to three genre names, in the content language. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> genres,
+            /** Send these back with the swipe. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Long> genreIds,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) com.dhuelin.dev.watchguru.taste.TasteReason reason,
+            /** For BECAUSE_YOU_LIKED: the liked title's name. */
+            String becauseOf
+    ) {
+    }
+
+    public record TasteDeckResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<TasteCard> cards) {
+    }
+
+    public record TasteSwipeResponse(
+            /** The library entry the swipe added, if it added one. */
+            Long libraryItemId) {
+    }
+
+    public record TasteGenreShare(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) com.dhuelin.dev.watchguru.taste.TasteGenre genre,
+            /** Share of all liked weight, 0 to 1. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double share) {
+    }
+
+    /** What the taste setup knows so far, and whether it has been done. */
+    public record TasteProfileResponse(
+            /** Null until the setup was finished or skipped: then the apps show it. */
+            Instant onboardedAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) com.dhuelin.dev.watchguru.taste.TasteKinds kinds,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<com.dhuelin.dev.watchguru.taste.TasteGenre> genres,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int seen,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int want,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int notInterested,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int skipped,
+            /** Liked genres, strongest first. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<TasteGenreShare> topGenres) {
+    }
+
+    /** One of the user's favourite four, as a poster tile needs it. */
+    public record FavouriteTitleResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            String posterUrl,
+            Integer year
+    ) {
+    }
+
+    /**
+     * People the caller follows who watched a title.
+     *
+     * @param total how many there are in all; {@code watchers} names the most recent few
+     */
+    public record TitleWatchersResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int total,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<TitleWatcherResponse> watchers
+    ) {
+    }
+
+    /**
+     * Someone the caller follows who watched a title.
+     *
+     * @param episodes how many different episodes of a series; 0 for a film
+     */
+    public record TitleWatcherResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String handle,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant lastWatchedAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int episodes
+    ) {
+    }
+
+    /** One person in a title's cast, for the title screen's cast row. */
+    public record CastMemberResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long personId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            String character,
+            String profileUrl
     ) {
     }
 }

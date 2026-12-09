@@ -9,27 +9,41 @@ import Foundation
 
 public struct WatchEventResponse: Sendable, Codable, Hashable {
 
+    public enum Mood: String, Sendable, Codable, CaseIterable {
+        case hooked = "HOOKED"
+        case mindBlown = "MIND_BLOWN"
+        case laughed = "LAUGHED"
+        case moved = "MOVED"
+        case tense = "TENSE"
+        case meh = "MEH"
+    }
     public var episodeCode: String?
     public var episodeId: Int64?
     public var episodeName: String?
     public var id: Int64
     public var minutesWatched: Int?
+    public var mood: Mood?
+    public var note: String?
     public var posterUrl: String?
     public var primaryTitle: String
+    public var rating: Int?
     public var rewatch: Bool
     public var streamingServiceId: Int64?
     public var streamingServiceName: String?
     public var titleId: Int64
     public var watchedAt: Date
 
-    public init(episodeCode: String? = nil, episodeId: Int64? = nil, episodeName: String? = nil, id: Int64, minutesWatched: Int? = nil, posterUrl: String? = nil, primaryTitle: String, rewatch: Bool, streamingServiceId: Int64? = nil, streamingServiceName: String? = nil, titleId: Int64, watchedAt: Date) {
+    public init(episodeCode: String? = nil, episodeId: Int64? = nil, episodeName: String? = nil, id: Int64, minutesWatched: Int? = nil, mood: Mood? = nil, note: String? = nil, posterUrl: String? = nil, primaryTitle: String, rating: Int? = nil, rewatch: Bool, streamingServiceId: Int64? = nil, streamingServiceName: String? = nil, titleId: Int64, watchedAt: Date) {
         self.episodeCode = episodeCode
         self.episodeId = episodeId
         self.episodeName = episodeName
         self.id = id
         self.minutesWatched = minutesWatched
+        self.mood = mood
+        self.note = note
         self.posterUrl = posterUrl
         self.primaryTitle = primaryTitle
+        self.rating = rating
         self.rewatch = rewatch
         self.streamingServiceId = streamingServiceId
         self.streamingServiceName = streamingServiceName
@@ -43,8 +57,11 @@ public struct WatchEventResponse: Sendable, Codable, Hashable {
         case episodeName
         case id
         case minutesWatched
+        case mood
+        case note
         case posterUrl
         case primaryTitle
+        case rating
         case rewatch
         case streamingServiceId
         case streamingServiceName
@@ -61,8 +78,11 @@ public struct WatchEventResponse: Sendable, Codable, Hashable {
         try container.encodeIfPresent(episodeName, forKey: .episodeName)
         try container.encode(id, forKey: .id)
         try container.encodeIfPresent(minutesWatched, forKey: .minutesWatched)
+        try container.encodeIfPresent(mood, forKey: .mood)
+        try container.encodeIfPresent(note, forKey: .note)
         try container.encodeIfPresent(posterUrl, forKey: .posterUrl)
         try container.encode(primaryTitle, forKey: .primaryTitle)
+        try container.encodeIfPresent(rating, forKey: .rating)
         try container.encode(rewatch, forKey: .rewatch)
         try container.encodeIfPresent(streamingServiceId, forKey: .streamingServiceId)
         try container.encodeIfPresent(streamingServiceName, forKey: .streamingServiceName)

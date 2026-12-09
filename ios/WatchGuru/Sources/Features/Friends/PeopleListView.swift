@@ -51,7 +51,7 @@ struct PeopleListView: View {
         .navigationTitle(title)
         .navigationDestination(item: $opened) { UserProfileView(handle: $0) }
         .task { await load() }
-        .refreshable { await load() }
+        .pullToRefresh { await load() }
         .alert(
             Text(verbatim: failure ?? ""),
             isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })

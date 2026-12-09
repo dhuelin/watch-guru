@@ -45,6 +45,7 @@ class WatchGuruApplicationTests {
                 "episode",
                 "episode_translation",
                 "episode_watch",
+                "favourite_title",
                 "flyway_schema_history",
                 "follow",
                 "genre",
@@ -66,12 +67,15 @@ class WatchGuruApplicationTests {
                 "streaming_credential",
                 "streaming_service",
                 "sync_run",
+                "taste_profile",
+                "taste_swipe",
                 "title",
                 "title_availability",
                 "title_genre",
                 "title_translation",
                 "user_block",
                 "user_report",
+                "viewing_like",
                 "watch_event",
                 "watchlist_item");
     }

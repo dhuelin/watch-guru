@@ -124,6 +124,17 @@ struct FeedRow: View {
                         Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // So the person liked sees it on their own list too.
+                    if item.likes > 0 {
+                        HStack(spacing: 3) {
+                            Image(systemName: "heart.fill").foregroundStyle(.pink)
+                            Text(verbatim: item.likes.formatted()).monospacedDigit()
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("Likes: \(item.likes)"))
+                    }
                     if showPerson { poster }
                 }
                 .contentShape(Rectangle())

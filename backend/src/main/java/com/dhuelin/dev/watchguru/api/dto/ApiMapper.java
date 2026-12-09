@@ -88,6 +88,16 @@ public class ApiMapper {
         return new Responses.SearchResponse(hits, page.page(), page.totalPages(), page.totalResults());
     }
 
+    /** One card of the taste deck. */
+    public Responses.TasteCard toTasteCard(com.dhuelin.dev.watchguru.taste.TasteService.Card card) {
+        var s = card.summary();
+        return new Responses.TasteCard(
+                s.providerId(), s.titleType(), s.title(), s.originalTitle(), s.releaseDate(), s.overview(),
+                images.poster(s.posterPath()), images.backdrop(s.backdropPath()),
+                s.voteAverage(), s.voteCount(), card.genres(), s.genreProviderIds(),
+                card.reason(), card.becauseOf());
+    }
+
     public Responses.TitleResponse toTitle(Title title, AvailabilityService.Offers availability) {
         return toTitle(title, availability.offers(), availability.checkedAt(), null);
     }
@@ -292,7 +302,10 @@ public class ApiMapper {
                 event.isRewatch(),
                 event.getStreamingService() == null ? null : event.getStreamingService().getName(),
                 event.getStreamingService() == null ? null : event.getStreamingService().getId(),
-                images.poster(event.getTitle().getPosterPath()));
+                images.poster(event.getTitle().getPosterPath()),
+                event.getRating() == null ? null : event.getRating().intValue(),
+                event.getMood(),
+                event.getNote());
     }
 
     /** One feed entry. Call {@link #prefetchEvents} with the entries' events first. */
@@ -310,7 +323,10 @@ public class ApiMapper {
                 event.getEpisode() == null ? null : event.getEpisode().code(),
                 event.getEpisode() == null ? null : text.episodeName(event.getEpisode()),
                 event.getWatchedAt(),
-                event.isRewatch());
+                event.isRewatch(),
+                event.getId(),
+                viewing.likes().count(),
+                viewing.likes().liked());
     }
 
     /** One recommendation. Call {@link CatalogText#prefetch} with the titles first for a list. */
@@ -386,7 +402,9 @@ public class ApiMapper {
                 run.getItemsImported(),
                 run.getItemsSkipped(),
                 run.getItemsFailed(),
-                run.getErrorMessage());
+                run.getErrorMessage(),
+                run.getItemsTotal(),
+                run.getItemsProcessed());
     }
 
     public Responses.LinkedAccountResponse toLinkedAccount(LinkedStreamingAccount account) {

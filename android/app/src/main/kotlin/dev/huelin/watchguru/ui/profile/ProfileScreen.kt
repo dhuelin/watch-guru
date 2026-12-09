@@ -1,12 +1,6 @@
 package dev.huelin.watchguru.ui.profile
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
-import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -23,24 +17,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.DeleteForever
-import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Subscriptions
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -66,10 +51,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -81,90 +66,57 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
-import dev.huelin.watchguru.ads.AdsViewModel
 import dev.huelin.watchguru.api.models.UserResponse
 import dev.huelin.watchguru.data.AccountIdentity
-import dev.huelin.watchguru.data.AppLanguage
 import dev.huelin.watchguru.data.Appearance
-import dev.huelin.watchguru.data.Regions
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.IconTile
 import dev.huelin.watchguru.ui.components.InitialsAvatar
 import dev.huelin.watchguru.ui.components.UiState
-import dev.huelin.watchguru.ui.findActivity
-import dev.huelin.watchguru.ui.signin.SignInViewModel
 
 /**
  * The signed-in user's profile.
  *
- * Region is editable here, and this is the only place it can be changed. It is
- * not a cosmetic preference: it decides which streaming offers the title screen
- * shows, and every account starts on the server's default, which is the wrong
- * country for most people. The account's stored language and time zone are not
- * shown: as raw codes ("en-US · UTC") they read as debugging output. The app's
- * own language is, as a row into Android's per-app language setting.
- *
- * [signIn] is the Activity-scoped instance passed down from `WatchGuruApp`, not
- * one resolved here: signing out has to change the state the whole app is gated
- * on, which a per-destination instance would not.
+ * What the person watches: the header, the figures, the favourite four and
+ * the diary. Settings are one tap away behind the gear, in [SettingsScreen].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     onOpenHistory: () -> Unit,
     onOpenStats: () -> Unit,
-    onOpenServer: (String) -> Unit,
-    onOpenTrakt: () -> Unit,
-    onOpenPlex: () -> Unit,
-    onOpenImport: () -> Unit,
-    onOpenNotifications: () -> Unit,
-    onOpenMyServices: () -> Unit,
-    signIn: SignInViewModel,
+    onOpenSettings: () -> Unit,
+    onOpenTitle: (Long) -> Unit,
+    onOpenTaste: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel(),
-    ads: AdsViewModel = hiltViewModel(),
 ) {
-    val adsState by ads.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val profile by viewModel.profile.collectAsStateWithLifecycle()
-    val connections by viewModel.connections.collectAsStateWithLifecycle()
-    val accountError by signIn.accountError.collectAsStateWithLifecycle()
-    val regionError by viewModel.regionError.collectAsStateWithLifecycle()
-    val savingRegion by viewModel.savingRegion.collectAsStateWithLifecycle()
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
     val wallpaperColours by viewModel.wallpaperColours.collectAsStateWithLifecycle()
-    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
-    var choosingRegion by rememberSaveable { mutableStateOf(false) }
+    val stats by viewModel.stats.collectAsStateWithLifecycle()
+    val diary by viewModel.diary.collectAsStateWithLifecycle()
+    val favourites by viewModel.favourites.collectAsStateWithLifecycle()
+    val favouritesEditor by viewModel.editor.collectAsStateWithLifecycle()
     var editingName by rememberSaveable { mutableStateOf(false) }
     val nameError by viewModel.nameError.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Connections change on the screens this one opens, so their state is
-    // re-read on the way back rather than shown as it was before.
+    // A viewing logged elsewhere belongs at the top of the diary, so the
+    // summary is re-read on the way back rather than shown as it was before.
     DisposableEffect(lifecycleOwner) {
         var first = true
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                if (first) first = false else viewModel.loadConnections()
+                if (first) {
+                    first = false
+                } else {
+                    viewModel.loadSummary()
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(accountError) {
-        accountError?.let {
-            snackbarHostState.showSnackbar(it)
-            signIn.dismissAccountError()
-        }
-    }
-
-    val regionErrorMessage = stringResource(R.string.error_region_update)
-    LaunchedEffect(regionError) {
-        if (regionError) {
-            snackbarHostState.showSnackbar(regionErrorMessage)
-            viewModel.dismissRegionError()
-        }
     }
 
     val nameErrorMessage = stringResource(R.string.error_name_update)
@@ -177,7 +129,19 @@ fun ProfileScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_profile)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.tab_profile)) },
+                // Settings behind a gear rather than under the profile: the
+                // profile is about what the person watches, and settings are
+                // visited rarely. The top bar is where people look for them.
+                actions = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.title_settings))
+                    }
+                },
+            )
+        },
     ) { padding ->
         when (val state = profile) {
             is UiState.Content -> Column(
@@ -206,181 +170,61 @@ fun ProfileScreen(
                 // header names the question its rows answer, and Region sits
                 // with My services because together they decide which offers
                 // a title screen shows.
-                GroupHeader(stringResource(R.string.profile_group_viewing))
+                // What the person has watched, before any settings: the
+                // figures (opening the statistics) and the latest diary
+                // entries (opening the whole history).
+                // Not for a new account: four zeroes read as broken.
+                val shownStats = stats?.takeIf { it.totalEpisodeViewings + it.totalMovieViewings > 0 }
+                if (shownStats != null) {
+                    ProfileStatsStrip(shownStats, onOpenStats = onOpenStats)
+                } else {
+                    NavRow(
+                        icon = Icons.Outlined.BarChart,
+                        title = stringResource(R.string.action_view_stats),
+                        supporting = stringResource(R.string.profile_stats_detail),
+                        onClick = onOpenStats,
+                        tint = TileColors.blue,
+                    )
+                }
+
+                // Hidden until read, so a slow or failed load shows nothing
+                // rather than four empty slots that suggest none were chosen.
+                favourites?.let { chosen ->
+                    FavouritesHeader(onEdit = viewModel::editFavourites)
+                    FavouriteFourRow(chosen, onOpenTitle = onOpenTitle, onEdit = viewModel::editFavourites)
+                }
+                favouritesEditor?.let { editor ->
+                    FavouritesEditorDialog(
+                        state = editor,
+                        onToggle = viewModel::toggleFavourite,
+                        onMove = viewModel::moveFavourite,
+                        onRetry = viewModel::loadFavouriteChoices,
+                        onSave = viewModel::saveFavourites,
+                        onClose = viewModel::closeFavouritesEditor,
+                        onDismissError = viewModel::dismissFavouritesError,
+                    )
+                }
+
+                GroupHeader(stringResource(R.string.profile_diary))
+                val entries = diary.orEmpty()
+                entries.forEach { DiaryRow(it, onOpenTitle = onOpenTitle) }
                 NavRow(
                     icon = Icons.Outlined.History,
-                    title = stringResource(R.string.action_view_history),
-                    supporting = stringResource(R.string.profile_history_detail),
+                    title = stringResource(
+                        if (entries.isEmpty()) R.string.action_view_history else R.string.profile_diary_all,
+                    ),
+                    supporting = stringResource(R.string.profile_history_detail).takeIf { entries.isEmpty() },
                     onClick = onOpenHistory,
                     tint = TileColors.violet,
                 )
                 NavRow(
-                    icon = Icons.Outlined.BarChart,
-                    title = stringResource(R.string.action_view_stats),
-                    supporting = stringResource(R.string.profile_stats_detail),
-                    onClick = onOpenStats,
-                    tint = TileColors.blue,
-                )
-
-                GroupHeader(stringResource(R.string.where_to_watch))
-                // The region is the one preference here that changes what the
-                // app shows, so its value is the supporting line: the row says
-                // which country it is set to without being opened.
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.region_label)) },
-                    supportingContent = {
-                        Text(
-                            stringResource(
-                                R.string.profile_region_value,
-                                Regions.displayName(state.value.region),
-                            ),
-                        )
-                    },
-                    leadingContent = { IconTile(icon = Icons.Outlined.Public, tint = TileColors.green) },
-                    trailingContent = {
-                        if (savingRegion) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
-                        }
-                    },
-                    modifier = Modifier.clickable(enabled = !savingRegion) { choosingRegion = true },
-                )
-                NavRow(
-                    icon = Icons.Outlined.Subscriptions,
-                    title = stringResource(R.string.action_my_services),
-                    supporting = stringResource(R.string.profile_my_services_detail),
-                    onClick = onOpenMyServices,
-                    tint = TileColors.orange,
-                )
-
-                if (choosingRegion) {
-                    RegionPickerDialog(
-                        currentRegion = state.value.region,
-                        onDismiss = { choosingRegion = false },
-                        onPick = { code ->
-                            choosingRegion = false
-                            viewModel.setRegion(code)
-                        },
-                    )
-                }
-
-                // One row per server rather than a list behind another tap:
-                // somebody who runs Jellyfin does not want to read about Plex.
-                GroupHeader(stringResource(R.string.profile_group_connections))
-                MEDIA_SERVERS.forEach { slug ->
-                    NavRow(
-                        icon = Icons.Outlined.Dns,
-                        title = stringResource(serverName(slug)),
-                        supporting = connectionLabel(connections[slug]),
-                        // Plex opens its sign-in screen, which works without
-                        // Plex Pass and offers the webhook one tap further in.
-                        onClick = { if (slug == "plex") onOpenPlex() else onOpenServer(slug) },
-                        tint = if (slug == "plex") TileColors.amber else TileColors.indigo,
-                    )
-                }
-                NavRow(
-                    icon = Icons.Outlined.Sync,
-                    title = stringResource(R.string.title_trakt),
-                    supporting = connectionLabel(connections[TRAKT]),
-                    onClick = onOpenTrakt,
-                    tint = TileColors.red,
-                )
-
-                // Below the connections rather than above them: a live
-                // connection is the better answer for anyone who has one, and
-                // a file import is what is left for everybody else.
-                GroupHeader(stringResource(R.string.profile_group_data))
-                NavRow(
-                    icon = Icons.Outlined.UploadFile,
-                    title = stringResource(R.string.action_import_history),
-                    supporting = stringResource(R.string.profile_import_detail),
-                    onClick = onOpenImport,
-                    tint = TileColors.teal,
-                )
-
-                // Its own row rather than a switch here: there is a global
-                // setting and one per series, and a list of series does not
-                // belong on the profile screen.
-                GroupHeader(stringResource(R.string.title_notifications))
-                NavRow(
-                    icon = Icons.Outlined.Notifications,
-                    title = stringResource(R.string.notifications_new_episodes),
-                    supporting = stringResource(R.string.profile_notifications_detail),
-                    onClick = onOpenNotifications,
+                    icon = Icons.Outlined.Swipe,
+                    title = stringResource(R.string.taste_profile_row),
+                    supporting = stringResource(R.string.taste_profile_row_detail),
+                    onClick = onOpenTaste,
                     tint = TileColors.pink,
                 )
 
-                // Android 13 and up keep a language per app in system
-                // settings, and that is where this row goes: one answer the
-                // system and the app share, rather than a second picker here
-                // that could disagree with it. Below 13 there is no such
-                // setting and the phone's language decides, so no row.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    GroupHeader(stringResource(R.string.profile_group_language))
-                    NavRow(
-                        icon = Icons.Outlined.Language,
-                        title = stringResource(R.string.profile_app_language),
-                        supporting = AppLanguage.name(stringResource(R.string.content_language)),
-                        onClick = { openAppLanguageSettings(context) },
-                        tint = TileColors.teal,
-                    )
-                }
-
-                AppearanceSection(
-                    appearance = appearance,
-                    onAppearance = viewModel::setAppearance,
-                    wallpaperColours = wallpaperColours,
-                    onWallpaperColours = viewModel::setWallpaperColours,
-                )
-
-                // Only where the law gives the user a say over ad consent
-                // after the first answer (EEA, UK, Switzerland): Google's
-                // consent tool decides, and elsewhere there is nothing to
-                // change. The privacy policy points here.
-                if (adsState.privacyOptionsRequired) {
-                    NavRow(
-                        icon = Icons.Outlined.PrivacyTip,
-                        title = stringResource(R.string.action_ad_privacy),
-                        supporting = stringResource(R.string.profile_ad_privacy_detail),
-                        onClick = { ads.showPrivacyOptions(context.findActivity()) },
-                        tint = TileColors.grey,
-                    )
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.action_sign_out)) },
-                    leadingContent = {
-                        Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null)
-                    },
-                    modifier = Modifier.clickable(onClick = signIn::signOut),
-                )
-                ListItem(
-                    headlineContent = {
-                        Text(
-                            text = stringResource(R.string.action_delete_account),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    },
-                    supportingContent = { Text(stringResource(R.string.delete_account_footer)) },
-                    leadingContent = {
-                        Icon(
-                            imageVector = Icons.Outlined.DeleteForever,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                    },
-                    modifier = Modifier.clickable { confirmingDelete = true },
-                )
-
-                Text(
-                    text = stringResource(R.string.tmdb_attribution),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp),
-                )
             }
 
             // Appearance stays reachable when the profile cannot load: it is
@@ -409,33 +253,6 @@ fun ProfileScreen(
 
             else -> Unit
         }
-    }
-
-    // Irreversible and cascading, so it asks first.
-    if (confirmingDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmingDelete = false },
-            title = { Text(stringResource(R.string.delete_account_title)) },
-            text = { Text(stringResource(R.string.delete_account_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmingDelete = false
-                        signIn.deleteAccount()
-                    },
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_delete_account),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmingDelete = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
     }
 }
 
@@ -533,8 +350,33 @@ private fun EditNameDialog(current: String, onDismiss: () -> Unit, onSave: (Stri
     )
 }
 
+/** The favourites' group header, with Edit at its end like a settings section's action. */
 @Composable
-private fun GroupHeader(text: String) {
+private fun FavouritesHeader(onEdit: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 4.dp, top = 12.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.profile_favourites),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .weight(1f)
+                .padding(bottom = 12.dp)
+                .semantics { heading() },
+        )
+        val label = stringResource(R.string.profile_favourites_edit_label)
+        TextButton(onClick = onEdit, modifier = Modifier.semantics { contentDescription = label }) {
+            Text(stringResource(R.string.profile_favourites_edit))
+        }
+    }
+}
+
+@Composable
+internal fun GroupHeader(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleSmall,
@@ -554,7 +396,7 @@ private fun GroupHeader(text: String) {
  * answers, and the current one should show without a tap.
  */
 @Composable
-private fun AppearanceSection(
+internal fun AppearanceSection(
     appearance: Appearance,
     onAppearance: (Appearance) -> Unit,
     wallpaperColours: Boolean,
@@ -615,7 +457,7 @@ private fun AppearanceChoice(
 
 /** A row that opens another screen: icon, title, what it is for, chevron. */
 @Composable
-private fun NavRow(
+internal fun NavRow(
     icon: ImageVector,
     title: String,
     supporting: String?,
@@ -639,7 +481,7 @@ private fun NavRow(
  * The icon tiles' colours: mid-tones that hold white icons at 3:1 or better in
  * both light and dark, fixed rather than themed so a row keeps its colour.
  */
-private object TileColors {
+internal object TileColors {
     val violet = Color(0xFF7A35E8)
     val blue = Color(0xFF2F6FD0)
     val green = Color(0xFF1F8A55)
@@ -653,7 +495,7 @@ private object TileColors {
 }
 
 @StringRes
-private fun serverName(slug: String): Int = when (slug) {
+internal fun serverName(slug: String): Int = when (slug) {
     "jellyfin" -> R.string.server_name_jellyfin
     "emby" -> R.string.server_name_emby
     else -> R.string.server_name_plex
@@ -661,24 +503,8 @@ private fun serverName(slug: String): Int = when (slug) {
 
 /** Null while unknown, so a row never claims a state it has not read. */
 @Composable
-private fun connectionLabel(connected: Boolean?): String? = when (connected) {
+internal fun connectionLabel(connected: Boolean?): String? = when (connected) {
     true -> stringResource(R.string.profile_connected)
     false -> stringResource(R.string.profile_not_connected)
     null -> null
-}
-
-/**
- * Opens this app's page under Settings, App languages.
- *
- * Falls back to the app's details page, which links to the same setting, on
- * the rare build that does not answer the direct intent.
- */
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun openAppLanguageSettings(context: Context) {
-    val app = Uri.fromParts("package", context.packageName, null)
-    try {
-        context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, app))
-    } catch (e: ActivityNotFoundException) {
-        runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)) }
-    }
 }

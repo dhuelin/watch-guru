@@ -7,16 +7,19 @@ import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.OfflineRepository
+import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.ui.components.UiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val repository: OfflineRepository,
+    profileEvents: ProfileEvents,
 ) : ViewModel() {
 
     private val _filter = MutableStateFlow<WatchlistControllerApi.StatusListWatchlist?>(null)
@@ -27,6 +30,9 @@ class LibraryViewModel @Inject constructor(
 
     init {
         refresh()
+        // The taste setup (and region changes) can add to the library from
+        // outside this screen; reload rather than show the old list.
+        viewModelScope.launch { profileEvents.changes.drop(1).collect { refresh() } }
     }
 
     fun setFilter(status: WatchlistControllerApi.StatusListWatchlist?) {

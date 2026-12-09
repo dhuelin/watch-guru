@@ -114,10 +114,10 @@ struct HomeView: View {
                     rows(entries, model: model)
                 }
                 .cardList()
-                .refreshable { await model.load() }
+                .pullToRefresh { await model.load() }
             } else {
                 UpNextShelves(entries: entries, model: model)
-                    .refreshable { await model.load() }
+                    .pullToRefresh { await model.load() }
                     .navigationDestination(for: Int64.self) { TitleDetailView(titleId: $0) }
             }
         } else {
