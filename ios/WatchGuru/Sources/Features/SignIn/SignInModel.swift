@@ -139,6 +139,28 @@ final class SignInModel {
         await onSignedIn?()
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    /// The exchange half of ``DevSignIn``: same endpoint, same nonce rules as
+    /// an Apple token, but no name to capture and no analytics.
+    func completeDevSignIn(providerToken: String, nonce: SignInNonce) async {
+        pendingNonce = nil
+        state = .signingIn
+        do {
+            tokens.save(try await sessions.exchange(providerToken: providerToken, nonce: nonce.raw))
+        } catch {
+            state = .failed("The local backend refused the test sign-in. Is tools/dev-backend.sh running? (\(error.localizedDescription))") // not copy
+            return
+        }
+        state = .signedIn
+        await onSignedIn?()
+    }
+
+    func failDevSignIn(_ message: String) {
+        pendingNonce = nil
+        state = .failed(message)
+    }
+    #endif
+
     /// Clears the token, and everything derived from it.
     ///
     /// A shared device must not leak the previous user's watch history, so this
