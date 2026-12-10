@@ -535,13 +535,18 @@ private struct UpNextHeroCard: View {
             Text(entry.primaryTitle)
                 .font(.title3.bold())
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-            Text(episodeLine)
-                .font(.subheadline)
-                .opacity(0.85)
-                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            // The episode code is on the badge in the still's corner, so the
+            // line under the title only names the episode.
+            if let name = entry.nextEpisodeName {
+                Text(name)
+                    .font(.subheadline)
+                    .opacity(0.85)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            }
         }
     }
 
+    /// Code and name together, for VoiceOver, which skips the badge.
     private var episodeLine: String {
         entry.nextEpisodeName.map { "\(entry.nextEpisodeCode) · \($0)" } ?? entry.nextEpisodeCode
     }
