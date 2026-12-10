@@ -226,6 +226,7 @@
 "Always know which episode you're on." = "Always know which episode you're on.";
 "Track films and series, see where to stream them, and share what you watch with friends." = "Track films and series, see where to stream them, and share what you watch with friends.";
 "Sign in with Apple" = "Sign in with Apple";
+"Sign in with Google" = "Sign in with Google";
 "Watch Guru" = "Watch Guru";
 
 /* MARK: Stats */
@@ -624,6 +625,8 @@
 "That sign-in could not be completed. Please try again." = "That sign-in could not be completed. Please try again.";
 "Apple did not return an identity token." = "Apple did not return an identity token.";
 "Signed in with Apple, but Watch Guru couldn't start a session. Please try again." = "Signed in with Apple, but Watch Guru couldn't start a session. Please try again.";
+"Couldn't sign in with Google. Please try again." = "Couldn't sign in with Google. Please try again.";
+"Signed in with Google, but Watch Guru couldn't start a session. Please try again." = "Signed in with Google, but Watch Guru couldn't start a session. Please try again.";
 "Your session expired. Please sign in again." = "Your session expired. Please sign in again.";
 "By month" = "By month";
 "Most watched" = "Most watched";

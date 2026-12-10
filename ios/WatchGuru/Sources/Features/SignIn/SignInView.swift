@@ -21,6 +21,11 @@ struct SignInView: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    /// Which button was used, so the spinner replaces that one and not both.
+    @State private var provider = Provider.apple
+
+    private enum Provider { case apple, google }
+
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
@@ -106,7 +111,10 @@ struct SignInView: View {
                 // The button calls this on the main thread, but its closure
                 // type does not say so, hence assumeIsolated rather than a
                 // Task: the nonce has to be on the request before it returns.
-                request.nonce = MainActor.assumeIsolated { model.beginSignIn().hashed }
+                request.nonce = MainActor.assumeIsolated {
+                    provider = .apple
+                    return model.beginSignIn().hashed
+                }
             } onCompletion: { result in
                 Task { await model.complete(result) }
             }
@@ -118,13 +126,34 @@ struct SignInView: View {
             .disabled(model.state == .signingIn)
             .accessibilityLabel("Sign in with Apple")
             .overlay {
-                if model.state == .signingIn {
-                    ProgressView()
-                        .tint(.black)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                if model.state == .signingIn && provider == .apple {
+                    signingIn
                 }
             }
+
+            // The same white, shape and height as Apple's, which its
+            // guidelines ask of any other sign-in button beside it; and the
+            // same as the Android app's Google button.
+            Button {
+                provider = .google
+                Task { await model.signInWithGoogle() }
+            } label: {
+                Text("Sign in with Google")
+                    .font(.system(size: 19, weight: .medium))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.black)
+            .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .frame(height: 54)
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .disabled(model.state == .signingIn)
+            .overlay {
+                if model.state == .signingIn && provider == .google {
+                    signingIn
+                }
+            }
+            .padding(.top, 12)
 
             #if DEBUG && targetEnvironment(simulator)
             // Sign in with Apple cannot work in the simulator (#206). Debug
@@ -162,6 +191,14 @@ struct SignInView: View {
         .padding(.bottom, 8)
         .frame(maxWidth: 520)
         .frame(maxWidth: .infinity)
+    }
+
+    /// Covers the button that was used while the session is being made.
+    private var signingIn: some View {
+        ProgressView()
+            .tint(.black)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 

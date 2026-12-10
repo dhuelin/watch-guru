@@ -1,3 +1,4 @@
+import GoogleSignIn
 import SwiftUI
 import WatchGuruAPI
 
@@ -55,6 +56,12 @@ struct WatchGuruApp: App {
             // the exception: it is always dark (see SignInView), status bar
             // included, so it overrides the choice until sign-in.
             .preferredColorScheme(effectiveAppearance.colorScheme)
+            // Google's sign-in page returns to the app on the reversed client
+            // id (CFBundleURLTypes in project.yml); the SDK finishes the
+            // sign-in from that URL. Nothing else opens this app by URL.
+            .onOpenURL { url in
+                _ = GIDSignIn.sharedInstance.handle(url)
+            }
             // And on the windows themselves: what UIKit presents (share
             // sheets, the Safari sheet for Trakt sign-in, alerts) reads the
             // window's style, not SwiftUI's preference.
