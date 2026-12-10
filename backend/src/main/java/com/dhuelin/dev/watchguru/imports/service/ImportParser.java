@@ -60,10 +60,22 @@ public final class ImportParser {
     }
 
     /** What a file turned into, along with what could not be read. */
-    public record Parsed(ImportSource source, List<ImportRow> rows, List<String> problems) {
+    /**
+     * @param notes what the source holds and this import leaves out on
+     *              purpose, for the preview's warnings
+     */
+    public record Parsed(ImportSource source, List<ImportRow> rows, List<String> problems, List<String> notes) {
+        public Parsed(ImportSource source, List<ImportRow> rows, List<String> problems) {
+            this(source, rows, problems, List.of());
+        }
     }
 
     public static Parsed parse(String text) {
+        // Every export this reads is CSV except TV Time's, which is a JSON
+        // array. A CSV header never starts with a bracket.
+        if (text != null && text.stripLeading().startsWith("[")) {
+            return TvTimeParser.parse(text);
+        }
         List<List<String>> csv = CsvReader.parse(text);
         if (csv.isEmpty()) {
             return new Parsed(ImportSource.UNKNOWN, List.of(), List.of("The file is empty."));
@@ -89,7 +101,7 @@ public final class ImportParser {
                     case IMDB -> imdb(columns, row);
                     case LETTERBOXD -> letterboxd(columns, row);
                     case NETFLIX -> netflix(columns, row);
-                    case UNKNOWN -> null;
+                    case TV_TIME, UNKNOWN -> null;
                 };
                 if (parsed != null) {
                     rows.add(parsed);

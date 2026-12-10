@@ -230,6 +230,29 @@ public class TmdbMetadataProvider implements MetadataProvider {
     }
 
     @Override
+    public java.util.Optional<Long> findByExternalId(TitleType titleType, ExternalSource source, String externalId) {
+        requireToken();
+        TmdbResponses.FindResults response = get(uriBuilder -> uriBuilder
+                        .path("/find/{id}")
+                        .queryParam("external_source", source.tmdbName())
+                        .build(externalId),
+                TmdbResponses.FindResults.class,
+                "find");
+        if (response == null) {
+            return java.util.Optional.empty();
+        }
+        List<TmdbResponses.FindHit> hits = titleType == TitleType.TV_SERIES
+                ? response.tvResults() : response.movieResults();
+        if (hits == null) {
+            return java.util.Optional.empty();
+        }
+        // More than one title under one external id is a mistake in somebody's
+        // data, and picking one would be a guess.
+        List<Long> ids = hits.stream().map(TmdbResponses.FindHit::id).filter(Objects::nonNull).distinct().toList();
+        return ids.size() == 1 ? java.util.Optional.of(ids.getFirst()) : java.util.Optional.empty();
+    }
+
+    @Override
     public List<ProviderTitleSummary> recommendations(TitleType titleType, long providerId, String language) {
         requireToken();
         TmdbResponses.MultiSearch response = get(uriBuilder -> uriBuilder

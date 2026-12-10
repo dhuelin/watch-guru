@@ -416,6 +416,32 @@
         "tags" : [ "import-controller" ]
       }
     },
+    "/api/v1/me/imports/preview/{continuation}" : {
+      "post" : {
+        "operationId" : "continueImportPreview",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "continuation",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportPreviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "import-controller" ]
+      }
+    },
     "/api/v1/me/notifications" : {
       "get" : {
         "operationId" : "getNotificationSettings",
@@ -3160,6 +3186,13 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "continuation" : {
+            "type" : "string"
+          },
+          "pendingRows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "problems" : {
             "type" : "array",
             "items" : {
@@ -3174,7 +3207,11 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "WATCH_GURU", "IMDB", "LETTERBOXD", "NETFLIX", "UNKNOWN" ]
+            "enum" : [ "WATCH_GURU", "IMDB", "LETTERBOXD", "NETFLIX", "TV_TIME", "UNKNOWN" ]
+          },
+          "totalRows" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "warnings" : {
             "type" : "array",
@@ -3626,8 +3663,11 @@
         "properties" : {
           "content" : {
             "type" : "string",
-            "maxLength" : 5000000,
+            "maxLength" : 10000000,
             "minLength" : 0
+          },
+          "stepwise" : {
+            "type" : "boolean"
           }
         },
         "required" : [ "content" ]

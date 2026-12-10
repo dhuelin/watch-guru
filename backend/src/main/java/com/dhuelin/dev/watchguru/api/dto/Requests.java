@@ -237,8 +237,15 @@ public final class Requests {
      * a preview that is not stored server-side has nothing to stream.
      */
     public record PreviewImport(
-            @NotBlank @Size(max = 5_000_000) String content
+            // Ten million: a TV Time series export is around seven megabytes.
+            @NotBlank @Size(max = 10_000_000) String content,
+            // True from a client that will ask for the next batch itself:
+            // rows then come only with the last one. See ImportService#start.
+            Boolean stepwise
     ) {
+        public PreviewImport(String content) {
+            this(content, null);
+        }
     }
 
     /**

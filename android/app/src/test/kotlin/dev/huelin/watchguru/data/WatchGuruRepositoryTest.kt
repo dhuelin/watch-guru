@@ -151,6 +151,7 @@ class WatchGuruRepositoryTest {
             override suspend fun commitImport(
                 commitImport: dev.huelin.watchguru.api.models.CommitImport,
             ) = fail()
+            override suspend fun continueImportPreview(continuation: String) = fail()
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
         notifications = object : dev.huelin.watchguru.api.apis.NotificationControllerApi {

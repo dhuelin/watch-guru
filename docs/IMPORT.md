@@ -1,7 +1,7 @@
 # Importing an existing viewing history
 
 Nobody starts from zero, and an empty library is the most common reason a
-tracking app gets deleted on day one. Watch Guru reads four kinds of file.
+tracking app gets deleted on day one. Watch Guru reads five kinds of file.
 
 Every import happens in two steps: a **preview** that adds nothing to your
 library, and a **commit** that writes only the rows you accepted. An import
@@ -27,6 +27,7 @@ of four radio buttons matches its columns.
 | **IMDb** | Your Lists or Ratings → Export | IMDb id, title, year, your rating, and the date you *rated* it |
 | **Letterboxd** | Settings → Import & Export → Export | Films, watch dates, ratings out of five |
 | **Netflix** | Account → Profile → Viewing activity → Download all | Titles and dates; episodes by name |
+| **TV Time** | The `tvtime-movies-….json` and `tvtime-series-….json` files that [TV Time Out](https://refract.tv) writes from a TV Time account. Import each file on its own | Watched movies and episodes with dates; unwatched movies and unstarted series go to your Watchlist |
 
 ### Where each source is less than it looks
 
@@ -43,6 +44,11 @@ file does not mean quite what it appears to.
   to be the second one.
 - **Letterboxd rates out of five**, in halves. Ratings are doubled onto this
   app's ten-point scale.
+- **TV Time identifies everything by TheTVDB id**, which TMDB translates
+  exactly, so nothing is matched by name. Specials are left out: TheTVDB and
+  TMDB number them differently. Rewatches are imported once. Favourites and
+  TV Time's show status (stopped, up to date) are not brought across. Dates are
+  UTC, so a late-evening viewing can land on the next day.
 - **Letterboxd is films only**, which is what keeps *Fargo* the film from
   matching *Fargo* the series.
 
@@ -162,3 +168,20 @@ failed import leave the library in its prior state; the two readings differ
 only when some rows succeed and others do not, and this is the deliberate
 choice of the two — losing three hundred good rows to one bad one is the worse
 failure. Worth confirming before the issue is closed.
+
+## Big files
+
+A TV Time history is hundreds of titles and thousands of episodes, more than
+one request should look up. The app sends `stepwise: true`, and when the
+lookup budget (`watch-guru.imports.provider-lookups-per-import`) or the time
+limit (`lookup-time-per-request`, 15 s) runs out, the answer carries
+`pendingRows`, `totalRows` and a `continuation` instead of rows. The app then
+calls `POST /api/v1/me/imports/preview/{continuation}` until nothing is
+pending, showing "Matching titles… X of Y", and gets the full preview with the
+last batch. The file is uploaded once: the server keeps it in memory, one per
+user, for 30 minutes after the last request, and never writes it anywhere. A
+restart loses it, and the app gets a 404 and asks for the file again.
+
+The commit is sent in slices of 250 rows. Every row is written on its own and
+a repeat writes nothing, so an import interrupted half-way is finished by
+importing the same file again.

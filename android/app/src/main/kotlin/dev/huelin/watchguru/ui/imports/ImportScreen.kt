@@ -83,6 +83,8 @@ fun ImportScreen(
     val tooLarge = stringResource(R.string.error_import_too_large)
     val previewFailed = stringResource(R.string.error_import_preview)
     val commitFailed = stringResource(R.string.error_import_commit)
+    val commitPartial = stringResource(R.string.error_import_partial)
+    val matchingStopped = stringResource(R.string.error_import_matching_stopped)
 
     LaunchedEffect(error) {
         val message = when (error) {
@@ -90,6 +92,8 @@ fun ImportScreen(
             ImportViewModel.ImportError.TOO_LARGE -> tooLarge
             ImportViewModel.ImportError.PREVIEW_FAILED -> previewFailed
             ImportViewModel.ImportError.COMMIT_FAILED -> commitFailed
+            ImportViewModel.ImportError.COMMIT_PARTIAL -> commitPartial
+            ImportViewModel.ImportError.MATCHING_STOPPED -> matchingStopped
             null -> return@LaunchedEffect
         }
         snackbarHostState.showSnackbar(message)
@@ -127,8 +131,19 @@ fun ImportScreen(
                 modifier = Modifier.padding(padding),
             )
 
+            // A TV Time export is hundreds of titles, matched a batch at a
+            // time; a count that moves says it has not stalled.
+            is ImportStage.Matching -> Busy(
+                message = stringResource(R.string.import_matching, current.done, current.total),
+                modifier = Modifier.padding(padding),
+            )
+
             is ImportStage.Committing -> Busy(
-                message = stringResource(R.string.import_committing),
+                message = if (current.total > COMMIT_PROGRESS_FROM) {
+                    stringResource(R.string.import_committing_progress, current.done, current.total)
+                } else {
+                    stringResource(R.string.import_committing)
+                },
                 modifier = Modifier.padding(padding),
             )
 
@@ -151,6 +166,9 @@ fun ImportScreen(
     }
 }
 
+/** Below this many rows the commit is one request and needs no count. */
+private const val COMMIT_PROGRESS_FROM = 250
+
 /**
  * What the file picker will show.
  *
@@ -165,6 +183,7 @@ private val ImportMimeTypes = arrayOf(
     "text/plain",
     "application/csv",
     "application/vnd.ms-excel",
+    "application/json",
     "application/octet-stream",
 )
 
@@ -516,6 +535,9 @@ private fun rowDetail(row: ImportRowResponse): String? {
     val rating = row.rating
     val parts = mutableListOf<String>()
 
+    // The server marks a "want to watch" row by its reference: it is added
+    // to the Watchlist and records no viewing.
+    if (row.sourceRef.startsWith("watchlist:")) parts.add(stringResource(R.string.import_row_watchlist))
     if (row.episodeCode != null) parts.add(row.episodeCode!!)
     if (watchedAt != null) {
         parts.add(stringResource(R.string.import_row_watched_on, WatchedOnFormat.format(watchedAt)))
@@ -537,6 +559,7 @@ private fun sourceName(source: ImportPreviewResponse.Source): String = stringRes
         ImportPreviewResponse.Source.IMDB -> R.string.import_source_imdb
         ImportPreviewResponse.Source.LETTERBOXD -> R.string.import_source_letterboxd
         ImportPreviewResponse.Source.NETFLIX -> R.string.import_source_netflix
+        ImportPreviewResponse.Source.TV_TIME -> R.string.import_source_tv_time
         ImportPreviewResponse.Source.UNKNOWN -> R.string.import_source_unknown
     },
 )

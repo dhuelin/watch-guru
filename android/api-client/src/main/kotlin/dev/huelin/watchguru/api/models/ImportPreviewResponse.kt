@@ -37,6 +37,9 @@ import kotlinx.serialization.Contextual
  * @param rows 
  * @param source 
  * @param warnings 
+ * @param continuation 
+ * @param pendingRows 
+ * @param totalRows 
  */
 @Serializable
 
@@ -55,14 +58,23 @@ data class ImportPreviewResponse (
     val source: ImportPreviewResponse.Source,
 
     @SerialName(value = "warnings")
-    val warnings: kotlin.collections.List<kotlin.String>
+    val warnings: kotlin.collections.List<kotlin.String>,
+
+    @SerialName(value = "continuation")
+    val continuation: kotlin.String? = null,
+
+    @SerialName(value = "pendingRows")
+    val pendingRows: kotlin.Int? = null,
+
+    @SerialName(value = "totalRows")
+    val totalRows: kotlin.Int? = null
 
 ) {
 
     /**
      * 
      *
-     * Values: WATCH_GURU,IMDB,LETTERBOXD,NETFLIX,UNKNOWN
+     * Values: WATCH_GURU,IMDB,LETTERBOXD,NETFLIX,TV_TIME,UNKNOWN
      */
     @Serializable
     enum class Source(val value: kotlin.String) {
@@ -70,6 +82,7 @@ data class ImportPreviewResponse (
         @SerialName(value = "IMDB") IMDB("IMDB"),
         @SerialName(value = "LETTERBOXD") LETTERBOXD("LETTERBOXD"),
         @SerialName(value = "NETFLIX") NETFLIX("NETFLIX"),
+        @SerialName(value = "TV_TIME") TV_TIME("TV_TIME"),
         @SerialName(value = "UNKNOWN") UNKNOWN("UNKNOWN");
     }
 

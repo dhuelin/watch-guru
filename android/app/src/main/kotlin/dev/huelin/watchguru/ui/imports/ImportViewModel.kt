@@ -32,8 +32,15 @@ sealed interface ImportStage {
     /** Nothing chosen yet. What the screen opens on. */
     data object Choosing : ImportStage
     data object Reading : ImportStage
+    /** A big file being matched in batches: rows done, rows in the file. */
+    data class Matching(val done: Int, val total: Int) : ImportStage
     data class Previewing(val preview: ImportPreviewResponse) : ImportStage
-    data class Committing(val preview: ImportPreviewResponse) : ImportStage
+    data class Committing(
+        val preview: ImportPreviewResponse,
+        /** Rows sent so far and rows to send, when it goes in several slices. */
+        val done: Int = 0,
+        val total: Int = 0,
+    ) : ImportStage
     data class Finished(val result: ImportResultResponse) : ImportStage
 }
 
@@ -71,7 +78,7 @@ class ImportViewModel @Inject constructor(
     val error: StateFlow<ImportError?> = _error.asStateFlow()
 
     /** What went wrong, in terms the screen turns into a sentence. */
-    enum class ImportError { UNREADABLE, TOO_LARGE, PREVIEW_FAILED, COMMIT_FAILED }
+    enum class ImportError { UNREADABLE, TOO_LARGE, PREVIEW_FAILED, MATCHING_STOPPED, COMMIT_FAILED, COMMIT_PARTIAL }
 
     fun fileChosen(uri: Uri) {
         viewModelScope.launch {
@@ -81,7 +88,27 @@ class ImportViewModel @Inject constructor(
                 _stage.value = ImportStage.Choosing
                 return@launch
             }
-            when (val result = repository.previewImport(text)) {
+            var result = repository.previewImport(text, stepwise = true)
+            // A big file comes back a batch at a time. The server holds it, so
+            // each next batch is a small request, and it ends the batches
+            // itself once one settles nothing. The cap is only a backstop.
+            var batches = 0
+            while (result is ApiResult.Success && batches < MAX_BATCHES) {
+                val continuation = result.value.continuation ?: break
+                val pending = result.value.pendingRows ?: break
+                if (pending <= 0) break
+                batches++
+                val total = result.value.totalRows ?: pending
+                _stage.value = ImportStage.Matching(done = total - pending, total = total)
+                result = repository.continueImportPreview(continuation)
+                if (result is ApiResult.Failure) {
+                    // Usually a server restart, which loses the kept file.
+                    _error.value = ImportError.MATCHING_STOPPED
+                    _stage.value = ImportStage.Choosing
+                    return@launch
+                }
+            }
+            when (result) {
                 is ApiResult.Success -> {
                     _chosen.value = result.value.rows
                         .filter { it.status == ImportRowResponse.Status.MATCHED && it.titleId != null }
@@ -134,13 +161,42 @@ class ImportViewModel @Inject constructor(
 
         viewModelScope.launch {
             _stage.value = ImportStage.Committing(previewing.preview)
-            _stage.value = when (val result = repository.commitImport(CommitImport(rows = selections))) {
-                is ApiResult.Success -> ImportStage.Finished(result.value)
-                is ApiResult.Failure -> {
-                    _error.value = ImportError.COMMIT_FAILED
-                    previewing
+            // In slices: a TV Time history is ten thousand episodes, more than
+            // the server takes in one request. Each row is written on its own
+            // and a repeat is a no-op, so a slice that fails after others
+            // landed can simply be tried again with the same file.
+            var imported = 0
+            var skipped = 0
+            var failed = 0
+            val problems = mutableListOf<String>()
+            var sent = 0
+            for (slice in selections.chunked(COMMIT_SLICE)) {
+                _stage.value = ImportStage.Committing(previewing.preview, done = sent, total = selections.size)
+                when (val result = repository.commitImport(CommitImport(rows = slice))) {
+                    is ApiResult.Success -> {
+                        imported += result.value.imported
+                        skipped += result.value.skipped
+                        failed += result.value.failed
+                        problems += result.value.problems
+                        sent += slice.size
+                    }
+                    is ApiResult.Failure -> {
+                        if (sent == 0) {
+                            _error.value = ImportError.COMMIT_FAILED
+                            _stage.value = previewing
+                        } else {
+                            _error.value = ImportError.COMMIT_PARTIAL
+                            _stage.value = ImportStage.Finished(
+                                ImportResultResponse(failed = failed, imported = imported, problems = problems, skipped = skipped),
+                            )
+                        }
+                        return@launch
+                    }
                 }
             }
+            _stage.value = ImportStage.Finished(
+                ImportResultResponse(failed = failed, imported = imported, problems = problems, skipped = skipped),
+            )
         }
     }
 
@@ -189,6 +245,15 @@ class ImportViewModel @Inject constructor(
 
     private companion object {
         /** Matches the server's own cap on a preview body. */
-        const val MAX_CONTENT = 5_000_000
+        const val MAX_CONTENT = 10_000_000
+
+        /**
+         * Rows per commit request. Small enough that one finishes well inside
+         * the 30-second read timeout on the server's single shared CPU.
+         */
+        const val COMMIT_SLICE = 250
+
+        /** A backstop on preview batches; the server normally ends them first. */
+        const val MAX_BATCHES = 200
     }
 }

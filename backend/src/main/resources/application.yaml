@@ -170,6 +170,9 @@ watch-guru:
     # upstream on one button press is how an API key gets suspended. Rows past
     # the budget are reported as not looked up rather than as not found.
     provider-lookups-per-import: 50
+    # And how long they may take in one request. A bigger file (TV Time is
+    # hundreds of titles) is matched in batches; the app asks for the next.
+    lookup-time-per-request: 15s
   # Where this service is reachable from outside: the Plex webhook URL a user
   # pastes into their server, and the OAuth redirect Trakt sends them back to,
   # are both built from it. Left empty each falls back to the incoming request,

@@ -239,7 +239,7 @@
     <string name="import_title">Import</string>
     <string name="import_intro">Bring mit, was du schon gesehen hast. Nichts kommt in deine Bibliothek, bevor du gesehen hast, was in der Datei steht, und zugestimmt hast.</string>
     <string name="import_sources_title">Diese Dateien werden gelesen</string>
-    <string name="import_sources_body">IMDb (Listen oder Bewertungen → Export), Letterboxd (Einstellungen → Import &amp; Export), Netflix (Sehaktivität → Alle herunterladen) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen.</string>
+    <string name="import_sources_body">IMDb (Listen oder Bewertungen → Export), Letterboxd (Einstellungen → Import &amp; Export), Netflix (Sehaktivität → Alle herunterladen), TV Time (die Dateien tvtime-movies und tvtime-series aus TV Time Out) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen.</string>
     <string name="action_choose_file">Datei wählen</string>
     <string name="import_reading">Datei wird gelesen…</string>
     <string name="import_source_label">Gelesen als %1$s</string>
@@ -265,6 +265,12 @@
     <string name="import_warnings_title">Wissenswertes zu dieser Datei</string>
     <string name="action_import_selected">%1$d importieren</string>
     <string name="import_none_selected">Nichts ausgewählt</string>
+    <string name="import_matching">Titel werden zugeordnet… %1$d von %2$d</string>
+    <string name="import_source_tv_time">einen TV-Time-Export</string>
+    <string name="import_row_watchlist">Kommt auf deine Merkliste</string>
+    <string name="error_import_partial">Der Import wurde unterbrochen. Importiere dieselbe Datei noch einmal, um den Rest hinzuzufügen; nichts wird doppelt hinzugefügt.</string>
+    <string name="import_committing_progress">Wird importiert… %1$d von %2$d</string>
+    <string name="error_import_matching_stopped">Die Zuordnung wurde unterbrochen. Wähle die Datei noch einmal, um fortzufahren; es wurde noch nichts hinzugefügt.</string>
     <string name="import_committing">Wird importiert…</string>
     <string name="import_done_title">Importiert</string>
     <string name="import_done_body">%1$d hinzugefügt, %2$d schon vorhanden.</string>

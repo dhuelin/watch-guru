@@ -57,7 +57,7 @@ class ImportCommitRequestTest {
 
         @Bean
         ImportProperties importProperties() {
-            return new ImportProperties(50);
+            return new ImportProperties(50, java.time.Duration.ofSeconds(20));
         }
     }
 

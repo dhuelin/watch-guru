@@ -337,4 +337,91 @@ class ImportParserTest {
         assertThat(parsed.rows()).isEmpty();
         assertThat(parsed.problems()).singleElement().asString().contains("empty");
     }
+
+    private static String resource(String name) {
+        try (var in = ImportParserTest.class.getResourceAsStream("/imports/" + name)) {
+            return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    @DisplayName("TV Time movies: watched ones are viewings, the rest go to the Watchlist")
+    void tvTimeMovies() {
+        ImportParser.Parsed parsed = ImportParser.parse(resource("tvtime-movies-sample.json"));
+
+        assertThat(parsed.source()).isEqualTo(ImportSource.TV_TIME);
+        assertThat(parsed.problems()).isEmpty();
+        assertThat(parsed.rows()).hasSize(3);
+
+        ImportRow first = parsed.rows().getFirst();
+        assertThat(first.titleText()).isEqualTo("Jurassic Park III");
+        assertThat(first.imdbId()).isEqualTo("tt0163025");
+        assertThat(first.titleType()).isEqualTo(TitleType.MOVIE);
+        assertThat(first.year()).isEqualTo(2001);
+        assertThat(first.watchedAt()).isEqualTo(LocalDate.of(2021, 9, 25));
+        assertThat(first.isWatchlistOnly()).isFalse();
+        assertThat(first.sourceRef()).startsWith("tvtime:movie:");
+
+        ImportRow unwatched = parsed.rows().get(2);
+        assertThat(unwatched.titleText()).isEqualTo("The Wild Robot");
+        assertThat(unwatched.isWatchlistOnly()).isTrue();
+        assertThat(unwatched.watchedAt()).isNull();
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 title(s) you had not watched"));
+    }
+
+    @Test
+    @DisplayName("TV Time series: one row per watched episode, specials left out, unstarted series to the Watchlist")
+    void tvTimeSeries() {
+        ImportParser.Parsed parsed = ImportParser.parse(resource("tvtime-series-sample.json"));
+
+        assertThat(parsed.source()).isEqualTo(ImportSource.TV_TIME);
+        assertThat(parsed.problems()).isEmpty();
+
+        List<ImportRow> finalSpace = parsed.rows().stream()
+                .filter(r -> r.titleText().equals("Final Space")).toList();
+        // Two regular episodes; the watched special is counted, not imported.
+        assertThat(finalSpace).extracting(ImportRow::seasonNumber, ImportRow::episodeNumber)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(1, 1), org.assertj.core.groups.Tuple.tuple(1, 2));
+        assertThat(finalSpace.getFirst().tvdbId()).isEqualTo(332353L);
+        assertThat(finalSpace.getFirst().titleType()).isEqualTo(TitleType.TV_SERIES);
+        assertThat(finalSpace.getFirst().watchedAt()).isEqualTo(LocalDate.of(2021, 9, 22));
+        assertThat(finalSpace.getFirst().isEpisode()).isTrue();
+
+        List<ImportRow> dateALive = parsed.rows().stream()
+                .filter(r -> r.titleText().equals("Date A Live")).toList();
+        assertThat(dateALive).singleElement().satisfies(row -> {
+            assertThat(row.isWatchlistOnly()).isTrue();
+            assertThat(row.isEpisode()).isFalse();
+            assertThat(row.tvdbId()).isEqualTo(264663L);
+        });
+
+        // Slime: episodes 1 and 2 watched, 3 not.
+        assertThat(parsed.rows().stream().filter(r -> r.titleText().startsWith("That Time"))).hasSize(2);
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 watched special(s)"));
+        // Every ref distinct: it is what makes a second import a no-op.
+        assertThat(parsed.rows().stream().map(ImportRow::sourceRef).distinct()).hasSize(parsed.rows().size());
+    }
+
+    @Test
+    @DisplayName("JSON that is not a TV Time export is refused, not guessed at")
+    void unknownJson() {
+        ImportParser.Parsed parsed = ImportParser.parse("[{\"name\": \"x\"}]");
+        assertThat(parsed.source()).isEqualTo(ImportSource.UNKNOWN);
+        assertThat(parsed.rows()).isEmpty();
+        assertThat(parsed.problems()).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("an episode TV Time lists twice is imported once")
+    void tvTimeDuplicates() {
+        String episode = "{\"id\": {\"tvdb\": 42}, \"number\": 1, \"is_watched\": true, \"watched_at\": \"2022-01-01T00:00:00Z\"}";
+        String show = "{\"uuid\": \"%s\", \"id\": {\"tvdb\": 7}, \"title\": \"Twice\", \"seasons\": "
+                + "[{\"number\": 1, \"is_specials\": false, \"episodes\": [" + episode + "]}]}";
+        ImportParser.Parsed parsed = ImportParser.parse("[" + show.formatted("a") + "," + show.formatted("b") + "]");
+
+        assertThat(parsed.rows()).hasSize(1);
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 entr(ies) appear twice"));
+    }
 }

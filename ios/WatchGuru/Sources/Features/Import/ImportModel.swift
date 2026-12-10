@@ -11,6 +11,8 @@ enum ImportStage {
     /// Nothing chosen yet. What the screen opens on.
     case choosing
     case reading
+    /// A big file being matched in batches: rows done, rows in the file.
+    case matching(done: Int, total: Int)
     case previewing(ImportPreviewResponse)
     case committing(ImportPreviewResponse)
     case finished(ImportResultResponse)
@@ -31,6 +33,8 @@ final class ImportModel {
     private let client: WatchGuruClient
 
     var stage: ImportStage = .choosing
+    /// Rows sent so far while committing in slices, for the progress line.
+    var commitProgress: (done: Int, total: Int)?
     var failureMessage: String?
 
     /// Every row that will be sent, and the title it will be recorded against.
@@ -44,6 +48,13 @@ final class ImportModel {
     init(client: WatchGuruClient) {
         self.client = client
     }
+
+    /// Rows per commit request. Small enough that one finishes well inside a
+    /// request timeout on the server's single shared CPU.
+    static let commitSlice = 250
+
+    /// A backstop on preview batches; the server normally ends them first.
+    private static let maximumBatches = 200
 
     var selectedCount: Int { chosen.count }
 
@@ -67,7 +78,25 @@ final class ImportModel {
             return
         }
         do {
-            let preview = try await client.previewImport(content: text)
+            var preview = try await client.previewImport(content: text, stepwise: true)
+            // A big file comes back a batch at a time. The server holds it, so
+            // each next batch is a small request, and it ends the batches
+            // itself once one settles nothing. The cap is only a backstop.
+            var batches = 0
+            while let continuation = preview.continuation,
+                  let pending = preview.pendingRows, pending > 0, batches < Self.maximumBatches {
+                batches += 1
+                let total = preview.totalRows ?? pending
+                stage = .matching(done: total - pending, total: total)
+                do {
+                    preview = try await client.continueImportPreview(continuation: continuation)
+                } catch {
+                    // Usually a server restart, which loses the kept file.
+                    failureMessage = String(localized: "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.")
+                    stage = .choosing
+                    return
+                }
+            }
             chosen = Dictionary(
                 uniqueKeysWithValues: preview.rows.compactMap { row -> (String, Int64)? in
                     guard row.status == .matched, let titleId = row.titleId else { return nil }
@@ -120,12 +149,34 @@ final class ImportModel {
         guard !selections.isEmpty else { return }
 
         stage = .committing(preview)
-        do {
-            stage = .finished(try await client.commitImport(rows: selections))
-        } catch {
-            failureMessage = String(localized: "That import did not go through. Nothing was added.")
-            stage = .previewing(preview)
+        defer { commitProgress = nil }
+        // In slices: a TV Time history is ten thousand episodes, more than
+        // the server takes in one request and longer than one should run.
+        // Each row is written on its own and a repeat is a no-op, so a slice
+        // that fails after others landed can simply be tried again.
+        var imported = 0, skipped = 0, failed = 0
+        var problems: [String] = []
+        var sent = 0
+        for start in stride(from: 0, to: selections.count, by: Self.commitSlice) {
+            commitProgress = (done: start, total: selections.count)
+            let slice = Array(selections[start..<min(start + Self.commitSlice, selections.count)])
+            do {
+                let result = try await client.commitImport(rows: slice)
+                imported += result.imported
+                skipped += result.skipped
+                failed += result.failed
+                problems += result.problems
+                sent += slice.count
+            } catch {
+                failureMessage = sent == 0
+                    ? String(localized: "That import did not go through. Nothing was added.")
+                    : String(localized: "The import stopped part-way. Import the same file again to add the rest; nothing is added twice.")
+                stage = sent == 0 ? .previewing(preview)
+                    : .finished(ImportResultResponse(failed: failed, imported: imported, problems: problems, skipped: skipped))
+                return
+            }
         }
+        stage = .finished(ImportResultResponse(failed: failed, imported: imported, problems: problems, skipped: skipped))
     }
 
     /// Back to the start, for a second file.
@@ -144,7 +195,7 @@ enum ImportFile {
 
     /// The server's own cap on a preview body, checked here so an oversized
     /// export is refused before it is uploaded over a phone connection.
-    static let maximumCharacters = 5_000_000
+    static let maximumCharacters = 10_000_000
 
     /// Why a file could not be turned into rows, before the server sees it.
     enum ReadFailure: Error, Sendable {
@@ -176,7 +227,9 @@ enum ImportFile {
             ?? String(data: data, encoding: .isoLatin1) else {
             return .failure(.unreadable)
         }
-        guard text.count <= maximumCharacters else { return .failure(.tooLarge) }
+        // UTF-16 length, as the server's limit counts it; `count` would walk
+        // every grapheme of a seven-megabyte file to get a smaller number.
+        guard text.utf16.count <= maximumCharacters else { return .failure(.tooLarge) }
         return .success(text)
     }
 }

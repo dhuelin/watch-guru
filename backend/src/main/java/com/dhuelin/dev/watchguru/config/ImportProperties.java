@@ -19,6 +19,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties(prefix = "watch-guru.imports")
 public record ImportProperties(
-        @DefaultValue("50") int providerLookupsPerImport
+        @DefaultValue("50") int providerLookupsPerImport,
+        // How long one preview request may spend on lookups before it hands
+        // the rest to the next batch. A series lookup fetches every season.
+        @DefaultValue("15s") java.time.Duration lookupTimePerRequest
 ) {
 }
