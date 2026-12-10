@@ -246,8 +246,8 @@ struct LibraryView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .zoomSource(id: item.title.id, in: zoom, cornerRadius: 8)
-                .modifier(itemMenu(item, model: model, cornerRadius: 8))
+                .zoomSource(id: item.title.id, in: zoom, cornerRadius: TitleContextMenuMetrics.posterCornerRadius)
+                .modifier(itemMenu(item, model: model, cornerRadius: TitleContextMenuMetrics.posterCornerRadius))
                 .modifier(itemAccessibility(item, model: model, offersRemoval: true))
             }
         }
@@ -287,7 +287,8 @@ struct LibraryView: View {
                     // The whole card darkens under the finger, edge to edge.
                     .buttonStyle(PressableCardStyle())
                     .listRowInsets(EdgeInsets())
-                    .zoomSource(id: item.title.id, in: zoom, background: .cardBackground)
+                    .zoomSource(id: item.title.id, in: zoom, background: .cardBackground,
+                             cornerRadius: TitleContextMenuMetrics.cardCornerRadius)
                     .modifier(itemMenu(item, model: model))
                     // The swipe already offers removal to VoiceOver.
                     .modifier(itemAccessibility(item, model: model, offersRemoval: false))
@@ -319,12 +320,13 @@ struct LibraryView: View {
     /// A long press on a title: its preview, the two quick statuses, Select,
     /// and removal.
     private func itemMenu(
-        _ item: WatchlistItemResponse, model: LibraryModel, cornerRadius: CGFloat = 12
+        _ item: WatchlistItemResponse, model: LibraryModel, cornerRadius: CGFloat = TitleContextMenuMetrics.cardCornerRadius
     ) -> some ViewModifier {
         TitleContextMenu(isEnabled: !selecting, cornerRadius: cornerRadius) {
-            quickStatusMenuItems(current: QuickStatus(raw: item.status.rawValue)) { status in
+            let statuses = quickStatusMenuItems(current: QuickStatus(raw: item.status.rawValue)) { status in
                 apply(status, to: [item.id], model: model)
-            } + [
+            }
+            return statuses + [
                 TitleMenuItem(title: String(localized: "Select"), systemImage: "checkmark.circle") {
                     selection = [item.id]
                     selecting = true

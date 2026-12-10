@@ -68,15 +68,17 @@ struct SearchView: View {
                     if let hits = model.visible.value {
                         rows(hits, model: model)
                     } else if case .loading = model.visible {
-                        ForEach(0..<6, id: \.self) { _ in
+                        // One "Loading" for VoiceOver, not six.
+                        ForEach(0..<6, id: \.self) { index in
                             CardRow {
                                 SkeletonRow(showsPoster: true)
                                     .padding(TitleRowMetrics.padding)
                                     .listRowInsets(EdgeInsets())
+                                    .accessibilityElement(children: .ignore)
+                                    .accessibilityLabel(Text("Loading"))
+                                    .accessibilityHidden(index > 0)
                             }
                         }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("Loading"))
                     } else {
                         placeholder(model)
                             .listRowBackground(Color.clear)
@@ -84,8 +86,9 @@ struct SearchView: View {
                     }
                 }
                 .cardList(spacing: 6)
-                // Nothing to scroll while it loads.
-                .scrollDisabled(model.visible.value == nil)
+                // Nothing to scroll while it loads; a failure or an empty
+                // message can be taller than the screen at large text sizes.
+                .scrollDisabled(isLoading(model))
                 // On an iPad, rows a readable width rather than 1,000pt long.
                 .contentMargins(.horizontal, sizeClass == .regular ? ListWidth.regularMargin : 0, for: .scrollContent)
             }
@@ -160,16 +163,19 @@ struct SearchView: View {
                 placeholder(model)
             }
         }
-        .scrollDisabled(model.visible.value == nil)
+        .scrollDisabled(isLoading(model))
         .background(Color.screenBackground)
+    }
+
+    private func isLoading(_ model: SearchModel) -> Bool {
+        if case .loading = model.visible { return true }
+        return false
     }
 
     /// The trending shelf's heading, over trending and its skeleton; not over
     /// a failure or an empty message, which say what they are themselves.
     private func showsShelfTitle(_ model: SearchModel) -> Bool {
-        guard !model.isSearching else { return false }
-        if case .loading = model.visible { return true }
-        return model.visible.value != nil
+        !model.isSearching && (isLoading(model) || model.visible.value != nil)
     }
 
     /// What the screen says when there is no list to show: why, and what
@@ -177,7 +183,11 @@ struct SearchView: View {
     /// (#219), so it fills most of the screen's height.
     @ViewBuilder
     private func placeholder(_ model: SearchModel) -> some View {
-        Group {
+        // At least most of the screen, so the message sits in its middle;
+        // taller where large text needs it.
+        ZStack {
+            Color.clear
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
             switch model.visible {
             case .failed(let failure):
                 FailureView(failure: failure) { model.retry() }
@@ -192,7 +202,7 @@ struct SearchView: View {
                 EmptyView()
             }
         }
-        .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
+        .frame(maxWidth: .infinity)
     }
 
     private func posters(_ hits: [SearchHit], model: SearchModel) -> some View {
@@ -262,8 +272,8 @@ struct SearchView: View {
                         .padding(4)
                     }
                 }
-                .zoomSource(id: hit.providerId, in: zoom, cornerRadius: 8)
-                .modifier(itemMenu(hit, model: model, cornerRadius: 8))
+                .zoomSource(id: hit.providerId, in: zoom, cornerRadius: TitleContextMenuMetrics.posterCornerRadius)
+                .modifier(itemMenu(hit, model: model, cornerRadius: TitleContextMenuMetrics.posterCornerRadius))
                 .modifier(itemAccessibility(hit, model: model))
             }
         }
@@ -300,7 +310,8 @@ struct SearchView: View {
                 // The row pads itself, so the pressed tint reaches the card's
                 // edges.
                 .listRowInsets(EdgeInsets())
-                .zoomSource(id: hit.providerId, in: zoom, background: .cardBackground)
+                .zoomSource(id: hit.providerId, in: zoom, background: .cardBackground,
+                             cornerRadius: TitleContextMenuMetrics.cardCornerRadius)
                 .modifier(itemMenu(hit, model: model))
                 .modifier(itemAccessibility(hit, model: model))
                 // Kept as a shortcut beside the visible button. On its own it was
@@ -333,11 +344,12 @@ struct SearchView: View {
 
     /// A long press on a result: its preview, the two quick statuses, and
     /// Select.
-    private func itemMenu(_ hit: SearchHit, model: SearchModel, cornerRadius: CGFloat = 12) -> some ViewModifier {
+    private func itemMenu(_ hit: SearchHit, model: SearchModel, cornerRadius: CGFloat = TitleContextMenuMetrics.cardCornerRadius) -> some ViewModifier {
         TitleContextMenu(isEnabled: !selecting, cornerRadius: cornerRadius) {
-            quickStatusMenuItems(current: model.quickStatus(of: hit)) { status in
+            let statuses = quickStatusMenuItems(current: model.quickStatus(of: hit)) { status in
                 apply(status, to: [hit], model: model)
-            } + [
+            }
+            return statuses + [
                 TitleMenuItem(title: String(localized: "Select"), systemImage: "checkmark.circle") {
                     selection = [hit.providerId: hit]
                     selecting = true

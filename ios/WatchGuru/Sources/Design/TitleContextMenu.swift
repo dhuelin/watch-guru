@@ -20,10 +20,14 @@ struct TitleMenuItem {
 /// SwiftUI gives no way to act on a tap on the preview, so that tap only
 /// closed the menu.
 ///
-/// The interaction sits on a clear view behind the content. SwiftUI draws the
-/// row without views of its own, so touches land on that view, and the
-/// content's buttons still get their taps through the hosting view's
-/// recognisers; only a long press is the menu's.
+/// Where the interaction lives: SwiftUI draws a row or poster without a view
+/// of its own, so a view placed behind it never receives a touch. Each title
+/// leaves a clear anchor view behind it to mark where it is, and one
+/// interaction on the enclosing scroll view (the List's collection view, or
+/// the grid's scroll view) is shared by all of them: a long press opens the
+/// menu of the anchor under the finger. The scroll view is an ancestor of
+/// whatever is touched, so the long press reaches it, while taps, swipes and
+/// scrolling stay with SwiftUI.
 ///
 /// Always applied, with no menu while selecting, rather than added and taken
 /// away: swapping modifiers would give every row a new identity on entering
@@ -32,7 +36,7 @@ struct TitleMenuItem {
 struct TitleContextMenu<Preview: View>: ViewModifier {
     let isEnabled: Bool
     /// The lifted shape's corners: a card's or a poster's.
-    var cornerRadius: CGFloat = 12
+    var cornerRadius: CGFloat = TitleContextMenuMetrics.cardCornerRadius
     let items: () -> [TitleMenuItem]
     /// What a tap on the preview does: open the title.
     let open: () -> Void
@@ -40,144 +44,238 @@ struct TitleContextMenu<Preview: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content.background {
-            ContextMenuHost(
-                isEnabled: isEnabled,
-                cornerRadius: cornerRadius,
-                items: items,
-                open: open,
-                preview: { AnyView(preview()) }
+            MenuAnchor(
+                menu: TitleMenu(
+                    isEnabled: isEnabled,
+                    cornerRadius: cornerRadius,
+                    items: items,
+                    open: open,
+                    preview: { AnyView(preview()) }
+                )
             )
         }
     }
 }
 
-private struct ContextMenuHost: UIViewRepresentable {
+enum TitleContextMenuMetrics {
+    /// A list card's corners, as `PressableCardStyle` draws them.
+    static let cardCornerRadius: CGFloat = 10
+    /// A poster's corners.
+    static let posterCornerRadius: CGFloat = 8
+}
+
+/// Everything one title's menu needs, handed to UIKit.
+private struct TitleMenu {
     let isEnabled: Bool
     let cornerRadius: CGFloat
     let items: () -> [TitleMenuItem]
     let open: () -> Void
     let preview: () -> AnyView
+}
 
-    func makeCoordinator() -> Coordinator { Coordinator(host: self) }
+private struct MenuAnchor: UIViewRepresentable {
+    let menu: TitleMenu
 
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView()
-        view.backgroundColor = .clear
-        view.addInteraction(UIContextMenuInteraction(delegate: context.coordinator))
+    func makeUIView(context: Context) -> MenuAnchorView {
+        let view = MenuAnchorView()
+        view.menu = menu
         return view
     }
 
-    func updateUIView(_ view: UIView, context: Context) {
-        context.coordinator.host = self
+    func updateUIView(_ view: MenuAnchorView, context: Context) {
+        view.menu = menu
     }
 
-    @MainActor
-    final class Coordinator: NSObject, UIContextMenuInteractionDelegate {
-        var host: ContextMenuHost
+    static func dismantleUIView(_ view: MenuAnchorView, coordinator: ()) {
+        view.leaveRegistry()
+    }
+}
 
-        init(host: ContextMenuHost) {
-            self.host = host
+/// Marks where a title is; never touched itself.
+private final class MenuAnchorView: UIView {
+    var menu: TitleMenu?
+    /// Held strongly: the registry lives as long as any title in its scroll
+    /// view does.
+    private var registry: MenuRegistry?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isUserInteractionEnabled = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil {
+            leaveRegistry()
+        } else if registry == nil, let scrollView = enclosingScrollView() {
+            let registry = MenuRegistry.of(scrollView)
+            registry.anchors.add(self)
+            self.registry = registry
         }
+    }
 
-        func contextMenuInteraction(
-            _ interaction: UIContextMenuInteraction,
-            configurationForMenuAtLocation location: CGPoint
-        ) -> UIContextMenuConfiguration? {
-            guard host.isEnabled else { return nil }
-            let host = host
-            return UIContextMenuConfiguration(
-                identifier: nil,
-                // UIKit calls both on the main thread; the SDK does not say
-                // so in their types.
-                previewProvider: {
-                    MainActor.assumeIsolated {
-                        let controller = UIHostingController(rootView: host.preview())
-                        // The card's own height, at its fixed width.
-                        controller.sizingOptions = .preferredContentSize
-                        controller.view.backgroundColor = .secondarySystemGroupedBackground
-                        return controller
-                    }
-                },
-                actionProvider: { _ in
-                    MainActor.assumeIsolated { Self.menu(host.items()) }
-                }
-            )
+    func leaveRegistry() {
+        registry?.remove(self)
+        registry = nil
+    }
+
+    private func enclosingScrollView() -> UIScrollView? {
+        var view = superview
+        while let current = view {
+            if let scrollView = current as? UIScrollView { return scrollView }
+            view = current.superview
         }
+        return nil
+    }
+}
 
-        /// A tap on the preview: the preview pops away and the title opens,
-        /// as a photo does in Photos.
-        func contextMenuInteraction(
-            _ interaction: UIContextMenuInteraction,
-            willPerformPreviewActionForMenuWith configuration: UIContextMenuConfiguration,
-            animator: any UIContextMenuInteractionCommitAnimating
-        ) {
-            animator.preferredCommitStyle = .pop
-            let open = host.open
-            animator.addCompletion {
-                MainActor.assumeIsolated { open() }
+/// The one context menu interaction of a scroll view, and the titles in it.
+@MainActor
+private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
+    let anchors = NSHashTable<MenuAnchorView>.weakObjects()
+    private weak var scrollView: UIScrollView?
+    private weak var interaction: UIContextMenuInteraction?
+    /// The anchor whose menu is open.
+    private weak var active: MenuAnchorView?
+
+    /// The scroll view's registry, made and installed on first use.
+    static func of(_ scrollView: UIScrollView) -> MenuRegistry {
+        if let existing = scrollView.interactions
+            .compactMap({ ($0 as? UIContextMenuInteraction)?.delegate as? MenuRegistry })
+            .first {
+            return existing
+        }
+        let registry = MenuRegistry()
+        let interaction = UIContextMenuInteraction(delegate: registry)
+        registry.scrollView = scrollView
+        registry.interaction = interaction
+        scrollView.addInteraction(interaction)
+        return registry
+    }
+
+    /// Takes a title out; the last one out takes the interaction with it.
+    func remove(_ anchor: MenuAnchorView) {
+        anchors.remove(anchor)
+        guard anchors.allObjects.isEmpty, let scrollView, let interaction else { return }
+        scrollView.removeInteraction(interaction)
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        configurationForMenuAtLocation location: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        guard let view = interaction.view,
+              let anchor = anchors.allObjects.first(where: { anchor in
+                  anchor.window != nil
+                      && anchor.bounds.contains(anchor.convert(location, from: view))
+              }),
+              let menu = anchor.menu, menu.isEnabled
+        else { return nil }
+        active = anchor
+        return UIContextMenuConfiguration(
+            identifier: nil,
+            // UIKit calls both on the main thread; the SDK does not say so in
+            // their types. The registry is main-actor bound, so Sendable.
+            previewProvider: { [weak self] in
+                MainActor.assumeIsolated { self?.previewController() }
+            },
+            actionProvider: { [weak self] _ in
+                MainActor.assumeIsolated { self?.activeMenu() }
+            }
+        )
+    }
+
+    /// A tap on the preview: the title opens as the preview pops away, as a
+    /// photo does in Photos. Opened at once rather than once the pop has
+    /// finished, so the two animations run together, not one after another.
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willPerformPreviewActionForMenuWith configuration: UIContextMenuConfiguration,
+        animator: any UIContextMenuInteractionCommitAnimating
+    ) {
+        animator.preferredCommitStyle = .pop
+        active?.menu?.open()
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        configuration: UIContextMenuConfiguration,
+        highlightPreviewForItemWithIdentifier identifier: any NSCopying
+    ) -> UITargetedPreview? {
+        targetedPreview()
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        configuration: UIContextMenuConfiguration,
+        dismissalPreviewForItemWithIdentifier identifier: any NSCopying
+    ) -> UITargetedPreview? {
+        targetedPreview()
+    }
+
+    private func previewController() -> UIViewController? {
+        guard let menu = active?.menu else { return nil }
+        let controller = UIHostingController(rootView: menu.preview())
+        // The card's own height, at its fixed width.
+        controller.sizingOptions = .preferredContentSize
+        controller.view.backgroundColor = .secondarySystemGroupedBackground
+        return controller
+    }
+
+    private func activeMenu() -> UIMenu? {
+        guard let menu = active?.menu else { return nil }
+        // Each run between dividers is a group of its own, as SwiftUI's
+        // Divider made one.
+        var groups: [[TitleMenuItem]] = []
+        for item in menu.items() {
+            if item.startsGroup || groups.isEmpty {
+                groups.append([item])
+            } else {
+                groups[groups.count - 1].append(item)
             }
         }
-
-        func contextMenuInteraction(
-            _ interaction: UIContextMenuInteraction,
-            configuration: UIContextMenuConfiguration,
-            highlightPreviewForItemWithIdentifier identifier: any NSCopying
-        ) -> UITargetedPreview? {
-            targetedPreview(interaction)
+        let children: [UIMenuElement] = groups.map { group in
+            UIMenu(options: .displayInline, children: group.map(Self.action))
         }
+        return UIMenu(children: children)
+    }
 
-        func contextMenuInteraction(
-            _ interaction: UIContextMenuInteraction,
-            configuration: UIContextMenuConfiguration,
-            dismissalPreviewForItemWithIdentifier identifier: any NSCopying
-        ) -> UITargetedPreview? {
-            targetedPreview(interaction)
+    private static func action(_ item: TitleMenuItem) -> UIAction {
+        var attributes: UIMenuElement.Attributes = []
+        if item.isDone { attributes.insert(.disabled) }
+        if item.isDestructive { attributes.insert(.destructive) }
+        let action = item.action
+        return UIAction(
+            title: item.title,
+            image: UIImage(systemName: item.systemImage),
+            attributes: attributes
+        ) { _ in
+            MainActor.assumeIsolated { action() }
         }
+    }
 
-        /// What lifts and grows into the preview: a picture of the row or
-        /// poster. The clear view itself would lift as an empty shape, since
-        /// SwiftUI draws the content in the view around it.
-        private func targetedPreview(_ interaction: UIContextMenuInteraction) -> UITargetedPreview? {
-            guard let view = interaction.view, view.window != nil else { return nil }
-            let parameters = UIPreviewParameters()
-            parameters.visiblePath = UIBezierPath(roundedRect: view.bounds, cornerRadius: host.cornerRadius)
-            guard let container = view.superview,
-                  let snapshot = container.resizableSnapshotView(
-                    from: view.frame, afterScreenUpdates: false, withCapInsets: .zero)
-            else {
-                return UITargetedPreview(view: view, parameters: parameters)
-            }
-            snapshot.frame = view.bounds
-            let target = UIPreviewTarget(container: view, center: CGPoint(x: view.bounds.midX, y: view.bounds.midY))
-            return UITargetedPreview(view: snapshot, parameters: parameters, target: target)
-        }
-
-        private static func menu(_ items: [TitleMenuItem]) -> UIMenu {
-            // Each run between dividers is a group of its own, as SwiftUI's
-            // Divider made one.
-            var groups: [[TitleMenuItem]] = []
-            for item in items {
-                if item.startsGroup || groups.isEmpty {
-                    groups.append([item])
-                } else {
-                    groups[groups.count - 1].append(item)
-                }
-            }
-            let children: [UIMenuElement] = groups.map { group in
-                UIMenu(options: .displayInline, children: group.map(action))
-            }
-            return UIMenu(children: children)
-        }
-
-        private static func action(_ item: TitleMenuItem) -> UIAction {
-            var attributes: UIMenuElement.Attributes = []
-            if item.isDone { attributes.insert(.disabled) }
-            if item.isDestructive { attributes.insert(.destructive) }
-            return UIAction(
-                title: item.title,
-                image: UIImage(systemName: item.systemImage),
-                attributes: attributes
-            ) { _ in item.action() }
-        }
+    /// What lifts and grows into the preview: a picture of the card or
+    /// poster as it is on screen, taken from the window, so a row lifts with
+    /// its card colour, which the list draws behind it.
+    private func targetedPreview() -> UITargetedPreview? {
+        guard let anchor = active, let window = anchor.window,
+              let snapshot = window.resizableSnapshotView(
+                from: anchor.convert(anchor.bounds, to: window),
+                afterScreenUpdates: false,
+                withCapInsets: .zero
+              )
+        else { return nil }
+        let parameters = UIPreviewParameters()
+        parameters.backgroundColor = .clear
+        parameters.visiblePath = UIBezierPath(
+            roundedRect: anchor.bounds, cornerRadius: anchor.menu?.cornerRadius ?? 0)
+        snapshot.frame = anchor.bounds
+        let target = UIPreviewTarget(
+            container: anchor, center: CGPoint(x: anchor.bounds.midX, y: anchor.bounds.midY))
+        return UITargetedPreview(view: snapshot, parameters: parameters, target: target)
     }
 }
