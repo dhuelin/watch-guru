@@ -52,9 +52,10 @@ class AppleCallbackControllerTest {
                         .param("id_token", TOKEN)
                         .param("user", "{\"name\":{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"}}"))
                 .andExpect(status().isSeeOther())
-                .andExpect(header().string("Location", "watchguru://apple/callback?state=" + STATE
+                .andExpect(header().string("Location", "intent://apple/callback?state=" + STATE
                         + "&id_token=" + TOKEN
-                        + "&user=%7B%22name%22%3A%7B%22firstName%22%3A%22Ada%22%2C%22lastName%22%3A%22Lovelace%22%7D%7D"))
+                        + "&user=%7B%22name%22%3A%7B%22firstName%22%3A%22Ada%22%2C%22lastName%22%3A%22Lovelace%22%7D%7D"
+                        + "#Intent;scheme=watchguru;package=dev.huelin.watchguru;end"))
                 .andExpect(header().string("Cache-Control", "no-store"));
     }
 
@@ -67,12 +68,42 @@ class AppleCallbackControllerTest {
                         .param("error", "user_cancelled_authorize"))
                 .andExpect(status().isSeeOther())
                 .andExpect(header().string("Location",
-                        "watchguru://apple/callback?state=" + STATE + "&error=user_cancelled_authorize"));
+                        "intent://apple/callback?state=" + STATE + "&error=user_cancelled_authorize"
+                        + "#Intent;scheme=watchguru;package=dev.huelin.watchguru;end"));
+    }
+
+    @Test
+    @DisplayName("a debug build's state opens the debug app, and an oversized user is dropped")
+    void debugBuildAndOversizedUser() throws Exception {
+        mvc.perform(post("/api/v1/auth/apple/callback")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("state", STATE + ".debug")
+                        .param("id_token", TOKEN)
+                        .param("user", "x".repeat(3000)))
+                .andExpect(status().isSeeOther())
+                .andExpect(header().string("Location", "intent://apple/callback?state=" + STATE + ".debug"
+                        + "&id_token=" + TOKEN
+                        + "#Intent;scheme=watchguru;package=dev.huelin.watchguru.debug;end"));
+    }
+
+    @Test
+    @DisplayName("refuses an oversized token")
+    void refusesOversizedToken() throws Exception {
+        mvc.perform(post("/api/v1/auth/apple/callback")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("state", STATE)
+                        .param("id_token", "a".repeat(9000) + ".b.c"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
     @DisplayName("refuses values that could change where the redirect goes")
     void refusesInjection() throws Exception {
+        mvc.perform(post("/api/v1/auth/apple/callback")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("state", STATE + ".release")
+                        .param("id_token", TOKEN))
+                .andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/auth/apple/callback")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("state", STATE + "&id_token=x")

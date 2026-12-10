@@ -2,12 +2,14 @@ package dev.huelin.watchguru.ui.signin
 
 import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.annotation.StringRes
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.BuildConfig
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.api.models.UpdateProfile
@@ -18,6 +20,7 @@ import dev.huelin.watchguru.data.AppleSignIn
 import dev.huelin.watchguru.data.DeviceRegistrar
 import dev.huelin.watchguru.data.GoogleSignIn
 import dev.huelin.watchguru.data.LocalDataCleaner
+import dev.huelin.watchguru.data.PendingAppleSignIn
 import dev.huelin.watchguru.data.SessionEvents
 import dev.huelin.watchguru.data.SessionRepository
 import dev.huelin.watchguru.data.SignInNonce
@@ -68,7 +71,11 @@ class SignInViewModel @Inject constructor(
     private val devices: DeviceRegistrar,
     private val analytics: Analytics,
     private val appleCallbacks: AppleCallbacks,
+    savedState: SavedStateHandle,
 ) : ViewModel() {
+
+    /** Survives the process being ended while Apple's page is open. */
+    private val pendingApple = PendingAppleSignIn(savedState)
 
     private val _state = MutableStateFlow<AuthState>(AuthState.Checking)
     val state: StateFlow<AuthState> = _state.asStateFlow()
@@ -147,15 +154,6 @@ class SignInViewModel @Inject constructor(
         }
     }
 
-    /**
-     * The Apple sign-in waiting for the browser to come back: what its
-     * callback must carry, and the nonce to exchange its token with. Held
-     * here, so it outlives the trip to the browser but not the process; a
-     * callback that arrives after the app was killed finds nothing and is
-     * refused.
-     */
-    private var pendingApple: Pair<String, SignInNonce>? = null
-
     /** Whether the sign-in under way is Apple's, so its button shows the spinner. */
     private val _appleSigningIn = MutableStateFlow(false)
     val appleSigningIn: StateFlow<Boolean> = _appleSigningIn.asStateFlow()
@@ -169,26 +167,32 @@ class SignInViewModel @Inject constructor(
      */
     fun signInWithApple(activityContext: Context) {
         if (_state.value == AuthState.SigningIn) return
-        val nonce = SignInNonce.make()
-        // Ties the callback to this tap. Apple echoes it unchanged.
-        val state = SignInNonce.make().raw
-        pendingApple = state to nonce
+        val (state, nonce) = pendingApple.start(debugBuild = BuildConfig.DEBUG)
         _state.value = AuthState.SignedOut
         try {
-            activityContext.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(AppleSignIn.authorizeUrl(state, nonce.hashed))),
-            )
+            // A Custom Tab rather than the browser app: it closes when the
+            // backend hands the result to this app, instead of leaving Apple's
+            // page behind as an open tab.
+            CustomTabsIntent.Builder().build()
+                .launchUrl(activityContext, Uri.parse(AppleSignIn.authorizeUrl(state, nonce.hashed)))
         } catch (e: ActivityNotFoundException) {
-            pendingApple = null
+            pendingApple.clear()
             _state.value = AuthState.Failed(R.string.signin_apple_failed)
         }
     }
 
     private fun completeApple(callback: AppleCallback) {
-        val (state, nonce) = pendingApple ?: return
-        // Not this tap's: an old link, or one somebody else started.
-        if (callback.state != state) return
-        pendingApple = null
+        val nonce = when (val match = pendingApple.match(callback)) {
+            is PendingAppleSignIn.Match.Ok -> match.nonce
+            // Not this tap's: an old link, or one somebody else started.
+            PendingAppleSignIn.Match.Foreign -> return
+            // Started too long ago, or forgotten: saying nothing would look
+            // like the button did nothing.
+            PendingAppleSignIn.Match.Expired -> {
+                _state.value = AuthState.Failed(R.string.signin_apple_failed)
+                return
+            }
+        }
 
         when (callback) {
             // Cancelling on Apple's page, like dismissing Google's sheet.

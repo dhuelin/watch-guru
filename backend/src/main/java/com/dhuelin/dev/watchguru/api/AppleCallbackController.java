@@ -40,14 +40,25 @@ import java.util.regex.Pattern;
 @Hidden
 public class AppleCallbackController {
 
-    /** The app's callback. Both Android builds register it, like Trakt's. */
-    static final String APP_CALLBACK = "watchguru://apple/callback";
+    /**
+     * The app's callback, as an {@code intent:} link: Chrome opens exactly the
+     * named package with {@code watchguru://apple/callback?...} as its data,
+     * so another app registering the scheme never sees the token, and with
+     * both builds installed there is no chooser.
+     */
+    static final String APP_CALLBACK = "intent://apple/callback";
+    static final String RELEASE_PACKAGE = "dev.huelin.watchguru";
+    static final String DEBUG_PACKAGE = "dev.huelin.watchguru.debug";
+    static final String DEBUG_SUFFIX = ".debug";
 
     /** A JWT: three base64url parts. Apple's are about a kilobyte. */
     private static final Pattern ID_TOKEN = Pattern.compile("[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+");
     private static final int ID_TOKEN_MAX = 8192;
-    /** What the app generates: base64url, at least 128 bits. */
-    private static final Pattern STATE = Pattern.compile("[A-Za-z0-9_-]{16,128}");
+    /**
+     * What the app generates: base64url, at least 128 bits, and ".debug" from
+     * a debug build, which names the package the link opens.
+     */
+    private static final Pattern STATE = Pattern.compile("[A-Za-z0-9_-]{16,128}(\\.debug)?");
     /** Apple's error codes, such as user_cancelled_authorize. */
     private static final Pattern ERROR = Pattern.compile("[a-z_]{1,64}");
     /** The user's name and email as JSON, sent on the first sign-in only. */
@@ -82,6 +93,9 @@ public class AppleCallbackController {
             return page(HttpStatus.BAD_REQUEST, "Something is missing",
                     "That sign-in is incomplete. Start again from the app.");
         }
+
+        String pkg = state.endsWith(DEBUG_SUFFIX) ? DEBUG_PACKAGE : RELEASE_PACKAGE;
+        target.append("#Intent;scheme=watchguru;package=").append(pkg).append(";end");
 
         // 303, so the browser follows with a GET whatever it posted here.
         return ResponseEntity.status(HttpStatus.SEE_OTHER)

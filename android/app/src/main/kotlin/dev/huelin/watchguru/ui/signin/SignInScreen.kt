@@ -67,7 +67,8 @@ import dev.huelin.watchguru.ui.theme.WatchGuruTheme
 fun SignInScreen(
     state: AuthState,
     onSignIn: () -> Unit,
-    onSignInWithApple: () -> Unit,
+    /** Null hides Apple's button: see APPLE_SIGN_IN in build.gradle.kts. */
+    onSignInWithApple: (() -> Unit)?,
     modifier: Modifier = Modifier,
     appleSigningIn: Boolean = false,
 ) {
@@ -181,21 +182,23 @@ fun SignInScreen(
                         .padding(start = 28.dp, end = 28.dp, top = 12.dp, bottom = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    SignInButton(
-                        label = stringResource(R.string.action_sign_in_apple),
-                        // Only once the browser has come back: a spinner
-                        // while Apple's page is open would wait on a page the
-                        // user may simply leave.
-                        busy = state == AuthState.SigningIn && appleSigningIn,
-                        enabled = state != AuthState.SigningIn,
-                        onClick = onSignInWithApple,
-                    )
+                    if (onSignInWithApple != null) {
+                        SignInButton(
+                            label = stringResource(R.string.action_sign_in_apple),
+                            // Only once the browser has come back: a spinner
+                            // while Apple's page is open would wait on a page the
+                            // user may simply leave.
+                            busy = state == AuthState.SigningIn && appleSigningIn,
+                            enabled = state != AuthState.SigningIn,
+                            onClick = onSignInWithApple,
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
+                    }
                     SignInButton(
                         label = stringResource(R.string.action_sign_in_google),
                         busy = state == AuthState.SigningIn && !appleSigningIn,
                         enabled = state != AuthState.SigningIn,
                         onClick = onSignIn,
-                        modifier = Modifier.padding(top = 12.dp),
                     )
 
                     if (state is AuthState.Failed) {

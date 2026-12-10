@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.data
 
+import androidx.lifecycle.SavedStateHandle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,7 +17,8 @@ import java.net.URLEncoder
  * The app opens Apple's web sign-in in the browser with the Services ID as
  * client. Apple posts the result to the backend, the only kind of return URL
  * it allows, and the backend sends the browser on to
- * `watchguru://apple/callback`. The token then goes through the same
+ * `watchguru://apple/callback` as an `intent:` link naming this app's package,
+ * so only this build opens it. The token then goes through the same
  * nonce-bound exchange as Google's.
  */
 object AppleSignIn {
@@ -118,5 +120,73 @@ class AppleCallbacks {
     /** Marks [callback] handled, unless a newer one has replaced it. */
     fun consume(callback: AppleCallback) {
         _pending.compareAndSet(callback, null)
+    }
+}
+
+/**
+ * The Apple sign-in waiting for the browser to come back: the state its
+ * callback must carry, and the nonce to exchange its token with.
+ *
+ * In the view model's saved state, because the app spends the whole Apple ID
+ * sign-in in the background, two-factor code included, and Android may end
+ * the process meanwhile. The callback then recreates the activity, and the
+ * view model gets these back.
+ */
+class PendingAppleSignIn(
+    private val saved: SavedStateHandle,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+
+    sealed interface Match {
+        data class Ok(val nonce: SignInNonce) : Match
+
+        /** Nothing is waiting, or it waited too long: say the sign-in failed. */
+        data object Expired : Match
+
+        /** Another flow's state: an old link, or one somebody else started. Ignore it. */
+        data object Foreign : Match
+    }
+
+    /**
+     * Starts a sign-in and returns the state and nonce for Apple's URL.
+     *
+     * @param debugBuild ends the state in `.debug`, which the backend reads to
+     *   name the debug app's package in its `intent:` link. The state is not
+     *   a secret from the backend, and Apple returns it unchanged.
+     */
+    fun start(debugBuild: Boolean): Pair<String, SignInNonce> {
+        val nonce = SignInNonce.make()
+        val state = SignInNonce.make().raw + if (debugBuild) DEBUG_SUFFIX else ""
+        saved[KEY_STATE] = state
+        saved[KEY_NONCE] = nonce.raw
+        saved[KEY_STARTED] = now()
+        return state to nonce
+    }
+
+    fun match(callback: AppleCallback): Match {
+        val state = saved.get<String>(KEY_STATE)
+        val nonce = saved.get<String>(KEY_NONCE)
+        val started = saved.get<Long>(KEY_STARTED)
+        if (state == null || nonce == null || started == null) return Match.Expired
+        if (callback.state != state) return Match.Foreign
+        clear()
+        return if (now() - started > MAX_AGE_MILLIS) Match.Expired else Match.Ok(SignInNonce(nonce))
+    }
+
+    fun clear() {
+        saved.remove<String>(KEY_STATE)
+        saved.remove<String>(KEY_NONCE)
+        saved.remove<Long>(KEY_STARTED)
+    }
+
+    companion object {
+        const val DEBUG_SUFFIX = ".debug"
+
+        /** Long enough for a password and a two-factor code. */
+        const val MAX_AGE_MILLIS = 10 * 60 * 1000L
+
+        private const val KEY_STATE = "apple.state"
+        private const val KEY_NONCE = "apple.nonce"
+        private const val KEY_STARTED = "apple.started"
     }
 }

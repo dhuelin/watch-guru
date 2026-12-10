@@ -75,3 +75,44 @@ class AppleSignInTest {
         assertNull(callbacks.pending.value)
     }
 }
+
+class PendingAppleSignInTest {
+
+    private var clock = 1_000L
+
+    @Test
+    fun `survives the process, as a new holder over the saved state still matches`() {
+        val saved = androidx.lifecycle.SavedStateHandle()
+        val (state, nonce) = PendingAppleSignIn(saved) { clock }.start(debugBuild = false)
+        // What Android hands a recreated view model after process death.
+        val restored = androidx.lifecycle.SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
+        val match = PendingAppleSignIn(restored) { clock }.match(AppleCallback.Failure(state, "x"))
+        assertEquals(PendingAppleSignIn.Match.Ok(nonce), match)
+    }
+
+    @Test
+    fun `a debug build's state ends in debug`() {
+        val (state, _) = PendingAppleSignIn(androidx.lifecycle.SavedStateHandle()) { clock }.start(debugBuild = true)
+        assertTrue(state.endsWith(".debug"))
+    }
+
+    @Test
+    fun `another flow's state is ignored and leaves this one waiting`() {
+        val pending = PendingAppleSignIn(androidx.lifecycle.SavedStateHandle()) { clock }
+        val (state, nonce) = pending.start(debugBuild = false)
+        assertEquals(PendingAppleSignIn.Match.Foreign, pending.match(AppleCallback.Failure("other", "x")))
+        assertEquals(PendingAppleSignIn.Match.Ok(nonce), pending.match(AppleCallback.Failure(state, "x")))
+    }
+
+    @Test
+    fun `nothing waiting, used once, or too old is expired`() {
+        val pending = PendingAppleSignIn(androidx.lifecycle.SavedStateHandle()) { clock }
+        assertEquals(PendingAppleSignIn.Match.Expired, pending.match(AppleCallback.Failure("s", "x")))
+        val (state, _) = pending.start(debugBuild = false)
+        pending.match(AppleCallback.Failure(state, "x"))
+        assertEquals(PendingAppleSignIn.Match.Expired, pending.match(AppleCallback.Failure(state, "x")))
+        val (late, _) = pending.start(debugBuild = false)
+        clock += PendingAppleSignIn.MAX_AGE_MILLIS + 1
+        assertEquals(PendingAppleSignIn.Match.Expired, pending.match(AppleCallback.Failure(late, "x")))
+    }
+}

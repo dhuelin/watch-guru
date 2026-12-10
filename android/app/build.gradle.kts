@@ -93,6 +93,8 @@ android {
             manifestPlaceholders["admobAppId"] = admobTestAppId
             buildConfigField("String", "ADMOB_APP_ID", "\"$admobTestAppId\"")
             buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobTestBannerId\"")
+            // Sign in with Apple (#208): always on in debug builds, to try it.
+            buildConfigField("boolean", "APPLE_SIGN_IN", "true")
         }
         release {
             // The deployed backend. A property so that a release can point at
@@ -106,6 +108,11 @@ android {
             manifestPlaceholders["admobAppId"] = admobAppId
             buildConfigField("String", "ADMOB_APP_ID", "\"$admobAppId\"")
             buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobBannerId\"")
+            // Sign in with Apple (#208) stays off in release until a full
+            // sign-in has been seen working on a phone against the live
+            // backend; then flip the default here.
+            val appleSignIn = providers.gradleProperty("watchguru.appleSignIn").orNull ?: "false"
+            buildConfigField("boolean", "APPLE_SIGN_IN", appleSignIn)
             // Sign with the upload key when the release workflow provides one.
             // Without this line the config above is defined but never used, and
             // the bundle comes out unsigned, which Play refuses. Left unset
@@ -150,6 +157,7 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.browser)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
