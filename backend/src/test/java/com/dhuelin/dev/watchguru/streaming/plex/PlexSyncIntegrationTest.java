@@ -103,6 +103,7 @@ class PlexSyncIntegrationTest {
     private AppUser user;
     private Title film;
     private Title series;
+    private Season season;
     private long seed;
     private long pinId;
 
@@ -117,7 +118,7 @@ class PlexSyncIntegrationTest {
         film = titles.save(film);
 
         series = titles.save(new Title(8_100_000L + seed % 100_000, TitleType.TV_SERIES, "Severance " + seed));
-        Season season = seasons.save(new Season(series, 1));
+        season = seasons.save(new Season(series, 1));
         Episode episode = new Episode(season, 3);
         episode.setName("In Perpetuity");
         episodes.save(episode);
@@ -368,6 +369,48 @@ class PlexSyncIntegrationTest {
         sync.sync(account);
 
         assertThat(items.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(WatchStatus.COMPLETED);
+    }
+
+    @Test
+    @DisplayName("a full sync of an old episode keeps a series set to Watched without ticked episodes")
+    void keepsWatchedSetWithoutEpisodes() {
+        LinkedStreamingAccount account = connect();
+        Episode only = onlyEpisode();
+        only.setAirDate(LocalDate.of(2022, 2, 18));
+        episodes.save(only);
+        // Set to Watched as a whole, e.g. swiped "seen": no episode rows at all.
+        WatchlistItem item = items.save(new WatchlistItem(user, series, WatchStatus.COMPLETED));
+
+        givenHistory(SERVER, null, episode("102"));
+        sync.sync(account, true);
+
+        assertThat(items.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(WatchStatus.COMPLETED);
+    }
+
+    @Test
+    @DisplayName("an episode that aired after the series was finished reopens it for Up Next")
+    void newSeasonReopens() {
+        LinkedStreamingAccount account = connect();
+        Episode only = onlyEpisode();
+        only.setAirDate(LocalDate.of(2026, 9, 1));
+        episodes.save(only);
+        // The rest of the new season, not watched yet.
+        Episode next = new Episode(season, 4);
+        next.setAirDate(LocalDate.of(2026, 9, 8));
+        episodes.save(next);
+        WatchlistItem item = new WatchlistItem(user, series, WatchStatus.COMPLETED);
+        item.setCompletedAt(Instant.parse("2025-03-01T20:00:00Z"));
+        item = items.save(item);
+
+        givenHistory(SERVER, null, episode("102"));
+        sync.sync(account);
+
+        assertThat(items.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(WatchStatus.WATCHING);
+    }
+
+    private Episode onlyEpisode() {
+        return episodes.findAll().stream()
+                .filter(e -> e.getTitle().getId().equals(series.getId())).findFirst().orElseThrow();
     }
 
     @Test

@@ -86,6 +86,8 @@ public class PlexSyncService {
 
     /** Accounts with a run under way in this process. */
     private final Set<Long> running = ConcurrentHashMap.newKeySet();
+    /** Accounts whose full sync was asked for while another run was going. */
+    private final Set<Long> fullWanted = ConcurrentHashMap.newKeySet();
 
     public PlexSyncService(LinkedStreamingAccountRepository accounts,
                            SyncRunRepository syncRuns,
@@ -132,7 +134,15 @@ public class PlexSyncService {
      */
     public boolean syncSoon(Long accountId, boolean full) {
         LinkedStreamingAccount account = accounts.findWithUserAndServiceById(accountId).orElse(null);
-        if (account == null || !account.isSyncable() || !running.add(accountId)) {
+        if (account == null || !account.isSyncable()) {
+            return false;
+        }
+        if (!running.add(accountId)) {
+            if (full) {
+                // Say, an ordinary sync the app started on opening: the full
+                // one the person asked for follows it rather than being lost.
+                fullWanted.add(accountId);
+            }
             return false;
         }
         // The run is on record before this returns, so the app's next look
@@ -152,6 +162,9 @@ public class PlexSyncService {
                 closeIfOpen(run);
             } finally {
                 running.remove(accountId);
+                if (fullWanted.remove(accountId)) {
+                    syncSoon(accountId, true);
+                }
             }
         });
         return true;
@@ -209,6 +222,9 @@ public class PlexSyncService {
             return syncAlone(account, null, full);
         } finally {
             running.remove(given.getId());
+            if (fullWanted.remove(given.getId())) {
+                syncSoon(given.getId(), true);
+            }
         }
     }
 
@@ -335,7 +351,11 @@ public class PlexSyncService {
                     + "in your Plex server's settings so Watch Guru can read its history.");
         }
         if (tally.more) {
-            messages.add("There is more history to read; the next sync carries on.");
+            // A full run's place in the old history is not kept: the stored
+            // cursor is the newest point, which is where an ordinary sync goes on.
+            messages.add(tally.full
+                    ? "There is more history to read. Run Full sync again to finish."
+                    : "There is more history to read; the next sync carries on.");
         }
         if (!tally.problems.isEmpty()) {
             messages.add(tally.failed + " item(s) could not be matched, including "

@@ -48,16 +48,17 @@ public class PlexActivitySync {
 
     /**
      * Starts a background sync if the user's Plex account has not synced for
-     * a while. Never throws and never waits: it runs inside a read the app is
-     * waiting for.
+     * a while. Never throws, and the sync itself runs in the background: at
+     * most once per interval this costs the request a lookup and the insert
+     * of the run record.
      */
     public void userActive(Long userId) {
         Instant now = clock.instant();
-        Instant next = notBefore.get(userId);
-        if (next != null && now.isBefore(next)) {
+        Instant due = now.plus(properties.activitySyncInterval());
+        // Atomic, so two Up Next loads at once look the user up only once.
+        if (notBefore.compute(userId, (id, next) -> next != null && now.isBefore(next) ? next : due) != due) {
             return;
         }
-        notBefore.put(userId, now.plus(properties.activitySyncInterval()));
         // Entries only matter until they expire; dropping the expired ones
         // keeps the map at the size of the users active in one interval.
         if (notBefore.size() > 1_000) {

@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -259,7 +260,7 @@ public class WatchlistService {
         event.setOriginRef(originRef);
         watchEvents.save(event);
 
-        advanceSeriesStatus(userId, episode.getTitle(), origin, existing == null);
+        advanceSeriesStatus(userId, episode.getTitle(), origin, episode);
         return event;
     }
 
@@ -268,17 +269,19 @@ public class WatchlistService {
      * been seen. Keeps the list status truthful without the user maintaining it.
      *
      * <p>A series the person has as Watched is only reopened by something
-     * they did, or by a sync that brings an episode they had not seen (a new
-     * season watched on Plex belongs in Up Next). A sync replaying an episode
-     * already watched -- a rewatch, a full sync, an episode marked by hand
-     * and then found in Plex's history -- never takes a title out of Watched
+     * they did, or by a sync bringing an episode that first aired after they
+     * finished it (a new season watched on Plex belongs in Up Next). Anything
+     * else a sync, a webhook or an import brings -- a rewatch, a full sync
+     * replaying old history, a special, an episode of a series set to Watched
+     * without ticking its episodes -- never takes a title out of Watched
      * (#187).
      *
-     * @param newEpisode whether this viewing is the first of the episode
+     * @param episode the episode just logged, or null for a bulk mark
      */
-    private void advanceSeriesStatus(Long userId, Title title, WatchOrigin origin, boolean newEpisode) {
+    private void advanceSeriesStatus(Long userId, Title title, WatchOrigin origin, Episode episode) {
         items.findByUserIdAndTitleId(userId, title.getId()).ifPresent(item -> {
-            if (origin != WatchOrigin.MANUAL && !newEpisode && item.getStatus() == WatchStatus.COMPLETED) {
+            if (origin != WatchOrigin.MANUAL && item.getStatus() == WatchStatus.COMPLETED
+                    && !airedAfterFinishing(episode, item)) {
                 return;
             }
             long aired = episodes.countAiredByTitleId(title.getId());
@@ -286,6 +289,12 @@ public class WatchlistService {
             item.transitionTo(aired > 0 && watched >= aired ? WatchStatus.COMPLETED : WatchStatus.WATCHING);
             items.save(item);
         });
+    }
+
+    /** Whether the episode first aired after the series was set to Watched. */
+    private static boolean airedAfterFinishing(Episode episode, WatchlistItem item) {
+        return episode != null && episode.getAirDate() != null && item.getCompletedAt() != null
+                && episode.getAirDate().isAfter(item.getCompletedAt().atZone(ZoneOffset.UTC).toLocalDate());
     }
 
     /**
@@ -420,7 +429,7 @@ public class WatchlistService {
             newlyMarked++;
         }
 
-        advanceSeriesStatus(userId, title, WatchOrigin.MANUAL, newlyMarked > 0);
+        advanceSeriesStatus(userId, title, WatchOrigin.MANUAL, null);
 
         long aired = episodes.countAiredByTitleId(title.getId());
         long watched = episodeWatches.countByUserIdAndTitleId(userId, title.getId());

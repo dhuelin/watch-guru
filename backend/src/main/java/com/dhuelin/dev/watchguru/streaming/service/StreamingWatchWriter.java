@@ -110,7 +110,9 @@ public class StreamingWatchWriter {
         }
 
         if (onlyIfUnwatched && (episode != null
-                ? episodeWatches.findByUserIdAndEpisodeId(user.getId(), episode.getId()).isPresent()
+                // An undated tick (#168) is no viewing yet: a full sync gives it its date.
+                ? episodeWatches.findByUserIdAndEpisodeId(user.getId(), episode.getId())
+                        .filter(watch -> watch.getWatchedAt() != null).isPresent()
                 : watchEvents.existsByUserIdAndTitleIdAndEpisodeIsNull(user.getId(), title.getId()))) {
             return Outcome.ALREADY_WATCHED;
         }

@@ -137,7 +137,7 @@ struct PlexAccountView: View {
                             Task { await model.syncNow(full: true) }
                         }
                     } message: {
-                        Text("This can take a few minutes. Anything missing is added; what you have already watched stays as it is.")
+                        Text("This can take a few minutes. Anything missing is added and what you have already watched stays as it is. Episodes you removed here come back if Plex still has them.")
                     }
                     Button("Disconnect", role: .destructive) {
                         Task { await model.disconnect() }
