@@ -110,6 +110,36 @@ final class ImportModel {
         }
     }
 
+    /// What the selected rows add up to, for the summary in place of a list.
+    struct Summary: Equatable {
+        var episodes = 0
+        var shows = 0
+        var titles = 0
+        var watchlist = 0
+
+        var isEmpty: Bool { episodes == 0 && titles == 0 && watchlist == 0 }
+    }
+
+    /// Counts only what is still selected, so switching a row off in the
+    /// list is reflected in the totals and the button at once.
+    func summary(of rows: [ImportRowResponse]) -> Summary {
+        var summary = Summary()
+        var shows = Set<Int64>()
+        for row in rows {
+            guard let titleId = chosen[row.sourceRef] else { continue }
+            if row.sourceRef.hasPrefix("watchlist:") {
+                summary.watchlist += 1
+            } else if row.episodeId != nil {
+                summary.episodes += 1
+                shows.insert(titleId)
+            } else {
+                summary.titles += 1
+            }
+        }
+        summary.shows = shows.count
+        return summary
+    }
+
     /// Turns a resolved row off, or back on against the title it resolved to.
     func toggle(_ row: ImportRowResponse) {
         if chosen[row.sourceRef] != nil {

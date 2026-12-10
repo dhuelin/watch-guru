@@ -255,7 +255,6 @@
     </plurals>
     <string name="import_section_matched">Bereit zum Import</string>
     <string name="import_section_ambiguous">Braucht eine Entscheidung</string>
-    <string name="import_section_unmatched">Nicht gefunden</string>
     <string name="import_ambiguous_hint">Mehr als ein Titel passt. Wähle den richtigen oder lass ihn weg.</string>
     <string name="import_unmatched_hint">Diese konnten keinem Titel zugeordnet werden und lassen sich darum nicht importieren. Nichts geht verloren: du kannst sie später von Hand hinzufügen.</string>
     <string name="import_row_watched_on">Gesehen %1$s</string>
@@ -271,6 +270,16 @@
     <string name="error_import_partial">Der Import wurde unterbrochen. Importiere dieselbe Datei noch einmal, um den Rest hinzuzufügen; nichts wird doppelt hinzugefügt.</string>
     <string name="import_committing_progress">Wird importiert… %1$d von %2$d</string>
     <string name="error_import_matching_stopped">Die Zuordnung wurde unterbrochen. Wähle die Datei noch einmal, um fortzufahren; es wurde noch nichts hinzugefügt.</string>
+    <string name="state_expanded">Ausgeklappt</string>
+    <string name="state_collapsed">Eingeklappt</string>
+    <string name="import_summary_episodes">Folgen</string>
+    <string name="import_summary_shows">Aus Serien</string>
+    <string name="import_summary_titles">Titel</string>
+    <string name="import_summary_watchlist">Für die Merkliste</string>
+    <string name="import_hide_list">Liste ausblenden</string>
+    <string name="import_review_list">Liste ansehen (%1$d)</string>
+    <string name="import_show_list">Liste anzeigen</string>
+    <string name="import_not_found_count">Nicht gefunden (%1$d)</string>
     <string name="import_committing">Wird importiert…</string>
     <string name="import_done_title">Importiert</string>
     <string name="import_done_body">%1$d hinzugefügt, %2$d schon vorhanden.</string>

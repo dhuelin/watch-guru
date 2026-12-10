@@ -877,3 +877,14 @@
 "Goes to your Watchlist" = "Goes to your Watchlist";
 "Importing… %lld of %lld" = "Importing… %lld of %lld";
 "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet." = "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.";
+
+/* Import summary (#181) */
+"Hide the list" = "Hide the list";
+"Review the list (%lld)" = "Review the list (%lld)";
+"Not found (%lld)" = "Not found (%lld)";
+"Across shows" = "Across shows";
+"Titles" = "Titles";
+"For your Watchlist" = "For your Watchlist";
+"Show the list" = "Show the list";
+"Expanded" = "Expanded";
+"Collapsed" = "Collapsed";

@@ -868,3 +868,14 @@
 "Goes to your Watchlist" = "Kommt auf deine Merkliste";
 "Importing… %lld of %lld" = "Wird importiert… %lld von %lld";
 "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet." = "Die Zuordnung wurde unterbrochen. Wähle die Datei noch einmal, um fortzufahren; es wurde noch nichts hinzugefügt.";
+
+/* Import summary (#181) */
+"Hide the list" = "Liste ausblenden";
+"Review the list (%lld)" = "Liste ansehen (%lld)";
+"Not found (%lld)" = "Nicht gefunden (%lld)";
+"Across shows" = "Aus Serien";
+"Titles" = "Titel";
+"For your Watchlist" = "Für die Merkliste";
+"Show the list" = "Liste anzeigen";
+"Expanded" = "Ausgeklappt";
+"Collapsed" = "Eingeklappt";

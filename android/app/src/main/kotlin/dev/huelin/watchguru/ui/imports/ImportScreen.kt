@@ -32,12 +32,17 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -248,9 +253,18 @@ private fun Preview(
     onCommit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val matched = preview.rows.filter { it.status == ImportRowResponse.Status.MATCHED }
-    val ambiguous = preview.rows.filter { it.status == ImportRowResponse.Status.AMBIGUOUS }
-    val unmatched = preview.rows.filter { it.status == ImportRowResponse.Status.UNMATCHED }
+    // Split once per preview: a TV Time preview is ten thousand rows, and
+    // filtering them on every recomposition is a visible stutter.
+    val groups = remember(preview) { preview.rows.groupBy { it.status } }
+    val matched = groups[ImportRowResponse.Status.MATCHED].orEmpty()
+    val ambiguous = groups[ImportRowResponse.Status.AMBIGUOUS].orEmpty()
+    val unmatched = groups[ImportRowResponse.Status.UNMATCHED].orEmpty()
+    // Every selected row, including a choice made under "Needs a choice".
+    val summary = remember(preview, chosen) { importSummary(preview.rows, chosen) }
+    // Nobody wants to read ten thousand rows to agree with them: what matched
+    // is counted, and the list is a tap away for the rare wrong match.
+    var showingMatched by rememberSaveable { mutableStateOf(false) }
+    var showingUnmatched by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -311,29 +325,89 @@ private fun Preview(
 
             if (matched.isNotEmpty()) {
                 item { SectionHeader(title = stringResource(R.string.import_section_matched)) }
-                items(matched, key = { it.sourceRef }) { row ->
-                    MatchedRow(
-                        row = row,
-                        selected = chosen.containsKey(row.sourceRef),
-                        onToggle = { onToggle(row) },
-                    )
+                if (summary.isEmpty) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.import_none_selected),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (summary.episodes > 0) {
+                    item { SummaryLine(stringResource(R.string.import_summary_episodes), summary.episodes) }
+                    item { SummaryLine(stringResource(R.string.import_summary_shows), summary.shows) }
+                }
+                if (summary.titles > 0) {
+                    item { SummaryLine(stringResource(R.string.import_summary_titles), summary.titles) }
+                }
+                if (summary.watchlist > 0) {
+                    item { SummaryLine(stringResource(R.string.import_summary_watchlist), summary.watchlist) }
+                }
+                item {
+                    val state = expandedState(showingMatched)
+                    TextButton(
+                        onClick = { showingMatched = !showingMatched },
+                        modifier = Modifier.semantics { stateDescription = state },
+                    ) {
+                        Text(
+                            if (showingMatched) {
+                                stringResource(R.string.import_hide_list)
+                            } else {
+                                stringResource(R.string.import_review_list, matched.size)
+                            },
+                        )
+                    }
+                }
+                if (showingMatched) {
+                    items(matched, key = { it.sourceRef }) { row ->
+                        MatchedRow(
+                            row = row,
+                            selected = chosen.containsKey(row.sourceRef),
+                            onToggle = { onToggle(row) },
+                        )
+                    }
                 }
             }
 
             if (unmatched.isNotEmpty()) {
                 item {
                     SectionHeader(
-                        title = stringResource(R.string.import_section_unmatched),
+                        title = stringResource(R.string.import_not_found_count, unmatched.size),
                         hint = stringResource(R.string.import_unmatched_hint),
                     )
                 }
-                items(unmatched, key = { it.sourceRef }) { row ->
-                    Text(
-                        text = rowLabel(row),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
+                item {
+                    val state = expandedState(showingUnmatched)
+                    TextButton(
+                        onClick = { showingUnmatched = !showingUnmatched },
+                        modifier = Modifier.semantics { stateDescription = state },
+                    ) {
+                        Text(
+                            if (showingUnmatched) {
+                                stringResource(R.string.import_hide_list)
+                            } else {
+                                stringResource(R.string.import_show_list)
+                            },
+                        )
+                    }
+                }
+                if (showingUnmatched) {
+                    items(unmatched, key = { it.sourceRef }) { row ->
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            Text(
+                                text = rowLabel(row),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            row.note?.let { note ->
+                                Text(
+                                    text = note,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -358,6 +432,31 @@ private fun Preview(
                 },
             )
         }
+    }
+}
+
+/** What a show/hide button says to TalkBack about its list. */
+@Composable
+private fun expandedState(expanded: Boolean): String =
+    stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
+
+/** One count in the summary: a label and a number, aligned. */
+@Composable
+private fun SummaryLine(label: String, count: Int) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            // One stop for TalkBack: "Episodes, 1,234", not two.
+            .semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = java.text.NumberFormat.getIntegerInstance().format(count),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
