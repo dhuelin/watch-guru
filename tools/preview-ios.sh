@@ -6,13 +6,17 @@
 #   tools/preview-ios.sh dev        # a branch
 #   tools/preview-ios.sh --ipad 181
 #
+# Write a PR as a bare number: an unquoted #181 is a shell comment.
+#
 # Needs macOS with Xcode and XcodeGen (brew install xcodegen). A PR or branch
 # is checked out into a separate worktree under ~/Library/Caches, so your own
 # checkout, its branch and any uncommitted work are never touched.
 #
 # By default it builds the Release configuration, the one TestFlight gets, so
 # the app talks to the live backend (watch-guru-api.fly.dev) and you sign in
-# with your real account. A change that also needs new backend endpoints only
+# with your real account: an unmerged change can change your real data.
+# Sign in with Apple needs an Apple Account signed in inside the simulator's
+# Settings app. A change that also needs new backend endpoints only
 # works fully after a backend deploy from main. --local builds Debug instead,
 # which talks to a backend on http://localhost:8080
 # (cd backend && ./mvnw spring-boot:run).
@@ -21,8 +25,9 @@
 #   --ipad            use an iPad simulator instead of an iPhone
 #   --device NAME     use the simulator with this exact name ("iPhone 17 Pro")
 #   --local           Debug build against localhost:8080
-#   --no-sign         skip code signing (no Xcode account needed, but Sign in
-#                     with Apple and the widget's shared keychain will not work)
+#   --fresh           uninstall first, starting with no data and signed out
+#   --no-sign         skip code signing (no entitlements: Sign in with Apple
+#                     fails and the session may not survive a relaunch)
 #   -h, --help        show this
 set -euo pipefail
 
@@ -32,12 +37,16 @@ family=iPhone
 device_name=
 configuration=Release
 sign=yes
+fresh=no
 target=
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --ipad) family=iPad ;;
-    --device) device_name="${2:?--device needs a simulator name}"; shift ;;
+    --device)
+      [[ $# -ge 2 && "$2" != -* ]] || { echo "--device needs a simulator name" >&2; exit 2; }
+      device_name="$2"; shift ;;
+    --fresh) fresh=yes ;;
     --local) configuration=Debug ;;
     --no-sign) sign=no ;;
     -h|--help) usage; exit 0 ;;
@@ -63,7 +72,8 @@ mkdir -p "$cache"
 # --- Source -----------------------------------------------------------------
 if [[ -z "$target" ]]; then
   src="$repo"
-  step "Building what is checked out in $repo ($(git -C "$repo" rev-parse --abbrev-ref HEAD))"
+  here="$(git -C "$repo" symbolic-ref --quiet --short HEAD || git -C "$repo" rev-parse --short HEAD)"
+  step "No PR or branch given: building what is checked out in $repo ($here)"
 else
   if [[ "$target" =~ ^#?[0-9]+$ ]]; then
     number="${target#\#}"
@@ -74,13 +84,23 @@ else
     label="branch $target"
   fi
   step "Fetching $label"
-  git -C "$repo" fetch --quiet origin "$ref" || die "could not fetch $label from origin."
-  commit="$(git -C "$repo" rev-parse FETCH_HEAD)"
+  if git -C "$repo" fetch --quiet origin "$ref"; then
+    commit="$(git -C "$repo" rev-parse FETCH_HEAD)"
+  elif commit="$(git -C "$repo" rev-parse --verify --quiet "$target^{commit}")"; then
+    echo "Not on origin; using the local $target."
+  else
+    die "could not find $label on origin or locally."
+  fi
 
   # One worktree reused for every preview: the package cache and derived data
   # stay warm, so the second preview builds in a fraction of the first's time.
   src="$cache/worktree"
-  if ! git -C "$src" rev-parse --git-dir >/dev/null 2>&1; then
+  # Reuse only a worktree of THIS clone: rev-parse alone would also accept any
+  # repository in a parent folder, and the checkout below forces and cleans.
+  common="$(cd "$repo" && cd "$(git rev-parse --git-common-dir)" && pwd -P)"
+  if [[ ! -f "$src/.git" \
+        || "$(git -C "$src" rev-parse --show-toplevel 2>/dev/null)" != "$(cd "$src" && pwd -P)" \
+        || "$(cd "$src" && cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P)" != "$common" ]]; then
     rm -rf "$src"
     git -C "$repo" worktree prune
     git -C "$repo" worktree add --quiet --detach "$src" "$commit"
@@ -111,7 +131,7 @@ def version(runtime):
 candidates = []
 for runtime, devices in runtimes.items():
     v = version(runtime)
-    if v is None:
+    if v is None or v < (17, 0):  # the deployment target
         continue
     for d in devices:
         if wanted and d["name"] != wanted:
@@ -126,8 +146,8 @@ print(max(candidates)[3])
 ' "$family" "$device_name")" || die "no available ${device_name:-$family} simulator. Add one in Xcode > Settings > Components (iOS platform) or Window > Devices and Simulators."
 
 xcrun simctl list devices | grep "$udid" | sed 's/^ *//'
-xcrun simctl boot "$udid" 2>/dev/null || true   # already booted is fine
-open -a Simulator --args -CurrentDeviceUDID "$udid"
+xcrun simctl bootstatus "$udid" -b >/dev/null   # boots if needed, waits until ready
+open "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$udid"
 
 # --- Build ------------------------------------------------------------------
 step "Building $configuration for the simulator (the first build takes a few minutes)"
@@ -141,6 +161,10 @@ args=(
   -derivedDataPath "$derived"
   -skipPackagePluginValidation
   -skipMacroValidation
+  # Only the Mac's own architecture: Release would otherwise build arm64 and
+  # x86_64 of every package, doubling an already long first build.
+  ONLY_ACTIVE_ARCH=YES
+  COMPILER_INDEX_STORE_ENABLE=NO
 )
 [[ "$sign" == yes ]] || args+=(CODE_SIGNING_ALLOWED=NO)
 
@@ -149,7 +173,7 @@ if command -v xcbeautify >/dev/null; then
   xcodebuild "${args[@]}" 2>&1 | tee "$log" | xcbeautify --quiet || die "build failed; full log: $log"
 else
   xcodebuild "${args[@]}" >"$log" 2>&1 || {
-    grep -E 'error:|BUILD FAILED' "$log" | tail -20 >&2
+    grep -E 'error:|BUILD FAILED' "$log" | tail -20 >&2 || true
     die "build failed; full log: $log (brew install xcbeautify for readable output)"
   }
 fi
@@ -160,6 +184,9 @@ app="$derived/Build/Products/$configuration-iphonesimulator/WatchGuru.app"
 # --- Run --------------------------------------------------------------------
 step "Installing and launching"
 bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+if [[ "$fresh" == yes ]]; then
+  xcrun simctl uninstall "$udid" "$bundle_id" 2>/dev/null || true
+fi
 xcrun simctl install "$udid" "$app"
 xcrun simctl launch "$udid" "$bundle_id" >/dev/null
 echo "Watch Guru is running in the simulator. Run this again with another PR or branch to switch."
