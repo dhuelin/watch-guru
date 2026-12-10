@@ -291,10 +291,15 @@ public class WatchlistService {
         });
     }
 
-    /** Whether the episode first aired after the series was set to Watched. */
+    /**
+     * Whether the episode first aired after the series was set to Watched.
+     * An entry added straight as Watched (a taste swipe, "add as Watched")
+     * has no finished date; when it was added stands in for it.
+     */
     private static boolean airedAfterFinishing(Episode episode, WatchlistItem item) {
-        return episode != null && episode.getAirDate() != null && item.getCompletedAt() != null
-                && episode.getAirDate().isAfter(item.getCompletedAt().atZone(ZoneOffset.UTC).toLocalDate());
+        Instant finished = item.getCompletedAt() != null ? item.getCompletedAt() : item.getAddedAt();
+        return episode != null && episode.getAirDate() != null && finished != null
+                && episode.getAirDate().isAfter(finished.atZone(ZoneOffset.UTC).toLocalDate());
     }
 
     /**

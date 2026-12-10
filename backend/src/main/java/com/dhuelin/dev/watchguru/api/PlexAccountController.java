@@ -138,7 +138,7 @@ public class PlexAccountController {
      * <p>For filling in what an earlier sync missed. Only adds: an episode or
      * film already watched is left as it is, not counted again as a rewatch,
      * and nothing is ever unwatched (#187). Asking while a sync is under way
-     * joins that one instead.
+     * starts right after that one.
      */
     @PostMapping("/full-sync")
     @Operation(operationId = "fullSyncPlexAccount")

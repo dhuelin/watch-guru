@@ -162,14 +162,24 @@ public class PlexSyncService {
                 closeIfOpen(run);
             } finally {
                 running.remove(accountId);
-                if (fullWanted.remove(accountId)) {
-                    syncSoon(accountId, true);
-                }
+                startWantedFullSync(accountId);
             }
         });
         return true;
     }
 
+
+    /** Starts the full sync asked for while another run was going, if one was. */
+    private void startWantedFullSync(Long accountId) {
+        if (!fullWanted.remove(accountId)) {
+            return;
+        }
+        try {
+            syncSoon(accountId, true);
+        } catch (RuntimeException e) {
+            log.warn("Could not start the queued full Plex sync for link {}: {}", accountId, e.toString());
+        }
+    }
 
     /**
      * Closes runs a stopped process left open. A run is only ever in the
@@ -222,9 +232,7 @@ public class PlexSyncService {
             return syncAlone(account, null, full);
         } finally {
             running.remove(given.getId());
-            if (fullWanted.remove(given.getId())) {
-                syncSoon(given.getId(), true);
-            }
+            startWantedFullSync(given.getId());
         }
     }
 
