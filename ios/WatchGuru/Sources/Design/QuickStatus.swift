@@ -193,41 +193,83 @@ struct QuickStatusAccessibility: ViewModifier {
     }
 }
 
-/// The bar under a selection: how many, and what to do with them.
+/// The bar under a selection: what to do with the ticked titles.
 ///
-/// Put in the bottom toolbar while selecting, where the tab bar was, as
-/// Photos and Files do.
-struct SelectionActions: ToolbarContent {
+/// A solid bar of labelled buttons in the tab bar's place, set in with
+/// `safeAreaInset`, rather than bottom-toolbar items: on iOS 26 those become
+/// small see-through glass bubbles, icon only, that vanished on posters.
+/// "Watched" is the filled, accent button as the action people come here
+/// for; "Watchlist" is tinted; removal is a red icon at the end.
+struct SelectionActionBar: View {
     let count: Int
     let set: (QuickStatus) -> Void
     /// Library only: take the selected titles out of the library.
     var remove: (() -> Void)?
 
-    var body: some ToolbarContent {
-        ToolbarItemGroup(placement: .bottomBar) {
-            Button {
-                set(.watched)
-            } label: {
-                Label(QuickStatus.watched.label, systemImage: QuickStatus.watched.symbol)
-                    .labelStyle(.titleAndIcon)
-            }
-            .disabled(count == 0)
-            Spacer()
-            Button {
-                set(.watchlist)
-            } label: {
-                Label(QuickStatus.watchlist.label, systemImage: QuickStatus.watchlist.symbol)
-                    .labelStyle(.titleAndIcon)
-            }
-            .disabled(count == 0)
-            if let remove {
-                Spacer()
-                Button(role: .destructive, action: remove) {
+    var body: some View {
+        // Side by side when the words fit; stacked full width when they do
+        // not (accessibility text sizes, a narrow phone, German).
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { buttons(stacked: false) }
+            VStack(spacing: 8) { buttons(stacked: true) }
+        }
+        .labelStyle(.titleAndIcon)
+        .font(.body.weight(.semibold))
+        .controlSize(.large)
+        .buttonBorderShape(.capsule)
+        .disabled(count == 0)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        // A readable width on an iPad rather than two 500pt capsules.
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    /// - Parameter stacked: full-width rows, where removal has room for its
+    ///   word; side by side it is a trash icon, so three buttons still fit.
+    @ViewBuilder
+    private func buttons(stacked: Bool) -> some View {
+        Button {
+            set(.watched)
+        } label: {
+            Label(QuickStatus.watched.label, systemImage: "checkmark.circle.fill")
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity)
+        }
+        // The app's prominent style, which keeps the label legible on the
+        // pale dark-mode accent (plain borderedProminent is about 1.8:1).
+        .prominentAction()
+
+        Button {
+            set(.watchlist)
+        } label: {
+            Label(QuickStatus.watchlist.label, systemImage: "bookmark.fill")
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+
+        if let remove {
+            Button(role: .destructive, action: remove) {
+                if stacked {
                     Label("Remove", systemImage: "trash")
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    Image(systemName: "trash")
                 }
-                .disabled(count == 0)
-                .accessibilityLabel(Text("Remove from library"))
             }
+            .buttonStyle(.bordered)
+            // The adaptive glyph red, legible on the bar in light and dark.
+            .tint(Color.negative)
+            .accessibilityLabel(Text("Remove from library"))
         }
     }
 }

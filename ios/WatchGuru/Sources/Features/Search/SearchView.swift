@@ -87,9 +87,6 @@ struct SearchView: View {
                     Button("Done") { endSelecting() }
                         .fontWeight(.semibold)
                 }
-                SelectionActions(count: selection.count) { status in
-                    apply(status, to: Array(selection.values), model: model)
-                }
             } else {
                 ToolbarItem(placement: .topBarTrailing) {
                     CollectionLayoutButton(layout: shown) { chosenLayout = $0.rawValue }
@@ -103,6 +100,14 @@ struct SearchView: View {
         }
         // The selection's actions take the tab bar's place, as in Photos.
         .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
+        .safeAreaInset(edge: .bottom) {
+            if selecting {
+                SelectionActionBar(count: selection.count) { status in
+                    apply(status, to: Array(selection.values), model: model)
+                }
+            }
+        }
+        .animation(.snappy(duration: 0.2), value: selecting)
         .sensoryFeedback(.success, trigger: statusChanges)
         // A provider title, never a bare number: a hit's id is TMDB's, and the
         // detail screen takes ours. ProviderTitleView turns one into the other.
