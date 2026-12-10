@@ -183,6 +183,8 @@ final class Session {
             Task { @MainActor in myServices.clear() }
             // The same for the country: the next user's offers are for theirs.
             Task { @MainActor in self?.region = nil }
+            // And whether they are in Friends, which the title screen remembers.
+            Task { await client.forgetSocialStatus() }
         }
 
         // Where this user's new-episode notifications go (#19).

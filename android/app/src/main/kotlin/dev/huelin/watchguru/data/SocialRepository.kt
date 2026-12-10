@@ -52,6 +52,8 @@ class SocialRepository(
     private val io: CoroutineDispatcher,
     /** Told about what is worth counting, once it has succeeded (docs/ANALYTICS.md). */
     private val onUsage: (UsageEvent) -> Unit = {},
+    /** A clock that only goes forward, for how old the remembered status is. */
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
 
     private val _badge = MutableStateFlow(0)
@@ -70,8 +72,35 @@ class SocialRepository(
      */
     val peopleChanges: StateFlow<Int> = _peopleChanges.asStateFlow()
 
+    /** The last answer of GET /social/me and when it came (#184). */
+    private class Remembered(val status: SocialStatusResponse, val atMillis: Long)
+
+    @Volatile
+    private var remembered: Remembered? = null
+
+    /** Asks the server, always. Every answer refreshes the remembered one. */
     suspend fun status(): ApiResult<SocialStatusResponse> = call { api.getSocialStatus() }.also { result ->
-        if (result is ApiResult.Success) _badge.value = badgeCount(result.value)
+        if (result is ApiResult.Success) {
+            remembered = Remembered(result.value, now())
+            _badge.value = badgeCount(result.value)
+        }
+    }
+
+    /**
+     * The remembered status while it is younger than [maxAgeMillis], else a
+     * fresh one. For the title screen and the like, which open often and only
+     * need the caller's own handle and visibility; the Friends tab and the
+     * badge keep asking every time.
+     */
+    suspend fun recentStatus(maxAgeMillis: Long = STATUS_MAX_AGE_MILLIS): ApiResult<SocialStatusResponse> {
+        val last = remembered
+        if (last != null && now() - last.atMillis < maxAgeMillis) return ApiResult.Success(last.status)
+        return status()
+    }
+
+    /** Drops the remembered status: after a profile change, and on sign-out. */
+    fun forgetStatus() {
+        remembered = null
     }
 
     /** Re-reads the badge; quietly keeps the last count when it cannot. */
@@ -92,8 +121,12 @@ class SocialRepository(
         visibility: Visibility,
         acceptedGuidelinesVersion: Int?,
         shareWatching: Boolean,
-    ): ApiResult<OwnSocialProfileResponse> = call {
-        api.saveSocialProfile(SaveSocialProfile(handle, name, visibility, acceptedGuidelinesVersion, shareWatching))
+    ): ApiResult<OwnSocialProfileResponse> = try {
+        call {
+            api.saveSocialProfile(SaveSocialProfile(handle, name, visibility, acceptedGuidelinesVersion, shareWatching))
+        }
+    } finally {
+        forgetStatus()
     }
 
     suspend fun feed(cursor: String?): ApiResult<FeedPageResponse> = call { api.getSocialFeed(cursor) }
@@ -108,7 +141,12 @@ class SocialRepository(
     suspend fun titleWatchers(titleId: Long): ApiResult<TitleWatchersResponse> =
         call { api.getTitleWatchers(titleId) }
 
-    suspend fun leave(): ApiResult<Unit> = call { api.deleteSocialProfile() }
+    /** Forgets the remembered status also when it fails: whether it got through is not known. */
+    suspend fun leave(): ApiResult<Unit> = try {
+        call { api.deleteSocialProfile() }
+    } finally {
+        forgetStatus()
+    }
 
     suspend fun search(query: String): ApiResult<List<SocialUserResponse>> =
         call { api.searchSocialUsers(query) }
@@ -261,6 +299,9 @@ class SocialRepository(
         }
 
     companion object {
+        /** How long the title screen and its sheets trust the remembered status. */
+        const val STATUS_MAX_AGE_MILLIS = 5 * 60 * 1000L
+
         /** The `code` of an RFC 9457 problem body, or null when there is none. */
         internal fun problemCode(body: String?): String? = try {
             body?.let { Json.parseToJsonElement(it).jsonObject["code"]?.jsonPrimitive?.content }

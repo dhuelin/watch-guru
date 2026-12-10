@@ -663,8 +663,32 @@ actor WatchGuruClient {
 
     // MARK: - Friends (#90)
 
+    /// The last answer of GET /social/me and when it came, for screens that
+    /// only need to know whether the caller is in Friends (#184).
+    private var socialStatusMemo: (status: SocialStatusResponse, at: ContinuousClock.Instant)?
+
+    /// Asks the server, always. Every answer refreshes the remembered one.
     func socialStatus() async throws(APIFailure) -> SocialStatusResponse {
-        try await run { try await SocialControllerAPI.getSocialStatus(apiConfiguration: $0) }
+        let status = try await run { try await SocialControllerAPI.getSocialStatus(apiConfiguration: $0) }
+        socialStatusMemo = (status, ContinuousClock.now)
+        return status
+    }
+
+    /// The remembered status while it is younger than `maxAge`, else a fresh
+    /// one. For the title screen and the like, which open often and only need
+    /// the caller's own handle and visibility; the Friends tab and the badge
+    /// keep asking every time.
+    func recentSocialStatus(maxAge: Duration = .seconds(300)) async throws(APIFailure) -> SocialStatusResponse {
+        if let memo = socialStatusMemo, ContinuousClock.now - memo.at < maxAge {
+            return memo.status
+        }
+        return try await socialStatus()
+    }
+
+    /// Drops the remembered status: after a change to the profile, and on
+    /// sign-out, so the next user never sees the last one's.
+    func forgetSocialStatus() {
+        socialStatusMemo = nil
     }
 
     func saveSocialProfile(
@@ -681,12 +705,15 @@ actor WatchGuruClient {
             shareWatching: shareWatching,
             visibility: visibility
         )
+        defer { socialStatusMemo = nil }
         return try await run {
             try await SocialControllerAPI.saveSocialProfile(saveSocialProfile: request, apiConfiguration: $0)
         }
     }
 
     func leaveSocial() async throws(APIFailure) {
+        // Also when it fails: whether it got through is not known.
+        defer { socialStatusMemo = nil }
         try await runVoid { try await SocialControllerAPI.deleteSocialProfile(apiConfiguration: $0) }
     }
 
