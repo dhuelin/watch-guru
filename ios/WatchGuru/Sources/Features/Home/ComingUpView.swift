@@ -7,8 +7,10 @@ import WatchGuruAPI
 /// per device: a list of the days that have something on (the default), a
 /// week strip, and a month grid. Days only: the catalogue knows the day an
 /// episode airs and not the hour, so no time is ever shown.
-struct ComingUpView: View {
+struct ComingUpView<Header: View>: View {
     let model: ComingUpModel
+    /// The Up Next / Coming Up switcher, scrolled with the days.
+    let header: Header
     /// Opens a series: pushed on a phone, beside the list on an iPad.
     let open: (Int64) -> Void
 
@@ -42,6 +44,7 @@ struct ComingUpView: View {
             ScrollView {
                 // Lazy: Later can hold months of a daily show.
                 LazyVStack(alignment: .leading, spacing: 16) {
+                    header
                     switch layout {
                     case .list:
                         ComingUpList(entries: entries, today: model.today, open: open)
@@ -57,12 +60,15 @@ struct ComingUpView: View {
             .background(Color.screenBackground)
             .pullToRefresh { await model.load() }
         } else {
-            switch model.state {
-            case .failed(let failure):
-                FailureView(failure: failure) { Task { await model.load() } }
-            default:
-                SkeletonList()
+            HomeStateScroll(header: header) {
+                switch model.state {
+                case .failed(let failure):
+                    FailureView(failure: failure) { Task { await model.load() } }
+                default:
+                    SkeletonList()
+                }
             }
+            .pullToRefresh { await model.load() }
         }
     }
 }

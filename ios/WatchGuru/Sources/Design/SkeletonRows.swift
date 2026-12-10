@@ -27,6 +27,9 @@ struct SkeletonList: View {
     private var list: some View {
         let content = List(0..<rows, id: \.self) { _ in
             SkeletonRow(showsPoster: showsPoster)
+                // Plain rows draw a background of their own, which shows as
+                // a white block where the skeleton sits on a tinted screen.
+                .listRowBackground(style == .plain ? Color.clear : nil)
         }
         switch style {
         case .plain: content.listStyle(.plain)
