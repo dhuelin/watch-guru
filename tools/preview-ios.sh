@@ -149,7 +149,21 @@ print(max(candidates)[3])
 
 xcrun simctl list devices | grep "$udid" | sed 's/^ *//'
 xcrun simctl bootstatus "$udid" -b >/dev/null   # boots if needed, waits until ready
-open "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$udid"
+# Prefer the Simulator of the selected Xcode; otherwise let Launch Services
+# find it by bundle id. Xcode 27.2 has no Simulator.app at all; see below.
+# Without a window the simulator still runs and the app still launches.
+sim_app="$(xcode-select -p)/Applications/Simulator.app"
+if [[ -d "$sim_app" ]]; then
+  open "$sim_app" --args -CurrentDeviceUDID "$udid"
+elif open -b com.apple.iphonesimulator --args -CurrentDeviceUDID "$udid" 2>/dev/null; then
+  :
+# Xcode 27 replaced Simulator.app with DeviceHub.app (com.apple.dt.Devices),
+# next to Instruments in Xcode.app/Contents/Applications.
+elif [[ -d "$(xcode-select -p)/../Applications/DeviceHub.app" ]]; then
+  open "$(xcode-select -p)/../Applications/DeviceHub.app"
+elif ! open -b com.apple.dt.Devices 2>/dev/null; then
+  echo "note: neither Simulator.app nor DeviceHub.app found, so the simulator runs without a window. See it in Xcode > Window > Devices and Simulators." >&2
+fi
 
 # --- Build ------------------------------------------------------------------
 step "Building $configuration for the simulator (the first build takes a few minutes)"
