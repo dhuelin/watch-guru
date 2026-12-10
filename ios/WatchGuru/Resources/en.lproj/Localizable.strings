@@ -877,3 +877,11 @@
 "Goes to your Watchlist" = "Goes to your Watchlist";
 "Importing… %lld of %lld" = "Importing… %lld of %lld";
 "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet." = "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.";
+
+/* Import summary (#181) */
+"Shows" = "Shows";
+"Movies and series" = "Movies and series";
+"To your Watchlist" = "To your Watchlist";
+"Hide the list" = "Hide the list";
+"Review the list (%lld)" = "Review the list (%lld)";
+"Not found (%lld)" = "Not found (%lld)";

@@ -132,16 +132,43 @@ struct ImportView: View {
     }
 }
 
-/// The file, as a list the user can disagree with.
+/// The file, as a summary and one button.
 ///
-/// Rows are grouped by what they need from the reader rather than left in file
-/// order: a matched row needs a glance, an ambiguous one needs a decision, and
-/// an unmatched one needs nothing at all. Interleaved, the decisions hide among
-/// four hundred rows that do not need any.
+/// Nobody wants to read ten thousand episode rows to agree with them, so what
+/// matched is counted rather than listed, and the list sits behind a tap for
+/// the rare wrong match. Only what needs the reader is shown open: a choice
+/// between titles. What was not found is counted, with the details a tap away.
 private struct PreviewList: View {
 
     let preview: ImportPreviewResponse
     let model: ImportModel
+
+    /// Split once: a TV Time preview is ten thousand rows, and filtering them
+    /// three times on every redraw is a visible stutter.
+    private let matched: [ImportRowResponse]
+    private let ambiguous: [ImportRowResponse]
+    private let unmatched: [ImportRowResponse]
+
+    @State private var showingMatched = false
+    @State private var showingUnmatched = false
+
+    init(preview: ImportPreviewResponse, model: ImportModel) {
+        self.preview = preview
+        self.model = model
+        var matched: [ImportRowResponse] = []
+        var ambiguous: [ImportRowResponse] = []
+        var unmatched: [ImportRowResponse] = []
+        for row in preview.rows {
+            switch row.status {
+            case .matched: matched.append(row)
+            case .ambiguous: ambiguous.append(row)
+            case .unmatched: unmatched.append(row)
+            }
+        }
+        self.matched = matched
+        self.ambiguous = ambiguous
+        self.unmatched = unmatched
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -179,20 +206,44 @@ private struct PreviewList: View {
 
                 if !matched.isEmpty {
                     Section("Ready to import") {
-                        ForEach(matched, id: \.sourceRef) { row in
-                            MatchedRow(row: row, model: model)
+                        let summary = model.summary(of: matched)
+                        if summary.episodes > 0 {
+                            LabeledContent("Episodes", value: summary.episodes.formatted())
+                            LabeledContent("Shows", value: summary.shows.formatted())
+                        }
+                        if summary.titles > 0 {
+                            LabeledContent("Movies and series", value: summary.titles.formatted())
+                        }
+                        if summary.watchlist > 0 {
+                            LabeledContent("To your Watchlist", value: summary.watchlist.formatted())
+                        }
+                        Button(showingMatched ? "Hide the list" : "Review the list (\(matched.count))") {
+                            showingMatched.toggle()
+                        }
+                        if showingMatched {
+                            ForEach(matched, id: \.sourceRef) { row in
+                                MatchedRow(row: row, model: model)
+                            }
                         }
                     }
                 }
 
                 if !unmatched.isEmpty {
                     Section {
-                        ForEach(unmatched, id: \.sourceRef) { row in
-                            Text(Self.label(for: row))
-                                .foregroundStyle(.secondary)
+                        Button(showingUnmatched ? "Hide the list" : "Not found (\(unmatched.count))") {
+                            showingUnmatched.toggle()
                         }
-                    } header: {
-                        Text("Not found")
+                        if showingUnmatched {
+                            ForEach(unmatched, id: \.sourceRef) { row in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(Self.label(for: row))
+                                    if let note = row.note {
+                                        Text(note).font(.footnote)
+                                    }
+                                }
+                                .foregroundStyle(.secondary)
+                            }
+                        }
                     } footer: {
                         Text("These could not be matched to a title, so they cannot be imported. Nothing is lost — you can add them by hand later.")
                     }
@@ -218,9 +269,6 @@ private struct PreviewList: View {
         }
     }
 
-    private var matched: [ImportRowResponse] { preview.rows.filter { $0.status == .matched } }
-    private var ambiguous: [ImportRowResponse] { preview.rows.filter { $0.status == .ambiguous } }
-    private var unmatched: [ImportRowResponse] { preview.rows.filter { $0.status == .unmatched } }
 
     private func notes(_ title: LocalizedStringKey, _ lines: [String]) -> some View {
         Section(title) {
