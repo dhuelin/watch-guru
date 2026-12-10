@@ -129,10 +129,9 @@ final class LetterboxdZip {
     }
 
     /**
-     * The export's own CSVs, by lower-case name. Its folders (deleted/,
-     * likes/, lists/) are skipped. One enclosing folder is allowed, for an
-     * export somebody unpacked and zipped again; macOS's __MACOSX is not.
-     * Every byte inflated counts against the cap, skipped entries included.
+     * Every CSV in the archive, then the export's own picked out by
+     * {@link #exportRoot}. Every byte inflated counts against the cap,
+     * entries that are not used included.
      */
     private static Map<String, String> read(byte[] zip) throws IOException {
         Map<String, String> files = new HashMap<>();
