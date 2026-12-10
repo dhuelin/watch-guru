@@ -128,21 +128,29 @@ final class LetterboxdZip {
         return row.titleText().trim().toLowerCase(Locale.ROOT) + "|" + row.year();
     }
 
-    /** The top-level CSVs, by lower-case name. Folders (deleted/, likes/, lists/) are skipped. */
+    /**
+     * The export's own CSVs, by lower-case name. Its folders (deleted/,
+     * likes/, lists/) are skipped. One enclosing folder is allowed, for an
+     * export somebody unpacked and zipped again; macOS's __MACOSX is not.
+     * Every byte inflated counts against the cap, skipped entries included.
+     */
     private static Map<String, String> read(byte[] zip) throws IOException {
         Map<String, String> files = new HashMap<>();
         long total = 0;
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip), StandardCharsets.UTF_8)) {
             ZipEntry entry;
             while ((entry = in.getNextEntry()) != null) {
-                String name = entry.getName();
-                if (entry.isDirectory() || name.contains("/") || name.contains("\\")
-                        || !name.toLowerCase(Locale.ROOT).endsWith(".csv")) {
-                    continue;
-                }
+                String name = entry.getName().replace('\\', '/');
                 byte[] bytes = readCapped(in, MAX_UNCOMPRESSED - total);
                 total += bytes.length;
-                files.put(name.toLowerCase(Locale.ROOT), new String(bytes, StandardCharsets.UTF_8));
+                String[] parts = name.split("/");
+                boolean wanted = !entry.isDirectory() && parts.length <= 2
+                        && !(parts.length == 2 && parts[0].equalsIgnoreCase("__MACOSX"))
+                        && name.toLowerCase(Locale.ROOT).endsWith(".csv");
+                if (wanted) {
+                    files.putIfAbsent(parts[parts.length - 1].toLowerCase(Locale.ROOT),
+                            new String(bytes, StandardCharsets.UTF_8));
+                }
             }
         }
         return files;

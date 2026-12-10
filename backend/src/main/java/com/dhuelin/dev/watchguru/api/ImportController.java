@@ -62,7 +62,9 @@ public class ImportController {
         if (request.contentBase64() != null && !request.contentBase64().isBlank()) {
             byte[] zip;
             try {
-                zip = java.util.Base64.getMimeDecoder().decode(request.contentBase64());
+                // Strict: a MIME decoder skips what it does not understand,
+                // so junk would read as an empty archive rather than a 400.
+                zip = java.util.Base64.getDecoder().decode(request.contentBase64().replaceAll("\\s", ""));
             } catch (IllegalArgumentException e) {
                 throw new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.BAD_REQUEST, "contentBase64 is not base64");

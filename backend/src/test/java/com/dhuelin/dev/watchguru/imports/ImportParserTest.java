@@ -446,14 +446,16 @@ class ImportParserTest {
     }
 
     @Test
-    @DisplayName("an IMDb list without \"Your Rating\" (the watchlist) goes to the Watchlist, a ratings export does not")
+    @DisplayName("IMDb's WATCHLIST.csv goes to the Watchlist; another list (check-ins) and a ratings export do not")
     void imdbWatchlist() {
-        String watchlist = """
-                Position,Const,Created,Modified,Description,Title,URL,Title Type,IMDb Rating,Runtime (mins),Year
-                1,tt0113277,2024-01-01,2024-01-01,,Heat,https://www.imdb.com/title/tt0113277/,Movie,8.3,170,1995
+        String list = """
+                Position,Const,Created,Modified,Description,Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Your Rating,Date Rated
+                1,tt0113277,2024-01-01,2024-01-01,,Heat,https://www.imdb.com/title/tt0113277/,Movie,8.3,170,1995,,
                 """;
-        assertThat(ImportParser.parse(watchlist, "WATCHLIST.csv").rows()).singleElement()
+        assertThat(ImportParser.parse(list, "WATCHLIST.csv").rows()).singleElement()
                 .satisfies(row -> assertThat(row.isWatchlistOnly()).isTrue());
+        assertThat(ImportParser.parse(list, "Check-ins.csv").rows()).singleElement()
+                .satisfies(row -> assertThat(row.isWatchlistOnly()).isFalse());
 
         String ratings = """
                 Const,Your Rating,Date Rated,Title,URL,Title Type,IMDb Rating,Runtime (mins),Year
@@ -498,6 +500,7 @@ class ImportParserTest {
                 2024-01-01,Fargo,1996,https://boxd.it/f2
                 """);
         files.put("likes/films.csv", "Date,Name,Year,Letterboxd URI\n2024-01-01,Ignored,2000,x\n");
+        files.put("__MACOSX/._diary.csv", "junk");
 
         ImportParser.Parsed parsed = ImportParser.parseZip(zip(files));
 
@@ -521,5 +524,14 @@ class ImportParserTest {
         ImportParser.Parsed parsed = ImportParser.parseZip(zip(java.util.Map.of("notes.txt", "hello")));
         assertThat(parsed.source()).isEqualTo(ImportSource.UNKNOWN);
         assertThat(parsed.problems()).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("a Letterboxd export unpacked and zipped again, inside one folder, still reads")
+    void letterboxdZipInOneFolder() throws Exception {
+        ImportParser.Parsed parsed = ImportParser.parseZip(zip(java.util.Map.of(
+                "letterboxd-me-2024/watched.csv", "Date,Name,Year,Letterboxd URI\n2023-06-06,Fargo,1996,https://boxd.it/f2\n")));
+        assertThat(parsed.source()).isEqualTo(ImportSource.LETTERBOXD);
+        assertThat(parsed.rows()).hasSize(1);
     }
 }

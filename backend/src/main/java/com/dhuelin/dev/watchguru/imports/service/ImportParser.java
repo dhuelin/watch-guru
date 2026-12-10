@@ -129,24 +129,26 @@ public final class ImportParser {
             }
         }
         List<String> notes = wantsToWatch(source, columns, fileName)
-                ? List.of("This is a watchlist, so its titles go to your Watchlist and none is marked watched.")
+                ? List.of("Read as a watchlist (from the file's name): its titles go to your Watchlist "
+                        + "and none is marked watched.")
                 : List.of();
         return new Parsed(source, rows, problems, notes);
     }
 
     /**
      * Whether every row of this file is something to watch rather than
-     * something watched: Letterboxd's watchlist.csv, or an IMDb list without
-     * the "Your Rating" column (the watchlist, or any list of titles) -- read
-     * as watched, either would mark hundreds of unseen films "watched today".
+     * something watched: Letterboxd's watchlist.csv or IMDb's WATCHLIST.csv.
+     * Read as watched, either would mark hundreds of unseen films "watched
+     * today".
+     *
+     * <p>By name, not by columns. Letterboxd's watchlist has exactly the
+     * columns of its watched.csv, and IMDb's lists, watchlist and check-ins
+     * share one layout -- a check-ins list is history, not a watchlist.
      */
     static boolean wantsToWatch(ImportSource source, Map<String, Integer> columns, String fileName) {
-        return switch (source) {
-            case LETTERBOXD -> fileName != null
-                    && baseName(fileName).toLowerCase(Locale.ROOT).startsWith("watchlist");
-            case IMDB -> !columns.containsKey("your rating");
-            default -> false;
-        };
+        return (source == ImportSource.LETTERBOXD || source == ImportSource.IMDB)
+                && fileName != null
+                && baseName(fileName).toLowerCase(Locale.ROOT).startsWith("watchlist");
     }
 
     private static String baseName(String fileName) {

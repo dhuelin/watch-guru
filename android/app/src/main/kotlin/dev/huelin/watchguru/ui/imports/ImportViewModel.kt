@@ -114,12 +114,12 @@ class ImportViewModel @Inject constructor(
     fun fileChosen(uri: Uri) {
         viewModelScope.launch {
             _stage.value = ImportStage.Reading
-            val text = read(uri)
-            if (text == null) {
+            val file = read(uri)
+            if (file == null) {
                 _stage.value = ImportStage.Choosing
                 return@launch
             }
-            var result = repository.previewImport(text, fileName(uri), stepwise = true)
+            var result = repository.previewImport(file, fileName(uri), stepwise = true)
             // A big file comes back a batch at a time. The server holds it, so
             // each next batch is a small request, and it ends the batches
             // itself once one settles nothing. The cap is only a backstop.
