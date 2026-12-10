@@ -180,6 +180,11 @@ private struct EpisodeRow: View {
                     // than the picture does.
                     if !typeSize.isAccessibilitySize { still }
                     VStack(alignment: .leading, spacing: 2) {
+                        // The badge lives on the still; without the still
+                        // it moves here, so the next episode still says so.
+                        if isNext && typeSize.isAccessibilitySize {
+                            upNextBadge
+                        }
                         Text(verbatim: caption)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
@@ -250,17 +255,21 @@ private struct EpisodeRow: View {
         .opacity(episode.watched ? 0.55 : 1)
         .overlay(alignment: .bottomLeading) {
             if isNext {
-                Text("Up Next")
-                    .font(.caption2.weight(.heavy))
-                    .textCase(.uppercase)
-                    .foregroundStyle(Color.onAccent)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .padding(5)
+                upNextBadge.padding(5)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+    }
+
+    private var upNextBadge: some View {
+        Text("Up Next")
+            .font(.caption2.weight(.heavy))
+            .textCase(.uppercase)
+            .lineLimit(1)
+            .foregroundStyle(Color.onAccent)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 
     /// Filled once watched; a strong ring on the next episode, a faint one

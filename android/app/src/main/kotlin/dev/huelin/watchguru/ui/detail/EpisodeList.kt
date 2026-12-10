@@ -5,8 +5,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +42,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -119,15 +120,17 @@ internal fun orderedSeasons(seasons: List<SeasonResponse>): List<SeasonResponse>
 /** Every aired episode watched, and at least one aired. */
 internal fun SeasonResponse.isFinished(): Boolean = airedEpisodes > 0 && watchedEpisodes >= airedEpisodes
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SeasonChips(seasons: List<SeasonResponse>, selected: Int, onSelect: (Int) -> Unit) {
     val scroll = rememberScrollState()
     val watched = stringResource(R.string.status_completed)
     val chosenSelected = stringResource(R.string.state_selected)
-    // The season holding the next episode can be the twelfth: bring the
-    // chosen chip into view once, on opening, not only the first few.
-    val bringChosen = remember { BringIntoViewRequester() }
+    // The season holding the next episode can be the twelfth: scroll the
+    // chip row (only the chip row, never the page) so the chosen chip shows,
+    // once, on opening.
+    val density = LocalDensity.current
+    var chosenX by remember { mutableStateOf<Float?>(null) }
+    var scrolled by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -147,7 +150,11 @@ private fun SeasonChips(seasons: List<SeasonResponse>, selected: Int, onSelect: 
                 },
                 modifier = Modifier
                     .then(
-                        if (season.seasonNumber == selected) Modifier.bringIntoViewRequester(bringChosen) else Modifier,
+                        if (season.seasonNumber == selected) {
+                            Modifier.onPlaced { chosenX = it.positionInParent().x }
+                        } else {
+                            Modifier
+                        },
                     )
                     // A custom state replaces the chip's own "Selected", so
                     // a finished chosen season says both.
@@ -163,7 +170,13 @@ private fun SeasonChips(seasons: List<SeasonResponse>, selected: Int, onSelect: 
             )
         }
     }
-    LaunchedEffect(Unit) { bringChosen.bringIntoView() }
+    LaunchedEffect(chosenX) {
+        val x = chosenX ?: return@LaunchedEffect
+        if (scrolled) return@LaunchedEffect
+        scrolled = true
+        val margin = with(density) { 48.dp.toPx() }
+        scroll.scrollTo((x - margin).toInt().coerceAtLeast(0))
+    }
 }
 
 /**
@@ -270,9 +283,10 @@ private fun EpisodeRow(
                     // the actions; the circle keeps its own focus.
                     .semantics(mergeDescendants = true) {
                         if (canMark) {
+                            // "Mark all up to here" is the long click,
+                            // labelled below, so it is not offered twice.
                             customActions = listOf(
                                 CustomAccessibilityAction(toggleLabel) { onToggle(); true },
-                                CustomAccessibilityAction(markUpToLabel) { onMarkUpTo(); true },
                             )
                         }
                     }
@@ -284,11 +298,11 @@ private fun EpisodeRow(
                         if (isNext) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent,
                     )
                     // Tapping the row opens the episode: its plot, still and
-                    // air date have nowhere else to go. No long-click label:
-                    // TalkBack already has "Mark all up to here" as an action.
+                    // air date have nowhere else to go.
                     .combinedClickable(
                         onClickLabel = openLabel,
                         onClick = onOpen,
+                        onLongClickLabel = if (canMark) markUpToLabel else null,
                         onLongClick = if (canMark) {
                             {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -319,6 +333,8 @@ private fun EpisodeRow(
                                 .uppercase(LocalConfiguration.current.locales[0]),
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier
