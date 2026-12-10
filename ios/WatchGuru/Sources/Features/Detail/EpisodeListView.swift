@@ -90,11 +90,11 @@ struct SeasonEpisodes: View {
 
     /// The main run in order, then specials: season 0 comes first from the
     /// provider, but almost nobody starts a series there.
-    static func ordered(_ seasons: [SeasonResponse]) -> [SeasonResponse] {
+    nonisolated static func ordered(_ seasons: [SeasonResponse]) -> [SeasonResponse] {
         seasons.filter { $0.seasonNumber > 0 } + seasons.filter { $0.seasonNumber == 0 }
     }
 
-    static func title(of season: SeasonResponse) -> String {
+    nonisolated static func title(of season: SeasonResponse) -> String {
         if season.seasonNumber == 0 { return String(localized: "Specials") }
         // "Season 2" rather than the provider's season name: a chip has room
         // for a few words, and names like "The Final Chapter" lose the order.
@@ -102,7 +102,7 @@ struct SeasonEpisodes: View {
     }
 
     /// Every aired episode watched, and at least one aired.
-    static func isFinished(_ season: SeasonResponse) -> Bool {
+    nonisolated static func isFinished(_ season: SeasonResponse) -> Bool {
         season.airedEpisodes > 0 && season.watchedEpisodes >= season.airedEpisodes
     }
 }
