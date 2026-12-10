@@ -293,29 +293,26 @@ struct TitleDetailView: View {
                 if let seasons = model.seasons, !seasons.seasons.isEmpty {
                     Text("Episodes").font(.title3.bold())
                         .accessibilityAddTraits(.isHeader)
-                    ForEach(seasons.seasons, id: \.seasonNumber) { season in
-                        SeasonSection(
-                            season: season,
-                            isExpanded: model.expandedSeason == season.seasonNumber,
-                            isMarking: model.isMarking,
-                            toggle: {
-                                model.expandedSeason =
-                                    model.expandedSeason == season.seasonNumber ? nil : season.seasonNumber
-                            },
-                            markWatched: { episode in
-                                Task { await model.toggleEpisode(episode) }
-                            },
-                            markUpTo: { episode in
-                                Task { await model.markUpTo(episode) }
-                            },
-                            markSeason: {
-                                Task { await model.markSeason(season) }
-                            },
-                            openEpisode: { episode in
-                                openEpisode = EpisodeRoute(snapshot: episode)
-                            }
-                        )
-                    }
+                    SeasonEpisodes(
+                        seasons: seasons.seasons,
+                        selected: model.selectedSeason,
+                        nextEpisodeId: model.progress?.nextEpisodeId,
+                        fallbackStillURL: (title.backdropUrl ?? title.posterUrl).flatMap(URL.init(string:)),
+                        isMarking: model.isMarking,
+                        select: { model.selectedSeason = $0 },
+                        markWatched: { episode in
+                            Task { await model.toggleEpisode(episode) }
+                        },
+                        markUpTo: { episode in
+                            Task { await model.markUpTo(episode) }
+                        },
+                        markSeason: { season in
+                            Task { await model.markSeason(season) }
+                        },
+                        openEpisode: { episode in
+                            openEpisode = EpisodeRoute(snapshot: episode)
+                        }
+                    )
                 }
 
                 // Required by TMDB's terms of use wherever their data is shown.

@@ -250,8 +250,6 @@
     <!-- Names the episode and the series, because Up Next shows several of
          these at once and "Mark watched" alone does not say which. -->
     <string name="cd_mark_next_episode">Mark %1$s of %2$s watched</string>
-    <string name="cd_expand_season">Expand season</string>
-    <string name="cd_collapse_season">Collapse season</string>
     <string name="cd_more_actions">More actions for %1$s</string>
     <string name="cd_your_rating">Your rating out of ten</string>
     <string name="cd_loading">Loading</string>
@@ -352,6 +350,8 @@
     <string name="season_progress">%1$d of %2$d watched</string>
     <string name="season_progress_specials">%1$d of %2$d watched · not counted towards progress</string>
     <string name="episode_airs_on">Airs %1$s</string>
+    <string name="episode_up_next_badge">Up next</string>
+    <string name="state_selected">Selected</string>
     <string name="episode_not_aired">Not yet aired</string>
     <string name="title_episodes">Episodes</string>
     <plurals name="episode_progress">

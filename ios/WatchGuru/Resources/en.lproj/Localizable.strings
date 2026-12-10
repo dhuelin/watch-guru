@@ -48,7 +48,6 @@
 "Episodes" = "Episodes";
 "Mark all up to here" = "Mark all up to here";
 "Mark season watched" = "Mark season watched";
-"Actions for %@" = "Actions for %@";
 "Shows the episode's details" = "Shows the episode's details";
 "No description yet." = "No description yet.";
 "Mark" = "Mark";
@@ -582,8 +581,6 @@
    shown through Text(String), a ternary or a `+`, which SwiftUI shows verbatim,
    so the call sites changed as well as this file. */
 "Poster for %@" = "Poster for %@";
-"Collapse %@" = "Collapse %@";
-"Expand %@" = "Expand %@";
 "Mark %@ unwatched" = "Mark %@ unwatched";
 "Mark %@ watched" = "Mark %@ watched";
 "Airs %@" = "Airs %@";
