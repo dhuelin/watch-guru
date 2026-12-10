@@ -38,7 +38,7 @@ struct SkeletonList: View {
     }
 }
 
-private struct SkeletonRow: View {
+struct SkeletonRow: View {
     let showsPoster: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
