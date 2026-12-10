@@ -426,7 +426,8 @@ private struct UpNextShelves<Header: View>: View {
 
     /// How many series get a large card. Enough to swipe through, few enough
     /// that the queue below is still in reach.
-    static let heroCount = 5
+    // Computed: a generic type cannot have a stored static.
+    static var heroCount: Int { 5 }
 
     var body: some View {
         let hero = Array(entries.prefix(Self.heroCount))
