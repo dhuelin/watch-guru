@@ -1,5 +1,5 @@
 -- What a person deliberately unwatched (#187): an episode unmarked, or a
--- viewing deleted from the history. A server-side sync, webhook or import
+-- viewing deleted from the history. A server-side sync or webhook
 -- never brings back a viewing from before that moment, so a Full sync of the
 -- Plex history cannot undo it. A viewing after it (watched again on Plex)
 -- still counts. episode_id is null for a film.

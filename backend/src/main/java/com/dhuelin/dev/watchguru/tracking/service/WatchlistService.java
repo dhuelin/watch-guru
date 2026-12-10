@@ -514,7 +514,8 @@ public class WatchlistService {
         Episode episode = event.getEpisode();
         Title title = event.getTitle();
         watchEvents.delete(event);
-        // So no sync brings this viewing back (#187).
+        // So no sync brings this viewing back (#187). Marks the whole episode
+        // or film: older viewings of it a sync has not brought yet stay out too.
         unwatched.mark(userId, title.getId(), episode == null ? null : episode.getId(), Instant.now());
 
         if (episode != null) {
