@@ -500,6 +500,9 @@ class ImportParserTest {
                 2024-01-01,Fargo,1996,https://boxd.it/f2
                 """);
         files.put("likes/films.csv", "Date,Name,Year,Letterboxd URI\n2024-01-01,Ignored,2000,x\n");
+        // The export's own deleted/ folder reuses the names; it must not stand in.
+        files.put("deleted/diary.csv", "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n2020-01-01,Deleted,2000,x,,,,2020-01-01\n");
+        files.put("lists/watchlist.csv", "Date,Name,Year,Letterboxd URI\n2020-01-01,AList,2000,y\n");
         files.put("__MACOSX/._diary.csv", "junk");
 
         ImportParser.Parsed parsed = ImportParser.parseZip(zip(files));

@@ -143,14 +143,43 @@ final class LetterboxdZip {
                 String name = entry.getName().replace('\\', '/');
                 byte[] bytes = readCapped(in, MAX_UNCOMPRESSED - total);
                 total += bytes.length;
-                String[] parts = name.split("/");
-                boolean wanted = !entry.isDirectory() && parts.length <= 2
-                        && !(parts.length == 2 && parts[0].equalsIgnoreCase("__MACOSX"))
-                        && name.toLowerCase(Locale.ROOT).endsWith(".csv");
-                if (wanted) {
-                    files.putIfAbsent(parts[parts.length - 1].toLowerCase(Locale.ROOT),
-                            new String(bytes, StandardCharsets.UTF_8));
+                String lower = name.toLowerCase(Locale.ROOT);
+                if (!entry.isDirectory() && lower.endsWith(".csv") && !lower.startsWith("__macosx/")) {
+                    files.put(lower, new String(bytes, StandardCharsets.UTF_8));
                 }
+            }
+        }
+        return exportRoot(files);
+    }
+
+    private static final List<String> KNOWN = List.of("diary.csv", "watched.csv", "ratings.csv", "watchlist.csv");
+
+    /**
+     * The export's own files, by bare name. They sit at the top, or all in one
+     * enclosing folder for an export unpacked and zipped again. Its own
+     * folders (deleted/, lists/) hold files with the same names, and must
+     * never stand in for the real ones.
+     */
+    private static Map<String, String> exportRoot(Map<String, String> all) {
+        String prefix = "";
+        if (KNOWN.stream().noneMatch(all::containsKey)) {
+            java.util.Set<String> folders = new java.util.HashSet<>();
+            for (String path : all.keySet()) {
+                int slash = path.indexOf('/');
+                if (slash > 0 && KNOWN.contains(path.substring(slash + 1))) {
+                    folders.add(path.substring(0, slash + 1));
+                }
+            }
+            if (folders.size() != 1) {
+                return Map.of();
+            }
+            prefix = folders.iterator().next();
+        }
+        Map<String, String> files = new HashMap<>();
+        for (String name : KNOWN) {
+            String text = all.get(prefix + name);
+            if (text != null) {
+                files.put(name, text);
             }
         }
         return files;
