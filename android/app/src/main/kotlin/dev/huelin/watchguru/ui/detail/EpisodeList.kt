@@ -175,6 +175,8 @@ private fun SeasonChips(seasons: List<SeasonResponse>, selected: Int, onSelect: 
         if (scrolled) return@LaunchedEffect
         scrolled = true
         val margin = with(density) { 48.dp.toPx() }
+        // Already well within view: leave the row where it starts.
+        if (x + margin * 2 <= scroll.viewportSize) return@LaunchedEffect
         scroll.scrollTo((x - margin).toInt().coerceAtLeast(0))
     }
 }
