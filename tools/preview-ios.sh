@@ -16,11 +16,13 @@
 # By default it builds the Release configuration, the one TestFlight gets, so
 # the app talks to the live backend (watch-guru-api.fly.dev) and you sign in
 # with your real account: an unmerged change can change your real data.
-# Sign in with Apple needs an Apple Account signed in inside the simulator's
-# Settings app. A change that also needs new backend endpoints only
-# works fully after a backend deploy from main. --local builds Debug instead,
-# which talks to a backend on http://localhost:8080
-# (cd backend && ./mvnw spring-boot:run).
+# Sign in with Apple does not work in the simulator: Apple's server refuses
+# it (the app shows AuthorizationError 1000; #206), whatever Apple Account is
+# signed in. For a signed-in session use --local with tools/dev-backend.sh
+# running, and tap "Sign in as test user" (Debug simulator builds only). A
+# change that also needs new backend endpoints only works against the live
+# backend after a deploy from main. --local builds Debug, which talks to a
+# backend on http://localhost:8080.
 #
 # Options:
 #   --ipad            use an iPad simulator instead of an iPhone

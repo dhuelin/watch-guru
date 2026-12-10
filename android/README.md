@@ -21,6 +21,22 @@ host machine — so it works against a backend started with
 `cd backend && ./mvnw spring-boot:run`. Cleartext is permitted for that host
 only; see `network_security_config.xml`.
 
+### Trying a branch in the emulator
+
+```bash
+tools/preview-android.sh            # the latest dev
+tools/preview-android.sh 181        # pull request #181
+tools/preview-android.sh feature/x  # a branch
+tools/preview-android.sh .          # whatever is checked out here
+```
+
+It creates a Pixel emulator with Google Play services on first use, builds
+the debug app against the live backend (`--local` for one on your Mac), and
+installs it next to the store app as `dev.huelin.watchguru.debug`. For Sign in
+with Google it needs the web client id in `~/.gradle/gradle.properties` and an
+Android OAuth client for the debug package and your debug key; the script
+prints the SHA-1 to register. `--help` has the rest.
+
 ## What has actually been verified
 
 | Layer | State |

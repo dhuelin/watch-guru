@@ -155,6 +155,23 @@ struct SignInView: View {
             }
             .padding(.top, 12)
 
+            #if DEBUG && targetEnvironment(simulator)
+            // Sign in with Apple cannot work in the simulator (#206). Debug
+            // builds talk to localhost, where tools/dev-backend.sh trusts a
+            // mock issuer instead. Never in Release, never on a device.
+            Button {
+                Task { await model.signInAsTestUser() }
+            } label: {
+                Text(verbatim: "Sign in as test user (simulator)") // not copy
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .tint(.white)
+            .padding(.top, 10)
+            .disabled(model.state == .signingIn)
+            #endif
+
             if case .failed(let message) = model.state {
                 Text(message)
                     .font(.footnote)
