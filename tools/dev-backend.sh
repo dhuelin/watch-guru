@@ -50,13 +50,14 @@ docker rm -f "$container" >/dev/null 2>&1 || true
 docker run -d --name "$container" -p "127.0.0.1:$port:8080" \
   -e JSON_CONFIG="$(cat "$repo/tools/dev-signin/mock-oidc.json")" \
   ghcr.io/navikt/mock-oauth2-server:8.0.1 >/dev/null
+# Straight after the start, so a mock that never comes up is removed too.
+trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
 for _ in $(seq 1 30); do
   curl -fsS "http://localhost:$port/dev/.well-known/openid-configuration" >/dev/null 2>&1 && break
   sleep 1
 done
 curl -fsS "http://localhost:$port/dev/.well-known/openid-configuration" >/dev/null \
   || die "the mock issuer did not come up; see: docker logs $container"
-trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
 
 [[ -n "${TMDB_API_TOKEN:-}" ]] || echo "note: TMDB_API_TOKEN is not set, so search and title details will fail."
 
