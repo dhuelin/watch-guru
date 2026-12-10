@@ -76,9 +76,10 @@ struct TasteSetupView: View {
         onClose()
         guard let model else { return }
         Task { [session] in
-            await model.finish()
+            await model.drain()
             // Home lists what is in the library; the deck just changed it.
             session.watchRevision += 1
+            await model.finish()
         }
     }
 }

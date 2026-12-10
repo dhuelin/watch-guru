@@ -27,6 +27,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 /**
@@ -99,7 +100,7 @@ public class TasteService {
         // Every list is independent, so they are fetched side by side: a
         // dozen sequential TMDB round trips would keep the first card waiting.
         List<Supplier<List<TasteRanker.Candidate>>> lists = new ArrayList<>();
-        AtomicInteger failed = new AtomicInteger();
+        Failures failed = new Failures();
         swipes.stream().filter(s -> s.verdict().liked()).limit(SEEDS).forEach(seed ->
                 lists.add(() -> safely(() -> catalog.recommendations(seed.titleType(), seed.tmdbId(), language),
                                 List.<ProviderTitleSummary>of(), failed)
@@ -143,8 +144,9 @@ public class TasteService {
         }
         // Every list failed: an empty deck would read as "you have sorted
         // everything" and leave nothing to retry, so it is an error instead.
-        if (candidates.isEmpty() && !lists.isEmpty() && failed.get() == lists.size()) {
-            throw new MetadataProviderException("Taste deck: no provider list answered");
+        if (failed.count.get() == lists.size()) {
+            // The first failure, so a missing TMDB token still answers 503.
+            throw failed.first.get();
         }
 
         List<TasteRanker.Candidate> suitable = candidates.stream()
@@ -184,7 +186,7 @@ public class TasteService {
     }
 
     private ProviderSearchPage discover(TitleType type, List<Long> ids, boolean byVoteCount, int page,
-                                        String language, AtomicInteger failed) {
+                                        String language, Failures failed) {
         return safely(() -> catalog.discover(type, ids, byVoteCount, page, language),
                 new ProviderSearchPage(List.of(), page, 0, 0), failed);
     }
@@ -202,16 +204,24 @@ public class TasteService {
                 .toList();
     }
 
+    /** The deck's lists that failed, and the first failure. */
+    private static final class Failures {
+        final AtomicInteger count = new AtomicInteger();
+        final AtomicReference<RuntimeException> first = new AtomicReference<>();
+    }
+
     /**
      * A provider failure costs some cards, not the deck: one batch built from
      * the lists that did answer is better than an error screen in the middle
-     * of somebody's first minutes with the app.
+     * of somebody's first minutes with the app. Failures are counted, so a
+     * deck where every list failed can answer an error instead.
      */
-    private static <T> T safely(Supplier<T> call, T fallback, AtomicInteger failed) {
+    private static <T> T safely(Supplier<T> call, T fallback, Failures failed) {
         try {
             return call.get();
         } catch (RuntimeException e) {
-            failed.incrementAndGet();
+            failed.first.compareAndSet(null, e);
+            failed.count.incrementAndGet();
             logFailure(e);
             return fallback;
         }

@@ -159,6 +159,19 @@ class TasteOverHttpTest {
     }
 
     @Test
+    @DisplayName("when some lists answer, even with nothing, the deck is not an error")
+    void deckIsNotAnErrorWhenAListAnswers() throws Exception {
+        mvc.perform(post("/api/v1/me/taste/swipes").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(swipe(base, "WANT")))
+                .andExpect(status().isOk());
+        when(catalog.discover(any(), anyList(), anyBoolean(), anyInt(), any()))
+                .thenThrow(new MetadataProviderException("TMDB down"));
+        mvc.perform(get("/api/v1/me/taste/deck?count=5").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cards.length()").value(0));
+    }
+
+    @Test
     @DisplayName("want adds to the watchlist, undo takes it back")
     void wantAndUndo() throws Exception {
         mvc.perform(post("/api/v1/me/taste/swipes").header(HttpHeaders.AUTHORIZATION, bearer)
