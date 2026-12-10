@@ -5,6 +5,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +44,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -116,10 +119,15 @@ internal fun orderedSeasons(seasons: List<SeasonResponse>): List<SeasonResponse>
 /** Every aired episode watched, and at least one aired. */
 internal fun SeasonResponse.isFinished(): Boolean = airedEpisodes > 0 && watchedEpisodes >= airedEpisodes
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SeasonChips(seasons: List<SeasonResponse>, selected: Int, onSelect: (Int) -> Unit) {
     val scroll = rememberScrollState()
     val watched = stringResource(R.string.status_completed)
+    val chosenSelected = stringResource(R.string.state_selected)
+    // The season holding the next episode can be the twelfth: bring the
+    // chosen chip into view once, on opening, not only the first few.
+    val bringChosen = remember { BringIntoViewRequester() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -137,19 +145,25 @@ private fun SeasonChips(seasons: List<SeasonResponse>, selected: Int, onSelect: 
                 } else {
                     null
                 },
-                modifier = Modifier.semantics { if (finished) stateDescription = watched },
+                modifier = Modifier
+                    .then(
+                        if (season.seasonNumber == selected) Modifier.bringIntoViewRequester(bringChosen) else Modifier,
+                    )
+                    // A custom state replaces the chip's own "Selected", so
+                    // a finished chosen season says both.
+                    .semantics {
+                        if (finished) {
+                            stateDescription = if (season.seasonNumber == selected) {
+                                "$chosenSelected, $watched"
+                            } else {
+                                watched
+                            }
+                        }
+                    },
             )
         }
     }
-    // The season holding the next episode can be the twelfth: bring the
-    // chosen chip into view, not only the first few. Approximate, since chip
-    // widths differ, but close enough to land it on screen.
-    LaunchedEffect(Unit) {
-        val index = seasons.indexOfFirst { it.seasonNumber == selected }
-        if (index > 2 && seasons.size > 1) {
-            scroll.scrollTo(scroll.maxValue * index / (seasons.size - 1))
-        }
-    }
+    LaunchedEffect(Unit) { bringChosen.bringIntoView() }
 }
 
 /**
@@ -270,11 +284,11 @@ private fun EpisodeRow(
                         if (isNext) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent,
                     )
                     // Tapping the row opens the episode: its plot, still and
-                    // air date have nowhere else to go.
+                    // air date have nowhere else to go. No long-click label:
+                    // TalkBack already has "Mark all up to here" as an action.
                     .combinedClickable(
                         onClickLabel = openLabel,
                         onClick = onOpen,
-                        onLongClickLabel = if (canMark) markUpToLabel else null,
                         onLongClick = if (canMark) {
                             {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -301,8 +315,10 @@ private fun EpisodeRow(
                     )
                     if (isNext) {
                         Text(
-                            text = stringResource(R.string.episode_up_next_badge),
+                            text = stringResource(R.string.episode_up_next_badge)
+                                .uppercase(LocalConfiguration.current.locales[0]),
                             style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier
@@ -349,6 +365,7 @@ private fun EpisodeRow(
                 WatchedControl(
                     watched = episode.watched,
                     isNext = isNext,
+                    aired = episode.aired,
                     enabled = canMark,
                     label = toggleLabel,
                     onClick = onToggle,
@@ -376,7 +393,14 @@ private fun EpisodeRow(
  * they meant.
  */
 @Composable
-private fun WatchedControl(watched: Boolean, isNext: Boolean, enabled: Boolean, label: String, onClick: () -> Unit) {
+private fun WatchedControl(
+    watched: Boolean,
+    isNext: Boolean,
+    aired: Boolean,
+    enabled: Boolean,
+    label: String,
+    onClick: () -> Unit,
+) {
     val described = Modifier
         .size(48.dp)
         .semantics { contentDescription = label }
@@ -385,23 +409,31 @@ private fun WatchedControl(watched: Boolean, isNext: Boolean, enabled: Boolean, 
             onClick = onClick,
             enabled = enabled,
             modifier = described,
+            // Disabled colours match the enabled ones: every row is disabled
+            // while a mark is in flight, and the ticks must not flash.
             colors = IconButtonDefaults.iconButtonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
+                disabledContainerColor = MaterialTheme.colorScheme.primary,
+                disabledContentColor = MaterialTheme.colorScheme.onPrimary,
             ),
         ) {
             Icon(Icons.Filled.Check, contentDescription = null)
         }
     } else {
         val ring = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+        // Dimmed only for an episode that has not aired, not while a mark is
+        // in flight.
+        val tint = if (aired) ring else ring.copy(alpha = 0.38f)
         OutlinedIconButton(
             onClick = onClick,
             enabled = enabled,
             modifier = described,
             shape = CircleShape,
-            border = BorderStroke(if (isNext) 2.dp else 1.5.dp, ring.copy(alpha = if (enabled) 1f else 0.38f)),
+            border = BorderStroke(if (isNext) 2.dp else 1.5.dp, tint),
             colors = IconButtonDefaults.outlinedIconButtonColors(
-                contentColor = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                contentColor = tint,
+                disabledContentColor = tint,
             ),
         ) {
             Icon(Icons.Filled.Check, contentDescription = null)

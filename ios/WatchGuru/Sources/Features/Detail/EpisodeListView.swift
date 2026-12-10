@@ -24,6 +24,8 @@ struct SeasonEpisodes: View {
     let markSeason: (SeasonResponse) -> Void
     let openEpisode: (EpisodeResponse) -> Void
 
+    @State private var centredChips = false
+
     var body: some View {
         let ordered = Self.ordered(seasons)
         let season = ordered.first { $0.seasonNumber == selected } ?? ordered.first
@@ -49,9 +51,13 @@ struct SeasonEpisodes: View {
                         .padding(.horizontal, 16)
                     }
                     // The season holding the next episode can be the twelfth:
-                    // bring the chosen chip into view, not only the first few.
-                    .onAppear {
-                        if let number = season?.seasonNumber { proxy.scrollTo(number, anchor: .center) }
+                    // bring the chosen chip into view, once. List rows appear
+                    // again on every scroll back, and that must not undo
+                    // where someone has since moved the chips.
+                    .task {
+                        guard !centredChips, let number = season?.seasonNumber else { return }
+                        centredChips = true
+                        proxy.scrollTo(number, anchor: .center)
                     }
                 }
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
@@ -162,6 +168,7 @@ private struct EpisodeRow: View {
     let open: () -> Void
 
     @ScaledMetric(relativeTo: .subheadline) private var stillWidth: CGFloat = 104
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 12) {
@@ -169,7 +176,9 @@ private struct EpisodeRow: View {
             // date have nowhere else to go.
             Button(action: open) {
                 HStack(spacing: 12) {
-                    still
+                    // At accessibility sizes the words need the width more
+                    // than the picture does.
+                    if !typeSize.isAccessibilitySize { still }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: caption)
                             .font(.caption.weight(.semibold))

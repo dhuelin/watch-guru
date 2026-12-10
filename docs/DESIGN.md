@@ -129,7 +129,9 @@ on artwork, outlined in a list, 44pt / 48dp.
 
 **No menu with a single item.** If an overflow menu would hold one action,
 show that action as a labelled button instead; a menu earns its tap only
-when it holds a choice.
+when it holds a choice. A long-press context menu is different: it is a
+confirmation for a bulk action that is never visible as a button, such as
+Android's "Mark all up to here" on an episode row.
 
 ## Ratings
 

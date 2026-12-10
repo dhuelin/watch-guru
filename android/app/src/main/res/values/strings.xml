@@ -351,6 +351,7 @@
     <string name="season_progress_specials">%1$d of %2$d watched · not counted towards progress</string>
     <string name="episode_airs_on">Airs %1$s</string>
     <string name="episode_up_next_badge">Up next</string>
+    <string name="state_selected">Selected</string>
     <string name="episode_not_aired">Not yet aired</string>
     <string name="title_episodes">Episodes</string>
     <plurals name="episode_progress">
