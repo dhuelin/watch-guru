@@ -195,6 +195,8 @@ final class Session {
         // changed, so the only reliable policy is to send whatever this device
         // has each time; the server treats a token it knows as the same device.
         signIn.onSignedIn = { @Sendable in
+            // Nothing remembered from whoever was signed in before.
+            await client.forgetSocialStatus()
             guard let token = await PushTokens.shared.token else { return }
             await devices.register(token: token)
         }

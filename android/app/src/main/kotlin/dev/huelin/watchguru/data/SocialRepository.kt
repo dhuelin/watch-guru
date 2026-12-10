@@ -52,8 +52,12 @@ class SocialRepository(
     private val io: CoroutineDispatcher,
     /** Told about what is worth counting, once it has succeeded (docs/ANALYTICS.md). */
     private val onUsage: (UsageEvent) -> Unit = {},
-    /** A clock that only goes forward, for how old the remembered status is. */
-    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
+    /**
+     * Milliseconds on a clock that only goes forward and counts time asleep
+     * (SystemClock.elapsedRealtime in the app), for how old the remembered
+     * status is.
+     */
+    private val now: () -> Long,
 ) {
 
     private val _badge = MutableStateFlow(0)
@@ -78,11 +82,22 @@ class SocialRepository(
     @Volatile
     private var remembered: Remembered? = null
 
+    /**
+     * Moves on every forget, so a read that was already on its way when the
+     * profile changed or the session ended cannot put its older answer back.
+     */
+    private val epoch = java.util.concurrent.atomic.AtomicLong()
+
     /** Asks the server, always. Every answer refreshes the remembered one. */
-    suspend fun status(): ApiResult<SocialStatusResponse> = call { api.getSocialStatus() }.also { result ->
-        if (result is ApiResult.Success) {
-            remembered = Remembered(result.value, now())
-            _badge.value = badgeCount(result.value)
+    suspend fun status(): ApiResult<SocialStatusResponse> {
+        val asked = epoch.get()
+        return call { api.getSocialStatus() }.also { result ->
+            if (result is ApiResult.Success) {
+                synchronized(epoch) {
+                    if (epoch.get() == asked) remembered = Remembered(result.value, now())
+                }
+                _badge.value = badgeCount(result.value)
+            }
         }
     }
 
@@ -98,9 +113,21 @@ class SocialRepository(
         return status()
     }
 
-    /** Drops the remembered status: after a profile change, and on sign-out. */
+    /** Drops the remembered status: after a profile change, a refused Friends action, and when the session ends. */
     fun forgetStatus() {
-        remembered = null
+        synchronized(epoch) {
+            epoch.incrementAndGet()
+            remembered = null
+        }
+    }
+
+    /**
+     * A refused Friends action may mean the remembered status is out of date
+     * (banned, Friends switched off, profile hidden elsewhere), so the next
+     * title screen asks again. Not for a dropped connection.
+     */
+    private fun forgetIfRefused(result: ApiResult<*>) {
+        if (result is ApiResult.Failure.Unexpected && (result.status ?: 0) in 400..499) forgetStatus()
     }
 
     /** Re-reads the badge; quietly keeps the last count when it cannot. */
@@ -193,6 +220,7 @@ class SocialRepository(
 
     suspend fun recommend(to: List<String>, titleId: Long, note: String?): ApiResult<Unit> =
         call { api.recommendTitle(Recommend(titleId = titleId, to = to, note = note?.trim()?.ifEmpty { null })) }
+            .also(::forgetIfRefused)
             .counted(UsageEvent.RECOMMENDATION_SENT)
 
     suspend fun recommendations(page: Int): ApiResult<List<RecommendationResponse>> =
@@ -241,7 +269,7 @@ class SocialRepository(
                     upToSeason = upToSeason,
                 ),
             )
-        }.counted(UsageEvent.QUIZ_PUBLISHED)
+        }.also(::forgetIfRefused).counted(UsageEvent.QUIZ_PUBLISHED)
 
     /** Changes one of the caller's own quizzes (#151). */
     suspend fun updateQuiz(

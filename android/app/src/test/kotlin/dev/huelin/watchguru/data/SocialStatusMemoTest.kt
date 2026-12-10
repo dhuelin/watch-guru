@@ -3,8 +3,10 @@ package dev.huelin.watchguru.data
 import dev.huelin.watchguru.api.apis.QuizControllerApi
 import dev.huelin.watchguru.api.apis.SocialControllerApi
 import dev.huelin.watchguru.api.models.SocialStatusResponse
+import dev.huelin.watchguru.api.models.Visibility
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import retrofit2.Response
@@ -16,6 +18,12 @@ class SocialStatusMemoTest {
     private var clock = 0L
     private var statusCalls = 0
 
+    /** Runs while a status read is on its way, as another screen might. */
+    private var duringRead: () -> Unit = {}
+
+    /** Answers the next status reads with this HTTP code instead. */
+    private var failWith: Int? = null
+
     /** Answers only what these tests call; a suspend call may return its value directly. */
     private val api = Proxy.newProxyInstance(
         SocialControllerApi::class.java.classLoader,
@@ -24,9 +32,16 @@ class SocialStatusMemoTest {
         when (method.name) {
             "getSocialStatus" -> {
                 statusCalls++
-                Response.success(SocialStatusResponse(enabled = true, guidelinesUrl = "u", guidelinesVersion = statusCalls))
+                duringRead()
+                val code = failWith
+                if (code != null) {
+                    Response.error<SocialStatusResponse>(code, "".toResponseBody())
+                } else {
+                    Response.success(SocialStatusResponse(enabled = true, guidelinesUrl = "u", guidelinesVersion = statusCalls))
+                }
             }
             "deleteSocialProfile" -> Response.success(Unit)
+            "saveSocialProfile" -> Response.error<Unit>(500, "".toResponseBody())
             else -> error("not expected: ${method.name}")
         }
     } as SocialControllerApi
@@ -67,5 +82,28 @@ class SocialStatusMemoTest {
         assertEquals(2, repository.version())
         repository.forgetStatus()
         assertEquals(3, repository.version())
+    }
+
+    @Test
+    fun `a read on its way when the status is forgotten is not remembered`() {
+        duringRead = { repository.forgetStatus() }
+        assertEquals(1, repository.version())
+        duringRead = {}
+        assertEquals(2, repository.version())
+    }
+
+    @Test
+    fun `a failed read is not remembered`() {
+        failWith = 500
+        runBlocking { repository.recentStatus() }
+        failWith = null
+        assertEquals(2, repository.version())
+    }
+
+    @Test
+    fun `saving the profile forgets it, even when the save fails`() {
+        assertEquals(1, repository.version())
+        runBlocking { repository.saveProfile("h", "n", Visibility.EVERYONE, null, false) }
+        assertEquals(2, repository.version())
     }
 }
