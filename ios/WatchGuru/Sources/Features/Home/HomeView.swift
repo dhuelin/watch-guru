@@ -98,6 +98,7 @@ struct HomeView: View {
             }
         }
         .navigationTitle(section == .upNext ? "Up Next" : "Coming Up")
+        .sensoryFeedback(.selection, trigger: section)
         .task(id: section) {
             guard section == .comingUp else { return }
             if let comingUp {
@@ -180,8 +181,9 @@ struct HomeView: View {
             if sizeClass == .regular {
                 List {
                     // The switcher as the list's first row, so it scrolls
-                    // away with the cards. The section inset already lines
-                    // it up with them.
+                    // away with the cards. The section inset lines it up
+                    // with them sideways; the top margin below keeps it
+                    // where Coming Up and the loading state put it.
                     sectionPicker
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
@@ -190,6 +192,8 @@ struct HomeView: View {
                     rows(entries, model: model)
                 }
                 .cardList()
+                .environment(\.defaultMinListHeaderHeight, 0)
+                .contentMargins(.top, 8, for: .scrollContent)
                 .pullToRefresh { await model.load() }
             } else {
                 UpNextShelves(entries: entries, model: model, header: sectionPicker)
@@ -274,6 +278,9 @@ struct HomeStateScroll<Header: View, Content: View>: View {
                 header
                     .padding(.horizontal)
                 content()
+                    // The skeleton is a List, which would otherwise draw its
+                    // own white box inside the tinted screen.
+                    .scrollContentBackground(.hidden)
                     // A list or a centred message needs a height of its own
                     // inside a scroll view.
                     .containerRelativeFrame(.vertical) { height, _ in height * 0.8 }
