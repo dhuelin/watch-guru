@@ -67,7 +67,10 @@ import dev.huelin.watchguru.ui.theme.WatchGuruTheme
 fun SignInScreen(
     state: AuthState,
     onSignIn: () -> Unit,
+    /** Null hides Apple's button: see APPLE_SIGN_IN in build.gradle.kts. */
+    onSignInWithApple: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    appleSigningIn: Boolean = false,
 ) {
     WatchGuruTheme(darkTheme = true, dynamicColor = false) {
         val colors = MaterialTheme.colorScheme
@@ -179,40 +182,24 @@ fun SignInScreen(
                         .padding(start = 28.dp, end = 28.dp, top = 12.dp, bottom = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Button(
-                        onClick = onSignIn,
-                        enabled = state != AuthState.SigningIn,
-                        shape = RoundedCornerShape(14.dp),
-                        // White on the dark welcome, like the platform sign-in
-                        // buttons it stands in for, and still white while it
-                        // signs in: the default disabled grey would all but
-                        // vanish on this ground, spinner and all.
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.onBackground,
-                            contentColor = colors.background,
-                            disabledContainerColor = colors.onBackground,
-                            disabledContentColor = colors.background,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp),
-                    ) {
-                        if (state == AuthState.SigningIn) {
-                            val progressLabel = stringResource(R.string.sign_in_progress)
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .semantics { contentDescription = progressLabel },
-                                strokeWidth = 2.dp,
-                                color = colors.background,
-                            )
-                        } else {
-                            Text(
-                                text = stringResource(R.string.action_sign_in_google),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
+                    if (onSignInWithApple != null) {
+                        SignInButton(
+                            label = stringResource(R.string.action_sign_in_apple),
+                            // Only once the browser has come back: a spinner
+                            // while Apple's page is open would wait on a page the
+                            // user may simply leave.
+                            busy = state == AuthState.SigningIn && appleSigningIn,
+                            enabled = state != AuthState.SigningIn,
+                            onClick = onSignInWithApple,
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
                     }
+                    SignInButton(
+                        label = stringResource(R.string.action_sign_in_google),
+                        busy = state == AuthState.SigningIn && !appleSigningIn,
+                        enabled = state != AuthState.SigningIn,
+                        onClick = onSignIn,
+                    )
 
                     if (state is AuthState.Failed) {
                         Text(
@@ -237,6 +224,49 @@ fun SignInScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * A white sign-in button on the dark welcome, like the platform sign-in
+ * buttons it stands in for, and still white while it signs in: the default
+ * disabled grey would all but vanish on this ground, spinner and all.
+ */
+@Composable
+private fun SignInButton(
+    label: String,
+    busy: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = colors.onBackground,
+            contentColor = colors.background,
+            disabledContainerColor = colors.onBackground,
+            disabledContentColor = colors.background,
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(54.dp),
+    ) {
+        if (busy) {
+            val progressLabel = stringResource(R.string.sign_in_progress)
+            CircularProgressIndicator(
+                modifier = Modifier
+                    .size(20.dp)
+                    .semantics { contentDescription = progressLabel },
+                strokeWidth = 2.dp,
+                color = colors.background,
+            )
+        } else {
+            Text(text = label, style = MaterialTheme.typography.titleMedium)
         }
     }
 }

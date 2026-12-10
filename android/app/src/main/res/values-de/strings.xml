@@ -77,6 +77,7 @@
     <string name="welcome_highlight_where">Wo zu sehen</string>
     <string name="welcome_highlight_friends">Freunde</string>
     <string name="sign_in_progress">Anmeldung läuft…</string>
+    <string name="action_sign_in_apple">Mit Apple anmelden</string>
     <string name="action_sign_in_google">Mit Google anmelden</string>
     <string name="action_sign_out">Abmelden</string>
     <string name="action_delete_account">Konto löschen</string>
@@ -693,6 +694,8 @@
     <string name="signin_google_unavailable">Die Google-Anmeldung funktioniert in dieser Version von Watch Guru nicht. Bitte aktualisiere die App oder versuch es später noch einmal.</string>
     <string name="signin_google_failed">Die Anmeldung mit Google hat nicht geklappt. Bitte versuch es noch einmal.</string>
     <string name="signin_google_no_session">Mit Google angemeldet, aber Watch Guru konnte keine Sitzung starten. Bitte versuch es noch einmal.</string>
+    <string name="signin_apple_failed">Die Anmeldung mit Apple hat nicht geklappt. Bitte versuch es noch einmal.</string>
+    <string name="signin_apple_no_session">Mit Apple angemeldet, aber Watch Guru konnte keine Sitzung starten. Bitte versuch es noch einmal.</string>
     <string name="profile_app_language">App-Sprache</string>
     <string name="stats_chart_spoken_empty">In diesem Zeitraum keine Sichtung erfasst.</string>
     <string name="stats_chart_spoken_prefix">Gesehene Stunden nach Monat:\u0020</string>

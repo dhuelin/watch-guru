@@ -49,6 +49,7 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import dev.huelin.watchguru.BuildConfig
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.ads.AdBanner
 import dev.huelin.watchguru.ads.AdsViewModel
@@ -74,6 +75,7 @@ import dev.huelin.watchguru.ui.taste.TasteViewModel
 fun WatchGuruApp() {
     val signIn: SignInViewModel = hiltViewModel()
     val authState by signIn.state.collectAsStateWithLifecycle()
+    val appleSigningIn by signIn.appleSigningIn.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     when (val state = authState) {
@@ -94,6 +96,12 @@ fun WatchGuruApp() {
             // Credential Manager presents a bottom sheet, so it needs the
             // Activity rather than the application context.
             onSignIn = { signIn.signInWithGoogle(context.findActivity()) },
+            onSignInWithApple = if (BuildConfig.APPLE_SIGN_IN) {
+                { signIn.signInWithApple(context.findActivity()) }
+            } else {
+                null
+            },
+            appleSigningIn = appleSigningIn,
         )
     }
 }

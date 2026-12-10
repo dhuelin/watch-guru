@@ -39,6 +39,7 @@ import dev.huelin.watchguru.data.SessionEvents
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.data.SessionRepository
 import dev.huelin.watchguru.data.TokenStore
+import dev.huelin.watchguru.data.AppleCallbacks
 import dev.huelin.watchguru.data.TraktCallbacks
 import dev.huelin.watchguru.data.WatchGuruRepository
 import kotlinx.coroutines.CoroutineDispatcher
@@ -158,6 +159,11 @@ object NetworkModule {
     @Provides
     @Singleton
     fun traktCallbacks(): TraktCallbacks = TraktCallbacks()
+
+    /** Shared for the same reason: Sign in with Apple's browser return (#208). */
+    @Provides
+    @Singleton
+    fun appleCallbacks(): AppleCallbacks = AppleCallbacks()
 
     /**
      * The client every other call goes through.

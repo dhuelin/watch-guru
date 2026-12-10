@@ -138,7 +138,7 @@ this was written.
 
 | | |
 |---|---|
-| Apple | Enable **Sign in with Apple** on the App ID. Put the bundle id (`dev.huelin.watchguru`) in `WATCH_GURU_AUTH_AUDIENCES`. The issuer needs no setting: `https://appleid.apple.com` is already in the built-in list. |
+| Apple | Enable **Sign in with Apple** on the App ID. Put the bundle id (`dev.huelin.watchguru`) in `WATCH_GURU_AUTH_AUDIENCES`. For the Android app, which signs in through Apple's web flow, also create the **Services ID** `dev.huelin.watchguru.signin` with Sign in with Apple configured (primary App ID `dev.huelin.watchguru`, domain `watch-guru-api.fly.dev`, return URL `https://watch-guru-api.fly.dev/api/v1/auth/apple/callback`) and put it in `WATCH_GURU_AUTH_AUDIENCES` too. Apple posts the result to that URL, and `AppleCallbackController` hands it on to `watchguru://apple/callback`. The issuer needs no setting: `https://appleid.apple.com` is already in the built-in list. |
 | Google | Create **two** OAuth clients in one project: an Android client (package name + signing SHA-1, never referenced in code but required for Credential Manager to return anything) and a **web** client. Build with `-Pwatchguru.googleWebClientId=<web id>`, and put that same web id in `WATCH_GURU_AUTH_AUDIENCES`, The issuer needs no setting: `https://accounts.google.com` is already in the built-in list. |
 
 The backend refuses to start with either variable unset. That is deliberate: an
