@@ -1,6 +1,8 @@
 import AuthenticationServices
 import Foundation
+import GoogleSignIn
 import Observation
+import UIKit
 import WatchGuruAPI
 
 /// Where the app stands with respect to having a usable token.
@@ -13,7 +15,7 @@ enum AuthState: Equatable {
     case failed(String)
 }
 
-/// Sign in with Apple, and sign out.
+/// Sign in with Apple or Google, and sign out.
 ///
 /// The backend accepts the provider's identity token directly as a bearer token
 /// — there is no exchange step and no registration call. An account comes into
@@ -107,21 +109,15 @@ final class SignInModel {
             return
         }
 
-        state = .signingIn
-
-        // Trade Apple's token for one of ours. Apple's lasts about an hour and
-        // cannot be renewed without putting the sheet in front of the user
-        // again; what this stores refreshes silently for thirty days.
-        do {
-            tokens.save(try await sessions.exchange(providerToken: token, nonce: nonce.raw))
-        } catch {
+        guard await startSession(
+            providerToken: token,
+            nonce: nonce,
             // Apple accepted the user, we did not. Almost always a
             // configuration mismatch — the bundle id is not in the backend's
             // audience list — so the message says the session failed rather
             // than blaming the sign-in.
-            state = .failed(String(localized: "Signed in with Apple, but Watch Guru couldn't start a session. Please try again."))
-            return
-        }
+            failure: String(localized: "Signed in with Apple, but Watch Guru couldn't start a session. Please try again.")
+        ) else { return }
 
         // Apple returns the user's name ONLY in this first authorisation
         // response, and never in the token or on any later sign-in. If it is
@@ -139,6 +135,100 @@ final class SignInModel {
         await onSignedIn?()
     }
 
+    /// Sign in with Google (#208): Google's own sheet, then the same exchange
+    /// as Apple's.
+    ///
+    /// Unlike Apple's, Google's button is ours, so the model runs the flow
+    /// itself. The token's audience is the iOS OAuth client (`GIDClientID` in
+    /// the Info.plist), which is why that id is in the backend's audience
+    /// list alongside the Android app's web client.
+    func signInWithGoogle() async {
+        guard let presenter = Self.topViewController() else {
+            state = .failed(String(localized: "That sign-in could not be completed. Please try again."))
+            return
+        }
+        let nonce = beginSignIn()
+        defer { pendingNonce = nil }
+        state = .signingIn
+
+        let token: String
+        do {
+            token = try await Self.googleIDToken(presenting: presenter, nonce: nonce.hashed)
+        } catch let error as GIDSignInError where error.code == .canceled {
+            // Backing out of Google's page, as with Apple's sheet.
+            state = .signedOut
+            return
+        } catch {
+            state = .failed(String(localized: "Couldn't sign in with Google. Please try again."))
+            return
+        }
+
+        guard await startSession(
+            providerToken: token,
+            nonce: nonce,
+            failure: String(localized: "Signed in with Google, but Watch Guru couldn't start a session. Please try again.")
+        ) else { return }
+
+        UsageAnalytics.signedIn(method: "google")
+        state = .signedIn
+        await onSignedIn?()
+    }
+
+    /// Trades a provider's ID token for one of ours. The provider's lasts
+    /// about an hour and cannot be renewed without putting its sheet in front
+    /// of the user again; what this stores refreshes silently for thirty days.
+    ///
+    /// - Returns: whether a session now exists. On `false` the state already
+    ///   carries `failure`.
+    private func startSession(providerToken: String, nonce: SignInNonce, failure: String) async -> Bool {
+        state = .signingIn
+        do {
+            tokens.save(try await sessions.exchange(providerToken: providerToken, nonce: nonce.raw))
+            return true
+        } catch {
+            state = .failed(failure)
+            return false
+        }
+    }
+
+    /// Google's sheet, reduced to the one string this app needs.
+    ///
+    /// Through the completion handler rather than the SDK's async overload,
+    /// so that only the token, a String, crosses back: the result object is
+    /// not Sendable.
+    private static func googleIDToken(presenting presenter: UIViewController, nonce: String) async throws -> String {
+        try await withCheckedThrowingContinuation { continuation in
+            // The hash goes into the ID token's nonce claim, exactly as it
+            // does for Apple; the backend checks it against the raw value.
+            GIDSignIn.sharedInstance.signIn(
+                withPresenting: presenter,
+                hint: nil,
+                additionalScopes: nil,
+                nonce: nonce
+            ) { result, error in
+                if let token = result?.user.idToken?.tokenString {
+                    continuation.resume(returning: token)
+                } else {
+                    continuation.resume(throwing: error ?? GIDSignInError(.unknown))
+                }
+            }
+        }
+    }
+
+    /// What Google's sheet is presented from: the key window's top-most
+    /// controller, since SwiftUI gives a view no controller of its own.
+    private static func topViewController() -> UIViewController? {
+        let window = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)
+        var top = window?.rootViewController
+        while let presented = top?.presentedViewController {
+            top = presented
+        }
+        return top
+    }
+
     /// Clears the token, and everything derived from it.
     ///
     /// A shared device must not leak the previous user's watch history, so this
@@ -150,6 +240,10 @@ final class SignInModel {
         // needs the session it is ending. Nothing on the sign-in screen makes a
         // request, so the user waits for nothing.
         URLCache.shared.removeAllCachedResponses()
+        // Google keeps its own record of the signed-in user in the Keychain;
+        // without this the next person to tap the button would be offered
+        // the previous one's account first. A no-op after an Apple sign-in.
+        GIDSignIn.sharedInstance.signOut()
         UsageAnalytics.signedOut()
         onSignedOut?()
         state = .signedOut

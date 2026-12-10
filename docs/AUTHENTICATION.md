@@ -139,7 +139,7 @@ this was written.
 | | |
 |---|---|
 | Apple | Enable **Sign in with Apple** on the App ID. Put the bundle id (`dev.huelin.watchguru`) in `WATCH_GURU_AUTH_AUDIENCES`. The issuer needs no setting: `https://appleid.apple.com` is already in the built-in list. |
-| Google | Create **two** OAuth clients in one project: an Android client (package name + signing SHA-1, never referenced in code but required for Credential Manager to return anything) and a **web** client. Build with `-Pwatchguru.googleWebClientId=<web id>`, and put that same web id in `WATCH_GURU_AUTH_AUDIENCES`, The issuer needs no setting: `https://accounts.google.com` is already in the built-in list. |
+| Google | Create **three** OAuth clients in one project: an Android client (package name + signing SHA-1, never referenced in code but required for Credential Manager to return anything), a **web** client, and an **iOS** client for bundle `dev.huelin.watchguru` (its id and reversed-id URL scheme are `GOOGLE_IOS_CLIENT_ID` / `GOOGLE_IOS_URL_SCHEME` in `ios/project.yml`, and the id goes in `WATCH_GURU_AUTH_AUDIENCES` too, because an iOS token's audience is the iOS client). Build with `-Pwatchguru.googleWebClientId=<web id>`, and put that same web id in `WATCH_GURU_AUTH_AUDIENCES`, The issuer needs no setting: `https://accounts.google.com` is already in the built-in list. |
 
 The backend refuses to start with either variable unset. That is deliberate: an
 empty audience list would otherwise accept any token from a trusted issuer,

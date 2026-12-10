@@ -42,6 +42,12 @@ packages:
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
     exactVersion: "12.19.3"
+  # Sign in with Google (#208). Exact, like the rest. 10.x shares
+  # GoogleUtilities 8 and app-check 11 with Firebase 12, so the graph resolves
+  # to one copy of each.
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    exactVersion: "10.1.0"
 
 targets:
   WatchGuru:
@@ -62,6 +68,8 @@ targets:
         product: GoogleUserMessagingPlatform
       - package: Firebase
         product: FirebaseAnalytics
+      - package: GoogleSignIn
+        product: GoogleSignIn
       # Embeds the extension in the app bundle. Without this the widget builds
       # and is then nowhere to be found on the device, which looks like a
       # WidgetKit problem and is not.
@@ -181,6 +189,16 @@ targets:
         # Firebase swaps the app delegate's methods by default. PushDelegate
         # handles the APNs token itself and Analytics needs none of it.
         FirebaseAppDelegateProxyEnabled: false
+        # Sign in with Google (#208). The iOS OAuth client of the Cloud
+        # project; its id is also in the backend's WATCH_GURU_AUTH_AUDIENCES,
+        # because it is the audience of the ID token this client gets. The
+        # URL scheme is that id reversed, where Google's sign-in page sends
+        # the browser back to the app.
+        GIDClientID: $(GOOGLE_IOS_CLIENT_ID)
+        CFBundleURLTypes:
+          - CFBundleURLName: Google sign-in
+            CFBundleURLSchemes:
+              - $(GOOGLE_IOS_URL_SCHEME)
     settings:
       configs:
         # Google's published test ids serve labelled test ads and earn
@@ -203,6 +221,10 @@ targets:
         # The deployed backend; see docs/DEPLOYMENT.md. Debug builds ignore it
         # and use localhost.
         WATCH_GURU_API_BASE_URL: https://watch-guru-api.fly.dev
+        # Public identifiers, not secrets: both end up in the Info.plist of
+        # every installed copy. See GIDClientID above.
+        GOOGLE_IOS_CLIENT_ID: 779214592222-rrt3bir78o3tvdv3h502lngl9o40fto5.apps.googleusercontent.com
+        GOOGLE_IOS_URL_SCHEME: com.googleusercontent.apps.779214592222-rrt3bir78o3tvdv3h502lngl9o40fto5
         # Named rather than implied: Xcode only looks for an "AppIcon" set by
         # default, and a renamed set fails silently with no icon at all.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
