@@ -68,17 +68,17 @@ final class ImportModel {
         // reading and decoding one where the interface is drawn is a visible
         // hitch on the screen that is meant to be saying it is working.
         let read = await Task.detached { ImportFile.read(at: url) }.value
-        let text: String
+        let file: ImportFile.Contents
         switch read {
         case .success(let contents):
-            text = contents
+            file = contents
         case .failure(let problem):
             failureMessage = problem.message
             stage = .choosing
             return
         }
         do {
-            var preview = try await client.previewImport(content: text, stepwise: true)
+            var preview = try await client.previewImport(file: file, fileName: url.lastPathComponent, stepwise: true)
             // A big file comes back a batch at a time. The server holds it, so
             // each next batch is a small request, and it ends the batches
             // itself once one settles nothing. The cap is only a backstop.
@@ -240,17 +240,30 @@ enum ImportFile {
         }
     }
 
-    /// Reads the whole file as text.
+    /// What a picked file turned into: text for every export but one, and
+    /// the raw bytes for a ZIP (Letterboxd's), which the server unpacks.
+    enum Contents: Sendable {
+        case text(String)
+        case zip(Data)
+    }
+
+    /// Reads the whole file as text, or as bytes when it is a ZIP.
     ///
     /// The picker hands back a URL the app is not otherwise allowed to open,
     /// so the security-scoped resource has to be claimed and released around
     /// the read — without that, a file chosen from iCloud Drive or another
     /// app's container fails with a permission error rather than a missing one.
-    static func read(at url: URL) -> Result<String, ReadFailure> {
+    static func read(at url: URL) -> Result<Contents, ReadFailure> {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
 
         guard let data = try? Data(contentsOf: url) else { return .failure(.unreadable) }
+        // "PK\u{3}\u{4}": a ZIP whatever its name says. Base64 grows it by a
+        // third, and that is what the server's limit counts.
+        if data.starts(with: [0x50, 0x4B, 0x03, 0x04]) {
+            guard (data.count + 2) / 3 * 4 <= maximumCharacters else { return .failure(.tooLarge) }
+            return .success(.zip(data))
+        }
         // Exports are UTF-8 in practice; a Latin-1 fallback costs nothing and
         // turns a file that would simply fail into one the parser can judge.
         guard let text = String(data: data, encoding: .utf8)
@@ -260,6 +273,6 @@ enum ImportFile {
         // UTF-16 length, as the server's limit counts it; `count` would walk
         // every grapheme of a seven-megabyte file to get a smaller number.
         guard text.utf16.count <= maximumCharacters else { return .failure(.tooLarge) }
-        return .success(text)
+        return .success(.text(text))
     }
 }

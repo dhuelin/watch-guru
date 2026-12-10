@@ -71,6 +71,21 @@ public final class ImportParser {
     }
 
     public static Parsed parse(String text) {
+        return parse(text, null);
+    }
+
+    /** A ZIP: Letterboxd's export is the only one that comes as one. */
+    public static Parsed parseZip(byte[] zip) {
+        return LetterboxdZip.parse(zip);
+    }
+
+    /**
+     * @param fileName what the file was called, where the app knows it.
+     *                 Letterboxd's watchlist.csv has exactly the columns of
+     *                 its watched.csv, and the name is the only thing that
+     *                 tells "want to watch" from "watched"
+     */
+    public static Parsed parse(String text, String fileName) {
         // Every export this reads is CSV except TV Time's, which is a JSON
         // array. A CSV header never starts with a bracket.
         if (text != null && text.stripLeading().startsWith("[")) {
@@ -104,7 +119,7 @@ public final class ImportParser {
                     case TV_TIME, UNKNOWN -> null;
                 };
                 if (parsed != null) {
-                    rows.add(parsed);
+                    rows.add(wantsToWatch(source, columns, fileName) ? parsed.asWatchlist() : parsed);
                 }
             } catch (RuntimeException e) {
                 // One malformed line must not cost the user the other 400.
@@ -113,7 +128,30 @@ public final class ImportParser {
                 problems.add("Line " + (i + 1) + ": " + e.getMessage());
             }
         }
-        return new Parsed(source, rows, problems);
+        List<String> notes = wantsToWatch(source, columns, fileName)
+                ? List.of("This is a watchlist, so its titles go to your Watchlist and none is marked watched.")
+                : List.of();
+        return new Parsed(source, rows, problems, notes);
+    }
+
+    /**
+     * Whether every row of this file is something to watch rather than
+     * something watched: Letterboxd's watchlist.csv, or an IMDb list without
+     * the "Your Rating" column (the watchlist, or any list of titles) -- read
+     * as watched, either would mark hundreds of unseen films "watched today".
+     */
+    static boolean wantsToWatch(ImportSource source, Map<String, Integer> columns, String fileName) {
+        return switch (source) {
+            case LETTERBOXD -> fileName != null
+                    && baseName(fileName).toLowerCase(Locale.ROOT).startsWith("watchlist");
+            case IMDB -> !columns.containsKey("your rating");
+            default -> false;
+        };
+    }
+
+    private static String baseName(String fileName) {
+        int slash = Math.max(fileName.lastIndexOf('/'), fileName.lastIndexOf('\\'));
+        return fileName.substring(slash + 1);
     }
 
     static ImportSource detect(List<String> header) {

@@ -10,16 +10,24 @@ import Foundation
 public struct PreviewImport: Sendable, Codable, Hashable {
 
     public static let contentRule = StringRule(minLength: 0, maxLength: 10000000, pattern: nil)
-    public var content: String
+    public static let contentBase64Rule = StringRule(minLength: 0, maxLength: 10000000, pattern: nil)
+    public static let fileNameRule = StringRule(minLength: 0, maxLength: 255, pattern: nil)
+    public var content: String?
+    public var contentBase64: String?
+    public var fileName: String?
     public var stepwise: Bool?
 
-    public init(content: String, stepwise: Bool? = nil) {
+    public init(content: String? = nil, contentBase64: String? = nil, fileName: String? = nil, stepwise: Bool? = nil) {
         self.content = content
+        self.contentBase64 = contentBase64
+        self.fileName = fileName
         self.stepwise = stepwise
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case content
+        case contentBase64
+        case fileName
         case stepwise
     }
 
@@ -27,7 +35,9 @@ public struct PreviewImport: Sendable, Codable, Hashable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(content, forKey: .content)
+        try container.encodeIfPresent(content, forKey: .content)
+        try container.encodeIfPresent(contentBase64, forKey: .contentBase64)
+        try container.encodeIfPresent(fileName, forKey: .fileName)
         try container.encodeIfPresent(stepwise, forKey: .stepwise)
     }
 }

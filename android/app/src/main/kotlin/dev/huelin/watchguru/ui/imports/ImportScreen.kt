@@ -189,6 +189,8 @@ private val ImportMimeTypes = arrayOf(
     "application/csv",
     "application/vnd.ms-excel",
     "application/json",
+    "application/zip",
+    "application/x-zip-compressed",
     "application/octet-stream",
 )
 

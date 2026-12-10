@@ -239,7 +239,7 @@
     <string name="import_title">Import</string>
     <string name="import_intro">Bring mit, was du schon gesehen hast. Nichts kommt in deine Bibliothek, bevor du gesehen hast, was in der Datei steht, und zugestimmt hast.</string>
     <string name="import_sources_title">Diese Dateien werden gelesen</string>
-    <string name="import_sources_body">IMDb (Listen oder Bewertungen → Export), Letterboxd (Einstellungen → Import &amp; Export), Netflix (Sehaktivität → Alle herunterladen), TV Time (die Dateien tvtime-movies und tvtime-series aus TV Time Out) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen.</string>
+    <string name="import_sources_body">IMDb (Bewertungen, Watchlist oder eine Liste → Export), Letterboxd (Einstellungen → Import &amp; Export, die ZIP-Datei so, wie sie ist), Netflix (Sehaktivität → Alle herunterladen), TV Time (die Dateien tvtime-movies und tvtime-series aus TV Time Out) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen.</string>
     <string name="action_choose_file">Datei wählen</string>
     <string name="import_reading">Datei wird gelesen…</string>
     <string name="import_source_label">Gelesen als %1$s</string>

@@ -424,4 +424,102 @@ class ImportParserTest {
         assertThat(parsed.rows()).hasSize(1);
         assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 entr(ies) appear twice"));
     }
+
+    @Test
+    @DisplayName("Letterboxd's watchlist.csv goes to the Watchlist: same columns as watched.csv, told apart by name")
+    void letterboxdWatchlistByName() {
+        String csv = """
+                Date,Name,Year,Letterboxd URI
+                2024-01-02,Heat,1995,https://boxd.it/2a1
+                """;
+
+        ImportParser.Parsed asWatchlist = ImportParser.parse(csv, "watchlist.csv");
+        ImportParser.Parsed asWatched = ImportParser.parse(csv, "watched.csv");
+
+        assertThat(asWatchlist.rows()).singleElement().satisfies(row -> {
+            assertThat(row.isWatchlistOnly()).isTrue();
+            assertThat(row.watchedAt()).isNull();
+        });
+        assertThat(asWatchlist.notes()).isNotEmpty();
+        assertThat(asWatched.rows()).singleElement()
+                .satisfies(row -> assertThat(row.isWatchlistOnly()).isFalse());
+    }
+
+    @Test
+    @DisplayName("an IMDb list without \"Your Rating\" (the watchlist) goes to the Watchlist, a ratings export does not")
+    void imdbWatchlist() {
+        String watchlist = """
+                Position,Const,Created,Modified,Description,Title,URL,Title Type,IMDb Rating,Runtime (mins),Year
+                1,tt0113277,2024-01-01,2024-01-01,,Heat,https://www.imdb.com/title/tt0113277/,Movie,8.3,170,1995
+                """;
+        assertThat(ImportParser.parse(watchlist, "WATCHLIST.csv").rows()).singleElement()
+                .satisfies(row -> assertThat(row.isWatchlistOnly()).isTrue());
+
+        String ratings = """
+                Const,Your Rating,Date Rated,Title,URL,Title Type,IMDb Rating,Runtime (mins),Year
+                tt0113277,9,2024-01-01,Heat,https://www.imdb.com/title/tt0113277/,Movie,8.3,170,1995
+                """;
+        assertThat(ImportParser.parse(ratings, "ratings.csv").rows()).singleElement()
+                .satisfies(row -> assertThat(row.isWatchlistOnly()).isFalse());
+    }
+
+    private static byte[] zip(java.util.Map<String, String> files) throws java.io.IOException {
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var out = new java.util.zip.ZipOutputStream(bytes)) {
+            for (var file : files.entrySet()) {
+                out.putNextEntry(new java.util.zip.ZipEntry(file.getKey()));
+                out.write(file.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.closeEntry();
+            }
+        }
+        return bytes.toByteArray();
+    }
+
+    @Test
+    @DisplayName("a Letterboxd ZIP: diary viewings, watched films without a diary entry, ratings joined in, watchlist apart")
+    void letterboxdZip() throws Exception {
+        var files = new java.util.LinkedHashMap<String, String>();
+        files.put("diary.csv", """
+                Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date
+                2024-03-02,Heat,1995,https://boxd.it/d1,,,,2024-03-01
+                """);
+        files.put("watched.csv", """
+                Date,Name,Year,Letterboxd URI
+                2023-05-05,Heat,1995,https://boxd.it/f1
+                2023-06-06,Fargo,1996,https://boxd.it/f2
+                """);
+        files.put("ratings.csv", """
+                Date,Name,Year,Letterboxd URI,Rating
+                2023-06-06,Heat,1995,https://boxd.it/f1,4.5
+                """);
+        files.put("watchlist.csv", """
+                Date,Name,Year,Letterboxd URI
+                2024-01-01,Alien,1979,https://boxd.it/f3
+                2024-01-01,Fargo,1996,https://boxd.it/f2
+                """);
+        files.put("likes/films.csv", "Date,Name,Year,Letterboxd URI\n2024-01-01,Ignored,2000,x\n");
+
+        ImportParser.Parsed parsed = ImportParser.parseZip(zip(files));
+
+        assertThat(parsed.source()).isEqualTo(ImportSource.LETTERBOXD);
+        assertThat(parsed.problems()).isEmpty();
+        assertThat(parsed.rows()).extracting(ImportRow::titleText, ImportRow::isWatchlistOnly)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("Heat", false),
+                        org.assertj.core.groups.Tuple.tuple("Fargo", false),
+                        // Fargo is watched already, so only Alien is wanted.
+                        org.assertj.core.groups.Tuple.tuple("Alien", true));
+        ImportRow heat = parsed.rows().getFirst();
+        assertThat(heat.watchedAt()).isEqualTo(LocalDate.of(2024, 3, 1));
+        assertThat(heat.rating()).isEqualByComparingTo("9");
+        assertThat(parsed.rows().get(1).watchedAt()).isEqualTo(LocalDate.of(2023, 6, 6));
+    }
+
+    @Test
+    @DisplayName("a ZIP that is not a Letterboxd export is refused with a reason")
+    void foreignZip() throws Exception {
+        ImportParser.Parsed parsed = ImportParser.parseZip(zip(java.util.Map.of("notes.txt", "hello")));
+        assertThat(parsed.source()).isEqualTo(ImportSource.UNKNOWN);
+        assertThat(parsed.problems()).isNotEmpty();
+    }
 }

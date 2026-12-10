@@ -1,0 +1,164 @@
+package com.dhuelin.dev.watchguru.imports.service;
+
+import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
+import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/**
+ * The ZIP Letterboxd hands out from Settings → Import & Export, read as one
+ * history.
+ *
+ * <ul>
+ *   <li>{@code diary.csv}: one viewing per entry, with the date watched;</li>
+ *   <li>{@code watched.csv}: every film marked watched. Those with no diary
+ *       entry become one viewing, dated when they were logged;</li>
+ *   <li>{@code ratings.csv}: a rating for a film already read, where its row
+ *       has none of its own;</li>
+ *   <li>{@code watchlist.csv}: Watchlist entries.</li>
+ * </ul>
+ *
+ * <p>Films are joined across files by name and year, not by URI: the diary's
+ * URIs name the diary entry, the other files' name the film.
+ */
+final class LetterboxdZip {
+
+    /** Uncompressed bytes read at most, so a crafted archive cannot fill the heap. */
+    static final int MAX_UNCOMPRESSED = 30 * 1024 * 1024;
+
+    private LetterboxdZip() {
+    }
+
+    static ImportParser.Parsed parse(byte[] zip) {
+        Map<String, String> files;
+        try {
+            files = read(zip);
+        } catch (IOException | IllegalArgumentException e) {
+            return new ImportParser.Parsed(ImportSource.UNKNOWN, List.of(),
+                    List.of("That ZIP file could not be read: " + e.getMessage()));
+        }
+        String diary = files.get("diary.csv");
+        String watched = files.get("watched.csv");
+        String ratings = files.get("ratings.csv");
+        String watchlist = files.get("watchlist.csv");
+        if (diary == null && watched == null && watchlist == null) {
+            return new ImportParser.Parsed(ImportSource.UNKNOWN, List.of(), List.of(
+                    "That ZIP holds no diary.csv, watched.csv or watchlist.csv. "
+                            + "Use the export from Letterboxd's Settings → Import & Export."));
+        }
+
+        List<ImportRow> rows = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+
+        if (diary != null) {
+            ImportParser.Parsed parsed = section(diary, "diary.csv", problems);
+            for (ImportRow row : parsed.rows()) {
+                rows.add(row);
+                seen.add(film(row));
+            }
+        }
+        if (watched != null) {
+            ImportParser.Parsed parsed = section(watched, "watched.csv", problems);
+            for (ImportRow row : parsed.rows()) {
+                if (seen.add(film(row))) {
+                    rows.add(row);
+                }
+            }
+        }
+        if (ratings != null) {
+            Map<String, java.math.BigDecimal> byFilm = new HashMap<>();
+            for (ImportRow row : section(ratings, "ratings.csv", problems).rows()) {
+                if (row.rating() != null) {
+                    byFilm.put(film(row), row.rating());
+                }
+            }
+            for (int i = 0; i < rows.size(); i++) {
+                ImportRow row = rows.get(i);
+                java.math.BigDecimal rating = byFilm.get(film(row));
+                if (row.rating() == null && rating != null) {
+                    rows.set(i, new ImportRow(row.sourceRef(), row.titleText(), row.year(), row.imdbId(),
+                            row.titleType(), null, null, null, row.watchedAt(), rating, row.tmdbId(), row.tvdbId()));
+                }
+            }
+        }
+        int wanted = 0;
+        if (watchlist != null) {
+            for (ImportRow row : section(watchlist, "watchlist.csv", problems).rows()) {
+                // A film already watched is not something to watch.
+                if (!seen.contains(film(row))) {
+                    rows.add(row);
+                    wanted++;
+                }
+            }
+        }
+
+        List<String> notes = new ArrayList<>();
+        if (wanted > 0) {
+            notes.add(wanted + " film(s) from your Letterboxd watchlist go to your Watchlist.");
+        }
+        notes.add("Reviews, likes and lists are not imported.");
+        return new ImportParser.Parsed(ImportSource.LETTERBOXD, rows, problems, notes);
+    }
+
+    private static ImportParser.Parsed section(String csv, String name, List<String> problems) {
+        ImportParser.Parsed parsed = ImportParser.parse(csv, name);
+        if (parsed.source() != ImportSource.LETTERBOXD) {
+            problems.add(name + " is not in Letterboxd's format and was left out.");
+            return new ImportParser.Parsed(parsed.source(), List.of(), List.of());
+        }
+        parsed.problems().forEach(problem -> problems.add(name + ": " + problem));
+        return parsed;
+    }
+
+    private static String film(ImportRow row) {
+        return row.titleText().trim().toLowerCase(Locale.ROOT) + "|" + row.year();
+    }
+
+    /** The top-level CSVs, by lower-case name. Folders (deleted/, likes/, lists/) are skipped. */
+    private static Map<String, String> read(byte[] zip) throws IOException {
+        Map<String, String> files = new HashMap<>();
+        long total = 0;
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip), StandardCharsets.UTF_8)) {
+            ZipEntry entry;
+            while ((entry = in.getNextEntry()) != null) {
+                String name = entry.getName();
+                if (entry.isDirectory() || name.contains("/") || name.contains("\\")
+                        || !name.toLowerCase(Locale.ROOT).endsWith(".csv")) {
+                    continue;
+                }
+                byte[] bytes = readCapped(in, MAX_UNCOMPRESSED - total);
+                total += bytes.length;
+                files.put(name.toLowerCase(Locale.ROOT), new String(bytes, StandardCharsets.UTF_8));
+            }
+        }
+        return files;
+    }
+
+    private static byte[] readCapped(InputStream in, long remaining) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int n;
+        while ((n = in.read(buffer)) > 0) {
+            if (out.size() + (long) n > remaining) {
+                throw new IllegalArgumentException("it unpacks to more than "
+                        + (MAX_UNCOMPRESSED / (1024 * 1024)) + " MB");
+            }
+            out.write(buffer, 0, n);
+        }
+        return out.toByteArray();
+    }
+}

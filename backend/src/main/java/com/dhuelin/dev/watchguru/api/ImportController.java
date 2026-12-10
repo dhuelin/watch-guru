@@ -5,6 +5,7 @@ import com.dhuelin.dev.watchguru.api.dto.Responses;
 import com.dhuelin.dev.watchguru.config.ImportProperties;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
+import com.dhuelin.dev.watchguru.imports.service.ImportParser;
 import com.dhuelin.dev.watchguru.imports.service.ImportService;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -51,9 +52,28 @@ public class ImportController {
     @PostMapping("/preview")
     @Operation(operationId = "previewImport")
     public Responses.ImportPreviewResponse preview(@Valid @RequestBody Requests.PreviewImport request) {
-        return toResponse(imports.start(currentUser.require(), request.content(),
+        return toResponse(imports.start(currentUser.require(), read(request),
                 properties.providerLookupsPerImport(), properties.lookupTimePerRequest(),
                 Boolean.TRUE.equals(request.stepwise())));
+    }
+
+    /** Text as text; a ZIP arrives base64-encoded, since the body is JSON. */
+    private static ImportParser.Parsed read(Requests.PreviewImport request) {
+        if (request.contentBase64() != null && !request.contentBase64().isBlank()) {
+            byte[] zip;
+            try {
+                zip = java.util.Base64.getMimeDecoder().decode(request.contentBase64());
+            } catch (IllegalArgumentException e) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST, "contentBase64 is not base64");
+            }
+            return ImportParser.parseZip(zip);
+        }
+        if (request.content() == null || request.content().isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "content or contentBase64 is required");
+        }
+        return ImportParser.parse(request.content(), request.fileName());
     }
 
     /** Matches the next batch of a file a preview started. 404 once it has expired. */

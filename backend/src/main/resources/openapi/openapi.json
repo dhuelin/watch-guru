@@ -3666,11 +3666,20 @@
             "maxLength" : 10000000,
             "minLength" : 0
           },
+          "contentBase64" : {
+            "type" : "string",
+            "maxLength" : 10000000,
+            "minLength" : 0
+          },
+          "fileName" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 0
+          },
           "stepwise" : {
             "type" : "boolean"
           }
-        },
-        "required" : [ "content" ]
+        }
       },
       "QuizFlagCount" : {
         "type" : "object",

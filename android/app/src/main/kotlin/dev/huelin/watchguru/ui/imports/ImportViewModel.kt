@@ -2,6 +2,7 @@ package dev.huelin.watchguru.ui.imports
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -12,6 +13,7 @@ import dev.huelin.watchguru.api.models.ImportResultResponse
 import dev.huelin.watchguru.api.models.ImportRowResponse
 import dev.huelin.watchguru.api.models.ImportSelection
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.ImportFile
 import dev.huelin.watchguru.data.WatchGuruRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -117,7 +119,7 @@ class ImportViewModel @Inject constructor(
                 _stage.value = ImportStage.Choosing
                 return@launch
             }
-            var result = repository.previewImport(text, stepwise = true)
+            var result = repository.previewImport(text, fileName(uri), stepwise = true)
             // A big file comes back a batch at a time. The server holds it, so
             // each next batch is a small request, and it ends the batches
             // itself once one settles nothing. The cap is only a backstop.
@@ -247,27 +249,52 @@ class ImportViewModel @Inject constructor(
      * connection. The limit is the server's own, so nothing this passes is
      * rejected on arrival for being too long.
      */
-    private suspend fun read(uri: Uri): String? = withContext(Dispatchers.IO) {
+    private suspend fun read(uri: Uri): ImportFile? = withContext(Dispatchers.IO) {
         try {
-            val text = context.contentResolver.openInputStream(uri)?.use { stream ->
-                stream.bufferedReader().readText()
-            }
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            // "PK\u0003\u0004": a ZIP (Letterboxd's export) whatever its name
+            // says. It goes up as base64, a third bigger, which is what the
+            // server's limit counts.
+            val zip = bytes != null && bytes.size >= 4 && bytes[0] == 0x50.toByte() &&
+                bytes[1] == 0x4B.toByte() && bytes[2] == 0x03.toByte() && bytes[3] == 0x04.toByte()
             when {
-                text == null -> {
+                bytes == null -> {
                     _error.value = ImportError.UNREADABLE
                     null
                 }
-                text.length > MAX_CONTENT -> {
+                zip && (bytes.size + 2) / 3 * 4 > MAX_CONTENT -> {
                     _error.value = ImportError.TOO_LARGE
                     null
                 }
-                else -> text
+                zip -> ImportFile.Zip(bytes)
+                else -> {
+                    val text = bytes.toString(Charsets.UTF_8)
+                    if (text.length > MAX_CONTENT) {
+                        _error.value = ImportError.TOO_LARGE
+                        null
+                    } else {
+                        ImportFile.Text(text)
+                    }
+                }
             }
         } catch (e: Exception) {
             // A document provider that has gone away, a revoked permission, a
             // file that is not there any more: all one thing to somebody who
             // just picked it out of a list.
             _error.value = ImportError.UNREADABLE
+            null
+        }
+    }
+
+    /**
+     * The picked file's own name, which the server needs: Letterboxd's
+     * watchlist.csv has the columns of its watched.csv.
+     */
+    private suspend fun fileName(uri: Uri): String? = withContext(Dispatchers.IO) {
+        try {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        } catch (e: Exception) {
             null
         }
     }
