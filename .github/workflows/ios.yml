@@ -29,114 +29,22 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: ${{ github.base_ref != 'main' }}
 
-defaults:
-  run:
-    working-directory: ios
-
-# Read-only by default. A job that needs more asks for it by name, so a
-# compromised step can do no more than that job was trusted with.
 permissions:
   contents: read
 
+# The build (draft PRs skipped, one compile) lives in dhuelin/app-ci.
 jobs:
   build:
-    name: Build and test
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    # macOS runners cost several times a Linux minute, which is why this
-    # workflow is path-filtered tightly rather than running on every push.
-    runs-on: macos-15
-    timeout-minutes: 40
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # Deliberately not pinned to a specific Xcode.app. Pinning it is what
-      # broke the first run: the pinned Xcode had no iOS simulator runtimes
-      # installed, so every destination resolved to "My Mac" and xcodebuild
-      # exited before compiling a line. The image default ships with matching
-      # simulators.
-      - name: Show the toolchain
-        run: |
-          xcodebuild -version
-          xcrun simctl list runtimes
-
-      # One version for both apps, in VERSION at the root. iOS keeps its own
-      # copy in project.yml (XcodeGen cannot read a file), so hold the two
-      # together here rather than at release time.
-      - name: Check the version
-        working-directory: .
-        run: python3 tools/check-version.py
-
-      # Before the ten-minute macOS build, and before XcodeGen: copy that
-      # reaches a screen without an entry in the catalogue is untranslatable,
-      # and nothing in a build ever says so -- SwiftUI falls back to the
-      # literal and the app looks fine in English.
-      - name: Check the string catalogue
-        working-directory: .
-        run: python3 tools/check-ios-strings.py
-
-      # And that every catalogue entry has a translation. On iOS the key IS the
-      # English sentence, so one changed character is indistinguishable from
-      # never having translated it.
-      - name: Check translations
-        working-directory: .
-        run: python3 tools/check-translations.py
-
-      # Contrast of every text colour pair in both themes, and right-to-left
-      # mirroring. Neither shows up in an English build on a light phone.
-      - name: Check accessibility
-        working-directory: .
-        run: python3 tools/check-accessibility.py
-
-      # Same reason, one round earlier: Swift wants named arguments in the
-      # order the initialiser declares them, the generator declares model
-      # fields alphabetically, and a call that reads naturally is therefore a
-      # compile error nobody can see without a Swift toolchain.
-      - name: Check calls to the generated models
-        working-directory: .
-        run: python3 tools/check-generated-call-sites.py
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      # The .xcodeproj is generated rather than committed, so this step is what
-      # proves project.yml is valid at all.
-      - name: Generate the Xcode project
-        run: xcodegen generate
-
-      # No separate `xcodebuild build`: `xcodebuild test` compiles the app
-      # and the tests anyway, and building twice doubled the run time
-      # (issue #199).
-      #
-      # Running tests needs a real simulator, so find one rather than
-      # guessing its name.
-      - name: Pick a simulator
-        id: simulator
-        run: |
-          udid=$(xcrun simctl list devices available --json | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          for runtime, entries in devices.items():
-              if "iOS" not in runtime:
-                  continue
-              for device in entries:
-                  if device.get("isAvailable") and "iPhone" in device["name"]:
-                      print(device["udid"])
-                      raise SystemExit
-          ')
-          if [ -z "$udid" ]; then
-            echo "::error::No iOS simulator is available on this runner; tests cannot run."
-            exit 1
-          fi
-          echo "Using simulator $udid"
-          echo "udid=$udid" >> "$GITHUB_OUTPUT"
-
-      - name: Test
-        run: |
-          set -o pipefail
-          xcodebuild test \
-            -project WatchGuru.xcodeproj \
-            -scheme WatchGuru \
-            -destination "id=${{ steps.simulator.outputs.udid }}" \
-            CODE_SIGNING_ALLOWED=NO \
-            | xcbeautify
+    uses: dhuelin/app-ci/.github/workflows/ios-ci.yml@v1
+    with:
+      project: WatchGuru.xcodeproj
+      scheme: WatchGuru
+      # Seconds, before the ten-minute build: version agreement, untranslated
+      # or uncatalogued strings, contrast and RTL, and call order of the
+      # generated models (a compile error nobody sees without Swift).
+      checks: |
+        python3 tools/check-version.py
+        python3 tools/check-ios-strings.py
+        python3 tools/check-translations.py
+        python3 tools/check-accessibility.py
+        python3 tools/check-generated-call-sites.py

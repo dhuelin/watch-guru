@@ -346,13 +346,16 @@ new Mac) breaks CI until the secret is replaced; a build with an unusable
 certificate fails at "Install the signing certificate" rather than quietly
 creating new ones.
 
-Until `IOS_DEV_CERT_P12` is set the workflow falls back to a throwaway
-certificate per run, which `tools/asc-certificates.py` revokes at the end
-(and clears leftovers older than two hours first): builds work, but each
-sends one Apple e-mail. It only touches "Created via API" development
-certificates, never one made in Xcode or a distribution certificate.
+`IOS_DEV_CERT_P12` is required: without it the run fails at once instead
+of letting Xcode create a certificate per run (the shared workflow in
+dhuelin/app-ci has no throwaway-certificate fallback). Should "Created via
+API" development certificates ever pile up again,
 `python3 tools/asc-certificates.py list` (with `ASC_KEY_ID`, `ASC_ISSUER_ID`,
-`ASC_KEY_PATH`) shows them.
+`ASC_KEY_PATH`) shows them and `revoke-stale` clears them.
+
+The workflows themselves live in
+[dhuelin/app-ci](https://github.com/dhuelin/app-ci); the files in
+`.github/workflows/` only call them with Watch Guru's names, paths and checks.
 
 Re-running a run reuses its
 build number, which App Store Connect rejects; start a new run instead.
