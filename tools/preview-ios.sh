@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Preview the iOS app from any pull request or branch in the iPhone simulator.
+# Preview the iOS app from dev, a pull request or a branch in the simulator.
 #
-#   tools/preview-ios.sh            # what is checked out right now
+#   tools/preview-ios.sh            # the latest dev from GitHub
 #   tools/preview-ios.sh 181        # pull request #181
-#   tools/preview-ios.sh dev        # a branch
+#   tools/preview-ios.sh feature/x  # a branch
+#   tools/preview-ios.sh .          # what is checked out here, uncommitted work too
 #   tools/preview-ios.sh --ipad 181
 #
 # Write a PR as a bare number: an unquoted #181 is a shell comment.
@@ -38,7 +39,8 @@ device_name=
 configuration=Release
 sign=yes
 fresh=no
-target=
+target=dev
+target_set=no
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -52,8 +54,8 @@ while [[ $# -gt 0 ]]; do
     -h|--help) usage; exit 0 ;;
     -*) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
     *)
-      [[ -z "$target" ]] || { echo "Give one PR number or branch, not two." >&2; exit 2; }
-      target="$1" ;;
+      [[ "$target_set" == no ]] || { echo "Give one PR number or branch, not two." >&2; exit 2; }
+      target="$1"; target_set=yes ;;
   esac
   shift
 done
@@ -70,10 +72,10 @@ cache="$HOME/Library/Caches/watch-guru-preview"
 mkdir -p "$cache"
 
 # --- Source -----------------------------------------------------------------
-if [[ -z "$target" ]]; then
+if [[ "$target" == . ]]; then
   src="$repo"
   here="$(git -C "$repo" symbolic-ref --quiet --short HEAD || git -C "$repo" rev-parse --short HEAD)"
-  step "No PR or branch given: building what is checked out in $repo ($here)"
+  step "Building what is checked out in $repo ($here)"
 else
   if [[ "$target" =~ ^#?[0-9]+$ ]]; then
     number="${target#\#}"

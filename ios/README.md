@@ -22,13 +22,14 @@ with `cd backend && ./mvnw spring-boot:run`. A physical device will not resolve
 `localhost` — that is the usual first surprise; point it at your machine's LAN
 address.
 
-## Preview a pull request on your Mac
+## Run dev or a pull request on your Mac
 
 ```bash
+tools/preview-ios.sh            # the latest dev, no TestFlight wait
 tools/preview-ios.sh 181        # pull request #181
-tools/preview-ios.sh dev        # a branch
-tools/preview-ios.sh            # whatever is checked out
-tools/preview-ios.sh --ipad 181 # on an iPad simulator
+tools/preview-ios.sh feature/x  # a branch
+tools/preview-ios.sh .          # whatever is checked out here
+tools/preview-ios.sh --ipad     # dev on an iPad simulator
 ```
 
 It checks the PR or branch out into its own worktree under
