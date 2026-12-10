@@ -15,6 +15,8 @@ import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
+import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
+import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
@@ -89,6 +91,8 @@ class PlexSyncIntegrationTest {
     private WatchlistItemRepository items;
     @Autowired
     private LinkedStreamingAccountRepository accounts;
+    @Autowired
+    private com.dhuelin.dev.watchguru.tracking.service.WatchlistService watchlist;
     @Autowired
     private StoredCredentialRepository credentials;
     @Autowired
@@ -327,6 +331,43 @@ class PlexSyncIntegrationTest {
         // Only the server this account owns is read, never a friend's.
         verify(plex, never()).history(eq(URI.create("https://9-9-9-9.def.plex.direct:32400")),
                 any(), any(), anyInt());
+    }
+
+    @Test
+    @DisplayName("a full sync re-reads everything, fills gaps, adds no rewatches and keeps the cursor")
+    void fullSyncFillsGapsOnly() {
+        LinkedStreamingAccount account = connect();
+        givenHistory(SERVER, null, movieAt("104", WATCHED + 86_400));
+        sync.sync(account);
+        assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 86_400));
+
+        // Older than the cursor: an ordinary sync would never see these again.
+        givenHistory(SERVER, null, movie("101"), episode("102"));
+        PlexSyncService.Result full = sync.sync(reload(account), true).orElseThrow();
+
+        // The episode was missing; the film was already watched and stays one viewing.
+        assertThat(full.imported()).isEqualTo(1);
+        assertThat(eventsOf(user)).hasSize(2).noneSatisfy(event -> assertThat(event.isRewatch()).isTrue());
+        // A full sync never sends the ordinary one back over the whole history.
+        assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 86_400));
+    }
+
+    @Test
+    @DisplayName("a sync replaying an episode never takes a series out of Watched")
+    void neverUndoesWatched() {
+        LinkedStreamingAccount account = connect();
+        Episode only = episodes.findAll().stream()
+                .filter(e -> e.getTitle().getId().equals(series.getId())).findFirst().orElseThrow();
+        WatchlistItem item = items.save(new WatchlistItem(user, series, WatchStatus.WATCHLIST));
+        watchlist.logEpisodeWatched(user.getId(), only.getId(), Instant.parse("2026-01-01T20:00:00Z"), null);
+        item = items.findById(item.getId()).orElseThrow();
+        item.transitionTo(WatchStatus.COMPLETED);
+        items.save(item);
+
+        givenHistory(SERVER, null, episode("102"));
+        sync.sync(account);
+
+        assertThat(items.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(WatchStatus.COMPLETED);
     }
 
     @Test

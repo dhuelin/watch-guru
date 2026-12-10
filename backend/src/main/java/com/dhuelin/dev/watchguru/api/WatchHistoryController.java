@@ -12,6 +12,7 @@ import com.dhuelin.dev.watchguru.tracking.service.WatchHistoryService;
 import com.dhuelin.dev.watchguru.tracking.service.StatsService;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
 import com.dhuelin.dev.watchguru.tracking.service.ComingUpService;
+import com.dhuelin.dev.watchguru.streaming.plex.PlexActivitySync;
 import com.dhuelin.dev.watchguru.tracking.service.UpNextService;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -49,6 +50,7 @@ public class WatchHistoryController {
     private final WatchHistoryService history;
     private final CurrentUserService currentUser;
     private final ApiMapper mapper;
+    private final PlexActivitySync plexActivity;
 
     public WatchHistoryController(WatchlistService watchlist,
                                   StatsService stats,
@@ -56,7 +58,9 @@ public class WatchHistoryController {
                                   ComingUpService comingUp,
                                   WatchHistoryService history,
                                   CurrentUserService currentUser,
-                                  ApiMapper mapper) {
+                                  ApiMapper mapper,
+                                  PlexActivitySync plexActivity) {
+        this.plexActivity = plexActivity;
         this.watchlist = watchlist;
         this.stats = stats;
         this.upNextService = upNextService;
@@ -130,8 +134,11 @@ public class WatchHistoryController {
     @GetMapping("/up-next")
     @Operation(operationId = "getUpNext")
     public List<Responses.UpNextResponse> upNext(@RequestParam(defaultValue = "20") int limit) {
-        List<UpNextService.UpNext> entries =
-                upNextService.forUser(currentUser.require().getId(), Math.clamp(limit, 1, 50));
+        Long userId = currentUser.require().getId();
+        // Opening Up Next is when a fresh Plex sync is worth having (#187).
+        // In the background: this answer does not wait, the next reload shows it.
+        plexActivity.userActive(userId);
+        List<UpNextService.UpNext> entries = upNextService.forUser(userId, Math.clamp(limit, 1, 50));
         mapper.prefetchUpNext(entries);
         return entries.stream()
                 .map(mapper::toUpNext)

@@ -336,6 +336,9 @@ class WatchGuruRepository(
 
     suspend fun syncPlexAccount(): ApiResult<SyncResultResponse> = call { plex.syncPlexAccount() }
 
+    /** Reads the whole Plex history again, in the background (#187). */
+    suspend fun fullSyncPlexAccount(): ApiResult<SyncResultResponse> = call { plex.fullSyncPlexAccount() }
+
     suspend fun disconnectPlexAccount(): ApiResult<Unit> = call { plex.disconnectPlexAccount() }
 
     /**

@@ -247,7 +247,10 @@
 "That sync did not work. Try again." = "Diese Synchronisierung hat nicht geklappt. Versuch es noch einmal.";
 "Syncing your Plex history…" = "Dein Plex-Verlauf wird synchronisiert…";
 "Read %lld of %lld viewings, %lld recorded so far" = "%lld von %lld Einträgen gelesen, bisher %lld erfasst";
-"Syncing also runs by itself every 15 minutes." = "Die Synchronisierung läuft außerdem alle 15 Minuten von selbst.";
+"Syncs by itself when you open the app and once a night. Nothing you have watched is ever unmarked by a sync." = "Synchronisiert sich von selbst, wenn du die App öffnest, und einmal pro Nacht. Eine Synchronisierung setzt nie etwas Gesehenes zurück.";
+"Full sync" = "Alles synchronisieren";
+"Read your whole Plex history again?" = "Deinen ganzen Plex-Verlauf neu einlesen?";
+"This can take a few minutes. Anything missing is added; what you have already watched stays as it is." = "Das kann ein paar Minuten dauern. Was fehlt, wird ergänzt; was du schon gesehen hast, bleibt, wie es ist.";
 "Remote Access must be on in your Plex server's settings, so Watch Guru can reach it." = "In den Einstellungen deines Plex-Servers muss der Fernzugriff an sein, damit Watch Guru ihn erreicht.";
 "Use a webhook instead" = "Stattdessen einen Webhook nutzen";
 "Watch Guru keeps the access Plex gives it encrypted, reads only your own viewing history, and never your password. Disconnecting signs it out at Plex as well as here." = "Watch Guru speichert den Zugang, den Plex vergibt, verschlüsselt, liest nur deinen eigenen Verlauf und nie dein Passwort. Beim Trennen wird es auch bei Plex abgemeldet.";

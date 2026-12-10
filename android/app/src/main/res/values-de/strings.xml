@@ -648,7 +648,10 @@
     <string name="plex_remote_access_hint">In den Einstellungen deines Plex-Servers muss der Fernzugriff an sein, damit Watch Guru ihn erreicht.</string>
     <string name="plex_sync_running">Dein Plex-Verlauf wird synchronisiert…</string>
     <string name="plex_sync_progress">%1$d von %2$d Einträgen gelesen, bisher %3$d erfasst</string>
-    <string name="plex_schedule_note">Die Synchronisierung läuft außerdem alle 15 Minuten von selbst.</string>
+    <string name="plex_schedule_note">Synchronisiert sich von selbst, wenn du die App öffnest, und einmal pro Nacht. Eine Synchronisierung setzt nie etwas Gesehenes zurück.</string>
+    <string name="action_plex_full_sync">Alles synchronisieren</string>
+    <string name="plex_full_sync_title">Deinen ganzen Plex-Verlauf neu einlesen?</string>
+    <string name="plex_full_sync_message">Das kann ein paar Minuten dauern. Was fehlt, wird ergänzt; was du schon gesehen hast, bleibt, wie es ist.</string>
     <string name="plex_no_browser">Kein Browser verfügbar, um die Plex-Anmeldung zu öffnen.</string>
     <string name="plex_unavailable">Plex kann von diesem Server aus gerade nicht verbunden werden.</string>
     <string name="plex_finish_failed">Plex wurde nicht fertig verbunden. Starte hier noch einmal.</string>

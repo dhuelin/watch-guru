@@ -119,6 +119,18 @@ public class PlexSyncService {
      *         error: the run in progress is what the caller wanted
      */
     public boolean syncSoon(Long accountId) {
+        return syncSoon(accountId, false);
+    }
+
+    /**
+     * As above, optionally re-reading the whole history.
+     *
+     * @param full read every server from the very first viewing rather than
+     *             from the cursor, to fill in anything an earlier sync missed.
+     *             Episodes and films already watched are left as they are, so
+     *             nothing becomes a rewatch and nothing is unwatched (#187)
+     */
+    public boolean syncSoon(Long accountId, boolean full) {
         LinkedStreamingAccount account = accounts.findWithUserAndServiceById(accountId).orElse(null);
         if (account == null || !account.isSyncable() || !running.add(accountId)) {
             return false;
@@ -134,7 +146,7 @@ public class PlexSyncService {
         }
         Thread.ofVirtual().name("plex-sync-" + accountId).start(() -> {
             try {
-                syncAlone(account, run);
+                syncAlone(account, run, full);
             } catch (RuntimeException e) {
                 log.warn("Plex sync failed for link {}: {}", accountId, e.toString());
                 closeIfOpen(run);
@@ -179,6 +191,11 @@ public class PlexSyncService {
      *         all (the reason is then on the link) or is syncing already
      */
     public Optional<Result> sync(LinkedStreamingAccount given) {
+        return sync(given, false);
+    }
+
+    /** As above, optionally from the start; see {@link #syncSoon(Long, boolean)}. */
+    public Optional<Result> sync(LinkedStreamingAccount given, boolean full) {
         if (!running.add(given.getId())) {
             return Optional.empty();
         }
@@ -189,7 +206,7 @@ public class PlexSyncService {
             if (account == null || !account.isSyncable()) {
                 return Optional.empty();
             }
-            return syncAlone(account, null);
+            return syncAlone(account, null, full);
         } finally {
             running.remove(given.getId());
         }
@@ -198,8 +215,9 @@ public class PlexSyncService {
     /**
      * @param started the run already on record when the sync was asked for
      *                in the background, or null to start one here
+     * @param full    whether to read from the start; see {@link #syncSoon(Long, boolean)}
      */
-    private Optional<Result> syncAlone(LinkedStreamingAccount account, SyncRun started) {
+    private Optional<Result> syncAlone(LinkedStreamingAccount account, SyncRun started, boolean full) {
         String token = connections.tokenFor(account).orElse(null);
         if (token == null) {
             markBroken(account, EXPIRED, started);
@@ -223,8 +241,12 @@ public class PlexSyncService {
         }
 
         SyncRun run = started != null ? started : syncRuns.save(new SyncRun(account));
-        Tally tally = new Tally(run);
-        Map<String, Long> cursors = cursorsOf(account);
+        Map<String, Long> stored = cursorsOf(account);
+        Tally tally = new Tally(run, full, stored);
+        // A full sync reads from nothing, but never stores a cursor older than
+        // the one it found: a full sync cut short must not send the next
+        // ordinary one back over years of history.
+        Map<String, Long> cursors = full ? new LinkedHashMap<>() : stored;
         try {
             List<String> unreachable = readAll(account, servers, token, cursors, tally);
             return Optional.of(finish(account, servers, cursors, tally, unreachable));
@@ -239,7 +261,7 @@ public class PlexSyncService {
                 stopped.setItemsFailed(tally.failed);
                 stopped.fail(STOPPED);
                 syncRuns.save(stopped);
-                saveCursors(account.getId(), cursors);
+                saveCursors(account.getId(), tally.keep(cursors));
                 accounts.findById(account.getId()).ifPresent(current -> {
                     current.setLastSyncAt(clock.instant());
                     current.setLastSyncError(STOPPED);
@@ -287,7 +309,7 @@ public class PlexSyncService {
                     done.add(key);
                 }
             }
-            boolean stillWanted = saveCursors(account.getId(), cursors);
+            boolean stillWanted = saveCursors(account.getId(), tally.keep(cursors));
             tally.more = more;
             if (!more || !stillWanted) {
                 break;
@@ -333,7 +355,7 @@ public class PlexSyncService {
         // reading (a new sign-in, a disconnect); the run writes only its own
         // fields onto whatever is current.
         accounts.findById(account.getId()).ifPresent(current -> {
-            current.setLastSyncCursor(write(cursors));
+            current.setLastSyncCursor(write(tally.keep(cursors)));
             current.setLastSyncAt(clock.instant());
             if (current.getStatus() != LinkStatus.DISCONNECTED) {
                 current.setLastSyncError(error);
@@ -358,8 +380,22 @@ public class PlexSyncService {
         /** Library ids already asked for, by the item's key on its server. */
         final Map<String, PlexResponses.ExternalIds> ids = new HashMap<>();
 
-        Tally(SyncRun run) {
+        /** Whether this run re-reads everything, filling gaps only. */
+        final boolean full;
+        /** The cursors the run started from, which it never moves back. */
+        final Map<String, Long> stored;
+
+        Tally(SyncRun run, boolean full, Map<String, Long> stored) {
             this.run = run;
+            this.full = full;
+            this.stored = Map.copyOf(stored);
+        }
+
+        /** The cursors to store: the later of where the run is and where it started. */
+        Map<String, Long> keep(Map<String, Long> cursors) {
+            Map<String, Long> kept = new LinkedHashMap<>(stored);
+            cursors.forEach((key, value) -> kept.merge(key, value, Math::max));
+            return kept;
         }
 
         void countTotal(Integer more) {
@@ -527,12 +563,12 @@ public class PlexSyncService {
                 continue;
             }
             try {
-                boolean written = writer.write(account.getUser(), match,
-                        account.getStreamingService().getId(), PlexHistory.watchedAt(items.get(i)));
-                if (written) {
-                    tally.imported++;
-                } else {
-                    unmatched(match, tally);
+                StreamingWatchWriter.Outcome outcome = writer.write(account.getUser(), match,
+                        account.getStreamingService().getId(), PlexHistory.watchedAt(items.get(i)), tally.full);
+                switch (outcome) {
+                    case WRITTEN -> tally.imported++;
+                    case ALREADY_WATCHED -> tally.skipped++;
+                    case NOT_PLACED -> unmatched(match, tally);
                 }
             } catch (DataIntegrityViolationException e) {
                 // Already recorded -- by an earlier run, or by the Plex

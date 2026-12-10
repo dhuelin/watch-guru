@@ -39,6 +39,10 @@ import java.time.Duration;
  *                             anybody point this service at its own network
  * @param appCallbackUri       where the browser goes once the user approved,
  *                             which closes the app's sign-in sheet
+ * @param activitySyncInterval how long after an account's last sync opening
+ *                             the app syncs it again. The app being used is
+ *                             what makes a fresh sync worth having; the
+ *                             nightly run only catches whoever did not open it
  */
 @ConfigurationProperties(prefix = "watch-guru.plex")
 public record PlexProperties(
@@ -54,6 +58,7 @@ public record PlexProperties(
         @DefaultValue("4s") Duration connectTimeout,
         @DefaultValue("15s") Duration readTimeout,
         @DefaultValue("false") boolean allowPrivateAddresses,
-        @DefaultValue("watchguru://plex/callback") String appCallbackUri
+        @DefaultValue("watchguru://plex/callback") String appCallbackUri,
+        @DefaultValue("30m") Duration activitySyncInterval
 ) {
 }

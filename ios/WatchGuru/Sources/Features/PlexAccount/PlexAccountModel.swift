@@ -149,14 +149,18 @@ final class PlexAccountModel {
         return host == "plex.tv" || host.hasSuffix(".plex.tv")
     }
 
-    func syncNow() async {
+    /// - Parameter full: read the whole history again rather than what is new.
+    ///   Only adds what is missing; nothing watched is unmarked.
+    func syncNow(full: Bool = false) async {
         guard !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
 
         do {
             // Hoisted for the region based isolation checker; see TraktModel.
-            let result = try await client.syncPlexAccount()
+            let result = full
+                ? try await client.fullSyncPlexAccount()
+                : try await client.syncPlexAccount()
             // A sync carrying on in the background has nothing to report yet;
             // its progress shows on the running run.
             lastSync = result.running == true ? nil : result

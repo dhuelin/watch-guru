@@ -9,6 +9,8 @@ import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
+import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import org.springframework.stereotype.Service;
@@ -38,15 +40,30 @@ public class StreamingWatchWriter {
     private final WatchlistItemRepository items;
     private final TitleRepository titles;
     private final EpisodeRepository episodes;
+    private final EpisodeWatchRepository episodeWatches;
+    private final WatchEventRepository watchEvents;
 
     public StreamingWatchWriter(WatchlistService watchlist,
                            WatchlistItemRepository items,
                            TitleRepository titles,
-                           EpisodeRepository episodes) {
+                           EpisodeRepository episodes,
+                           EpisodeWatchRepository episodeWatches,
+                           WatchEventRepository watchEvents) {
         this.watchlist = watchlist;
         this.items = items;
         this.titles = titles;
         this.episodes = episodes;
+        this.episodeWatches = episodeWatches;
+        this.watchEvents = watchEvents;
+    }
+
+    /** What {@link #write(AppUser, MatchedRow, Long, Instant, boolean)} did. */
+    public enum Outcome {
+        WRITTEN,
+        /** Left alone: already watched, and the caller only fills gaps. */
+        ALREADY_WATCHED,
+        /** The title or episode could not be placed in the catalogue. */
+        NOT_PLACED
     }
 
     /**
@@ -60,21 +77,42 @@ public class StreamingWatchWriter {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean write(AppUser user, MatchedRow row, Long serviceId, Instant watchedAt) {
+        return write(user, row, serviceId, watchedAt, false) == Outcome.WRITTEN;
+    }
+
+    /**
+     * As above, optionally only filling gaps.
+     *
+     * @param onlyIfUnwatched leave an episode or film that is already watched
+     *                        alone instead of recording a rewatch. A full
+     *                        re-read of years of history meets every episode
+     *                        the person ticked by hand, and each of those is
+     *                        the same viewing, not a second one (#187)
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Outcome write(AppUser user, MatchedRow row, Long serviceId, Instant watchedAt,
+                         boolean onlyIfUnwatched) {
         Title title = titles.findById(row.titleId()).orElse(null);
         if (title == null) {
-            return false;
+            return Outcome.NOT_PLACED;
         }
 
         Episode episode = null;
         if (row.episodeId() != null) {
             episode = episodes.findById(row.episodeId()).orElse(null);
             if (episode == null || !episode.getTitle().getId().equals(title.getId())) {
-                return false;
+                return Outcome.NOT_PLACED;
             }
         } else if (row.row().isEpisode()) {
             // An episode the catalogue could not place is not "watched the
             // series". Reported by the caller instead.
-            return false;
+            return Outcome.NOT_PLACED;
+        }
+
+        if (onlyIfUnwatched && (episode != null
+                ? episodeWatches.findByUserIdAndEpisodeId(user.getId(), episode.getId()).isPresent()
+                : watchEvents.existsByUserIdAndTitleIdAndEpisodeIsNull(user.getId(), title.getId()))) {
+            return Outcome.ALREADY_WATCHED;
         }
 
         // A watch event for a title that is not in the library is history with
@@ -95,6 +133,6 @@ public class StreamingWatchWriter {
             watchlist.logMovieWatched(user.getId(), title.getId(), watchedAt, serviceId,
                     WatchOrigin.STREAMING_SYNC, row.row().sourceRef());
         }
-        return true;
+        return Outcome.WRITTEN;
     }
 }

@@ -200,8 +200,11 @@ watch-guru:
     # send webhooks). Nothing to register: Plex knows this application by its
     # client identifier, which must never change once users have signed in.
     client-identifier: ${WATCH_GURU_PLEX_CLIENT_IDENTIFIER:watch-guru-api-3f6c2a9e-plex}
-    # How often signed-in accounts' servers are read.
-    cron: "0 */15 * * * *"
+    # The nightly safety-net read of every signed-in account (04:40, server
+    # time). Accounts are otherwise synced when their owner opens the app, at
+    # most every activity-sync-interval (#187).
+    cron: "0 40 4 * * *"
+    activity-sync-interval: 30m
     app-callback-uri: watchguru://plex/callback
   credentials:
     # Base64 of at least 32 random bytes (`openssl rand -base64 32`), the

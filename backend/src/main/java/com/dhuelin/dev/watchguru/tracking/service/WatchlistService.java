@@ -173,6 +173,11 @@ public class WatchlistService {
         watchEvents.save(event);
 
         items.findByUserIdAndTitleId(userId, titleId).ifPresent(item -> {
+            // A sync replaying a film already Watched leaves it as it is, so
+            // the date it was finished stays the person's own (#187).
+            if (origin != WatchOrigin.MANUAL && item.getStatus() == WatchStatus.COMPLETED) {
+                return;
+            }
             item.transitionTo(WatchStatus.COMPLETED);
             items.save(item);
         });
@@ -254,16 +259,28 @@ public class WatchlistService {
         event.setOriginRef(originRef);
         watchEvents.save(event);
 
-        advanceSeriesStatus(userId, episode.getTitle());
+        advanceSeriesStatus(userId, episode.getTitle(), origin, existing == null);
         return event;
     }
 
     /**
      * Moves a series to WATCHING, or to COMPLETED once every aired episode has
      * been seen. Keeps the list status truthful without the user maintaining it.
+     *
+     * <p>A series the person has as Watched is only reopened by something
+     * they did, or by a sync that brings an episode they had not seen (a new
+     * season watched on Plex belongs in Up Next). A sync replaying an episode
+     * already watched -- a rewatch, a full sync, an episode marked by hand
+     * and then found in Plex's history -- never takes a title out of Watched
+     * (#187).
+     *
+     * @param newEpisode whether this viewing is the first of the episode
      */
-    private void advanceSeriesStatus(Long userId, Title title) {
+    private void advanceSeriesStatus(Long userId, Title title, WatchOrigin origin, boolean newEpisode) {
         items.findByUserIdAndTitleId(userId, title.getId()).ifPresent(item -> {
+            if (origin != WatchOrigin.MANUAL && !newEpisode && item.getStatus() == WatchStatus.COMPLETED) {
+                return;
+            }
             long aired = episodes.countAiredByTitleId(title.getId());
             long watched = episodeWatches.countByUserIdAndTitleId(userId, title.getId());
             item.transitionTo(aired > 0 && watched >= aired ? WatchStatus.COMPLETED : WatchStatus.WATCHING);
@@ -403,7 +420,7 @@ public class WatchlistService {
             newlyMarked++;
         }
 
-        advanceSeriesStatus(userId, title);
+        advanceSeriesStatus(userId, title, WatchOrigin.MANUAL, newlyMarked > 0);
 
         long aired = episodes.countAiredByTitleId(title.getId());
         long watched = episodeWatches.countByUserIdAndTitleId(userId, title.getId());

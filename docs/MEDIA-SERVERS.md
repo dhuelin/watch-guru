@@ -44,8 +44,14 @@ This is the opposite direction, and the trade is stated plainly in the app:
   Plex password; it holds the access token Plex issues, encrypted like the
   Trakt token, and signs it out at plex.tv when you disconnect or delete your
   account.
-- Every 15 minutes (and when you press *Sync now*) Watch Guru asks plex.tv
-  which servers **you own**, and reads each one's history since the last run.
+- When you open the app (at most every 30 minutes), once a night, and when
+  you press *Sync now*, Watch Guru asks plex.tv which servers **you own**, and
+  reads each one's history since the last run. *Full sync* reads the whole
+  history again from the start, to fill in anything missed.
+- A sync only ever adds. It never unwatches an episode or film and never
+  takes a title out of Watched; only you do that. A full sync leaves what is
+  already watched as it is instead of counting it again as a rewatch, but it
+  does bring back a viewing you deleted here if Plex still has it.
   Only your own account's viewing is read: on a server you own you are always
   account 1, and a Plex Home member or a friend you share with is not.
   Servers shared *with* you by friends cannot be read; Plex does not let a

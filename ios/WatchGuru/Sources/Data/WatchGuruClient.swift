@@ -567,6 +567,11 @@ actor WatchGuruClient {
         try await run { try await PlexAccountControllerAPI.syncPlexAccount(apiConfiguration: $0) }
     }
 
+    /// Reads the whole Plex history again, in the background (#187).
+    func fullSyncPlexAccount() async throws(APIFailure) -> SyncResultResponse {
+        try await run { try await PlexAccountControllerAPI.fullSyncPlexAccount(apiConfiguration: $0) }
+    }
+
     func disconnectPlexAccount() async throws(APIFailure) {
         try await runVoid { try await PlexAccountControllerAPI.disconnectPlexAccount(apiConfiguration: $0) }
     }
