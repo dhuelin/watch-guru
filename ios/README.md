@@ -41,9 +41,23 @@ change your real data. A change that also needs a backend change works fully
 only after a backend deploy. `--local` builds Debug against
 `http://localhost:8080` instead, `--fresh` starts signed out with no data. The
 first build takes a few minutes, later ones reuse the cache. Needs Xcode and
-`brew install xcodegen` (optionally `xcbeautify`). Sign in with Apple needs an
-Apple Account signed in inside the simulator's Settings app. Write a PR as a
-bare number: an unquoted `#181` is a shell comment.
+`brew install xcodegen` (optionally `xcbeautify`). Write a PR as a bare
+number: an unquoted `#181` is a shell comment.
+
+**Signing in in the simulator.** Sign in with Apple does not work there: the
+sheet opens and takes your password, then Apple's server refuses the simulator
+and the app gets `AuthorizationError` 1000 (#206). Debug simulator builds add
+**Sign in as test user**, which works against a local backend that trusts a
+mock sign-in server and nothing else:
+
+```bash
+tools/dev-backend.sh              # mock issuer on :8081, backend on :8080 (needs Docker)
+tools/preview-ios.sh --local .    # in another terminal
+```
+
+Test users are separate accounts on your local database; no real account can
+be reached this way, and neither Release nor a device build contains the
+button. Real Sign in with Apple is tested on a phone (TestFlight).
 
 ## What has actually been verified
 
