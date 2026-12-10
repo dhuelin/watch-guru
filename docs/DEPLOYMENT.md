@@ -103,7 +103,7 @@ stored third-party token permanently unreadable.
 flyctl secrets set --app watch-guru-api \
   WATCH_GURU_AUTH_SESSION_SECRET='...' \
   WATCH_GURU_CREDENTIALS_SECRET='...' \
-  WATCH_GURU_AUTH_AUDIENCES='<google-web-client-id>,dev.huelin.watchguru' \
+  WATCH_GURU_AUTH_AUDIENCES='<google-web-client-id>,<google-ios-client-id>,dev.huelin.watchguru,dev.huelin.watchguru.signin' \
   TMDB_API_TOKEN='...'
 ```
 
