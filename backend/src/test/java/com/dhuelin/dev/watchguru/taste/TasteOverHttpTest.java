@@ -4,6 +4,7 @@ import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.catalog.service.CatalogService;
+import com.dhuelin.dev.watchguru.provider.MetadataProviderException;
 import com.dhuelin.dev.watchguru.provider.model.ProviderSearchPage;
 import com.dhuelin.dev.watchguru.provider.model.ProviderTitleSummary;
 import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
@@ -146,6 +147,28 @@ class TasteOverHttpTest {
                 .andExpect(jsonPath("$.cards[0].genreIds[0]").value(80))
                 .andExpect(jsonPath("$.cards[0].posterUrl").exists())
                 .andExpect(jsonPath("$.cards[0].reason").exists());
+    }
+
+    @Test
+    @DisplayName("when no provider list answers, the deck is an error, not an empty deck")
+    void deckFailsWhenEveryListFails() throws Exception {
+        when(catalog.discover(any(), anyList(), anyBoolean(), anyInt(), any()))
+                .thenThrow(new MetadataProviderException("TMDB down"));
+        mvc.perform(get("/api/v1/me/taste/deck?count=5").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isBadGateway());
+    }
+
+    @Test
+    @DisplayName("when some lists answer, even with nothing, the deck is not an error")
+    void deckIsNotAnErrorWhenAListAnswers() throws Exception {
+        mvc.perform(post("/api/v1/me/taste/swipes").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(swipe(base, "WANT")))
+                .andExpect(status().isOk());
+        when(catalog.discover(any(), anyList(), anyBoolean(), anyInt(), any()))
+                .thenThrow(new MetadataProviderException("TMDB down"));
+        mvc.perform(get("/api/v1/me/taste/deck?count=5").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cards.length()").value(0));
     }
 
     @Test

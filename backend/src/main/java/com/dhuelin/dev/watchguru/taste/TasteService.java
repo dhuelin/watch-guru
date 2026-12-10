@@ -26,6 +26,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 /**
@@ -98,8 +100,10 @@ public class TasteService {
         // Every list is independent, so they are fetched side by side: a
         // dozen sequential TMDB round trips would keep the first card waiting.
         List<Supplier<List<TasteRanker.Candidate>>> lists = new ArrayList<>();
+        Failures failed = new Failures();
         swipes.stream().filter(s -> s.verdict().liked()).limit(SEEDS).forEach(seed ->
-                lists.add(() -> safely(() -> catalog.recommendations(seed.titleType(), seed.tmdbId(), language))
+                lists.add(() -> safely(() -> catalog.recommendations(seed.titleType(), seed.tmdbId(), language),
+                                List.<ProviderTitleSummary>of(), failed)
                         .stream()
                         .limit(12)
                         .map(s -> new TasteRanker.Candidate(s, TasteReason.BECAUSE_YOU_LIKED, seed.title()))
@@ -111,11 +115,11 @@ public class TasteService {
         for (TitleType type : types) {
             List<Long> ids = TasteGenre.providerIds(type, favourites);
             if (!ids.isEmpty()) {
-                lists.add(() -> page(discover(type, ids, false, 1 + depth % 5, language), TasteReason.YOUR_GENRES));
-                lists.add(() -> page(discover(type, ids, true, 1 + depth % 10, language), TasteReason.YOUR_GENRES));
+                lists.add(() -> page(discover(type, ids, false, 1 + depth % 5, language, failed), TasteReason.YOUR_GENRES));
+                lists.add(() -> page(discover(type, ids, true, 1 + depth % 10, language, failed), TasteReason.YOUR_GENRES));
             }
-            lists.add(() -> page(discover(type, List.of(), true, 1 + depth % 25, language), TasteReason.POPULAR));
-            lists.add(() -> page(discover(type, List.of(), true, 2 + depth % 25, language), TasteReason.POPULAR));
+            lists.add(() -> page(discover(type, List.of(), true, 1 + depth % 25, language, failed), TasteReason.POPULAR));
+            lists.add(() -> page(discover(type, List.of(), true, 2 + depth % 25, language, failed), TasteReason.POPULAR));
         }
         Map<TitleType, Map<Long, String>> names = new EnumMap<>(TitleType.class);
         List<CompletableFuture<Void>> genreLists = new ArrayList<>();
@@ -137,6 +141,12 @@ public class TasteService {
             // depend on which answer came back first.
             pending.forEach(f -> candidates.addAll(f.join()));
             genreLists.forEach(CompletableFuture::join);
+        }
+        // Every list failed: an empty deck would read as "you have sorted
+        // everything" and leave nothing to retry, so it is an error instead.
+        if (failed.count.get() == lists.size()) {
+            // The first failure, so a missing TMDB token still answers 503.
+            throw failed.first.get();
         }
 
         List<TasteRanker.Candidate> suitable = candidates.stream()
@@ -176,9 +186,9 @@ public class TasteService {
     }
 
     private ProviderSearchPage discover(TitleType type, List<Long> ids, boolean byVoteCount, int page,
-                                        String language) {
+                                        String language, Failures failed) {
         return safely(() -> catalog.discover(type, ids, byVoteCount, page, language),
-                new ProviderSearchPage(List.of(), page, 0, 0));
+                new ProviderSearchPage(List.of(), page, 0, 0), failed);
     }
 
     private static List<TasteRanker.Candidate> page(ProviderSearchPage page, TasteReason reason) {
@@ -194,27 +204,46 @@ public class TasteService {
                 .toList();
     }
 
+    /** The deck's lists that failed, and the first failure. */
+    private static final class Failures {
+        final AtomicInteger count = new AtomicInteger();
+        final AtomicReference<RuntimeException> first = new AtomicReference<>();
+    }
+
     /**
      * A provider failure costs some cards, not the deck: one batch built from
      * the lists that did answer is better than an error screen in the middle
-     * of somebody's first minutes with the app.
+     * of somebody's first minutes with the app. Failures are counted, so a
+     * deck where every list failed can answer an error instead.
      */
-    private static <T> T safely(Supplier<T> call, T fallback) {
+    private static <T> T safely(Supplier<T> call, T fallback, Failures failed) {
         try {
             return call.get();
-        } catch (MetadataProviderException e) {
-            log.warn("Taste deck: a provider list failed, building the batch without it: {}", e.getMessage());
-            return fallback;
         } catch (RuntimeException e) {
-            // Now that the lists run on their own threads, anything unexpected
-            // would otherwise fail the join and with it the whole deck.
-            log.warn("Taste deck: a provider list failed unexpectedly", e);
+            failed.first.compareAndSet(null, e);
+            failed.count.incrementAndGet();
+            logFailure(e);
             return fallback;
         }
     }
 
-    private static List<ProviderTitleSummary> safely(Supplier<List<ProviderTitleSummary>> call) {
-        return safely(call, List.of());
+    private static <T> T safely(Supplier<T> call, T fallback) {
+        try {
+            return call.get();
+        } catch (RuntimeException e) {
+            logFailure(e);
+            return fallback;
+        }
+    }
+
+    private static void logFailure(RuntimeException e) {
+        if (e instanceof MetadataProviderException) {
+            log.warn("Taste deck: a provider list failed, building the batch without it: {}", e.getMessage());
+        } else {
+            // Now that the lists run on their own threads, anything unexpected
+            // would otherwise fail the join and with it the whole deck.
+            log.warn("Taste deck: a provider list failed unexpectedly", e);
+        }
     }
 
     // ---------- swipes ----------
