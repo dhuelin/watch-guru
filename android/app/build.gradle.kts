@@ -79,9 +79,14 @@ android {
 
     buildTypes {
         debug {
-            // A local backend over cleartext; see network_security_config.xml,
-            // which permits it for 10.0.2.2 (the emulator's host loopback) only.
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
+            // A local backend over cleartext by default; see
+            // network_security_config.xml, which permits it for 10.0.2.2 (the
+            // emulator's host loopback) only. tools/preview-android.sh sets
+            // watchguru.debugApiBaseUrl to the live backend, so a debug build
+            // can try a branch against real data and a real Google sign-in.
+            val debugApiBaseUrl = providers.gradleProperty("watchguru.debugApiBaseUrl").orNull
+                ?: "http://10.0.2.2:8080/"
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
             applicationIdSuffix = ".debug"
             // Pseudo-localisation, as Netflix and Airbnb run it before any
             // translator sees a string: in Developer options pick English
