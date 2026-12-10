@@ -160,13 +160,20 @@ fi
 step "Starting the emulator"
 "$adb" start-server >/dev/null 2>&1
 
-if ! "$emulator" -list-avds | grep -qx "$avd"; then
+# Captured first: grep -q can exit before the listing ends, and under
+# pipefail the writer's SIGPIPE would count as "no such AVD".
+avds="$("$emulator" -list-avds 2>/dev/null || true)"
+if ! grep -qx "$avd" <<<"$avds"; then
   [[ "$avd" == WatchGuru_Pixel ]] || die "no emulator called $avd. See: $emulator -list-avds"
   case "$(uname -m)" in arm64|aarch64) abi=arm64-v8a ;; *) abi=x86_64 ;; esac
   image="system-images;android-36;google_apis_playstore;$abi"
   if [[ ! -d "$sdk/system-images/android-36/google_apis_playstore/$abi" ]]; then
     echo "Downloading the Android 16 Google Play image (about 2 GB, once)."
-    yes | "$sdkmanager" --sdk_root="$sdk" "$image" >/dev/null
+    # yes dies of SIGPIPE when sdkmanager exits, which pipefail would treat
+    # as a failure; whether the image arrived is checked instead.
+    yes | "$sdkmanager" --sdk_root="$sdk" "$image" >/dev/null || true
+    [[ -d "$sdk/system-images/android-36/google_apis_playstore/$abi" ]] \
+      || die "the Google Play image did not download; run: $sdkmanager \"$image\""
   fi
   echo "Creating $avd (Pixel 9, Android 16, Google Play)."
   # avdmanager complains about a devices.xml that images no longer ship; harmless.
@@ -194,7 +201,12 @@ if [[ -z "$serial" ]]; then
 fi
 echo "Waiting for $avd ($serial) to finish booting"
 "$adb" -s "$serial" wait-for-device
-until [[ "$("$adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; do sleep 2; done
+booted=
+for _ in $(seq 1 150); do
+  [[ "$("$adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]] && { booted=1; break; }
+  sleep 2
+done
+[[ -n "$booted" ]] || die "$avd did not finish booting in 5 minutes; see $cache/emulator.log"
 
 # --- Build ------------------------------------------------------------------
 step "Building the debug app against $api_url (the first build takes a few minutes)"
