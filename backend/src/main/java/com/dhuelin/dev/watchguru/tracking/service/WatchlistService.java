@@ -18,6 +18,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.UnwatchedMarkRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import org.springframework.data.domain.Page;
@@ -45,6 +46,7 @@ public class WatchlistService {
     private final StreamingServiceRepository services;
     private final CatalogService catalog;
     private final CatalogText text;
+    private final UnwatchedMarkRepository unwatched;
 
     public WatchlistService(WatchlistItemRepository items,
                             AppUserRepository users,
@@ -54,7 +56,9 @@ public class WatchlistService {
                             WatchEventRepository watchEvents,
                             StreamingServiceRepository services,
                             CatalogService catalog,
-                            CatalogText text) {
+                            CatalogText text,
+                            UnwatchedMarkRepository unwatched) {
+        this.unwatched = unwatched;
         this.items = items;
         this.users = users;
         this.titles = titles;
@@ -481,6 +485,8 @@ public class WatchlistService {
             episodeWatches.delete(watch);
         }
         watchEvents.deleteAll(events);
+        // So no sync, not even a Full sync of the Plex history, ticks it again (#187).
+        unwatched.mark(userId, episode.getTitle().getId(), episodeId, Instant.now());
 
         recomputeSeriesStatus(userId, episode.getTitle());
         return true;
@@ -508,6 +514,8 @@ public class WatchlistService {
         Episode episode = event.getEpisode();
         Title title = event.getTitle();
         watchEvents.delete(event);
+        // So no sync brings this viewing back (#187).
+        unwatched.mark(userId, title.getId(), episode == null ? null : episode.getId(), Instant.now());
 
         if (episode != null) {
             List<WatchEvent> remaining = watchEvents.findByUserIdAndEpisodeId(userId, episode.getId());

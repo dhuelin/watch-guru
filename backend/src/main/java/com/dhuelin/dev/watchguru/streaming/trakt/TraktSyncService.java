@@ -182,9 +182,13 @@ public class TraktSyncService {
             return Outcome.UNMATCHED;
         }
         try {
-            boolean written = writer.write(account.getUser(), match,
-                    account.getStreamingService().getId(), watchedAt);
-            return written ? Outcome.IMPORTED : Outcome.UNMATCHED;
+            return switch (writer.write(account.getUser(), match,
+                    account.getStreamingService().getId(), watchedAt)) {
+                case WRITTEN -> Outcome.IMPORTED;
+                // Unwatched by the person after this viewing (#187): left out on purpose.
+                case ALREADY_WATCHED, UNWATCHED_BY_USER -> Outcome.DUPLICATE;
+                case NOT_PLACED -> Outcome.UNMATCHED;
+            };
         } catch (DataIntegrityViolationException e) {
             // Already recorded: the unique index on (user, origin, origin_ref)
             // fired, which is how re-reading an overlapping window costs

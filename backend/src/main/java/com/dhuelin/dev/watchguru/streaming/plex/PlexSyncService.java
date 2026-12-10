@@ -595,7 +595,7 @@ public class PlexSyncService {
                         account.getStreamingService().getId(), PlexHistory.watchedAt(items.get(i)), tally.full);
                 switch (outcome) {
                     case WRITTEN -> tally.imported++;
-                    case ALREADY_WATCHED -> tally.skipped++;
+                    case ALREADY_WATCHED, UNWATCHED_BY_USER -> tally.skipped++;
                     case NOT_PLACED -> unmatched(match, tally);
                 }
             } catch (DataIntegrityViolationException e) {

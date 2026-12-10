@@ -408,6 +408,41 @@ class PlexSyncIntegrationTest {
         assertThat(items.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(WatchStatus.WATCHING);
     }
 
+    @Test
+    @DisplayName("what the person unwatched stays unwatched, even through a full sync")
+    void fullSyncRespectsUnwatched() {
+        LinkedStreamingAccount account = connect();
+        givenHistory(SERVER, null, movie("101"), episode("102"));
+        sync.sync(account);
+        assertThat(eventsOf(user)).hasSize(2);
+
+        watchlist.unmarkEpisode(user.getId(), onlyEpisode().getId());
+        WatchEvent film = eventsOf(user).getFirst();
+        watchlist.deleteWatchEvent(user.getId(), film.getId());
+        assertThat(eventsOf(user)).isEmpty();
+
+        PlexSyncService.Result full = sync.sync(reload(account), true).orElseThrow();
+
+        assertThat(full.imported()).isZero();
+        assertThat(eventsOf(user)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("an episode watched again on Plex after it was unwatched counts")
+    void watchingAgainAfterUnwatchingCounts() {
+        LinkedStreamingAccount account = connect();
+        givenHistory(SERVER, null, episode("102"));
+        sync.sync(account);
+        watchlist.unmarkEpisode(user.getId(), onlyEpisode().getId());
+
+        long later = Instant.now().plusSeconds(3_600).getEpochSecond();
+        givenHistory(SERVER, null, new PlexResponses.HistoryItem("h103", "103", "episode", "In Perpetuity",
+                series.getPrimaryTitle(), 1, 3, 2022, null, later, 1L));
+        sync.sync(reload(account), true);
+
+        assertThat(eventsOf(user)).hasSize(1);
+    }
+
     private Episode onlyEpisode() {
         return episodes.findAll().stream()
                 .filter(e -> e.getTitle().getId().equals(series.getId())).findFirst().orElseThrow();

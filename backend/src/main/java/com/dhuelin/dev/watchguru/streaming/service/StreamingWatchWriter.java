@@ -10,6 +10,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.UnwatchedMarkRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
@@ -42,13 +43,16 @@ public class StreamingWatchWriter {
     private final EpisodeRepository episodes;
     private final EpisodeWatchRepository episodeWatches;
     private final WatchEventRepository watchEvents;
+    private final UnwatchedMarkRepository unwatched;
 
     public StreamingWatchWriter(WatchlistService watchlist,
                            WatchlistItemRepository items,
                            TitleRepository titles,
                            EpisodeRepository episodes,
                            EpisodeWatchRepository episodeWatches,
-                           WatchEventRepository watchEvents) {
+                           WatchEventRepository watchEvents,
+                           UnwatchedMarkRepository unwatched) {
+        this.unwatched = unwatched;
         this.watchlist = watchlist;
         this.items = items;
         this.titles = titles;
@@ -62,6 +66,8 @@ public class StreamingWatchWriter {
         WRITTEN,
         /** Left alone: already watched, and the caller only fills gaps. */
         ALREADY_WATCHED,
+        /** Left alone: the person unwatched it after this viewing (#187). */
+        UNWATCHED_BY_USER,
         /** The title or episode could not be placed in the catalogue. */
         NOT_PLACED
     }
@@ -70,14 +76,14 @@ public class StreamingWatchWriter {
      * @param serviceId the service's row in {@code streaming_service}, so the
      *                  event can say where it came from and the statistics
      *                  screen can count it
-     * @return whether anything was written
+     * @return what happened; only {@link Outcome#WRITTEN} wrote anything
      * @throws org.springframework.dao.DataIntegrityViolationException when this
      *         viewing is already recorded -- the unique index on (user, origin,
      *         origin_ref) is what makes a replayed delivery a no-op
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public boolean write(AppUser user, MatchedRow row, Long serviceId, Instant watchedAt) {
-        return write(user, row, serviceId, watchedAt, false) == Outcome.WRITTEN;
+    public Outcome write(AppUser user, MatchedRow row, Long serviceId, Instant watchedAt) {
+        return write(user, row, serviceId, watchedAt, false);
     }
 
     /**
@@ -107,6 +113,13 @@ public class StreamingWatchWriter {
             // An episode the catalogue could not place is not "watched the
             // series". Reported by the caller instead.
             return Outcome.NOT_PLACED;
+        }
+
+        // Only the person unwatches, and what they unwatched stays so: a
+        // viewing from before that is the one they removed (#187).
+        if (watchedAt != null && unwatched.removed(user.getId(), title.getId(),
+                episode == null ? null : episode.getId(), watchedAt)) {
+            return Outcome.UNWATCHED_BY_USER;
         }
 
         if (onlyIfUnwatched && (episode != null

@@ -698,7 +698,7 @@
     <string name="plex_schedule_note">Syncs by itself when you open the app and once a night. Nothing you have watched is ever unmarked by a sync.</string>
     <string name="action_plex_full_sync">Full sync</string>
     <string name="plex_full_sync_title">Read your whole Plex history again?</string>
-    <string name="plex_full_sync_message">This can take a few minutes. Anything missing is added and what you have already watched stays as it is. Episodes you removed here come back if Plex still has them.</string>
+    <string name="plex_full_sync_message">This can take a few minutes. Anything missing is added and what you have already watched stays as it is.</string>
     <string name="plex_no_browser">No browser is available to open the Plex sign-in page.</string>
     <string name="plex_unavailable">Plex cannot be connected from this server right now.</string>
     <string name="plex_finish_failed">Plex did not finish connecting. Start again from here.</string>

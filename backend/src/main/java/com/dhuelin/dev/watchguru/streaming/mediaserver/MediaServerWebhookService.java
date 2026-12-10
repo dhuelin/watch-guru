@@ -146,8 +146,19 @@ public class MediaServerWebhookService {
 
         Instant watchedAt = clock.instant();
         try {
-            boolean written = writer.write(account.getUser(), match,
+            StreamingWatchWriter.Outcome outcome = writer.write(account.getUser(), match,
                     account.getStreamingService().getId(), watchedAt);
+            if (outcome == StreamingWatchWriter.Outcome.UNWATCHED_BY_USER
+                    || outcome == StreamingWatchWriter.Outcome.ALREADY_WATCHED) {
+                // Cannot happen for a viewing that is happening now, but a
+                // delivery is not the place to argue with the person's choice.
+                run.setItemsSkipped(1);
+                run.finish();
+                syncRuns.save(run);
+                noteOnLink(account, null, LinkStatus.CONNECTED);
+                return Outcome.DUPLICATE;
+            }
+            boolean written = outcome == StreamingWatchWriter.Outcome.WRITTEN;
             run.setItemsImported(written ? 1 : 0);
             run.setItemsFailed(written ? 0 : 1);
             if (!written) {

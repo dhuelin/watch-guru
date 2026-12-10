@@ -49,9 +49,11 @@ This is the opposite direction, and the trade is stated plainly in the app:
   reads each one's history since the last run. *Full sync* reads the whole
   history again from the start, to fill in anything missed.
 - A sync only ever adds. It never unwatches an episode or film and never
-  takes a title out of Watched; only you do that. A full sync leaves what is
-  already watched as it is instead of counting it again as a rewatch, but it
-  does bring back a viewing you deleted here if Plex still has it.
+  takes a title out of Watched; only you do that. What you unwatch here (an
+  episode unmarked, a viewing deleted) is remembered, so no sync, not even a
+  full one, brings it back; watching it again on Plex afterwards does count.
+  A full sync leaves what is already watched as it is instead of counting it
+  again as a rewatch.
   Only your own account's viewing is read: on a server you own you are always
   account 1, and a Plex Home member or a friend you share with is not.
   Servers shared *with* you by friends cannot be read; Plex does not let a
