@@ -6,14 +6,14 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 
 | Workflow | Trigger | Does |
 |---|---|---|
-| `backend.yml` | push to `main`/`dev` or PR, touching `backend/**` | Build, full test suite against a Testcontainers Postgres, OpenAPI drift check |
-| `android.yml` | push to `main`/`dev` or PR, touching `android/**`, `tools/**` or `VERSION` | `assembleDebug` and unit tests |
-| `ios.yml` | PR touching `ios/**`, `tools/**` or `VERSION` (not again on merge; or by hand) | XcodeGen, build and test on a simulator |
+| `backend.yml` | push to `dev` or PR, touching `backend/**` | Build, full test suite against a Testcontainers Postgres, OpenAPI drift check |
+| `android.yml` | push to `dev` or PR, touching `android/**`, the `tools/check-*.py` it runs, or `VERSION` | `assembleDebug` and unit tests |
+| `ios.yml` | PR that is not a draft, touching `ios/**`, the `tools/check-*.py` it runs, or `VERSION` (not again on merge; or by hand) | XcodeGen, build and test on a simulator |
 | `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag | Test → build image → publish to GHCR → deploy |
 | `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag | Signed App Bundle; on a tag, a GitHub release with the `.aab` attached, and uploaded to Play when configured |
 | `release-ios.yml` | *Run workflow* (by hand or from `ios-nightly.yml`), a `v*` tag | Archive, cloud-sign and upload to TestFlight (see below) |
 | `ios-nightly.yml` | nightly, 01:17 UTC | Starts *Release iOS* on `dev` if the iOS app changed since the last `dev` build |
-| `branch-name.yml` | every PR | Into `dev`: branch must be `feature/…` or `bugfix/…`; into `main`: only from `dev` (see Branches) |
+| `branch-name.yml` | every PR (an edit only when it changes the target branch) | Into `dev`: branch must be `feature/…` or `bugfix/…`; into `main`: only from `dev` (see Branches) |
 
 ## Backend image
 
@@ -271,7 +271,8 @@ minutes are free. It runs:
 
 - **nightly** at 01:17 UTC (02:17 in Zurich in winter, 03:17 in summer):
   `ios-nightly.yml`, a small Linux job, checks whether `dev` changed
-  `ios/`, `tools/`, `VERSION` or `release-ios.yml` since the last `dev`
+  `ios/`, `VERSION`, `release-ios.yml` or the two `tools/` scripts the
+  archive runs since the last `dev`
   build that ran to the end. Only then does it start *Run workflow* on
   `dev`. No change, no macOS runner and no new TestFlight build. A failed
   build is not retried every night: the next iOS change (or a manual run)
@@ -395,6 +396,25 @@ bugfix/<topic>  ─┴─▶ dev ──(release PR)──▶ main ──(tag v1.
 - Manual runs ("Run workflow") of *Deploy backend* and *Release Android* do
   nothing unless started from `main` or a `v*` tag, because the branch picker
   starts on `dev`.
+
+### Keeping CI runs down (issue #199)
+
+- **Open pull requests as drafts.** While a PR is a draft the macOS iOS
+  build is skipped (the check shows *skipped*); Android, backend and the
+  branch name still run on every push. Push the review fixes, then mark the
+  PR *Ready for review*: that starts the iOS build, and every later push
+  builds again. Merge only once it is green.
+- Only the `tools/` scripts a workflow runs trigger it. Changing
+  `tools/preview-ios.sh` or the store graphics scripts builds nothing.
+- A newer push cancels the running check of the same PR, **except on a
+  release PR into `main`**: its Android, backend and iOS builds always run
+  to the end, so the release PR shows a finished build for exactly what
+  ships. The merge into `main` does not run Android and Backend CI again
+  (same tree); *Deploy backend* and *Release Android* still test and build
+  there.
+- No status check is required besides *Branch name*. A path-filtered
+  workflow that does not run never reports, so making one of them required
+  would leave PRs that don't touch it waiting forever.
 
 Settings to keep in place (Settings → Rules → Rulesets), one ruleset for
 `dev` and `main`: restrict deletions, block force pushes, require the

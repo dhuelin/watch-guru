@@ -57,7 +57,10 @@ jobs:
           # change or a manual run.
           base=$(jq -r '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0].head_sha // empty' <<< "$list")
           head=$(git rev-parse HEAD)
-          paths=(ios tools VERSION .github/workflows/release-ios.yml)
+          # Only what the archive uses: a change to tools/preview-ios.sh or the
+          # store graphics scripts is no reason for a TestFlight build.
+          paths=(ios VERSION .github/workflows/release-ios.yml
+                 tools/check-version.py tools/asc-certificates.py)
           if [ -z "$base" ]; then
             why="no earlier dev build found"
           elif ! git cat-file -e "$base^{commit}" 2>/dev/null; then
