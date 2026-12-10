@@ -13,7 +13,7 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 | `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag | Signed App Bundle; on a tag, a GitHub release with the `.aab` attached, and uploaded to Play when configured |
 | `release-ios.yml` | *Run workflow* (by hand or from `ios-nightly.yml`), a `v*` tag | Archive, cloud-sign and upload to TestFlight (see below) |
 | `ios-nightly.yml` | nightly, 01:17 UTC | Starts *Release iOS* on `dev` if the iOS app changed since the last `dev` build |
-| `branch-name.yml` | every PR (an edit only when it changes the target branch) | Into `dev`: branch must be `feature/…` or `bugfix/…`; into `main`: only from `dev` (see Branches) |
+| `branch-name.yml` | every PR | Into `dev`: branch must be `feature/…` or `bugfix/…`; into `main`: only from `dev` (see Branches) |
 
 ## Backend image
 
@@ -410,7 +410,7 @@ bugfix/<topic>  ─┴─▶ dev ──(release PR)──▶ main ──(tag v1.
   release PR into `main`**: its Android, backend and iOS builds always run
   to the end, so the release PR shows a finished build for exactly what
   ships. The merge into `main` does not run Android and Backend CI again
-  (same tree); *Deploy backend* and *Release Android* still test and build
+  (same tree); *Deploy backend* still tests and builds, and *Release Android* builds a signed bundle
   there.
 - No status check is required besides *Branch name*. A path-filtered
   workflow that does not run never reports, so making one of them required

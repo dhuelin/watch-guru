@@ -19,9 +19,6 @@ permissions: {}
 jobs:
   check:
     name: Branch name
-    # An edit counts only when it changed the target branch; a new title or
-    # description changes nothing this checks.
-    if: github.event.action != 'edited' || github.event.changes.base
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
