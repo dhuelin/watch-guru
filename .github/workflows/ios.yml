@@ -1,20 +1,33 @@
 name: iOS
 
 # Pull requests only: the macOS build already ran on the pull request, so
-# merging it into main does not build again (saves macOS Actions minutes).
-# Run it by hand from the Actions tab when needed.
+# merging it does not build again (saves macOS Actions minutes). Run it by
+# hand from the Actions tab when needed.
+#
+# Not while a pull request is a draft (issue #199): open it as a draft, push
+# the review fixes, then mark it "Ready for review". That starts the build,
+# and every push after it builds again. A pull request opened as ready builds
+# straight away, as before. Only the tools/ scripts this workflow runs count
+# as an iOS change.
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'ios/**'
-      - 'tools/**'
+      - 'tools/check-version.py'
+      - 'tools/check-ios-strings.py'
+      - 'tools/check-translations.py'
+      - 'tools/check-accessibility.py'
+      - 'tools/check-generated-call-sites.py'
       - 'VERSION'
       - '.github/workflows/ios.yml'
 
+# A newer push makes a running build irrelevant, except on a release PR into
+# main: that one always finishes, so the release PR shows a complete build.
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.base_ref != 'main' }}
 
 defaults:
   run:
@@ -28,6 +41,7 @@ permissions:
 jobs:
   build:
     name: Build and test
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     # macOS runners cost several times a Linux minute, which is why this
     # workflow is path-filtered tightly rather than running on every push.
     runs-on: macos-15
@@ -90,24 +104,11 @@ jobs:
       - name: Generate the Xcode project
         run: xcodegen generate
 
-      # This is the first compilation these sources will ever have had: they
-      # were written in a Linux container with no Swift toolchain. Expect
-      # failures here until the first green run.
+      # No separate `xcodebuild build`: `xcodebuild test` compiles the app
+      # and the tests anyway, and building twice doubled the run time
+      # (issue #199).
       #
-      # A generic destination, not a named device: building needs the simulator
-      # SDK, not a bootable simulator, and naming a model ties the build to
-      # whichever handset the runner image happens to ship this month.
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project WatchGuru.xcodeproj \
-            -scheme WatchGuru \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO \
-            | xcbeautify
-
-      # Running tests does need a real simulator, so find one rather than
+      # Running tests needs a real simulator, so find one rather than
       # guessing its name.
       - name: Pick a simulator
         id: simulator

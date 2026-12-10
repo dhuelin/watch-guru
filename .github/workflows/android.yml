@@ -1,23 +1,40 @@
 name: Android
 
+# Only the tools/ scripts this workflow runs: a change to any other script
+# (tools/preview-ios.sh, the store graphics, ...) builds nothing.
+#
+# Not on pushes to main: main only takes release PRs from dev, which already
+# ran this on the same tree (Release Android builds main anyway).
 on:
   push:
-    branches: [main, dev]
+    branches: [dev]
     paths:
       - 'android/**'
-      - 'tools/**'
+      - 'tools/check-android-resources.py'
+      - 'tools/check-kotlin-imports.py'
+      - 'tools/check-version.py'
+      - 'tools/check-translations.py'
+      - 'tools/check-accessibility.py'
+      - 'tools/check-compose-strings.py'
       - 'VERSION'
       - '.github/workflows/android.yml'
   pull_request:
     paths:
       - 'android/**'
-      - 'tools/**'
+      - 'tools/check-android-resources.py'
+      - 'tools/check-kotlin-imports.py'
+      - 'tools/check-version.py'
+      - 'tools/check-translations.py'
+      - 'tools/check-accessibility.py'
+      - 'tools/check-compose-strings.py'
       - 'VERSION'
       - '.github/workflows/android.yml'
 
+# A newer push makes a running check irrelevant, except on a release PR into
+# main: that one always finishes, so the release PR shows a complete build.
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.base_ref != 'main' }}
 
 defaults:
   run:
