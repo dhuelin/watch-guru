@@ -5,7 +5,7 @@ name: Release iOS
 # processing (5 to 30 minutes). Uploading publishes nothing: a build reaches
 # the App Store only when it is submitted for review by hand.
 #
-#   - nightly, from dev, only if the iOS app changed since the last build
+#   - nightly, from dev, only if the iOS app changed (ios-nightly.yml)
 #   - "Run workflow" from dev or main ("build now", always builds)
 #   - a v* tag on main                  -> TestFlight (the release build)
 #
@@ -26,74 +26,24 @@ name: Release iOS
 on:
   push:
     tags: ['v*']
-  # 01:17 UTC = 02:17 in Zurich in winter, 03:17 in summer (off the full hour,
-  # when GitHub delays scheduled runs most). GitHub runs a schedule from the
-  # default branch's copy of this file, whatever branch that is.
-  schedule:
-    - cron: '17 1 * * *'
+  # Also started every night by ios-nightly.yml, when dev changed the app.
   workflow_dispatch:
 
 # A newer dev build replaces one still running, so only the newest code is
-# built. A tag build is never cancelled. The nightly check has its own group:
-# it only starts a dev build, it never builds itself.
+# built. A tag build is never cancelled.
 concurrency:
-  group: release-ios-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'schedule' && github.ref == 'refs/heads/dev' }}
+  group: release-ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/dev' }}
 
 permissions:
   contents: read
 
 jobs:
-  # Nightly, on a cheap Linux runner: has dev changed anything the iOS build
-  # uses since the last successful dev build? If so, start "Run workflow" on
-  # dev, the same run as a manual "build now", so a scheduled run never
-  # builds itself (it would run on the default branch, not dev). A failed
-  # build is retried the next night, because only successes count.
-  nightly:
-    name: Start a dev build if the app changed
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: dev
-          fetch-depth: 0
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          runs="repos/$REPO/actions/workflows/release-ios.yml/runs?branch=dev&per_page=50"
-          # A dev build already queued or running covers tonight.
-          busy=$(gh api "$runs" --jq '[.workflow_runs[] | select(.event != "schedule" and .status != "completed")] | length')
-          if [ "$busy" -gt 0 ]; then
-            echo "::notice::A dev build is already queued or running; nothing to start."
-            exit 0
-          fi
-          base=$(gh api "$runs&status=success" --jq '[.workflow_runs[] | select(.event != "schedule")][0].head_sha // empty')
-          head=$(git rev-parse HEAD)
-          paths=(ios tools VERSION .github/workflows/release-ios.yml)
-          if [ -z "$base" ]; then
-            why="no successful dev build found"
-          elif ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            why="last built commit ${base:0:7} is not in dev's history"
-          elif git diff --quiet "$base" "$head" -- "${paths[@]}"; then
-            echo "::notice::No iOS change on dev since the last build (${base:0:7}); no build tonight."
-            exit 0
-          else
-            why="$(git rev-list --count "$base..$head" -- "${paths[@]}") iOS commit(s) since ${base:0:7}"
-          fi
-          echo "::notice::Starting a dev build at ${head:0:7}: $why."
-          gh api -X POST "repos/$REPO/actions/workflows/release-ios.yml/dispatches" -f ref=dev
-
   # On a cheap Linux runner: are the signing secrets there at all? Without
   # them the macOS job is skipped, not failed, so no failure e-mail.
   secrets:
     name: Check the signing secrets
-    if: github.event_name != 'schedule' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
