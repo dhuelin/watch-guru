@@ -92,6 +92,7 @@ class SignInViewModel @Inject constructor(
                     // As on sign-out: the next person to sign in here is
                     // not counted as this one.
                     analytics.signedOut()
+                    localData.forgetSession()
                     _state.value = AuthState.Failed(R.string.signin_session_expired)
                     sessionEvents.acknowledge()
                 }

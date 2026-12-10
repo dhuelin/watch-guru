@@ -75,7 +75,7 @@ class RecommendViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val own = (social.status() as? ApiResult.Success)?.value?.profile
+            val own = (social.recentStatus() as? ApiResult.Success)?.value?.profile
             _ownHandle.value = own?.takeIf { it.guidelinesAccepted && !it.hidden }?.handle
         }
     }

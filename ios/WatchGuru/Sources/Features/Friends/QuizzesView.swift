@@ -131,7 +131,7 @@ struct QuizListView: View {
     }
 
     private func load() async {
-        if let own = try? await session.client.socialStatus().profile {
+        if let own = try? await session.client.recentSocialStatus().profile {
             canWrite = own.guidelinesAccepted && !own.hidden && own.visibility != .onlyMe
         }
         do {

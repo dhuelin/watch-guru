@@ -243,7 +243,8 @@ object NetworkModule {
         api: SocialControllerApi,
         quizzes: QuizControllerApi,
         analytics: Analytics,
-    ): SocialRepository = SocialRepository(api, quizzes, ioDispatcher(), onUsage = analytics::log)
+    ): SocialRepository =
+        SocialRepository(api, quizzes, ioDispatcher(), onUsage = analytics::log, now = android.os.SystemClock::elapsedRealtime)
 
     @Provides
     @Singleton

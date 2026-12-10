@@ -81,6 +81,8 @@ actor WatchGuruClient {
 
         guard let renewed = try? await task.value else {
             tokens.clear()
+            // Whoever signs in next must not inherit this user's Friends status.
+            forgetSocialStatus()
             onSessionLost?()
             return nil
         }
@@ -663,8 +665,50 @@ actor WatchGuruClient {
 
     // MARK: - Friends (#90)
 
+    /// The last answer of GET /social/me and when it came, for screens that
+    /// only need to know whether the caller is in Friends (#184).
+    private var socialStatusMemo: (status: SocialStatusResponse, at: ContinuousClock.Instant)?
+
+    /// Moves on every forget. The actor is re-entrant, so a read that was
+    /// already on its way when the profile changed or the user signed out
+    /// must not put its older answer back.
+    private var socialStatusEpoch = 0
+
+    /// Asks the server, always. Every answer refreshes the remembered one.
     func socialStatus() async throws(APIFailure) -> SocialStatusResponse {
-        try await run { try await SocialControllerAPI.getSocialStatus(apiConfiguration: $0) }
+        let epoch = socialStatusEpoch
+        let status = try await run { try await SocialControllerAPI.getSocialStatus(apiConfiguration: $0) }
+        if epoch == socialStatusEpoch {
+            socialStatusMemo = (status, ContinuousClock.now)
+        }
+        return status
+    }
+
+    /// The remembered status while it is younger than `maxAge`, else a fresh
+    /// one. For the title screen and the like, which open often and only need
+    /// the caller's own handle and visibility; the Friends tab and the badge
+    /// keep asking every time. `ContinuousClock` counts time asleep too.
+    func recentSocialStatus(maxAge: Duration = .seconds(300)) async throws(APIFailure) -> SocialStatusResponse {
+        if let memo = socialStatusMemo, ContinuousClock.now - memo.at < maxAge {
+            return memo.status
+        }
+        return try await socialStatus()
+    }
+
+    /// Drops the remembered status: after a change to the profile, a refused
+    /// Friends action, and when the session ends.
+    func forgetSocialStatus() {
+        socialStatusMemo = nil
+        socialStatusEpoch += 1
+    }
+
+    /// A refused Friends action may mean the remembered status is out of
+    /// date (banned, Friends switched off, profile hidden elsewhere), so the
+    /// next title screen asks again. Not for a dropped connection.
+    private func forgetIfRefused(_ failure: APIFailure) {
+        if case .unexpected(let status, _) = failure, let status, (400..<500).contains(status) {
+            forgetSocialStatus()
+        }
     }
 
     func saveSocialProfile(
@@ -681,12 +725,15 @@ actor WatchGuruClient {
             shareWatching: shareWatching,
             visibility: visibility
         )
+        defer { forgetSocialStatus() }
         return try await run {
             try await SocialControllerAPI.saveSocialProfile(saveSocialProfile: request, apiConfiguration: $0)
         }
     }
 
     func leaveSocial() async throws(APIFailure) {
+        // Also when it fails: whether it got through is not known.
+        defer { forgetSocialStatus() }
         try await runVoid { try await SocialControllerAPI.deleteSocialProfile(apiConfiguration: $0) }
     }
 
@@ -787,7 +834,12 @@ actor WatchGuruClient {
     func recommend(to handles: [String], titleId: Int64, note: String?) async throws(APIFailure) {
         let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
         let request = Recommend(note: trimmed?.isEmpty == false ? trimmed : nil, titleId: titleId, to: handles)
-        try await runVoid { try await SocialControllerAPI.recommendTitle(recommend: request, apiConfiguration: $0) }
+        do throws(APIFailure) {
+            try await runVoid { try await SocialControllerAPI.recommendTitle(recommend: request, apiConfiguration: $0) }
+        } catch {
+            forgetIfRefused(error)
+            throw error
+        }
         UsageAnalytics.log(.recommendationSent)
     }
 
@@ -858,8 +910,14 @@ actor WatchGuruClient {
             difficulty: CreateQuiz.Difficulty(rawValue: difficulty.rawValue),
             questions: questions, titleId: titleId, upToSeason: upToSeason
         )
-        let quiz = try await run {
-            try await QuizControllerAPI.createQuiz(createQuiz: request, apiConfiguration: $0)
+        let quiz: QuizResponse
+        do throws(APIFailure) {
+            quiz = try await run {
+                try await QuizControllerAPI.createQuiz(createQuiz: request, apiConfiguration: $0)
+            }
+        } catch {
+            forgetIfRefused(error)
+            throw error
         }
         UsageAnalytics.log(.quizPublished)
         return quiz

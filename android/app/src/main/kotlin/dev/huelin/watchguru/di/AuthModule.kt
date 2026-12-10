@@ -15,6 +15,7 @@ import dev.huelin.watchguru.data.LocalDataCleaner
 import dev.huelin.watchguru.data.MyServices
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.SessionEvents
+import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.offline.AndroidFileStore
 import dev.huelin.watchguru.data.offline.FileStore
@@ -47,10 +48,18 @@ object AuthModule {
         @ApplicationContext context: Context,
         offline: OfflineRepository,
         myServices: MyServices,
+        social: SocialRepository,
     ): LocalDataCleaner = object : LocalDataCleaner {
         private val images = CoilDataCleaner(context)
 
+        override fun forgetSession() {
+            // Whether they are in Friends, which the title screen remembers.
+            social.forgetStatus()
+        }
+
         override suspend fun clear() {
+            // First: it cannot fail, the others can.
+            forgetSession()
             // All three. The cached library is the previous user's watch
             // history in all but name, the queue may still hold changes that
             // would otherwise be replayed against whoever signs in next --

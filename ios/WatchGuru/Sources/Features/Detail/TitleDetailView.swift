@@ -138,7 +138,7 @@ struct TitleDetailView: View {
         .task {
             // Whether Recommend is on offer: only to someone in Friends, who
             // has followers to send it to.
-            if let own = try? await session.client.socialStatus().profile, own.guidelinesAccepted, !own.hidden {
+            if let own = try? await session.client.recentSocialStatus().profile, own.guidelinesAccepted, !own.hidden {
                 ownHandle = own.handle
                 canWriteQuiz = own.visibility != .onlyMe
             }
