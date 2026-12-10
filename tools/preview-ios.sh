@@ -149,18 +149,14 @@ print(max(candidates)[3])
 
 xcrun simctl list devices | grep "$udid" | sed 's/^ *//'
 xcrun simctl bootstatus "$udid" -b >/dev/null   # boots if needed, waits until ready
-# Simulator.app is not where it used to be in every Xcode (Xcode 27.2 has no
-# Developer/Applications/Simulator.app), so look in the old place first and
-# then ask Spotlight by bundle id. Without a window the simulator still runs
-# and the app still launches.
+# Prefer the Simulator of the selected Xcode; otherwise let Launch Services
+# find it by bundle id (Xcode 27.2 has no Developer/Applications/Simulator.app).
+# Without a window the simulator still runs and the app still launches.
 sim_app="$(xcode-select -p)/Applications/Simulator.app"
-if [[ ! -d "$sim_app" ]]; then
-  sim_app="$(mdfind "kMDItemCFBundleIdentifier == 'com.apple.iphonesimulator'" 2>/dev/null | head -1)"
-fi
-if [[ -n "$sim_app" && -d "$sim_app" ]]; then
+if [[ -d "$sim_app" ]]; then
   open "$sim_app" --args -CurrentDeviceUDID "$udid"
-else
-  echo "note: Simulator.app not found; the simulator runs without a window. See it in Xcode > Window > Devices and Simulators." >&2
+elif ! open -b com.apple.iphonesimulator --args -CurrentDeviceUDID "$udid" 2>/dev/null; then
+  echo "note: no Simulator.app found, so the simulator runs without a window. See it in Xcode > Window > Devices and Simulators." >&2
 fi
 
 # --- Build ------------------------------------------------------------------
