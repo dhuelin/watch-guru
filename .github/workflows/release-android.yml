@@ -12,6 +12,11 @@ name: Release Android
 #
 # Every merge to main that touches the app builds a signed bundle too, kept as
 # a workflow artifact, so a broken signing setup shows up before release day.
+#
+# The work happens in dhuelin/app-ci's android-release.yml, shared with the
+# other apps. Signing material and GOOGLE_WEB_CLIENT_ID live on the
+# android-release environment; the workflow file name must stay, because
+# versionCode is its run number.
 on:
   push:
     branches: [main]
@@ -22,228 +27,28 @@ on:
       - 'android/**'
       - 'VERSION'
       - '.github/workflows/release-android.yml'
+      - 'tools/check-android-release.sh'
   workflow_dispatch:
 
 concurrency:
   group: release-android-${{ github.ref }}
   cancel-in-progress: false
 
-defaults:
-  run:
-    working-directory: android
-
-# Read-only by default. A job that needs more asks for it by name, so a
-# compromised step can do no more than that job was trusted with.
+# Write only so a tag's release can carry its bundle as an asset.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   bundle:
-    name: Build signed App Bundle
-    # dev is the default branch, so "Run workflow" starts on it. Only main
-    # and release tags ever ship; a manual run from any other ref stops here.
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      # Write only so a tag's release can be created and carry its bundle
-      # as an asset; every other step needs no more than read.
-      contents: write
-    environment:
-      # Holds the signing material. Keeping it on an environment rather than in
-      # repository secrets means a release build can require an approval, and
-      # a pull request from a fork can never reach the keystore.
-      name: android-release
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # Full history, so a tag can be checked against main below.
-          fetch-depth: 0
-
-      # A tag on a branch that never reached main would ship code nobody
-      # reviewed, and roll production back to it. Tag main only.
-      - name: Check the tag is on main
-        if: startsWith(github.ref, 'refs/tags/')
-        working-directory: .
-        run: |
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::$GITHUB_REF_NAME is not on main. Merge first, then tag main."
-            exit 1
-          fi
-
-      # Before anything slow: a tag that names a different version than the
-      # code it points at would put one number on the release page and
-      # another in the store.
-      - name: Check the tag matches VERSION
-        if: startsWith(github.ref, 'refs/tags/')
-        working-directory: .
-        run: python3 tools/check-version.py --tag "$GITHUB_REF_NAME"
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-
-      # The keystore is stored base64-encoded because secrets are text. It is
-      # written outside the workspace so it cannot be picked up by a build step
-      # or an artifact upload.
-      - name: Decode the signing keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::ANDROID_KEYSTORE_BASE64 is not set on the android-release environment."
-            echo "Generate one with: keytool -genkeypair -v -keystore release.jks \\"
-            echo "  -keyalg RSA -keysize 4096 -validity 10000 -alias watchguru"
-            echo "then: base64 -w0 release.jks"
-            exit 1
-          fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-
-      # Both of these are compiled into the binary, and both are wrong by
-      # default: the API URL is a placeholder domain that resolves to nothing,
-      # and an empty client id turns every sign-in into a configuration error.
-      # A bundle shipped with either would install and then do nothing, so the
-      # build stops here rather than at a one-star review.
-      - name: Check the build is pointed at something real
-        env:
-          API_BASE_URL: ${{ vars.ANDROID_API_BASE_URL }}
-          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
-        run: |
-          fail=0
-          if [ -z "$API_BASE_URL" ]; then
-            echo "::error::Set the ANDROID_API_BASE_URL variable on the android-release environment"
-            echo "to the deployed backend, e.g. https://api.example.com/ (with the trailing slash)."
-            fail=1
-          fi
-          if [ -z "$GOOGLE_WEB_CLIENT_ID" ]; then
-            echo "::error::Set the GOOGLE_WEB_CLIENT_ID secret on the android-release environment."
-            echo "It is the Google *web* client id, and the backend's WATCH_GURU_AUTH_AUDIENCES"
-            echo "must list the same value."
-            fail=1
-          elif ! [[ $GOOGLE_WEB_CLIENT_ID =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]]; then
-            # A stray space or newline pasted with the secret makes a client id
-            # Google does not know: the account picker opens, then the sign-in
-            # is silently cancelled.
-            echo "::error::GOOGLE_WEB_CLIENT_ID is not a bare client id (spaces, a newline or quotes around it?)."
-            fail=1
-          else
-            # The client id is compiled into the app and public; its project
-            # number says which Google Cloud project's OAuth clients this build
-            # signs in against, which is the first thing to check when the
-            # account picker opens and nothing follows.
-            echo "::notice::Google sign-in uses the web client of Cloud project number ${GOOGLE_WEB_CLIENT_ID%%-*}."
-          fi
-          # A warning, not a failure: a bundle with Google's test ids works,
-          # it just shows test ads and earns nothing. docs/ADS.md says where
-          # the real ids go.
-          if grep -Eq '^val admob(AppId|BannerId) = admobTest' app/build.gradle.kts; then
-            echo "::warning::This release still uses Google's AdMob test ids. Put the real ones in android/app/build.gradle.kts (docs/ADS.md)."
-          fi
-          # Also a warning: without it the app works and sends no analytics.
-          if [ ! -f app/src/release/google-services.json ]; then
-            echo "::warning::No android/app/src/release/google-services.json, so this release sends no analytics (docs/ANALYTICS.md)."
-          fi
-          exit $fail
-
-      - name: Build App Bundle
-        env:
-          WATCHGURU_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
-          WATCHGURU_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          WATCHGURU_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          WATCHGURU_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        # versionCode comes from the run number because Play refuses an upload
-        # whose versionCode it has seen before, and run numbers only ever go
-        # up. versionName is read from VERSION by Gradle itself.
-        run: |
-          ./gradlew :app:bundleRelease \
-            -Pwatchguru.apiBaseUrl="${{ vars.ANDROID_API_BASE_URL }}" \
-            -Pwatchguru.googleWebClientId="${{ secrets.GOOGLE_WEB_CLIENT_ID }}" \
-            -Pwatchguru.versionCode="${{ github.run_number }}"
-
-      # An unsigned bundle builds without complaint and is only refused once
-      # it reaches Play, so check here, where the failure is cheap.
-      - name: Check the bundle is signed
-        run: |
-          out=$(jarsigner -verify app/build/outputs/bundle/release/*.aab)
-          echo "$out"
-          if ! echo "$out" | grep -q "jar verified"; then
-            echo "::error::The App Bundle is not signed with the upload key."
-            exit 1
-          fi
-
-      # Named for what it is, so a downloaded file says which build it was:
-      # watch-guru-1.2.0-57.aab is versionName 1.2.0, versionCode 57.
-      - name: Name the bundle
-        id: bundle
-        run: |
-          name="watch-guru-$(tr -d '[:space:]' < ../VERSION)-${{ github.run_number }}.aab"
-          mv app/build/outputs/bundle/release/*.aab "$RUNNER_TEMP/$name"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "path=$RUNNER_TEMP/$name" >> "$GITHUB_OUTPUT"
-
-      - name: Upload the bundle
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ steps.bundle.outputs.name }}
-          path: ${{ steps.bundle.outputs.path }}
-          retention-days: 30
-
-      # A workflow artifact is a zip, expires, and needs a signed-in GitHub
-      # account to download. A release asset is the .aab itself and stays.
-      # The release is created here if the tag was pushed on its own, and
-      # reused if it was made on the website (which pushes the tag for it).
-      - name: Put the bundle on the release
-        if: startsWith(github.ref, 'refs/tags/')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BUNDLE: ${{ steps.bundle.outputs.path }}
-        run: |
-          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-              --verify-tag --title "Watch Guru ${GITHUB_REF_NAME#v}" --generate-notes
-          fi
-          gh release upload "$GITHUB_REF_NAME" "$BUNDLE" --clobber --repo "$GITHUB_REPOSITORY"
-
-      # Publishing is opt-in on the presence of the service account, because
-      # a secret cannot be read in an `if:` directly. Without it this job still
-      # does its real work -- a signed bundle you can upload by hand -- rather
-      # than failing on every release until Play is set up.
-      # Only a release tag (or a manual run) goes to Play: a merge to main
-      # builds a bundle, it does not ship one.
-      - name: Is Play publishing configured?
-        if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
-        id: play
-        env:
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-        run: |
-          if [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::PLAY_SERVICE_ACCOUNT_JSON is not set, so the bundle is an artifact only."
-            echo "Upload it by hand, or see docs/STORE-LISTING.md to finish the setup."
-          fi
-
-      # The very first bundle for a package has to go through the console by
-      # hand: the API can upload to a track, but it cannot bring an app into
-      # existence. Every upload after that one can come from here.
-      - name: Upload to Play
-        if: steps.play.outputs.configured == 'true'
-        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: dev.huelin.watchguru
-          releaseFiles: ${{ steps.bundle.outputs.path }}
-          # Internal testing by default: it reaches testers in minutes and
-          # needs no review, which is the right place for a build nobody has
-          # run yet. Override with the PLAY_TRACK variable once that changes.
-          track: ${{ vars.PLAY_TRACK || 'internal' }}
-          # Play accepts only draft releases until the app has been through its
-          # first review ("Only releases with status draft may be created on
-          # draft app"). Set PLAY_RELEASE_STATUS to draft until then, and roll
-          # the draft out in the console; afterwards leave it unset.
-          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+    uses: dhuelin/app-ci/.github/workflows/android-release.yml@v1
+    secrets: inherit
+    with:
+      app-name: Watch Guru
+      package-name: dev.huelin.watchguru
+      signing-env-prefix: WATCHGURU
+      version-code-property: watchguru.versionCode
+      gradle-properties-from-vars: watchguru.apiBaseUrl=ANDROID_API_BASE_URL
+      gradle-properties-from-secrets: watchguru.googleWebClientId=GOOGLE_WEB_CLIENT_ID
+      checks: |
+        if [ -n "$TAG" ]; then python3 tools/check-version.py --tag "$TAG"; fi
+        tools/check-android-release.sh

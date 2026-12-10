@@ -24,52 +24,15 @@ concurrency:
 
 permissions:
   contents: read
+  # GITHUB_TOKEN may start workflow_dispatch runs (the one event it can).
+  actions: write
 
 jobs:
   dispatch:
-    name: Start a dev build if the app changed
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      # GITHUB_TOKEN may start workflow_dispatch runs (the one event it can).
-      actions: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: dev
-          fetch-depth: 0
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          runs="repos/$REPO/actions/workflows/release-ios.yml/runs?branch=dev&per_page=50"
-          list=$(gh api "$runs")
-          # A dev build already queued or running covers tonight.
-          busy=$(jq '[.workflow_runs[] | select(.status != "completed")] | length' <<< "$list")
-          if [ "$busy" -gt 0 ]; then
-            echo "::notice::A dev build is already queued or running; nothing to start."
-            exit 0
-          fi
-          # The last dev build that got to the end, passed or failed.
-          # Cancelled ones don't count. A failed build is not retried every
-          # night (one failure e-mail a night), only after the next iOS
-          # change or a manual run.
-          base=$(jq -r '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0].head_sha // empty' <<< "$list")
-          head=$(git rev-parse HEAD)
-          # Only what the archive uses: a change to tools/preview-ios.sh or the
-          # store graphics scripts is no reason for a TestFlight build.
-          paths=(ios VERSION .github/workflows/release-ios.yml
-                 tools/check-version.py tools/asc-certificates.py)
-          if [ -z "$base" ]; then
-            why="no earlier dev build found"
-          elif ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            why="last built commit ${base:0:7} no longer exists"
-          elif git diff --quiet "$base" "$head" -- "${paths[@]}"; then
-            echo "::notice::No iOS change on dev since the last build (${base:0:7}); no build tonight."
-            exit 0
-          else
-            why="iOS changed since ${base:0:7}"
-          fi
-          echo "::notice::Starting a dev build at ${head:0:7}: $why."
-          gh api -X POST "repos/$REPO/actions/workflows/release-ios.yml/dispatches" -f ref=dev
+    uses: dhuelin/app-ci/.github/workflows/ios-nightly.yml@v1
+    with:
+      # Only what the archive uses: a change to tools/preview-ios.sh or the
+      # store graphics scripts is no reason for a TestFlight build.
+      paths: >-
+        ios VERSION .github/workflows/release-ios.yml
+        tools/check-version.py tools/check-ios-entitlements.py
