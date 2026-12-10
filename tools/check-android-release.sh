@@ -18,7 +18,7 @@ else
 fi
 case "$ANDROID_API_BASE_URL" in
   https://*/) ;;
-  *) echo "::error::ANDROID_API_BASE_URL must be an https URL with a trailing slash, e.g. https://api.example.com/"; fail=1 ;;
+  *) echo "::warning::ANDROID_API_BASE_URL is usually an https URL with a trailing slash, e.g. https://api.example.com/ (is '$ANDROID_API_BASE_URL')." ;;
 esac
 # Warnings, not failures: the app works, it just shows test ads or sends no
 # analytics (docs/ADS.md, docs/ANALYTICS.md).

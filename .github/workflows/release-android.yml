@@ -48,7 +48,8 @@ jobs:
       signing-env-prefix: WATCHGURU
       version-code-property: watchguru.versionCode
       gradle-properties-from-vars: watchguru.apiBaseUrl=ANDROID_API_BASE_URL
-      gradle-properties-from-secrets: watchguru.googleWebClientId=GOOGLE_WEB_CLIENT_ID
+      secret-property-1: watchguru.googleWebClientId
+      secret-name-1: GOOGLE_WEB_CLIENT_ID
       checks: |
         if [ -n "$TAG" ]; then python3 tools/check-version.py --tag "$TAG"; fi
         tools/check-android-release.sh
