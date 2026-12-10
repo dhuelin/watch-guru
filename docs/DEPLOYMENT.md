@@ -11,7 +11,7 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 | `ios.yml` | PR touching `ios/**`, `tools/**` or `VERSION` (not again on merge; or by hand) | XcodeGen, build and test on a simulator |
 | `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag | Test → build image → publish to GHCR → deploy |
 | `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag | Signed App Bundle; on a tag, a GitHub release with the `.aab` attached, and uploaded to Play when configured |
-| `release-ios.yml` | push to `dev` touching `ios/**`, `tools/**` or `VERSION`, a `v*` tag | Archive, cloud-sign and upload to TestFlight (see below) |
+| `release-ios.yml` | nightly from `dev` if the iOS app changed, *Run workflow*, a `v*` tag | Archive, cloud-sign and upload to TestFlight (see below) |
 | `branch-name.yml` | every PR | Into `dev`: branch must be `feature/…` or `bugfix/…`; into `main`: only from `dev` (see Branches) |
 
 ## Backend image
@@ -266,13 +266,29 @@ the console, then delete the variable once the app is out of draft.
 Xcode's cloud signing and an App Store Connect API key, and uploads it, the
 same way the Schuessele app does. Nothing to set up on a Mac, no certificate
 or profile stored in the repository, and the repository is public, so the macOS
-minutes are free. It runs on:
+minutes are free. It runs:
 
-- a merge to `dev` that touches `ios/`, `tools/` or `VERSION`: uploaded as
-  **internal testing only**, so it can never be sent to App Review by
-  mistake. Two quick merges cancel the older build.
+- **nightly** at 01:17 UTC (02:17 in Zurich in winter, 03:17 in summer):
+  a small Linux job checks whether `dev` changed `ios/`, `tools/`,
+  `VERSION` or the workflow since the last successful `dev` build. Only
+  then does it start *Run workflow* on `dev`. No change, no macOS runner and
+  no new TestFlight build. A failed build is tried again the next night.
+  A merge to `dev` no longer builds on its own (issue #191): it meant
+  several builds an evening.
+- **build now**: Actions → **Release iOS** → *Run workflow* on `dev` (or
+  `main`) always builds. Use it when a fix should reach TestFlight before
+  the night.
 - a `v*` tag on `main`: the release build, which can go to review.
-- *Run workflow* from `dev` or `main`.
+
+`dev` builds are uploaded as **internal testing only**, so they can never be
+sent to App Review by mistake. One `dev` build runs at a time: a newer one
+cancels an older one still running. A tag build is never cancelled.
+
+GitHub runs a schedule from the **default branch**'s copy of the workflow,
+and the nightly job checks out `dev` itself, so it works whichever branch is
+the default. A change to the schedule takes effect once it is on the default
+branch. GitHub also turns schedules off in a public repository after 60 days
+without activity; any push turns them back on.
 
 Until the secrets below exist it skips with a notice instead of failing, so
 it sends no failure e-mails.
@@ -350,14 +366,16 @@ Cloud workflow does not fail differently.
 feature/<topic> ─┐
 bugfix/<topic>  ─┴─▶ dev ──(release PR)──▶ main ──(tag v1.2.0)──▶ stores
                       │
-                      └─▶ TestFlight (release-ios.yml)
+                      └─▶ TestFlight, nightly if iOS changed (release-ios.yml)
 ```
 
 - **dev** is the default branch (Settings → General → Default branch).
   All work branches off it and merges back
   into it, named `feature/<topic>` or `bugfix/<topic>`; the *Branch name*
   check (`.github/workflows/branch-name.yml`) fails any other name.
-  Squash-merging into `dev` is fine.
+  Squash-merging into `dev` is fine. Merging does not build iOS: TestFlight
+  gets the night's `dev` if the app changed, or right away with *Run
+  workflow* (see iOS above).
 - **main** only takes pull requests from `dev`, merged with a **merge
   commit** (not squash or rebase), so `dev` and `main` keep the same history
   and the next release pull request has no conflicts. A merge to `main`
@@ -410,8 +428,8 @@ the same way the Schuessele app keeps it in `package.json`.
    console.
 4. Right away, bump `VERSION` and `MARKETING_VERSION` on `dev` to the next
    version (a `feature/…` pull request). App Store Connect refuses new builds
-   for a version once it is approved, so until then Dev builds stop reaching
-   TestFlight.
+   for a version once it is approved, so until then nightly `dev` builds stop
+   reaching TestFlight.
 
 | Number | Comes from |
 |---|---|
