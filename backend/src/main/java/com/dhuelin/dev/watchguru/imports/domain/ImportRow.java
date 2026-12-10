@@ -85,6 +85,12 @@ public record ImportRow(
                 titleType, seasonNumber, episodeNumber, episodeName, watchedAt, rating, tmdbId, tvdbId);
     }
 
+    /** The same title as a Watchlist entry: no date, no rating, no episode. */
+    public ImportRow asWatchlist() {
+        return isWatchlistOnly() ? this : new ImportRow(WATCHLIST_REF_PREFIX + sourceRef, titleText, year,
+                imdbId, titleType, null, null, null, null, null, tmdbId, tvdbId);
+    }
+
     /** Whether this row adds the title to the Watchlist and records no viewing. */
     public boolean isWatchlistOnly() {
         return isWatchlistRef(sourceRef);

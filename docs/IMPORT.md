@@ -24,8 +24,8 @@ of four radio buttons matches its columns.
 | Source | Where to get it | What comes across |
 |---|---|---|
 | **Watch Guru** | Documented below | Everything, including episodes by number |
-| **IMDb** | Your Lists or Ratings → Export | IMDb id, title, year, your rating, and the date you *rated* it |
-| **Letterboxd** | Settings → Import & Export → Export | Films, watch dates, ratings out of five |
+| **IMDb** | Your Ratings, Watchlist or a list → Export | Ratings: IMDb id, title, year, your rating, and the date you *rated* it. `WATCHLIST.csv` (told apart by its name): Watchlist entries. Other lists, such as check-ins, are read as watched |
+| **Letterboxd** | Settings → Import & Export → Export. Pick the ZIP as it is, or one CSV from it | ZIP: diary viewings, watched films without a diary entry (dated when logged), ratings joined in by name and year, watchlist to your Watchlist. `watchlist.csv` alone goes to your Watchlist (told apart from `watched.csv` by its name) |
 | **Netflix** | Account → Profile → Viewing activity → Download all | Titles and dates; episodes by name |
 | **TV Time** | The `tvtime-movies-….json` and `tvtime-series-….json` files that [TV Time Out](https://refract.tv) writes from a TV Time account. Import each file on its own | Watched movies and episodes with dates; unwatched movies and unstarted series go to your Watchlist |
 

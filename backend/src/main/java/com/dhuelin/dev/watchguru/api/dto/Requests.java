@@ -238,13 +238,19 @@ public final class Requests {
      */
     public record PreviewImport(
             // Ten million: a TV Time series export is around seven megabytes.
-            @NotBlank @Size(max = 10_000_000) String content,
+            // Either this or contentBase64.
+            @Size(max = 10_000_000) String content,
             // True from a client that will ask for the next batch itself:
             // rows then come only with the last one. See ImportService#start.
-            Boolean stepwise
+            Boolean stepwise,
+            // What the picked file was called. Letterboxd's watchlist.csv has
+            // the columns of its watched.csv; the name tells them apart.
+            @Size(max = 255) String fileName,
+            // A ZIP (Letterboxd's export), base64-encoded, instead of content.
+            @Size(max = 10_000_000) String contentBase64
     ) {
         public PreviewImport(String content) {
-            this(content, null);
+            this(content, null, null, null);
         }
     }
 

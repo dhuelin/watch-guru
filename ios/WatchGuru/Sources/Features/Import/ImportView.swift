@@ -55,7 +55,7 @@ struct ImportView: View {
     /// `.data` is last and deliberate: several providers hand back a `.csv`
     /// with no better type than that, and a picker greying out the file
     /// somebody just downloaded is a dead end with no explanation.
-    private static let readableTypes: [UTType] = [.commaSeparatedText, .json, .plainText, .text, .data]
+    private static let readableTypes: [UTType] = [.commaSeparatedText, .json, .zip, .plainText, .text, .data]
 
     @ViewBuilder
     private func content(model: ImportModel) -> some View {
@@ -88,7 +88,7 @@ struct ImportView: View {
                 Button("Choose a file") { picking = true }
             }
             Section("Files this reads") {
-                Text("IMDb (Lists or Ratings → Export), Letterboxd (Settings → Import & Export), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick.")
+                Text("IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

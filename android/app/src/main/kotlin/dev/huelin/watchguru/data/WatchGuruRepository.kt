@@ -350,8 +350,21 @@ class WatchGuruRepository(
      * caller checks it first so an oversized file is refused on the device
      * rather than after a slow upload.
      */
-    suspend fun previewImport(content: String, stepwise: Boolean = false): ApiResult<ImportPreviewResponse> =
-        call { imports.previewImport(PreviewImport(content = content, stepwise = stepwise)) }
+    suspend fun previewImport(
+        file: ImportFile,
+        fileName: String?,
+        stepwise: Boolean = false,
+    ): ApiResult<ImportPreviewResponse> {
+        val request = when (file) {
+            is ImportFile.Text -> PreviewImport(content = file.text, fileName = fileName, stepwise = stepwise)
+            is ImportFile.Zip -> PreviewImport(
+                contentBase64 = java.util.Base64.getEncoder().encodeToString(file.bytes),
+                fileName = fileName,
+                stepwise = stepwise,
+            )
+        }
+        return call { imports.previewImport(request) }
+    }
 
     /** Matches the next batch of a file the server is holding from a stepwise preview. */
     suspend fun continueImportPreview(continuation: String): ApiResult<ImportPreviewResponse> =

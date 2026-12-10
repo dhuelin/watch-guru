@@ -100,7 +100,12 @@ public class ImportService {
      */
     public Preview start(AppUser user, String fileContents, int providerLookups,
                          Duration timeLimit, boolean stepwise) {
-        ImportParser.Parsed parsed = ImportParser.parse(fileContents);
+        return start(user, ImportParser.parse(fileContents), providerLookups, timeLimit, stepwise);
+    }
+
+    /** {@link #start(AppUser, String, int, Duration, boolean)} for a file already read. */
+    public Preview start(AppUser user, ImportParser.Parsed parsed, int providerLookups,
+                         Duration timeLimit, boolean stepwise) {
         ImportJobs.Job job = new ImportJobs.Job(user.getId(), parsed, existingRefs(user, parsed.rows()));
         round(job, providerLookups, timeLimit);
         // Only a client that said it will come back gets its file kept.
@@ -219,9 +224,13 @@ public class ImportService {
     private List<String> warningsFor(ImportParser.Parsed parsed, List<MatchedRow> rows) {
         List<String> warnings = new ArrayList<>(parsed.notes());
         switch (parsed.source()) {
-            case IMDB -> warnings.add(
+            case IMDB -> {
+                if (rows.stream().anyMatch(r -> !r.row().isWatchlistOnly())) {
+                    warnings.add(
                     "IMDb exports carry the date you rated a title, not the date you watched it. "
                             + "Imported entries will use the rating date.");
+                }
+            }
             case NETFLIX -> warnings.add(
                     "Netflix names episodes but does not number them, so an episode is matched by "
                             + "its name. Anything it cannot find is listed below rather than guessed at.");

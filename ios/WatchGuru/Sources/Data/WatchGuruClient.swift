@@ -588,10 +588,20 @@ actor WatchGuruClient {
     ///
     /// With `stepwise`, a file too big for one request comes back with a
     /// `continuation` and no rows; `continueImportPreview` fetches the rest.
-    func previewImport(content: String, stepwise: Bool = false) async throws(APIFailure) -> ImportPreviewResponse {
-        try await run {
-            try await ImportControllerAPI.previewImport(
-                previewImport: PreviewImport(content: content, stepwise: stepwise), apiConfiguration: $0)
+    ///
+    /// The file's name goes along: Letterboxd's watchlist.csv has the columns
+    /// of its watched.csv, and only the name tells them apart.
+    func previewImport(file: ImportFile.Contents, fileName: String?, stepwise: Bool = false)
+        async throws(APIFailure) -> ImportPreviewResponse {
+        let request: PreviewImport
+        switch file {
+        case .text(let text):
+            request = PreviewImport(content: text, fileName: fileName, stepwise: stepwise)
+        case .zip(let data):
+            request = PreviewImport(contentBase64: data.base64EncodedString(), fileName: fileName, stepwise: stepwise)
+        }
+        return try await run {
+            try await ImportControllerAPI.previewImport(previewImport: request, apiConfiguration: $0)
         }
     }
 

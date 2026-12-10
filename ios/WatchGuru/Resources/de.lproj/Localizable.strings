@@ -131,7 +131,7 @@
 "Bring in what you have already watched. Nothing is added to your library until you have seen what the file contains and said yes." = "Bring mit, was du schon gesehen hast. Nichts kommt in deine Bibliothek, bevor du gesehen hast, was in der Datei steht, und zugestimmt hast.";
 "Choose a file" = "Datei wählen";
 "Files this reads" = "Diese Dateien werden gelesen";
-"IMDb (Lists or Ratings → Export), Letterboxd (Settings → Import & Export), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick." = "IMDb (Listen oder Bewertungen → Export), Letterboxd (Einstellungen → Import & Export), Netflix (Sehaktivität → Alle herunterladen), TV Time (die Dateien tvtime-movies und tvtime-series aus TV Time Out) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen.";
+"IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick." = "IMDb (Bewertungen, Watchlist oder eine Liste → Export), Letterboxd (Einstellungen → Import & Export, die ZIP-Datei so, wie sie ist), Netflix (Sehaktivität → Alle herunterladen), TV Time (die Dateien tvtime-movies und tvtime-series aus TV Time Out) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen.";
 "Import" = "Import";
 "Import a watch history" = "Sehverlauf importieren";
 "Import another file" = "Weitere Datei importieren";
