@@ -1,0 +1,96 @@
+package com.dhuelin.dev.watchguru.api;
+
+import com.dhuelin.dev.watchguru.config.AuthProperties;
+import com.dhuelin.dev.watchguru.security.SecurityConfig;
+import com.dhuelin.dev.watchguru.security.TrustedIssuers;
+import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
+import com.dhuelin.dev.watchguru.support.TestAuth;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Apple's form POST as it arrives from a browser: no bearer token, and every
+ * value attacker-controlled.
+ */
+@WebMvcTest(AppleCallbackController.class)
+@Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class,
+        ApiExceptionHandler.class, AppleCallbackControllerTest.TestAuthConfig.class})
+class AppleCallbackControllerTest {
+
+    private static final String STATE = "abcdefghijklmnop0123456789_-";
+    private static final String TOKEN = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl";
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class TestAuthConfig {
+        @Bean
+        AuthProperties authProperties() {
+            return TestAuth.properties();
+        }
+    }
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Test
+    @DisplayName("hands the token, state and user on to the app without a bearer token")
+    void redirectsToTheApp() throws Exception {
+        mvc.perform(post("/api/v1/auth/apple/callback")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("state", STATE)
+                        .param("code", "ignored")
+                        .param("id_token", TOKEN)
+                        .param("user", "{\"name\":{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"}}"))
+                .andExpect(status().isSeeOther())
+                .andExpect(header().string("Location", "watchguru://apple/callback?state=" + STATE
+                        + "&id_token=" + TOKEN
+                        + "&user=%7B%22name%22%3A%7B%22firstName%22%3A%22Ada%22%2C%22lastName%22%3A%22Lovelace%22%7D%7D"))
+                .andExpect(header().string("Cache-Control", "no-store"));
+    }
+
+    @Test
+    @DisplayName("passes a cancel on, so the app stops waiting")
+    void passesErrorsOn() throws Exception {
+        mvc.perform(post("/api/v1/auth/apple/callback")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("state", STATE)
+                        .param("error", "user_cancelled_authorize"))
+                .andExpect(status().isSeeOther())
+                .andExpect(header().string("Location",
+                        "watchguru://apple/callback?state=" + STATE + "&error=user_cancelled_authorize"));
+    }
+
+    @Test
+    @DisplayName("refuses values that could change where the redirect goes")
+    void refusesInjection() throws Exception {
+        mvc.perform(post("/api/v1/auth/apple/callback")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("state", STATE + "&id_token=x")
+                        .param("id_token", TOKEN))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/auth/apple/callback")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("state", STATE)
+                        .param("id_token", TOKEN + "&user=x"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/auth/apple/callback")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("state", STATE)
+                        .param("error", "x&id_token=" + TOKEN))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/auth/apple/callback")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("state", STATE))
+                .andExpect(status().isBadRequest());
+    }
+}

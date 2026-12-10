@@ -4,6 +4,8 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import dagger.hilt.android.AndroidEntryPoint
+import dev.huelin.watchguru.data.AppleCallback
+import dev.huelin.watchguru.data.AppleCallbacks
 import dev.huelin.watchguru.data.TraktCallback
 import dev.huelin.watchguru.data.TraktCallbacks
 import javax.inject.Inject
@@ -22,6 +24,10 @@ import javax.inject.Inject
  * brings the app back to the Plex screen, which then asks the server whether
  * the sign-in was approved.
  *
+ * Sign in with Apple ends here too, at `watchguru://apple/callback` (#208):
+ * the token and state are handed to [AppleCallbacks], and the sign-in screen
+ * finishes the exchange.
+ *
  * A separate activity rather than an intent filter on [MainActivity], so the
  * main activity keeps its launch mode and its back stack, and a stray link
  * cannot start a second copy of the whole app on top of the first.
@@ -32,9 +38,14 @@ class TraktCallbackActivity : ComponentActivity() {
     @Inject
     lateinit var callbacks: TraktCallbacks
 
+    @Inject
+    lateinit var appleCallbacks: AppleCallbacks
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        intent?.data?.toString()?.let(TraktCallback::parse)?.let(callbacks::offer)
+        val uri = intent?.data?.toString()
+        uri?.let(TraktCallback::parse)?.let(callbacks::offer)
+        uri?.let(AppleCallback::parse)?.let(appleCallbacks::offer)
         startActivity(
             Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),

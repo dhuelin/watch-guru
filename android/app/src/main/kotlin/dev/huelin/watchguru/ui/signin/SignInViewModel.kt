@@ -1,13 +1,20 @@
 package dev.huelin.watchguru.ui.signin
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.analytics.Analytics
+import dev.huelin.watchguru.api.models.UpdateProfile
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.AppleCallback
+import dev.huelin.watchguru.data.AppleCallbacks
+import dev.huelin.watchguru.data.AppleSignIn
 import dev.huelin.watchguru.data.DeviceRegistrar
 import dev.huelin.watchguru.data.GoogleSignIn
 import dev.huelin.watchguru.data.LocalDataCleaner
@@ -19,6 +26,7 @@ import dev.huelin.watchguru.data.WatchGuruRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
@@ -59,6 +67,7 @@ class SignInViewModel @Inject constructor(
     private val localData: LocalDataCleaner,
     private val devices: DeviceRegistrar,
     private val analytics: Analytics,
+    private val appleCallbacks: AppleCallbacks,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<AuthState>(AuthState.Checking)
@@ -86,6 +95,15 @@ class SignInViewModel @Inject constructor(
         // A renewal refused mid-request clears the tokens on a background
         // thread. Without this the app would stay on the signed-in screens and
         // 401 quietly on every one of them.
+        // Sign in with Apple returns through the browser, to an activity that
+        // has no view model of its own (#208).
+        viewModelScope.launch {
+            appleCallbacks.pending.filterNotNull().collect { callback ->
+                appleCallbacks.consume(callback)
+                completeApple(callback)
+            }
+        }
+
         viewModelScope.launch {
             sessionEvents.expired.collect { expired ->
                 if (expired && _state.value == AuthState.SignedIn) {
@@ -130,25 +148,103 @@ class SignInViewModel @Inject constructor(
     }
 
     /**
-     * Trades the Google ID token for a session of our own.
+     * The Apple sign-in waiting for the browser to come back: what its
+     * callback must carry, and the nonce to exchange its token with. Held
+     * here, so it outlives the trip to the browser but not the process; a
+     * callback that arrives after the app was killed finds nothing and is
+     * refused.
+     */
+    private var pendingApple: Pair<String, SignInNonce>? = null
+
+    /** Whether the sign-in under way is Apple's, so its button shows the spinner. */
+    private val _appleSigningIn = MutableStateFlow(false)
+    val appleSigningIn: StateFlow<Boolean> = _appleSigningIn.asStateFlow()
+
+    /**
+     * Opens Apple's web sign-in in the browser (#208). The result arrives
+     * later through [AppleCallbacks].
+     *
+     * The state stays signed out while the browser is open: the user can
+     * come back without finishing, and a spinner would then wait for ever.
+     */
+    fun signInWithApple(activityContext: Context) {
+        if (_state.value == AuthState.SigningIn) return
+        val nonce = SignInNonce.make()
+        // Ties the callback to this tap. Apple echoes it unchanged.
+        val state = SignInNonce.make().raw
+        pendingApple = state to nonce
+        _state.value = AuthState.SignedOut
+        try {
+            activityContext.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(AppleSignIn.authorizeUrl(state, nonce.hashed))),
+            )
+        } catch (e: ActivityNotFoundException) {
+            pendingApple = null
+            _state.value = AuthState.Failed(R.string.signin_apple_failed)
+        }
+    }
+
+    private fun completeApple(callback: AppleCallback) {
+        val (state, nonce) = pendingApple ?: return
+        // Not this tap's: an old link, or one somebody else started.
+        if (callback.state != state) return
+        pendingApple = null
+
+        when (callback) {
+            // Cancelling on Apple's page, like dismissing Google's sheet.
+            is AppleCallback.Failure -> _state.value =
+                if (callback.error == "user_cancelled_authorize") {
+                    AuthState.SignedOut
+                } else {
+                    AuthState.Failed(R.string.signin_apple_failed)
+                }
+
+            is AppleCallback.Success -> viewModelScope.launch {
+                _appleSigningIn.value = true
+                _state.value = AuthState.SigningIn
+                val result = exchange(
+                    callback.idToken,
+                    nonce,
+                    method = "apple",
+                    failure = R.string.signin_apple_no_session,
+                )
+                // Apple sends the name on the first sign-in only, and never in
+                // the token: if it is not saved now it never will be. Not
+                // fatal, as on iOS.
+                if (result == AuthState.SignedIn && callback.name != null) {
+                    repository.updateProfile(UpdateProfile(displayName = callback.name))
+                }
+                _state.value = result
+                _appleSigningIn.value = false
+            }
+        }
+    }
+
+    /**
+     * Trades a provider's ID token for a session of our own.
      *
      * The provider token is not stored: it lasts about an hour and cannot be
      * renewed without prompting the user again. What is stored is the pair the
      * backend returns, which refreshes silently for thirty days.
      */
-    private suspend fun exchange(providerToken: String, nonce: SignInNonce): AuthState =
+    private suspend fun exchange(
+        providerToken: String,
+        nonce: SignInNonce,
+        method: String = "google",
+        @StringRes failure: Int = R.string.signin_google_no_session,
+    ): AuthState =
         when (val result = sessions.exchange(providerToken, nonce.raw)) {
             is ApiResult.Success -> {
                 tokens.save(result.value)
                 registerDevice()
-                analytics.signedIn(method = "google")
+                analytics.signedIn(method = method)
                 AuthState.SignedIn
             }
-            // Google accepted the user, we did not. Almost always a
-            // configuration mismatch -- the web client id the app was built
-            // with is not in the backend's audience list -- so the message says
+            // The provider accepted the user, we did not. Almost always a
+            // configuration mismatch -- the client id the token was minted
+            // for is not in the backend's audience list -- so the message says
             // "couldn't sign you in", not "wrong password".
-            is ApiResult.Failure -> AuthState.Failed(R.string.signin_google_no_session)
+            is ApiResult.Failure -> AuthState.Failed(failure)
         }
 
     /**

@@ -123,6 +123,16 @@
                     android:host="plex"
                     android:path="/callback" />
             </intent-filter>
+            <!-- Sign in with Apple, handed on by the backend (#208). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="watchguru"
+                    android:host="apple"
+                    android:path="/callback" />
+            </intent-filter>
         </activity>
 
         <!--

@@ -109,6 +109,11 @@ public class SecurityConfig {
                         // hands the browser back to the app, which finishes
                         // with its own session.
                         .requestMatchers(HttpMethod.GET, "/api/v1/streaming/plex/callback").permitAll()
+                        // Where Apple's web sign-in posts back for the Android
+                        // app (#208). It only hands the form on to the app,
+                        // whose token is useless without the nonce the app
+                        // alone holds; /auth/session is where it is checked.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/apple/callback").permitAll()
                         // Rewrites the shared streaming-service table and spends
                         // TMDB calls; with no roles, "authenticated" would mean
                         // anybody who has ever signed in. Neither app calls it,

@@ -74,6 +74,7 @@ import dev.huelin.watchguru.ui.taste.TasteViewModel
 fun WatchGuruApp() {
     val signIn: SignInViewModel = hiltViewModel()
     val authState by signIn.state.collectAsStateWithLifecycle()
+    val appleSigningIn by signIn.appleSigningIn.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     when (val state = authState) {
@@ -94,6 +95,8 @@ fun WatchGuruApp() {
             // Credential Manager presents a bottom sheet, so it needs the
             // Activity rather than the application context.
             onSignIn = { signIn.signInWithGoogle(context.findActivity()) },
+            onSignInWithApple = { signIn.signInWithApple(context.findActivity()) },
+            appleSigningIn = appleSigningIn,
         )
     }
 }
