@@ -254,7 +254,10 @@
 "That sync did not work. Try again." = "That sync did not work. Try again.";
 "Syncing your Plex history…" = "Syncing your Plex history…";
 "Read %lld of %lld viewings, %lld recorded so far" = "Read %lld of %lld viewings, %lld recorded so far";
-"Syncing also runs by itself every 15 minutes." = "Syncing also runs by itself every 15 minutes.";
+"Syncs by itself when you open the app and once a night. Nothing you have watched is ever unmarked by a sync." = "Syncs by itself when you open the app and once a night. Nothing you have watched is ever unmarked by a sync.";
+"Full sync" = "Full sync";
+"Read your whole Plex history again?" = "Read your whole Plex history again?";
+"This can take a few minutes. Anything missing is added and what you have already watched stays as it is." = "This can take a few minutes. Anything missing is added and what you have already watched stays as it is.";
 "Remote Access must be on in your Plex server's settings, so Watch Guru can reach it." = "Remote Access must be on in your Plex server's settings, so Watch Guru can reach it.";
 "Use a webhook instead" = "Use a webhook instead";
 "Watch Guru keeps the access Plex gives it encrypted, reads only your own viewing history, and never your password. Disconnecting signs it out at Plex as well as here." = "Watch Guru keeps the access Plex gives it encrypted, reads only your own viewing history, and never your password. Disconnecting signs it out at Plex as well as here.";

@@ -119,6 +119,41 @@ open class PlexAccountControllerAPI {
     /**
 
      - parameter apiConfiguration: The configuration for the http request.
+     - returns: SyncResultResponse
+     */
+    open class func fullSyncPlexAccount(apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> SyncResultResponse {
+        return try await fullSyncPlexAccountWithRequestBuilder(apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - POST /api/v1/me/streaming-accounts/plex-account/full-sync
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<SyncResultResponse> 
+     */
+    open class func fullSyncPlexAccountWithRequestBuilder(apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<SyncResultResponse> {
+        let localVariablePath = "/api/v1/me/streaming-accounts/plex-account/full-sync"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<SyncResultResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
+     - parameter apiConfiguration: The configuration for the http request.
      - returns: PlexAccountStatusResponse
      */
     open class func getPlexAccountStatus(apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> PlexAccountStatusResponse {

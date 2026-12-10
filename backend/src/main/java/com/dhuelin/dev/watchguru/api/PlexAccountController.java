@@ -33,8 +33,9 @@ import java.util.Optional;
  * {@code complete} is safe to call early and often: until the user approves it
  * answers "not yet" and spends nothing.
  *
- * <p>From then on the server's history is read every fifteen minutes, and
- * {@code sync} reads it now.
+ * <p>From then on the server's history is read when the user opens the app
+ * (at most every half hour) and once a night; {@code sync} reads what is new
+ * now, and {@code full-sync} reads the whole history again (#187).
  */
 @RestController
 @RequestMapping("/api/v1/me/streaming-accounts/plex-account")
@@ -80,14 +81,14 @@ public class PlexAccountController {
     public Responses.PlexAccountStatusResponse complete(@Valid @RequestBody Requests.CompletePlex request) {
         Optional<LinkedStreamingAccount> connected = connections.complete(
                 currentUser.require(), request.state(), request.pinId(), request.code());
-        // The first sync now rather than in up to fifteen minutes -- the reason
+        // The first sync now rather than at the next app open -- the reason
         // somebody connects is to see their history arrive -- but in the
         // background, so the sign-in answers at once whatever the server does.
         connected.ifPresent(account -> {
             try {
                 sync.syncSoon(account.getId());
             } catch (RuntimeException e) {
-                // The sign-in worked; the schedule syncs within fifteen minutes.
+                // The sign-in worked; the next app open or the nightly run syncs.
                 LoggerFactory.getLogger(PlexAccountController.class)
                         .warn("Could not start the first Plex sync for link {}: {}", account.getId(), e.toString());
             }
@@ -127,6 +128,26 @@ public class PlexAccountController {
                 .orElseThrow(() -> new PlexConnectionService.NotAvailableException(
                         "Plex is not signed in."));
         sync.syncSoon(account.getId());
+        return new Responses.SyncResultResponse(0, 0, 0, List.of(), true);
+    }
+
+    /**
+     * Reads the whole Plex history again, from the first viewing, and answers
+     * at once; followed like {@code sync}.
+     *
+     * <p>For filling in what an earlier sync missed. Only adds: an episode or
+     * film already watched is left as it is, not counted again as a rewatch,
+     * and nothing is ever unwatched (#187). Asking while a sync is under way
+     * starts right after that one.
+     */
+    @PostMapping("/full-sync")
+    @Operation(operationId = "fullSyncPlexAccount")
+    public Responses.SyncResultResponse fullSync() {
+        LinkedStreamingAccount account = connections.find(currentUser.require())
+                .filter(LinkedStreamingAccount::isSyncable)
+                .orElseThrow(() -> new PlexConnectionService.NotAvailableException(
+                        "Plex is not signed in."));
+        sync.syncSoon(account.getId(), true);
         return new Responses.SyncResultResponse(0, 0, 0, List.of(), true);
     }
 

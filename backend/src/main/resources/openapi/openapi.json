@@ -654,6 +654,24 @@
         "tags" : [ "plex-account-controller" ]
       }
     },
+    "/api/v1/me/streaming-accounts/plex-account/full-sync" : {
+      "post" : {
+        "operationId" : "fullSyncPlexAccount",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SyncResultResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "plex-account-controller" ]
+      }
+    },
     "/api/v1/me/streaming-accounts/plex-account/sync" : {
       "post" : {
         "operationId" : "syncPlexAccount",

@@ -11,13 +11,13 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * Reads every signed-in Plex account on a schedule.
+ * Reads every signed-in Plex account once a night.
  *
- * <p>Every fifteen minutes, more often than Trakt's two hours. A Plex sign-in
- * stands in for a webhook, which is instant, and the point of connecting Plex
- * is that the episode you just finished is ticked off when you pick up your
- * phone. Each run is one call to plex.tv and one small request per server,
- * filtered to what is new.
+ * <p>Only a safety net (#187). An account is synced when its owner opens the
+ * app ({@link PlexActivitySync}), which is when the episode just finished
+ * should be ticked off; reading every account every fifteen minutes around
+ * the clock cost calls to every server and the metadata provider for nobody.
+ * This run catches up whoever did not open the app that day.
  */
 @Component
 public class PlexSyncJob {
@@ -32,7 +32,7 @@ public class PlexSyncJob {
         this.sync = sync;
     }
 
-    @Scheduled(cron = "${watch-guru.plex.cron:0 */15 * * * *}")
+    @Scheduled(cron = "${watch-guru.plex.cron:0 40 4 * * *}")
     public void run() {
         syncAll();
     }

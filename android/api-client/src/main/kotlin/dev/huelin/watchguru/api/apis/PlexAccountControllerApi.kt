@@ -51,6 +51,18 @@ interface PlexAccountControllerApi {
     suspend fun disconnectPlexAccount(): Response<Unit>
 
     /**
+     * POST api/v1/me/streaming-accounts/plex-account/full-sync
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [SyncResultResponse]
+     */
+    @POST("api/v1/me/streaming-accounts/plex-account/full-sync")
+    suspend fun fullSyncPlexAccount(): Response<SyncResultResponse>
+
+    /**
      * GET api/v1/me/streaming-accounts/plex-account
      * 
      * 

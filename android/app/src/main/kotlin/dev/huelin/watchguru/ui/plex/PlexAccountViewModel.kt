@@ -225,11 +225,16 @@ class PlexAccountViewModel @Inject constructor(
         }
     }
 
-    fun syncNow() {
+    /**
+     * @param full read the whole history again rather than what is new. Only
+     *   adds what is missing; nothing watched is unmarked (#187).
+     */
+    fun syncNow(full: Boolean = false) {
         if (_busy.value) return
         viewModelScope.launch {
             _busy.value = true
-            when (val result = repository.syncPlexAccount()) {
+            val answer = if (full) repository.fullSyncPlexAccount() else repository.syncPlexAccount()
+            when (val result = answer) {
                 is ApiResult.Success -> {
                     // A sync carrying on in the background has nothing to
                     // report yet; its progress shows on the running run.

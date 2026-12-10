@@ -78,6 +78,7 @@ class WatchGuruApplicationTests {
                 "title_availability",
                 "title_genre",
                 "title_translation",
+                "unwatched_mark",
                 "user_block",
                 "user_report",
                 "viewing_like",

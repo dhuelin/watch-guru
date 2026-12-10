@@ -53,6 +53,7 @@ Class | Method | HTTP request | Description
 *PlexAccountControllerAPI* | [**authorizePlexAccount**](docs/PlexAccountControllerAPI.md#authorizeplexaccount) | **POST** /api/v1/me/streaming-accounts/plex-account/authorize | 
 *PlexAccountControllerAPI* | [**completePlexAccount**](docs/PlexAccountControllerAPI.md#completeplexaccount) | **POST** /api/v1/me/streaming-accounts/plex-account/complete | 
 *PlexAccountControllerAPI* | [**disconnectPlexAccount**](docs/PlexAccountControllerAPI.md#disconnectplexaccount) | **DELETE** /api/v1/me/streaming-accounts/plex-account | 
+*PlexAccountControllerAPI* | [**fullSyncPlexAccount**](docs/PlexAccountControllerAPI.md#fullsyncplexaccount) | **POST** /api/v1/me/streaming-accounts/plex-account/full-sync | 
 *PlexAccountControllerAPI* | [**getPlexAccountStatus**](docs/PlexAccountControllerAPI.md#getplexaccountstatus) | **GET** /api/v1/me/streaming-accounts/plex-account | 
 *PlexAccountControllerAPI* | [**syncPlexAccount**](docs/PlexAccountControllerAPI.md#syncplexaccount) | **POST** /api/v1/me/streaming-accounts/plex-account/sync | 
 *QuizControllerAPI* | [**answerQuiz**](docs/QuizControllerAPI.md#answerquiz) | **POST** /api/v1/social/quizzes/{id}/attempts | 

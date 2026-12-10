@@ -18,6 +18,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.UnwatchedMarkRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import org.springframework.data.domain.Page;
@@ -27,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -44,6 +46,7 @@ public class WatchlistService {
     private final StreamingServiceRepository services;
     private final CatalogService catalog;
     private final CatalogText text;
+    private final UnwatchedMarkRepository unwatched;
 
     public WatchlistService(WatchlistItemRepository items,
                             AppUserRepository users,
@@ -53,7 +56,9 @@ public class WatchlistService {
                             WatchEventRepository watchEvents,
                             StreamingServiceRepository services,
                             CatalogService catalog,
-                            CatalogText text) {
+                            CatalogText text,
+                            UnwatchedMarkRepository unwatched) {
+        this.unwatched = unwatched;
         this.items = items;
         this.users = users;
         this.titles = titles;
@@ -173,6 +178,11 @@ public class WatchlistService {
         watchEvents.save(event);
 
         items.findByUserIdAndTitleId(userId, titleId).ifPresent(item -> {
+            // A sync replaying a film already Watched leaves it as it is, so
+            // the date it was finished stays the person's own (#187).
+            if (origin != WatchOrigin.MANUAL && item.getStatus() == WatchStatus.COMPLETED) {
+                return;
+            }
             item.transitionTo(WatchStatus.COMPLETED);
             items.save(item);
         });
@@ -254,21 +264,46 @@ public class WatchlistService {
         event.setOriginRef(originRef);
         watchEvents.save(event);
 
-        advanceSeriesStatus(userId, episode.getTitle());
+        advanceSeriesStatus(userId, episode.getTitle(), origin, episode);
         return event;
     }
 
     /**
      * Moves a series to WATCHING, or to COMPLETED once every aired episode has
      * been seen. Keeps the list status truthful without the user maintaining it.
+     *
+     * <p>A series the person has as Watched is only reopened by something
+     * they did, or by a sync bringing an episode that first aired after they
+     * finished it (a new season watched on Plex belongs in Up Next). Anything
+     * else a sync, a webhook or an import brings -- a rewatch, a full sync
+     * replaying old history, a special, an episode of a series set to Watched
+     * without ticking its episodes -- never takes a title out of Watched
+     * (#187).
+     *
+     * @param episode the episode just logged, or null for a bulk mark
      */
-    private void advanceSeriesStatus(Long userId, Title title) {
+    private void advanceSeriesStatus(Long userId, Title title, WatchOrigin origin, Episode episode) {
         items.findByUserIdAndTitleId(userId, title.getId()).ifPresent(item -> {
+            if (origin != WatchOrigin.MANUAL && item.getStatus() == WatchStatus.COMPLETED
+                    && !airedAfterFinishing(episode, item)) {
+                return;
+            }
             long aired = episodes.countAiredByTitleId(title.getId());
             long watched = episodeWatches.countByUserIdAndTitleId(userId, title.getId());
             item.transitionTo(aired > 0 && watched >= aired ? WatchStatus.COMPLETED : WatchStatus.WATCHING);
             items.save(item);
         });
+    }
+
+    /**
+     * Whether the episode first aired after the series was set to Watched.
+     * An entry added straight as Watched (a taste swipe, "add as Watched")
+     * has no finished date; when it was added stands in for it.
+     */
+    private static boolean airedAfterFinishing(Episode episode, WatchlistItem item) {
+        Instant finished = item.getCompletedAt() != null ? item.getCompletedAt() : item.getAddedAt();
+        return episode != null && episode.getAirDate() != null && finished != null
+                && episode.getAirDate().isAfter(finished.atZone(ZoneOffset.UTC).toLocalDate());
     }
 
     /**
@@ -403,7 +438,7 @@ public class WatchlistService {
             newlyMarked++;
         }
 
-        advanceSeriesStatus(userId, title);
+        advanceSeriesStatus(userId, title, WatchOrigin.MANUAL, null);
 
         long aired = episodes.countAiredByTitleId(title.getId());
         long watched = episodeWatches.countByUserIdAndTitleId(userId, title.getId());
@@ -450,6 +485,8 @@ public class WatchlistService {
             episodeWatches.delete(watch);
         }
         watchEvents.deleteAll(events);
+        // So no sync, not even a Full sync of the Plex history, ticks it again (#187).
+        unwatched.mark(userId, episode.getTitle().getId(), episodeId, Instant.now());
 
         recomputeSeriesStatus(userId, episode.getTitle());
         return true;
@@ -477,6 +514,9 @@ public class WatchlistService {
         Episode episode = event.getEpisode();
         Title title = event.getTitle();
         watchEvents.delete(event);
+        // So no sync brings this viewing back (#187). Marks the whole episode
+        // or film: older viewings of it a sync has not brought yet stay out too.
+        unwatched.mark(userId, title.getId(), episode == null ? null : episode.getId(), Instant.now());
 
         if (episode != null) {
             List<WatchEvent> remaining = watchEvents.findByUserIdAndEpisodeId(userId, episode.getId());
