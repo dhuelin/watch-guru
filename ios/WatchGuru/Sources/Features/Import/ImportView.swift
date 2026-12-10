@@ -206,20 +206,25 @@ private struct PreviewList: View {
 
                 if !matched.isEmpty {
                     Section("Ready to import") {
-                        let summary = model.summary(of: matched)
+                        // Every selected row, including a choice made above.
+                        let summary = model.summary(of: preview.rows)
+                        if summary.isEmpty {
+                            Text("Nothing selected").foregroundStyle(.secondary)
+                        }
                         if summary.episodes > 0 {
                             LabeledContent("Episodes", value: summary.episodes.formatted())
-                            LabeledContent("Shows", value: summary.shows.formatted())
+                            LabeledContent("Across shows", value: summary.shows.formatted())
                         }
                         if summary.titles > 0 {
-                            LabeledContent("Movies and series", value: summary.titles.formatted())
+                            LabeledContent("Titles", value: summary.titles.formatted())
                         }
                         if summary.watchlist > 0 {
-                            LabeledContent("To your Watchlist", value: summary.watchlist.formatted())
+                            LabeledContent("For your Watchlist", value: summary.watchlist.formatted())
                         }
                         Button(showingMatched ? "Hide the list" : "Review the list (\(matched.count))") {
                             showingMatched.toggle()
                         }
+                        .accessibilityValue(showingMatched ? Text("Expanded") : Text("Collapsed"))
                         if showingMatched {
                             ForEach(matched, id: \.sourceRef) { row in
                                 MatchedRow(row: row, model: model)
@@ -230,9 +235,10 @@ private struct PreviewList: View {
 
                 if !unmatched.isEmpty {
                     Section {
-                        Button(showingUnmatched ? "Hide the list" : "Not found (\(unmatched.count))") {
+                        Button(showingUnmatched ? "Hide the list" : "Show the list") {
                             showingUnmatched.toggle()
                         }
+                        .accessibilityValue(showingUnmatched ? Text("Expanded") : Text("Collapsed"))
                         if showingUnmatched {
                             ForEach(unmatched, id: \.sourceRef) { row in
                                 VStack(alignment: .leading, spacing: 2) {
@@ -244,6 +250,8 @@ private struct PreviewList: View {
                                 .foregroundStyle(.secondary)
                             }
                         }
+                    } header: {
+                        Text("Not found (\(unmatched.count))")
                     } footer: {
                         Text("These could not be matched to a title, so they cannot be imported. Nothing is lost — you can add them by hand later.")
                     }

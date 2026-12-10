@@ -297,7 +297,6 @@
     </plurals>
     <string name="import_section_matched">Ready to import</string>
     <string name="import_section_ambiguous">Needs a choice</string>
-    <string name="import_section_unmatched">Not found</string>
     <string name="import_ambiguous_hint">More than one title matches. Pick the right one, or leave it out.</string>
     <string name="import_unmatched_hint">These could not be matched to a title, so they cannot be imported. Nothing is lost -- you can add them by hand later.</string>
     <string name="import_row_watched_on">Watched %1$s</string>
@@ -313,10 +312,12 @@
     <string name="error_import_partial">The import stopped part-way. Import the same file again to add the rest; nothing is added twice.</string>
     <string name="import_committing_progress">Importing… %1$d of %2$d</string>
     <string name="error_import_matching_stopped">Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.</string>
+    <string name="state_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
     <string name="import_summary_episodes">Episodes</string>
-    <string name="import_summary_shows">Shows</string>
-    <string name="import_summary_titles">Movies and series</string>
-    <string name="import_summary_watchlist">To your Watchlist</string>
+    <string name="import_summary_shows">Across shows</string>
+    <string name="import_summary_titles">Titles</string>
+    <string name="import_summary_watchlist">For your Watchlist</string>
     <string name="import_hide_list">Hide the list</string>
     <string name="import_review_list">Review the list (%1$d)</string>
     <string name="import_show_list">Show the list</string>

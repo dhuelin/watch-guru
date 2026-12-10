@@ -41,6 +41,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -257,7 +259,8 @@ private fun Preview(
     val matched = groups[ImportRowResponse.Status.MATCHED].orEmpty()
     val ambiguous = groups[ImportRowResponse.Status.AMBIGUOUS].orEmpty()
     val unmatched = groups[ImportRowResponse.Status.UNMATCHED].orEmpty()
-    val summary = remember(matched, chosen) { importSummary(matched, chosen) }
+    // Every selected row, including a choice made under "Needs a choice".
+    val summary = remember(preview, chosen) { importSummary(preview.rows, chosen) }
     // Nobody wants to read ten thousand rows to agree with them: what matched
     // is counted, and the list is a tap away for the rare wrong match.
     var showingMatched by rememberSaveable { mutableStateOf(false) }
@@ -322,6 +325,14 @@ private fun Preview(
 
             if (matched.isNotEmpty()) {
                 item { SectionHeader(title = stringResource(R.string.import_section_matched)) }
+                if (summary.isEmpty) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.import_none_selected),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 if (summary.episodes > 0) {
                     item { SummaryLine(stringResource(R.string.import_summary_episodes), summary.episodes) }
                     item { SummaryLine(stringResource(R.string.import_summary_shows), summary.shows) }
@@ -333,7 +344,11 @@ private fun Preview(
                     item { SummaryLine(stringResource(R.string.import_summary_watchlist), summary.watchlist) }
                 }
                 item {
-                    TextButton(onClick = { showingMatched = !showingMatched }) {
+                    val state = expandedState(showingMatched)
+                    TextButton(
+                        onClick = { showingMatched = !showingMatched },
+                        modifier = Modifier.semantics { stateDescription = state },
+                    ) {
                         Text(
                             if (showingMatched) {
                                 stringResource(R.string.import_hide_list)
@@ -362,7 +377,11 @@ private fun Preview(
                     )
                 }
                 item {
-                    TextButton(onClick = { showingUnmatched = !showingUnmatched }) {
+                    val state = expandedState(showingUnmatched)
+                    TextButton(
+                        onClick = { showingUnmatched = !showingUnmatched },
+                        modifier = Modifier.semantics { stateDescription = state },
+                    ) {
                         Text(
                             if (showingUnmatched) {
                                 stringResource(R.string.import_hide_list)
@@ -416,13 +435,20 @@ private fun Preview(
     }
 }
 
+/** What a show/hide button says to TalkBack about its list. */
+@Composable
+private fun expandedState(expanded: Boolean): String =
+    stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
+
 /** One count in the summary: a label and a number, aligned. */
 @Composable
 private fun SummaryLine(label: String, count: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 4.dp)
+            // One stop for TalkBack: "Episodes, 1,234", not two.
+            .semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(text = label, style = MaterialTheme.typography.bodyLarge)

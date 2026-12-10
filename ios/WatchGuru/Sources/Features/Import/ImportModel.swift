@@ -116,6 +116,8 @@ final class ImportModel {
         var shows = 0
         var titles = 0
         var watchlist = 0
+
+        var isEmpty: Bool { episodes == 0 && titles == 0 && watchlist == 0 }
     }
 
     /// Counts only what is still selected, so switching a row off in the

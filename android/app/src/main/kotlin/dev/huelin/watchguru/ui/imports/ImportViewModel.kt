@@ -45,7 +45,9 @@ sealed interface ImportStage {
 }
 
 /** What the selected rows add up to, shown in place of a list of them. */
-data class ImportSummary(val episodes: Int, val shows: Int, val titles: Int, val watchlist: Int)
+data class ImportSummary(val episodes: Int, val shows: Int, val titles: Int, val watchlist: Int) {
+    val isEmpty: Boolean get() = episodes == 0 && titles == 0 && watchlist == 0
+}
 
 /**
  * Counts only rows still selected, so switching one off in the list shows in
