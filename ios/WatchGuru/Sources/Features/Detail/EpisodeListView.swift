@@ -1,95 +1,133 @@
 import SwiftUI
 import WatchGuruAPI
 
-/// A season, collapsed to a header until opened.
+/// The episode list of a series: a row of season chips, the chosen season's
+/// count with its "Mark season watched" button, then that season's episodes.
 ///
-/// Long-running series have twenty seasons; rendering every episode of every
-/// one at once is both slow and unreadable.
+/// One season at a time: long-running series have twenty, and rendering every
+/// episode of every one at once is both slow and unreadable. Chips rather than
+/// collapsible headers, so moving between seasons is one tap and the list
+/// never closes on someone.
 ///
-/// Meant for a List: the header, each episode and the closing divider are
-/// separate rows, so each episode can have swipe actions of its own.
-struct SeasonSection: View {
-    let season: SeasonResponse
-    let isExpanded: Bool
+/// Meant for a List: the chips, the summary and each episode are rows of
+/// their own, so each episode can have swipe actions.
+struct SeasonEpisodes: View {
+    let seasons: [SeasonResponse]
+    let selected: Int?
+    /// The episode the big button would mark, for its badge here.
+    let nextEpisodeId: Int64?
+    let fallbackStillURL: URL?
     let isMarking: Bool
-    let toggle: () -> Void
+    let select: (Int) -> Void
     let markWatched: (EpisodeResponse) -> Void
     let markUpTo: (EpisodeResponse) -> Void
-    let markSeason: () -> Void
+    let markSeason: (SeasonResponse) -> Void
     let openEpisode: (EpisodeResponse) -> Void
 
     var body: some View {
-        // A Section, so the List lays out the header, each episode and the
-        // divider as rows of their own.
-        Section {
-            HStack(spacing: 0) {
-                Button(action: toggle) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(title).font(.headline)
-                            Text(subtitle)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                            .foregroundStyle(.secondary)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.vertical, 10)
-                .accessibilityLabel(isExpanded ? Text("Collapse \(title)") : Text("Expand \(title)"))
+        let ordered = Self.ordered(seasons)
+        let season = ordered.first { $0.seasonNumber == selected } ?? ordered.first
 
-                // A menu rather than a bare button: marking a whole season is
-                // too big to sit one stray tap away, and a menu leaves room for
-                // more season actions later.
-                if canMarkSeason {
-                    Menu {
-                        Button(action: markSeason) {
-                            Label("Mark season watched", systemImage: "checkmark.circle")
+        Group {
+            // A single season needs no picker.
+            if ordered.count > 1 {
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(ordered, id: \.seasonNumber) { item in
+                                FilterChip(
+                                    title: Text(verbatim: Self.title(of: item)),
+                                    isSelected: item.seasonNumber == season?.seasonNumber,
+                                    systemImage: Self.isFinished(item) ? "checkmark" : nil
+                                ) {
+                                    select(item.seasonNumber)
+                                }
+                                .accessibilityValue(Self.isFinished(item) ? Text("Watched") : Text(verbatim: ""))
+                                .id(item.seasonNumber)
+                            }
                         }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.title3)
-                            .foregroundStyle(.secondary)
-                            .frame(width: 44, height: 44)
+                        .padding(.horizontal, 16)
                     }
-                    .menuStyle(.button)
-                    .buttonStyle(.borderless)
-                    .disabled(isMarking)
-                    .accessibilityLabel(Text("Actions for \(title)"))
+                    // The season holding the next episode can be the twelfth:
+                    // bring the chosen chip into view, not only the first few.
+                    .onAppear {
+                        if let number = season?.seasonNumber { proxy.scrollTo(number, anchor: .center) }
+                    }
                 }
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
             }
-            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 8))
 
-            if isExpanded {
+            if let season {
+                SeasonSummary(season: season, isMarking: isMarking) { markSeason(season) }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+
                 ForEach(season.episodes, id: \.id) { episode in
-                    EpisodeRow(episode: episode, isMarking: isMarking) {
+                    EpisodeRow(
+                        episode: episode,
+                        isNext: episode.id == nextEpisodeId,
+                        fallbackStillURL: fallbackStillURL,
+                        isMarking: isMarking
+                    ) {
                         markWatched(episode)
                     } markUpTo: {
                         markUpTo(episode)
                     } open: {
                         openEpisode(episode)
                     }
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .listRowInsets(EdgeInsets(top: 2, leading: 12, bottom: 2, trailing: 12))
                 }
             }
-
-            // In a VStack: a List row lays out horizontally, and a bare
-            // Divider there is drawn as a vertical rule.
-            VStack { Divider() }
-                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
         }
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
     }
 
-    private var canMarkSeason: Bool { TitleDetailModel.canMarkSeason(season) }
+    /// The main run in order, then specials: season 0 comes first from the
+    /// provider, but almost nobody starts a series there.
+    static func ordered(_ seasons: [SeasonResponse]) -> [SeasonResponse] {
+        seasons.filter { $0.seasonNumber > 0 } + seasons.filter { $0.seasonNumber == 0 }
+    }
 
-    private var title: String {
+    static func title(of season: SeasonResponse) -> String {
         if season.seasonNumber == 0 { return String(localized: "Specials") }
-        // The provider's own season name where it has one; it arrives in
-        // whatever language the catalogue was requested in.
-        return season.name ?? String(localized: "Season \(season.seasonNumber)")
+        // "Season 2" rather than the provider's season name: a chip has room
+        // for a few words, and names like "The Final Chapter" lose the order.
+        return String(localized: "Season \(season.seasonNumber)")
+    }
+
+    /// Every aired episode watched, and at least one aired.
+    static func isFinished(_ season: SeasonResponse) -> Bool {
+        season.airedEpisodes > 0 && season.watchedEpisodes >= season.airedEpisodes
+    }
+}
+
+/// The chosen season's count, and the one action on a whole season.
+///
+/// A button rather than a menu holding it: a menu with a single item is an
+/// extra tap for nothing. It names what it does, so it is not mistaken for
+/// the episode ticks.
+private struct SeasonSummary: View {
+    let season: SeasonResponse
+    let isMarking: Bool
+    let markSeason: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(subtitle)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if TitleDetailModel.canMarkSeason(season) {
+                Button(action: markSeason) {
+                    Label("Mark season watched", systemImage: "checkmark.circle")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+                .disabled(isMarking)
+            }
+        }
     }
 
     private var subtitle: String {
@@ -107,67 +145,60 @@ struct SeasonSection: View {
     }
 }
 
-/// One episode.
+/// One episode: its still, code and length, name, a status line, and the
+/// watched control.
 ///
 /// The watched control is the highest-traffic thing in the app, so it gets a
 /// 44pt target and an accessibility label naming the episode rather than
-/// announcing "button".
+/// announcing "button". The next episode is tinted and badged, so it can be
+/// found in a long season at a glance.
 private struct EpisodeRow: View {
     let episode: EpisodeResponse
+    let isNext: Bool
+    let fallbackStillURL: URL?
     let isMarking: Bool
     let markWatched: () -> Void
     let markUpTo: () -> Void
     let open: () -> Void
 
+    @ScaledMetric(relativeTo: .subheadline) private var stillWidth: CGFloat = 104
+
     var body: some View {
-        HStack(spacing: 8) {
-            Button(action: markWatched) {
-                Image(systemName: episode.watched ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(episode.watched ? Color.accentColor : Color.secondary)
-                    .frame(width: 44, height: 44)
-            }
-            .buttonStyle(.plain)
-            // An unaired episode cannot be watched, so the control is disabled
-            // rather than offering an action the server would reject. A watched
-            // one now toggles back, which is the common correction.
-            .disabled(!episode.aired || isMarking)
-            .accessibilityLabel(
-                episode.watched
-                    ? Text("Mark \(episode.code) unwatched")
-                    : Text("Mark \(episode.code) watched")
-            )
-
-            // The rest of the row opens the episode: its plot, still and
-            // air date have nowhere else to go.
+        HStack(spacing: 12) {
+            // The rest of the row opens the episode: its plot, still and air
+            // date have nowhere else to go.
             Button(action: open) {
-                HStack {
+                HStack(spacing: 12) {
+                    still
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(label)
-                            .font(.subheadline)
-                            .lineLimit(1)
-                            .foregroundStyle(episode.aired ? .primary : .secondary)
-
-                        if !episode.aired {
-                            // A String built here, so it is looked up here: Text(String)
-                            // would show it verbatim, in English, in every language.
-                            Text(episode.airDate.map { String(localized: "Airs \($0.formatted(.dateTime.day().month().year()))") }
-                                 ?? String(localized: "Not yet aired"))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        } else if episode.watchCount > 1 {
-                            Text("Watched \(episode.watchCount) times")
-                                .font(.caption2)
+                        Text(verbatim: caption)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Text(verbatim: episode.name ?? episode.code)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(2)
+                            .foregroundStyle(episode.watched || !episode.aired ? .secondary : .primary)
+                        if let status {
+                            Text(verbatim: status)
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
-
-                    Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityHint(Text("Shows the episode's details"))
+
+            watchedControl
+        }
+        .padding(8)
+        .background {
+            if isNext {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.12))
+            }
         }
         .contentShape(Rectangle())
         // Swipe rather than an overflow button: it is the gesture iOS users
@@ -200,9 +231,78 @@ private struct EpisodeRow: View {
         }
     }
 
-    private var label: String {
-        if let name = episode.name { return "\(episode.code) · \(name)" }
-        return episode.code
+    private var still: some View {
+        StillView(
+            url: episode.stillUrl.flatMap(URL.init(string:)),
+            fallbackURL: fallbackStillURL,
+            title: episode.name ?? episode.code
+        )
+        .frame(width: min(stillWidth, 160))
+        .opacity(episode.watched ? 0.55 : 1)
+        .overlay(alignment: .bottomLeading) {
+            if isNext {
+                Text("Up Next")
+                    .font(.caption2.weight(.heavy))
+                    .textCase(.uppercase)
+                    .foregroundStyle(Color.onAccent)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .padding(5)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+    }
+
+    /// Filled once watched; a strong ring on the next episode, a faint one
+    /// on the rest. An unaired episode cannot be watched, so the control is
+    /// disabled rather than offering an action the server would reject. A
+    /// watched one toggles back, which is the common correction.
+    private var watchedControl: some View {
+        Button(action: markWatched) {
+            Image(systemName: "checkmark")
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(episode.watched ? Color.onAccent : (isNext ? Color.accentColor : Color.secondary.opacity(0.6)))
+                .frame(width: 44, height: 44)
+                .background {
+                    if episode.watched {
+                        Circle().fill(Color.accentColor)
+                    } else {
+                        Circle().strokeBorder(
+                            isNext ? Color.accentColor : Color.secondary.opacity(0.4),
+                            lineWidth: isNext ? 2 : 1.5)
+                    }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!episode.aired || isMarking)
+        .opacity(episode.aired ? 1 : 0.4)
+        .accessibilityLabel(
+            episode.watched
+                ? Text("Mark \(episode.code) unwatched")
+                : Text("Mark \(episode.code) watched")
+        )
+    }
+
+    /// "S02E03 · 47 min".
+    private var caption: String {
+        guard let minutes = episode.runtimeMinutes, minutes > 0 else { return episode.code }
+        return [episode.code, String(localized: "\(minutes) min")].joined(separator: " · ")
+    }
+
+    /// When it airs, or how often it was watched; nil when there is nothing
+    /// to add. A String built here, so it is looked up here: Text(String)
+    /// would show it verbatim, in English, in every language.
+    private var status: String? {
+        if !episode.aired {
+            return episode.airDate.map { String(localized: "Airs \($0.formatted(.dateTime.day().month().year()))") }
+                ?? String(localized: "Not yet aired")
+        }
+        if episode.watchCount > 1 {
+            return String(localized: "Watched \(episode.watchCount) times")
+        }
+        return nil
     }
 }
 

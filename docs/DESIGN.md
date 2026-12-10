@@ -115,6 +115,7 @@ edge read as a settings page, however nicely they are carded.
 | Search results for a query | Rows (`CardRow`): year, type and rating tell two matches apart | `RowCard`s |
 | Profile | Initials avatar; rows with a coloured `SettingsLabel` icon tile | `InitialsAvatar`; `IconTile` in each `NavRow` |
 | Title screen header | `BackdropView`, 240pt, poster over its faded lower edge | `Backdrop` and `DetailHeader`, 240dp |
+| Title screen episodes | `FilterChip` row of seasons (specials last, a tick on finished ones), the season's count with a direct "Mark season watched" button, then rows with a 16:9 `StillView` thumbnail; the next episode is tinted with an UP NEXT badge | The same: `FilterChip` row, `TextButton`, `Still` thumbnails |
 | Other screens (forms, settings) | System grouped style | Material defaults on `background` |
 
 **Text on artwork only over a scrim.** A hero card's title and episode sit on
@@ -125,6 +126,10 @@ on an image.
 
 **Mark watched stays a visible button** on every card and queue row: filled
 on artwork, outlined in a list, 44pt / 48dp.
+
+**No menu with a single item.** If an overflow menu would hold one action,
+show that action as a labelled button instead; a menu earns its tap only
+when it holds a choice.
 
 ## Ratings
 
@@ -258,7 +263,7 @@ shifts sideways as it counts from 9 to 10 looks broken.
 |---|---|
 | Library | Poster grid, 3 columns on a phone, adaptive on tablets |
 | Search results | Row: poster thumbnail, title, year, type badge |
-| Episode row | Number, name, air date, watched control |
+| Episode row | Still, code and length, name, air date or watch count, watched control |
 
 The episode row is the highest-traffic control in the app. Its watched
 affordance must be **at least 44pt (iOS) / 48dp (Android)**, which is larger

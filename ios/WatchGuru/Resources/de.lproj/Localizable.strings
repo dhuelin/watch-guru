@@ -79,7 +79,6 @@
 "Episodes" = "Folgen";
 "Mark all up to here" = "Alle bis hierhin als gesehen markieren";
 "Mark season watched" = "Staffel als gesehen markieren";
-"Actions for %@" = "Aktionen für %@";
 "Shows the episode's details" = "Zeigt die Details der Folge";
 "No description yet." = "Noch keine Beschreibung.";
 "Mark" = "Markieren";
@@ -568,8 +567,6 @@
    shown through Text(String), a ternary or a `+`, which SwiftUI shows verbatim,
    so the call sites changed as well as this file. */
 "Poster for %@" = "Poster zu %@";
-"Collapse %@" = "%@ einklappen";
-"Expand %@" = "%@ ausklappen";
 "Mark %@ unwatched" = "%@ als ungesehen markieren";
 "Mark %@ watched" = "%@ als gesehen markieren";
 "Airs %@" = "Läuft am %@";

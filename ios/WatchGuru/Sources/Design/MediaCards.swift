@@ -84,22 +84,33 @@ struct FilterChip: View {
     /// looked up.
     let title: Text
     let isSelected: Bool
+    /// A small symbol in front of the title, such as the tick on a season
+    /// already watched; nil for none.
+    var systemImage: String? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            title
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14)
-                .frame(minHeight: 36)
-                .foregroundStyle(isSelected ? Color.onAccent : Color.primary)
-                .background {
-                    Capsule().fill(isSelected ? Color.accentColor : Color.cardBackground)
+            HStack(spacing: 5) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(isSelected ? Color.onAccent : Color.accentColor)
+                        .accessibilityHidden(true)
                 }
-                .overlay {
-                    Capsule().strokeBorder(isSelected ? Color.clear : Color.secondary.opacity(0.3))
-                }
-                .contentShape(Capsule())
+                title
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .foregroundStyle(isSelected ? Color.onAccent : Color.primary)
+            .background {
+                Capsule().fill(isSelected ? Color.accentColor : Color.cardBackground)
+            }
+            .overlay {
+                Capsule().strokeBorder(isSelected ? Color.clear : Color.secondary.opacity(0.3))
+            }
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

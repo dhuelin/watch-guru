@@ -12,8 +12,9 @@ final class TitleDetailModel {
     private(set) var isMarking = false
     /// Nil for films, which have no seasons.
     private(set) var seasons: SeasonsResponse?
-    /// Which season is open. Defaults to the one holding the next episode.
-    var expandedSeason: Int?
+    /// Which season's episodes are shown. Defaults to the one holding the
+    /// next episode.
+    var selectedSeason: Int?
     /// What happened to the last film viewing logged here, if any.
     private(set) var filmLog: FilmLog?
     /// The episode just marked with the big button, for the sheet that
@@ -347,11 +348,11 @@ final class TitleDetailModel {
     private func refreshSeasons() async {
         seasons = try? await client.seasons(titleId: titleId)
 
-        if expandedSeason == nil, let seasons {
+        if selectedSeason == nil, let seasons {
             // Open the season holding the next episode, so the thing the user
             // came to do is already on screen.
             let next = progress?.nextEpisodeId
-            expandedSeason = seasons.seasons
+            selectedSeason = seasons.seasons
                 .first { season in season.episodes.contains { $0.id == next } }?.seasonNumber
                 ?? seasons.seasons.first { $0.seasonNumber > 0 }?.seasonNumber
         }

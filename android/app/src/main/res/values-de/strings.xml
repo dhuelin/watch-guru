@@ -219,8 +219,6 @@
         <item quantity="other">%1$d von %2$d Folgen gesehen</item>
     </plurals>
     <string name="cd_mark_next_episode">%1$s von %2$s als gesehen markieren</string>
-    <string name="cd_expand_season">Staffel aufklappen</string>
-    <string name="cd_collapse_season">Staffel zuklappen</string>
     <string name="cd_more_actions">Weitere Aktionen für %1$s</string>
     <string name="cd_your_rating">Deine Bewertung von zehn</string>
     <string name="cd_loading">Wird geladen</string>
@@ -305,6 +303,7 @@
     <string name="season_progress">%1$d von %2$d gesehen</string>
     <string name="season_progress_specials">%1$d von %2$d gesehen · zählt nicht zum Fortschritt</string>
     <string name="episode_airs_on">Läuft am %1$s</string>
+    <string name="episode_up_next_badge">Als Nächstes</string>
     <string name="episode_not_aired">Noch nicht ausgestrahlt</string>
     <string name="title_episodes">Folgen</string>
     <plurals name="episode_progress">

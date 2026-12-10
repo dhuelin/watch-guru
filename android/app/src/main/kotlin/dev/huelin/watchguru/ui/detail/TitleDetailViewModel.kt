@@ -110,9 +110,9 @@ class TitleDetailViewModel @Inject constructor(
     private val _seasons = MutableStateFlow<SeasonsResponse?>(null)
     val seasons: StateFlow<SeasonsResponse?> = _seasons.asStateFlow()
 
-    /** Which season is expanded. Defaults to the one holding the next episode. */
-    private val _expandedSeason = MutableStateFlow<Int?>(null)
-    val expandedSeason: StateFlow<Int?> = _expandedSeason.asStateFlow()
+    /** Which season's episodes are shown. Defaults to the one holding the next episode. */
+    private val _selectedSeason = MutableStateFlow<Int?>(null)
+    val selectedSeason: StateFlow<Int?> = _selectedSeason.asStateFlow()
 
     /**
      * The load in flight, so a newer one can cancel it.
@@ -189,8 +189,8 @@ class TitleDetailViewModel @Inject constructor(
         }
     }
 
-    fun toggleSeason(seasonNumber: Int) {
-        _expandedSeason.value = if (_expandedSeason.value == seasonNumber) null else seasonNumber
+    fun selectSeason(seasonNumber: Int) {
+        _selectedSeason.value = seasonNumber
     }
 
     /** Marks or unmarks one episode. */
@@ -388,11 +388,11 @@ class TitleDetailViewModel @Inject constructor(
     private suspend fun refreshSeasons() {
         _seasons.value = when (val result = repository.seasons(titleId)) {
             is ApiResult.Success -> result.value.also { response ->
-                if (_expandedSeason.value == null) {
+                if (_selectedSeason.value == null) {
                     // Open the season holding the next episode, so the thing
                     // the user came to do is already on screen.
                     val next = _progress.value?.nextEpisodeId
-                    _expandedSeason.value = response.seasons
+                    _selectedSeason.value = response.seasons
                         .firstOrNull { season -> season.episodes.any { it.id == next } }
                         ?.seasonNumber
                         ?: response.seasons.firstOrNull { it.seasonNumber > 0 }?.seasonNumber
