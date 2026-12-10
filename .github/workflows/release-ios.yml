@@ -5,9 +5,12 @@ name: Release iOS
 # processing (5 to 30 minutes). Uploading publishes nothing: a build reaches
 # the App Store only when it is submitted for review by hand.
 #
-#   - every merge to dev that touches the iOS app -> TestFlight
-#   - a v* tag on main                             -> TestFlight (the release build)
-#   - "Run workflow" from dev or main
+#   - nightly, from dev, only if the iOS app changed (ios-nightly.yml)
+#   - "Run workflow" from dev or main ("build now", always builds)
+#   - a v* tag on main                  -> TestFlight (the release build)
+#
+# A merge to dev does not build any more: several merges an evening meant
+# several builds and TestFlight updates (issue #191).
 #
 # Same approach as the Schuessele app: a GitHub macOS runner with Xcode's
 # cloud signing and an App Store Connect API key, so no certificate or
@@ -22,18 +25,12 @@ name: Release iOS
 # it sends no failure e-mails.
 on:
   push:
-    branches: [dev]
     tags: ['v*']
-    # GitHub ignores path filters for tags: a tag always builds.
-    paths:
-      - 'ios/**'
-      - 'tools/**'
-      - 'VERSION'
-      - '.github/workflows/release-ios.yml'
+  # Also started every night by ios-nightly.yml, when dev changed the app.
   workflow_dispatch:
 
-# Two quick merges to dev: the second build replaces the first, so only the
-# newest code is built. A tag build is never cancelled.
+# A newer dev build replaces one still running, so only the newest code is
+# built. A tag build is never cancelled.
 concurrency:
   group: release-ios-${{ github.ref }}
   cancel-in-progress: ${{ github.ref == 'refs/heads/dev' }}
