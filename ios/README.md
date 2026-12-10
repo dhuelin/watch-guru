@@ -22,6 +22,25 @@ with `cd backend && ./mvnw spring-boot:run`. A physical device will not resolve
 `localhost` — that is the usual first surprise; point it at your machine's LAN
 address.
 
+## Preview a pull request on your Mac
+
+```bash
+tools/preview-ios.sh 181        # pull request #181
+tools/preview-ios.sh dev        # a branch
+tools/preview-ios.sh            # whatever is checked out
+tools/preview-ios.sh --ipad 181 # on an iPad simulator
+```
+
+It checks the PR or branch out into its own worktree under
+`~/Library/Caches/watch-guru-preview` (your checkout is never touched),
+generates the project, builds the Release configuration for the newest iPhone
+simulator and launches it. Release, like TestFlight, so it talks to the live
+backend and you sign in with your real account; a change that also needs a
+backend change works fully only after a backend deploy. `--local` builds Debug
+against `http://localhost:8080` instead. The first build takes a few minutes,
+later ones reuse the cache. Needs Xcode signed in to the team (for Sign in with
+Apple) and `brew install xcodegen` (optionally `xcbeautify`).
+
 ## What has actually been verified
 
 | | State |

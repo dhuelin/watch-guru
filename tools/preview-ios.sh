@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Preview the iOS app from any pull request or branch in the iPhone simulator.
+#
+#   tools/preview-ios.sh            # what is checked out right now
+#   tools/preview-ios.sh 181        # pull request #181
+#   tools/preview-ios.sh dev        # a branch
+#   tools/preview-ios.sh --ipad 181
+#
+# Needs macOS with Xcode and XcodeGen (brew install xcodegen). A PR or branch
+# is checked out into a separate worktree under ~/Library/Caches, so your own
+# checkout, its branch and any uncommitted work are never touched.
+#
+# By default it builds the Release configuration, the one TestFlight gets, so
+# the app talks to the live backend (watch-guru-api.fly.dev) and you sign in
+# with your real account. A change that also needs new backend endpoints only
+# works fully after a backend deploy from main. --local builds Debug instead,
+# which talks to a backend on http://localhost:8080
+# (cd backend && ./mvnw spring-boot:run).
+#
+# Options:
+#   --ipad            use an iPad simulator instead of an iPhone
+#   --device NAME     use the simulator with this exact name ("iPhone 17 Pro")
+#   --local           Debug build against localhost:8080
+#   --no-sign         skip code signing (no Xcode account needed, but Sign in
+#                     with Apple and the widget's shared keychain will not work)
+#   -h, --help        show this
+set -euo pipefail
+
+usage() { sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p;}' "$0"; }
+
+family=iPhone
+device_name=
+configuration=Release
+sign=yes
+target=
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --ipad) family=iPad ;;
+    --device) device_name="${2:?--device needs a simulator name}"; shift ;;
+    --local) configuration=Debug ;;
+    --no-sign) sign=no ;;
+    -h|--help) usage; exit 0 ;;
+    -*) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+    *)
+      [[ -z "$target" ]] || { echo "Give one PR number or branch, not two." >&2; exit 2; }
+      target="$1" ;;
+  esac
+  shift
+done
+
+die() { echo "error: $*" >&2; exit 1; }
+step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+
+[[ "$(uname -s)" == Darwin ]] || die "this needs a Mac with Xcode."
+command -v xcodebuild >/dev/null || die "Xcode is not installed (App Store, then: sudo xcode-select -s /Applications/Xcode.app)."
+command -v xcodegen >/dev/null || die "XcodeGen is missing: brew install xcodegen"
+
+repo="$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)"
+cache="$HOME/Library/Caches/watch-guru-preview"
+mkdir -p "$cache"
+
+# --- Source -----------------------------------------------------------------
+if [[ -z "$target" ]]; then
+  src="$repo"
+  step "Building what is checked out in $repo ($(git -C "$repo" rev-parse --abbrev-ref HEAD))"
+else
+  if [[ "$target" =~ ^#?[0-9]+$ ]]; then
+    number="${target#\#}"
+    ref="pull/$number/head"
+    label="PR #$number"
+  else
+    ref="refs/heads/$target"
+    label="branch $target"
+  fi
+  step "Fetching $label"
+  git -C "$repo" fetch --quiet origin "$ref" || die "could not fetch $label from origin."
+  commit="$(git -C "$repo" rev-parse FETCH_HEAD)"
+
+  # One worktree reused for every preview: the package cache and derived data
+  # stay warm, so the second preview builds in a fraction of the first's time.
+  src="$cache/worktree"
+  if ! git -C "$src" rev-parse --git-dir >/dev/null 2>&1; then
+    rm -rf "$src"
+    git -C "$repo" worktree prune
+    git -C "$repo" worktree add --quiet --detach "$src" "$commit"
+  else
+    # Generated files (the .xcodeproj, Info.plist, entitlements) are
+    # gitignored and rewritten below; nothing in here is anyone's work.
+    git -C "$src" checkout --quiet --force --detach "$commit"
+    git -C "$src" clean --quiet -fd
+  fi
+  echo "$label at $(git -C "$src" log -1 --format='%h %s')"
+fi
+
+# --- Project ----------------------------------------------------------------
+step "Generating the Xcode project"
+(cd "$src/ios" && xcodegen generate --quiet)
+
+# --- Simulator --------------------------------------------------------------
+step "Choosing a simulator"
+# Newest runtime first; a simulator that is already booted wins, so repeated
+# previews land in the window you are looking at.
+udid="$(xcrun simctl list devices available -j | /usr/bin/python3 -c '
+import json, re, sys
+family, wanted = sys.argv[1], sys.argv[2]
+runtimes = json.load(sys.stdin)["devices"]
+def version(runtime):
+    m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+    return (int(m.group(1)), int(m.group(2))) if m else None
+candidates = []
+for runtime, devices in runtimes.items():
+    v = version(runtime)
+    if v is None:
+        continue
+    for d in devices:
+        if wanted and d["name"] != wanted:
+            continue
+        if not wanted and not d["name"].startswith(family):
+            continue
+        # Prefer: booted, newest iOS, a "Pro" model (the common screen size).
+        candidates.append((d["state"] == "Booted", v, "Pro" in d["name"] and "Max" not in d["name"], d["udid"]))
+if not candidates:
+    sys.exit(1)
+print(max(candidates)[3])
+' "$family" "$device_name")" || die "no available ${device_name:-$family} simulator. Add one in Xcode > Settings > Components (iOS platform) or Window > Devices and Simulators."
+
+xcrun simctl list devices | grep "$udid" | sed 's/^ *//'
+xcrun simctl boot "$udid" 2>/dev/null || true   # already booted is fine
+open -a Simulator --args -CurrentDeviceUDID "$udid"
+
+# --- Build ------------------------------------------------------------------
+step "Building $configuration for the simulator (the first build takes a few minutes)"
+derived="$cache/DerivedData"
+args=(
+  build
+  -project "$src/ios/WatchGuru.xcodeproj"
+  -scheme WatchGuru
+  -configuration "$configuration"
+  -destination "id=$udid"
+  -derivedDataPath "$derived"
+  -skipPackagePluginValidation
+  -skipMacroValidation
+)
+[[ "$sign" == yes ]] || args+=(CODE_SIGNING_ALLOWED=NO)
+
+log="$cache/build.log"
+if command -v xcbeautify >/dev/null; then
+  xcodebuild "${args[@]}" 2>&1 | tee "$log" | xcbeautify --quiet || die "build failed; full log: $log"
+else
+  xcodebuild "${args[@]}" >"$log" 2>&1 || {
+    grep -E 'error:|BUILD FAILED' "$log" | tail -20 >&2
+    die "build failed; full log: $log (brew install xcbeautify for readable output)"
+  }
+fi
+
+app="$derived/Build/Products/$configuration-iphonesimulator/WatchGuru.app"
+[[ -d "$app" ]] || die "build finished but $app is missing."
+
+# --- Run --------------------------------------------------------------------
+step "Installing and launching"
+bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+xcrun simctl install "$udid" "$app"
+xcrun simctl launch "$udid" "$bundle_id" >/dev/null
+echo "Watch Guru is running in the simulator. Run this again with another PR or branch to switch."
