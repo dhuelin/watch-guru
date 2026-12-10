@@ -75,6 +75,7 @@
     <string name="welcome_highlight_where">Where to watch</string>
     <string name="welcome_highlight_friends">Friends</string>
     <string name="sign_in_progress">Signing in…</string>
+    <string name="action_sign_in_apple">Sign in with Apple</string>
     <string name="action_sign_in_google">Sign in with Google</string>
     <string name="action_sign_out">Sign out</string>
     <string name="action_delete_account">Delete account</string>
@@ -744,6 +745,8 @@
     <string name="signin_google_unavailable">Google sign-in isn\'t working in this version of Watch Guru. Please update the app or try again later.</string>
     <string name="signin_google_failed">Couldn\'t sign in with Google. Please try again.</string>
     <string name="signin_google_no_session">Signed in with Google, but Watch Guru couldn\'t start a session. Please try again.</string>
+    <string name="signin_apple_failed">Couldn\'t sign in with Apple. Please try again.</string>
+    <string name="signin_apple_no_session">Signed in with Apple, but Watch Guru couldn\'t start a session. Please try again.</string>
     <!-- The profile row that opens Android's own per-app language setting. -->
     <string name="profile_app_language">App language</string>
     <!-- What TalkBack reads for the monthly chart: every month and its hours. -->
