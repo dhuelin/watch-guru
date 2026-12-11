@@ -72,7 +72,7 @@ struct QuizListView: View {
                 } actions: {
                     if let titleId, canWrite {
                         Button("Write a quiz") { route = .write(titleId: titleId) }
-                            .buttonStyle(.borderedProminent)
+                            .prominentAction()
                     }
                 }
             case .content(let items), .refreshing(let items):
