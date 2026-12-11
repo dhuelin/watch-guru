@@ -36,14 +36,23 @@ final class SearchModel {
     /// The list on screen, chosen by the box rather than by whichever load
     /// finished last, narrowed to the scope while searching (#227).
     var visible: ViewState<[SearchHit]> {
-        guard isSearching else { return trending }
-        guard let type = scope.titleType else { return state }
-        switch state {
-        case .content(let hits), .refreshing(let hits):
+        Self.narrow(isSearching ? state : trending, to: scope)
+    }
+
+    /// A list narrowed to one scope. Trending too, so a scope tapped before
+    /// typing visibly does something (a Films or Series shelf).
+    nonisolated static func narrow(_ list: ViewState<[SearchHit]>, to scope: SearchScope) -> ViewState<[SearchHit]> {
+        guard let type = scope.titleType else { return list }
+        switch list {
+        case .content(let hits):
             let kept = hits.filter { $0.titleType == type }
             return kept.isEmpty ? .empty : .content(kept)
+        case .refreshing(let hits):
+            // Still loading: no "No results" flash while typing.
+            let kept = hits.filter { $0.titleType == type }
+            return kept.isEmpty ? .loading : .refreshing(kept)
         default:
-            return state
+            return list
         }
     }
 
