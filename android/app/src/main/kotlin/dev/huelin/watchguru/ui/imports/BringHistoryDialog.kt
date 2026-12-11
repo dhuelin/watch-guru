@@ -7,19 +7,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -28,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.navigation.compose.hiltViewModel
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.ui.profile.NavRow
 import dev.huelin.watchguru.ui.profile.TileColors
@@ -46,6 +50,14 @@ import dev.huelin.watchguru.ui.trakt.TraktScreen
 @Composable
 fun BringHistoryDialog(onDismiss: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(Page.LIST) }
+    // Each file row opens a fresh import, as on iOS: without a key every row
+    // would share one view model, and Letterboxd would open on the TV Time
+    // preview picked a moment ago.
+    var importSession by rememberSaveable { mutableIntStateOf(0) }
+    fun openImport() {
+        importSession += 1
+        page = Page.IMPORT
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -55,7 +67,10 @@ fun BringHistoryDialog(onDismiss: () -> Unit) {
             when (page) {
                 Page.IMPORT -> {
                     BackHandler { page = Page.LIST }
-                    ImportScreen(onBack = { page = Page.LIST })
+                    ImportScreen(
+                        onBack = { page = Page.LIST },
+                        viewModel = hiltViewModel(key = "bring-history-import-$importSession"),
+                    )
                 }
                 Page.TRAKT -> {
                     BackHandler { page = Page.LIST }
@@ -65,8 +80,10 @@ fun BringHistoryDialog(onDismiss: () -> Unit) {
                     topBar = {
                         TopAppBar(
                             title = { Text(stringResource(R.string.bring_history_title)) },
-                            actions = {
-                                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
+                            navigationIcon = {
+                                IconButton(onClick = onDismiss) {
+                                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.taste_close))
+                                }
                             },
                         )
                     },
@@ -76,14 +93,14 @@ fun BringHistoryDialog(onDismiss: () -> Unit) {
                             icon = Icons.Outlined.Tv,
                             title = stringResource(R.string.bring_history_tvtime),
                             supporting = stringResource(R.string.bring_history_tvtime_detail),
-                            onClick = { page = Page.IMPORT },
+                            onClick = { openImport() },
                             tint = TileColors.amber,
                         )
                         NavRow(
                             icon = Icons.Outlined.Movie,
                             title = stringResource(R.string.bring_history_letterboxd),
                             supporting = stringResource(R.string.bring_history_letterboxd_detail),
-                            onClick = { page = Page.IMPORT },
+                            onClick = { openImport() },
                             tint = TileColors.green,
                         )
                         NavRow(
@@ -91,14 +108,14 @@ fun BringHistoryDialog(onDismiss: () -> Unit) {
                             title = stringResource(R.string.title_trakt),
                             supporting = stringResource(R.string.bring_history_trakt_detail),
                             onClick = { page = Page.TRAKT },
-                            tint = TileColors.orange,
+                            tint = TileColors.red,
                         )
                         NavRow(
                             icon = Icons.Outlined.Description,
                             title = stringResource(R.string.bring_history_other),
                             supporting = stringResource(R.string.bring_history_other_detail),
-                            onClick = { page = Page.IMPORT },
-                            tint = TileColors.blue,
+                            onClick = { openImport() },
+                            tint = TileColors.grey,
                         )
                         Text(
                             stringResource(R.string.bring_history_footer),

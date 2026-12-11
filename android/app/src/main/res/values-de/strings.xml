@@ -919,7 +919,7 @@
     <!-- Bring your history (#254): the switcher's way in, on the taste welcome screen. -->
     <string name="bring_history_entry">Kommst du von TV Time, Trakt oder Letterboxd?</string>
     <string name="bring_history_title">Bring deinen Verlauf mit</string>
-    <string name="bring_history_footer">Fang mit allem an, was du schon gesehen hast. Nichts wird hinzugefügt, bevor du Ja sagst.</string>
+    <string name="bring_history_footer">Fang mit allem an, was du schon gesehen hast. Eine Datei zeigt dir, was sie hinzufügt, bevor etwas gespeichert wird.</string>
     <string name="bring_history_tvtime">TV Time</string>
     <string name="bring_history_tvtime_detail">Die Dateien, die du vor dem Ende von TV Time exportiert hast, oder aus TV Time Out</string>
     <string name="bring_history_letterboxd">Letterboxd</string>

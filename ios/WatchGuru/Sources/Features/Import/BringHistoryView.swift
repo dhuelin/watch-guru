@@ -16,18 +16,18 @@ struct BringHistoryView: View {
                 Section {
                     row("TV Time",
                         detail: "The files you exported before TV Time closed, or from TV Time Out",
-                        systemImage: "tv", tint: .brown) { ImportView() }
+                        systemImage: "tv.fill", tint: .brown) { ImportView() }
                     row("Letterboxd",
                         detail: "Settings › Import & Export on letterboxd.com, the ZIP as it is",
-                        systemImage: "film", tint: .mint) { ImportView() }
+                        systemImage: "film.fill", tint: .mint) { ImportView() }
                     row("Trakt",
                         detail: "Connect your account; your history keeps syncing",
                         systemImage: "arrow.triangle.2.circlepath", tint: .red) { TraktView() } // a11y: glyph on a fill
                     row("IMDb, Netflix or a CSV file",
                         detail: "Export it from the site, then choose the file here",
-                        systemImage: "doc", tint: .gray) { ImportView() }
+                        systemImage: "doc.fill", tint: .gray) { ImportView() }
                 } footer: {
-                    Text("Start with everything you have already watched. Nothing is added until you say yes.")
+                    Text("Start with everything you have already watched. A file shows what it adds before anything is saved.")
                 }
             }
             .navigationTitle("Bring your history")

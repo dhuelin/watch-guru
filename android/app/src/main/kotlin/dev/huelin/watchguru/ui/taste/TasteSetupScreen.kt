@@ -262,21 +262,22 @@ private fun WelcomeStep(viewModel: TasteViewModel) {
         ) {
             Text(stringResource(R.string.taste_get_started))
         }
+        // Somebody switching apps (#254) brings their history first, so the
+        // deck does not ask about titles they already logged. Right under the
+        // primary action, as the secondary choice, not fine print.
+        TextButton(
+            onClick = { bringingHistory = true },
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp),
+        ) {
+            Text(stringResource(R.string.bring_history_entry), textAlign = TextAlign.Center)
+        }
         Text(
             stringResource(R.string.taste_welcome_footer),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
         )
-        // Somebody switching apps (#254) brings their history first, so the
-        // deck does not ask about titles they already logged.
-        TextButton(
-            onClick = { bringingHistory = true },
-            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-        ) {
-            Text(stringResource(R.string.bring_history_entry), textAlign = TextAlign.Center)
-        }
     }
 }
 

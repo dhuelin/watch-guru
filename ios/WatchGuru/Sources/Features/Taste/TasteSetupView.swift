@@ -139,17 +139,24 @@ private struct TasteWelcomeStep: View {
             .controlSize(.large)
             .buttonBorderShape(.capsule)
             .padding(.top, 12)
+            // Somebody switching apps (#254) brings their history first, so
+            // the deck does not ask about titles they already logged. Right
+            // under the primary action, as the secondary choice, not fine print.
+            Button {
+                bringingHistory = true
+            } label: {
+                Text("Coming from TV Time, Trakt or Letterboxd?")
+                    .font(.subheadline.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .padding(.top, 4)
             Text("Takes about two minutes. You can do it again in Profile.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
-                .padding(.top, 10)
-            // Somebody switching apps (#254) brings their history first, so
-            // the deck does not ask about titles they already logged.
-            Button("Coming from TV Time, Trakt or Letterboxd?") { bringingHistory = true }
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: 44)
                 .padding(.top, 4)
         }
         .sheet(isPresented: $bringingHistory) {

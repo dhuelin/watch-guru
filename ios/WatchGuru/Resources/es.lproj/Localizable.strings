@@ -935,7 +935,7 @@
 /* MARK: Bring your history (#254) */
 "Coming from TV Time, Trakt or Letterboxd?" = "¿Vienes de TV Time, Trakt o Letterboxd?";
 "Bring your history" = "Trae tu historial";
-"Start with everything you have already watched. Nothing is added until you say yes." = "Empieza con todo lo que ya has visto. No se añade nada hasta que digas que sí.";
+"Start with everything you have already watched. A file shows what it adds before anything is saved." = "Empieza con todo lo que ya has visto. Un archivo te muestra lo que añade antes de guardar nada.";
 "TV Time" = "TV Time";
 "The files you exported before TV Time closed, or from TV Time Out" = "Los archivos que exportaste antes del cierre de TV Time, o desde TV Time Out";
 "Letterboxd" = "Letterboxd";

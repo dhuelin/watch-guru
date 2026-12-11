@@ -91,6 +91,10 @@ struct TraktView: View {
             return
         }
         await model.finish(callback: callback)
+        if model.firstSyncPending {
+            model.firstSyncPending = false
+            await model.syncNow()
+        }
     }
 
     private func form(status: TraktStatusResponse, model: TraktModel) -> some View {
