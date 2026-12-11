@@ -52,7 +52,7 @@ struct PlexAccountView: View {
                 Task { await model.load() }
             }
         }
-        .alert("That did not work", isPresented: Binding(
+        .alert("Couldn't update your Plex account", isPresented: Binding(
             get: { model?.failureMessage != nil },
             set: { if !$0 { model?.failureMessage = nil } }
         )) {

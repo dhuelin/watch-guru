@@ -36,6 +36,12 @@ struct TitleDetailView: View {
     /// current state from the list and a mark made in it shows at once.
     @State private var openEpisode: EpisodeRoute?
 
+    /// The title's TMDB page, for Share.
+    static func shareURL(for title: TitleResponse) -> URL? {
+        let kind = title.titleType == .tvSeries ? "tv" : "movie"
+        return URL(string: "https://www.themoviedb.org/\(kind)/\(title.providerId)")
+    }
+
     var body: some View {
         Group {
             if let model {
@@ -63,6 +69,15 @@ struct TitleDetailView: View {
                         }
                     } label: {
                         Label("Recommend", systemImage: "paperplane")
+                    }
+                }
+            }
+            // Share, as the TV app offers on every title (#234). TMDB's page,
+            // the one public page every title has. Last, as the HIG places Share.
+            if case .content(let title) = model?.state, let url = Self.shareURL(for: title) {
+                ToolbarItem(placement: .primaryAction) {
+                    ShareLink(item: url, subject: Text(verbatim: title.primaryTitle)) {
+                        Label("Share", systemImage: "square.and.arrow.up")
                     }
                 }
             }
@@ -540,6 +555,10 @@ private struct EpisodeProgressView: View {
                         setNotifying(!notifying)
                     } label: {
                         Image(systemName: notifying ? "bell.fill" : "bell")
+                            .contentTransition(.symbolEffect(.replace))
+                            // The change lands after a request, outside any
+                            // transaction; this makes the swap animate.
+                            .animation(.default, value: notifying)
                             .font(.title3)
                             .frame(width: 50, height: 50)
                             // On is told apart by more than the glyph: the
