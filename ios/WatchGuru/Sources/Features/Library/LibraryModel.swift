@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Observation
 import WatchGuruAPI
 
@@ -110,5 +111,80 @@ final class LibraryModel {
             if case .failed = await offline.removeFromLibrary(itemId: id) { refused = true }
         }
         if refused { await load() }
+    }
+}
+
+/// How the library is ordered (#228), chosen from the toolbar like the sort
+/// menu in Music's and TV's libraries. Kept per device.
+enum LibrarySort: String, CaseIterable, Identifiable {
+    /// The server's order: newest first (manual priority first, if any).
+    case recentlyAdded
+    case title
+    case rating
+    case releaseDate
+
+    var id: Self { self }
+
+    static let storageKey = "library.sort"
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .recentlyAdded: "Recently added"
+        case .title: "Title"
+        case .rating: "Your rating"
+        case .releaseDate: "Release date"
+        }
+    }
+
+    /// The items in this order. Stable for equal keys, so ties keep the
+    /// server's order.
+    func sorted(_ items: [WatchlistItemResponse]) -> [WatchlistItemResponse] {
+        let indexed = Array(items.enumerated())
+        func stable(_ before: (EnumeratedSequence<[WatchlistItemResponse]>.Element, EnumeratedSequence<[WatchlistItemResponse]>.Element) -> Bool?) -> [WatchlistItemResponse] {
+            indexed.sorted { a, b in before(a, b) ?? (a.offset < b.offset) }.map(\.element)
+        }
+        switch self {
+        case .recentlyAdded:
+            return items
+        case .title:
+            return stable { a, b in
+                let order = a.element.title.primaryTitle.localizedStandardCompare(b.element.title.primaryTitle)
+                return order == .orderedSame ? nil : order == .orderedAscending
+            }
+        case .rating:
+            // Rated first, highest first; unrated keep their order after.
+            return stable { a, b in
+                switch (a.element.userRating, b.element.userRating) {
+                case let (x?, y?): x == y ? nil : x > y
+                case (.some, nil): true
+                case (nil, .some): false
+                case (nil, nil): nil
+                }
+            }
+        case .releaseDate:
+            return stable { a, b in
+                switch (a.element.title.releaseDate, b.element.title.releaseDate) {
+                case let (x?, y?): x == y ? nil : x > y
+                case (.some, nil): true
+                case (nil, .some): false
+                case (nil, nil): nil
+                }
+            }
+        }
+    }
+}
+
+extension LibrarySort {
+
+    /// What the screen shows of the loaded items: matching the search box,
+    /// in this order (#228). Local: the library is already on the phone, so
+    /// searching it costs no request and works offline.
+    func arranged(_ items: [WatchlistItemResponse], query: String) -> [WatchlistItemResponse] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matching = needle.isEmpty ? items : items.filter { item in
+            item.title.primaryTitle.localizedStandardContains(needle)
+                || (item.title.originalTitle?.localizedStandardContains(needle) ?? false)
+        }
+        return sorted(matching)
     }
 }

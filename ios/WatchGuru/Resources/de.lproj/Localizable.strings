@@ -885,6 +885,13 @@
 "Expanded" = "Ausgeklappt";
 "Collapsed" = "Eingeklappt";
 
+/* Library search and sort (#228) */
+"Recently added" = "Zuletzt hinzugefügt";
+"Title" = "Titel";
+"Release date" = "Erscheinungsdatum";
+"Grid" = "Raster";
+"View options" = "Darstellungsoptionen";
+
 /* Undo after marking watched (#224) */
 "Undo" = "Rückgängig";
 "Undone" = "Rückgängig gemacht";
