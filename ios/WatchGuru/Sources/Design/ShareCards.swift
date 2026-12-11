@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Which card was shared, for the `share_card` event (#257). Never which
 /// title or whose profile.
@@ -71,42 +72,68 @@ struct ShareCardPoster: View {
 }
 
 enum ShareCardRenderer {
-    /// The card as a shareable image, or nil if rendering failed.
+    /// A card as PNG data, or nil if rendering failed.
     @MainActor
-    static func image(of card: some View) -> Image? {
+    static func png(of card: some View) -> Data? {
         let renderer = ImageRenderer(content: card)
         renderer.scale = 3
         renderer.isOpaque = true
-        return renderer.uiImage.map { Image(uiImage: $0) }
+        return renderer.uiImage?.pngData()
     }
 
     /// A poster for a card. Nil on any failure: the card then shows the
     /// title's initials rather than not being shareable at all.
     static func poster(_ urlString: String?) async -> UIImage? {
-        guard let urlString, let url = URL(string: urlString) else { return nil }
+        guard let urlString, let url = URL(string: sized(urlString)) else { return nil }
         guard let (data, response) = try? await URLSession.shared.data(from: url),
               (response as? HTTPURLResponse)?.statusCode == 200
         else { return nil }
         return UIImage(data: data)
     }
+
+    /// TMDB posters at w500: sharp for a 170 pt poster at 3x, and a fraction
+    /// of the original's download.
+    static func sized(_ url: String) -> String {
+        guard let range = url.range(of: #"image\.tmdb\.org/t/p/[^/]+/"#, options: .regularExpression) else { return url }
+        return url.replacingCharacters(in: range, with: "image.tmdb.org/t/p/w500/")
+    }
+}
+
+/// A card as the share sheet sees it: drawn only once the person picks where
+/// it goes, so nothing renders while they rate or scroll, and the button can
+/// show at once.
+struct ShareCardFile: Transferable, Sendable {
+    let kind: ShareCardKind
+    let make: @Sendable () async -> Data?
+
+    struct RenderFailed: Error {}
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .png) { card in
+            guard let data = await card.make() else { throw RenderFailed() }
+            // Counted here, not on the tap: a real share, however it was
+            // started (VoiceOver, keyboard), and not a cancelled sheet.
+            UsageAnalytics.sharedCard(card.kind)
+            return data
+        }
+    }
 }
 
 /// The share button for a card: the system share sheet with the image and a
-/// line of text, and the `share_card` event when it is tapped.
+/// line of text.
 struct ShareCardLink<Label: View>: View {
     let kind: ShareCardKind
-    let image: Image
     let message: String
+    let make: @Sendable () async -> Data?
     @ViewBuilder let label: () -> Label
 
     var body: some View {
         ShareLink(
-            item: image,
+            item: ShareCardFile(kind: kind, make: make),
             message: Text(verbatim: message),
-            preview: SharePreview(Text(verbatim: message), image: image),
+            preview: SharePreview(Text(verbatim: message), image: Image("WatchGuruLogo")),
             label: label
         )
-        .simultaneousGesture(TapGesture().onEnded { UsageAnalytics.sharedCard(kind) })
     }
 }
 

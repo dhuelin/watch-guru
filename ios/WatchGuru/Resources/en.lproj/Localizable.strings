@@ -958,6 +958,7 @@
 /* Share cards (#257) */
 "Longest streak: %lld days" = "Longest streak: %lld days";
 "Top genres" = "Top genres";
-"My favourite four, tracked with Watch Guru." = "My favourite four, tracked with Watch Guru.";
 "Just watched %@, tracked with Watch Guru." = "Just watched %@, tracked with Watch Guru.";
 "My favourite four" = "My favourite four";
+"My favourite four, on Watch Guru." = "My favourite four, on Watch Guru.";
+"Share favourite four" = "Share favourite four";

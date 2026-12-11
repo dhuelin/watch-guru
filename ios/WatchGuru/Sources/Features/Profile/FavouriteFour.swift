@@ -47,34 +47,18 @@ struct FavouriteFourRow: View {
 struct FavouritesShareButton: View {
     let favourites: [FavouriteTitleResponse]
 
-    @State private var image: Image?
-
     var body: some View {
-        Group {
-            if let image, !favourites.isEmpty {
-                ShareCardLink(kind: .favourites, image: image, message: String(localized: "My favourite four, tracked with Watch Guru.")) {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                        .labelStyle(.iconOnly)
-                }
-                .font(.subheadline.weight(.semibold))
-                .padding(.trailing, 12)
+        if !favourites.isEmpty {
+            let shown = Array(favourites.prefix(4))
+            ShareCardLink(kind: .favourites, message: String(localized: "My favourite four, on Watch Guru."), make: {
+                await FavouritesShareCard.png(favourites: shown)
+            }) {
+                Label("Share favourite four", systemImage: "square.and.arrow.up")
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
-        }
-        .task(id: favourites.map(\.titleId)) {
-            guard !favourites.isEmpty else { image = nil; return }
-            var posters: [Int64: UIImage] = [:]
-            await withTaskGroup(of: (Int64, UIImage?).self) { group in
-                for favourite in favourites {
-                    let id = favourite.titleId
-                    let url = favourite.posterUrl
-                    group.addTask { (id, await ShareCardRenderer.poster(url)) }
-                }
-                for await (id, poster) in group {
-                    posters[id] = poster
-                }
-            }
-            guard !Task.isCancelled else { return }
-            image = ShareCardRenderer.image(of: FavouritesShareCard(favourites: favourites, posters: posters))
+            .font(.subheadline.weight(.semibold))
         }
     }
 }
@@ -83,6 +67,27 @@ struct FavouritesShareButton: View {
 private struct FavouritesShareCard: View {
     let favourites: [FavouriteTitleResponse]
     let posters: [Int64: UIImage]
+
+    /// Fetches the posters side by side, then draws the card.
+    static func png(favourites: [FavouriteTitleResponse]) async -> Data? {
+        var posters: [Int64: UIImage] = [:]
+        await withTaskGroup(of: (Int64, UIImage?).self) { group in
+            for favourite in favourites {
+                let id = favourite.titleId
+                let url = favourite.posterUrl
+                group.addTask { (id, await ShareCardRenderer.poster(url)) }
+            }
+            for await (id, poster) in group {
+                posters[id] = poster
+            }
+        }
+        return await render(favourites: favourites, posters: posters)
+    }
+
+    @MainActor
+    private static func render(favourites: [FavouriteTitleResponse], posters: [Int64: UIImage]) -> Data? {
+        ShareCardRenderer.png(of: FavouritesShareCard(favourites: favourites, posters: posters))
+    }
 
     var body: some View {
         ShareCardCanvas {

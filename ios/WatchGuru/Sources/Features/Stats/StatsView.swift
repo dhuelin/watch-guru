@@ -107,8 +107,6 @@ private struct HeroCard: View {
     let stats: WatchStats
     let period: StatsPeriod
 
-    @State private var shareImage: Image?
-
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             // Named, because "30 h" on its own could be anything: a streak, a
@@ -134,8 +132,10 @@ private struct HeroCard: View {
 
             // From two hours up: the message has no singular form, and "0
             // hours" is nothing to share.
-            if let shareImage, stats.totalMinutes >= 120 {
-                ShareCardLink(kind: .stats, image: shareImage, message: shareMessage) {
+            if stats.totalMinutes >= 120 {
+                ShareCardLink(kind: .stats, message: shareMessage, make: { [stats, period] in
+                    await StatsShareCard.png(stats: stats, period: period)
+                }) {
                     Label("Share", systemImage: "square.and.arrow.up")
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 16)
@@ -148,10 +148,6 @@ private struct HeroCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
         .background(Color.accentColor.opacity(0.16), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        // Rendered once per figure, not on every redraw.
-        .task(id: "\(stats.hashValue)-\(period.rawValue)") {
-            shareImage = ShareCardRenderer.image(of: StatsShareCard(stats: stats, period: period))
-        }
     }
 
     private var shareMessage: String {
@@ -173,13 +169,16 @@ private struct HeroFigure: View {
     }
 }
 
-/// What goes into the share sheet: the hero figure on the brand's colours,
-/// at a fixed size, whatever the phone's appearance or text size.
 /// The stats as a story-sized card (#257): the big number, what it is made
 /// of, the streak and the top genres.
 private struct StatsShareCard: View {
     let stats: WatchStats
     let period: StatsPeriod
+
+    @MainActor
+    static func png(stats: WatchStats, period: StatsPeriod) -> Data? {
+        ShareCardRenderer.png(of: StatsShareCard(stats: stats, period: period))
+    }
 
     var body: some View {
         ShareCardCanvas {
@@ -200,6 +199,7 @@ private struct StatsShareCard: View {
                     .font(.system(size: 16))
                     .foregroundStyle(.secondary)
 
+                // From two days up, so the sentence never needs a singular.
                 if stats.longestStreakDays >= 2 {
                     HStack(spacing: 10) {
                         Image(systemName: "flame.fill")

@@ -26,9 +26,6 @@ struct LogSheetView: View {
     var posterUrl: String?
 
     @FocusState private var noteFocused: Bool
-    @State private var poster: UIImage?
-    @State private var posterLoaded = false
-    @State private var shareImage: Image?
 
     @Environment(\.dismiss) private var dismiss
 
@@ -42,15 +39,6 @@ struct LogSheetView: View {
         // Every logged viewing counts towards "used it for a while", also
         // the ones closed with Next in the middle of a binge.
         .task(id: logged.episodeId) { ReviewPrompt().record() }
-        // The poster once; the card again whenever the rating or mood changes.
-        .task(id: posterUrl) {
-            poster = await ShareCardRenderer.poster(posterUrl)
-            posterLoaded = true
-        }
-        .task(id: ShareKey(logged: logged, review: review, posterLoaded: posterLoaded)) {
-            guard posterLoaded else { return }
-            shareImage = ShareCardRenderer.image(of: LogShareCard(logged: logged, review: review, poster: poster))
-        }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
@@ -124,14 +112,14 @@ struct LogSheetView: View {
         HStack(alignment: .top, spacing: 12) {
             headerText
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let shareImage {
-                ShareCardLink(kind: .log, image: shareImage, message: shareMessage) {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                        .labelStyle(.iconOnly)
-                        .font(.title3)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
+            ShareCardLink(kind: .log, message: shareMessage, make: { [card = LogShareCard.Content(logged: logged, review: review), posterUrl] in
+                await LogShareCard.png(card, posterUrl: posterUrl)
+            }) {
+                Label("Share", systemImage: "square.and.arrow.up")
+                    .labelStyle(.iconOnly)
+                    .font(.title3)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
         }
     }
@@ -223,39 +211,48 @@ struct LogSheetView: View {
     }
 }
 
-/// What the share card is drawn from, so it is drawn again only when that
-/// changes, not when the note is typed.
-private struct ShareKey: Equatable {
-    let episodeId: Int64
-    let rating: Int?
-    let mood: ReviewWatch.Mood?
-    let posterLoaded: Bool
-
-    init(logged: TitleDetailModel.LoggedEpisode, review: TitleDetailModel.LoggedEpisode.Review, posterLoaded: Bool) {
-        episodeId = logged.episodeId
-        rating = review.rating
-        mood = review.mood
-        self.posterLoaded = posterLoaded
-    }
-}
-
 /// One viewing as a story-sized card (#257): the poster, the episode, the
 /// stars and the mood. The note stays private, as the sheet promises.
 private struct LogShareCard: View {
-    let logged: TitleDetailModel.LoggedEpisode
-    let review: TitleDetailModel.LoggedEpisode.Review
+    /// What the card shows, taken from the sheet; never the note.
+    struct Content: Sendable {
+        let code: String?
+        let name: String?
+        let titleName: String
+        let rating: Int?
+        let mood: ReviewWatch.Mood?
+
+        init(logged: TitleDetailModel.LoggedEpisode, review: TitleDetailModel.LoggedEpisode.Review) {
+            code = logged.code
+            name = logged.name
+            titleName = logged.titleName
+            rating = review.rating
+            mood = review.mood
+        }
+    }
+
+    let content: Content
     let poster: UIImage?
+
+    static func png(_ content: Content, posterUrl: String?) async -> Data? {
+        let poster = await ShareCardRenderer.poster(posterUrl)
+        return await render(content, poster: poster)
+    }
+
+    @MainActor
+    private static func render(_ content: Content, poster: UIImage?) -> Data? {
+        ShareCardRenderer.png(of: LogShareCard(content: content, poster: poster))
+    }
 
     var body: some View {
         ShareCardCanvas {
             VStack(alignment: .leading, spacing: 14) {
-                ShareCardPoster(image: poster, title: logged.titleName, cornerRadius: 14)
+                ShareCardPoster(image: poster, title: content.titleName, cornerRadius: 14)
                     .frame(width: 170)
                     .frame(maxWidth: .infinity)
-                    .shadow(color: .black.opacity(0.4), radius: 18, y: 8)
                     .padding(.bottom, 8)
                 Group {
-                    if let code = logged.code {
+                    if let code = content.code {
                         Text("Watched · \(code)")
                     } else {
                         Text("Watched")
@@ -264,21 +261,22 @@ private struct LogShareCard: View {
                 .font(.system(size: 16, weight: .semibold))
                 .textCase(.uppercase)
                 .foregroundStyle(Color.accentColor)
-                if let name = logged.name {
-                    Text(verbatim: name)
-                        .font(.system(size: 28, weight: .heavy))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.7)
+                // The episode's name as the headline; a film's own title.
+                Text(verbatim: content.name ?? content.titleName)
+                    .font(.system(size: 28, weight: .heavy))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                if content.name != nil {
+                    Text(verbatim: content.titleName)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-                Text(verbatim: logged.titleName)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                if let rating = review.rating {
+                if let rating = content.rating {
                     ShareCardStars(rating: rating)
                         .padding(.top, 6)
                 }
-                if let mood = review.mood {
+                if let mood = content.mood {
                     Text(verbatim: "\(MoodChips.emoji(mood)) \(MoodChips.label(mood))")
                         .font(.system(size: 18, weight: .semibold))
                         .padding(.horizontal, 14)

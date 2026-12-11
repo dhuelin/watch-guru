@@ -957,7 +957,8 @@
 
 /* Share cards (#257) */
 "Longest streak: %lld days" = "Racha más larga: %lld días";
-"Top genres" = "Géneros favoritos";
-"My favourite four, tracked with Watch Guru." = "Mis cuatro favoritos, registrados con Watch Guru.";
 "Just watched %@, tracked with Watch Guru." = "Acabo de ver %@, registrado con Watch Guru.";
 "My favourite four" = "Mis cuatro favoritos";
+"Top genres" = "Géneros más vistos";
+"My favourite four, on Watch Guru." = "Mis cuatro favoritos, en Watch Guru.";
+"Share favourite four" = "Compartir tus cuatro favoritos";
