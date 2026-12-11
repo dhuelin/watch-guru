@@ -29,6 +29,8 @@ struct LibraryView: View {
     /// The search box's text; filters the loaded library on the phone (#228).
     @State private var query = ""
     @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.recentlyAdded
+    /// The title whose "Add to list" sheet is open (#256).
+    @State private var addingToList: AddToListTarget?
 
     var body: some View {
         Group {
@@ -111,6 +113,15 @@ struct LibraryView: View {
                         .fontWeight(.semibold)
                 }
             } else {
+                // The user's own lists (#256), on the leading side as Mail
+                // keeps its mailboxes there, away from the view options.
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        ListsView()
+                    } label: {
+                        Label("Lists", systemImage: "list.bullet.rectangle.portrait")
+                    }
+                }
                 // Layout and sort in one menu, as Files and Photos group
                 // their view options (#228), so the bar keeps two buttons.
                 ToolbarItem(placement: .topBarTrailing) {
@@ -171,6 +182,9 @@ struct LibraryView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Their status and your ratings go with them. Your viewing history is kept.")
+        }
+        .sheet(item: $addingToList) { target in
+            AddToListView(target: target)
         }
         .navigationDestination(for: Int64.self) { titleId in
             TitleDetailView(titleId: titleId)
@@ -365,6 +379,9 @@ struct LibraryView: View {
                 apply(status, to: [item.id], model: model)
             }
             return statuses + [
+                TitleMenuItem(title: String(localized: "Add to list"), systemImage: "text.badge.plus") {
+                    addingToList = AddToListTarget(titleId: item.title.id, name: item.title.primaryTitle)
+                },
                 TitleMenuItem(title: String(localized: "Select"), systemImage: "checkmark.circle") {
                     selection = [item.id]
                     selecting = true

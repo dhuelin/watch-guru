@@ -931,3 +931,26 @@
 "Connect your account; your history keeps syncing" = "Connect your account; your history keeps syncing";
 "IMDb, Netflix or a CSV file" = "IMDb, Netflix or a CSV file";
 "Export it from the site, then choose the file here" = "Export it from the site, then choose the file here";
+
+/* Custom lists (#256). */
+"Add to list" = "Add to list";
+"Add note" = "Add note";
+"Edit note" = "Edit note";
+"Choose Add to list on a title's page, or press and hold a title in your library." = "Choose Add to list on a title's page, or press and hold a title in your library.";
+"Create" = "Create";
+"Delete list" = "Delete list";
+"Delete %@?" = "Delete %@?";
+"Description (optional)" = "Description (optional)";
+"Edit list" = "Edit list";
+"Edit name and description" = "Edit name and description";
+"Gather titles for a mood, a season or a friend. Make as many lists as you like." = "Gather titles for a mood, a season or a friend. Make as many lists as you like.";
+"Lists" = "Lists";
+"New list" = "New list";
+"No lists yet" = "No lists yet";
+"No titles yet" = "No titles yet";
+"Puts the title on this list" = "Puts the title on this list";
+"Remove from list" = "Remove from list";
+"Takes the title off this list" = "Takes the title off this list";
+"The titles stay in your library." = "The titles stay in your library.";
+"Why it's on the list" = "Why it's on the list";
+"%lld titles" = "%lld titles";

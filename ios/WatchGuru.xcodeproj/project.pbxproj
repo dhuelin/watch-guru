@@ -155,6 +155,11 @@
 		FB0FB2F4626AACDBF2E33F6F /* WatchGuruWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0DDE01C5DFF8D416A428A73 /* WatchGuruWidgetBundle.swift */; };
 		FB13D714A4AA4F894B56AFE4 /* HomeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC21607A05E92B9FA0BA659D /* HomeModel.swift */; };
 		FFBC835CFBE90AE61AFA5C5D /* EpisodeListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 547874C13D929B9385744B19 /* EpisodeListView.swift */; };
+		EEC2919DC9F4792089E97654 /* AddToListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4622B3110A2CF24DF67B84CD /* AddToListView.swift */; };
+		23B3F764D89BB252F9FE6FED /* ListDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F34E6F70C035398CB7D7283 /* ListDetailView.swift */; };
+		982FA3B74F4D3BA9FC1D6085 /* ListEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80F4AD94AAF2AE2516482DA6 /* ListEditorView.swift */; };
+		A0EE03C8E6CC3D61DFF84CDB /* ListsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6172CBFD22829BA8E23B423 /* ListsModel.swift */; };
+		6241290D1052E413C1AEA0F3 /* ListsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC8146F0319436BD6FA1521F /* ListsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -343,6 +348,11 @@
 		FABB5EBD8E21670ABE7374E8 /* LibraryModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryModel.swift; sourceTree = "<group>"; };
 		FADD8CB775B687ADD603CE2C /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		FB0C3DFD3632A04E087BC788 /* ComingUpTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComingUpTests.swift; sourceTree = "<group>"; };
+		4622B3110A2CF24DF67B84CD /* AddToListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddToListView.swift; sourceTree = "<group>"; };
+		9F34E6F70C035398CB7D7283 /* ListDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListDetailView.swift; sourceTree = "<group>"; };
+		80F4AD94AAF2AE2516482DA6 /* ListEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListEditorView.swift; sourceTree = "<group>"; };
+		C6172CBFD22829BA8E23B423 /* ListsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListsModel.swift; sourceTree = "<group>"; };
+		BC8146F0319436BD6FA1521F /* ListsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -448,6 +458,7 @@
 				8CAA8CD6A6BB3EE2630A6D5E /* History */,
 				6E59CDC7F4387D1FBCB84F74 /* Home */,
 				EE1D44D602B31A7532D406DB /* Import */,
+				2CB460AFBDF03934E9EB948E /* Lists */,
 				066AA5EE7C84B0673B602907 /* Library */,
 				4584E009607A3393FFF2B770 /* Notifications */,
 				88637B7982FC2FE2F176B57D /* PlexAccount */,
@@ -747,6 +758,18 @@
 			path = Trakt;
 			sourceTree = "<group>";
 		};
+		2CB460AFBDF03934E9EB948E /* Lists */ = {
+			isa = PBXGroup;
+			children = (
+				4622B3110A2CF24DF67B84CD /* AddToListView.swift */,
+				9F34E6F70C035398CB7D7283 /* ListDetailView.swift */,
+				80F4AD94AAF2AE2516482DA6 /* ListEditorView.swift */,
+				C6172CBFD22829BA8E23B423 /* ListsModel.swift */,
+				BC8146F0319436BD6FA1521F /* ListsView.swift */,
+			);
+			path = Lists;
+			sourceTree = "<group>";
+		};
 		EE1D44D602B31A7532D406DB /* Import */ = {
 			isa = PBXGroup;
 			children = (
@@ -941,6 +964,11 @@
 				D14EA6BB171E1D91836564F4 /* ImportModel.swift in Sources */,
 				3BD05D7BDC99999E3C1DF184 /* ImportView.swift in Sources */,
 				A0774B13765B34B0898E105C /* BringHistoryView.swift in Sources */,
+				EEC2919DC9F4792089E97654 /* AddToListView.swift in Sources */,
+				23B3F764D89BB252F9FE6FED /* ListDetailView.swift in Sources */,
+				982FA3B74F4D3BA9FC1D6085 /* ListEditorView.swift in Sources */,
+				A0EE03C8E6CC3D61DFF84CDB /* ListsModel.swift in Sources */,
+				6241290D1052E413C1AEA0F3 /* ListsView.swift in Sources */,
 				536858A3E786FC90B42FEACC /* LibraryEntryView.swift in Sources */,
 				984B6E47E392254CED74B051 /* LibraryModel.swift in Sources */,
 				8DEA8CACBDA62126D0648C97 /* LibraryView.swift in Sources */,

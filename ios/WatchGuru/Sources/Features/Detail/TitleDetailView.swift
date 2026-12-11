@@ -14,6 +14,8 @@ struct TitleDetailView: View {
     @Environment(\.requestReview) private var requestReview
     /// Set by the log sheet's Done at a happy moment; asked on dismissal.
     @State private var askForReview = false
+    /// "Add to list" open for this title (#256).
+    @State private var addingToList: AddToListTarget?
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
@@ -77,6 +79,16 @@ struct TitleDetailView: View {
                     }
                 }
             }
+            // Custom lists (#256), as Music offers "Add to Playlist".
+            if case .content(let title) = model?.state {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        addingToList = AddToListTarget(titleId: titleId, name: title.primaryTitle)
+                    } label: {
+                        Label("Add to list", systemImage: "text.badge.plus")
+                    }
+                }
+            }
             // Share, as the TV app offers on every title (#234). TMDB's page,
             // the one public page every title has. Last, as the HIG places Share.
             if case .content(let title) = model?.state, let url = Self.shareURL(for: title) {
@@ -86,6 +98,9 @@ struct TitleDetailView: View {
                     }
                 }
             }
+        }
+        .sheet(item: $addingToList) { target in
+            AddToListView(target: target)
         }
         .sheet(item: $recommending, onDismiss: {
             // A passing banner and a tap, not an alert to dismiss (#244).

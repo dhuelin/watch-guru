@@ -198,5 +198,21 @@
 			<string>%lld Sichtungen erfasst.</string>
 		</dict>
 	</dict>
+	<key>%lld titles</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Titel</string>
+			<key>other</key>
+			<string>%lld Titel</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

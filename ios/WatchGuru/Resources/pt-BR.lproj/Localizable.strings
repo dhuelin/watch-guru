@@ -931,3 +931,26 @@
 "Connect your account; your history keeps syncing" = "Conecte sua conta; seu histórico continua sincronizado";
 "IMDb, Netflix or a CSV file" = "IMDb, Netflix ou um arquivo CSV";
 "Export it from the site, then choose the file here" = "Exporte pelo site e escolha o arquivo aqui";
+
+/* Custom lists (#256). */
+"Add to list" = "Adicionar a uma lista";
+"Add note" = "Adicionar nota";
+"Edit note" = "Editar nota";
+"Choose Add to list on a title's page, or press and hold a title in your library." = "Escolha Adicionar a uma lista na página de um título, ou toque e segure um título na sua biblioteca.";
+"Create" = "Criar";
+"Delete list" = "Apagar lista";
+"Delete %@?" = "Apagar %@?";
+"Description (optional)" = "Descrição (opcional)";
+"Edit list" = "Editar lista";
+"Edit name and description" = "Editar nome e descrição";
+"Gather titles for a mood, a season or a friend. Make as many lists as you like." = "Reúna títulos para um clima, uma estação ou um amigo. Crie quantas listas quiser.";
+"Lists" = "Listas";
+"New list" = "Nova lista";
+"No lists yet" = "Nenhuma lista ainda";
+"No titles yet" = "Nenhum título ainda";
+"Puts the title on this list" = "Adiciona o título a esta lista";
+"Remove from list" = "Remover da lista";
+"Takes the title off this list" = "Remove o título desta lista";
+"The titles stay in your library." = "Os títulos continuam na sua biblioteca.";
+"Why it's on the list" = "Por que está na lista";
+"%lld titles" = "%lld títulos";
