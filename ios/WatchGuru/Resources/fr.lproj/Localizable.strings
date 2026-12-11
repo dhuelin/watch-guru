@@ -635,7 +635,7 @@
 "Day streak" = "Jours d'affilée";
 "Longest streak" = "Record de jours d'affilée";
 "A streak counts consecutive days with at least one viewing. Yesterday still counts, so it does not break before the day is out." = "Compte les jours consécutifs avec au moins un visionnage. Hier compte encore, donc rien n'est perdu avant la fin de la journée.";
-"Busiest month: %@ · %lld h" = "Mois le plus chargé : %1$@ · %2$lld h";
+"Busiest month: %@ · %lld h" = "Mois le plus chargé : %1$@ · %2$lld h";
 "Month" = "Mois";
 "%@, %lld hours" = "%1$@, %2$lld heures";
 "Trakt cannot be connected from this server right now." = "Trakt ne peut pas être connecté depuis ce serveur pour le moment.";

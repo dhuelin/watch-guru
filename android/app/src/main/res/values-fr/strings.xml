@@ -377,7 +377,7 @@
     <string name="episode_next">Suivant : %1$s</string>
     <string name="episode_all_caught_up">Vous êtes à jour.</string>
     <string name="history_rewatch">Revisionnage</string>
-    <string name="stats_busiest_month">Mois le plus chargé : %1$s · %2$d h</string>
+    <string name="stats_busiest_month">Mois le plus chargé : %1$s · %2$d h</string>
     <string name="stats_hero_hours">%1$d h</string>
     <string name="stats_hero_minutes">%1$d min</string>
     <plurals name="episode_watch_count">

@@ -245,7 +245,7 @@
 		608FF3427C9EDD8ACC3774FD /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		C40F233390975652DF14F134 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		1A32FB5BF7CBE3D288ACFAD9 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		2F6DD5A9A813D134F4BC7C42 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = pt-BR.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		2F6DD5A9A813D134F4BC7C42 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		66A31D2920287731D7C1FE57 /* TitleDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TitleDetailView.swift; sourceTree = "<group>"; };
 		67401400C54BE168B74F3FF3 /* ConnectionActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionActivity.swift; sourceTree = "<group>"; };
 		6999F6016B8C87030B35EE77 /* FavouriteFour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavouriteFour.swift; sourceTree = "<group>"; };
@@ -269,7 +269,7 @@
 		89359E4841970245281F2F3A /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
 		E2F92298E92E67457A3B9683 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
 		D42DBBBD10141DB05906BBFD /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
-		BC355533D6F611B5C94D8939 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = pt-BR.lproj/Localizable.strings; sourceTree = "<group>"; };
+		BC355533D6F611B5C94D8939 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		89811E82C6B7682C1401E4A5 /* DailyActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyActivity.swift; sourceTree = "<group>"; };
 		8BD5F2873BE136A3A6267098 /* WatchGuru.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = WatchGuru.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8CCB5149DC79C4A8A6BA8539 /* WriteQuizView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WriteQuizView.swift; sourceTree = "<group>"; };
@@ -289,7 +289,7 @@
 		9ED32E6DC12D7AEE337F7CE2 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
 		97703AEAB964D143AC668EC9 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
 		96D30E0EB683B35D0A133081 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
-		12AB122CC432071EDC0BAEAA /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = pt-BR.lproj/Localizable.strings; sourceTree = "<group>"; };
+		12AB122CC432071EDC0BAEAA /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		A175B45AE92E1577D69E6385 /* SeasonChipsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonChipsTests.swift; sourceTree = "<group>"; };
 		AA1E4917905A65E9CE879F52 /* WatchOffers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchOffers.swift; sourceTree = "<group>"; };
 		ADAA2E7467ED601342F468A5 /* APIResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIResult.swift; sourceTree = "<group>"; };
