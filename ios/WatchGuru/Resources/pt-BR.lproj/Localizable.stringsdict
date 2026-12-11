@@ -18,6 +18,8 @@
 			<string>lld</string>
 			<key>one</key>
 			<string>%lld exibição</string>
+			<key>many</key>
+			<string>%lld de exibições</string>
 			<key>other</key>
 			<string>%lld exibições</string>
 		</dict>
@@ -34,6 +36,8 @@
 			<string>lld</string>
 			<key>one</key>
 			<string>%lld pergunta</string>
+			<key>many</key>
+			<string>%lld de perguntas</string>
 			<key>other</key>
 			<string>%lld perguntas</string>
 		</dict>
@@ -50,6 +54,8 @@
 			<string>lld</string>
 			<key>one</key>
 			<string>%lld jogador</string>
+			<key>many</key>
+			<string>%lld de jogadores</string>
 			<key>other</key>
 			<string>%lld jogadores</string>
 		</dict>
@@ -66,6 +72,8 @@
 			<string>lld</string>
 			<key>one</key>
 			<string>%lld alteração esperando sincronização</string>
+			<key>many</key>
+			<string>%lld de alterações esperando sincronização</string>
 			<key>other</key>
 			<string>%lld alterações esperando sincronização</string>
 		</dict>
@@ -82,6 +90,8 @@
 			<string>lld</string>
 			<key>one</key>
 			<string>%lld episódio</string>
+			<key>many</key>
+			<string>%lld de episódios</string>
 			<key>other</key>
 			<string>%lld episódios</string>
 		</dict>
@@ -98,6 +108,8 @@
 			<string>lld</string>
 			<key>one</key>
 			<string>%lld estrela</string>
+			<key>many</key>
+			<string>%lld de estrelas</string>
 			<key>other</key>
 			<string>%lld estrelas</string>
 		</dict>
@@ -114,6 +126,8 @@
 			<string>lld</string>
 			<key>one</key>
 			<string>Recomendado para %lld pessoa</string>
+			<key>many</key>
+			<string>Recomendado para %lld de pessoas</string>
 			<key>other</key>
 			<string>Recomendado para %lld pessoas</string>
 		</dict>
@@ -130,6 +144,8 @@
 			<string>lld</string>
 			<key>one</key>
 			<string>Remover %lld título da sua biblioteca?</string>
+			<key>many</key>
+			<string>Remover %lld de títulos da sua biblioteca?</string>
 			<key>other</key>
 			<string>Remover %lld títulos da sua biblioteca?</string>
 		</dict>
@@ -146,6 +162,8 @@
 			<string>lld</string>
 			<key>one</key>
 			<string>%lld episódio marcado como assistido</string>
+			<key>many</key>
+			<string>%lld de episódios marcados como assistidos</string>
 			<key>other</key>
 			<string>%lld episódios marcados como assistidos</string>
 		</dict>
@@ -162,6 +180,8 @@
 			<string>lld</string>
 			<key>one</key>
 			<string>%1$lld episódio de %2$@ marcado como assistido</string>
+			<key>many</key>
+			<string>%1$lld de episódios de %2$@ marcados como assistidos</string>
 			<key>other</key>
 			<string>%1$lld episódios de %2$@ marcados como assistidos</string>
 		</dict>
@@ -178,6 +198,8 @@
 			<string>lld</string>
 			<key>one</key>
 			<string>Nota %1$@ de 5 por %2$lld jogador</string>
+			<key>many</key>
+			<string>Nota %1$@ de 5 por %2$lld de jogadores</string>
 			<key>other</key>
 			<string>Nota %1$@ de 5 por %2$lld jogadores</string>
 		</dict>
@@ -194,6 +216,8 @@
 			<string>lld</string>
 			<key>one</key>
 			<string>%lld exibição registrada.</string>
+			<key>many</key>
+			<string>%lld de exibições registradas.</string>
 			<key>other</key>
 			<string>%lld exibições registradas.</string>
 		</dict>

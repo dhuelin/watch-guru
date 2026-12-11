@@ -13,7 +13,7 @@ on:
       - 'tools/check-android-resources.py'
       - 'tools/check-kotlin-imports.py'
       - 'tools/check-version.py'
-      - 'tools/check-translations.py'
+      - 'tools/check-content-language.py'
       - 'tools/check-accessibility.py'
       - 'tools/check-compose-strings.py'
       - 'VERSION'
@@ -24,7 +24,7 @@ on:
       - 'tools/check-android-resources.py'
       - 'tools/check-kotlin-imports.py'
       - 'tools/check-version.py'
-      - 'tools/check-translations.py'
+      - 'tools/check-content-language.py'
       - 'tools/check-accessibility.py'
       - 'tools/check-compose-strings.py'
       - 'VERSION'
@@ -45,12 +45,13 @@ jobs:
     uses: dhuelin/app-ci/.github/workflows/android-ci.yml@v1
     with:
       # Seconds, before the eight-minute build: duplicate resources or "--"
-      # in comments, Kotlin function imports, version agreement, missing
-      # translations, contrast and RTL, strings that never became resources.
+      # in comments, Kotlin function imports, version agreement, each language
+      # folder's content_language, contrast and RTL, strings that never became
+      # resources. Translations themselves: translations.yml.
       checks: |
         python3 tools/check-android-resources.py
         python3 tools/check-kotlin-imports.py
         python3 tools/check-version.py
-        python3 tools/check-translations.py
+        python3 tools/check-content-language.py
         python3 tools/check-accessibility.py
         python3 tools/check-compose-strings.py

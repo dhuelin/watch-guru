@@ -17,7 +17,6 @@ on:
       - 'ios/**'
       - 'tools/check-version.py'
       - 'tools/check-ios-strings.py'
-      - 'tools/check-translations.py'
       - 'tools/check-accessibility.py'
       - 'tools/check-generated-call-sites.py'
       - 'VERSION'
@@ -49,6 +48,5 @@ jobs:
       checks: |
         python3 tools/check-version.py
         python3 tools/check-ios-strings.py
-        python3 tools/check-translations.py
         python3 tools/check-accessibility.py
         python3 tools/check-generated-call-sites.py
