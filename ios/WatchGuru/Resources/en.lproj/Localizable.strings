@@ -907,6 +907,10 @@
 "Marked %lld episodes of %@ watched" = "Marked %1$lld episodes of %2$@ watched";
 "Couldn't undo that. Try again from the title." = "Couldn't undo that. Try again from the title.";
 
+/* Long-press menus (#229) */
+"Unlike" = "Unlike";
+"View profile" = "View profile";
+
 /* Series bell asks for notification permission (#225) */
 "Notifications are off" = "Notifications are off";
 "To hear about new episodes, allow notifications for Watch Guru in Settings." = "To hear about new episodes, allow notifications for Watch Guru in Settings.";

@@ -86,7 +86,7 @@ struct PeopleListView: View {
                 switch user.followState {
                 case ._none:
                     Button("Follow back") { Task { await followBack(user) } }
-                        .buttonStyle(.borderedProminent)
+                        .prominentAction()
                         .disabled(busy)
                 case .requested:
                     Text("Requested").font(.subheadline).foregroundStyle(.secondary)
@@ -111,7 +111,7 @@ struct PeopleListView: View {
                 .buttonStyle(.bordered)
                 .accessibilityLabel(Text("Decline"))
                 Button("Accept") { Task { await accept(user.handle) } }
-                    .buttonStyle(.borderedProminent)
+                    .prominentAction()
             }
             .disabled(busy)
         case .blocked:

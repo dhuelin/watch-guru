@@ -60,7 +60,7 @@ struct SeasonEpisodes: View {
                         proxy.scrollTo(number, anchor: .center)
                     }
                 }
-                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             }
 
             if let season {
@@ -243,6 +243,24 @@ private struct EpisodeRow: View {
                 .tint(.gray)
             }
         }
+        // The same two in a long-press menu (#229): swipe actions are found
+        // only by someone who was shown them.
+        .contextMenu {
+            if episode.aired {
+                Button(action: markWatched) {
+                    if episode.watched {
+                        Label("Mark unwatched", systemImage: "circle")
+                    } else {
+                        Label("Mark watched", systemImage: "checkmark.circle")
+                    }
+                }
+                .disabled(isMarking)
+                Button(action: markUpTo) {
+                    Label("Mark all up to here", systemImage: "checkmark.circle.badge.checkmark")
+                }
+                .disabled(isMarking)
+            }
+        }
     }
 
     private var still: some View {
@@ -353,7 +371,7 @@ struct CatchUpBanner: View {
 
             HStack(spacing: 4) {
                 Button("Mark", action: accept)
-                    .buttonStyle(.borderedProminent)
+                    .prominentAction()
                     .controlSize(.small)
                     .disabled(isMarking)
 

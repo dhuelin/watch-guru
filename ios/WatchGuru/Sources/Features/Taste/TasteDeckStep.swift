@@ -31,7 +31,7 @@ struct TasteDeckStep: View {
             buttons
                 .padding(.top, 16)
             caption
-                .padding(.top, 8)
+                .padding(.top, 4)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 12)
@@ -154,7 +154,7 @@ struct TasteDeckStep: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     Button("See your taste", action: done)
-                        .buttonStyle(.borderedProminent)
+                        .prominentAction()
                         .buttonBorderShape(.capsule)
                 }
                 .padding(32)
@@ -229,6 +229,9 @@ struct TasteDeckStep: View {
                         .padding(.horizontal, 14)
                         .frame(minHeight: 36)
                         .background(Color.accentColor.opacity(0.15), in: Capsule())
+                        // A 44 pt target around the 36 pt capsule (#230).
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.accentColor)
@@ -411,7 +414,7 @@ struct TasteCardView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 10))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.onAccent)
             }
             Button(action: onDetails) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -540,7 +543,7 @@ private struct TasteDetailsSheet: View {
             .buttonStyle(.bordered)
             .tint(Color.caution)
         Button("Watchlist") { decide(.want) }
-            .buttonStyle(.borderedProminent)
+            .prominentAction()
         Button("Watched") { decide(.seen) }
             .buttonStyle(.bordered)
             .tint(Color.positive)
