@@ -13,7 +13,7 @@ struct ListDetailView: View {
     @State private var editMode: EditMode = .inactive
     @State private var editingDetails = false
     @State private var confirmingDeletion = false
-    @State private var editingNote: ListItemResponse?
+    @State private var editingNote: NoteTarget?
 
     var body: some View {
         Group {
@@ -28,8 +28,12 @@ struct ListDetailView: View {
         .navigationDestination(for: ListTitleRoute.self) { route in
             TitleDetailView(titleId: route.titleId)
         }
+        // Again on every return, so a change made from a title opened here
+        // (Add to list on its page) shows when coming back.
         .task {
-            if model == nil {
+            if let model {
+                await model.load()
+            } else {
                 let created = ListDetailModel(id: route.id, client: session.client)
                 model = created
                 await created.load()
@@ -54,9 +58,14 @@ struct ListDetailView: View {
         .environment(\.editMode, $editMode)
         .toolbar {
             if let list = model.list {
+                // A button of its own rather than EditButton: the toolbar
+                // does not see the edit mode set on the list below it.
                 if !list.items.isEmpty {
                     ToolbarItem(placement: .primaryAction) {
-                        EditButton()
+                        Button(editMode.isEditing ? String(localized: "Done") : String(localized: "Edit")) {
+                            withAnimation { editMode = editMode.isEditing ? .inactive : .active }
+                        }
+                        .fontWeight(editMode.isEditing ? .semibold : .regular)
                     }
                 }
                 if !editMode.isEditing {
@@ -74,10 +83,14 @@ struct ListDetailView: View {
         .sheet(isPresented: $editingDetails) {
             ListEditorView(existing: model.list) { model.replace($0) }
         }
-        .sheet(item: $editingNote) { item in
-            ListNoteEditor(item: item) { note in
-                Task { await model.setNote(note, titleId: item.titleId) }
+        .sheet(item: $editingNote) { target in
+            ListNoteEditor(item: target.item) { note in
+                Task { await model.setNote(note, titleId: target.item.titleId) }
             }
+        }
+        // Removing the last title in edit mode would leave no way out of it.
+        .onChange(of: model.list?.items.isEmpty) {
+            if model.list?.items.isEmpty == true { editMode = .inactive }
         }
         .confirmationDialog(
             String(localized: "Delete \(model.list?.name ?? route.name)?"),
@@ -125,13 +138,13 @@ struct ListDetailView: View {
                     NavigationLink(value: ListTitleRoute(titleId: item.titleId)) {
                         ListItemRow(item: item)
                     }
+                    // Trailing only: the leading edge belongs to going back.
                     .swipeActions(edge: .trailing) {
                         Button("Remove", systemImage: "minus.circle", role: .destructive) {
                             Task { await model.remove(titleIds: [item.titleId]) }
                         }
-                    }
-                    .swipeActions(edge: .leading) {
-                        Button("Note", systemImage: "text.bubble") { editingNote = item }
+                        .tint(Color.negativeFill)
+                        Button("Note", systemImage: "text.bubble") { editingNote = NoteTarget(item: item) }
                             .tint(.indigo)
                     }
                     .contextMenu {
@@ -139,7 +152,7 @@ struct ListDetailView: View {
                             item.note == nil ? LocalizedStringKey("Add note") : LocalizedStringKey("Edit note"),
                             systemImage: "text.bubble"
                         ) {
-                            editingNote = item
+                            editingNote = NoteTarget(item: item)
                         }
                         Button("Remove from list", systemImage: "minus.circle", role: .destructive) {
                             Task { await model.remove(titleIds: [item.titleId]) }
@@ -147,7 +160,7 @@ struct ListDetailView: View {
                     }
                 }
                 .onMove { source, destination in
-                    Task { await model.move(from: source, to: destination) }
+                    model.move(from: source, to: destination)
                 }
                 .onDelete { offsets in
                     let ids = offsets.map { list.items[$0].titleId }
@@ -162,9 +175,17 @@ struct ListDetailView: View {
                     .deleteDisabled(true)
             }
             .listStyle(.plain)
+            .screenBackground()
             .pullToRefresh { await model.load() }
         }
     }
+}
+
+/// A title whose note is being written. The generated item is not
+/// Identifiable, so the sheet is keyed by the title.
+struct NoteTarget: Identifiable {
+    let item: ListItemResponse
+    var id: Int64 { item.titleId }
 }
 
 /// A title on a list: its poster, name, kind and year, and the owner's note.
@@ -220,7 +241,7 @@ struct ListNoteEditor: View {
                 TextField("Why it's on the list", text: $note, axis: .vertical)
                     .lineLimit(3...8)
                     .focused($focused)
-                    .onChange(of: note) { note = String(note.prefix(Self.limit)) }
+                    .onChange(of: note) { note = TextLimit.clamp(note, to: Self.limit) }
             }
             .navigationTitle(Text(verbatim: item.title))
             .navigationBarTitleDisplayMode(.inline)

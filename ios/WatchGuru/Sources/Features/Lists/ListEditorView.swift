@@ -30,10 +30,12 @@ struct ListEditorView: View {
                         .focused($nameFocused)
                         .submitLabel(.done)
                         .onSubmit(save)
-                        .onChange(of: name) { name = String(name.prefix(Self.nameLimit)) }
+                        .onChange(of: name) { name = TextLimit.clamp(name, to: Self.nameLimit) }
                     TextField("Description (optional)", text: $description, axis: .vertical)
                         .lineLimit(2...6)
-                        .onChange(of: description) { description = String(description.prefix(Self.descriptionLimit)) }
+                        .onChange(of: description) {
+                            description = TextLimit.clamp(description, to: Self.descriptionLimit)
+                        }
                 }
             }
             .navigationTitle(existing == nil ? String(localized: "New list") : String(localized: "Edit list"))
@@ -89,5 +91,19 @@ struct ListEditorView: View {
                 failure = error
             }
         }
+    }
+}
+
+/// The server counts a text's length in UTF-16 units, so an emoji counts
+/// twice; cutting by characters alone let a long name through to a refusal.
+enum TextLimit {
+    static func clamp(_ text: String, to limit: Int) -> String {
+        guard text.utf16.count > limit else { return text }
+        var result = ""
+        for character in text {
+            guard result.utf16.count + String(character).utf16.count <= limit else { break }
+            result.append(character)
+        }
+        return result
     }
 }

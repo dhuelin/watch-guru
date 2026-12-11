@@ -939,9 +939,9 @@
 "New list" = "Neue Liste";
 "No lists yet" = "Noch keine Listen";
 "No titles yet" = "Noch keine Titel";
-"Puts the title on this list" = "Setzt den Titel auf diese Liste";
+"Puts the title on this list" = "Fügt den Titel dieser Liste hinzu";
 "Remove from list" = "Von der Liste entfernen";
-"Takes the title off this list" = "Nimmt den Titel von dieser Liste";
+"Takes the title off this list" = "Entfernt den Titel von dieser Liste";
 "The titles stay in your library." = "Die Titel bleiben in deiner Bibliothek.";
-"Why it's on the list" = "Warum er auf der Liste ist";
+"Why it's on the list" = "Warum auf der Liste?";
 "%lld titles" = "%lld Titel";

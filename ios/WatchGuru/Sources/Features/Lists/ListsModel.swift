@@ -122,15 +122,35 @@ final class ListDetailModel {
     /// Moves titles at once and sends the whole new order. When another
     /// device changed the list meanwhile, the server refuses it; the screen
     /// then shows the list as it is now.
-    func move(from source: IndexSet, to destination: Int) async {
+    func move(from source: IndexSet, to destination: Int) {
         guard var list = state.value else { return }
         list.items.move(fromOffsets: source, toOffset: destination)
         state = .content(list)
-        do {
-            state = .content(try await client.reorderList(id, titleIds: list.items.map(\.titleId)))
-        } catch {
-            failure = error
-            await load()
+        pendingOrder = list.items.map(\.titleId)
+        guard !sendingOrder else { return }
+        Task { await sendOrder() }
+    }
+
+    /// The newest order not yet sent. Moves made while one is on its way
+    /// wait and go as one, so an older answer never undoes a newer move.
+    private var pendingOrder: [Int64]?
+    private var sendingOrder = false
+
+    private func sendOrder() async {
+        sendingOrder = true
+        defer { sendingOrder = false }
+        while let order = pendingOrder {
+            pendingOrder = nil
+            do {
+                let saved = try await client.reorderList(id, titleIds: order)
+                if pendingOrder == nil { state = .content(saved) }
+            } catch {
+                pendingOrder = nil
+                // 409: another device changed the list meanwhile. Showing it
+                // as it is now says enough; anything else is worth an alert.
+                if case .unexpected(status: 409?, _) = error {} else { failure = error }
+                await load()
+            }
         }
     }
 

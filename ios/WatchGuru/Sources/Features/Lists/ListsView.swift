@@ -40,8 +40,12 @@ struct ListsView: View {
         .navigationDestination(item: $opened) { route in
             ListDetailView(route: route)
         }
+        // Again on every return, so a list renamed, emptied or deleted on its
+        // own screen shows as it is now.
         .task {
-            if model == nil {
+            if let model {
+                await model.load()
+            } else {
                 let created = ListsModel(client: session.client)
                 model = created
                 await created.load()
@@ -71,13 +75,20 @@ struct ListsView: View {
                     NavigationLink(value: ListRoute(id: list.id, name: list.name)) {
                         ListSummaryRow(list: list)
                     }
+                    .contextMenu {
+                        Button("Delete list", systemImage: "trash", role: .destructive) {
+                            pendingDeletion = list
+                        }
+                    }
                     .swipeActions {
                         Button("Delete", systemImage: "trash", role: .destructive) {
                             pendingDeletion = list
                         }
+                        .tint(Color.negativeFill)
                     }
                 }
                 .listStyle(.plain)
+                .screenBackground()
             }
         }
         .pullToRefresh { await model.load() }
