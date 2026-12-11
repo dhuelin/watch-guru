@@ -260,6 +260,9 @@ struct HomeView: View {
                         .tint(.accentColor)
                     }
                 }
+                // The swipe's action in a long-press menu too, where it can
+                // be found (HIG: Context menus, #229).
+                .upNextMenu(entry, model: model)
             }
         }
     }
@@ -450,6 +453,7 @@ private struct UpNextShelves<Header: View>: View {
                             ) {
                                 Task { await model.markWatched(entry) }
                             }
+                            .upNextMenu(entry, model: model)
                             // One card and a slice of the next, so it is plain
                             // that the row scrolls.
                             // Capped, so a phone in landscape does not get a
@@ -477,6 +481,7 @@ private struct UpNextShelves<Header: View>: View {
                             ) {
                                 Task { await model.markWatched(entry) }
                             }
+                            .upNextMenu(entry, model: model)
                             if entry.titleId != queue.last?.titleId {
                                 Divider().padding(.leading, 72)
                             }
@@ -665,5 +670,21 @@ private struct UpNextQueueRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
+    }
+}
+
+private extension View {
+
+    /// Long-press menu for an Up Next series (#229): the card's own action,
+    /// named with the episode it records.
+    func upNextMenu(_ entry: UpNextResponse, model: HomeModel) -> some View {
+        contextMenu {
+            Button {
+                Task { await model.markWatched(entry) }
+            } label: {
+                Label("Mark \(entry.nextEpisodeCode) watched", systemImage: "checkmark.circle")
+            }
+            .disabled(model.marking.contains(entry.titleId))
+        }
     }
 }

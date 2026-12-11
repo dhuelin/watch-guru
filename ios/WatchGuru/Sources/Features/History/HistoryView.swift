@@ -66,6 +66,19 @@ struct HistoryView: View {
                                 }
                                 .tint(Color.negativeFill)
                             }
+                            // Edit and delete in a long-press menu too (#229).
+                            .contextMenu {
+                                Button {
+                                    editing = event
+                                } label: {
+                                    Label("Edit", systemImage: "pencil")
+                                }
+                                Button(role: .destructive) {
+                                    Task { await model.delete(event) }
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
                         }
                     } header: {
                         // The header says how much the day holds, so a screen

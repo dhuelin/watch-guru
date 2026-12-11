@@ -894,3 +894,7 @@
 "Show the list" = "Show the list";
 "Expanded" = "Expanded";
 "Collapsed" = "Collapsed";
+
+/* Long-press menus (#229) */
+"Unlike" = "Unlike";
+"View profile" = "View profile";

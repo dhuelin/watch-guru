@@ -885,3 +885,7 @@
 "Show the list" = "Liste anzeigen";
 "Expanded" = "Ausgeklappt";
 "Collapsed" = "Eingeklappt";
+
+/* Long-press menus (#229) */
+"Unlike" = "Gefällt mir nicht mehr";
+"View profile" = "Profil ansehen";
