@@ -39,7 +39,7 @@ struct ImportView: View {
             guard case .success(let urls) = result, let url = urls.first, let model else { return }
             Task { await model.fileChosen(url) }
         }
-        .alert("That did not work", isPresented: Binding(
+        .alert("Couldn't import your history", isPresented: Binding(
             get: { model?.failureMessage != nil },
             set: { if !$0 { model?.failureMessage = nil } }
         )) {

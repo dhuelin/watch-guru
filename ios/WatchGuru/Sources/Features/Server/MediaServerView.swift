@@ -43,7 +43,7 @@ struct MediaServerView: View {
                 await created.load()
             }
         }
-        .alert("That did not work", isPresented: Binding(
+        .alert("Couldn't save the server", isPresented: Binding(
             get: { model?.actionFailed ?? false },
             set: { model?.actionFailed = $0 }
         )) {

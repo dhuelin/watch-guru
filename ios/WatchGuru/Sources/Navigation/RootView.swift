@@ -53,6 +53,9 @@ struct RootView: View {
         .onChange(of: DeepLinks.shared.pendingTitleId, initial: true) { _, id in
             if id != nil { tab = .home }
         }
+        // ⌘1 to ⌘5 switch tabs on an iPad keyboard, listed when ⌘ is held,
+        // as in Apple's own tabbed apps (#234).
+        .background { TabShortcuts(tab: $tab) }
         .fullScreenCover(isPresented: $showTasteSetup) {
             TasteSetupView(firstStep: .welcome) { showTasteSetup = false }
         }
@@ -114,6 +117,25 @@ struct RootView: View {
                     .tabItem { Label("Profile", systemImage: "person") }
             }
         }
+    }
+}
+
+/// Invisible buttons that carry the tab shortcuts. A keyboard shortcut needs
+/// a control on screen; these take no space and VoiceOver skips them.
+private struct TabShortcuts: View {
+    @Binding var tab: AppTab
+
+    var body: some View {
+        ZStack {
+            Button("Home") { tab = .home }.keyboardShortcut("1")
+            Button("Search") { tab = .search }.keyboardShortcut("2")
+            Button("Library") { tab = .library }.keyboardShortcut("3")
+            Button("Friends") { tab = .friends }.keyboardShortcut("4")
+            Button("Profile") { tab = .profile }.keyboardShortcut("5")
+        }
+        .opacity(0)
+        .frame(width: 0, height: 0)
+        .accessibilityHidden(true)
     }
 }
 

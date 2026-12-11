@@ -50,7 +50,7 @@ struct TraktView: View {
                 Task { await model.load() }
             }
         }
-        .alert("That did not work", isPresented: Binding(
+        .alert("Couldn't update Trakt", isPresented: Binding(
             get: { model?.failureMessage != nil },
             set: { if !$0 { model?.failureMessage = nil } }
         )) {

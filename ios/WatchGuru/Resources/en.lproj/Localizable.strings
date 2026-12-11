@@ -898,3 +898,10 @@
 /* Series bell asks for notification permission (#225) */
 "Notifications are off" = "Notifications are off";
 "To hear about new episodes, allow notifications for Watch Guru in Settings." = "To hear about new episodes, allow notifications for Watch Guru in Settings.";
+
+/* iOS polish (#234) */
+"Couldn't save the server" = "Couldn't save the server";
+"Couldn't update Trakt" = "Couldn't update Trakt";
+"Couldn't save notification settings" = "Couldn't save notification settings";
+"Couldn't update your Plex account" = "Couldn't update your Plex account";
+"Couldn't import your history" = "Couldn't import your history";

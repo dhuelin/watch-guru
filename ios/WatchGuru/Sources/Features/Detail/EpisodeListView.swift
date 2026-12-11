@@ -292,6 +292,10 @@ private struct EpisodeRow: View {
                     }
                 }
                 .contentShape(Circle())
+                // A small bounce when it turns watched, as Reminders does
+                // for a completed item (#234).
+                .symbolEffect(.bounce, value: episode.watched)
+                .hoverEffect(.highlight)
         }
         .buttonStyle(.plain)
         .disabled(!episode.aired || isMarking)

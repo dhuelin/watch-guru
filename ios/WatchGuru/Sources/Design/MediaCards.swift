@@ -111,6 +111,7 @@ struct FilterChip: View {
                 Capsule().strokeBorder(isSelected ? Color.clear : Color.secondary.opacity(0.3))
             }
             .contentShape(Capsule())
+            .hoverEffect(.highlight)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -180,6 +181,7 @@ struct CheckCircleButton: View {
                 }
             }
             .contentShape(Circle())
+            .hoverEffect(.highlight)
         }
         .buttonStyle(.plain)
         .disabled(busy)
