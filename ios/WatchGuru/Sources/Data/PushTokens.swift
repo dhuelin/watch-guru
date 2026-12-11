@@ -70,17 +70,9 @@ final class PushTokens {
     /// Settings app can revoke it while Watch Guru is in the background, and a
     /// cached answer would have this screen confidently contradict the system.
     func authorized() async -> Bool {
-        // A continuation around the callback form rather than the `async`
-        // property, so the only thing that crosses back here is a Bool.
-        // `UNNotificationSettings` is a reference type from a framework that
-        // predates concurrency, and whether it is Sendable depends on the SDK;
-        // deciding the answer where the object already is sidesteps the
-        // question entirely.
-        await withCheckedContinuation { continuation in
-            UNUserNotificationCenter.current().getNotificationSettings { settings in
-                continuation.resume(returning: settings.authorizationStatus == .authorized)
-            }
-        }
+        // The same answer as the bell's, so a phone the bell calls allowed
+        // also gets a token (provisional permission delivers too).
+        await permission() == .allowed
     }
 
     /// Asks, once, and registers with APNs if the answer is yes.

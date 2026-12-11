@@ -5,11 +5,10 @@ import WatchGuruAPI
 @main
 struct WatchGuruApp: App {
 
-    /// Only here to receive the APNs device token.
+    /// Receives the APNs device token and tapped notifications.
     ///
-    /// A token cannot be awaited: UIKit hands it back on a delegate method and
-    /// nowhere else, so a SwiftUI app that wants one needs an adaptor. See
-    /// `PushDelegate`, which does nothing else.
+    /// Neither can be awaited: UIKit hands them to delegates and nowhere else,
+    /// so a SwiftUI app needs an adaptor. See `PushDelegate`.
     @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
 
     @State private var session = Session()

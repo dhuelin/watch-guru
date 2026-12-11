@@ -58,6 +58,10 @@ struct HomeView: View {
                 set: { chosen = $0.last }
             )) {
                 main
+                    // Once, at the root, so a series pushed from a link (#225)
+                    // opens whatever state the list is in: loading on a cold
+                    // launch from a notification, offline, or empty.
+                    .navigationDestination(for: Int64.self) { TitleDetailView(titleId: $0) }
             }
         }
     }
@@ -93,7 +97,6 @@ struct HomeView: View {
                         ComingUpView(model: comingUp, header: sectionPicker) { chosen = $0 }
                     } else {
                         ComingUpView(model: comingUp, header: sectionPicker) { chosen = $0 }
-                            .navigationDestination(for: Int64.self) { TitleDetailView(titleId: $0) }
                     }
                 } else {
                     HomeStateScroll(header: sectionPicker) { SkeletonList() }
@@ -114,7 +117,10 @@ struct HomeView: View {
             }
         }
         // A series chosen on one half means nothing on the other.
-        .onChange(of: section) { chosen = nil }
+        .onChange(of: section) {
+            chosen = nil
+            linked = nil
+        }
         // A link from a notification or the widget: show that series, from
         // whichever half is up (both push and show `chosen`).
         .onChange(of: DeepLinks.shared.pendingTitleId, initial: true) { _, id in
@@ -209,7 +215,6 @@ struct HomeView: View {
             } else {
                 UpNextShelves(entries: entries, model: model, header: sectionPicker)
                     .pullToRefresh { await model.load() }
-                    .navigationDestination(for: Int64.self) { TitleDetailView(titleId: $0) }
             }
         } else {
             HomeStateScroll(header: sectionPicker) {

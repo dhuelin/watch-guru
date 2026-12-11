@@ -9,6 +9,7 @@ struct TitleDetailView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: TitleDetailModel?
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
@@ -129,6 +130,11 @@ struct TitleDetailView: View {
             Task { quizzes = try? await session.client.quizzes(titleId: titleId, page: 0) }
             // Again too, so someone followed meanwhile shows up.
             Task { if let found = try? await session.client.titleWatchers(titleId: titleId) { watchers = found } }
+        }
+        // Back from the Settings app, the bell shows what iOS now allows.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, let model else { return }
+            Task { await model.refreshSystemNotifications() }
         }
         // The bell turned on while iOS refuses notifications (#225).
         .alert(

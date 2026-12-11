@@ -201,7 +201,7 @@ targets:
               - $(GOOGLE_IOS_URL_SCHEME)
           # The app's own links: the widget and notifications open a title
           # through watchguru://titles/{id} (#225, #226).
-          - CFBundleURLName: Watch Guru
+          - CFBundleURLName: dev.huelin.watchguru
             CFBundleURLSchemes:
               - watchguru
     settings:
