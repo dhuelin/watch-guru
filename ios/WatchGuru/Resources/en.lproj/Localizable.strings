@@ -898,3 +898,7 @@
 /* Search scopes and recent searches (#227) */
 "Clear recent searches" = "Clear recent searches";
 "Recent" = "Recent";
+
+/* Series bell asks for notification permission (#225) */
+"Notifications are off" = "Notifications are off";
+"To hear about new episodes, allow notifications for Watch Guru in Settings." = "To hear about new episodes, allow notifications for Watch Guru in Settings.";

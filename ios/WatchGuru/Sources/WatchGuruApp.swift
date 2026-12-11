@@ -5,11 +5,10 @@ import WatchGuruAPI
 @main
 struct WatchGuruApp: App {
 
-    /// Only here to receive the APNs device token.
+    /// Receives the APNs device token and tapped notifications.
     ///
-    /// A token cannot be awaited: UIKit hands it back on a delegate method and
-    /// nowhere else, so a SwiftUI app that wants one needs an adaptor. See
-    /// `PushDelegate`, which does nothing else.
+    /// Neither can be awaited: UIKit hands them to delegates and nowhere else,
+    /// so a SwiftUI app needs an adaptor. See `PushDelegate`.
     @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
 
     @State private var session = Session()
@@ -58,9 +57,14 @@ struct WatchGuruApp: App {
             .preferredColorScheme(effectiveAppearance.colorScheme)
             // Google's sign-in page returns to the app on the reversed client
             // id (CFBundleURLTypes in project.yml); the SDK finishes the
-            // sign-in from that URL. Nothing else opens this app by URL.
+            // sign-in from that URL. watchguru:// links (the widget, #226)
+            // open a title.
             .onOpenURL { url in
-                _ = GIDSignIn.sharedInstance.handle(url)
+                if DeepLinks.isOurs(url) {
+                    DeepLinks.shared.open(url)
+                } else {
+                    _ = GIDSignIn.sharedInstance.handle(url)
+                }
             }
             // And on the windows themselves: what UIKit presents (share
             // sheets, the Safari sheet for Trakt sign-in, alerts) reads the
@@ -198,6 +202,12 @@ final class Session {
 
         // Where this user's new-episode notifications go (#19).
         let devices = DeviceRegistrar(client: client)
+        // A token that arrives after the prompt (from a title's bell, say)
+        // reaches the server now, not on the next launch.
+        PushTokens.shared.onNewToken = { [signIn] token in
+            guard signIn.state == .signedIn else { return }
+            _ = await devices.register(token: token)
+        }
 
         // On every launch that has a session, and again after each sign-in.
         // APNs reissues tokens without saying which launch was the one that
