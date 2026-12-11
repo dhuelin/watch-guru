@@ -20,11 +20,17 @@ struct UpNextWidgetView: View {
             // out" is a small lie.
             Message("Sign in to see what's next")
         } else if let feed = entry.feed, !feed.entries.isEmpty {
+            // A tap opens the series shown (#226); the large size links each
+            // row, and a tap between rows opens the first.
             switch family {
             case .accessoryRectangular: LockScreen(episode: feed.entries[0])
+                .widgetURL(feed.entries[0].link)
             case .systemLarge, .systemExtraLarge: Stack(feed: feed)
+                .widgetURL(feed.entries[0].link)
             case .systemMedium: Single(episode: feed.entries[0], markable: true, feed: feed)
+                .widgetURL(feed.entries[0].link)
             default: Single(episode: feed.entries[0], markable: false, feed: feed)
+                .widgetURL(feed.entries[0].link)
             }
         } else if entry.feed == nil {
             // No feed at all: the app has never fetched Up Next on this device.
@@ -88,16 +94,19 @@ private struct Stack: View {
             // like a rendering fault rather than a list that continues.
             ForEach(feed.entries.prefix(4)) { episode in
                 HStack(alignment: .center, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(episode.title)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                        Text(episode.subtitle)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                    Link(destination: episode.link) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(episode.title)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                            Text(episode.subtitle)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    Spacer(minLength: 0)
+                    .foregroundStyle(.primary)
                     MarkButton(episode: episode, compact: true)
                 }
             }
@@ -189,5 +198,13 @@ private struct Message: View {
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+extension WidgetFeed.Episode {
+
+    /// Opens this series in the app (DeepLinks in the app target).
+    var link: URL {
+        URL(string: "watchguru://titles/\(titleId)/episodes/\(episodeId)")!
     }
 }

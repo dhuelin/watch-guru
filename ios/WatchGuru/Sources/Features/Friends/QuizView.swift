@@ -187,7 +187,7 @@ struct QuizView: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 Button("Play anyway") { spoilersAccepted = true }
-                    .buttonStyle(.borderedProminent)
+                    .prominentAction()
                 Button("Not now") { dismiss() }
             }
             .padding()
@@ -286,11 +286,11 @@ struct QuizView: View {
                         } label: {
                             if isBusy { ProgressView() } else { Text("See result") }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .prominentAction()
                         .disabled(isBusy || answers.contains { $0 == nil })
                     } else {
                         Button("Next") { current = index + 1 }
-                            .buttonStyle(.borderedProminent)
+                            .prominentAction()
                             .disabled(chosen == nil)
                     }
                 }
