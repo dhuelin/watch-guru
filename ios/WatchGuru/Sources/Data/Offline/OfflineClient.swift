@@ -334,6 +334,14 @@ actor OfflineClient {
     /// Long enough that two phones cannot collide, short enough for the field.
     private static func newClientRef() -> String { UUID().uuidString }
 
+    /// Told how many changes wait whenever one is queued, so the sync line
+    /// shows at once rather than on the next return to the foreground.
+    private var onQueued: (@Sendable (Int) -> Void)?
+
+    func setOnQueued(_ handler: @escaping @Sendable (Int) -> Void) {
+        onQueued = handler
+    }
+
     /// - Parameter operation: untyped `throws` rather than `throws(APIFailure)`.
     ///   Swift infers a closure literal's thrown type as `any Error` even when
     ///   the parameter declares a typed throw, so declaring the narrower type
@@ -349,6 +357,7 @@ actor OfflineClient {
         } catch let failure as APIFailure {
             if case .offline = failure {
                 queue.enqueue(build)
+                onQueued?(queue.pending().count)
                 return .queued
             }
             // Anything the server actually answered is a real failure. Queueing

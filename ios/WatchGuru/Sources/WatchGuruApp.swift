@@ -125,6 +125,10 @@ final class Session {
     /// Undo for marks, shared by every screen (#224).
     let undo = UndoCenter()
 
+    /// Changes stored on the phone and not yet on the server, for the line
+    /// at the bottom of each tab. Read on every return to the foreground.
+    var pendingChanges = 0
+
     /// Bumped after blocking somebody, so the lists and the feed behind the
     /// profile stop showing them without a pull to refresh.
     var socialRevision = 0
@@ -204,6 +208,10 @@ final class Session {
         // An undo changes what every screen shows, like a mark does.
         undo.onUndone = { [weak self] in self?.watchRevision += 1 }
 
+        // A change queued offline shows in the sync line straight away.
+        Task { await offline.setOnQueued { @Sendable [weak self] count in
+            Task { @MainActor in self?.pendingChanges = count }
+        } }
 
         // Where this user's new-episode notifications go (#19).
         let devices = DeviceRegistrar(client: client)
