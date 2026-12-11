@@ -1,4 +1,3 @@
-import StoreKit
 import SwiftUI
 import WatchGuruAPI
 
@@ -20,11 +19,12 @@ struct LogSheetView: View {
     @Binding var review: TitleDetailModel.LoggedEpisode.Review
     let save: () -> Void
     let markNext: () -> Void
+    /// Done at a happy moment: the presenter asks for a rating after closing.
+    var happyMoment: () -> Void = {}
 
     @FocusState private var noteFocused: Bool
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.requestReview) private var requestReview
 
     var body: some View {
         // In a navigation container only so the keyboard's Done button shows;
@@ -33,6 +33,9 @@ struct LogSheetView: View {
             content
                 .toolbar(.hidden, for: .navigationBar)
         }
+        // Every logged viewing counts towards "used it for a while", also
+        // the ones closed with Next in the middle of a binge.
+        .task(id: logged.episodeId) { ReviewPrompt().record() }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
@@ -150,17 +153,11 @@ struct LogSheetView: View {
 
     private func doneButton(fills: Bool) -> some View {
         Button {
-            var prompt = ReviewPrompt()
-            let ask = prompt.logClosed(rating: review.rating, streak: logged.streak?.current)
-            dismiss()
-            if ask {
-                // After the sheet has gone, so the rating dialog does not
-                // land on a sheet that is closing (#255).
-                Task { @MainActor [requestReview] in
-                    try? await Task.sleep(for: .seconds(1))
-                    requestReview()
-                }
+            // The presenter asks once the sheet has gone (#255).
+            if ReviewPrompt().shouldAsk(rating: review.rating, streak: logged.streak?.current) {
+                happyMoment()
             }
+            dismiss()
         } label: {
             Text("Done")
                 .frame(maxWidth: fills ? .infinity : nil)

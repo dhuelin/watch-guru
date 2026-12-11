@@ -39,17 +39,21 @@ struct ReviewPrompt {
         static let lastVersion = "reviewPrompt.lastVersion"
     }
 
-    /// Counts one closed log sheet and answers whether to ask now.
-    mutating func logClosed(rating: Int?, streak: Int?) -> Bool {
-        let today = now()
+    /// Counts one logged viewing: every log sheet shown, however it closes.
+    func record() {
         if defaults.object(forKey: Key.firstSeen) == nil {
-            defaults.set(today, forKey: Key.firstSeen)
+            defaults.set(now(), forKey: Key.firstSeen)
         }
-        let logs = defaults.integer(forKey: Key.logs) + 1
-        defaults.set(logs, forKey: Key.logs)
+        defaults.set(defaults.integer(forKey: Key.logs) + 1, forKey: Key.logs)
+    }
 
+    /// Whether to ask now, on Done in the log sheet: a deliberate end of a
+    /// task, never in the middle of a binge (Next). Answering yes files the
+    /// ask, whether or not the system then shows anything.
+    func shouldAsk(rating: Int?, streak: Int?) -> Bool {
+        let today = now()
         let happy = (rating ?? 0) >= Self.happyRating || (streak ?? 0) >= Self.happyStreak
-        guard happy, logs >= Self.minimumLogs else { return false }
+        guard happy, defaults.integer(forKey: Key.logs) >= Self.minimumLogs else { return false }
         guard let firstSeen = defaults.object(forKey: Key.firstSeen) as? Date,
               today.timeIntervalSince(firstSeen) >= Double(Self.minimumDaysInstalled) * 86_400
         else { return false }

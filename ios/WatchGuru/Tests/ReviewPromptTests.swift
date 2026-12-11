@@ -10,55 +10,76 @@ struct ReviewPromptTests {
         func advance(days: Double) { date.addTimeInterval(days * 86_400) }
     }
 
-    private func make(_ clock: Clock, version: String = "1.0") -> (ReviewPrompt, UserDefaults) {
-        let defaults = UserDefaults(suiteName: "ReviewPromptTests.\(UUID().uuidString)")!
-        return (ReviewPrompt(defaults: defaults, now: { clock.date }, version: version), defaults)
+    /// A fresh suite per test, removed again when the test ends.
+    private final class Suite {
+        let name = "ReviewPromptTests.\(UUID().uuidString)"
+        lazy var defaults = UserDefaults(suiteName: name)!
+        deinit { UserDefaults.standard.removePersistentDomain(forName: name) }
     }
 
-    /// Nine ordinary logs, spread past the minimum days.
-    private func warmUp(_ prompt: inout ReviewPrompt, _ clock: Clock) {
-        for _ in 0..<9 { _ = prompt.logClosed(rating: nil, streak: nil) }
-        clock.advance(days: 4)
+    private let suite = Suite()
+    private let clock = Clock()
+
+    private func prompt(version: String = "1.0") -> ReviewPrompt {
+        ReviewPrompt(defaults: suite.defaults, now: { [clock] in clock.date }, version: version)
     }
 
-    @Test("asks after enough use at a happy moment, then not again soon")
+    /// Logged viewings, then the days past the minimum.
+    private func use(logs: Int, days: Double = 4) {
+        for _ in 0..<logs { prompt().record() }
+        clock.advance(days: days)
+    }
+
+    @Test("asks on Done at a happy moment after enough use, then not again soon")
     func asksOnce() {
-        let clock = Clock()
-        var (prompt, _) = make(clock)
-        warmUp(&prompt, clock)
-        #expect(prompt.logClosed(rating: 9, streak: nil))
-        #expect(!prompt.logClosed(rating: 10, streak: 30))
+        use(logs: 10)
+        #expect(prompt().shouldAsk(rating: 9, streak: nil))
+        #expect(!prompt().shouldAsk(rating: 10, streak: 30))
+    }
+
+    @Test("viewings closed with Next count too: 9 of them, then a Done")
+    func nextCounts() {
+        use(logs: 9)
+        prompt().record() // the tenth, closed with Done
+        #expect(prompt().shouldAsk(rating: nil, streak: 7))
     }
 
     @Test("an unhappy moment never asks")
     func notUnhappy() {
-        let clock = Clock()
-        var (prompt, _) = make(clock)
-        warmUp(&prompt, clock)
-        #expect(!prompt.logClosed(rating: 6, streak: 3))
-        #expect(prompt.logClosed(rating: nil, streak: 7))
+        use(logs: 10)
+        #expect(!prompt().shouldAsk(rating: 6, streak: 3))
+        #expect(!prompt().shouldAsk(rating: nil, streak: nil))
+        #expect(prompt().shouldAsk(rating: nil, streak: 7))
     }
 
     @Test("too early: fewer than 10 logs or fewer than 3 days")
     func tooEarly() {
-        let clock = Clock()
-        var (prompt, _) = make(clock)
-        #expect(!prompt.logClosed(rating: 10, streak: nil))
-        for _ in 0..<12 { _ = prompt.logClosed(rating: nil, streak: nil) }
-        #expect(!prompt.logClosed(rating: 10, streak: nil))
-        clock.advance(days: 3)
-        #expect(prompt.logClosed(rating: 10, streak: nil))
+        use(logs: 9, days: 10)
+        #expect(!prompt().shouldAsk(rating: 10, streak: nil))
+        use(logs: 3, days: 0)
+        #expect(prompt().shouldAsk(rating: 10, streak: nil))
+
+        let fresh = Suite()
+        let early = ReviewPrompt(defaults: fresh.defaults, now: { [clock] in clock.date }, version: "1.0")
+        for _ in 0..<12 { early.record() }
+        clock.advance(days: 2)
+        #expect(!early.shouldAsk(rating: 10, streak: nil))
     }
 
     @Test("a new version may ask again, but only 120 days after the last ask")
     func perVersionAndGap() {
-        let clock = Clock()
-        var (prompt, defaults) = make(clock, version: "1.0")
-        warmUp(&prompt, clock)
-        #expect(prompt.logClosed(rating: 9, streak: nil))
-        var next = ReviewPrompt(defaults: defaults, now: { clock.date }, version: "1.1")
-        #expect(!next.logClosed(rating: 9, streak: nil))
+        use(logs: 10)
+        #expect(prompt(version: "1.0").shouldAsk(rating: 9, streak: nil))
+        #expect(!prompt(version: "1.1").shouldAsk(rating: 9, streak: nil))
         clock.advance(days: 121)
-        #expect(next.logClosed(rating: 9, streak: nil))
+        #expect(prompt(version: "1.1").shouldAsk(rating: 9, streak: nil))
+    }
+
+    @Test("the same version never asks twice, even after 120 days")
+    func sameVersionOnce() {
+        use(logs: 10)
+        #expect(prompt().shouldAsk(rating: 9, streak: nil))
+        clock.advance(days: 200)
+        #expect(!prompt().shouldAsk(rating: 9, streak: nil))
     }
 }

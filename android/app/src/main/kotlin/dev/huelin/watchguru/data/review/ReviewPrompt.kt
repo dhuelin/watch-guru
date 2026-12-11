@@ -28,15 +28,22 @@ class ReviewPrompt(
         fun putString(key: String, value: String)
     }
 
-    /** Counts one closed log sheet and answers whether to ask now. */
-    fun logClosed(rating: Int?, streak: Int?): Boolean {
-        val today = now()
-        val firstSeen = store.getLong(FIRST_SEEN) ?: today.also { store.putLong(FIRST_SEEN, it) }
-        val logs = (store.getLong(LOGS) ?: 0) + 1
-        store.putLong(LOGS, logs)
+    /** Counts one logged viewing: every log sheet shown, however it closes. */
+    fun record() {
+        if (store.getLong(FIRST_SEEN) == null) store.putLong(FIRST_SEEN, now())
+        store.putLong(LOGS, (store.getLong(LOGS) ?: 0) + 1)
+    }
 
+    /**
+     * Whether to ask now, on Done in the log sheet: a deliberate end of a
+     * task, never in the middle of a binge (Next). Answering yes files the
+     * ask, whether or not Play then shows anything.
+     */
+    fun shouldAsk(rating: Int?, streak: Int?): Boolean {
+        val today = now()
         val happy = (rating ?: 0) >= HAPPY_RATING || (streak ?: 0) >= HAPPY_STREAK
-        if (!happy || logs < MINIMUM_LOGS) return false
+        if (!happy || (store.getLong(LOGS) ?: 0) < MINIMUM_LOGS) return false
+        val firstSeen = store.getLong(FIRST_SEEN) ?: return false
         if (today - firstSeen < MINIMUM_DAYS_INSTALLED * DAY) return false
         val lastAsked = store.getLong(LAST_ASKED)
         if (lastAsked != null && today - lastAsked < DAYS_BETWEEN_ASKS * DAY) return false

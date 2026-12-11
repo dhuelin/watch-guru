@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -114,9 +115,14 @@ fun LogSheet(
     val context = LocalContext.current
     // Done slides the sheet away as a swipe would, then clears it, and at a
     // happy moment asks for a Play rating once it has gone (#255).
+    // Every logged viewing counts towards "used it for a while", also the
+    // ones closed with Next in the middle of a binge.
+    LaunchedEffect(logged.episodeId) {
+        ReviewPrompt.forApp(context, BuildConfig.VERSION_NAME).record()
+    }
     val close: () -> Unit = {
         val ask = ReviewPrompt.forApp(context, BuildConfig.VERSION_NAME)
-            .logClosed(rating = logged.review.rating, streak = logged.streak?.current)
+            .shouldAsk(rating = logged.review.rating, streak = logged.streak?.current)
         scope.launch { sheetState.hide() }.invokeOnCompletion {
             onDismiss()
             if (ask) {

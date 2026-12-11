@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 import WatchGuruAPI
 
@@ -10,6 +11,9 @@ struct TitleDetailView: View {
     @State private var model: TitleDetailModel?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
+    /// Set by the log sheet's Done at a happy moment; asked on dismissal.
+    @State private var askForReview = false
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
@@ -106,7 +110,14 @@ struct TitleDetailView: View {
                 // After clearing, so the model files it as a closed sheet.
                 if let closing { model?.saveReview(closing) }
             }
-        )) { logged in
+        ), onDismiss: {
+            // Asked only once the log sheet is gone, so the system dialog
+            // never lands on top of it (#255).
+            if askForReview {
+                askForReview = false
+                requestReview()
+            }
+        }) { logged in
             if let model {
                 LogSheetView(
                     logged: logged,
@@ -120,7 +131,8 @@ struct TitleDetailView: View {
                             model.saveReview(current)
                         }
                     },
-                    markNext: { Task { await model.markNextEpisodeWatched() } }
+                    markNext: { Task { await model.markNextEpisodeWatched() } },
+                    happyMoment: { askForReview = true }
                 )
                 // The sheet covers the tab's banner, so it carries its own.
                 .undoBanner()
