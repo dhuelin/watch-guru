@@ -1,6 +1,7 @@
 .openapi-generator-ignore
 README.md
 build.gradle
+docs/AddListItem.md
 docs/AddToWatchlist.md
 docs/AnswerQuiz.md
 docs/AuthenticationApi.md
@@ -14,6 +15,7 @@ docs/CommitImport.md
 docs/CompletePlex.md
 docs/CompleteTrakt.md
 docs/ConnectMediaServer.md
+docs/CreateList.md
 docs/CreateQuiz.md
 docs/DayBucket.md
 docs/EpisodeResponse.md
@@ -36,6 +38,10 @@ docs/ImportSelection.md
 docs/LibraryEntry.md
 docs/LikesResponse.md
 docs/LinkedAccountResponse.md
+docs/ListDetailResponse.md
+docs/ListItemResponse.md
+docs/ListSummaryResponse.md
+docs/ListsControllerApi.md
 docs/LogEpisodeWatched.md
 docs/LogMovieWatched.md
 docs/MarkSeasonWatched.md
@@ -64,6 +70,7 @@ docs/Recommend.md
 docs/RecommendationResponse.md
 docs/RefreshSession.md
 docs/RegisterDevice.md
+docs/ReorderList.md
 docs/ReportReason.md
 docs/ReportUser.md
 docs/ReviewWatch.md
@@ -76,6 +83,7 @@ docs/SeriesNotificationResponse.md
 docs/SeriesProgress.md
 docs/SessionResponse.md
 docs/SetFavourites.md
+docs/SharedListResponse.md
 docs/SocialControllerApi.md
 docs/SocialProfileResponse.md
 docs/SocialStatusResponse.md
@@ -101,6 +109,8 @@ docs/TraktAuthorizationResponse.md
 docs/TraktControllerApi.md
 docs/TraktStatusResponse.md
 docs/UpNextResponse.md
+docs/UpdateList.md
+docs/UpdateListItem.md
 docs/UpdateNotificationSettings.md
 docs/UpdateProfile.md
 docs/UpdateQuiz.md
@@ -124,6 +134,7 @@ src/main/kotlin/dev/huelin/watchguru/api/apis/AuthenticationApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/CastControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/FavouritesControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/ImportControllerApi.kt
+src/main/kotlin/dev/huelin/watchguru/api/apis/ListsControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/MeControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/MediaServerControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/NotificationControllerApi.kt
@@ -153,6 +164,7 @@ src/main/kotlin/dev/huelin/watchguru/api/infrastructure/StringBuilderAdapter.kt
 src/main/kotlin/dev/huelin/watchguru/api/infrastructure/URIAdapter.kt
 src/main/kotlin/dev/huelin/watchguru/api/infrastructure/URLAdapter.kt
 src/main/kotlin/dev/huelin/watchguru/api/infrastructure/UUIDAdapter.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/AddListItem.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/AddToWatchlist.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/AnswerQuiz.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/AvailabilityResponse.kt
@@ -164,6 +176,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/CommitImport.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CompletePlex.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CompleteTrakt.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ConnectMediaServer.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/CreateList.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/CreateQuiz.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/DayBucket.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/EpisodeResponse.kt
@@ -184,6 +197,9 @@ src/main/kotlin/dev/huelin/watchguru/api/models/ImportSelection.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/LibraryEntry.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/LikesResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/LinkedAccountResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/ListDetailResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/ListItemResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/ListSummaryResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/LogEpisodeWatched.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/LogMovieWatched.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/MarkSeasonWatched.kt
@@ -207,6 +223,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/Recommend.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/RecommendationResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/RefreshSession.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/RegisterDevice.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/ReorderList.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ReportReason.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ReportUser.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ReviewWatch.kt
@@ -219,6 +236,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/SeriesNotificationResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SeriesProgress.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SessionResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SetFavourites.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/SharedListResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SocialProfileResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SocialStatusResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SocialUserResponse.kt
@@ -239,6 +257,8 @@ src/main/kotlin/dev/huelin/watchguru/api/models/TitleWatchersResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/TraktAuthorizationResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/TraktStatusResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/UpNextResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/UpdateList.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/UpdateListItem.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/UpdateNotificationSettings.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/UpdateProfile.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/UpdateQuiz.kt
@@ -254,6 +274,7 @@ src/test/kotlin/dev/huelin/watchguru/api/apis/AuthenticationApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/CastControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/FavouritesControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/ImportControllerApiTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/apis/ListsControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/MeControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/MediaServerControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/NotificationControllerApiTest.kt
@@ -266,6 +287,7 @@ src/test/kotlin/dev/huelin/watchguru/api/apis/TitleControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/TraktControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/WatchHistoryControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/WatchlistControllerApiTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/AddListItemTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/AddToWatchlistTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/AnswerQuizTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/AvailabilityResponseTest.kt
@@ -277,6 +299,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/CommitImportTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CompletePlexTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CompleteTraktTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ConnectMediaServerTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/CreateListTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/CreateQuizTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/DayBucketTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/EpisodeResponseTest.kt
@@ -297,6 +320,9 @@ src/test/kotlin/dev/huelin/watchguru/api/models/ImportSelectionTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/LibraryEntryTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/LikesResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/LinkedAccountResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/ListDetailResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/ListItemResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/ListSummaryResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/LogEpisodeWatchedTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/LogMovieWatchedTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/MarkSeasonWatchedTest.kt
@@ -320,6 +346,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/RecommendTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/RecommendationResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/RefreshSessionTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/RegisterDeviceTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/ReorderListTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ReportReasonTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ReportUserTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ReviewWatchTest.kt
@@ -332,6 +359,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/SeriesNotificationResponseTest.k
 src/test/kotlin/dev/huelin/watchguru/api/models/SeriesProgressTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SessionResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SetFavouritesTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/SharedListResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SocialProfileResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SocialStatusResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SocialUserResponseTest.kt
@@ -352,6 +380,8 @@ src/test/kotlin/dev/huelin/watchguru/api/models/TitleWatchersResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/TraktAuthorizationResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/TraktStatusResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/UpNextResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/UpdateListItemTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/UpdateListTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/UpdateNotificationSettingsTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/UpdateProfileTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/UpdateQuizTest.kt

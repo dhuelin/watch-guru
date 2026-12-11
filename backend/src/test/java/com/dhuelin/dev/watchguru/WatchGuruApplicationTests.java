@@ -80,6 +80,8 @@ class WatchGuruApplicationTests {
                 "title_translation",
                 "unwatched_mark",
                 "user_block",
+                "user_list",
+                "user_list_item",
                 "user_report",
                 "viewing_like",
                 "watch_event",

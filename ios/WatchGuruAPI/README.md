@@ -39,6 +39,16 @@ Class | Method | HTTP request | Description
 *ImportControllerAPI* | [**commitImport**](docs/ImportControllerAPI.md#commitimport) | **POST** /api/v1/me/imports | 
 *ImportControllerAPI* | [**continueImportPreview**](docs/ImportControllerAPI.md#continueimportpreview) | **POST** /api/v1/me/imports/preview/{continuation} | 
 *ImportControllerAPI* | [**previewImport**](docs/ImportControllerAPI.md#previewimport) | **POST** /api/v1/me/imports/preview | 
+*ListsControllerAPI* | [**addListItem**](docs/ListsControllerAPI.md#addlistitem) | **POST** /api/v1/me/lists/{listId}/items | 
+*ListsControllerAPI* | [**createList**](docs/ListsControllerAPI.md#createlist) | **POST** /api/v1/me/lists | 
+*ListsControllerAPI* | [**deleteList**](docs/ListsControllerAPI.md#deletelist) | **DELETE** /api/v1/me/lists/{listId} | 
+*ListsControllerAPI* | [**getList**](docs/ListsControllerAPI.md#getlist) | **GET** /api/v1/me/lists/{listId} | 
+*ListsControllerAPI* | [**getLists**](docs/ListsControllerAPI.md#getlists) | **GET** /api/v1/me/lists | 
+*ListsControllerAPI* | [**getSharedList**](docs/ListsControllerAPI.md#getsharedlist) | **GET** /api/v1/lists/shared/{token} | 
+*ListsControllerAPI* | [**removeListItem**](docs/ListsControllerAPI.md#removelistitem) | **DELETE** /api/v1/me/lists/{listId}/items/{titleId} | 
+*ListsControllerAPI* | [**reorderList**](docs/ListsControllerAPI.md#reorderlist) | **PUT** /api/v1/me/lists/{listId}/order | 
+*ListsControllerAPI* | [**updateList**](docs/ListsControllerAPI.md#updatelist) | **PATCH** /api/v1/me/lists/{listId} | 
+*ListsControllerAPI* | [**updateListItem**](docs/ListsControllerAPI.md#updatelistitem) | **PATCH** /api/v1/me/lists/{listId}/items/{titleId} | 
 *MeControllerAPI* | [**deleteAccount**](docs/MeControllerAPI.md#deleteaccount) | **DELETE** /api/v1/me | 
 *MeControllerAPI* | [**getProfile**](docs/MeControllerAPI.md#getprofile) | **GET** /api/v1/me | 
 *MeControllerAPI* | [**updateProfile**](docs/MeControllerAPI.md#updateprofile) | **PATCH** /api/v1/me | 
@@ -133,6 +143,7 @@ Class | Method | HTTP request | Description
 
 ## Documentation For Models
 
+ - [AddListItem](docs/AddListItem.md)
  - [AddToWatchlist](docs/AddToWatchlist.md)
  - [AnswerQuiz](docs/AnswerQuiz.md)
  - [AvailabilityResponse](docs/AvailabilityResponse.md)
@@ -144,6 +155,7 @@ Class | Method | HTTP request | Description
  - [CompletePlex](docs/CompletePlex.md)
  - [CompleteTrakt](docs/CompleteTrakt.md)
  - [ConnectMediaServer](docs/ConnectMediaServer.md)
+ - [CreateList](docs/CreateList.md)
  - [CreateQuiz](docs/CreateQuiz.md)
  - [DayBucket](docs/DayBucket.md)
  - [EpisodeResponse](docs/EpisodeResponse.md)
@@ -164,6 +176,9 @@ Class | Method | HTTP request | Description
  - [LibraryEntry](docs/LibraryEntry.md)
  - [LikesResponse](docs/LikesResponse.md)
  - [LinkedAccountResponse](docs/LinkedAccountResponse.md)
+ - [ListDetailResponse](docs/ListDetailResponse.md)
+ - [ListItemResponse](docs/ListItemResponse.md)
+ - [ListSummaryResponse](docs/ListSummaryResponse.md)
  - [LogEpisodeWatched](docs/LogEpisodeWatched.md)
  - [LogMovieWatched](docs/LogMovieWatched.md)
  - [MarkSeasonWatched](docs/MarkSeasonWatched.md)
@@ -187,6 +202,7 @@ Class | Method | HTTP request | Description
  - [RecommendationResponse](docs/RecommendationResponse.md)
  - [RefreshSession](docs/RefreshSession.md)
  - [RegisterDevice](docs/RegisterDevice.md)
+ - [ReorderList](docs/ReorderList.md)
  - [ReportReason](docs/ReportReason.md)
  - [ReportUser](docs/ReportUser.md)
  - [ReviewWatch](docs/ReviewWatch.md)
@@ -199,6 +215,7 @@ Class | Method | HTTP request | Description
  - [SeriesProgress](docs/SeriesProgress.md)
  - [SessionResponse](docs/SessionResponse.md)
  - [SetFavourites](docs/SetFavourites.md)
+ - [SharedListResponse](docs/SharedListResponse.md)
  - [SocialProfileResponse](docs/SocialProfileResponse.md)
  - [SocialStatusResponse](docs/SocialStatusResponse.md)
  - [SocialUserResponse](docs/SocialUserResponse.md)
@@ -219,6 +236,8 @@ Class | Method | HTTP request | Description
  - [TraktAuthorizationResponse](docs/TraktAuthorizationResponse.md)
  - [TraktStatusResponse](docs/TraktStatusResponse.md)
  - [UpNextResponse](docs/UpNextResponse.md)
+ - [UpdateList](docs/UpdateList.md)
+ - [UpdateListItem](docs/UpdateListItem.md)
  - [UpdateNotificationSettings](docs/UpdateNotificationSettings.md)
  - [UpdateProfile](docs/UpdateProfile.md)
  - [UpdateQuiz](docs/UpdateQuiz.md)

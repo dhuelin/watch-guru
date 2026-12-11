@@ -100,6 +100,32 @@
         "tags" : [ "Authentication" ]
       }
     },
+    "/api/v1/lists/shared/{token}" : {
+      "get" : {
+        "operationId" : "getSharedList",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SharedListResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "lists-controller" ]
+      }
+    },
     "/api/v1/me" : {
       "delete" : {
         "operationId" : "deleteAccount",
@@ -440,6 +466,287 @@
           }
         },
         "tags" : [ "import-controller" ]
+      }
+    },
+    "/api/v1/me/lists" : {
+      "get" : {
+        "operationId" : "getLists",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "titleId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ListSummaryResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "lists-controller" ]
+      },
+      "post" : {
+        "operationId" : "createList",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateList"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListDetailResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "lists-controller" ]
+      }
+    },
+    "/api/v1/me/lists/{listId}" : {
+      "delete" : {
+        "operationId" : "deleteList",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "listId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "lists-controller" ]
+      },
+      "get" : {
+        "operationId" : "getList",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "listId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "lists-controller" ]
+      },
+      "patch" : {
+        "operationId" : "updateList",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "listId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateList"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "lists-controller" ]
+      }
+    },
+    "/api/v1/me/lists/{listId}/items" : {
+      "post" : {
+        "operationId" : "addListItem",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "listId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddListItem"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListItemResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "lists-controller" ]
+      }
+    },
+    "/api/v1/me/lists/{listId}/items/{titleId}" : {
+      "delete" : {
+        "operationId" : "removeListItem",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "listId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "titleId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "lists-controller" ]
+      },
+      "patch" : {
+        "operationId" : "updateListItem",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "listId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "titleId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateListItem"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListItemResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "lists-controller" ]
+      }
+    },
+    "/api/v1/me/lists/{listId}/order" : {
+      "put" : {
+        "operationId" : "reorderList",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "listId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReorderList"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "lists-controller" ]
       }
     },
     "/api/v1/me/notifications" : {
@@ -2685,6 +2992,30 @@
   },
   "components" : {
     "schemas" : {
+      "AddListItem" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "providerId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "exclusiveMinimum" : 0
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "exclusiveMinimum" : 0
+          },
+          "titleType" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV_SERIES" ]
+          }
+        }
+      },
       "AddToWatchlist" : {
         "type" : "object",
         "properties" : {
@@ -2919,6 +3250,22 @@
             "minLength" : 0
           }
         }
+      },
+      "CreateList" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
       },
       "CreateQuiz" : {
         "type" : "object",
@@ -3423,6 +3770,102 @@
           }
         },
         "required" : [ "id", "service", "status", "syncEnabled" ]
+      },
+      "ListDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListItemResponse"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "shareToken" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "id", "items", "name", "updatedAt" ]
+      },
+      "ListItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "addedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "titleType" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV_SERIES" ]
+          },
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "addedAt", "title", "titleId", "titleType" ]
+      },
+      "ListSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "containsTitle" : {
+            "type" : "boolean"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "itemCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "posterUrls" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "shareToken" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "id", "itemCount", "name", "posterUrls", "updatedAt" ]
       },
       "LogEpisodeWatched" : {
         "type" : "object",
@@ -4065,6 +4508,22 @@
         },
         "required" : [ "platform", "token" ]
       },
+      "ReorderList" : {
+        "type" : "object",
+        "properties" : {
+          "titleIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64",
+              "exclusiveMinimum" : 0
+            },
+            "maxItems" : 5000,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "titleIds" ]
+      },
       "ReportReason" : {
         "type" : "string",
         "enum" : [ "ABUSE", "INAPPROPRIATE", "IMPERSONATION", "SPAM", "OTHER" ]
@@ -4326,6 +4785,37 @@
           }
         },
         "required" : [ "titleIds" ]
+      },
+      "SharedListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ListItemResponse"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "own" : {
+            "type" : "boolean"
+          },
+          "ownerHandle" : {
+            "type" : "string"
+          },
+          "ownerName" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "items", "name", "own", "updatedAt" ]
       },
       "SocialProfileResponse" : {
         "type" : "object",
@@ -4951,6 +5441,34 @@
           }
         },
         "required" : [ "airedEpisodes", "nextEpisodeCode", "nextEpisodeId", "primaryTitle", "titleId", "watchedEpisodes" ]
+      },
+      "UpdateList" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "shared" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "UpdateListItem" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        }
       },
       "UpdateNotificationSettings" : {
         "type" : "object",
