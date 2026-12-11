@@ -314,7 +314,9 @@ struct SearchView: View {
                             }
                         }
                         .frame(width: 44, height: 44)
-                        .floatingGlass(in: Circle(), interactive: true)
+                        // Reacts to the touch only while it is the add button, not
+                        // the tick or the spinner in its place.
+                        .floatingGlass(in: Circle(), interactive: !alreadyAdded && !model.adding.contains(hit.providerId))
                         .padding(4)
                     }
                 }

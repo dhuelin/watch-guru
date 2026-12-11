@@ -435,7 +435,6 @@ private struct TitleHeader: View {
                 url: title.backdropUrl.flatMap(URL.init(string:)),
                 fallbackURL: title.posterUrl.flatMap(URL.init(string:))
             )
-            .extendsUnderBars()
             PosterView(
                 url: title.posterUrl.flatMap(URL.init(string:)),
                 title: title.primaryTitle

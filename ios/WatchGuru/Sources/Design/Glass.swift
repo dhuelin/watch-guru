@@ -34,15 +34,4 @@ extension View {
             self
         }
     }
-
-    /// Artwork carries on, mirrored and blurred, under the sidebar and the
-    /// bars beside it, as headers do in TV and Music on iOS 26.
-    @ViewBuilder
-    func extendsUnderBars() -> some View {
-        if #available(iOS 26, *) {
-            backgroundExtensionEffect()
-        } else {
-            self
-        }
-    }
 }
