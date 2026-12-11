@@ -353,7 +353,7 @@
 /* Library */
 "Show all" = "Tout afficher";
 "Showing: %@" = "Affichage : %@";
-"Nothing on your watchlist" = "Rien à voir pour l'instant";
+"Nothing on your watchlist" = "Rien dans « À voir » pour l'instant";
 "Nothing you're watching" = "Rien en cours";
 "Nothing on hold" = "Rien en pause";
 "Nothing dropped" = "Rien d'abandonné";
@@ -364,12 +364,12 @@
 "%lld/10" = "%lld/10";
 "Added to your history for today." = "Ajouté à votre historique pour aujourd'hui.";
 "Saved for today. It will be sent when you are back online." = "Enregistré pour aujourd'hui. Il sera envoyé quand vous serez de nouveau en ligne.";
-"Offers in %@." = "Offres en %@.";
+"Offers in %@." = "Offres pour ce pays : %@.";
 /* Profile */
 "Connections" = "Connexions";
 "Data" = "Données";
 /* History */
-"Rewatch" = "Revoir";
+"Rewatch" = "Revisionnage";
 /* Stats */
 "Time watched · %@" = "Temps de visionnage · %@";
 "That's %lld days of stories." = "Soit %lld jours d'histoires.";
@@ -379,7 +379,7 @@
 "Last 26 weeks" = "26 dernières semaines";
 "Less" = "Moins";
 "More" = "Plus";
-"Watched on %lld of the last %lld days" = "Visionnage %lld des %lld derniers jours";
+"Watched on %lld of the last %lld days" = "Visionnage sur %lld des %lld derniers jours";
 "Hours" = "Heures";
 /* Failures */
 "Offline" = "Hors ligne";
@@ -396,7 +396,7 @@
 "Create your profile" = "Créer votre profil";
 "Friends isn't available right now." = "Amis n'est pas disponible pour le moment.";
 "Search by name or @handle" = "Rechercher par nom ou @pseudo";
-"Nobody found by that name." = "Personne trouvé à ce nom.";
+"Nobody found by that name." = "Aucune personne trouvée à ce nom.";
 "Find friends by their name or @handle." = "Trouvez des amis par leur nom ou leur @pseudo.";
 "Followers" = "Abonnés";
 "Following" = "Abonnements";
@@ -447,7 +447,7 @@
 "Recommended to 1 person" = "Recommandé à 1 personne";
 "Recommended to %lld people" = "Recommandé à %lld personnes";
 "Recommended to you" = "Recommandé pour vous";
-"%lld new" = "%lld nouveaux";
+"%lld new" = "Nouvelles : %lld";
 "%@ recommends %@" = "%1$@ recommande %2$@";
 "Send" = "Envoyer";
 "This title can't be recommended." = "Ce titre ne peut pas être recommandé.";
@@ -456,7 +456,7 @@
 "You can choose up to %lld people." = "Vous pouvez choisir jusqu'à %lld personnes.";
 "Search your followers" = "Rechercher parmi vos abonnés";
 "None of your followers match “%@”." = "Aucun de vos abonnés ne correspond à « %@ ».";
-"%lld chosen" = "%lld choisis";
+"%lld chosen" = "Sélection : %lld";
 "Add %@ to your watchlist" = "Ajouter %@ aux « À voir »";
 "%@ is blocked" = "%@ est bloqué";
 "Do you also want to report them? Reports go to our moderators, who check them within 24 hours." = "Voulez-vous aussi le signaler ? Les signalements vont à nos modérateurs, qui les examinent sous 24 heures.";
@@ -590,8 +590,8 @@
 "Airs %@" = "Diffusion %@";
 "Not yet aired" = "Pas encore diffusé";
 "Watched %lld times" = "Vu %lld fois";
-"%lld min" = "%lld min";
-"%lld h" = "%lld h";
+"%lld min" = "%lld min";
+"%lld h" = "%lld h";
 "IMDb %@" = "IMDb %@";
 "%lld of %lld episodes" = "%1$lld sur %2$lld épisodes";
 "%lld of %lld episodes watched" = "%1$lld sur %2$lld épisodes vus";
@@ -744,11 +744,11 @@
 "See your whole diary" = "Voir tout votre journal";
 "Opens your statistics" = "Ouvre vos statistiques";
 "Past 12 months" = "12 derniers mois";
-"%@ h" = "%@ h";
+"%@ h" = "%@ h";
 /* Friends feed cards */
 "Opens their profile" = "Ouvre son profil";
 "See all recommendations" = "Voir toutes les recommandations";
-"%@, watched in the last day" = "%@, vu ces dernières 24 heures";
+"%@, watched in the last day" = "%@, a regardé quelque chose ces dernières 24 heures";
 "Adds %@ to your watchlist" = "Ajoute %@ aux « À voir »";
 "watched · %@" = "vu · %@";
 "%lld episodes" = "%lld épisodes";
@@ -868,7 +868,7 @@
 /* Quick status and multi-select in Library and Search (#159). */
 "Select" = "Sélectionner";
 "Select titles" = "Sélectionner des titres";
-"%lld selected" = "%lld sélectionnés";
+"%lld selected" = "Sélection : %lld";
 "On your watchlist" = "Dans « À voir »";
 "Remove %lld titles from your library?" = "Retirer %lld titres de votre bibliothèque ?";
 "Remove 1 title from your library?" = "Retirer 1 titre de votre bibliothèque ?";

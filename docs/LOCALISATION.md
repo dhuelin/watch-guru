@@ -246,9 +246,9 @@ new string uses them, never a synonym.
    values, leaving every `name` alone.
 2. Copy both `en.lproj` directories to `<code>.lproj` and translate the right
    hand side of each entry, leaving every key byte-identical.
-3. Add the code to `tools/check-translations.py`'s `CATALOGUES`, and to
-   `res/xml/locales_config.xml` so Android offers it in the per-app language
-   picker.
+3. Add the code to `ANDROID_LANGUAGES` and `IOS_LANGUAGES` in
+   `tools/check-translations.py`, and to `res/xml/locales_config.xml` so
+   Android offers it in the per-app language picker.
 4. Set `content_language` in the new `values-<code>/strings.xml` to the
    language's own code. It is the one value there that is not a translation:
    it is what the app asks the backend to translate the catalogue into. The
@@ -257,6 +257,8 @@ new string uses them, never a synonym.
    (`WATCH_GURU_CONTENT_LANGUAGES`, comma-separated), or the server answers
    that language with English.
 6. Run `python3 tools/check-translations.py`.
+7. Run `xcodegen generate` in `ios/` and commit the regenerated project, so
+   `knownRegions` and the variant groups list the new `.lproj` folders.
 
 Plural classes are the one thing that is not mechanical. German, French,
 Italian, Spanish and Portuguese use the same `one`/`other` pair as English, so

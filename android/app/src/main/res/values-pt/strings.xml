@@ -376,7 +376,7 @@
     </plurals>
     <string name="episode_next">Próximo: %1$s</string>
     <string name="episode_all_caught_up">Você está em dia.</string>
-    <string name="history_rewatch">Rever</string>
+    <string name="history_rewatch">Assistido de novo</string>
     <string name="stats_busiest_month">Mês mais cheio: %1$s · %2$d h</string>
     <string name="stats_hero_hours">%1$d h</string>
     <string name="stats_hero_minutes">%1$d min</string>
@@ -527,15 +527,15 @@
         <item quantity="other">Recomendado para %d pessoas</item>
     </plurals>
     <plurals name="social_recommendations_unseen">
-        <item quantity="one">%d novos</item>
-        <item quantity="other">%d novos</item>
+        <item quantity="one">%d nova</item>
+        <item quantity="other">%d novas</item>
     </plurals>
     <string name="social_feed_share_yours">Compartilhe o que você assiste</string>
     <string name="social_recently_watched">Assistidos recentemente</string>
     <string name="social_recently_watched_empty">Nada compartilhado nos últimos 30 dias.</string>
     <string name="social_feed_watched">%1$s assistiu %2$s</string>
     <string name="social_feed_episode">%1$s, %2$s</string>
-    <string name="social_feed_rewatch">Rever</string>
+    <string name="social_feed_rewatch">Assistido de novo</string>
     <plurals name="social_feed_episodes">
         <item quantity="one">%1$d episódio de %2$s</item>
         <item quantity="other">%1$d episódios de %2$s</item>
@@ -559,7 +559,7 @@
     <string name="social_not_told">A pessoa não será avisada.</string>
     <string name="social_block">Bloquear</string>
     <string name="social_block_title">Bloquear %1$s?</string>
-    <string name="social_block_message">Vocês não vão se ver nem poder se seguir, e qualquer acompanhamento entre vocês termina. A pessoa não será avisada.</string>
+    <string name="social_block_message">Vocês não vão poder se ver nem se seguir, e quem já se seguia deixa de seguir. A pessoa não será avisada.</string>
     <string name="social_unblock">Desbloquear</string>
     <string name="social_report">Denunciar</string>
     <string name="social_report_title">Denunciar %1$s</string>
@@ -793,7 +793,7 @@
     <string name="taste_kind_movies">Filmes</string>
     <string name="taste_kind_both">Os dois</string>
     <string name="taste_kind_movie">Filme</string>
-    <string name="taste_kind_one_series">Séries</string>
+    <string name="taste_kind_one_series">Série</string>
     <string name="taste_genres_you_like">Gêneros de que você gosta</string>
     <string name="taste_start_swiping">Começar a deslizar</string>
     <string name="taste_genre_action">Ação</string>
@@ -852,10 +852,10 @@
     <string name="log_queued">Salvo. Será enviado quando você voltar a ficar online.</string>
     <string name="log_next">Próximo: %1$s %2$s</string>
     <plurals name="log_streak">
-        <item quantity="one">Sequência de %d dias</item>
+        <item quantity="one">Sequência de %d dia</item>
         <item quantity="other">Sequência de %d dias</item>
     </plurals>
-    <string name="log_streak_longest">Sua maior até agora.</string>
+    <string name="log_streak_longest">Sua maior sequência até agora.</string>
     <plurals name="log_streak_best">
         <item quantity="one">Seu recorde é de %d dia.</item>
         <item quantity="other">Seu recorde é de %d dias.</item>
@@ -872,7 +872,7 @@
     <string name="profile_diary_all">Ver todo o seu diário</string>
     <string name="profile_diary_film">Filme</string>
     <!-- Friends feed cards -->
-    <string name="social_feed_person_recent">%1$s, assistido no último dia</string>
+    <string name="social_feed_person_recent">%1$s, assistiu algo nas últimas 24 horas</string>
     <plurals name="social_feed_card_episodes">
         <item quantity="one">%d episódio</item>
         <item quantity="other">%d episódios</item>
@@ -965,7 +965,7 @@
     <string name="cd_close_selection">Fechar seleção</string>
     <string name="action_select">Selecionar</string>
     <plurals name="selection_count">
-        <item quantity="one">%1$d selecionados</item>
+        <item quantity="one">%1$d selecionado</item>
         <item quantity="other">%1$d selecionados</item>
     </plurals>
 </resources>

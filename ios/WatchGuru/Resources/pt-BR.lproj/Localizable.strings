@@ -364,12 +364,12 @@
 "%lld/10" = "%lld/10";
 "Added to your history for today." = "Adicionado ao seu histórico com a data de hoje.";
 "Saved for today. It will be sent when you are back online." = "Salvo para hoje. Será enviado quando você voltar a ficar online.";
-"Offers in %@." = "Ofertas em %@.";
+"Offers in %@." = "Ofertas neste país: %@.";
 /* Profile */
 "Connections" = "Conexões";
 "Data" = "Dados";
 /* History */
-"Rewatch" = "Rever";
+"Rewatch" = "Assistido de novo";
 /* Stats */
 "Time watched · %@" = "Tempo assistido · %@";
 "That's %lld days of stories." = "São %lld dias de histórias.";
@@ -447,7 +447,7 @@
 "Recommended to 1 person" = "Recomendado para 1 pessoa";
 "Recommended to %lld people" = "Recomendado para %lld pessoas";
 "Recommended to you" = "Recomendados para você";
-"%lld new" = "%lld novos";
+"%lld new" = "Novas: %lld";
 "%@ recommends %@" = "%1$@ recomenda %2$@";
 "Send" = "Enviar";
 "This title can't be recommended." = "Este título não pode ser recomendado.";
@@ -456,7 +456,7 @@
 "You can choose up to %lld people." = "Você pode escolher até %lld pessoas.";
 "Search your followers" = "Buscar seus seguidores";
 "None of your followers match “%@”." = "Nenhum dos seus seguidores corresponde a “%@”.";
-"%lld chosen" = "%lld escolhidos";
+"%lld chosen" = "Selecionados: %lld";
 "Add %@ to your watchlist" = "Adicionar %@ a Quero ver";
 "%@ is blocked" = "%@ está bloqueado";
 "Do you also want to report them? Reports go to our moderators, who check them within 24 hours." = "Quer denunciar também? As denúncias vão para nossos moderadores, que as analisam em até 24 horas.";
@@ -488,7 +488,7 @@
 "They won't be told." = "A pessoa não será avisada.";
 "Block" = "Bloquear";
 "Block %@?" = "Bloquear %@?";
-"You won't see each other or be able to follow each other, and any follows between you end. They won't be told." = "Vocês não vão se ver nem poder se seguir, e qualquer acompanhamento entre vocês termina. A pessoa não será avisada.";
+"You won't see each other or be able to follow each other, and any follows between you end. They won't be told." = "Vocês não vão poder se ver nem se seguir, e quem já se seguia deixa de seguir. A pessoa não será avisada.";
 "Unblock" = "Desbloquear";
 "Report" = "Denunciar";
 "Report %@" = "Denunciar %@";
@@ -732,7 +732,7 @@
 "%@ · Today, %@" = "%@ · Hoje, %@";
 "Next: %@ %@" = "Próximo: %@ %@";
 "%lld-day streak" = "Sequência de %lld dias";
-"Your longest yet." = "Sua maior até agora.";
+"Your longest yet." = "Sua maior sequência até agora.";
 "Your best is %lld days." = "Seu recorde é de %lld dias.";
 "%lld / 10" = "%lld / 10";
 "%lld out of 10" = "%lld de 10";
@@ -748,7 +748,7 @@
 /* Friends feed cards */
 "Opens their profile" = "Abre o perfil";
 "See all recommendations" = "Ver todas as recomendações";
-"%@, watched in the last day" = "%@, assistido no último dia";
+"%@, watched in the last day" = "%@, assistiu algo nas últimas 24 horas";
 "Adds %@ to your watchlist" = "Adiciona %@ a Quero ver";
 "watched · %@" = "assistido · %@";
 "%lld episodes" = "%lld episódios";
@@ -868,7 +868,7 @@
 /* Quick status and multi-select in Library and Search (#159). */
 "Select" = "Selecionar";
 "Select titles" = "Selecionar títulos";
-"%lld selected" = "%lld selecionados";
+"%lld selected" = "Selecionados: %lld";
 "On your watchlist" = "Em Quero ver";
 "Remove %lld titles from your library?" = "Remover %lld títulos da sua biblioteca?";
 "Remove 1 title from your library?" = "Remover 1 título da sua biblioteca?";

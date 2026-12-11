@@ -36,6 +36,6 @@
 /* Interpolated, so the key is the format SwiftUI derives from the literal
    rather than the literal itself. Listed by hand because the check cannot
    compute these safely -- an interpolation's type decides its specifier. */
-"As of %@" = "Em %@";
+"As of %@" = "Atualizado em %@";
 "Mark %@ of %@ watched" = "Marcar %@ de %@ como assistido";
 "%lld of %lld episodes watched" = "%lld de %lld episódios assistidos";

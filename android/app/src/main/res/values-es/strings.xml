@@ -376,7 +376,7 @@
     </plurals>
     <string name="episode_next">Siguiente: %1$s</string>
     <string name="episode_all_caught_up">Estás al día.</string>
-    <string name="history_rewatch">Volver a ver</string>
+    <string name="history_rewatch">Visto de nuevo</string>
     <string name="stats_busiest_month">Mes con más visionado: %1$s · %2$d h</string>
     <string name="stats_hero_hours">%1$d h</string>
     <string name="stats_hero_minutes">%1$d min</string>
@@ -439,11 +439,11 @@
     <string name="social_handle_not_allowed">Ese usuario no está permitido</string>
     <string name="social_handle_needs_letter">Usa al menos una letra</string>
     <plurals name="social_waiting">
-        <item quantity="one">%d pendientes</item>
+        <item quantity="one">%d pendiente</item>
         <item quantity="other">%d pendientes</item>
     </plurals>
     <string name="social_intro_title">Encuentra a tus amigos</string>
-    <string name="social_intro_body">Crea un perfil para encontrar amigos y seguiros mutuamente. Lo que ves sigue siendo privado a menos que decidas compartirlo con tus seguidores.</string>
+    <string name="social_intro_body">Crea un perfil para encontrar amigos, seguirlos y que te sigan. Lo que ves sigue siendo privado a menos que decidas compartirlo con tus seguidores.</string>
     <string name="social_create_profile">Crear tu perfil</string>
     <string name="social_unavailable">Amigos no está disponible ahora mismo.</string>
     <string name="social_search_hint">Buscar por nombre o @usuario</string>
@@ -527,15 +527,15 @@
         <item quantity="other">Recomendado a %d personas</item>
     </plurals>
     <plurals name="social_recommendations_unseen">
-        <item quantity="one">%d nuevos</item>
-        <item quantity="other">%d nuevos</item>
+        <item quantity="one">%d nueva</item>
+        <item quantity="other">%d nuevas</item>
     </plurals>
     <string name="social_feed_share_yours">Comparte lo que ves</string>
     <string name="social_recently_watched">Visto recientemente</string>
     <string name="social_recently_watched_empty">No se ha compartido nada en los últimos 30 días.</string>
     <string name="social_feed_watched">%1$s vio %2$s</string>
     <string name="social_feed_episode">%1$s, %2$s</string>
-    <string name="social_feed_rewatch">Volver a ver</string>
+    <string name="social_feed_rewatch">Visto de nuevo</string>
     <plurals name="social_feed_episodes">
         <item quantity="one">%1$d episodio de %2$s</item>
         <item quantity="other">%1$d episodios de %2$s</item>
@@ -559,7 +559,7 @@
     <string name="social_not_told">No se le avisará.</string>
     <string name="social_block">Bloquear</string>
     <string name="social_block_title">¿Bloquear a %1$s?</string>
-    <string name="social_block_message">No os veréis ni podréis seguiros, y se cancelan los seguimientos entre vosotros. No se le avisará.</string>
+    <string name="social_block_message">Ninguno de los dos podrá ver ni seguir al otro, y se cancelan los seguimientos entre ambos. No se le avisará.</string>
     <string name="social_unblock">Desbloquear</string>
     <string name="social_report">Denunciar</string>
     <string name="social_report_title">Denunciar a %1$s</string>
@@ -656,7 +656,7 @@
     <string name="social_quiz_spoilers">Spoilers</string>
     <string name="social_quiz_hidden">Oculto</string>
     <string name="social_quiz_rate_title">Valora este quiz</string>
-    <string name="social_quiz_rate_level">¿Qué tan difícil fue?</string>
+    <string name="social_quiz_rate_level">¿Te resultó difícil?</string>
     <string name="social_quiz_rate_hint">Tu valoración ayuda a otros a encontrar los mejores quizzes.</string>
     <string name="social_quiz_flag_quiz">Señalar quiz</string>
     <string name="social_quiz_flag_question">Señalar pregunta</string>
@@ -793,7 +793,7 @@
     <string name="taste_kind_movies">Películas</string>
     <string name="taste_kind_both">Ambas</string>
     <string name="taste_kind_movie">Película</string>
-    <string name="taste_kind_one_series">Series</string>
+    <string name="taste_kind_one_series">Serie</string>
     <string name="taste_genres_you_like">Géneros que te gustan</string>
     <string name="taste_start_swiping">Empezar a deslizar</string>
     <string name="taste_genre_action">Acción</string>
@@ -852,7 +852,7 @@
     <string name="log_queued">Guardado. Se enviará cuando vuelvas a estar en línea.</string>
     <string name="log_next">Siguiente: %1$s %2$s</string>
     <plurals name="log_streak">
-        <item quantity="one">Racha de %d días</item>
+        <item quantity="one">Racha de %d día</item>
         <item quantity="other">Racha de %d días</item>
     </plurals>
     <string name="log_streak_longest">Tu mejor racha hasta ahora.</string>
@@ -872,7 +872,7 @@
     <string name="profile_diary_all">Ver todo tu diario</string>
     <string name="profile_diary_film">Película</string>
     <!-- Friends feed cards -->
-    <string name="social_feed_person_recent">%1$s, visto en el último día</string>
+    <string name="social_feed_person_recent">%1$s, vio algo en las últimas 24 horas</string>
     <plurals name="social_feed_card_episodes">
         <item quantity="one">%d episodio</item>
         <item quantity="other">%d episodios</item>
@@ -965,7 +965,7 @@
     <string name="cd_close_selection">Cerrar selección</string>
     <string name="action_select">Seleccionar</string>
     <plurals name="selection_count">
-        <item quantity="one">%1$d seleccionados</item>
+        <item quantity="one">%1$d seleccionado</item>
         <item quantity="other">%1$d seleccionados</item>
     </plurals>
 </resources>

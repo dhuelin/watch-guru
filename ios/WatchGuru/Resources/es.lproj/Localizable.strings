@@ -369,7 +369,7 @@
 "Connections" = "Conexiones";
 "Data" = "Datos";
 /* History */
-"Rewatch" = "Volver a ver";
+"Rewatch" = "Visto de nuevo";
 /* Stats */
 "Time watched · %@" = "Tiempo visto · %@";
 "That's %lld days of stories." = "Son %lld días de historias.";
@@ -392,7 +392,7 @@
 /* MARK: Friends (#90) */
 "Friends" = "Amigos";
 "Find your friends" = "Encuentra a tus amigos";
-"Make a profile to find friends and follow each other. What you watch stays private unless you choose to share it with your followers." = "Crea un perfil para encontrar amigos y seguiros mutuamente. Lo que ves sigue siendo privado a menos que decidas compartirlo con tus seguidores.";
+"Make a profile to find friends and follow each other. What you watch stays private unless you choose to share it with your followers." = "Crea un perfil para encontrar amigos, seguirlos y que te sigan. Lo que ves sigue siendo privado a menos que decidas compartirlo con tus seguidores.";
 "Create your profile" = "Crear tu perfil";
 "Friends isn't available right now." = "Amigos no está disponible ahora mismo.";
 "Search by name or @handle" = "Buscar por nombre o @usuario";
@@ -447,7 +447,7 @@
 "Recommended to 1 person" = "Recomendado a 1 persona";
 "Recommended to %lld people" = "Recomendado a %lld personas";
 "Recommended to you" = "Te recomiendan";
-"%lld new" = "%lld nuevos";
+"%lld new" = "Nuevas: %lld";
 "%@ recommends %@" = "%1$@ recomienda %2$@";
 "Send" = "Enviar";
 "This title can't be recommended." = "Este título no se puede recomendar.";
@@ -456,7 +456,7 @@
 "You can choose up to %lld people." = "Puedes elegir hasta %lld personas.";
 "Search your followers" = "Buscar entre tus seguidores";
 "None of your followers match “%@”." = "Ninguno de tus seguidores coincide con “%@”.";
-"%lld chosen" = "%lld elegidos";
+"%lld chosen" = "Seleccionados: %lld";
 "Add %@ to your watchlist" = "Añadir %@ a pendientes";
 "%@ is blocked" = "%@ está bloqueado";
 "Do you also want to report them? Reports go to our moderators, who check them within 24 hours." = "¿Quieres denunciarlo también? Las denuncias van a nuestros moderadores, que las revisan en 24 horas.";
@@ -488,7 +488,7 @@
 "They won't be told." = "No se le avisará.";
 "Block" = "Bloquear";
 "Block %@?" = "¿Bloquear a %@?";
-"You won't see each other or be able to follow each other, and any follows between you end. They won't be told." = "No os veréis ni podréis seguiros, y se cancelan los seguimientos entre vosotros. No se le avisará.";
+"You won't see each other or be able to follow each other, and any follows between you end. They won't be told." = "Ninguno de los dos podrá ver ni seguir al otro, y se cancelan los seguimientos entre ambos. No se le avisará.";
 "Unblock" = "Desbloquear";
 "Report" = "Denunciar";
 "Report %@" = "Denunciar a %@";
@@ -748,7 +748,7 @@
 /* Friends feed cards */
 "Opens their profile" = "Abre su perfil";
 "See all recommendations" = "Ver todas las recomendaciones";
-"%@, watched in the last day" = "%@, visto en el último día";
+"%@, watched in the last day" = "%@, vio algo en las últimas 24 horas";
 "Adds %@ to your watchlist" = "Añade %@ a pendientes";
 "watched · %@" = "visto · %@";
 "%lld episodes" = "%lld episodios";
@@ -813,9 +813,9 @@
 "Copy of another quiz" = "Copia de otro quiz";
 "Rated %@ of 5 by %lld players" = "Valorado con %1$@ de 5 por %2$lld jugadores";
 "%lld stars" = "%lld estrellas";
-"How hard was it?" = "¿Qué tan difícil fue?";
+"How hard was it?" = "¿Te resultó difícil?";
 "Rate this quiz" = "Valora este quiz";
-"Your rating helps others find the best quizzes. How hard was it for you?" = "Tu valoración ayuda a otros a encontrar los mejores quizzes. ¿Qué tan difícil te resultó?";
+"Your rating helps others find the best quizzes. How hard was it for you?" = "Tu valoración ayuda a otros a encontrar los mejores quizzes. ¿Te resultó difícil?";
 "What's wrong?" = "¿Qué está mal?";
 "When several players flag the same thing, it's hidden until the author fixes it. Offensive content also goes to our moderators." = "Cuando varios jugadores señalan lo mismo, se oculta hasta que el autor lo corrija. El contenido ofensivo también va a nuestros moderadores.";
 "Flag quiz" = "Señalar quiz";
@@ -868,7 +868,7 @@
 /* Quick status and multi-select in Library and Search (#159). */
 "Select" = "Seleccionar";
 "Select titles" = "Seleccionar títulos";
-"%lld selected" = "%lld seleccionados";
+"%lld selected" = "Seleccionados: %lld";
 "On your watchlist" = "En pendientes";
 "Remove %lld titles from your library?" = "¿Quitar %lld títulos de tu biblioteca?";
 "Remove 1 title from your library?" = "¿Quitar 1 título de tu biblioteca?";
