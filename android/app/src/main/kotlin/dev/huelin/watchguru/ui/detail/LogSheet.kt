@@ -79,6 +79,11 @@ import kotlin.math.ceil
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalContext
+import com.google.android.play.core.review.ReviewManagerFactory
+import dev.huelin.watchguru.BuildConfig
+import dev.huelin.watchguru.data.review.ReviewPrompt
+import dev.huelin.watchguru.ui.findActivity
 
 /**
  * The sheet after "Mark ... watched": what was logged, the streak it kept
@@ -106,9 +111,22 @@ fun LogSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    // Done slides the sheet away as a swipe would, then clears it.
+    val context = LocalContext.current
+    // Done slides the sheet away as a swipe would, then clears it, and at a
+    // happy moment asks for a Play rating once it has gone (#255).
     val close: () -> Unit = {
-        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+        val ask = ReviewPrompt.forApp(context, BuildConfig.VERSION_NAME)
+            .logClosed(rating = logged.review.rating, streak = logged.streak?.current)
+        scope.launch { sheetState.hide() }.invokeOnCompletion {
+            onDismiss()
+            if (ask) {
+                val activity = context.findActivity()
+                val manager = ReviewManagerFactory.create(activity)
+                manager.requestReviewFlow().addOnSuccessListener { info ->
+                    manager.launchReviewFlow(activity, info)
+                }
+            }
+        }
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {

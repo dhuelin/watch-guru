@@ -1,0 +1,77 @@
+package dev.huelin.watchguru.data.review
+
+import android.content.Context
+
+/**
+ * When to ask for a Play Store rating (#255): at a happy moment, rarely.
+ *
+ * A happy moment is closing the log sheet after rating an episode 4 stars or
+ * more (8 of 10), or with a streak of a week or longer. Even then the app only
+ * asks when somebody has used it for a while (3 days, 10 logged viewings), not
+ * within 120 days of the last ask, and once per version. Play adds its own
+ * quota and may show nothing at all; the app never knows, so it never asks
+ * twice in a row hoping for a dialog.
+ *
+ * The same rules live in the iOS app's `ReviewPrompt`.
+ */
+class ReviewPrompt(
+    private val store: Store,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val version: String,
+) {
+
+    /** Where the counters live: SharedPreferences in the app, a map in tests. */
+    interface Store {
+        fun getLong(key: String): Long?
+        fun putLong(key: String, value: Long)
+        fun getString(key: String): String?
+        fun putString(key: String, value: String)
+    }
+
+    /** Counts one closed log sheet and answers whether to ask now. */
+    fun logClosed(rating: Int?, streak: Int?): Boolean {
+        val today = now()
+        val firstSeen = store.getLong(FIRST_SEEN) ?: today.also { store.putLong(FIRST_SEEN, it) }
+        val logs = (store.getLong(LOGS) ?: 0) + 1
+        store.putLong(LOGS, logs)
+
+        val happy = (rating ?: 0) >= HAPPY_RATING || (streak ?: 0) >= HAPPY_STREAK
+        if (!happy || logs < MINIMUM_LOGS) return false
+        if (today - firstSeen < MINIMUM_DAYS_INSTALLED * DAY) return false
+        val lastAsked = store.getLong(LAST_ASKED)
+        if (lastAsked != null && today - lastAsked < DAYS_BETWEEN_ASKS * DAY) return false
+        if (store.getString(LAST_VERSION) == version) return false
+
+        store.putLong(LAST_ASKED, today)
+        store.putString(LAST_VERSION, version)
+        return true
+    }
+
+    companion object {
+        const val MINIMUM_DAYS_INSTALLED = 3L
+        const val MINIMUM_LOGS = 10L
+        const val DAYS_BETWEEN_ASKS = 120L
+        const val HAPPY_RATING = 8
+        const val HAPPY_STREAK = 7
+        private const val DAY = 86_400_000L
+
+        private const val FIRST_SEEN = "first_seen"
+        private const val LOGS = "logs"
+        private const val LAST_ASKED = "last_asked"
+        private const val LAST_VERSION = "last_version"
+
+        /** The app's instance, kept in its own preferences file. */
+        fun forApp(context: Context, version: String): ReviewPrompt {
+            val prefs = context.getSharedPreferences("review_prompt", Context.MODE_PRIVATE)
+            return ReviewPrompt(
+                store = object : Store {
+                    override fun getLong(key: String) = if (prefs.contains(key)) prefs.getLong(key, 0) else null
+                    override fun putLong(key: String, value: Long) = prefs.edit().putLong(key, value).apply()
+                    override fun getString(key: String) = prefs.getString(key, null)
+                    override fun putString(key: String, value: String) = prefs.edit().putString(key, value).apply()
+                },
+                version = version,
+            )
+        }
+    }
+}

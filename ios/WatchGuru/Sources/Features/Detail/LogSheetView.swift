@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 import WatchGuruAPI
 
@@ -23,6 +24,7 @@ struct LogSheetView: View {
     @FocusState private var noteFocused: Bool
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.requestReview) private var requestReview
 
     var body: some View {
         // In a navigation container only so the keyboard's Done button shows;
@@ -147,7 +149,19 @@ struct LogSheetView: View {
     }
 
     private func doneButton(fills: Bool) -> some View {
-        Button { dismiss() } label: {
+        Button {
+            var prompt = ReviewPrompt()
+            let ask = prompt.logClosed(rating: review.rating, streak: logged.streak?.current)
+            dismiss()
+            if ask {
+                // After the sheet has gone, so the rating dialog does not
+                // land on a sheet that is closing (#255).
+                Task { @MainActor [requestReview] in
+                    try? await Task.sleep(for: .seconds(1))
+                    requestReview()
+                }
+            }
+        } label: {
             Text("Done")
                 .frame(maxWidth: fills ? .infinity : nil)
         }
