@@ -97,6 +97,14 @@ class Analytics @Inject constructor(
         firebase?.logEvent(event.eventName, null)
     }
 
+    /**
+     * A share card handed to the share sheet (#257). The kind of card is the
+     * only detail: never which title, or whose favourites.
+     */
+    fun sharedCard(kind: String) {
+        firebase?.logEvent("share_card", Bundle().apply { putString("card_type", kind) })
+    }
+
     /** Google's standard login event; the method is the only detail. */
     fun signedIn(method: String) {
         firebase?.logEvent(

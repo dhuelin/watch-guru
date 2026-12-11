@@ -1,38 +1,27 @@
 package dev.huelin.watchguru.ui.stats
 
-import android.content.Intent
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
-import dev.huelin.watchguru.api.models.DayBucket
-import java.time.LocalDate
-import java.time.temporal.WeekFields
-import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,22 +34,33 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.Bucket
+import dev.huelin.watchguru.api.models.DayBucket
 import dev.huelin.watchguru.api.models.WatchStats
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
+import dev.huelin.watchguru.ui.share.ShareCard
+import dev.huelin.watchguru.ui.share.rememberShareCardSharer
+import java.time.LocalDate
+import java.time.temporal.WeekFields
+import java.util.Locale
 
 /**
  * What a person has watched, as figures rather than a list.
@@ -205,9 +205,49 @@ private fun HeroCard(stats: WatchStats, period: StatsPeriod, modifier: Modifier 
     val hours = stats.totalMinutes / 60
     val minutes = stats.totalMinutes % 60
     val days = stats.totalMinutes / (24 * 60)
-    val context = LocalContext.current
+    val sharer = rememberShareCardSharer()
     val shareText = pluralStringResource(R.plurals.stats_share_text, hours.toInt(), hours)
     val shareTitle = stringResource(R.string.stats_share)
+
+    // Three counts cannot be one plural, so each is resolved on its own and
+    // the separator string joins them -- which also lets a translator reorder
+    // the three without touching this file.
+    val detail = stringResource(
+        R.string.stats_hero_detail,
+        // The counts are Long and the quantity selector takes an Int,
+        // so only the selector is narrowed -- the Long is still what
+        // gets formatted, and nothing in the visible number is lost.
+        pluralStringResource(
+            R.plurals.stats_hero_titles,
+            stats.distinctTitles.toInt(),
+            stats.distinctTitles),
+        pluralStringResource(
+            R.plurals.stats_hero_films,
+            stats.totalMovieViewings.toInt(),
+            stats.totalMovieViewings),
+        pluralStringResource(
+            R.plurals.stats_hero_episodes,
+            stats.totalEpisodeViewings.toInt(),
+            stats.totalEpisodeViewings),
+    )
+    val heroText = if (hours > 0) {
+        stringResource(R.string.stats_hero_hours, hours)
+    } else {
+        stringResource(R.string.stats_hero_minutes, minutes)
+    }
+    val daysText = if (days >= 1) pluralStringResource(R.plurals.stats_hero_days, days.toInt(), days) else null
+    val card = ShareCard.Stats(
+        label = stringResource(R.string.stats_hero_label, stringResource(period.label())),
+        hero = heroText,
+        days = daysText,
+        detail = detail,
+        // From two days up, as the streak tiles: one day is just today.
+        streak = stats.longestStreakDays.takeIf { it >= 2 }?.let {
+            pluralStringResource(R.plurals.share_card_longest_streak, it, it)
+        },
+        genresHeading = stringResource(R.string.share_card_top_genres),
+        genres = stats.byGenre.take(3).map { it.label },
+    )
 
     Surface(
         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
@@ -223,56 +263,28 @@ private fun HeroCard(stats: WatchStats, period: StatsPeriod, modifier: Modifier 
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(
-                text = if (hours > 0) {
-                    stringResource(R.string.stats_hero_hours, hours)
-                } else {
-                    stringResource(R.string.stats_hero_minutes, minutes)
-                },
+                text = heroText,
                 style = MaterialTheme.typography.displayLarge,
                 fontWeight = FontWeight.Black,
                 modifier = Modifier.padding(top = 4.dp),
             )
-            if (days >= 1) {
+            daysText?.let {
                 Text(
-                    text = pluralStringResource(R.plurals.stats_hero_days, days.toInt(), days),
+                    text = it,
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
             Text(
-                // Three counts cannot be one plural, so each is resolved on its
-                // own and the separator string joins them -- which also lets a
-                // translator reorder the three without touching this file.
-                text = stringResource(
-                    R.string.stats_hero_detail,
-                    // The counts are Long and the quantity selector takes an Int,
-                    // so only the selector is narrowed -- the Long is still what
-                    // gets formatted, and nothing in the visible number is lost.
-                    pluralStringResource(
-                        R.plurals.stats_hero_titles,
-                        stats.distinctTitles.toInt(),
-                        stats.distinctTitles),
-                    pluralStringResource(
-                        R.plurals.stats_hero_films,
-                        stats.totalMovieViewings.toInt(),
-                        stats.totalMovieViewings),
-                    pluralStringResource(
-                        R.plurals.stats_hero_episodes,
-                        stats.totalEpisodeViewings.toInt(),
-                        stats.totalEpisodeViewings),
-                ),
+                text = detail,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
             if (hours > 0) {
                 FilledTonalButton(
-                    onClick = {
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, shareText)
-                        }
-                        context.startActivity(Intent.createChooser(send, shareTitle))
-                    },
+                    // A story-sized image with the text alongside (#257).
+                    onClick = { sharer.share(card, shareText) },
+                    enabled = !sharer.busy,
                     modifier = Modifier.padding(top = 12.dp),
                 ) {
                     Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))

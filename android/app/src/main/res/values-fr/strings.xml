@@ -1036,4 +1036,18 @@
         <item quantity="many">%1$d de titres</item>
         <item quantity="other">%1$d titres</item>
     </plurals>
+    <!-- Share cards (#257) -->
+    <string name="share_card_chooser">Partager la carte</string>
+    <string name="share_card_failed">Impossible de créer l\'image. Réessayez.</string>
+    <string name="share_card_top_genres">Genres les plus regardés</string>
+    <string name="share_card_favourites_heading">Mes quatre favoris</string>
+    <string name="share_card_favourites_message">Mes quatre favoris, sur Watch Guru.</string>
+    <string name="share_card_favourites_share">Partager vos quatre favoris</string>
+    <string name="share_card_log_message">Je viens de regarder %1$s, suivi avec Watch Guru.</string>
+    <string name="share_card_share">Partager</string>
+    <plurals name="share_card_longest_streak">
+        <item quantity="one">Record : %d jour d\'affilée</item>
+        <item quantity="many">Record : %d de jours d\'affilée</item>
+        <item quantity="other">Record : %d jours d\'affilée</item>
+    </plurals>
 </resources>
