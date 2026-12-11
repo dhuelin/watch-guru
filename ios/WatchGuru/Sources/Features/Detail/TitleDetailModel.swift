@@ -85,18 +85,18 @@ final class TitleDetailModel {
         await refreshNotification()
     }
 
-    /// Reads this series' notification setting.
-    ///
-    /// One extra request, and only for a series: a film has no next episode
-    /// to be told about. The setting is not on the title response because it
-    /// is a property of the user, not the title, and putting it there would
-    /// add a per-user field to an otherwise shared, cacheable resource.
     /// Re-reads what iOS allows, on coming back from the Settings app.
     func refreshSystemNotifications() async {
         guard notifyNewEpisodes != nil else { return }
         systemNotifications = await PushTokens.shared.permission()
     }
 
+    /// Reads this series' notification setting.
+    ///
+    /// One extra request, and only for a series: a film has no next episode
+    /// to be told about. The setting is not on the title response because it
+    /// is a property of the user, not the title, and putting it there would
+    /// add a per-user field to an otherwise shared, cacheable resource.
     private func refreshNotification() async {
         guard state.value?.titleType == .tvSeries else { return }
         systemNotifications = await PushTokens.shared.permission()
