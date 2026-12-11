@@ -416,7 +416,9 @@ struct LibraryView: View {
                     }
                 }
             }
-            .padding(.vertical, 8)
+            // 4 rather than 8: each chip's tap area already reaches 4 pt
+            // beyond its capsule.
+            .padding(.vertical, 4)
         }
         // Margins on the scroll content rather than padding, so the first
         // chip lines up with the posters and the title yet still scrolls to

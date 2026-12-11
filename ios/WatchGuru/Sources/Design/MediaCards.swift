@@ -110,7 +110,11 @@ struct FilterChip: View {
             .overlay {
                 Capsule().strokeBorder(isSelected ? Color.clear : Color.secondary.opacity(0.3))
             }
-            .contentShape(Capsule())
+            // A 36 pt capsule, a 44 pt target (HIG minimum, #230): the
+            // padding outside the background is invisible and still tappable.
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+            // The pointer's highlight keeps the capsule's shape.
             .contentShape(.hoverEffect, Capsule())
             .hoverEffect(.highlight)
         }
