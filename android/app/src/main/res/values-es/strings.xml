@@ -1023,9 +1023,8 @@
     <string name="lists_delete_question">¿Eliminar %1$s?</string>
     <string name="lists_delete_message">Los títulos se quedan en tu biblioteca.</string>
     <string name="lists_empty">Todavía no hay listas. Reúne títulos para un estado de ánimo, una estación o un amigo, todas las listas que quieras.</string>
-    <string name="lists_no_titles">Todavía no hay títulos. Elige Añadir a una lista en la pantalla de un título.</string>
+    <string name="lists_no_titles">Todavía no hay títulos. Elige «Añadir a una lista» en la pantalla de un título.</string>
     <string name="lists_add_to_list">Añadir a una lista</string>
-    <string name="lists_more">Más sobre %1$s</string>
     <string name="lists_add_note">Añadir nota</string>
     <string name="lists_edit_note">Editar nota</string>
     <string name="lists_note_label">Por qué está en la lista</string>

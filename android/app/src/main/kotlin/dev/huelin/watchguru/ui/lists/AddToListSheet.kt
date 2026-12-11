@@ -54,10 +54,7 @@ import dev.huelin.watchguru.ui.components.failureMessage
 @Composable
 fun AddToListAction(viewModel: AddToListViewModel = hiltViewModel()) {
     var open by rememberSaveable { mutableStateOf(false) }
-    IconButton(onClick = {
-        viewModel.load()
-        open = true
-    }) {
+    IconButton(onClick = { open = true }) {
         Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = stringResource(R.string.lists_add_to_list))
     }
     if (open) {
@@ -72,6 +69,8 @@ private fun AddToListSheet(viewModel: AddToListViewModel, onClose: () -> Unit) {
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
+    // Here rather than on the tap, so a sheet restored after process death loads too.
+    LaunchedEffect(Unit) { viewModel.load() }
 
     // A toast rather than the screen's snackbar: the sheet covers it.
     val context = LocalContext.current

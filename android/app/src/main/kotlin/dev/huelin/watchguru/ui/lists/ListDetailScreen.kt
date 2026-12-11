@@ -36,6 +36,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +53,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
@@ -73,6 +75,7 @@ import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -95,7 +98,8 @@ fun ListDetailScreen(
     val snackbar = remember { SnackbarHostState() }
     var editing by rememberSaveable { mutableStateOf(false) }
     var confirmingDeletion by rememberSaveable { mutableStateOf(false) }
-    var noteFor by remember { mutableStateOf<ListItemResponse?>(null) }
+    // Saved as an id, so the note dialog survives rotation.
+    var noteForId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     // Again on every return, so a change made from a title opened here
     // (Add to list on its screen) shows when coming back.
@@ -129,7 +133,7 @@ fun ListDetailScreen(
                         var menu by remember { mutableStateOf(false) }
                         Box {
                             IconButton(onClick = { menu = true }) {
-                                Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.lists_more, list.name))
+                                Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.cd_more_actions, list.name))
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(
@@ -173,7 +177,7 @@ fun ListDetailScreen(
                         list = current,
                         modifier = Modifier.padding(padding),
                         onOpenTitle = onOpenTitle,
-                        onNote = { noteFor = it },
+                        onNote = { noteForId = it.titleId },
                         viewModel = viewModel,
                     )
                 }
@@ -203,12 +207,12 @@ fun ListDetailScreen(
             },
         )
     }
-    noteFor?.let { item ->
+    state.contentOrNull()?.items?.firstOrNull { it.titleId == noteForId }?.let { item ->
         NoteDialog(
             item = item,
-            onDismiss = { noteFor = null },
+            onDismiss = { noteForId = null },
             onSave = { note ->
-                noteFor = null
+                noteForId = null
                 viewModel.setNote(item.titleId, note)
             },
         )
@@ -302,16 +306,20 @@ private fun ListItems(
                             onMove = { viewModel.step(item.titleId, it) },
                             onRemove = { viewModel.remove(item.titleId) },
                         )
-                        IconButton(
-                            onClick = {},
-                            modifier = Modifier.draggableHandle(
-                                onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                onDragStopped = { viewModel.saveOrder() },
-                            ),
+                        // Not a button: TalkBack reorders with the row's Move up/down actions.
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .draggableHandle(
+                                    onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                    onDragStopped = { viewModel.saveOrder() },
+                                )
+                                .clearAndSetSemantics {},
+                            contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 Icons.Outlined.DragHandle,
-                                contentDescription = stringResource(R.string.lists_reorder),
+                                contentDescription = null,
                                 tint = if (dragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -343,7 +351,7 @@ private fun ItemMenu(
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
-            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.lists_more, item.title))
+            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.cd_more_actions, item.title))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(

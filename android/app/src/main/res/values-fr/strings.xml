@@ -1023,9 +1023,8 @@
     <string name="lists_delete_question">Supprimer %1$s ?</string>
     <string name="lists_delete_message">Les titres restent dans votre bibliothèque.</string>
     <string name="lists_empty">Aucune liste pour l\'instant. Rassemblez des titres pour une humeur, une saison ou un ami, autant de listes que vous voulez.</string>
-    <string name="lists_no_titles">Aucun titre pour l\'instant. Choisissez Ajouter à une liste sur la page d\'un titre.</string>
+    <string name="lists_no_titles">Aucun titre pour l\'instant. Choisissez « Ajouter à une liste » sur la page d\'un titre.</string>
     <string name="lists_add_to_list">Ajouter à une liste</string>
-    <string name="lists_more">Plus pour %1$s</string>
     <string name="lists_add_note">Ajouter une note</string>
     <string name="lists_edit_note">Modifier la note</string>
     <string name="lists_note_label">Pourquoi sur cette liste</string>

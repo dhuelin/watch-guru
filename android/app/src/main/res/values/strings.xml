@@ -993,9 +993,8 @@
     <string name="lists_delete_question">Delete %1$s?</string>
     <string name="lists_delete_message">The titles stay in your library.</string>
     <string name="lists_empty">No lists yet. Gather titles for a mood, a season or a friend, as many lists as you like.</string>
-    <string name="lists_no_titles">No titles yet. Choose Add to list on a title\'s screen.</string>
+    <string name="lists_no_titles">No titles yet. Choose \"Add to list\" on a title\'s screen.</string>
     <string name="lists_add_to_list">Add to list</string>
-    <string name="lists_more">More for %1$s</string>
     <string name="lists_add_note">Add note</string>
     <string name="lists_edit_note">Edit note</string>
     <string name="lists_note_label">Why it\'s on the list</string>

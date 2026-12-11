@@ -942,7 +942,6 @@
     <string name="lists_empty">Noch keine Listen. Sammle Titel für eine Stimmung, eine Jahreszeit oder einen Freund, so viele Listen, wie du magst.</string>
     <string name="lists_no_titles">Noch keine Titel. Wähle auf der Seite eines Titels „Zur Liste hinzufügen“.</string>
     <string name="lists_add_to_list">Zur Liste hinzufügen</string>
-    <string name="lists_more">Mehr zu %1$s</string>
     <string name="lists_add_note">Notiz hinzufügen</string>
     <string name="lists_edit_note">Notiz bearbeiten</string>
     <string name="lists_note_label">Warum auf der Liste?</string>

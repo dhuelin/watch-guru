@@ -71,6 +71,7 @@ import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
 
 /** The user's custom lists (#256): artwork, name and size, newest change first. */
@@ -86,7 +87,7 @@ fun ListsScreen(
     val created by viewModel.created.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var creating by rememberSaveable { mutableStateOf(false) }
-    var pendingDeletion by remember { mutableStateOf<ListSummaryResponse?>(null) }
+    var pendingDeletionId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     // Again on every return, so a list renamed, emptied or deleted on its own
     // screen shows as it is now.
@@ -145,7 +146,7 @@ fun ListsScreen(
                         ListSummaryCard(
                             list = list,
                             onClick = { onOpenList(list.id) },
-                            onDelete = { pendingDeletion = list },
+                            onDelete = { pendingDeletionId = list.id },
                         )
                     }
                     // Room under the last row for the floating button.
@@ -167,12 +168,12 @@ fun ListsScreen(
             },
         )
     }
-    pendingDeletion?.let { list ->
+    lists.contentOrNull()?.firstOrNull { it.id == pendingDeletionId }?.let { list ->
         DeleteListDialog(
             name = list.name,
-            onDismiss = { pendingDeletion = null },
+            onDismiss = { pendingDeletionId = null },
             onConfirm = {
-                pendingDeletion = null
+                pendingDeletionId = null
                 viewModel.delete(list)
             },
         )
@@ -205,7 +206,7 @@ private fun ListSummaryCard(list: ListSummaryResponse, onClick: () -> Unit, onDe
             var menu by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.lists_more, list.name))
+                    Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.cd_more_actions, list.name))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(

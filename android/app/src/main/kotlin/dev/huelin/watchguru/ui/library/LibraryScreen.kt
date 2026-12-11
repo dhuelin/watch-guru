@@ -27,7 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.automirrored.outlined.FeaturedPlayList
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -116,7 +116,7 @@ fun LibraryScreen(
                     actions = {
                         // The user's own lists (#256).
                         IconButton(onClick = onOpenLists) {
-                            Icon(Icons.AutoMirrored.Outlined.List, contentDescription = stringResource(R.string.lists_title))
+                            Icon(Icons.AutoMirrored.Outlined.FeaturedPlayList, contentDescription = stringResource(R.string.lists_title))
                         }
                         LayoutToggle(layout = layout, onChange = viewModel::setLayout)
                     },

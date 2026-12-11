@@ -139,6 +139,7 @@ class ListDetailViewModel @Inject constructor(
         if (from < 0 || to < 0 || from == to) return
         items.add(to, items.removeAt(from))
         _list.value = UiState.Content(current.copy(items = items))
+        orderChanged = true
     }
 
     /** Moves one place up or down, for TalkBack's actions and the row menu. */
@@ -152,6 +153,7 @@ class ListDetailViewModel @Inject constructor(
     }
 
     private var pendingOrder: List<Long>? = null
+    private var orderChanged = false
     private var sending: Job? = null
 
     /**
@@ -160,6 +162,9 @@ class ListDetailViewModel @Inject constructor(
      * another device changed the list: the screen then shows it as it is.
      */
     fun saveOrder() {
+        // A tap on the handle, or a drag that ends where it began, sends nothing.
+        if (!orderChanged) return
+        orderChanged = false
         pendingOrder = _list.value.contentOrNull()?.items?.map { it.titleId } ?: return
         if (sending?.isActive == true) return
         sending = viewModelScope.launch {
@@ -167,7 +172,13 @@ class ListDetailViewModel @Inject constructor(
                 val order = pendingOrder ?: break
                 pendingOrder = null
                 when (val result = repository.reorder(listId, order)) {
-                    is ApiResult.Success -> if (pendingOrder == null) _list.value = UiState.Content(result.value)
+                    is ApiResult.Success -> {
+                        // A title removed while this was on its way must not come back.
+                        val shown = _list.value.contentOrNull()?.items?.map { it.titleId }?.toSet()
+                        if (pendingOrder == null && shown == result.value.items.map { it.titleId }.toSet()) {
+                            _list.value = UiState.Content(result.value)
+                        }
+                    }
                     is ApiResult.Failure -> {
                         pendingOrder = null
                         if (!(result is ApiResult.Failure.Unexpected && result.status == 409)) _failure.value = result
