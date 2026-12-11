@@ -115,6 +115,7 @@ struct HomeView: View {
         .task {
             if model == nil {
                 let created = HomeModel(client: session.client, offline: session.offline)
+                created.undo = session.undo
                 seenWatchRevision = session.watchRevision
                 created.onWatched = { [session] in
                     session.watchRevision += 1

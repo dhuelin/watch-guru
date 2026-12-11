@@ -894,3 +894,14 @@
 "Show the list" = "Show the list";
 "Expanded" = "Expanded";
 "Collapsed" = "Collapsed";
+
+/* Undo after marking watched (#224) */
+"Undo" = "Undo";
+"Undone" = "Undone";
+"%@. Undo is available." = "%@. Undo is available.";
+"Marked %@ watched" = "Marked %@ watched";
+"Marked %@ of %@ watched" = "Marked %1$@ of %2$@ watched";
+"Marked 1 episode watched" = "Marked 1 episode watched";
+"Marked 1 episode of %@ watched" = "Marked 1 episode of %@ watched";
+"Marked %lld episodes watched" = "Marked %lld episodes watched";
+"Marked %lld episodes of %@ watched" = "Marked %1$lld episodes of %2$@ watched";

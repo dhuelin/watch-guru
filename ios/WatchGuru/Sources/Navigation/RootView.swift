@@ -11,6 +11,7 @@ struct RootView: View {
     @Environment(Session.self) private var session
     @Environment(AdsConsent.self) private var ads
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.undoManager) private var undoManager
     @State private var pending = 0
     @State private var showTasteSetup = false
 
@@ -48,6 +49,9 @@ struct RootView: View {
                 showTasteSetup = true
             }
         }
+        // Shake, three-finger swipe and ⌘Z undo a mark (#224).
+        .onAppear { session.undo.undoManager = undoManager }
+        .onChange(of: undoManager) { _, manager in session.undo.undoManager = manager }
         .fullScreenCover(isPresented: $showTasteSetup) {
             TasteSetupView(firstStep: .welcome) { showTasteSetup = false }
         }
@@ -65,20 +69,20 @@ struct RootView: View {
                 // HomeView brings its own container: a split view at regular
                 // width.
                 Tab("Home", systemImage: "house") {
-                    HomeView().adBanner()
+                    HomeView().undoBanner().adBanner()
                 }
                 Tab("Search", systemImage: "magnifyingglass") {
-                    NavigationStack { SearchView() }.adBanner()
+                    NavigationStack { SearchView() }.undoBanner().adBanner()
                 }
                 Tab("Library", systemImage: "books.vertical") {
-                    NavigationStack { LibraryView() }.adBanner()
+                    NavigationStack { LibraryView() }.undoBanner().adBanner()
                 }
                 Tab("Friends", systemImage: "person.2") {
-                    NavigationStack { FriendsView() }.adBanner()
+                    NavigationStack { FriendsView() }.undoBanner().adBanner()
                 }
                 .badge(session.friendsBadge)
                 Tab("Profile", systemImage: "person") {
-                    NavigationStack { ProfileView() }.adBanner()
+                    NavigationStack { ProfileView() }.undoBanner().adBanner()
                 }
             }
             // A tab bar on iPhone and in compact width, a sidebar on iPad at
@@ -87,20 +91,20 @@ struct RootView: View {
         } else {
             TabView {
                 HomeView()
-                    .adBanner()
+                    .undoBanner().adBanner()
                     .tabItem { Label("Home", systemImage: "house") }
                 NavigationStack { SearchView() }
-                    .adBanner()
+                    .undoBanner().adBanner()
                     .tabItem { Label("Search", systemImage: "magnifyingglass") }
                 NavigationStack { LibraryView() }
-                    .adBanner()
+                    .undoBanner().adBanner()
                     .tabItem { Label("Library", systemImage: "books.vertical") }
                 NavigationStack { FriendsView() }
-                    .adBanner()
+                    .undoBanner().adBanner()
                     .tabItem { Label("Friends", systemImage: "person.2") }
                     .badge(session.friendsBadge)
                 NavigationStack { ProfileView() }
-                    .adBanner()
+                    .undoBanner().adBanner()
                     .tabItem { Label("Profile", systemImage: "person") }
             }
         }

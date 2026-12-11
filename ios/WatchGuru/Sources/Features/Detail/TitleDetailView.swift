@@ -158,6 +158,7 @@ struct TitleDetailView: View {
         .task {
             if model == nil {
                 let created = TitleDetailModel(client: session.client, offline: session.offline, titleId: titleId)
+                created.undo = session.undo
                 seenWatchRevision = session.watchRevision
                 created.onWatched = { [session] in
                     session.watchRevision += 1

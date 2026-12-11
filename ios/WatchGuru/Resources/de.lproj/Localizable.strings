@@ -885,3 +885,14 @@
 "Show the list" = "Liste anzeigen";
 "Expanded" = "Ausgeklappt";
 "Collapsed" = "Eingeklappt";
+
+/* Undo after marking watched (#224) */
+"Undo" = "Widerrufen";
+"Undone" = "Rückgängig gemacht";
+"%@. Undo is available." = "%@. Widerrufen ist möglich.";
+"Marked %@ watched" = "%@ als gesehen markiert";
+"Marked %@ of %@ watched" = "%1$@ von %2$@ als gesehen markiert";
+"Marked 1 episode watched" = "1 Folge als gesehen markiert";
+"Marked 1 episode of %@ watched" = "1 Folge von %@ als gesehen markiert";
+"Marked %lld episodes watched" = "%lld Folgen als gesehen markiert";
+"Marked %lld episodes of %@ watched" = "%1$lld Folgen von %2$@ als gesehen markiert";
