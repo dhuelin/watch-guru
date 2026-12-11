@@ -195,6 +195,8 @@ final class Session {
         // signs in next -- attributing one person's viewing to another.
         signIn.onSignedOut = { @Sendable [weak self] in
             Task { await offline.clearLocalData() }
+            // What they searched for, too (#227).
+            UserDefaults.standard.removeObject(forKey: RecentSearches.key)
             // Which services somebody subscribes to is a fact about them, not
             // about the phone. On a shared device, leaving it would greet the
             // next user with the last one's subscriptions.

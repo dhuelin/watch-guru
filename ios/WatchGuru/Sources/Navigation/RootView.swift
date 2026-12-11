@@ -97,7 +97,10 @@ struct RootView: View {
                 Tab("Home", systemImage: "house", value: AppTab.home) {
                     HomeView().undoBanner().syncStatus().adBanner()
                 }
-                Tab("Search", systemImage: "magnifyingglass", value: AppTab.search) {
+                // The system's search tab (#227): its own title and symbol,
+                // set apart at the trailing end of the bar on iOS 26 and at
+                // the top of the iPad sidebar, as in Music and TV.
+                Tab(value: AppTab.search, role: .search) {
                     NavigationStack { SearchView() }.undoBanner().syncStatus().adBanner()
                 }
                 Tab("Library", systemImage: "books.vertical", value: AppTab.library) {

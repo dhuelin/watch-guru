@@ -22,6 +22,10 @@ struct SearchView: View {
     @AppStorage(CollectionLayout.searchKey) private var chosenLayout = ""
     /// Pairs each card with the detail screen it zooms into (#221).
     @Namespace private var zoom
+    /// Recent searches on this device, as JSON (#227).
+    @AppStorage(RecentSearches.key) private var recentStore = ""
+    /// Whether the search field is active, so cancelling it can reset the scope.
+    @State private var searchPresented = false
 
     var body: some View {
         Group {
@@ -95,7 +99,38 @@ struct SearchView: View {
                 .contentMargins(.horizontal, sizeClass == .regular ? ListWidth.regularMargin : 0, for: .scrollContent)
             }
         }
-        .searchable(text: $model.query, prompt: "Search films and series")
+        .searchable(text: $model.query, isPresented: $searchPresented, prompt: "Search films and series")
+        // The scope bar hides with the search; a scope left on would narrow
+        // trending with nothing on screen saying why.
+        .onChange(of: searchPresented) { _, presented in
+            if !presented { model.scope = .all }
+        }
+        // All, Films or Series, shown while searching (#227).
+        .searchScopes($model.scope, activation: .onSearchPresentation) {
+            ForEach(SearchScope.allCases) { scope in
+                Text(scope.label).tag(scope)
+            }
+        }
+        // Recent searches while the box is empty, as in Music and TV.
+        .searchSuggestions {
+            if model.query.isEmpty {
+                let recents = RecentSearches.load(recentStore)
+                if !recents.isEmpty {
+                    Section {
+                        ForEach(recents, id: \.self) { recent in
+                            Label(recent, systemImage: "clock.arrow.circlepath")
+                                .searchCompletion(recent)
+                        }
+                        Button("Clear recent searches", role: .destructive) {
+                            recentStore = ""
+                        }
+                    } header: {
+                        Text("Recent")
+                    }
+                }
+            }
+        }
+        .onSubmit(of: .search) { remember(model.query) }
         .toolbar {
             if selecting {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -129,11 +164,20 @@ struct SearchView: View {
         .navigationDestination(for: ProviderTitle.self) { title in
             ProviderTitleView(title: title)
                 .zoomTransition(from: title.providerId, in: zoom)
+                // Opening a result counts as a search worth remembering.
+                .onAppear { remember(model.query) }
         }
         .navigationDestination(item: $opened) { title in
             ProviderTitleView(title: title)
                 .zoomTransition(from: title.providerId, in: zoom)
+                .onAppear { remember(model.query) }
         }
+    }
+
+    /// Puts a search at the top of the recent list (#227).
+    private func remember(_ query: String) {
+        let updated = RecentSearches.adding(query, to: RecentSearches.load(recentStore))
+        recentStore = RecentSearches.encode(updated)
     }
 
     /// The layout chosen on this device, or until one is: trending as a

@@ -885,6 +885,10 @@
 "Expanded" = "Ausgeklappt";
 "Collapsed" = "Eingeklappt";
 
+/* Search scopes and recent searches (#227) */
+"Clear recent searches" = "Letzte Suchen löschen";
+"Recent" = "Zuletzt gesucht";
+
 /* Library search and sort (#228) */
 "Recently added" = "Zuletzt hinzugefügt";
 "Title" = "Titel";

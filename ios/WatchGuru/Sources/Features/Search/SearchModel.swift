@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Observation
 import WatchGuruAPI
 
@@ -33,8 +34,31 @@ final class SearchModel {
     }
 
     /// The list on screen, chosen by the box rather than by whichever load
-    /// finished last.
-    var visible: ViewState<[SearchHit]> { isSearching ? state : trending }
+    /// finished last, narrowed to the scope while searching (#227).
+    var visible: ViewState<[SearchHit]> {
+        Self.narrow(isSearching ? state : trending, to: scope)
+    }
+
+    /// A list narrowed to one scope. Trending too, so a scope tapped before
+    /// typing visibly does something (a Films or Series shelf).
+    nonisolated static func narrow(_ list: ViewState<[SearchHit]>, to scope: SearchScope) -> ViewState<[SearchHit]> {
+        guard let type = scope.titleType else { return list }
+        switch list {
+        case .content(let hits):
+            let kept = hits.filter { $0.titleType == type }
+            return kept.isEmpty ? .empty : .content(kept)
+        case .refreshing(let hits):
+            // Still loading: no "No results" flash while typing.
+            let kept = hits.filter { $0.titleType == type }
+            return kept.isEmpty ? .loading : .refreshing(kept)
+        default:
+            return list
+        }
+    }
+
+    /// All, Films or Series, under the search box as in Music and TV.
+    /// Narrows what is shown, not what is asked: one request covers all three.
+    var scope = SearchScope.all
 
     var query: String = "" {
         didSet { scheduleSearch() }
@@ -190,5 +214,53 @@ final class SearchModel {
             }
         }
         return !refused
+    }
+}
+
+/// The scopes under the search box (#227).
+enum SearchScope: String, CaseIterable, Identifiable {
+    case all, films, series
+
+    var id: Self { self }
+
+    var titleType: SearchHit.TitleType? {
+        switch self {
+        case .all: nil
+        case .films: .movie
+        case .series: .tvSeries
+        }
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .all: "All"
+        case .films: "Films"
+        case .series: "Series"
+        }
+    }
+}
+
+/// The last few searches on this device, offered when the box is empty
+/// (#227), as Music, TV and the App Store do. Kept on the device only and
+/// cleared on sign-out (Session), since what someone searched for is theirs.
+enum RecentSearches {
+
+    static let key = "search.recent"
+    static let limit = 8
+
+    static func load(_ stored: String) -> [String] {
+        (try? JSONDecoder().decode([String].self, from: Data(stored.utf8))) ?? []
+    }
+
+    /// The list with `query` first, without duplicates (ignoring case), capped.
+    static func adding(_ query: String, to list: [String]) -> [String] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2 else { return list }
+        let rest = list.filter { $0.caseInsensitiveCompare(trimmed) != .orderedSame }
+        return Array(([trimmed] + rest).prefix(limit))
+    }
+
+    static func encode(_ list: [String]) -> String {
+        (try? String(data: JSONEncoder().encode(list), encoding: .utf8)) ?? ""
     }
 }

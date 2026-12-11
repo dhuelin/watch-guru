@@ -894,6 +894,10 @@
 "Expanded" = "Expanded";
 "Collapsed" = "Collapsed";
 
+/* Search scopes and recent searches (#227) */
+"Clear recent searches" = "Clear recent searches";
+"Recent" = "Recent";
+
 /* Library search and sort (#228) */
 "Recently added" = "Recently added";
 "Title" = "Title";
