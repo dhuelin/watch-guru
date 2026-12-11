@@ -42,21 +42,35 @@ class Catalogue(NamedTuple):
     translations: dict[str, Path]
 
 
+# Every language the apps ship besides English. iOS names Brazilian Portuguese
+# pt-BR; Android's values-pt serves every Portuguese locale.
+ANDROID_LANGUAGES = ("de", "es", "fr", "pt")
+IOS_LANGUAGES = ("de", "es", "fr", "pt-BR")
+
 CATALOGUES = (
     Catalogue(
         name="android",
         base=ROOT / "android/app/src/main/res/values/strings.xml",
-        translations={"de": ROOT / "android/app/src/main/res/values-de/strings.xml"},
+        translations={
+            code: ROOT / f"android/app/src/main/res/values-{code}/strings.xml"
+            for code in ANDROID_LANGUAGES
+        },
     ),
     Catalogue(
         name="ios app",
         base=ROOT / "ios/WatchGuru/Resources/en.lproj/Localizable.strings",
-        translations={"de": ROOT / "ios/WatchGuru/Resources/de.lproj/Localizable.strings"},
+        translations={
+            code: ROOT / f"ios/WatchGuru/Resources/{code}.lproj/Localizable.strings"
+            for code in IOS_LANGUAGES
+        },
     ),
     Catalogue(
         name="ios widget",
         base=ROOT / "ios/WatchGuruWidgets/Resources/en.lproj/Localizable.strings",
-        translations={"de": ROOT / "ios/WatchGuruWidgets/Resources/de.lproj/Localizable.strings"},
+        translations={
+            code: ROOT / f"ios/WatchGuruWidgets/Resources/{code}.lproj/Localizable.strings"
+            for code in IOS_LANGUAGES
+        },
     ),
 )
 

@@ -278,15 +278,18 @@ Identical wording on both platforms. Users switch devices; a status called
 "Watching" on one and "In progress" on the other is the same product
 contradicting itself.
 
-| Concept | Text | German |
-|---|---|---|
-| `WATCHLIST` | Watchlist | Merkliste |
-| `WATCHING` | Watching | Am Schauen |
-| `COMPLETED` | Watched | Gesehen |
-| `ON_HOLD` | On hold | Pausiert |
-| `DROPPED` | Dropped | Abgebrochen |
-| Mark watched | Mark watched | Als gesehen markieren |
-| Save for later | Add to watchlist | Auf die Merkliste |
+| Concept | Text | German | Spanish | French | Portuguese (Brazil) |
+|---|---|---|---|---|---|
+| `WATCHLIST` | Watchlist | Merkliste | Pendientes | À voir | Quero ver |
+| `WATCHING` | Watching | Am Schauen | Viendo | En cours | Assistindo |
+| `COMPLETED` | Watched | Gesehen | Visto | Vu | Assistido |
+| `ON_HOLD` | On hold | Pausiert | En pausa | En pause | Pausado |
+| `DROPPED` | Dropped | Abgebrochen | Abandonado | Abandonné | Abandonado |
+| Mark watched | Mark watched | Als gesehen markieren | Marcar como visto | Marquer comme vu | Marcar como assistido |
+| Save for later | Add to watchlist | Auf die Merkliste | Añadir a pendientes | Ajouter aux « À voir » | Adicionar a Quero ver |
+| Up Next | Up Next | Als Nächstes | A continuación | À suivre | A seguir |
+| Streak | Day streak | Strähne | Racha | Jours d'affilée (never "série", which is a TV series) | Sequência |
+| Friends | Friends | Freunde | Amigos | Amis | Amigos |
 | Mark up to here | Mark all up to here |
 | Empty library | Nothing tracked yet. Search for a film or series to get started. |
 | Empty search | No results for "{query}". |

@@ -1,0 +1,933 @@
+/*
+  Localizable.strings
+
+  Every user-facing string in the app, keyed by its English text.
+
+  SwiftUI localises a literal passed to Text, Button, Label and friends by
+  treating the literal itself as the key, so extracting the copy here changed
+  no call site and cannot change what renders: a key with no entry falls back
+  to the literal. What it buys is that the copy can now be found, reviewed and
+  translated in one place, which was impossible while it was scattered across
+  eighty-odd files.
+
+  The Android app keeps the same copy in res/values/strings.xml. Where the two
+  differ it is because the platform control differs -- iOS splits an empty
+  state into a title and a description, Android states it in one line -- and
+  not because the product says different things on different phones.
+
+  Keys are unique across the file: a word used on three screens is one entry,
+  translated once. That is also why the shared block comes first.
+*/
+
+/* MARK: Used on more than one screen */
+/* Detail, History, Profile */
+"Cancel" = "Cancelar";
+/* Server, Trakt */
+"Disconnect" = "Desconectar";
+/* Detail, History, Server */
+"Done" = "Listo";
+/* Library, Navigation */
+"Library" = "Biblioteca";
+/* Detail, Home */
+"Mark watched" = "Marcar como visto";
+/* Profile, Server, Trakt */
+"OK" = "OK";
+/* Navigation, Profile */
+"Profile" = "Perfil";
+/* Navigation, Search */
+"Search" = "Buscar";
+/* Detail, Library */
+"Status" = "Estado";
+/* Detail, Profile, SignIn */
+"This product uses the TMDB API but is not endorsed or certified by TMDB." = "Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica.";
+/* Detail, History */
+"Watched on" = "Visto el";
+
+/* MARK: Detail */
+"Add to library" = "Añadir a la biblioteca";
+"Episodes" = "Episodios";
+"Mark all up to here" = "Marcar todo hasta aquí";
+"Mark season watched" = "Marcar temporada como vista";
+"Shows the episode's details" = "Muestra los detalles del episodio";
+"No description yet." = "Todavía no hay descripción.";
+"Mark" = "Marcar";
+"Also mark the episode before %@?" = "¿Marcar también el episodio anterior a %@?";
+"Also mark the %lld episodes before %@?" = "¿Marcar también los %lld episodios anteriores a %@?";
+"Mark unwatched" = "Marcar como no visto";
+"Not on any streaming service in your region." = "No está en ningún servicio de streaming de tu región.";
+"Offers for the country set in your profile." = "Ofertas para el país configurado en tu perfil.";
+"Remove from library" = "Quitar de la biblioteca";
+"Streaming availability data provided by JustWatch." = "Datos de disponibilidad en streaming proporcionados por JustWatch.";
+"Watched on a date…" = "Visto en una fecha…";
+"Watched today" = "Visto hoy";
+"When did you watch it?" = "¿Cuándo lo viste?";
+"Where to watch" = "Dónde verlo";
+"You are not tracking this yet." = "Todavía no sigues esto.";
+"You're all caught up." = "Estás al día.";
+"Your library" = "Tu biblioteca";
+"Your rating" = "Tu valoración";
+"Your rating out of ten" = "Tu valoración sobre diez";
+
+/* A title's type and the history filter's categories. Looked up through
+   String(localized:) because they reach Text in a variable, which does not
+   localise; as literals they stayed English everywhere. "TV series" is the
+   single title, "Series" the filter category: one word in English, two in
+   most other languages. */
+"Film" = "Película";
+"TV series" = "Serie";
+"Everything" = "Todo";
+"Films" = "Películas";
+
+/* MARK: History */
+"Any service" = "Cualquier servicio";
+"Any time" = "Cualquier fecha";
+"Clear dates" = "Borrar fechas";
+"Correct this entry" = "Corregir esta entrada";
+"Dates" = "Fechas";
+"Delete" = "Eliminar";
+"From" = "Desde";
+"From a date" = "Desde una fecha";
+"History" = "Historial";
+"Not recorded" = "No registrado";
+"Nothing here" = "Aquí no hay nada";
+"Save" = "Guardar";
+"Search your history" = "Buscar en tu historial";
+"Service" = "Servicio";
+"Show" = "Mostrar";
+"Up to" = "Hasta";
+"Up to a date" = "Hasta una fecha";
+"Watched where" = "Visto dónde";
+
+/* Interpolated: the key is the format, and the argument is an
+   already-locale-formatted date. */
+"Since %@" = "Desde el %@";
+"Until %@" = "Hasta el %@";
+
+/* MARK: Home */
+"Choose a series" = "Elige una serie";
+"Pick a series to see its episodes and where to watch it." = "Elige una serie para ver sus episodios y dónde verla.";
+"Shows its episodes beside the list" = "Muestra sus episodios junto a la lista";
+"Nothing on the go" = "Nada en curso";
+"Start a series and it will show up here." = "Empieza una serie y aparecerá aquí.";
+"Up Next" = "A continuación";
+/* Coming up (release calendar) */
+"Coming Up" = "Próximamente";
+"Show as" = "Mostrar como";
+"List" = "Lista";
+"Week" = "Semana";
+"Nothing coming up" = "Nada próximamente";
+"When new episodes of your series are announced, they show up here." = "Cuando se anuncien nuevos episodios de tus series, aparecerán aquí.";
+"Later" = "Más adelante";
+"Today" = "Hoy";
+"Tomorrow" = "Mañana";
+"This week" = "Esta semana";
+"Previous week" = "Semana anterior";
+"Next week" = "Semana siguiente";
+"Previous month" = "Mes anterior";
+"Next month" = "Mes siguiente";
+"Nothing airs this day." = "Ese día no se emite nada.";
+"Series premiere" = "Estreno de la serie";
+"New season" = "Nueva temporada";
+"Mid-season finale" = "Final de mitad de temporada";
+"Season finale" = "Final de temporada";
+
+/* MARK: Import */
+"Bring in what you have already watched. Nothing is added to your library until you have seen what the file contains and said yes." = "Trae lo que ya has visto. No se añade nada a tu biblioteca hasta que veas lo que contiene el archivo y digas que sí.";
+"Choose a file" = "Elegir un archivo";
+"Files this reads" = "Archivos que lee";
+"IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick." = "IMDb (Valoraciones, Watchlist o una lista → Exportar), Letterboxd (Settings → Import & Export, el ZIP tal cual), Netflix (Actividad de visionado → Descargar todo), TV Time (los archivos tvtime-movies y tvtime-series de TV Time Out) y el CSV propio de Watch Guru. El formato se detecta a partir del archivo, así que no hay nada que elegir.";
+"Import" = "Importar";
+"Import a watch history" = "Importar un historial";
+"Import another file" = "Importar otro archivo";
+"Imported" = "Importado";
+"Importing…" = "Importando…";
+"More than one title matches. Pick the right one, or leave it out." = "Hay más de un título que coincide. Elige el correcto o déjalo fuera.";
+"Needs a choice" = "Requiere una elección";
+"Not found" = "No encontrado";
+"Nothing in this file could be read as a watch history." = "Nada de este archivo se pudo leer como historial.";
+"Nothing selected" = "Nada seleccionado";
+"Reading the file…" = "Leyendo el archivo…";
+"Ready to import" = "Listo para importar";
+"Rows that could not be read" = "Filas que no se pudieron leer";
+"These could not be matched to a title, so they cannot be imported. Nothing is lost — you can add them by hand later." = "No se pudieron asociar a ningún título, así que no se pueden importar. No se pierde nada: puedes añadirlos a mano más tarde.";
+"Worth knowing about this file" = "Conviene saber sobre este archivo";
+
+/* Which export the file turned out to be. One key each rather than a name
+   substituted into a sentence: "Read as %@" reads badly in languages that
+   decline the noun, and there are only five of them. */
+"Read as a Watch Guru export" = "Leído como exportación de Watch Guru";
+"Read as an IMDb export" = "Leído como exportación de IMDb";
+"Read as a Letterboxd export" = "Leído como exportación de Letterboxd";
+"Read as a Netflix export" = "Leído como exportación de Netflix";
+"Read as an unrecognised file" = "Leído como archivo no reconocido";
+
+/* Interpolated, so the key is the format SwiftUI derives from the literal
+   rather than the literal itself. Listed by hand because the check cannot
+   compute these safely -- an interpolation's type decides its specifier. */
+"Import %lld" = "Importar %lld";
+"%lld already imported. These are skipped." = "%lld ya importados. Se omiten.";
+"%lld added, %lld already there." = "%lld añadidos, %lld ya estaban.";
+"%lld could not be written." = "%lld no se pudieron guardar.";
+
+/* Sentences a model produces, so they are looked up explicitly rather than
+   written as a literal in a view. */
+"That file could not be read." = "No se pudo leer ese archivo.";
+"That file is too large to import." = "Ese archivo es demasiado grande para importarlo.";
+"The file could not be checked. Try again." = "No se pudo comprobar el archivo. Inténtalo de nuevo.";
+"That import did not go through. Nothing was added." = "Esa importación no se completó. No se añadió nada.";
+
+/* MARK: Library */
+"All" = "Todo";
+"Filter" = "Filtrar";
+"Nothing tracked yet" = "Todavía no sigues nada";
+"Remove" = "Quitar";
+"Search for a film or series to get started." = "Busca una película o serie para empezar.";
+
+/* MARK: Navigation */
+"Home" = "Inicio";
+
+/* MARK: Profile */
+"Choose your region" = "Elige tu región";
+"Connect Emby" = "Conectar Emby";
+"Connect Jellyfin" = "Conectar Jellyfin";
+"Connect Plex" = "Conectar Plex";
+"Delete account" = "Eliminar cuenta";
+"Deleting your account removes your library, progress and history permanently." = "Eliminar tu cuenta borra tu biblioteca, progreso e historial para siempre.";
+"Appearance" = "Apariencia";
+"System" = "Sistema";
+"Light" = "Claro";
+"Dark" = "Oscuro";
+"Preferences" = "Preferencias";
+"Search countries" = "Buscar países";
+"Sign out" = "Cerrar sesión";
+"Streaming offers are shown for this country." = "Las ofertas de streaming se muestran para este país.";
+"This removes your library, progress and history permanently. It cannot be undone." = "Esto borra tu biblioteca, progreso e historial para siempre. No se puede deshacer.";
+"Viewing history" = "Historial de visionado";
+"Your region is unchanged. Please try again." = "Tu región no ha cambiado. Inténtalo de nuevo.";
+
+/* MARK: Search */
+"Add" = "Añadir";
+"Already in your library" = "Ya está en tu biblioteca";
+"In your library" = "En tu biblioteca";
+"Loading" = "Cargando";
+"Search films and series" = "Buscar películas y series";
+"Show as list" = "Mostrar como lista";
+"Show as grid" = "Mostrar como cuadrícula";
+"Search for something to watch" = "Busca algo para ver";
+"Trending this week" = "Tendencias de la semana";
+
+/* MARK: Server */
+"Check the username and try again." = "Comprueba el nombre de usuario e inténtalo de nuevo.";
+"Copy" = "Copiar";
+"Recent deliveries" = "Entregas recientes";
+"Your webhook URL" = "Tu URL de webhook";
+
+/* MARK: SignIn */
+"Always know which episode you're on." = "Sabe siempre en qué episodio vas.";
+"Track films and series, see where to stream them, and share what you watch with friends." = "Sigue películas y series, descubre dónde verlas y comparte lo que ves con tus amigos.";
+"Sign in with Apple" = "Iniciar sesión con Apple";
+"Sign in with Google" = "Iniciar sesión con Google";
+"Watch Guru" = "Watch Guru";
+
+/* MARK: Stats */
+"Mark something watched and this fills in." = "Marca algo como visto y esto se irá llenando.";
+"Nothing watched in this period." = "No viste nada en este periodo.";
+"Nothing watched yet" = "Todavía no has visto nada";
+"Period" = "Periodo";
+"Statistics" = "Estadísticas";
+
+/* MARK: Trakt */
+"Connect Trakt" = "Conectar Trakt";
+"Recent syncs" = "Sincronizaciones recientes";
+"Sync now" = "Sincronizar ahora";
+"Trakt" = "Trakt";
+
+/* MARK: Plex sign-in */
+"Plex" = "Plex";
+"Plex cannot be connected from this server right now." = "Ahora mismo no se puede conectar Plex desde este servidor.";
+"Plex did not finish connecting. Start again from here." = "Plex no terminó de conectarse. Vuelve a empezar desde aquí.";
+"Sign in with Plex" = "Iniciar sesión con Plex";
+"Checking with Plex…" = "Comprobando con Plex…";
+"Sign in with Plex and every episode or film you finish on your own Plex server is marked watched here. No Plex Pass needed." = "Inicia sesión con Plex y cada episodio o película que termines en tu propio servidor Plex se marcará aquí como visto. No necesitas Plex Pass.";
+"Signed in. Your history arrives with the first sync." = "Sesión iniciada. Tu historial llegará con la primera sincronización.";
+"Signed in as %@" = "Sesión iniciada como %@";
+"That did not work. Try again." = "No ha funcionado. Inténtalo de nuevo.";
+"That sync did not work. Try again." = "Esa sincronización no ha funcionado. Inténtalo de nuevo.";
+"Syncing your Plex history…" = "Sincronizando tu historial de Plex…";
+"Read %lld of %lld viewings, %lld recorded so far" = "Leídos %lld de %lld visionados, %lld registrados hasta ahora";
+"Syncs by itself when you open the app and once a night. Nothing you have watched is ever unmarked by a sync." = "Se sincroniza solo cuando abres la app y una vez cada noche. Una sincronización nunca desmarca nada de lo que has visto.";
+"Full sync" = "Sincronización completa";
+"Read your whole Plex history again?" = "¿Volver a leer todo tu historial de Plex?";
+"This can take a few minutes. Anything missing is added and what you have already watched stays as it is." = "Puede tardar unos minutos. Se añade lo que falte y lo que ya has visto queda como está.";
+"Remote Access must be on in your Plex server's settings, so Watch Guru can reach it." = "El acceso remoto debe estar activado en los ajustes de tu servidor Plex para que Watch Guru pueda llegar a él.";
+"Use a webhook instead" = "Usar un webhook en su lugar";
+"Watch Guru keeps the access Plex gives it encrypted, reads only your own viewing history, and never your password. Disconnecting signs it out at Plex as well as here." = "Watch Guru guarda cifrado el acceso que le da Plex, solo lee tu propio historial de visionado y nunca tu contraseña. Al desconectar, también se cierra la sesión en Plex.";
+"With Plex Pass, your server can tell Watch Guru the moment you finish something, and Watch Guru holds no Plex sign-in at all." = "Con Plex Pass, tu servidor puede avisar a Watch Guru en cuanto terminas algo, y Watch Guru no guarda ningún inicio de sesión de Plex.";
+"You sign in on plex.tv in your browser; Watch Guru never sees your Plex password." = "Inicias sesión en plex.tv en tu navegador; Watch Guru nunca ve tu contraseña de Plex.";
+
+/* MARK: Notifications */
+"Allow notifications" = "Permitir notificaciones";
+"New episodes" = "Nuevos episodios";
+"Notifications" = "Notificaciones";
+"Open Settings" = "Abrir Ajustes";
+"Series" = "Series";
+"This device has no push token, so nothing can be delivered to it." = "Este dispositivo no tiene token push, así que no se le puede enviar nada.";
+"This device is not registered for notifications yet." = "Este dispositivo aún no está registrado para notificaciones.";
+"Told when a new episode of something you are watching airs." = "Aviso cuando se emite un nuevo episodio de algo que estás viendo.";
+"iOS is not allowing Watch Guru to notify you." = "iOS no permite que Watch Guru te envíe notificaciones.";
+"Muted series" = "Series silenciadas";
+"Notify me about new episodes" = "Avisarme de nuevos episodios";
+"About" = "Acerca de";
+"On" = "Activado";
+"Off" = "Desactivado";
+"Turn a series off on its own screen. Switching one back on here removes it from this list." = "Desactiva una serie en su propia pantalla. Si vuelves a activarla aquí, desaparece de esta lista.";
+"You have not muted anything. Every series in your library can notify you." = "No has silenciado nada. Todas las series de tu biblioteca pueden avisarte.";
+
+/* MARK: Copy a model produces
+
+   These reach a view as a String rather than a literal, so nothing localises
+   them automatically and none of them were in this file until the check that
+   finds them existed. See docs/LOCALISATION.md. */
+"Offline — changes will sync when you reconnect." = "Sin conexión: los cambios se sincronizarán cuando vuelvas a conectarte.";
+"Couldn't reach the catalogue. Your library is still up to date." = "No se pudo acceder al catálogo. Tu biblioteca sigue al día.";
+"Something went wrong." = "Algo ha salido mal.";
+"Watchlist" = "Pendientes";
+"Watching" = "Viendo";
+"On hold" = "En pausa";
+"Dropped" = "Abandonado";
+"Stream" = "Streaming";
+"Free" = "Gratis";
+"Free with ads" = "Gratis con anuncios";
+"Rent" = "Alquilar";
+"Buy" = "Comprar";
+"This month" = "Este mes";
+"This year" = "Este año";
+"All time" = "Desde siempre";
+"Nothing new" = "Nada nuevo";
+"In progress" = "En curso";
+"Nothing to record" = "Nada que registrar";
+"Not connected." = "No conectado.";
+"Connected and recording." = "Conectado y registrando.";
+"Connected, but the last attempt could not be completed." = "Conectado, pero el último intento no se pudo completar.";
+"A new URL retires the old one, which is the way out if yours ended up somewhere public." = "Una URL nueva retira la anterior: es la salida si la tuya acabó en algún sitio público.";
+"Required: this server sends one webhook for everybody on it, so the username is what separates your viewing from theirs." = "Obligatorio: este servidor envía un único webhook para todos sus usuarios, así que el nombre de usuario es lo que separa lo que ves tú de lo que ven ellos.";
+"The username is only needed if other people watch things on the same server. Without it, only viewing your server marks as yours is recorded." = "El nombre de usuario solo hace falta si otras personas ven cosas en el mismo servidor. Sin él, solo se registra lo que tu servidor marca como tuyo.";
+"Specials" = "Especiales";
+"1 viewing" = "1 visionado";
+"No viewing recorded in this period." = "No hay visionados registrados en este periodo.";
+"Minutes watched by month: " = "Minutos vistos por mes: ";
+
+/* Interpolated, so the key is the format Swift derives from the literal. Hand
+   listed because the check cannot compute these: an interpolation's type
+   decides its specifier, and an Int becomes %lld. */
+"Recorded %lld" = "%lld registrados";
+"%lld viewings" = "%lld visionados";
+"%@, %lld minutes" = "%@, %lld minutos";
+"Added to your history for %@." = "Añadido a tu historial el %@.";
+"Saved for %@. It will be sent when you are back online." = "Guardado para el %@. Se enviará cuando vuelvas a estar en línea.";
+"Season %lld" = "Temporada %lld";
+"%lld of %lld watched" = "%lld de %lld vistos";
+"%@ · not counted towards progress" = "%@ · no cuenta para el progreso";
+
+/* MARK: My services (#18)
+
+   Ordering only, never a filter: hiding titles the user cannot stream today
+   would hide the thing they were looking for the week before it arrives on
+   their service. Wording shared with the Android catalogue. */
+"My services" = "Mis servicios";
+"You pay for this" = "Lo pagas";
+"No services yet" = "Aún no hay servicios";
+"No streaming services are known for your region yet." = "Todavía no conocemos servicios de streaming para tu región.";
+"Tell us what you subscribe to and those services are listed first when you look at a title. Nothing is hidden either way." = "Dinos a qué estás suscrito y esos servicios aparecerán primero cuando mires un título. No se oculta nada en ningún caso.";
+
+/* MARK: From the UX review
+
+   Grouped by screen like the rest. Several are looked up with
+   String(localized:) because they reach a view as a String: the failure
+   headings, the filtered-library empty states and the rewatch label. The %@
+   and %lld entries are interpolations, listed by hand for the same reason as
+   the ones above. */
+/* Search */
+"Add %@ to your library" = "Añadir %@ a tu biblioteca";
+"TMDB %@" = "TMDB %@";
+/* Library */
+"Show all" = "Mostrar todo";
+"Showing: %@" = "Mostrando: %@";
+"Nothing on your watchlist" = "Nada en pendientes";
+"Nothing you're watching" = "Nada que estés viendo";
+"Nothing on hold" = "Nada en pausa";
+"Nothing dropped" = "Nada abandonado";
+"Remove %@ from your library?" = "¿Quitar %@ de tu biblioteca?";
+"Its status and your rating go with it. Your viewing history is kept." = "Su estado y tu valoración se van con él. Tu historial de visionado se conserva.";
+/* Detail */
+"Not rated" = "Sin valorar";
+"%lld/10" = "%lld/10";
+"Added to your history for today." = "Añadido a tu historial con fecha de hoy.";
+"Saved for today. It will be sent when you are back online." = "Guardado para hoy. Se enviará cuando vuelvas a estar en línea.";
+"Offers in %@." = "Ofertas en %@.";
+/* Profile */
+"Connections" = "Conexiones";
+"Data" = "Datos";
+/* History */
+"Rewatch" = "Volver a ver";
+/* Stats */
+"Time watched · %@" = "Tiempo visto · %@";
+"That's %lld days of stories." = "Son %lld días de historias.";
+"%lld hours of films and series, tracked with Watch Guru." = "%lld horas de películas y series, registradas con Watch Guru.";
+"Share" = "Compartir";
+"Every day you watched" = "Cada día que viste algo";
+"Last 26 weeks" = "Últimas 26 semanas";
+"Less" = "Menos";
+"More" = "Más";
+"Watched on %lld of the last %lld days" = "Viste algo %lld de los últimos %lld días";
+"Hours" = "Horas";
+/* Failures */
+"Offline" = "Sin conexión";
+"Catalogue unavailable" = "Catálogo no disponible";
+"Not available" = "No disponible";
+"Couldn't load this" = "No se pudo cargar";
+"This may have been removed, or it isn't in the catalogue yet." = "Puede que se haya eliminado o que aún no esté en el catálogo.";
+"Retry" = "Reintentar";
+
+/* MARK: Friends (#90) */
+"Friends" = "Amigos";
+"Find your friends" = "Encuentra a tus amigos";
+"Make a profile to find friends and follow each other. What you watch stays private unless you choose to share it with your followers." = "Crea un perfil para encontrar amigos y seguiros mutuamente. Lo que ves sigue siendo privado a menos que decidas compartirlo con tus seguidores.";
+"Create your profile" = "Crear tu perfil";
+"Friends isn't available right now." = "Amigos no está disponible ahora mismo.";
+"Search by name or @handle" = "Buscar por nombre o @usuario";
+"Nobody found by that name." = "No se encontró a nadie con ese nombre.";
+"Find friends by their name or @handle." = "Encuentra amigos por su nombre o @usuario.";
+"Followers" = "Seguidores";
+"Following" = "Siguiendo";
+"Follow requests" = "Solicitudes de seguimiento";
+"No requests waiting." = "No hay solicitudes pendientes.";
+"No followers yet." = "Aún no tienes seguidores.";
+"Not following anyone yet." = "Aún no sigues a nadie.";
+"Blocked accounts" = "Cuentas bloqueadas";
+"You haven't blocked anyone." = "No has bloqueado a nadie.";
+"Edit profile" = "Editar perfil";
+"Community guidelines" = "Normas de la comunidad";
+"Delete Friends profile" = "Eliminar perfil de Amigos";
+"Delete your Friends profile?" = "¿Eliminar tu perfil de Amigos?";
+"Your profile is deleted, along with your followers and everyone you follow. Your library and history stay. People you blocked stay blocked." = "Se elimina tu perfil, junto con tus seguidores y todas las personas a las que sigues. Tu biblioteca e historial se quedan. Las personas que bloqueaste siguen bloqueadas.";
+"A moderator has hidden your profile. Other people can't see it." = "Un moderador ha ocultado tu perfil. Otras personas no pueden verlo.";
+"The community guidelines have changed. Review and accept them to keep using Friends." = "Las normas de la comunidad han cambiado. Revísalas y acéptalas para seguir usando Amigos.";
+"Review and accept" = "Revisar y aceptar";
+"Handle" = "Usuario";
+"3 to 30 letters, numbers or underscores. People find you by it." = "De 3 a 30 letras, números o guiones bajos. La gente te encuentra por él.";
+"Name" = "Nombre";
+"Shown to other people. It doesn't have to be your real name." = "Se muestra a otras personas. No tiene que ser tu nombre real.";
+"Who can follow you" = "Quién puede seguirte";
+"Only me" = "Solo yo";
+"Nobody can find or follow you." = "Nadie puede encontrarte ni seguirte.";
+"People you approve" = "Personas que apruebes";
+"Anyone can find you, and you decide who follows you." = "Cualquiera puede encontrarte y tú decides quién te sigue.";
+"Everyone" = "Todos";
+"Anyone can find and follow you." = "Cualquiera puede encontrarte y seguirte.";
+"I agree to the community guidelines" = "Acepto las normas de la comunidad";
+"Read the guidelines" = "Leer las normas";
+"That handle is taken. Try another." = "Ese usuario ya está ocupado. Prueba con otro.";
+"Use 3 to 30 letters, numbers or underscores, with at least one letter." = "Usa de 3 a 30 letras, números o guiones bajos, con al menos una letra.";
+"Enter a name of up to 50 characters." = "Escribe un nombre de hasta 50 caracteres.";
+"That isn't allowed here. Please choose something else." = "Eso no está permitido aquí. Elige otra cosa.";
+"Accept the community guidelines to continue." = "Acepta las normas de la comunidad para continuar.";
+"This profile isn't available." = "Este perfil no está disponible.";
+"From people you follow" = "De personas que sigues";
+"Nothing yet. When people you follow share what they watch, it shows up here." = "Todavía nada. Cuando las personas que sigues compartan lo que ven, aparecerá aquí.";
+"Couldn't load more. Try again" = "No se pudo cargar más. Reintentar";
+"A note can be up to 200 characters." = "Una nota puede tener hasta 200 caracteres.";
+"Add a note (optional)" = "Añadir una nota (opcional)";
+"Dismiss" = "Descartar";
+"Nobody follows you yet. Once people follow you, you can recommend titles to them." = "Todavía no te sigue nadie. Cuando te sigan, podrás recomendarles títulos.";
+"Nothing yet" = "Todavía nada";
+"Only people who follow you can receive it." = "Solo pueden recibirla las personas que te siguen.";
+"Recommend" = "Recomendar";
+"Recommend %@" = "Recomendar %@";
+"Recommended to 1 person" = "Recomendado a 1 persona";
+"Recommended to %lld people" = "Recomendado a %lld personas";
+"Recommended to you" = "Te recomiendan";
+"%lld new" = "%lld nuevos";
+"%@ recommends %@" = "%1$@ recomienda %2$@";
+"Send" = "Enviar";
+"This title can't be recommended." = "Este título no se puede recomendar.";
+"When people you follow recommend something to you, it shows up here." = "Cuando las personas que sigues te recomienden algo, aparecerá aquí.";
+"You've sent a lot of recommendations today. Please try again tomorrow." = "Hoy has enviado muchas recomendaciones. Vuelve a intentarlo mañana.";
+"You can choose up to %lld people." = "Puedes elegir hasta %lld personas.";
+"Search your followers" = "Buscar entre tus seguidores";
+"None of your followers match “%@”." = "Ninguno de tus seguidores coincide con “%@”.";
+"%lld chosen" = "%lld elegidos";
+"Add %@ to your watchlist" = "Añadir %@ a pendientes";
+"%@ is blocked" = "%@ está bloqueado";
+"Do you also want to report them? Reports go to our moderators, who check them within 24 hours." = "¿Quieres denunciarlo también? Las denuncias van a nuestros moderadores, que las revisan en 24 horas.";
+"Open %@'s profile" = "Abrir el perfil de %@";
+"Share what you watch" = "Comparte lo que ves";
+"Share what I watch" = "Compartir lo que veo";
+"What you watch" = "Lo que ves";
+"The people who follow you see the films and episodes you watch from now on, for 30 days. If anyone can follow you, anyone can see them. Imports and adult titles are never shared." = "Las personas que te siguen verán las películas y episodios que veas a partir de ahora, durante 30 días. Si cualquiera puede seguirte, cualquiera puede verlos. Las importaciones y los títulos para adultos nunca se comparten.";
+"Recently watched" = "Visto recientemente";
+"Nothing shared in the last 30 days." = "No se ha compartido nada en los últimos 30 días.";
+"%lld episodes of %@" = "%lld episodios de %@";
+"%@ watched %@" = "%@ vio %@";
+"You've followed a lot of people today. Please try again tomorrow." = "Hoy has seguido a mucha gente. Vuelve a intentarlo mañana.";
+"A moderator has hidden your profile, so you can't view or follow other people for now." = "Un moderador ha ocultado tu perfil, así que por ahora no puedes ver ni seguir a otras personas.";
+"This account can't use Friends." = "Esta cuenta no puede usar Amigos.";
+"Only approved followers can see this list." = "Solo los seguidores aprobados pueden ver esta lista.";
+"%@ keeps their profile private. You can still block or report them from the menu." = "%@ mantiene su perfil privado. Aun así puedes bloquearlo o denunciarlo desde el menú.";
+"This accepts your waiting follow requests (%lld)." = "Esto acepta tus solicitudes de seguimiento pendientes (%lld).";
+"You've sent a lot of reports today. Please try again tomorrow." = "Hoy has enviado muchas denuncias. Vuelve a intentarlo mañana.";
+"That didn't work. Please try again." = "No ha funcionado. Inténtalo de nuevo.";
+"Follow" = "Seguir";
+"Requested" = "Solicitado";
+"Follows you" = "Te sigue";
+"Unfollow %@?" = "¿Dejar de seguir a %@?";
+"Unfollow" = "Dejar de seguir";
+"Cancel request" = "Cancelar solicitud";
+"Remove follower" = "Quitar seguidor";
+"Remove %@ as a follower?" = "¿Quitar a %@ de tus seguidores?";
+"They won't be told." = "No se le avisará.";
+"Block" = "Bloquear";
+"Block %@?" = "¿Bloquear a %@?";
+"You won't see each other or be able to follow each other, and any follows between you end. They won't be told." = "No os veréis ni podréis seguiros, y se cancelan los seguimientos entre vosotros. No se le avisará.";
+"Unblock" = "Desbloquear";
+"Report" = "Denunciar";
+"Report %@" = "Denunciar a %@";
+"Harassment or hate" = "Acoso u odio";
+"Inappropriate content" = "Contenido inapropiado";
+"Pretending to be someone else" = "Se hace pasar por otra persona";
+"Spam or scam" = "Spam o estafa";
+"Something else" = "Otra cosa";
+"Anything else we should know? (optional)" = "¿Algo más que debamos saber? (opcional)";
+"Send report" = "Enviar denuncia";
+"Thanks. We'll review this within 24 hours." = "Gracias. Lo revisaremos en 24 horas.";
+"Only %@'s approved followers can see these lists." = "Solo los seguidores aprobados de %@ pueden ver estas listas.";
+"%@ approves new followers." = "%@ aprueba a sus nuevos seguidores.";
+"This is you." = "Eres tú.";
+"Accept" = "Aceptar";
+"Decline" = "Rechazar";
+"More options" = "Más opciones";
+"@%@" = "@%@";
+
+/* Ads */
+"Ad privacy settings" = "Privacidad de anuncios";
+"Change what you agreed to for ads." = "Cambia lo que aceptaste para los anuncios.";
+
+/* Quizzes (#90, step 4) */
+"1 player" = "1 jugador";
+"1 question" = "1 pregunta";
+"3 to 15 questions, each with 2 to 4 answers. Mark the right one. Everybody in Friends can take it, so keep to the community guidelines." = "De 3 a 15 preguntas, cada una con 2 a 4 respuestas. Marca la correcta. Cualquiera en Amigos puede hacerlo, así que respeta las normas de la comunidad.";
+"Add answer" = "Añadir respuesta";
+"Add question" = "Añadir pregunta";
+"All quizzes" = "Todos los quizzes";
+"Back" = "Atrás";
+"Check the quiz: 3 to 15 questions, each with 2 to 4 different answers and the right one marked." = "Revisa el quiz: de 3 a 15 preguntas, cada una con 2 a 4 respuestas distintas y la correcta marcada.";
+"Delete quiz" = "Eliminar quiz";
+"Delete this quiz?" = "¿Eliminar este quiz?";
+"It goes for everybody, with everybody's scores on it." = "Se elimina para todos, con las puntuaciones de todos.";
+"Next" = "Siguiente";
+"No quizzes about this title yet." = "Todavía no hay quizzes sobre este título.";
+"No quizzes about this title yet. Write the first one." = "Todavía no hay quizzes sobre este título. Escribe el primero.";
+"No quizzes yet" = "Todavía no hay quizzes";
+"Opens the title" = "Abre el título";
+"Perfect score!" = "¡Puntuación perfecta!";
+"Publish" = "Publicar";
+"Question" = "Pregunta";
+"Quiz" = "Quiz";
+"Quizzes" = "Quizzes";
+"Right" = "Correcta";
+"See result" = "Ver resultado";
+"Select the circle beside the right answer." = "Selecciona el círculo junto a la respuesta correcta.";
+"Take a quiz" = "Hacer un quiz";
+"Test what you know about films and series" = "Pon a prueba lo que sabes de películas y series";
+"This quiz isn't available any more." = "Este quiz ya no está disponible.";
+"Time for a rewatch?" = "¿Toca volver a verla?";
+"Try again" = "Intentar de nuevo";
+"Watch Guru quiz" = "Quiz de Watch Guru";
+"Well done." = "Bien hecho.";
+"Write a quiz" = "Escribir un quiz";
+"Wrong" = "Incorrecta";
+"You've written a lot of quizzes today. Please try again tomorrow." = "Hoy has escrito muchos quizzes. Vuelve a intentarlo mañana.";
+"Write the question." = "Escribe la pregunta.";
+"Fill in every answer, or remove the empty ones." = "Rellena todas las respuestas o quita las vacías.";
+"The answers must differ." = "Las respuestas deben ser distintas.";
+"You: %lld/%lld" = "Tú: %1$lld/%2$lld";
+"%lld questions" = "%lld preguntas";
+"%lld players" = "%lld jugadores";
+"average %@" = "media %@";
+"Question %lld of %lld" = "Pregunta %1$lld de %2$lld";
+"the quiz by %@" = "el quiz de %@";
+"Only your first go counts: %lld of %lld." = "Solo cuenta tu primer intento: %1$lld de %2$lld.";
+"Your answer: %@" = "Tu respuesta: %@";
+"Right answer: %@" = "Respuesta correcta: %@";
+"Answer %lld is right" = "La respuesta %lld es la correcta";
+"Answer %lld" = "Respuesta %lld";
+"Remove answer %lld" = "Quitar respuesta %lld";
+"Remove question %lld" = "Quitar pregunta %lld";
+"Question %lld" = "Pregunta %lld";
+"Quiz: %@" = "Quiz: %@";
+"Discard this quiz?" = "¿Descartar este quiz?";
+"Discard" = "Descartar";
+"Keep editing" = "Seguir editando";
+"Quizzes need a profile other people can see. Change who can follow you in your Friends profile." = "Los quizzes necesitan un perfil que otras personas puedan ver. Cambia quién puede seguirte en tu perfil de Amigos.";
+"by %@ (@%@)" = "de %1$@ (@%2$@)";
+"Block @%@" = "Bloquear a @%@";
+"%lld of %lld right" = "%1$lld de %2$lld correctas";
+
+/* MARK: Poster-first redesign (Dec 2026)
+
+   Up Next's shelves. */
+"Continue watching" = "Seguir viendo";
+"Your queue" = "Tu cola";
+
+/* MARK: Copy that reached a screen without an entry
+   Found by the stricter check in tools/check-ios-strings.py (any literal that
+   looks like copy, not only one already in a localising position). Several were
+   shown through Text(String), a ternary or a `+`, which SwiftUI shows verbatim,
+   so the call sites changed as well as this file. */
+"Poster for %@" = "Póster de %@";
+"Mark %@ unwatched" = "Marcar %@ como no visto";
+"Mark %@ watched" = "Marcar %@ como visto";
+"Airs %@" = "Se emite %@";
+"Not yet aired" = "Aún no emitido";
+"Watched %lld times" = "Visto %lld veces";
+"%lld min" = "%lld min";
+"%lld h" = "%lld h";
+"IMDb %@" = "IMDb %@";
+"%lld of %lld episodes" = "%1$lld de %2$lld episodios";
+"%lld of %lld episodes watched" = "%1$lld de %2$lld episodios vistos";
+"Next: %@ · %@" = "Siguiente: %1$@ · %2$@";
+"Next: %@" = "Siguiente: %@";
+"Mark %@ of %@ watched" = "Marcar %1$@ de %2$@ como visto";
+"See all watch options" = "Ver todas las opciones";
+"Checked %@" = "Comprobado %@";
+"Marking an episode will show it here." = "Al marcar un episodio, aparecerá aquí.";
+"No viewing matches that search." = "Ningún visionado coincide con esa búsqueda.";
+"That could not be saved. Please try again." = "No se pudo guardar. Inténtalo de nuevo.";
+"Last synced %@" = "Última sincronización %@";
+"Recorded 1 viewing." = "1 visionado registrado.";
+"Recorded %lld viewings." = "%lld visionados registrados.";
+"Could not be matched: %@" = "No se pudo asociar: %@";
+"Region" = "Región";
+"App language" = "Idioma de la app";
+"Opens Settings. If Language is missing there, add a second language under General > Language & Region." = "Abre Ajustes. Si ahí no aparece Idioma, añade un segundo idioma en General > Idioma y región.";
+"Time zone" = "Zona horaria";
+"Delete your account?" = "¿Eliminar tu cuenta?";
+"Couldn't change your region" = "No se pudo cambiar tu región";
+"Couldn't delete your account" = "No se pudo eliminar tu cuenta";
+"Copy it now: it is shown once and cannot be shown again." = "Cópiala ahora: solo se muestra una vez y no se puede volver a mostrar.";
+"%@ username" = "Usuario de %@";
+"%@ username (optional)" = "Usuario de %@ (opcional)";
+"Issue a new URL" = "Generar una URL nueva";
+"Connect" = "Conectar";
+"Waiting for your %@ server. Paste the webhook URL into it, then watch something." = "Esperando a tu servidor %@. Pega en él la URL del webhook y luego mira algo.";
+"Last heard from your server %@" = "Última señal de tu servidor %@";
+"That sign-in could not be completed. Please try again." = "No se pudo completar ese inicio de sesión. Inténtalo de nuevo.";
+"Apple did not return an identity token." = "Apple no devolvió un token de identidad.";
+"Signed in with Apple, but Watch Guru couldn't start a session. Please try again." = "Has iniciado sesión con Apple, pero Watch Guru no pudo iniciar una sesión. Inténtalo de nuevo.";
+"Couldn't sign in with Google. Please try again." = "No se pudo iniciar sesión con Google. Inténtalo de nuevo.";
+"Signed in with Google, but Watch Guru couldn't start a session. Please try again." = "Has iniciado sesión con Google, pero Watch Guru no pudo iniciar una sesión. Inténtalo de nuevo.";
+"Your session expired. Please sign in again." = "Tu sesión ha caducado. Vuelve a iniciar sesión.";
+"By month" = "Por mes";
+"Most watched" = "Lo más visto";
+"By genre" = "Por género";
+"By service" = "Por servicio";
+"%lld titles · %lld films · %lld episodes" = "%1$lld títulos · %2$lld películas · %3$lld episodios";
+"Day streak" = "Racha de días";
+"Longest streak" = "Racha más larga";
+"A streak counts consecutive days with at least one viewing. Yesterday still counts, so it does not break before the day is out." = "Una racha cuenta los días seguidos con al menos un visionado. Ayer todavía cuenta, así que no se rompe antes de que acabe el día.";
+"Busiest month: %@ · %lld h" = "Mes con más visionado: %1$@ · %2$lld h";
+"Month" = "Mes";
+"%@, %lld hours" = "%1$@, %2$lld horas";
+"Trakt cannot be connected from this server right now." = "Ahora mismo no se puede conectar Trakt desde este servidor.";
+"Trakt did not finish connecting. Try again." = "Trakt no terminó de conectarse. Inténtalo de nuevo.";
+"Trakt did not finish connecting. Start again from here." = "Trakt no terminó de conectarse. Vuelve a empezar desde aquí.";
+"You approve it on trakt.tv in your browser; Watch Guru never sees your Trakt password." = "Lo apruebas en trakt.tv en tu navegador; Watch Guru nunca ve tu contraseña de Trakt.";
+"Syncing also runs by itself every couple of hours." = "La sincronización también se ejecuta sola cada par de horas.";
+"This opens trakt.tv. Approve there and you come straight back here." = "Esto abre trakt.tv. Apruébalo allí y volverás directamente aquí.";
+"Approve the connection in your browser, then come back here." = "Aprueba la conexión en tu navegador y vuelve aquí.";
+"1 change waiting to sync" = "1 cambio pendiente de sincronizar";
+"%lld changes waiting to sync" = "%lld cambios pendientes de sincronizar";
+"Suggested" = "Sugeridos";
+"All countries" = "Todos los países";
+"Add your name" = "Añade tu nombre";
+"Signed in with Apple" = "Sesión iniciada con Apple";
+"Your name" = "Tu nombre";
+"Changes your name" = "Cambia tu nombre";
+"Shown on your profile. Your Friends profile has its own name." = "Se muestra en tu perfil. Tu perfil de Amigos tiene su propio nombre.";
+"Couldn't change your name" = "No se pudo cambiar tu nombre";
+"Your name is unchanged. Please try again." = "Tu nombre no ha cambiado. Inténtalo de nuevo.";
+
+/* Taste setup (#120): the swipe deck after the first sign-in, and Profile > Tune your taste. */
+"Tune your taste" = "Ajustar tus gustos";
+"Skip setup" = "Omitir configuración";
+"Let's learn your taste" = "Conozcamos tus gustos";
+"Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next." = "Desliza unas cuantas series y películas. Watch Guru llena tu biblioteca y aprende a sugerirte qué ver a continuación.";
+"Not for me" = "No es para mí";
+"Get started" = "Empezar";
+"Takes about two minutes. You can do it again in Profile." = "Tarda unos dos minutos. Puedes repetirlo en Perfil.";
+"Skip" = "Omitir";
+"What do you watch?" = "¿Qué ves?";
+"A head start for your first cards. Optional." = "Una ventaja para tus primeras tarjetas. Opcional.";
+"Series or movies" = "Series o películas";
+"Movies" = "Películas";
+"Both" = "Ambas";
+"Genres you like" = "Géneros que te gustan";
+"Start swiping" = "Empezar a deslizar";
+"Action" = "Acción";
+"Animation" = "Animación";
+"Comedy" = "Comedia";
+"Crime" = "Crimen";
+"Documentary" = "Documental";
+"Drama" = "Drama";
+"Family" = "Familia";
+"Fantasy" = "Fantasía";
+"History & war" = "Historia y guerra";
+"Horror" = "Terror";
+"Mystery" = "Misterio";
+"Reality & talk" = "Reality y talk shows";
+"Romance" = "Romance";
+"Sci-fi" = "Ciencia ficción";
+"Thriller" = "Suspense";
+"Undo last swipe" = "Deshacer el último deslizamiento";
+"%lld of about %lld" = "%lld de unos %lld";
+"Learning" = "Aprendiendo";
+"Swipe to start" = "Desliza para empezar";
+"Not interested" = "No me interesa";
+"Don't know it" = "No la conozco";
+"Don't know" = "No sé";
+"Show details" = "Mostrar detalles";
+"That's all for now" = "Eso es todo por ahora";
+"You have sorted every card we had. More arrive as new titles come out." = "Has clasificado todas las tarjetas que teníamos. Llegarán más a medida que salgan nuevos títulos.";
+"See your taste" = "Ver tus gustos";
+"Marked as watched" = "Marcado como visto";
+"Added to your watchlist" = "Añadido a pendientes";
+"Not for you. It can come back in a few months." = "No es para ti. Puede volver dentro de unos meses.";
+"Skipped" = "Omitido";
+"Drag the card, or use the buttons" = "Arrastra la tarjeta o usa los botones";
+"Movie" = "Película";
+"Tap for details" = "Toca para ver detalles";
+"Shows everything about this title" = "Muestra todo sobre este título";
+"Because you liked %@" = "Porque te gustó %@";
+"Picked for you" = "Elegido para ti";
+"In your genres" = "De tus géneros";
+"Trying something new" = "Probando algo nuevo";
+"WATCHED" = "VISTO";
+"NOPE" = "PASO";
+"WATCHLIST" = "PENDIENTE";
+"Close" = "Cerrar";
+"Your library is ready" = "Tu biblioteca está lista";
+"Your top genres" = "Tus géneros favoritos";
+"Sharpen it any time in Profile, under Tune your taste. Titles you passed on can come back later, and Search always shows everything." = "Afínalo cuando quieras en Perfil, en Ajustar tus gustos. Los títulos que descartaste pueden volver más adelante, y Buscar siempre lo muestra todo.";
+"Go to Up Next" = "Ir a A continuación";
+"Keep swiping" = "Seguir deslizando";
+"You like %@." = "Te gusta %@.";
+"No preference" = "Sin preferencia";
+"So far" = "Hasta ahora";
+"Some answers could not be saved. Check your connection." = "Algunas respuestas no se pudieron guardar. Comprueba tu conexión.";
+"Still watching it? Keep it in Up Next" = "¿Todavía la ves? Mantenla en A continuación";
+"Your taste is updated" = "Tus gustos están actualizados";
+/* Log sheet after marking an episode */
+"Watched · %@" = "Visto · %@";
+"Watched" = "Visto";
+"%@ · Today, %@" = "%@ · Hoy, %@";
+"Next: %@ %@" = "Siguiente: %@ %@";
+"%lld-day streak" = "Racha de %lld días";
+"Your longest yet." = "Tu mejor racha hasta ahora.";
+"Your best is %lld days." = "Tu mejor racha es de %lld días.";
+"%lld / 10" = "%lld / 10";
+"%lld out of 10" = "%lld de 10";
+"Saved. It will be sent when you are back online." = "Guardado. Se enviará cuando vuelvas a estar en línea.";
+"Slide across the stars, or tap. Half a star is an odd number." = "Desliza por las estrellas o toca. Media estrella da un número impar.";
+
+/* Profile summary */
+"Diary" = "Diario";
+"See your whole diary" = "Ver todo tu diario";
+"Opens your statistics" = "Abre tus estadísticas";
+"Past 12 months" = "Últimos 12 meses";
+"%@ h" = "%@ h";
+/* Friends feed cards */
+"Opens their profile" = "Abre su perfil";
+"See all recommendations" = "Ver todas las recomendaciones";
+"%@, watched in the last day" = "%@, visto en el último día";
+"Adds %@ to your watchlist" = "Añade %@ a pendientes";
+"watched · %@" = "visto · %@";
+"%lld episodes" = "%lld episodios";
+"%@ recommends to you" = "%@ te recomienda";
+"“%@”" = "“%@”";
+"Add to watchlist" = "Añadir a pendientes";
+
+/* Favourite four */
+"Add a favourite" = "Añadir un favorito";
+"Drag to change the order." = "Arrastra para cambiar el orden.";
+"Edit" = "Editar";
+"Favourite four" = "Tus cuatro favoritos";
+"From your library" = "De tu biblioteca";
+"Nothing in your library matches." = "Nada de tu biblioteca coincide.";
+"Pick up to four titles from your library." = "Elige hasta cuatro títulos de tu biblioteca.";
+"Search your library" = "Buscar en tu biblioteca";
+"Your favourites are unchanged. Please try again." = "Tus favoritos no han cambiado. Inténtalo de nuevo.";
+"Your four" = "Tus cuatro";
+"Your library is empty. Add titles first, then pick your favourites." = "Tu biblioteca está vacía. Añade títulos primero y luego elige tus favoritos.";
+"Couldn't save your favourites" = "No se pudieron guardar tus favoritos";
+
+/* Log sheet review */
+"Rate this episode" = "Valora este episodio";
+"How was it?" = "¿Qué tal?";
+"Hooked" = "Enganchado";
+"Mind-blown" = "Alucinado";
+"Laughed" = "Me reí";
+"Moved" = "Emocionado";
+"Tense" = "Tenso";
+"Meh" = "Meh";
+"Note" = "Nota";
+"What stayed with you? Only you see this." = "¿Qué se te quedó? Solo lo ves tú.";
+"Couldn't save your review. It will be tried again when you close this." = "No se pudo guardar tu reseña. Se volverá a intentar cuando cierres esto.";
+/* Cast row */
+"Cast" = "Reparto";
+"%@ as %@" = "%@ como %@";
+/* Settings screen */
+"Settings" = "Ajustes";
+
+/* Likes on feed cards */
+"Like" = "Me gusta";
+"Likes: %lld" = "Me gusta: %lld";
+/* Friends who watched (title screen) */
+"Friends who watched" = "Amigos que lo vieron";
+"%@ watched this" = "%@ lo vio";
+"%@ and %@ watched this" = "%1$@ y %2$@ lo vieron";
+"%@ and %lld others watched this" = "%1$@ y %2$lld más lo vieron";
+"1 episode" = "1 episodio";
+
+/* Community quizzes (#151) */
+"Easy" = "Fácil";
+"Medium" = "Media";
+"Hard" = "Difícil";
+"Season 1 only" = "Solo temporada 1";
+"Seasons 1–%lld" = "Temporadas 1–%lld";
+"Wrong answer" = "Respuesta incorrecta";
+"Unclear or misleading" = "Confuso o engañoso";
+"Spoiler not marked" = "Spoiler sin marcar";
+"Offensive" = "Ofensivo";
+"Spam or advertising" = "Spam o publicidad";
+"About a different title" = "Trata de otro título";
+"Copy of another quiz" = "Copia de otro quiz";
+"Rated %@ of 5 by %lld players" = "Valorado con %1$@ de 5 por %2$lld jugadores";
+"%lld stars" = "%lld estrellas";
+"How hard was it?" = "¿Qué tan difícil fue?";
+"Rate this quiz" = "Valora este quiz";
+"Your rating helps others find the best quizzes. How hard was it for you?" = "Tu valoración ayuda a otros a encontrar los mejores quizzes. ¿Qué tan difícil te resultó?";
+"What's wrong?" = "¿Qué está mal?";
+"When several players flag the same thing, it's hidden until the author fixes it. Offensive content also goes to our moderators." = "Cuando varios jugadores señalan lo mismo, se oculta hasta que el autor lo corrija. El contenido ofensivo también va a nuestros moderadores.";
+"Flag quiz" = "Señalar quiz";
+"Flag question" = "Señalar pregunta";
+"Spoiler warning" = "Aviso de spoilers";
+"This quiz covers the whole title, and you haven't finished it yet." = "Este quiz abarca todo el título y todavía no lo has terminado.";
+"Play anyway" = "Jugar de todos modos";
+"Not now" = "Ahora no";
+"Hidden from players" = "Oculto para los jugadores";
+"Players flagged this quiz" = "Los jugadores señalaron este quiz";
+"Question %lld: %@ (%lld)" = "Pregunta %1$lld: %2$@ (%3$lld)";
+"Whole quiz: %@ (%lld)" = "Todo el quiz: %1$@ (%2$lld)";
+"Hidden questions are left out until you change them." = "Las preguntas ocultas quedan fuera hasta que las cambies.";
+"Edit quiz" = "Editar quiz";
+"Flag question %lld" = "Señalar pregunta %lld";
+"Is an answer wrong? Flag the question so the author can fix it." = "¿Hay una respuesta incorrecta? Señala la pregunta para que el autor la corrija.";
+"Thanks for the flag. It helps keep quizzes right." = "Gracias por avisar. Ayuda a que los quizzes sean correctos.";
+"No quizzes of this difficulty." = "No hay quizzes de esta dificultad.";
+"Sort by" = "Ordenar por";
+"Top rated" = "Mejor valorados";
+"Most played" = "Más jugados";
+"Newest" = "Más recientes";
+"Difficulty" = "Dificultad";
+"Any difficulty" = "Cualquier dificultad";
+"Sort and filter" = "Ordenar y filtrar";
+"Covers" = "Abarca";
+"The whole series" = "Toda la serie";
+"About this quiz" = "Sobre este quiz";
+"Players who haven't watched that far are warned about spoilers first." = "Los jugadores que no han visto hasta ahí reciben primero un aviso de spoilers.";
+"Discard your changes?" = "¿Descartar tus cambios?";
+"Spoilers" = "Spoilers";
+"Hidden" = "Oculto";
+"1 star" = "1 estrella";
+"Rated %@ of 5 by 1 player" = "Valorado con %@ de 5 por 1 jugador";
+"This quiz goes up to season %lld, and you haven't watched that far yet." = "Este quiz llega hasta la temporada %lld y todavía no has visto hasta ahí.";
+"Friends is not available" = "Amigos no está disponible";
+"A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "Un moderador ha retirado esta cuenta de Amigos por incumplir las normas de la comunidad. Todo lo demás en Watch Guru funciona como antes. Si crees que es un error, escribe a support@huelin.dev.";
+
+/* Library row: episodes still to watch. */
+"%lld left" = "Quedan %lld";
+"Discard changes" = "Descartar cambios";
+"Follow back" = "Seguir también";
+"Block %@" = "Bloquear a %@";
+"%@ asked to follow you." = "%@ ha pedido seguirte.";
+"@%@ is available" = "@%@ está disponible";
+"@%@ is taken" = "@%@ está ocupado";
+"That handle isn't allowed" = "Ese usuario no está permitido";
+"Use at least one letter" = "Usa al menos una letra";
+
+/* Quick status and multi-select in Library and Search (#159). */
+"Select" = "Seleccionar";
+"Select titles" = "Seleccionar títulos";
+"%lld selected" = "%lld seleccionados";
+"On your watchlist" = "En pendientes";
+"Remove %lld titles from your library?" = "¿Quitar %lld títulos de tu biblioteca?";
+"Remove 1 title from your library?" = "¿Quitar 1 título de tu biblioteca?";
+"Their status and your ratings go with them. Your viewing history is kept." = "Su estado y tus valoraciones se van con ellos. Tu historial de visionado se conserva.";
+"Nothing watched" = "Nada visto";
+
+/* TV Time import (#175) */
+"Matching titles… %lld of %lld" = "Asociando títulos… %lld de %lld";
+"The import stopped part-way. Import the same file again to add the rest; nothing is added twice." = "La importación se detuvo a medias. Importa el mismo archivo otra vez para añadir el resto; nada se añade dos veces.";
+"Read as a TV Time export" = "Leído como exportación de TV Time";
+"Goes to your Watchlist" = "Va a pendientes";
+"Importing… %lld of %lld" = "Importando… %lld de %lld";
+"Matching stopped part-way. Choose the file again to carry on; nothing has been added yet." = "La asociación se detuvo a medias. Vuelve a elegir el archivo para continuar; todavía no se ha añadido nada.";
+
+/* Import summary (#181) */
+"Hide the list" = "Ocultar la lista";
+"Review the list (%lld)" = "Revisar la lista (%lld)";
+"Not found (%lld)" = "No encontrados (%lld)";
+"Across shows" = "En todas las series";
+"Titles" = "Títulos";
+"For your Watchlist" = "Para pendientes";
+"Show the list" = "Mostrar la lista";
+"Expanded" = "Desplegado";
+"Collapsed" = "Plegado";
+
+/* Search scopes and recent searches (#227) */
+"Clear recent searches" = "Borrar búsquedas recientes";
+"Recent" = "Recientes";
+
+/* Library search and sort (#228) */
+"Recently added" = "Añadidos recientemente";
+"Title" = "Título";
+"Release date" = "Fecha de estreno";
+"Grid" = "Cuadrícula";
+"View options" = "Opciones de vista";
+
+/* Undo after marking watched (#224) */
+"Undo" = "Deshacer";
+"Undone" = "Deshecho";
+"%@. Undo is available." = "%@. Se puede deshacer.";
+"Marked %@ watched" = "%@ marcado como visto";
+"Marked %@ of %@ watched" = "%1$@ de %2$@ marcado como visto";
+"Marked 1 episode watched" = "1 episodio marcado como visto";
+"Marked 1 episode of %@ watched" = "1 episodio de %@ marcado como visto";
+"Marked %lld episodes watched" = "%lld episodios marcados como vistos";
+"Marked %lld episodes of %@ watched" = "%1$lld episodios de %2$@ marcados como vistos";
+"Couldn't undo that. Try again from the title." = "No se pudo deshacer. Inténtalo de nuevo desde el título.";
+
+/* Long-press menus (#229) */
+"Unlike" = "Ya no me gusta";
+"View profile" = "Ver perfil";
+
+/* Series bell asks for notification permission (#225) */
+"Notifications are off" = "Las notificaciones están desactivadas";
+"To hear about new episodes, allow notifications for Watch Guru in Settings." = "Para enterarte de nuevos episodios, permite las notificaciones de Watch Guru en Ajustes.";
+
+/* iOS polish (#234) */
+"Couldn't update the server" = "No se pudo actualizar el servidor";
+"Import stopped" = "Importación detenida";
+"Couldn't update Trakt" = "No se pudo actualizar Trakt";
+"Couldn't save notification settings" = "No se pudieron guardar los ajustes de notificaciones";
+"Couldn't update your Plex account" = "No se pudo actualizar tu cuenta de Plex";
