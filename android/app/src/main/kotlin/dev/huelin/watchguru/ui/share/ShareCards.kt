@@ -129,7 +129,7 @@ class ShareCardSharer internal constructor(
                     card.kind.ordinal,
                     Intent(context, ShareCardChosenReceiver::class.java)
                         .putExtra(ShareCardChosenReceiver.EXTRA_KIND, card.kind.analyticsName),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
                 context.startActivity(
                     Intent.createChooser(send, context.getString(R.string.share_card_chooser), chosen.intentSender)
@@ -149,9 +149,10 @@ class ShareCardSharer internal constructor(
         val posters = posters(card)
         val bitmap = withContext(Dispatchers.Default) { ShareCardPainter(context).draw(card, posters) }
         val directory = File(context.cacheDir, DIRECTORY).apply { mkdirs() }
-        // A new name each time, so an app still reading the last card (a mail
-        // draft) keeps it; older ones go, so the cache never grows.
-        directory.listFiles()?.forEach { it.delete() }
+        // A new name each time, so an app still reading a recent card (a mail
+        // draft) keeps it; cards over an hour old go, so the cache never grows.
+        val hourAgo = System.currentTimeMillis() - 60 * 60 * 1000L
+        directory.listFiles()?.filter { it.lastModified() < hourAgo }?.forEach { it.delete() }
         val file = File(directory, "watch-guru-${card.kind.analyticsName}-${System.currentTimeMillis()}.png")
         try {
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
