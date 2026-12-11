@@ -21,6 +21,8 @@ final class UndoCenter {
     struct Offer: Identifiable, Equatable {
         let id = UUID()
         let message: String
+        /// False for the note that an undo failed: no button, nothing to take back.
+        var undoable = true
 
         static func == (a: Offer, b: Offer) -> Bool { a.id == b.id }
     }
@@ -34,54 +36,72 @@ final class UndoCenter {
     @ObservationIgnored var onUndone: (() -> Void)?
 
     /// Undo actions not yet used, by offer. An action runs once, whether from
-    /// the banner or from shake, and is then forgotten.
-    @ObservationIgnored private var actions: [UUID: @MainActor () async -> Void] = [:]
+    /// the banner or from shake, and is then forgotten. Returns whether
+    /// everything was put back.
+    @ObservationIgnored private var actions: [UUID: @MainActor () async -> Bool] = [:]
+    /// Offers in the order they were registered with the undo manager, so the
+    /// banner can undo through it when its offer is the newest, and the
+    /// manager's stack never holds a step that does nothing.
+    @ObservationIgnored private var registered: [UUID] = []
     @ObservationIgnored private var hideTask: Task<Void, Never>?
 
     /// How long the banner stays. Long enough to read and reach; with
-    /// VoiceOver on it stays until the next offer or a tap, since a timed
-    /// control is one a VoiceOver user may never reach.
+    /// VoiceOver or Switch Control on it stays until dismissed or replaced,
+    /// since a timed control is one those users may never reach.
     private static let shownFor: Duration = .seconds(6)
+    /// Offers kept for shake after their banner has gone. Older ones drop.
+    private static let kept = 20
 
     /// Offers to take back something just done.
     ///
     /// - Parameters:
     ///   - message: what was done, already localised ("Marked S02E03 watched").
-    ///   - undo: puts it back. Runs at most once.
-    func offer(_ message: String, undo: @escaping @MainActor () async -> Void) {
+    ///   - undo: puts it back and says whether that worked. Runs at most once.
+    func offer(_ message: String, undo: @escaping @MainActor () async -> Bool) {
         let offer = Offer(message: message)
         actions[offer.id] = undo
-        current = offer
 
         if let undoManager {
             let id = offer.id
             undoManager.registerUndo(withTarget: self) { center in
                 MainActor.assumeIsolated { center.perform(id) }
             }
-            undoManager.setActionName(message)
+            // Short, as the system alert puts "Undo" in front of it.
+            undoManager.setActionName(String(localized: "Mark watched"))
+            registered.append(id)
         }
-
         AccessibilityNotification.Announcement(
             String(localized: "\(message). Undo is available.")
         ).post()
+        show(offer)
+        trim()
+    }
 
-        hideTask?.cancel()
-        guard !UIAccessibility.isVoiceOverRunning else { return }
-        hideTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.shownFor)
-            guard !Task.isCancelled else { return }
-            self?.hide(offer.id)
+    /// The banner's Undo: through the undo manager when this is its newest
+    /// step, so shake afterwards does not offer it again; directly otherwise.
+    func undoFromBanner(_ id: UUID) {
+        if registered.last == id, let undoManager, undoManager.canUndo {
+            undoManager.undo()
+        } else {
+            perform(id)
         }
     }
 
     /// Undoes one offer, if it has not been undone already.
     func perform(_ id: UUID) {
+        registered.removeAll { $0 == id }
         guard let action = actions.removeValue(forKey: id) else { return }
         hide(id)
         Task {
-            await action()
+            let worked = await action()
             onUndone?()
-            AccessibilityNotification.Announcement(String(localized: "Undone")).post()
+            if worked {
+                AccessibilityNotification.Announcement(String(localized: "Undone")).post()
+            } else {
+                let note = String(localized: "Couldn't undo that. Try again from the title.")
+                AccessibilityNotification.Announcement(note).post()
+                show(Offer(message: note, undoable: false))
+            }
         }
     }
 
@@ -89,12 +109,45 @@ final class UndoCenter {
     func hide(_ id: UUID) {
         guard current?.id == id else { return }
         current = nil
+        hideTask?.cancel()
+    }
+
+    /// Forgets every offer: on sign-out, so the next person on a shared
+    /// phone cannot shake away the last one's marks.
+    func reset() {
+        undoManager?.removeAllActions(withTarget: self)
+        actions = [:]
+        registered = []
+        hideTask?.cancel()
+        current = nil
+    }
+
+    private func show(_ offer: Offer) {
+        current = offer
+        hideTask?.cancel()
+        guard !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning else { return }
+        hideTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.shownFor)
+            guard !Task.isCancelled else { return }
+            self?.hide(offer.id)
+        }
+    }
+
+    /// Keeps the newest offers: those shake can still reach, and the one on
+    /// screen. One with no undo manager to reach it goes once its banner has.
+    private func trim() {
+        if registered.count > Self.kept { registered.removeFirst(registered.count - Self.kept) }
+        var keep = Set(registered)
+        if let current { keep.insert(current.id) }
+        actions = actions.filter { keep.contains($0.key) }
     }
 }
 
 extension View {
 
-    /// The undo banner at the bottom of a tab, above the tab bar and any ad.
+    /// The undo banner at the bottom of a tab or sheet, above the tab bar and
+    /// any ad. An inset rather than an overlay, so the last rows and a
+    /// screen's own bottom banner (the catch-up offer) move up out of its way.
     func undoBanner() -> some View {
         modifier(UndoBannerModifier())
     }
@@ -103,17 +156,18 @@ extension View {
 private struct UndoBannerModifier: ViewModifier {
 
     @Environment(Session.self) private var session
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.overlay(alignment: .bottom) {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
             if let offer = session.undo.current {
                 UndoBanner(offer: offer, center: session.undo)
                     .padding(.horizontal, 16)
-                    .padding(.bottom, 12)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .padding(.bottom, 8)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.snappy, value: session.undo.current)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy, value: session.undo.current)
     }
 }
 
@@ -124,24 +178,41 @@ private struct UndoBanner: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(Color.accentColor)
+            Image(systemName: offer.undoable ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                .foregroundStyle(offer.undoable ? Color.accentColor : Color.negative)
                 .accessibilityHidden(true)
             Text(offer.message)
                 .font(.subheadline)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Undo") { center.perform(offer.id) }
-                .font(.subheadline.weight(.semibold))
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+            if offer.undoable {
+                Button("Undo") { center.undoFromBanner(offer.id) }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            } else {
+                Button {
+                    center.hide(offer.id)
+                } label: {
+                    Image(systemName: "xmark")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Dismiss")
+            }
         }
         .padding(.leading, 16)
         .padding(.trailing, 8)
         .padding(.vertical, 4)
+        .frame(minHeight: 52)
         .background(.regularMaterial, in: Capsule())
         .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
         .accessibilityElement(children: .contain)
+        // VoiceOver's scrub gesture and a named action, since the swipe
+        // below is not something VoiceOver can perform.
+        .accessibilityAction(.escape) { center.hide(offer.id) }
+        .accessibilityAction(named: Text("Dismiss")) { center.hide(offer.id) }
         // Swiping the banner down dismisses it, like a notification.
         .gesture(
             DragGesture(minimumDistance: 12).onEnded { value in

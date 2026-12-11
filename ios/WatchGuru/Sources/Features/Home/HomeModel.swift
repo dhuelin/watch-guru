@@ -68,12 +68,12 @@ final class HomeModel {
 
         let written = await offline.markEpisodeWatched(episodeId: entry.nextEpisodeId, titleId: entry.titleId)
         if case .failed = written { return }
-        // Queued counts too: the mark will reach the server, and so will the
-        // unmark, after it, since the queue keeps order.
+        // Queued counts too: the mark will reach the server, and the undo
+        // flushes the queue first so the unmark lands after it.
         let offline = offline
         let episodeId = entry.nextEpisodeId
         undo?.offer(UndoMessages.marked(entry.nextEpisodeCode, of: entry.primaryTitle)) {
-            _ = await offline.unmarkEpisode(episodeId: episodeId)
+            await offline.unmark([episodeId])
         }
         if written == .sent {
             onWatched?()

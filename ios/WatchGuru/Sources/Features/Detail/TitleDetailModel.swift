@@ -214,13 +214,18 @@ final class TitleDetailModel {
 
     /// Offers to untick episodes just ticked (#224).
     ///
-    /// One unmark per episode through the offline queue, in order, so an
-    /// undo made underground lands after the mark it takes back.
-    private func offerUndo(_ message: String, unmarking ids: [Int64]) {
+    /// - Parameter then: runs once the undo has gone through, on this model.
+    private func offerUndo(
+        _ message: String,
+        unmarking ids: [Int64],
+        then: (@MainActor () -> Void)? = nil
+    ) {
         guard !ids.isEmpty, let undo else { return }
         let offline = offline
         undo.offer(message) {
-            for id in ids { _ = await offline.unmarkEpisode(episodeId: id) }
+            let worked = await offline.unmark(ids)
+            if worked { then?() }
+            return worked
         }
     }
 
@@ -419,7 +424,11 @@ final class TitleDetailModel {
         // throughout.
         if case .failed = outcome { isMarking = false; return }
         if let code {
-            offerUndo(UndoMessages.marked(code, of: state.value?.primaryTitle ?? ""), unmarking: [next])
+            // Undoing closes the log sheet for this episode: a rating or note
+            // saved afterwards would describe a viewing that no longer exists.
+            offerUndo(UndoMessages.marked(code, of: state.value?.primaryTitle ?? ""), unmarking: [next]) { [weak self] in
+                if self?.loggedEpisode?.episodeId == next { self?.loggedEpisode = nil }
+            }
         }
 
         // The sheet opens as soon as the mark is in, and holds its own copy

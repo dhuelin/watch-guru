@@ -905,3 +905,4 @@
 "Marked 1 episode of %@ watched" = "Marked 1 episode of %@ watched";
 "Marked %lld episodes watched" = "Marked %lld episodes watched";
 "Marked %lld episodes of %@ watched" = "Marked %1$lld episodes of %2$@ watched";
+"Couldn't undo that. Try again from the title." = "Couldn't undo that. Try again from the title.";

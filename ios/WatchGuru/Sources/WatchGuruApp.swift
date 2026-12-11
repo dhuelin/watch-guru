@@ -200,6 +200,7 @@ final class Session {
         // An undo changes what every screen shows, like a mark does.
         undo.onUndone = { [weak self] in self?.watchRevision += 1 }
 
+
         // Where this user's new-episode notifications go (#19).
         let devices = DeviceRegistrar(client: client)
 

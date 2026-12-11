@@ -51,6 +51,9 @@ struct RootView: View {
         }
         // Shake, three-finger swipe and ⌘Z undo a mark (#224).
         .onAppear { session.undo.undoManager = undoManager }
+        // Signed out or expired: the tabs go, and so do their undos, so the
+        // next person on a shared phone cannot shake away this one's marks.
+        .onDisappear { session.undo.reset() }
         .onChange(of: undoManager) { _, manager in session.undo.undoManager = manager }
         .fullScreenCover(isPresented: $showTasteSetup) {
             TasteSetupView(firstStep: .welcome) { showTasteSetup = false }
