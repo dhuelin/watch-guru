@@ -1,8 +1,11 @@
 # Localisation
 
 Watch Guru ships in **English, German, Spanish, French and Brazilian
-Portuguese** (Spanish, French and Portuguese since #253). This is the shape of
-that, and the decisions inside it that are not obvious.
+Portuguese** (Spanish, French and Portuguese since #253). It follows the shared
+translation policy in
+[dhuelin/app-ci POLICIES.md §7](https://github.com/dhuelin/app-ci/blob/main/POLICIES.md#7-translations);
+this is the shape of that here, and the decisions inside it that are not
+obvious. `l10n.json` lists the languages and catalogues.
 
 ## Where the copy lives
 
@@ -17,27 +20,36 @@ extension is its own bundle, a literal is looked up in the bundle it was
 compiled into, and so the widget cannot read the app's catalogue. Translating
 it is a separate job every time.
 
-## The two checkers
+## The checkers
 
 Nothing in either build complains about a missing translation — both platforms
 fall back to the base language, silently. On iOS it is worse than silent,
 because the key *is* the English sentence: change one character of the key and
 the result is indistinguishable from never having translated it.
 
-So two scripts stand in for the compiler neither platform provides:
+So scripts stand in for the compiler neither platform provides:
 
 - **`tools/check-ios-strings.py`** — every localisable literal in the Swift
   sources has a catalogue entry, for both iOS bundles. Catches copy added to a
   screen and never added to the catalogue, which is how a string stops being
   translatable with nothing to say so.
-- **`tools/check-translations.py`** — every base key has a translation, no
-  translation exists for a key that does not, Android plural classes match, and
-  **format specifiers match as a multiset**. The last of those is the one that
+- **The shared Translations check** (`.github/workflows/translations.yml`,
+  dhuelin/app-ci's `check-translations.py`, driven by `l10n.json`) — every base
+  key has a non-empty translation, no translation exists for a key that does
+  not, every plural has **every CLDR category its language needs** (French,
+  Spanish and Portuguese have `many`, for a million and more: "1 000 000
+  d'épisodes"; and their `one` also covers 0, so it must keep the number),
+  `locales_config.xml` lists exactly the shipped languages, and **format
+  specifiers match** as (argument, type) pairs. The last is the one that
   crashes rather than merely reading badly: a format with more specifiers than
   arguments reads past the end of the argument list.
+- **`tools/check-content-language.py`** — each Android language folder's
+  `content_language` is its own code (see "Adding a language").
 
-Both run in CI on both platforms, before anything is compiled, because they
-take under a second and a full build takes minutes.
+They run in CI before anything is compiled, because they take under a second
+and a full build takes minutes. Locally:
+`python3 ../app-ci/tools/check-translations.py` (a checkout of dhuelin/app-ci
+next to this one).
 
 Specifiers may be *reordered* — that is what `%1$s` is for, and some languages
 need it — but not lost or gained. German happens to want English's order in
@@ -246,27 +258,28 @@ new string uses them, never a synonym.
    values, leaving every `name` alone.
 2. Copy both `en.lproj` directories to `<code>.lproj` and translate the right
    hand side of each entry, leaving every key byte-identical.
-3. Add the code to `ANDROID_LANGUAGES` and `IOS_LANGUAGES` in
-   `tools/check-translations.py`, and to `res/xml/locales_config.xml` so
-   Android offers it in the per-app language picker.
+3. Add the language to `l10n.json` (`languages` and each catalogue's
+   `translations`), and to `res/xml/locales_config.xml` so Android offers it
+   in the per-app language picker.
 4. Set `content_language` in the new `values-<code>/strings.xml` to the
    language's own code. It is the one value there that is not a translation:
-   it is what the app asks the backend to translate the catalogue into. The
-   checker fails if it is missing or wrong.
+   it is what the app asks the backend to translate the catalogue into.
+   `tools/check-content-language.py` fails if it is missing or wrong.
 5. Add the code to `watch-guru.catalog.content-languages` on the backend
    (`WATCH_GURU_CONTENT_LANGUAGES`, comma-separated), or the server answers
    that language with English.
-6. Run `python3 tools/check-translations.py`.
+6. Run the shared check (see "The checkers"); the Translations workflow runs
+   it on the pull request.
 7. Run `xcodegen generate` in `ios/` and commit the regenerated project, so
    `knownRegions` and the variant groups list the new `.lproj` folders.
 
-Plural classes are the one thing that is not mechanical. German, French,
-Italian, Spanish and Portuguese use the same `one`/`other` pair as English, so
-the existing `<plurals>` entries port across directly. Polish, Russian and
-Czech need three or four forms each, which means adding `few` and `many` items
-rather than translating the two that are there — and the checker will say so,
-because a quantity class present in the base and missing in the translation is
-reported by name.
+Plural classes are the one thing that is not mechanical. German uses the same
+`one`/`other` pair as English; French, Italian, Spanish and Portuguese add
+`many` (counts of a million and more take "de": "1 000 000 de episodios"), and
+in French and Portuguese `one` also covers 0. Polish, Russian and Czech need
+`few` and `many` too. The shared check names every missing category. iOS has
+no plurals yet (`.strings` files cannot hold them; counts are phrased to avoid
+them): moving to String Catalogs is #270.
 
 ## Formatted by the platform
 

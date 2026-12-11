@@ -32,7 +32,8 @@
     <string name="episode_no_overview">Pas encore de description.</string>
     <!-- After ticking an episode with unwatched ones before it. %1$d = how many, %2$s = the episode ticked, e.g. S02E03. -->
     <plurals name="catch_up_offer">
-        <item quantity="one">Marquer aussi l\'épisode avant %2$s ?</item>
+        <item quantity="one">Marquer aussi %1$d épisode avant %2$s ?</item>
+        <item quantity="many">Marquer aussi les %1$d épisodes avant %2$s ?</item>
         <item quantity="other">Marquer aussi les %1$d épisodes avant %2$s ?</item>
     </plurals>
     <string name="action_add_to_library">Ajouter à la bibliothèque</string>
@@ -126,14 +127,17 @@
     <string name="stats_period_all">Depuis toujours</string>
     <plurals name="stats_hero_titles">
         <item quantity="one">%1$d titre</item>
+        <item quantity="many">%1$d de titres</item>
         <item quantity="other">%1$d titres</item>
     </plurals>
     <plurals name="stats_hero_films">
         <item quantity="one">%1$d film</item>
+        <item quantity="many">%1$d de films</item>
         <item quantity="other">%1$d films</item>
     </plurals>
     <plurals name="stats_hero_episodes">
         <item quantity="one">%1$d épisode</item>
+        <item quantity="many">%1$d d\'épisodes</item>
         <item quantity="other">%1$d épisodes</item>
     </plurals>
     <string name="stats_hero_detail">%1$s · %2$s · %3$s</string>
@@ -142,11 +146,13 @@
     <string name="stats_hero_label">Temps de visionnage · %1$s</string>
     <plurals name="stats_hero_days">
         <item quantity="one">Soit %1$d jour d\'histoires.</item>
+        <item quantity="many">Soit %1$d de jours d\'histoires.</item>
         <item quantity="other">Soit %1$d jours d\'histoires.</item>
     </plurals>
     <string name="stats_share">Partager</string>
     <plurals name="stats_share_text">
         <item quantity="one">%1$d heure de films et de séries, suivie avec Watch Guru.</item>
+        <item quantity="many">%1$d d\'heures de films et de séries, suivies avec Watch Guru.</item>
         <item quantity="other">%1$d heures de films et de séries, suivies avec Watch Guru.</item>
     </plurals>
     <string name="stats_activity_title">Chaque jour où vous avez regardé</string>
@@ -198,6 +204,7 @@
     <string name="trakt_privacy_note">Watch Guru conserve chiffré l\'accès que Trakt lui donne, et jamais votre mot de passe. Se déconnecter le révoque aussi chez Trakt.</string>
     <plurals name="trakt_sync_result">
         <item quantity="one">%1$d visionnage enregistré.</item>
+        <item quantity="many">%1$d de visionnages enregistrés.</item>
         <item quantity="other">%1$d visionnages enregistrés.</item>
     </plurals>
 
@@ -236,6 +243,7 @@
          an error: nothing has gone wrong, and they will be sent. -->
     <plurals name="pending_changes">
         <item quantity="one">%1$d modification en attente de synchronisation</item>
+        <item quantity="many">%1$d de modifications en attente de synchronisation</item>
         <item quantity="other">%1$d modifications en attente de synchronisation</item>
     </plurals>
 
@@ -246,6 +254,7 @@
     <string name="cd_poster">Affiche de %1$s</string>
     <plurals name="cd_progress">
         <item quantity="one">%1$d épisode vu sur %2$d</item>
+        <item quantity="many">%1$d d\'épisodes vus sur %2$d</item>
         <item quantity="other">%1$d épisodes vus sur %2$d</item>
     </plurals>
     <!-- Names the episode and the series, because Up Next shows several of
@@ -294,6 +303,7 @@
          choice, and unmatched ones need nothing at all. -->
     <plurals name="import_already_imported">
         <item quantity="one">%1$d déjà importé. Il est ignoré.</item>
+        <item quantity="many">%1$d déjà importés. Ils sont ignorés.</item>
         <item quantity="other">%1$d déjà importés. Ils sont ignorés.</item>
     </plurals>
     <string name="import_section_matched">Prêt à importer</string>
@@ -372,6 +382,7 @@
     <string name="title_episodes">Épisodes</string>
     <plurals name="episode_progress">
         <item quantity="one">%1$d sur %2$d épisode</item>
+        <item quantity="many">%1$d sur %2$d épisodes</item>
         <item quantity="other">%1$d sur %2$d épisodes</item>
     </plurals>
     <string name="episode_next">Suivant : %1$s</string>
@@ -382,6 +393,7 @@
     <string name="stats_hero_minutes">%1$d min</string>
     <plurals name="episode_watch_count">
         <item quantity="one">Vu %1$d fois</item>
+        <item quantity="many">Vu %1$d de fois</item>
         <item quantity="other">Vu %1$d fois</item>
     </plurals>
 
@@ -440,6 +452,7 @@
     <string name="social_handle_needs_letter">Utilisez au moins une lettre</string>
     <plurals name="social_waiting">
         <item quantity="one">%d en attente</item>
+        <item quantity="many">%d en attente</item>
         <item quantity="other">%d en attente</item>
     </plurals>
     <string name="social_intro_title">Trouvez vos amis</string>
@@ -520,14 +533,17 @@
     <string name="social_error_title_not_found">Ce titre ne peut pas être recommandé.</string>
     <plurals name="social_recommend_send_to">
         <item quantity="one">Envoyer à %d personne</item>
+        <item quantity="many">Envoyer à %d de personnes</item>
         <item quantity="other">Envoyer à %d personnes</item>
     </plurals>
     <plurals name="social_recommend_sent">
         <item quantity="one">Recommandé à %d personne</item>
+        <item quantity="many">Recommandé à %d de personnes</item>
         <item quantity="other">Recommandé à %d personnes</item>
     </plurals>
     <plurals name="social_recommendations_unseen">
         <item quantity="one">%d nouvelle</item>
+        <item quantity="many">%d nouvelles</item>
         <item quantity="other">%d nouvelles</item>
     </plurals>
     <string name="social_feed_share_yours">Partagez ce que vous regardez</string>
@@ -538,11 +554,13 @@
     <string name="social_feed_rewatch">Revisionnage</string>
     <plurals name="social_feed_episodes">
         <item quantity="one">%1$d épisode de %2$s</item>
+        <item quantity="many">%1$d d\'épisodes de %2$s</item>
         <item quantity="other">%1$d épisodes de %2$s</item>
     </plurals>
     <string name="social_error_connections_private">Seuls les abonnés acceptés peuvent voir cette liste.</string>
     <plurals name="social_everyone_accepts">
         <item quantity="one">Votre %d demande d\'abonnement en attente sera acceptée.</item>
+        <item quantity="many">Vos %d de demandes d\'abonnement en attente seront acceptées.</item>
         <item quantity="other">Vos %d demandes d\'abonnement en attente seront acceptées.</item>
     </plurals>
     <string name="social_private_follower">%1$s garde son profil privé. Vous pouvez quand même le bloquer ou le signaler depuis le menu.</string>
@@ -634,10 +652,12 @@
     <!-- Community quizzes (#151) -->
     <plurals name="social_quiz_stars">
         <item quantity="one">%1$d étoile</item>
+        <item quantity="many">%1$d d\'étoiles</item>
         <item quantity="other">%1$d étoiles</item>
     </plurals>
     <plurals name="social_quiz_rated_spoken">
         <item quantity="one">Noté %1$s sur 5 par %2$d joueur</item>
+        <item quantity="many">Noté %1$s sur 5 par %2$d de joueurs</item>
         <item quantity="other">Noté %1$s sur 5 par %2$d joueurs</item>
     </plurals>
     <string name="social_quiz_level_easy">Facile</string>
@@ -696,10 +716,12 @@
     <string name="social_error_too_many_quizzes">Vous avez écrit beaucoup de quiz aujourd\'hui. Réessayez demain.</string>
     <plurals name="social_quiz_questions">
         <item quantity="one">%d question</item>
+        <item quantity="many">%d de questions</item>
         <item quantity="other">%d questions</item>
     </plurals>
     <plurals name="social_quiz_takers">
         <item quantity="one">%d joueur</item>
+        <item quantity="many">%d de joueurs</item>
         <item quantity="other">%d joueurs</item>
     </plurals>
     <!-- Signing in with Plex, for servers without Plex Pass. -->
@@ -853,11 +875,13 @@
     <string name="log_next">Suivant : %1$s %2$s</string>
     <plurals name="log_streak">
         <item quantity="one">%d jour d\'affilée</item>
+        <item quantity="many">%d de jours d\'affilée</item>
         <item quantity="other">%d jours d\'affilée</item>
     </plurals>
     <string name="log_streak_longest">Votre record.</string>
     <plurals name="log_streak_best">
         <item quantity="one">Votre record est de %d jour.</item>
+        <item quantity="many">Votre record est de %d de jours.</item>
         <item quantity="other">Votre record est de %d jours.</item>
     </plurals>
     <string name="log_rating_spoken">%1$d sur 10</string>
@@ -875,6 +899,7 @@
     <string name="social_feed_person_recent">%1$s, a regardé quelque chose ces dernières 24 heures</string>
     <plurals name="social_feed_card_episodes">
         <item quantity="one">%d épisode</item>
+        <item quantity="many">%d d\'épisodes</item>
         <item quantity="other">%d épisodes</item>
     </plurals>
     <string name="social_feed_card_watched">vu · %1$s</string>
@@ -920,6 +945,7 @@
     <string name="social_feed_like">J\'aime</string>
     <plurals name="social_feed_likes">
         <item quantity="one">%1$d j\'aime</item>
+        <item quantity="many">%1$d j\'aime</item>
         <item quantity="other">%1$d j\'aime</item>
     </plurals>
     <string name="friends_watched">Amis qui l\'ont vu</string>
@@ -928,10 +954,12 @@
     <string name="friends_watched_two">%1$s et %2$s l\'ont vu</string>
     <plurals name="friends_watched_many">
         <item quantity="one">%1$s et %2$d autre l\'ont vu</item>
+        <item quantity="many">%1$s et %2$d autres l\'ont vu</item>
         <item quantity="other">%1$s et %2$d autres l\'ont vu</item>
     </plurals>
     <plurals name="friends_watched_episodes">
         <item quantity="one">%1$d épisode</item>
+        <item quantity="many">%1$d d\'épisodes</item>
         <item quantity="other">%1$d épisodes</item>
     </plurals>
     <!-- Coming up (release calendar) -->
@@ -959,6 +987,7 @@
     <string name="coming_up_open_series">ouvrir la série</string>
     <plurals name="coming_up_episode_count">
         <item quantity="one">%d épisode</item>
+        <item quantity="many">%d d\'épisodes</item>
         <item quantity="other">%d épisodes</item>
     </plurals>
     <!-- Quick status and multi-select in Library and Search (#159). -->
@@ -966,6 +995,7 @@
     <string name="action_select">Sélectionner</string>
     <plurals name="selection_count">
         <item quantity="one">%1$d sélectionné</item>
+        <item quantity="many">%1$d sélectionnés</item>
         <item quantity="other">%1$d sélectionnés</item>
     </plurals>
 
