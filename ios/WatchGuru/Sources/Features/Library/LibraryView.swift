@@ -26,6 +26,9 @@ struct LibraryView: View {
     @State private var statusChanges = 0
     /// Pairs each card with the detail screen it zooms into (#221).
     @Namespace private var zoom
+    /// The search box's text; filters the loaded library on the phone (#228).
+    @State private var query = ""
+    @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.recentlyAdded
 
     var body: some View {
         Group {
@@ -67,15 +70,18 @@ struct LibraryView: View {
         // the title collapses into the bar on scroll in every state. The
         // rows are a List of their own, with the chips as its first row.
         Group {
-            if let items = model.state.value, layout == .list {
-                rows(items, model: model)
+            if let items = model.state.value, layout == .list, !noMatches(items, model) {
+                rows(sort.arranged(items, query: query), model: model)
             } else {
                 ScrollView {
                     // Lazy, so the posters below the fold still load as they scroll in.
                     LazyVStack(alignment: .leading, spacing: 0) {
                         filterChips(model)
-                        if let items = model.state.value {
-                            shelf(items, model: model)
+                        if let items = model.state.value, noMatches(items, model) {
+                            ContentUnavailableView.search(text: query)
+                                .padding(.top, 40)
+                        } else if let items = model.state.value {
+                            shelf(sort.arranged(items, query: query), model: model)
                         } else {
                             placeholder(model)
                         }
@@ -85,6 +91,8 @@ struct LibraryView: View {
             }
         }
         .pullToRefresh { await model.load() }
+        // Searches the titles already in the library, on the phone (#228).
+        .searchable(text: $query, prompt: "Search your library")
         .toolbar {
             if selecting {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -94,6 +102,18 @@ struct LibraryView: View {
             } else {
                 ToolbarItem(placement: .topBarTrailing) {
                     CollectionLayoutButton(layout: layout) { layout = $0 }
+                }
+                // Sort, beside the layout, as in Music's library (#228).
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Picker("Sort by", selection: $sort) {
+                            ForEach(LibrarySort.allCases) { option in
+                                Text(option.label).tag(option)
+                            }
+                        }
+                    } label: {
+                        Label("Sort by", systemImage: "arrow.up.arrow.down")
+                    }
                 }
                 if model.state.value?.isEmpty == false {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -370,6 +390,11 @@ struct LibraryView: View {
         } else {
             selection.insert(item.id)
         }
+    }
+
+    /// Whether the search box hides every title.
+    private func noMatches(_ items: [WatchlistItemResponse], _ model: LibraryModel) -> Bool {
+        !query.isEmpty && sort.arranged(items, query: query).isEmpty
     }
 
     private func endSelecting() {

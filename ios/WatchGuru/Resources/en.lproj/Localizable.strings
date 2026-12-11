@@ -894,3 +894,8 @@
 "Show the list" = "Show the list";
 "Expanded" = "Expanded";
 "Collapsed" = "Collapsed";
+
+/* Library search and sort (#228) */
+"Recently added" = "Recently added";
+"Title" = "Title";
+"Release date" = "Release date";

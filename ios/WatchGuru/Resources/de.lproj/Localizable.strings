@@ -885,3 +885,8 @@
 "Show the list" = "Liste anzeigen";
 "Expanded" = "Ausgeklappt";
 "Collapsed" = "Eingeklappt";
+
+/* Library search and sort (#228) */
+"Recently added" = "Zuletzt hinzugefügt";
+"Title" = "Titel";
+"Release date" = "Erscheinungsdatum";
