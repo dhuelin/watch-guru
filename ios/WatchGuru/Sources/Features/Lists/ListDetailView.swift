@@ -1,0 +1,266 @@
+import SwiftUI
+import WatchGuruAPI
+
+/// One custom list (#256): its titles in the owner's order, each with an
+/// optional note. Edit reorders and removes, as in Music's playlists; a swipe
+/// removes one or writes its note.
+struct ListDetailView: View {
+    let route: ListRoute
+
+    @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var model: ListDetailModel?
+    @State private var editMode: EditMode = .inactive
+    @State private var editingDetails = false
+    @State private var confirmingDeletion = false
+    @State private var editingNote: NoteTarget?
+
+    var body: some View {
+        Group {
+            if let model {
+                content(model)
+            } else {
+                ProgressView()
+            }
+        }
+        .navigationTitle(model?.list?.name ?? route.name)
+        .navigationBarTitleDisplayMode(.large)
+        .navigationDestination(for: ListTitleRoute.self) { route in
+            TitleDetailView(titleId: route.titleId)
+        }
+        // Again on every return, so a change made from a title opened here
+        // (Add to list on its page) shows when coming back.
+        .task {
+            if let model {
+                await model.load()
+            } else {
+                let created = ListDetailModel(id: route.id, client: session.client)
+                model = created
+                await created.load()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ model: ListDetailModel) -> some View {
+        Group {
+            switch model.state {
+            case .loading:
+                SkeletonList(style: .plain)
+            case .failed(let failure):
+                FailureView(failure: failure) { Task { await model.load() } }
+            case .empty:
+                EmptyView()
+            case .content(let list), .refreshing(let list):
+                items(list, model: model)
+            }
+        }
+        .environment(\.editMode, $editMode)
+        .toolbar {
+            if let list = model.list {
+                // A button of its own rather than EditButton: the toolbar
+                // does not see the edit mode set on the list below it.
+                if !list.items.isEmpty {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(editMode.isEditing ? String(localized: "Done") : String(localized: "Edit")) {
+                            withAnimation { editMode = editMode.isEditing ? .inactive : .active }
+                        }
+                        .fontWeight(editMode.isEditing ? .semibold : .regular)
+                    }
+                }
+                if !editMode.isEditing {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            Button("Edit name and description", systemImage: "pencil") { editingDetails = true }
+                            Button("Delete list", systemImage: "trash", role: .destructive) { confirmingDeletion = true }
+                        } label: {
+                            Label("More", systemImage: "ellipsis.circle")
+                        }
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $editingDetails) {
+            ListEditorView(existing: model.list) { model.replace($0) }
+        }
+        .sheet(item: $editingNote) { target in
+            ListNoteEditor(item: target.item) { note in
+                Task { await model.setNote(note, titleId: target.item.titleId) }
+            }
+        }
+        // Removing the last title in edit mode would leave no way out of it.
+        .onChange(of: model.list?.items.isEmpty) {
+            if model.list?.items.isEmpty == true { editMode = .inactive }
+        }
+        .confirmationDialog(
+            String(localized: "Delete \(model.list?.name ?? route.name)?"),
+            isPresented: $confirmingDeletion,
+            titleVisibility: .visible
+        ) {
+            Button("Delete list", role: .destructive) {
+                Task { await model.delete() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The titles stay in your library.")
+        }
+        .alert(
+            model.failure?.title ?? "",
+            isPresented: Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } }),
+            presenting: model.failure
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { failure in
+            Text(failure.message)
+        }
+        .onChange(of: model.deleted) { if model.deleted { dismiss() } }
+        .sensoryFeedback(.success, trigger: model.deleted)
+    }
+
+    @ViewBuilder
+    private func items(_ list: ListDetailResponse, model: ListDetailModel) -> some View {
+        if list.items.isEmpty {
+            ContentUnavailableView {
+                Label("No titles yet", systemImage: "text.badge.plus")
+            } description: {
+                Text("Choose Add to list on a title's page, or press and hold a title in your library.")
+            }
+            .pullToRefresh { await model.load() }
+        } else {
+            List {
+                if let description = list.description, !description.isEmpty {
+                    Text(verbatim: description)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .listRowSeparator(.hidden)
+                }
+                ForEach(list.items, id: \.titleId) { item in
+                    NavigationLink(value: ListTitleRoute(titleId: item.titleId)) {
+                        ListItemRow(item: item)
+                    }
+                    // Trailing only: the leading edge belongs to going back.
+                    .swipeActions(edge: .trailing) {
+                        Button("Remove", systemImage: "minus.circle", role: .destructive) {
+                            Task { await model.remove(titleIds: [item.titleId]) }
+                        }
+                        .tint(Color.negativeFill)
+                        Button("Note", systemImage: "text.bubble") { editingNote = NoteTarget(item: item) }
+                            .tint(.indigo)
+                    }
+                    .contextMenu {
+                        Button(
+                            item.note == nil ? LocalizedStringKey("Add note") : LocalizedStringKey("Edit note"),
+                            systemImage: "text.bubble"
+                        ) {
+                            editingNote = NoteTarget(item: item)
+                        }
+                        Button("Remove from list", systemImage: "minus.circle", role: .destructive) {
+                            Task { await model.remove(titleIds: [item.titleId]) }
+                        }
+                    }
+                }
+                .onMove { source, destination in
+                    model.move(from: source, to: destination)
+                }
+                .onDelete { offsets in
+                    let ids = offsets.map { list.items[$0].titleId }
+                    Task { await model.remove(titleIds: ids) }
+                }
+                Text("\(list.items.count) titles")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .listRowSeparator(.hidden, edges: .bottom)
+                    .moveDisabled(true)
+                    .deleteDisabled(true)
+            }
+            .listStyle(.plain)
+            .screenBackground()
+            .pullToRefresh { await model.load() }
+        }
+    }
+}
+
+/// A title whose note is being written. The generated item is not
+/// Identifiable, so the sheet is keyed by the title.
+struct NoteTarget: Identifiable {
+    let item: ListItemResponse
+    var id: Int64 { item.titleId }
+}
+
+/// A title on a list: its poster, name, kind and year, and the owner's note.
+struct ListItemRow: View {
+    let item: ListItemResponse
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
+                .frame(width: 44)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: item.title)
+                    .font(.body.weight(.semibold))
+                    .lineLimit(2)
+                Text(verbatim: kindAndYear)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                if let note = item.note {
+                    Text(verbatim: note)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .italic()
+                        .lineLimit(3)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var kindAndYear: String {
+        let kind = item.titleType == .movie ? String(localized: "Film") : String(localized: "TV series")
+        guard let year = item.year else { return kind }
+        return "\(kind) · \(year)"
+    }
+}
+
+/// The note on one title of a list, in a small sheet.
+struct ListNoteEditor: View {
+    let item: ListItemResponse
+    let save: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var note = ""
+    @FocusState private var focused: Bool
+
+    private static let limit = 500
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Why it's on the list", text: $note, axis: .vertical)
+                    .lineLimit(3...8)
+                    .focused($focused)
+                    .onChange(of: note) { note = TextLimit.clamp(note, to: Self.limit) }
+            }
+            .navigationTitle(Text(verbatim: item.title))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        save(note.trimmingCharacters(in: .whitespacesAndNewlines))
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+        .onAppear {
+            note = item.note ?? ""
+            focused = true
+        }
+    }
+}

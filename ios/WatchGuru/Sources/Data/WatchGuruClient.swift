@@ -225,6 +225,68 @@ actor WatchGuruClient {
         }
     }
 
+    // MARK: Custom lists (#256)
+
+    /// The user's lists, most recently changed first. With a title, each says
+    /// whether that title is on it.
+    func lists(containing titleId: Int64? = nil) async throws(APIFailure) -> [ListSummaryResponse] {
+        try await run { try await ListsControllerAPI.getLists(titleId: titleId, apiConfiguration: $0) }
+    }
+
+    func list(_ id: Int64) async throws(APIFailure) -> ListDetailResponse {
+        try await run { try await ListsControllerAPI.getList(listId: id, apiConfiguration: $0) }
+    }
+
+    func createList(name: String, description: String?) async throws(APIFailure) -> ListDetailResponse {
+        try await run {
+            try await ListsControllerAPI.createList(
+                createList: CreateList(description: description, name: name), apiConfiguration: $0)
+        }
+    }
+
+    /// Name and description; an empty description clears it.
+    func updateList(_ id: Int64, name: String, description: String) async throws(APIFailure) -> ListDetailResponse {
+        try await run {
+            try await ListsControllerAPI.updateList(
+                listId: id, updateList: UpdateList(description: description, name: name), apiConfiguration: $0)
+        }
+    }
+
+    func deleteList(_ id: Int64) async throws(APIFailure) {
+        try await runVoid { try await ListsControllerAPI.deleteList(listId: id, apiConfiguration: $0) }
+    }
+
+    /// Puts a title at the end of a list; a title already on it stays put.
+    func addToList(_ listId: Int64, titleId: Int64) async throws(APIFailure) -> ListItemResponse {
+        try await run {
+            try await ListsControllerAPI.addListItem(
+                listId: listId, addListItem: AddListItem(titleId: titleId), apiConfiguration: $0)
+        }
+    }
+
+    func removeFromList(_ listId: Int64, titleId: Int64) async throws(APIFailure) {
+        try await runVoid {
+            try await ListsControllerAPI.removeListItem(listId: listId, titleId: titleId, apiConfiguration: $0)
+        }
+    }
+
+    /// The note on one title of a list; empty clears it.
+    func setListNote(_ listId: Int64, titleId: Int64, note: String) async throws(APIFailure) -> ListItemResponse {
+        try await run {
+            try await ListsControllerAPI.updateListItem(
+                listId: listId, titleId: titleId, updateListItem: UpdateListItem(note: note), apiConfiguration: $0)
+        }
+    }
+
+    /// Every title on the list once, in the new order. Fails with 409 when
+    /// another device changed the list meanwhile.
+    func reorderList(_ listId: Int64, titleIds: [Int64]) async throws(APIFailure) -> ListDetailResponse {
+        try await run {
+            try await ListsControllerAPI.reorderList(
+                listId: listId, reorderList: ReorderList(titleIds: titleIds), apiConfiguration: $0)
+        }
+    }
+
     func addToLibrary(_ request: AddToWatchlist) async throws(APIFailure) -> WatchlistItemResponse {
         try await run {
             try await WatchlistControllerAPI.addToWatchlist(addToWatchlist: request, apiConfiguration: $0)
