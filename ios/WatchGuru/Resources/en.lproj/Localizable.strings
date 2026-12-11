@@ -894,3 +894,7 @@
 "Show the list" = "Show the list";
 "Expanded" = "Expanded";
 "Collapsed" = "Collapsed";
+
+/* Search scopes and recent searches (#227) */
+"Clear recent searches" = "Clear recent searches";
+"Recent" = "Recent";

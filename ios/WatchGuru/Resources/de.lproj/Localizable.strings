@@ -885,3 +885,7 @@
 "Show the list" = "Liste anzeigen";
 "Expanded" = "Ausgeklappt";
 "Collapsed" = "Eingeklappt";
+
+/* Search scopes and recent searches (#227) */
+"Clear recent searches" = "Letzte Suchen löschen";
+"Recent" = "Zuletzt gesucht";
