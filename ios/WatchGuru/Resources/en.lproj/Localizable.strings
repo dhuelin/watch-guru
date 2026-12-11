@@ -602,7 +602,6 @@
 "Checked %@" = "Checked %@";
 "Marking an episode will show it here." = "Marking an episode will show it here.";
 "No viewing matches that search." = "No viewing matches that search.";
-"That did not work" = "That did not work";
 "That could not be saved. Please try again." = "That could not be saved. Please try again.";
 "Last synced %@" = "Last synced %@";
 "Recorded 1 viewing." = "Recorded 1 viewing.";
@@ -900,8 +899,8 @@
 "To hear about new episodes, allow notifications for Watch Guru in Settings." = "To hear about new episodes, allow notifications for Watch Guru in Settings.";
 
 /* iOS polish (#234) */
-"Couldn't save the server" = "Couldn't save the server";
+"Couldn't update the server" = "Couldn't update the server";
+"Import stopped" = "Import stopped";
 "Couldn't update Trakt" = "Couldn't update Trakt";
 "Couldn't save notification settings" = "Couldn't save notification settings";
 "Couldn't update your Plex account" = "Couldn't update your Plex account";
-"Couldn't import your history" = "Couldn't import your history";

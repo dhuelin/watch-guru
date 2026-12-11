@@ -276,6 +276,10 @@ private struct EpisodeRow: View {
     /// on the rest. An unaired episode cannot be watched, so the control is
     /// disabled rather than offering an action the server would reject. A
     /// watched one toggles back, which is the common correction.
+    /// Changes only when the episode becomes watched, so the bounce
+    /// celebrates finishing and not unticking.
+    private var watchedBounce: Int { episode.watched ? episode.watchCount : 0 }
+
     private var watchedControl: some View {
         Button(action: markWatched) {
             Image(systemName: "checkmark")
@@ -292,9 +296,10 @@ private struct EpisodeRow: View {
                     }
                 }
                 .contentShape(Circle())
+                .contentShape(.hoverEffect, Circle())
                 // A small bounce when it turns watched, as Reminders does
                 // for a completed item (#234).
-                .symbolEffect(.bounce, value: episode.watched)
+                .symbolEffect(.bounce, value: watchedBounce)
                 .hoverEffect(.highlight)
         }
         .buttonStyle(.plain)

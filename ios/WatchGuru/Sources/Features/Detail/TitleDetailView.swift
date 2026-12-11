@@ -61,15 +61,6 @@ struct TitleDetailView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Share, as the TV app offers on every title (#234). TMDB's page,
-            // the one public page every title has.
-            if case .content(let title) = model?.state, let url = Self.shareURL(for: title) {
-                ToolbarItem(placement: .primaryAction) {
-                    ShareLink(item: url, subject: Text(verbatim: title.primaryTitle)) {
-                        Label("Share", systemImage: "square.and.arrow.up")
-                    }
-                }
-            }
             if ownHandle != nil, case .content = model?.state {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -78,6 +69,15 @@ struct TitleDetailView: View {
                         }
                     } label: {
                         Label("Recommend", systemImage: "paperplane")
+                    }
+                }
+            }
+            // Share, as the TV app offers on every title (#234). TMDB's page,
+            // the one public page every title has. Last, as the HIG places Share.
+            if case .content(let title) = model?.state, let url = Self.shareURL(for: title) {
+                ToolbarItem(placement: .primaryAction) {
+                    ShareLink(item: url, subject: Text(verbatim: title.primaryTitle)) {
+                        Label("Share", systemImage: "square.and.arrow.up")
                     }
                 }
             }
@@ -552,6 +552,9 @@ private struct EpisodeProgressView: View {
                     } label: {
                         Image(systemName: notifying ? "bell.fill" : "bell")
                             .contentTransition(.symbolEffect(.replace))
+                            // The change lands after a request, outside any
+                            // transaction; this makes the swap animate.
+                            .animation(.default, value: notifying)
                             .font(.title3)
                             .frame(width: 50, height: 50)
                             // On is told apart by more than the glyph: the

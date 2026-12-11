@@ -111,6 +111,7 @@ struct FilterChip: View {
                 Capsule().strokeBorder(isSelected ? Color.clear : Color.secondary.opacity(0.3))
             }
             .contentShape(Capsule())
+            .contentShape(.hoverEffect, Capsule())
             .hoverEffect(.highlight)
         }
         .buttonStyle(.plain)
@@ -181,6 +182,7 @@ struct CheckCircleButton: View {
                 }
             }
             .contentShape(Circle())
+            .contentShape(.hoverEffect, Circle())
             .hoverEffect(.highlight)
         }
         .buttonStyle(.plain)
