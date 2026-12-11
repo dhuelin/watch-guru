@@ -305,7 +305,6 @@
 "Required: this server sends one webhook for everybody on it, so the username is what separates your viewing from theirs." = "Erforderlich: dieser Server sendet einen Webhook für alle auf ihm, der Benutzername trennt also deine Sichtungen von denen der anderen.";
 "The username is only needed if other people watch things on the same server. Without it, only viewing your server marks as yours is recorded." = "Der Benutzername ist nur nötig, wenn andere Leute auf demselben Server schauen. Ohne ihn wird nur festgehalten, was dein Server dir zuordnet.";
 "Specials" = "Specials";
-"1 viewing" = "1 Sichtung";
 "No viewing recorded in this period." = "In diesem Zeitraum keine Sichtung erfasst.";
 "Minutes watched by month: " = "Gesehene Minuten pro Monat: ";
 
@@ -436,7 +435,6 @@
 "Only people who follow you can receive it." = "Nur wer dir folgt, kann sie bekommen.";
 "Recommend" = "Empfehlen";
 "Recommend %@" = "%@ empfehlen";
-"Recommended to 1 person" = "1 Person empfohlen";
 "Recommended to %lld people" = "%lld Personen empfohlen";
 "Recommended to you" = "Für dich empfohlen";
 "%lld new" = "%lld neue";
@@ -505,8 +503,6 @@
 "Change what you agreed to for ads." = "Ändere, wozu du bei Werbung zugestimmt hast.";
 
 /* Quizzes (#90, step 4) */
-"1 player" = "1 Teilnahme";
-"1 question" = "1 Frage";
 "3 to 15 questions, each with 2 to 4 answers. Mark the right one. Everybody in Friends can take it, so keep to the community guidelines." = "3 bis 15 Fragen mit je 2 bis 4 Antworten. Markiere die richtige. Alle in Freunde können es spielen, halte dich also an die Community-Richtlinien.";
 "Add answer" = "Antwort hinzufügen";
 "Add question" = "Frage hinzufügen";
@@ -590,7 +586,6 @@
 "No viewing matches that search." = "Keine Sichtung passt zu dieser Suche.";
 "That could not be saved. Please try again." = "Das konnte nicht gespeichert werden. Bitte versuch es noch einmal.";
 "Last synced %@" = "Zuletzt synchronisiert %@";
-"Recorded 1 viewing." = "1 Sichtung erfasst.";
 "Recorded %lld viewings." = "%lld Sichtungen erfasst.";
 "Could not be matched: %@" = "Konnte nicht zugeordnet werden: %@";
 "App language" = "App-Sprache";
@@ -630,7 +625,6 @@
 "Syncing also runs by itself every couple of hours." = "Die Synchronisierung läuft außerdem alle paar Stunden von selbst.";
 "This opens trakt.tv. Approve there and you come straight back here." = "Das öffnet trakt.tv. Bestätige dort, und du kommst direkt hierher zurück.";
 "Approve the connection in your browser, then come back here." = "Bestätige die Verbindung in deinem Browser und komm dann hierher zurück.";
-"1 change waiting to sync" = "1 Änderung wartet auf Synchronisierung";
 "%lld changes waiting to sync" = "%lld Änderungen warten auf Synchronisierung";
 /* MARK: Poster-first redesign (Dec 2026)
 
@@ -787,7 +781,6 @@
 "%@ watched this" = "%@ hat das gesehen";
 "%@ and %@ watched this" = "%1$@ und %2$@ haben das gesehen";
 "%@ and %lld others watched this" = "%1$@ und %2$lld weitere haben das gesehen";
-"1 episode" = "1 Folge";
 
 /* Community quizzes (#151) */
 "Easy" = "Leicht";
@@ -839,8 +832,6 @@
 "Discard your changes?" = "Änderungen verwerfen?";
 "Spoilers" = "Spoiler";
 "Hidden" = "Ausgeblendet";
-"1 star" = "1 Stern";
-"Rated %@ of 5 by 1 player" = "Mit %@ von 5 bewertet von 1 Spieler";
 "This quiz goes up to season %lld, and you haven't watched that far yet." = "Dieses Quiz reicht bis Staffel %lld, und so weit hast du noch nicht geschaut.";
 "Friends is not available" = "Freunde ist nicht verfügbar";
 "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "Ein Moderator hat dieses Konto wegen Verstößen gegen die Community-Richtlinien von Freunde ausgeschlossen. Alles andere in Watch Guru funktioniert wie bisher. Falls das ein Irrtum ist, schreib an support@huelin.dev.";
@@ -862,7 +853,6 @@
 "%lld selected" = "%lld ausgewählt";
 "On your watchlist" = "Auf deiner Merkliste";
 "Remove %lld titles from your library?" = "%lld Titel aus der Bibliothek entfernen?";
-"Remove 1 title from your library?" = "1 Titel aus der Bibliothek entfernen?";
 "Their status and your ratings go with them. Your viewing history is kept." = "Status und Bewertungen werden mit entfernt. Dein Verlauf bleibt erhalten.";
 "Nothing watched" = "Nichts gesehen";
 
@@ -902,8 +892,6 @@
 "%@. Undo is available." = "%@. Rückgängig machen ist möglich.";
 "Marked %@ watched" = "%@ als gesehen markiert";
 "Marked %@ of %@ watched" = "%1$@ von %2$@ als gesehen markiert";
-"Marked 1 episode watched" = "1 Folge als gesehen markiert";
-"Marked 1 episode of %@ watched" = "1 Folge von %@ als gesehen markiert";
 "Marked %lld episodes watched" = "%lld Folgen als gesehen markiert";
 "Marked %lld episodes of %@ watched" = "%1$lld Folgen von %2$@ als gesehen markiert";
 "Couldn't undo that. Try again from the title." = "Das ließ sich nicht rückgängig machen. Versuche es im Titel erneut.";

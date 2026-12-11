@@ -278,9 +278,13 @@ Plural classes are the one thing that is not mechanical. German uses the same
 `one`/`other` pair as English; French, Italian, Spanish and Portuguese add
 `many` (counts of a million and more take "de": "1 000 000 de episodios"), and
 in French and Portuguese `one` also covers 0. Polish, Russian and Czech need
-`few` and `many` too. The shared check names every missing category. iOS has
-no plurals yet (`.strings` files cannot hold them; counts are phrased to avoid
-them): moving to String Catalogs is #270.
+`few` and `many` too. On Android the shared check names every missing
+category. On iOS a counted string is one key in `Localizable.strings` (its
+"other" form, for the checks) and the same key in `Localizable.stringsdict`
+with whole-sentence forms and numbered arguments (#244); code never picks a
+"1 …" string itself. A new language copies `en.lproj/Localizable.stringsdict`
+and adds every category its language needs. The shared check does not read
+`.stringsdict` yet; moving iOS to String Catalogs, which it does read, is #270.
 
 ## Formatted by the platform
 

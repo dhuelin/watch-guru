@@ -12,13 +12,13 @@ private let debounceInterval = Duration.milliseconds(300)
 final class SearchModel {
 
     private(set) var state: ViewState<[SearchHit]> = .empty
-    private(set) var added: Set<Int64> = []
-    /// Provider ids with an add in flight, so a second tap cannot send a second
+    private(set) var added: Set<ProviderTitle> = []
+    /// Titles with an add in flight, so a second tap cannot send a second
     /// request before the first has answered.
-    private(set) var adding: Set<Int64> = []
-    /// Quick statuses set from this screen (#159), by provider id, so a row
+    private(set) var adding: Set<ProviderTitle> = []
+    /// Quick statuses set from this screen (#159), by title, so a row
     /// says "Watched" at once rather than after the next search.
-    private(set) var statuses: [Int64: QuickStatus] = [:]
+    private(set) var statuses: [ProviderTitle: QuickStatus] = [:]
 
     /// What people are watching this week, shown while the box is empty.
     ///
@@ -140,9 +140,9 @@ final class SearchModel {
     /// The backend imports the title from the provider as part of this call,
     /// so there is nothing to do first.
     func addToLibrary(_ hit: SearchHit) async {
-        guard hit.library == nil, !adding.contains(hit.providerId), !added.contains(hit.providerId) else { return }
-        adding.insert(hit.providerId)
-        defer { adding.remove(hit.providerId) }
+        guard hit.library == nil, !adding.contains(hit.providerTitle), !added.contains(hit.providerTitle) else { return }
+        adding.insert(hit.providerTitle)
+        defer { adding.remove(hit.providerTitle) }
 
         let request = AddToWatchlist(
             providerId: hit.providerId,
@@ -151,19 +151,19 @@ final class SearchModel {
         // Queued counts as added: it is stored and it will be sent. Only a
         // refusal from the server leaves the row untouched.
         if case .failed = await offline.addToLibrary(request) { return }
-        added.insert(hit.providerId)
+        added.insert(hit.providerTitle)
     }
 
     /// The quick status a hit is known to have: one set here since the
     /// screen opened, else the server's. Nil for anything else, including
     /// titles not in the library.
     func quickStatus(of hit: SearchHit) -> QuickStatus? {
-        statuses[hit.providerId] ?? QuickStatus(raw: hit.library?.status.rawValue)
+        statuses[hit.providerTitle] ?? QuickStatus(raw: hit.library?.status.rawValue)
     }
 
     /// Whether a hit is in the library, as far as this screen knows.
     func isInLibrary(_ hit: SearchHit) -> Bool {
-        hit.library != nil || added.contains(hit.providerId) || statuses[hit.providerId] != nil
+        hit.library != nil || added.contains(hit.providerTitle) || statuses[hit.providerTitle] != nil
     }
 
     /// Gives one or many results a quick status, adding those not yet in
@@ -182,18 +182,18 @@ final class SearchModel {
     ///   haptic.
     @discardableResult
     func setStatus(_ status: QuickStatus, hits: [SearchHit]) async -> Bool {
-        let changing = hits.filter { quickStatus(of: $0) != status && !adding.contains($0.providerId) }
+        let changing = hits.filter { quickStatus(of: $0) != status && !adding.contains($0.providerTitle) }
         guard !changing.isEmpty else { return false }
-        var previous: [Int64: QuickStatus?] = [:]
+        var previous: [ProviderTitle: QuickStatus?] = [:]
         for hit in changing {
-            previous[hit.providerId] = statuses[hit.providerId]
-            statuses[hit.providerId] = status
-            adding.insert(hit.providerId)
+            previous[hit.providerTitle] = statuses[hit.providerTitle]
+            statuses[hit.providerTitle] = status
+            adding.insert(hit.providerTitle)
         }
         var refused = false
 
         for hit in changing {
-            defer { adding.remove(hit.providerId) }
+            defer { adding.remove(hit.providerTitle) }
             let written: OfflineClient.Written
             if let itemId = hit.library?.itemId {
                 written = await offline.updateLibraryItem(
@@ -207,10 +207,10 @@ final class SearchModel {
             }
             if case .failed = written {
                 // Back to what the row showed before, for this one only.
-                statuses[hit.providerId] = previous[hit.providerId] ?? nil
+                statuses[hit.providerTitle] = previous[hit.providerTitle] ?? nil
                 refused = true
             } else {
-                added.insert(hit.providerId)
+                added.insert(hit.providerTitle)
             }
         }
         return !refused

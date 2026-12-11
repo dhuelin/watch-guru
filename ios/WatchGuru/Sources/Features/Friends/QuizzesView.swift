@@ -217,11 +217,9 @@ struct QuizRow: View {
     private var byLine: String { item.byLine }
 
     private var details: String {
-        var parts = [item.questionCount == 1
-            ? String(localized: "1 question")
-            : String(localized: "\(item.questionCount) questions")]
+        var parts = [String(localized: "\(item.questionCount) questions")]
         if item.takers > 0 {
-            parts.append(item.takers == 1 ? String(localized: "1 player") : String(localized: "\(item.takers) players"))
+            parts.append(String(localized: "\(item.takers) players"))
         }
         if let average = item.averagePercent {
             let percent = (Double(average) / 100).formatted(.percent.precision(.fractionLength(0)))

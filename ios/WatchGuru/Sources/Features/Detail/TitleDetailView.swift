@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 import WatchGuruAPI
 
@@ -10,6 +11,9 @@ struct TitleDetailView: View {
     @State private var model: TitleDetailModel?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
+    /// Set by the log sheet's Done at a happy moment; asked on dismissal.
+    @State private var askForReview = false
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
@@ -18,7 +22,8 @@ struct TitleDetailView: View {
     /// The title's name while the Recommend sheet is up; kept here so a
     /// reload of the screen underneath cannot empty the sheet.
     @State private var recommending: RecommendTarget?
-    @State private var recommendNotice: String?
+    /// Bumped when a recommendation went out, for the success haptic.
+    @State private var recommendsSent = 0
     /// What to say once the sheet has gone: an alert raised while it is
     /// still up would never appear.
     @State private var afterRecommend: String?
@@ -83,15 +88,17 @@ struct TitleDetailView: View {
             }
         }
         .sheet(item: $recommending, onDismiss: {
-            recommendNotice = afterRecommend
+            // A passing banner and a tap, not an alert to dismiss (#244).
+            if let afterRecommend {
+                session.undo.notify(afterRecommend)
+                recommendsSent += 1
+            }
             afterRecommend = nil
         }) { target in
             if let ownHandle {
                 NavigationStack {
                     RecommendView(titleId: titleId, titleName: target.name, ownHandle: ownHandle) { count in
-                        afterRecommend = count == 1
-                            ? String(localized: "Recommended to 1 person")
-                            : String(localized: "Recommended to \(count) people")
+                        afterRecommend = String(localized: "Recommended to \(count) people")
                     }
                 }
             }
@@ -106,7 +113,14 @@ struct TitleDetailView: View {
                 // After clearing, so the model files it as a closed sheet.
                 if let closing { model?.saveReview(closing) }
             }
-        )) { logged in
+        ), onDismiss: {
+            // Asked only once the log sheet is gone, so the system dialog
+            // never lands on top of it (#255).
+            if askForReview {
+                askForReview = false
+                requestReview()
+            }
+        }) { logged in
             if let model {
                 LogSheetView(
                     logged: logged,
@@ -120,7 +134,8 @@ struct TitleDetailView: View {
                             model.saveReview(current)
                         }
                     },
-                    markNext: { Task { await model.markNextEpisodeWatched() } }
+                    markNext: { Task { await model.markNextEpisodeWatched() } },
+                    happyMoment: { askForReview = true }
                 )
                 // The sheet covers the tab's banner, so it carries its own.
                 .undoBanner()
@@ -171,12 +186,7 @@ struct TitleDetailView: View {
         } message: {
             Text("To hear about new episodes, allow notifications for Watch Guru in Settings.")
         }
-        .alert(
-            Text(verbatim: recommendNotice ?? ""),
-            isPresented: Binding(get: { recommendNotice != nil }, set: { if !$0 { recommendNotice = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        }
+        .sensoryFeedback(.success, trigger: recommendsSent)
         .task {
             // Whether Recommend is on offer: only to someone in Friends, who
             // has followers to send it to.

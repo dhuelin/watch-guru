@@ -256,9 +256,7 @@ private struct PlexSyncProgressRow: View {
             } else {
                 ProgressView()
                     .progressViewStyle(.linear)
-                run.itemsImported == 1
-                    ? Text("Recorded 1 viewing.")
-                    : Text("Recorded \(run.itemsImported) viewings.")
+                Text("Recorded \(run.itemsImported) viewings.")
             }
         }
         .padding(.vertical, 2)
@@ -272,9 +270,7 @@ private struct PlexLastSyncRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            result.imported == 1
-                ? Text("Recorded 1 viewing.")
-                : Text("Recorded \(result.imported) viewings.")
+            Text("Recorded \(result.imported) viewings.")
             if !result.problems.isEmpty {
                 Text("Could not be matched: \(result.problems.joined(separator: ", "))")
                     .font(.caption)
