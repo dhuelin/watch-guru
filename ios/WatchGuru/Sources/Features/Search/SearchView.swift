@@ -14,7 +14,7 @@ struct SearchView: View {
     /// selection can be built across several searches ("Lost", then
     /// "Fringe") and marked in one go.
     @State private var selecting = false
-    @State private var selection: [Int64: SearchHit] = [:]
+    @State private var selection: [ProviderTitle: SearchHit] = [:]
     /// Bumped when a quick status lands, for the haptic.
     @State private var statusChanges = 0
     /// Posters or rows, once chosen on this device; empty until then, so the
@@ -253,7 +253,7 @@ struct SearchView: View {
 
     private func posters(_ hits: [SearchHit], model: SearchModel) -> some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
-            ForEach(hits, id: \.providerId) { hit in
+            ForEach(hits, id: \.providerTitle) { hit in
                 let alreadyAdded = model.isInLibrary(hit)
                 let caption = PosterCell(url: hit.posterUrl.flatMap(URL.init(string:)), title: hit.title) {
                     if alreadyAdded {
@@ -276,7 +276,7 @@ struct SearchView: View {
                         } label: {
                             caption
                                 .overlay(alignment: .topLeading) {
-                                    SelectionMark(isSelected: selection[hit.providerId] != nil, onArtwork: true)
+                                    SelectionMark(isSelected: selection[hit.providerTitle] != nil, onArtwork: true)
                                         .padding(6)
                                 }
                         }
@@ -297,7 +297,7 @@ struct SearchView: View {
                                     .font(.system(size: 16, weight: .bold))
                                     .foregroundStyle(.tint)
                                     .accessibilityHidden(true)
-                            } else if model.adding.contains(hit.providerId) {
+                            } else if model.adding.contains(hit.providerTitle) {
                                 ProgressView()
                             } else {
                                 Button {
@@ -316,7 +316,7 @@ struct SearchView: View {
                         .frame(width: 44, height: 44)
                         // Reacts to the touch only while it is the add button, not
                         // the tick or the spinner in its place.
-                        .floatingGlass(in: Circle(), interactive: !alreadyAdded && !model.adding.contains(hit.providerId))
+                        .floatingGlass(in: Circle(), interactive: !alreadyAdded && !model.adding.contains(hit.providerTitle))
                         .padding(4)
                     }
                 }
@@ -340,7 +340,7 @@ struct SearchView: View {
     /// same thing -- including the swipe that adds it.
     @ViewBuilder
     private func rows(_ hits: [SearchHit], model: SearchModel) -> some View {
-        ForEach(hits, id: \.providerId) { hit in
+        ForEach(hits, id: \.providerTitle) { hit in
             CardRow {
                 // The server's entry covers anything added before this screen
                 // opened, on this device or another; `added` covers what was added
@@ -350,8 +350,8 @@ struct SearchView: View {
                     hit: hit,
                     alreadyAdded: alreadyAdded,
                     libraryCaption: libraryCaption(model.quickStatus(of: hit)),
-                    isAdding: model.adding.contains(hit.providerId),
-                    selectionMark: selecting ? selection[hit.providerId] != nil : nil,
+                    isAdding: model.adding.contains(hit.providerTitle),
+                    selectionMark: selecting ? selection[hit.providerTitle] != nil : nil,
                     open: { if selecting { toggle(hit) } else { opened = ProviderTitle(hit) } },
                     add: { Task { await model.addToLibrary(hit) } }
                 )
@@ -398,7 +398,7 @@ struct SearchView: View {
             }
             return statuses + [
                 TitleMenuItem(title: String(localized: "Select"), systemImage: "checkmark.circle") {
-                    selection = [hit.providerId: hit]
+                    selection = [hit.providerTitle: hit]
                     selecting = true
                 },
             ]
@@ -417,21 +417,21 @@ struct SearchView: View {
     private func itemAccessibility(_ hit: SearchHit, model: SearchModel) -> some ViewModifier {
         QuickStatusAccessibility(
             isSelecting: selecting,
-            isSelected: selection[hit.providerId] != nil,
+            isSelected: selection[hit.providerTitle] != nil,
             current: model.quickStatus(of: hit),
             set: { apply($0, to: [hit], model: model) },
             select: {
-                selection = [hit.providerId: hit]
+                selection = [hit.providerTitle: hit]
                 selecting = true
             }
         )
     }
 
     private func toggle(_ hit: SearchHit) {
-        if selection[hit.providerId] != nil {
-            selection[hit.providerId] = nil
+        if selection[hit.providerTitle] != nil {
+            selection[hit.providerTitle] = nil
         } else {
-            selection[hit.providerId] = hit
+            selection[hit.providerTitle] = hit
         }
     }
 
