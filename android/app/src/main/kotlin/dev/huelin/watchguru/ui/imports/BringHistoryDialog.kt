@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -36,6 +35,7 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.ui.profile.NavRow
 import dev.huelin.watchguru.ui.profile.TileColors
 import dev.huelin.watchguru.ui.trakt.TraktScreen
+import java.util.UUID
 
 /**
  * "Coming from TV Time, Trakt or Letterboxd?" (#254): one place that sends
@@ -52,10 +52,12 @@ fun BringHistoryDialog(onDismiss: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(Page.LIST) }
     // Each file row opens a fresh import, as on iOS: without a key every row
     // would share one view model, and Letterboxd would open on the TV Time
-    // preview picked a moment ago.
-    var importSession by rememberSaveable { mutableIntStateOf(0) }
+    // preview picked a moment ago. Random rather than a counter: the view
+    // models outlive the dialog (they belong to the taste screen), and a
+    // counter would start again at the same key when the dialog is reopened.
+    var importKey by rememberSaveable { mutableStateOf("") }
     fun openImport() {
-        importSession += 1
+        importKey = UUID.randomUUID().toString()
         page = Page.IMPORT
     }
 
@@ -69,7 +71,7 @@ fun BringHistoryDialog(onDismiss: () -> Unit) {
                     BackHandler { page = Page.LIST }
                     ImportScreen(
                         onBack = { page = Page.LIST },
-                        viewModel = hiltViewModel(key = "bring-history-import-$importSession"),
+                        viewModel = hiltViewModel(key = "bring-history-import-$importKey"),
                     )
                 }
                 Page.TRAKT -> {
