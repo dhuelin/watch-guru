@@ -898,6 +898,13 @@
 "Clear recent searches" = "Clear recent searches";
 "Recent" = "Recent";
 
+/* Library search and sort (#228) */
+"Recently added" = "Recently added";
+"Title" = "Title";
+"Release date" = "Release date";
+"Grid" = "Grid";
+"View options" = "View options";
+
 /* Undo after marking watched (#224) */
 "Undo" = "Undo";
 "Undone" = "Undone";

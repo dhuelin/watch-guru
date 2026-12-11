@@ -26,6 +26,9 @@ struct LibraryView: View {
     @State private var statusChanges = 0
     /// Pairs each card with the detail screen it zooms into (#221).
     @Namespace private var zoom
+    /// The search box's text; filters the loaded library on the phone (#228).
+    @State private var query = ""
+    @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.recentlyAdded
 
     var body: some View {
         Group {
@@ -68,14 +71,28 @@ struct LibraryView: View {
         // rows are a List of their own, with the chips as its first row.
         Group {
             if let items = model.state.value, layout == .list {
-                rows(items, model: model)
+                let shown = sort.arranged(items, query: query)
+                rows(shown, model: model)
+                    // Over the same list, so typing never swaps containers
+                    // and the bar keeps its state.
+                    .overlay {
+                        if shown.isEmpty && !query.isEmpty {
+                            ContentUnavailableView.search(text: query)
+                        }
+                    }
             } else {
                 ScrollView {
                     // Lazy, so the posters below the fold still load as they scroll in.
                     LazyVStack(alignment: .leading, spacing: 0) {
                         filterChips(model)
                         if let items = model.state.value {
-                            shelf(items, model: model)
+                            let shown = sort.arranged(items, query: query)
+                            if shown.isEmpty && !query.isEmpty {
+                                ContentUnavailableView.search(text: query)
+                                    .padding(.top, 40)
+                            } else {
+                                shelf(shown, model: model)
+                            }
                         } else {
                             placeholder(model)
                         }
@@ -85,6 +102,8 @@ struct LibraryView: View {
             }
         }
         .pullToRefresh { await model.load() }
+        // Searches the titles already in the library, on the phone (#228).
+        .searchable(text: $query, prompt: "Search your library")
         .toolbar {
             if selecting {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -92,8 +111,26 @@ struct LibraryView: View {
                         .fontWeight(.semibold)
                 }
             } else {
+                // Layout and sort in one menu, as Files and Photos group
+                // their view options (#228), so the bar keeps two buttons.
                 ToolbarItem(placement: .topBarTrailing) {
-                    CollectionLayoutButton(layout: layout) { layout = $0 }
+                    Menu {
+                        Picker("Show as", selection: $layout) {
+                            Label("Grid", systemImage: "square.grid.2x2").tag(CollectionLayout.grid)
+                            Label("List", systemImage: "list.bullet").tag(CollectionLayout.list)
+                        }
+                        .pickerStyle(.inline)
+                        Picker("Sort by", selection: $sort) {
+                            ForEach(LibrarySort.allCases) { option in
+                                Text(option.label).tag(option)
+                            }
+                        }
+                        .pickerStyle(.inline)
+                    } label: {
+                        Label("View options", systemImage: "ellipsis.circle")
+                    }
+                    .accessibilityValue(Text(sort.label))
+                    .sensoryFeedback(.selection, trigger: layout)
                 }
                 if model.state.value?.isEmpty == false {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -119,6 +156,8 @@ struct LibraryView: View {
         // A filter change hides ticked titles; acting on what cannot be seen
         // surprises, so a new filter starts a new selection, as in Photos.
         .onChange(of: model.filter) { selection = [] }
+        // A search hides titles; acting on ticked ones out of sight surprises.
+        .onChange(of: query) { selection = [] }
         .confirmationDialog(
             bulkRemovalQuestion(selection.count),
             isPresented: $confirmingBulkRemoval,
