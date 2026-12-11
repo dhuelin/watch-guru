@@ -78,6 +78,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
             // swipe imports a title, so neither may ride on the catch-all.
             new Rule("taste-deck", HttpMethod.GET, "/api/v1/me/taste/deck", 30),
             new Rule("taste-swipe", HttpMethod.POST, "/api/v1/me/taste/swipes", 120),
+            // Public web profiles (#258), by address: the page's Worker
+            // caches each one, so a visitor rarely reaches this at all; a
+            // script walking handles does.
+            new Rule("public-profile", HttpMethod.GET, "/api/v1/public/", 60),
             new Rule("api", null, "/api/", 600));
 
     private final Clock clock;

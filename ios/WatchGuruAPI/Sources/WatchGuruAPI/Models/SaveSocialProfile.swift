@@ -17,13 +17,16 @@ public struct SaveSocialProfile: Sendable, Codable, Hashable {
     /** Share what you watch with your followers. Left out, the setting stays as it is. */
     public var shareWatching: Bool?
     public var visibility: Visibility
+    /** Show the profile on a public web page (#258). Left out, the setting stays as it is; a profile seen only by its owner never has one. */
+    public var webProfile: Bool?
 
-    public init(acceptedGuidelinesVersion: Int? = nil, handle: String, name: String, shareWatching: Bool? = nil, visibility: Visibility) {
+    public init(acceptedGuidelinesVersion: Int? = nil, handle: String, name: String, shareWatching: Bool? = nil, visibility: Visibility, webProfile: Bool? = nil) {
         self.acceptedGuidelinesVersion = acceptedGuidelinesVersion
         self.handle = handle
         self.name = name
         self.shareWatching = shareWatching
         self.visibility = visibility
+        self.webProfile = webProfile
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
@@ -32,6 +35,7 @@ public struct SaveSocialProfile: Sendable, Codable, Hashable {
         case name
         case shareWatching
         case visibility
+        case webProfile
     }
 
     // Encodable protocol methods
@@ -43,6 +47,7 @@ public struct SaveSocialProfile: Sendable, Codable, Hashable {
         try container.encode(name, forKey: .name)
         try container.encodeIfPresent(shareWatching, forKey: .shareWatching)
         try container.encode(visibility, forKey: .visibility)
+        try container.encodeIfPresent(webProfile, forKey: .webProfile)
     }
 }
 

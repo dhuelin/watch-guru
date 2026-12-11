@@ -58,6 +58,10 @@ docs/PlexAccountControllerApi.md
 docs/PlexAccountStatusResponse.md
 docs/PlexAuthorizationResponse.md
 docs/PreviewImport.md
+docs/PublicProfileControllerApi.md
+docs/PublicProfileResponse.md
+docs/PublicStatsResponse.md
+docs/PublicViewingResponse.md
 docs/QuizControllerApi.md
 docs/QuizFlagCount.md
 docs/QuizQuestion.md
@@ -139,6 +143,7 @@ src/main/kotlin/dev/huelin/watchguru/api/apis/MeControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/MediaServerControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/NotificationControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/PlexAccountControllerApi.kt
+src/main/kotlin/dev/huelin/watchguru/api/apis/PublicProfileControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/QuizControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/SocialControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/StreamingControllerApi.kt
@@ -212,6 +217,9 @@ src/main/kotlin/dev/huelin/watchguru/api/models/OwnSocialProfileResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PlexAccountStatusResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PlexAuthorizationResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PreviewImport.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/PublicProfileResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/PublicStatsResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/PublicViewingResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/QuizFlagCount.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/QuizQuestion.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/QuizQuestionResponse.kt
@@ -279,6 +287,7 @@ src/test/kotlin/dev/huelin/watchguru/api/apis/MeControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/MediaServerControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/NotificationControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/PlexAccountControllerApiTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/apis/PublicProfileControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/QuizControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/SocialControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/StreamingControllerApiTest.kt
@@ -335,6 +344,9 @@ src/test/kotlin/dev/huelin/watchguru/api/models/OwnSocialProfileResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PlexAccountStatusResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PlexAuthorizationResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PreviewImportTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/PublicProfileResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/PublicStatsResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/PublicViewingResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/QuizFlagCountTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/QuizQuestionResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/QuizQuestionTest.kt

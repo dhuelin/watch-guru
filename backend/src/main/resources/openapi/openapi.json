@@ -1719,6 +1719,37 @@
         "tags" : [ "watchlist-controller" ]
       }
     },
+    "/api/v1/public/profiles/{handle}" : {
+      "get" : {
+        "operationId" : "getPublicProfile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "handle",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicProfileResponse"
+                }
+              }
+            },
+            "description" : "The profile"
+          },
+          "404" : {
+            "description" : "No such page: unknown, switched off, private, hidden or banned"
+          }
+        },
+        "security" : [ ],
+        "summary" : "A public web profile; 404 unless its owner turned it on",
+        "tags" : [ "public-profile-controller" ]
+      }
+    },
     "/api/v1/social/blocks" : {
       "get" : {
         "operationId" : "listBlockedUsers",
@@ -4072,6 +4103,10 @@
           },
           "visibility" : {
             "$ref" : "#/components/schemas/Visibility"
+          },
+          "webProfile" : {
+            "type" : "boolean",
+            "description" : "Whether the profile has a public web page."
           }
         },
         "required" : [ "followers", "following", "guidelinesAccepted", "handle", "hidden", "name", "pendingRequests", "shareWatching", "unseenRecommendations", "visibility" ]
@@ -4141,6 +4176,87 @@
             "type" : "boolean"
           }
         }
+      },
+      "PublicProfileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "favourites" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FavouriteTitleResponse"
+            }
+          },
+          "handle" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "recent" : {
+            "type" : "array",
+            "description" : "Newest first; empty unless the owner shares what they watch with everyone.",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicViewingResponse"
+            }
+          },
+          "stats" : {
+            "$ref" : "#/components/schemas/PublicStatsResponse"
+          }
+        },
+        "required" : [ "favourites", "handle", "name", "recent", "stats" ]
+      },
+      "PublicStatsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "currentStreakDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "episodes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "films" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "hoursLast12Months" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "currentStreakDays", "episodes", "films", "hoursLast12Months" ]
+      },
+      "PublicViewingResponse" : {
+        "type" : "object",
+        "properties" : {
+          "episodeCode" : {
+            "type" : "string"
+          },
+          "episodeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "episodeName" : {
+            "type" : "string"
+          },
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleType" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV_SERIES" ]
+          },
+          "watchedOn" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "The day, in the owner's time zone."
+          }
+        },
+        "required" : [ "episodeCount", "title", "titleType", "watchedOn" ]
       },
       "QuizFlagCount" : {
         "type" : "object",
@@ -4585,6 +4701,10 @@
           },
           "visibility" : {
             "$ref" : "#/components/schemas/Visibility"
+          },
+          "webProfile" : {
+            "type" : "boolean",
+            "description" : "Show the profile on a public web page (#258). Left out, the setting stays as it is; a profile seen only by its owner never has one."
           }
         },
         "required" : [ "handle", "name", "visibility" ]
