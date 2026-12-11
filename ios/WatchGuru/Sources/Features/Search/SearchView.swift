@@ -24,6 +24,8 @@ struct SearchView: View {
     @Namespace private var zoom
     /// Recent searches on this device, as JSON (#227).
     @AppStorage(RecentSearches.key) private var recentStore = ""
+    /// Whether the search field is active, so cancelling it can reset the scope.
+    @State private var searchPresented = false
 
     var body: some View {
         Group {
@@ -97,7 +99,12 @@ struct SearchView: View {
                 .contentMargins(.horizontal, sizeClass == .regular ? ListWidth.regularMargin : 0, for: .scrollContent)
             }
         }
-        .searchable(text: $model.query, prompt: "Search films and series")
+        .searchable(text: $model.query, isPresented: $searchPresented, prompt: "Search films and series")
+        // The scope bar hides with the search; a scope left on would narrow
+        // trending with nothing on screen saying why.
+        .onChange(of: searchPresented) { _, presented in
+            if !presented { model.scope = .all }
+        }
         // All, Films or Series, shown while searching (#227).
         .searchScopes($model.scope, activation: .onSearchPresentation) {
             ForEach(SearchScope.allCases) { scope in
