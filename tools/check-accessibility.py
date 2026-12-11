@@ -13,6 +13,9 @@
    right-to-left languages. Use chevron.backward/forward. A physical direction
    (a swipe) may opt out with "a11y: physical".
 4. Android: a directional icon that is not Icons.AutoMirrored.
+5. iOS: .buttonStyle(.borderedProminent) outside ProminentAction.swift. It
+   draws a white label on the accent, about 1.8:1 on the dark-mode accent
+   (#223). Use .prominentAction().
 
 Exits 1 and lists every problem.
 """
@@ -131,6 +134,7 @@ SYSTEM_COLOUR = re.compile(
     r"|Color\.(green|orange|yellow|red)\b"
     r"|\.?system(Green|Orange|Yellow|Red)\b"
 )
+PLAIN_PROMINENT = re.compile(r"\.buttonStyle\(\s*\.borderedProminent\s*\)")
 NOT_MIRRORED = re.compile(r'"(chevron|arrow)\.(left|right)(\.[\w.]+)?"')
 ANDROID_DIRECTIONAL = re.compile(
     r"Icons\.(?:Default|Filled|Outlined|Rounded|Sharp|TwoTone)\."
@@ -151,6 +155,12 @@ def check_sources(problems):
             if SYSTEM_COLOUR.search(code) and "a11y: glyph" not in line:
                 problems.append(f"{where}: system green/orange/yellow/red; use Color.positive/.caution/.negative"
                                 " (or .cautionFill/.negativeFill under white text)")
+            # The widget has no copy of the app's asset catalog, so its accent
+            # is the system blue, where a white label reads fine.
+            if (PLAIN_PROMINENT.search(code) and path.name != "ProminentAction.swift"
+                    and "WatchGuruWidgets" not in path.parts):
+                problems.append(f"{where}: plain .borderedProminent has an unreadable label in dark mode;"
+                                " use .prominentAction()")
             if NOT_MIRRORED.search(line) and "a11y: physical" not in line:
                 problems.append(f"{where}: left/right symbol does not mirror in RTL; use backward/forward")
     for path in sorted(ANDROID.rglob("*.kt")):

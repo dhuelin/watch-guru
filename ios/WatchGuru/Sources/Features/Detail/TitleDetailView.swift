@@ -8,6 +8,8 @@ struct TitleDetailView: View {
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: TitleDetailModel?
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
@@ -129,6 +131,28 @@ struct TitleDetailView: View {
             // Again too, so someone followed meanwhile shows up.
             Task { if let found = try? await session.client.titleWatchers(titleId: titleId) { watchers = found } }
         }
+        // Back from the Settings app, the bell shows what iOS now allows.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, let model else { return }
+            Task { await model.refreshSystemNotifications() }
+        }
+        // The bell turned on while iOS refuses notifications (#225).
+        .alert(
+            "Notifications are off",
+            isPresented: Binding(
+                get: { model?.showNotificationsOffInSettings ?? false },
+                set: { if !$0 { model?.showNotificationsOffInSettings = false } }
+            )
+        ) {
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                    openURL(url)
+                }
+            }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("To hear about new episodes, allow notifications for Watch Guru in Settings.")
+        }
         .alert(
             Text(verbatim: recommendNotice ?? ""),
             isPresented: Binding(get: { recommendNotice != nil }, set: { if !$0 { recommendNotice = nil } })
@@ -229,19 +253,19 @@ struct TitleDetailView: View {
                     EpisodeProgressView(
                         progress: progress,
                         isMarking: model.isMarking,
-                        notifying: model.notifyNewEpisodes,
+                        notifying: model.bellOn,
                         markNext: { Task { await model.markNextEpisodeWatched() } },
-                        setNotifying: { on in Task { await model.setNotifyNewEpisodes(on) } }
+                        setNotifying: { on in Task { await model.setBell(on) } }
                     )
                     .buttonStyle(.borderless)
-                } else if let notifying = model.notifyNewEpisodes {
+                } else if let notifying = model.bellOn {
                     // No progress to sit beside (nothing aired yet): the
                     // switch on its own. The only place a series can be muted;
                     // nil means no switch, as a setting that could not be read
                     // would be a guess.
                     Toggle("Notify me about new episodes", isOn: Binding(
                         get: { notifying },
-                        set: { on in Task { await model.setNotifyNewEpisodes(on) } }
+                        set: { on in Task { await model.setBell(on) } }
                     ))
                     .font(.subheadline)
                 }

@@ -131,7 +131,7 @@ struct FriendsView: View {
         } actions: {
             if !banned {
                 Button("Create your profile") { editing = true }
-                    .buttonStyle(.borderedProminent)
+                    .prominentAction()
             }
             if let url = URL(string: status.guidelinesUrl) {
                 Button("Community guidelines") { openURL(url) }
