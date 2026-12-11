@@ -159,6 +159,7 @@ dependencies {
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.material.icons.extended)
+    implementation(libs.reorderable)
     debugImplementation(libs.compose.ui.tooling)
 
     implementation(libs.androidx.activity.compose)

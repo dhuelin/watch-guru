@@ -8,6 +8,9 @@ serialization = "1.7.3"
 retrofit = "2.11.0"
 okhttp = "4.12.0"
 composeBom = "2024.12.01"
+# Drag to reorder in lazy lists (custom lists, #256). 2.4.x is the line built
+# against Compose 1.7, which the BOM above brings.
+reorderable = "2.4.3"
 activityCompose = "1.9.3"
 # Custom Tabs, for Sign in with Apple's web flow (#208).
 browser = "1.10.0"
@@ -75,6 +78,7 @@ compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview"
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
+reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }

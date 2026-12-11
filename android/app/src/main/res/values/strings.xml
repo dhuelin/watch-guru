@@ -980,4 +980,31 @@
     <string name="bring_history_trakt_detail">Connect your account; your history keeps syncing</string>
     <string name="bring_history_other">IMDb, Netflix or a CSV file</string>
     <string name="bring_history_other_detail">Export it from the site, then choose the file here</string>
+
+    <!-- Custom lists (#256). -->
+    <string name="lists_title">Lists</string>
+    <string name="lists_new">New list</string>
+    <string name="lists_edit">Edit list</string>
+    <string name="lists_edit_details">Edit name and description</string>
+    <string name="lists_create">Create</string>
+    <string name="lists_name">Name</string>
+    <string name="lists_description">Description (optional)</string>
+    <string name="lists_delete">Delete list</string>
+    <string name="lists_delete_question">Delete %1$s?</string>
+    <string name="lists_delete_message">The titles stay in your library.</string>
+    <string name="lists_empty">No lists yet. Gather titles for a mood, a season or a friend, as many lists as you like.</string>
+    <string name="lists_no_titles">No titles yet. Choose Add to list on a title\'s screen.</string>
+    <string name="lists_add_to_list">Add to list</string>
+    <string name="lists_more">More for %1$s</string>
+    <string name="lists_add_note">Add note</string>
+    <string name="lists_edit_note">Edit note</string>
+    <string name="lists_note_label">Why it\'s on the list</string>
+    <string name="lists_move_up">Move up</string>
+    <string name="lists_move_down">Move down</string>
+    <string name="lists_reorder">Drag to reorder</string>
+    <string name="lists_remove_from_list">Remove from list</string>
+    <plurals name="lists_title_count">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
 </resources>

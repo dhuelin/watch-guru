@@ -20,6 +20,7 @@ import dev.huelin.watchguru.api.apis.PlexAccountControllerApi
 import dev.huelin.watchguru.api.apis.TraktControllerApi
 import dev.huelin.watchguru.api.apis.TasteControllerApi
 import dev.huelin.watchguru.api.apis.FavouritesControllerApi
+import dev.huelin.watchguru.api.apis.ListsControllerApi
 import dev.huelin.watchguru.api.apis.CastControllerApi
 import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
@@ -33,6 +34,7 @@ import dev.huelin.watchguru.data.EncryptedTokenStore
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.TasteRepository
 import dev.huelin.watchguru.data.FavouritesRepository
+import dev.huelin.watchguru.data.ListsRepository
 import dev.huelin.watchguru.data.CastRepository
 import dev.huelin.watchguru.data.SessionAuthenticator
 import dev.huelin.watchguru.data.SessionEvents
@@ -242,6 +244,12 @@ object NetworkModule {
     @Singleton
     fun favouritesRepository(api: FavouritesControllerApi): FavouritesRepository =
         FavouritesRepository(api, ioDispatcher())
+
+    @Provides @Singleton fun listsApi(retrofit: Retrofit): ListsControllerApi = retrofit.create()
+
+    @Provides
+    @Singleton
+    fun listsRepository(api: ListsControllerApi): ListsRepository = ListsRepository(api, ioDispatcher())
 
     @Provides
     @Singleton
