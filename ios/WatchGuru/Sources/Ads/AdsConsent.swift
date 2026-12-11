@@ -27,13 +27,18 @@ final class AdsConsent {
 
     @ObservationIgnored private var gathered = false
     @ObservationIgnored private var sdkStarted = false
+    @ObservationIgnored private var prepared = false
 
-    /// Asks UMP for this launch's consent status, shows its form if the user
-    /// has to answer, then Apple's tracking prompt if it has never been shown.
-    /// Only the first call in a launch does anything.
-    func gather() async {
-        guard !gathered else { return }
-        gathered = true
+    /// Reads this launch's consent status from UMP without showing anything,
+    /// and applies it to analytics.
+    ///
+    /// Separate from `gather()` so a new account's taste setup, which comes
+    /// before any prompt (#232), is still counted where consent is not
+    /// required: on a first install the stored status is unknown, and
+    /// analytics stays off until something applies a real answer.
+    func prepare() async {
+        guard !prepared else { return }
+        prepared = true
 
         let parameters = RequestParameters()
         #if DEBUG
@@ -51,10 +56,25 @@ final class AdsConsent {
 
         do {
             try await ConsentInformation.shared.requestConsentInfoUpdate(with: parameters)
-            try await ConsentForm.loadAndPresentIfRequired(from: nil)
         } catch {
             // Last launch's answer still counts: canRequestAds reads it from
             // storage.
+            print("Ad consent: \(error.localizedDescription)")
+        }
+        UsageAnalytics.applyConsent(Self.analyticsStatus(ConsentInformation.shared.consentStatus))
+    }
+
+    /// Shows UMP's form if the user has to answer, then Apple's tracking
+    /// prompt if it has never been shown. Only the first call in a launch
+    /// does anything.
+    func gather() async {
+        guard !gathered else { return }
+        gathered = true
+
+        await prepare()
+        do {
+            try await ConsentForm.loadAndPresentIfRequired(from: nil)
+        } catch {
             print("Ad consent: \(error.localizedDescription)")
         }
         await settle()
