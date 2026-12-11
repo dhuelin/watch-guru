@@ -1010,4 +1010,30 @@
     <string name="bring_history_trakt_detail">Connectez votre compte ; votre historique reste synchronisé</string>
     <string name="bring_history_other">IMDb, Netflix ou un fichier CSV</string>
     <string name="bring_history_other_detail">Exportez-le depuis le site, puis choisissez le fichier ici</string>
+
+    <!-- Custom lists (#256). -->
+    <string name="lists_title">Listes</string>
+    <string name="lists_new">Nouvelle liste</string>
+    <string name="lists_edit">Modifier la liste</string>
+    <string name="lists_edit_details">Modifier le nom et la description</string>
+    <string name="lists_create">Créer</string>
+    <string name="lists_name">Nom</string>
+    <string name="lists_description">Description (facultative)</string>
+    <string name="lists_delete">Supprimer la liste</string>
+    <string name="lists_delete_question">Supprimer %1$s ?</string>
+    <string name="lists_delete_message">Les titres restent dans votre bibliothèque.</string>
+    <string name="lists_empty">Aucune liste pour l\'instant. Rassemblez des titres pour une humeur, une saison ou un ami, autant de listes que vous voulez.</string>
+    <string name="lists_no_titles">Aucun titre pour l\'instant. Choisissez « Ajouter à une liste » sur la page d\'un titre.</string>
+    <string name="lists_add_to_list">Ajouter à une liste</string>
+    <string name="lists_add_note">Ajouter une note</string>
+    <string name="lists_edit_note">Modifier la note</string>
+    <string name="lists_note_label">Pourquoi sur cette liste</string>
+    <string name="lists_move_up">Monter</string>
+    <string name="lists_move_down">Descendre</string>
+    <string name="lists_remove_from_list">Retirer de la liste</string>
+    <plurals name="lists_title_count">
+        <item quantity="one">%1$d titre</item>
+        <item quantity="many">%1$d de titres</item>
+        <item quantity="other">%1$d titres</item>
+    </plurals>
 </resources>

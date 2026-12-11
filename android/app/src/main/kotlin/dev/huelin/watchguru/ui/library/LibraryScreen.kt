@@ -27,11 +27,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.FeaturedPlayList
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -78,6 +80,7 @@ import dev.huelin.watchguru.ui.theme.style
 @Composable
 fun LibraryScreen(
     onOpenTitle: (TitleId) -> Unit,
+    onOpenLists: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
@@ -110,7 +113,13 @@ fun LibraryScreen(
             } else {
                 TopAppBar(
                     title = { Text(stringResource(R.string.tab_library)) },
-                    actions = { LayoutToggle(layout = layout, onChange = viewModel::setLayout) },
+                    actions = {
+                        // The user's own lists (#256).
+                        IconButton(onClick = onOpenLists) {
+                            Icon(Icons.AutoMirrored.Outlined.FeaturedPlayList, contentDescription = stringResource(R.string.lists_title))
+                        }
+                        LayoutToggle(layout = layout, onChange = viewModel::setLayout)
+                    },
                 )
             }
         },

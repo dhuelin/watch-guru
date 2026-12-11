@@ -65,6 +65,7 @@ import dev.huelin.watchguru.ui.components.Backdrop
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.lists.AddToListAction
 import dev.huelin.watchguru.ui.social.RecommendAction
 import dev.huelin.watchguru.ui.social.FriendsWatched
 import dev.huelin.watchguru.ui.social.TitleQuizzes
@@ -139,7 +140,11 @@ fun TitleDetailScreen(
                     }
                 },
                 actions = {
-                    (title as? UiState.Content)?.value?.let { RecommendAction(titleName = it.primaryTitle, snackbar = snackbar) }
+                    (title as? UiState.Content)?.value?.let {
+                        // Custom lists (#256), beside Recommend.
+                        AddToListAction()
+                        RecommendAction(titleName = it.primaryTitle, snackbar = snackbar)
+                    }
                 },
             )
         },

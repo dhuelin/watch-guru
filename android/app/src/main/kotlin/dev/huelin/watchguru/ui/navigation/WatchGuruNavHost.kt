@@ -27,6 +27,8 @@ import dev.huelin.watchguru.ui.imports.ImportScreen
 import dev.huelin.watchguru.ui.stats.StatsScreen
 import dev.huelin.watchguru.ui.home.HomeScreen
 import dev.huelin.watchguru.ui.library.LibraryScreen
+import dev.huelin.watchguru.ui.lists.ListDetailScreen
+import dev.huelin.watchguru.ui.lists.ListsScreen
 import dev.huelin.watchguru.ui.notifications.NotificationSettingsScreen
 import dev.huelin.watchguru.ui.server.MediaServerScreen
 import dev.huelin.watchguru.ui.profile.ProfileScreen
@@ -98,7 +100,25 @@ fun WatchGuruNavHost(
             route = TopLevelDestination.LIBRARY.route,
         ) {
             composable(TopLevelDestination.LIBRARY.rootRoute) {
-                LibraryScreen(onOpenTitle = { navController.openTitle(TopLevelDestination.LIBRARY, it) })
+                LibraryScreen(
+                    onOpenTitle = { navController.openTitle(TopLevelDestination.LIBRARY, it) },
+                    onOpenLists = { navController.navigate(Routes.LISTS) },
+                )
+            }
+            composable(Routes.LISTS) {
+                ListsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenList = { navController.navigate(Routes.listDetail(it)) },
+                )
+            }
+            composable(
+                route = Routes.LIST_DETAIL,
+                arguments = listOf(navArgument(Routes.ARG_LIST_ID) { type = NavType.LongType }),
+            ) {
+                ListDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenTitle = { navController.openTitle(TopLevelDestination.LIBRARY, TitleId(it)) },
+                )
             }
             titleDetail(TopLevelDestination.LIBRARY, navController)
         }

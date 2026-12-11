@@ -59,6 +59,12 @@ object Routes {
     const val MY_SERVICES = "my-services"
     const val SETTINGS = "settings"
 
+    /** Custom lists (#256), under Library. */
+    const val LISTS = "library/lists"
+    const val LIST_DETAIL = "library/lists/{listId}"
+
+    fun listDetail(listId: Long) = "library/lists/$listId"
+
     /**
      * Title detail, once per tab that can open it.
      *
@@ -123,4 +129,5 @@ object Routes {
     const val ARG_SERVICE = "service"
     const val ARG_HANDLE = "handle"
     const val ARG_LIST = "list"
+    const val ARG_LIST_ID = "listId"
 }
