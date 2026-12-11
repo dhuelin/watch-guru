@@ -285,7 +285,7 @@ struct LibraryView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .zoomSource(id: item.title.id, in: zoom, cornerRadius: TitleContextMenuMetrics.posterCornerRadius)
+                .zoomSource(id: item.title.id, in: zoom)
                 .modifier(itemMenu(item, model: model, cornerRadius: TitleContextMenuMetrics.posterCornerRadius))
                 .modifier(itemAccessibility(item, model: model, offersRemoval: true))
             }
@@ -326,8 +326,7 @@ struct LibraryView: View {
                     // The whole card darkens under the finger, edge to edge.
                     .buttonStyle(PressableCardStyle())
                     .listRowInsets(EdgeInsets())
-                    .zoomSource(id: item.title.id, in: zoom, background: .cardBackground,
-                             cornerRadius: TitleContextMenuMetrics.cardCornerRadius)
+                    .zoomSource(id: item.title.id, in: zoom)
                     .modifier(itemMenu(item, model: model))
                     // The swipe already offers removal to VoiceOver.
                     .modifier(itemAccessibility(item, model: model, offersRemoval: false))
@@ -399,7 +398,11 @@ struct LibraryView: View {
             isSelected: selection.contains(item.id),
             current: QuickStatus(raw: item.status.rawValue),
             set: { apply($0, to: [item.id], model: model) },
-            remove: offersRemoval ? { pendingRemoval = item } : nil
+            remove: offersRemoval ? { pendingRemoval = item } : nil,
+            select: {
+                selection = [item.id]
+                selecting = true
+            }
         )
     }
 
@@ -515,6 +518,7 @@ private struct LibraryPosterCell: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 8))
+            .zoomArtwork()
             .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
 
             Text(item.title.primaryTitle)
@@ -561,6 +565,7 @@ private struct LibraryRow: View {
                 title: item.title.primaryTitle
             )
             .frame(width: large ? TitleRowMetrics.accessibilityPosterWidth : TitleRowMetrics.posterWidth)
+            .zoomArtwork()
 
             VStack(alignment: .leading, spacing: TitleRowMetrics.lineSpacing) {
                 Text(item.title.primaryTitle)

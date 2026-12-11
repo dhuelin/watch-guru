@@ -23,6 +23,7 @@ struct PosterCell<Caption: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             PosterView(url: url, title: title)
+                .zoomArtwork()
                 .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
             Text(title)
                 .font(.subheadline.weight(.semibold))

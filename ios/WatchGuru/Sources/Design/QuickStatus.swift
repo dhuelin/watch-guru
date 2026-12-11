@@ -157,6 +157,9 @@ struct QuickStatusAccessibility: ViewModifier {
     let set: (QuickStatus) -> Void
     /// Library only.
     var remove: (() -> Void)?
+    /// Starts selecting with this title ticked, as the long press's "Select"
+    /// does (#246): without it VoiceOver users had no way into selection.
+    var select: (() -> Void)?
 
     func body(content: Content) -> some View {
         content
@@ -165,6 +168,9 @@ struct QuickStatusAccessibility: ViewModifier {
                 if !isSelecting {
                     ForEach(QuickStatus.allCases.filter { $0 != current }) { status in
                         Button(status.action) { set(status) }
+                    }
+                    if let select {
+                        Button("Select", action: select)
                     }
                     if let remove {
                         Button("Remove from library", action: remove)
