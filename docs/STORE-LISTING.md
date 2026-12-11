@@ -55,7 +55,7 @@ WHAT IT DOES
 
 • Mark a film or an episode watched in one tap, from the title screen or the
   home-screen widget.
-• Up next — the exact episode you are on for every series you have started,
+• Up Next — the exact episode you are on for every series you have started,
   without you having to remember a season number.
 • Your library, by status: Watching, Watchlist, Watched, On hold,
   Dropped.
@@ -74,7 +74,7 @@ BRING YOUR HISTORY WITH YOU
 
 • Connect Plex, Jellyfin or Emby, and what you finish there is recorded here.
 • Connect Trakt and your existing history comes across, along with anything
-  scrobbled by the dozen other apps that already write to it.
+  scrobbled by the many other apps that already write to it.
 • Import a viewing history from a CSV file.
 
 WATCH WITH FRIENDS
@@ -135,8 +135,7 @@ WAS DIE APP KANN
   Abgebrochen.
 • Bewerte, was du gesehen hast, und führe einen Verlauf, den du filtern,
   durchsuchen und bearbeiten kannst.
-• Statistiken und Strähnen: was du diesen Monat gesehen hast, deine
-  längste Folge von Tagen, wie sich dein Sehverhalten verändert.
+• Statistiken und Strähnen: was du diesen Monat gesehen hast, deine längste Strähne, wie sich dein Sehverhalten verändert.
 
 WO LÄUFT ES
 
@@ -216,7 +215,7 @@ Mira qué plataformas de streaming tienen un título en tu país: por suscripci�
 TRAE TU HISTORIAL
 
 • Conecta Plex, Jellyfin o Emby, y lo que termines allí quedará registrado aquí.
-• Conecta Trakt y tu historial viene contigo, junto con todo lo que registran en él decenas de otras apps.
+• Conecta Trakt y tu historial viene contigo, junto con todo lo que registran en él muchas otras apps.
 • Importa un historial desde un archivo CSV.
 
 CON AMIGOS
@@ -224,7 +223,7 @@ CON AMIGOS
 • Sigue a tus amigos y mira lo que han visto últimamente, solo si deciden compartirlo.
 • Recomienda una película o una serie a tus seguidores con una nota breve.
 • Haz un quiz sobre una serie o película famosa, o crea el tuyo para que lo hagan otros.
-• Amigos es opcional. Compartir lo que ves está desactivado hasta que lo actives, y puedes bloquear o denunciar a cualquiera.
+• La sección Amigos es opcional. Compartir lo que ves está desactivado hasta que lo actives, y puedes bloquear o denunciar a cualquiera.
 
 BIEN HECHA
 
@@ -263,27 +262,27 @@ Qu'ai-je déjà vu, à quel épisode en suis-je, et que regarder ensuite ? Watch
 CE QU'ELLE FAIT
 
 • Marquez un film ou un épisode comme vu d'un seul geste, depuis la fiche du titre ou le widget de l'écran d'accueil.
-• À suivre : l'épisode exact où vous en êtes, pour chaque série commencée, sans retenir de numéro de saison.
+• À suivre : l'épisode exact où vous en êtes, pour chaque série commencée, sans avoir à retenir le numéro de saison.
 • Votre bibliothèque par statut : En cours, À voir, Vu, En pause, Abandonné.
 • Notez ce que vous avez vu et gardez un historique que vous pouvez filtrer, rechercher et modifier.
 • Statistiques et jours d'affilée : ce que vous avez regardé ce mois-ci, votre plus longue suite de jours, l'évolution de vos habitudes.
 
-OÙ LE REGARDER
+OÙ REGARDER
 
 Voyez quelles plateformes de streaming proposent un titre dans votre pays : abonnement, location, achat, gratuit ou avec publicité. Indiquez à Watch Guru les services auxquels vous êtes déjà abonné, et ils s'affichent en premier. Rien n'est jamais masqué : vous voyez un titre même la semaine avant son arrivée sur votre service.
 
 APPORTEZ VOTRE HISTORIQUE
 
 • Connectez Plex, Jellyfin ou Emby : ce que vous y terminez est enregistré ici.
-• Connectez Trakt et votre historique vous suit, avec tout ce que des dizaines d'autres apps y enregistrent déjà.
+• Connectez Trakt et votre historique vous suit, avec tout ce que les nombreuses autres apps y enregistrent déjà.
 • Importez un historique depuis un fichier CSV.
 
 AVEC VOS AMIS
 
 • Suivez vos amis et voyez ce qu'ils ont regardé récemment, seulement s'ils choisissent de le partager.
 • Recommandez un film ou une série à vos abonnés avec un petit mot.
-• Répondez à un quiz sur une série ou un film célèbre, ou créez le vôtre pour les autres.
-• Amis est facultatif. Le partage de ce que vous regardez reste désactivé jusqu'à ce que vous l'activiez, et vous pouvez bloquer ou signaler n'importe qui.
+• Faites un quiz sur une série ou un film célèbre, ou créez le vôtre pour les autres.
+• La section Amis est facultative. Le partage de ce que vous regardez reste désactivé jusqu'à ce que vous l'activiez, et vous pouvez bloquer ou signaler n'importe qui.
 
 BIEN CONÇUE
 
@@ -317,14 +316,14 @@ Acompanhe cada filme e episódio que você assiste e saiba o que ver a seguir.
 ```
 O Watch Guru lembra o que você já assistiu, para você não precisar lembrar.
 
-O que eu já vi, em qual episódio estou e o que assisto agora? O Watch Guru responde às três perguntas em um só lugar, em todos os serviços que você usa, porque o seu progresso é seu, e não do app que tocou o episódio.
+O que eu já vi, em qual episódio estou e o que assisto agora? O Watch Guru responde às três perguntas em um só lugar, em todos os serviços que você usa, porque o seu progresso é seu, e não do app que reproduziu o episódio.
 
 O QUE ELE FAZ
 
 • Marque um filme ou episódio como assistido com um toque, na tela do título ou no widget da tela de início.
 • A seguir: o episódio exato em que você está em cada série que começou, sem precisar lembrar o número da temporada.
 • Sua biblioteca por status: Assistindo, Quero ver, Assistido, Pausado, Abandonado.
-• Avalie o que você assistiu e mantenha um histórico que dá para filtrar, pesquisar e editar.
+• Avalie o que você assistiu e mantenha um histórico que você pode filtrar, pesquisar e editar.
 • Estatísticas e sequências: o que você assistiu neste mês, sua maior sequência de dias e como seus hábitos mudaram.
 
 ONDE ASSISTIR
@@ -334,15 +333,15 @@ Veja quais serviços de streaming têm um título no seu país: por assinatura, 
 TRAGA SEU HISTÓRICO
 
 • Conecte Plex, Jellyfin ou Emby, e o que você terminar lá fica registrado aqui.
-• Conecte o Trakt e seu histórico vem junto, com tudo o que dezenas de outros apps já registram nele.
+• Conecte o Trakt e seu histórico vem junto, com tudo o que muitos outros apps já registram nele.
 • Importe um histórico de um arquivo CSV.
 
 COM AMIGOS
 
 • Siga seus amigos e veja o que eles assistiram recentemente, só se eles quiserem compartilhar.
 • Recomende um filme ou uma série para seus seguidores com uma nota curta.
-• Responda a um quiz sobre uma série ou filme famoso, ou crie o seu para outras pessoas.
-• Amigos é opcional. Compartilhar o que você assiste fica desligado até você ativar, e você pode bloquear ou denunciar qualquer pessoa.
+• Faça um quiz sobre uma série ou filme famoso, ou crie o seu para outras pessoas.
+• A seção Amigos é opcional. Compartilhar o que você assiste fica desligado até você ativar, e você pode bloquear ou denunciar qualquer pessoa.
 
 BEM FEITO
 

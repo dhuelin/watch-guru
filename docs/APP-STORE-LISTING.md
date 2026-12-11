@@ -116,10 +116,10 @@ Sabe siempre en qué episodio vas. Marca películas y episodios como vistos con 
 **Keywords**
 
 ```
-series,películas,tracker,episodios,pendientes,temporadas,progreso,streaming,historial,widget,tv,cine
+seguimiento,capítulos,episodios,pendientes,temporadas,pelis,cine,tv,historial,widget,streaming
 ```
 
-**Description:** the Spanish Play description, with the line starting `Material 3 en toda la app` replaced by `• Hecha para iOS, con widget en la pantalla de inicio e inicio de sesión con Apple.`
+**Description:** the Spanish Play description, with the line starting `Material 3 en toda la app` replaced by `• Hecha para iOS, con widget en la pantalla de inicio e «Iniciar sesión con Apple».`
 
 ## Listing — French
 
@@ -140,10 +140,10 @@ Sachez toujours à quel épisode vous en êtes. Marquez films et épisodes comme
 **Keywords**
 
 ```
-séries,films,suivi,épisodes,saisons,à voir,progression,streaming,historique,widget,tv,cinéma
+suivi,épisodes,saisons,tv,regarder,progression,streaming,historique,widget,cinéma,tracker,liste
 ```
 
-**Description:** the French Play description, with the line starting `Material 3 partout` replaced by `• Conçue pour iOS, avec un widget d'écran d'accueil et Se connecter avec Apple.`
+**Description:** the French Play description, with the line starting `Material 3 partout` replaced by `• Conçue pour iOS, avec un widget sur l'écran d'accueil et « Se connecter avec Apple ».`
 
 ## Listing — Portuguese (Brazil)
 
@@ -164,10 +164,10 @@ Saiba sempre em qual episódio você está. Marque filmes e episódios como assi
 **Keywords**
 
 ```
-séries,filmes,tracker,episódios,temporadas,quero ver,progresso,streaming,histórico,widget,tv,cinema
+tracker,episódios,temporadas,assistir,progresso,streaming,histórico,widget,tv,cinema,lista
 ```
 
-**Description:** the Portuguese (Brazil) Play description, with the line starting `Material 3 em todo o app` replaced by `• Feito para iOS, com widget na tela de início e Iniciar sessão com a Apple.`
+**Description:** the Portuguese (Brazil) Play description, with the line starting `Material 3 em todo o app` replaced by `• Feito para iOS, com widget na tela de início e “Iniciar sessão com a Apple”.`
 
 ## App information
 
