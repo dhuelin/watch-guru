@@ -13,6 +13,7 @@ translations is checked by dhuelin/app-ci's shared check, see l10n.json and
 
 from __future__ import annotations
 
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -25,7 +26,8 @@ def main() -> int:
     problems = []
     for folder in sorted(RES.glob("values*")):
         strings = folder / "strings.xml"
-        if not strings.exists():
+        # Language folders only (values, values-de, values-pt-rBR), not values-night etc.
+        if not strings.exists() or not re.fullmatch(r"values(-[a-z]{2,3}(-r[A-Z]{2})?)?", folder.name):
             continue
         code = "en" if folder.name == "values" else folder.name.removeprefix("values-").split("-r")[0]
         found = {e.get("name"): "".join(e.itertext()) for e in ET.parse(strings).getroot() if e.tag == "string"}

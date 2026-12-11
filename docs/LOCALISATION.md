@@ -38,7 +38,8 @@ So scripts stand in for the compiler neither platform provides:
   key has a non-empty translation, no translation exists for a key that does
   not, every plural has **every CLDR category its language needs** (French,
   Spanish and Portuguese have `many`, for a million and more: "1 000 000
-  d'épisodes"; and their `one` also covers 0, so it must keep the number),
+  d'épisodes"; in French and Portuguese `one` also covers 0, so it must keep
+  the number),
   `locales_config.xml` lists exactly the shipped languages, and **format
   specifiers match** as (argument, type) pairs. The last is the one that
   crashes rather than merely reading badly: a format with more specifiers than

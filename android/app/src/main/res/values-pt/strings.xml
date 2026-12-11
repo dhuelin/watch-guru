@@ -33,7 +33,7 @@
     <!-- After ticking an episode with unwatched ones before it. %1$d = how many, %2$s = the episode ticked, e.g. S02E03. -->
     <plurals name="catch_up_offer">
         <item quantity="one">Marcar também %1$d episódio antes de %2$s?</item>
-        <item quantity="many">Marcar também os %1$d episódios antes de %2$s?</item>
+        <item quantity="many">Marcar também os %1$d de episódios antes de %2$s?</item>
         <item quantity="other">Marcar também os %1$d episódios antes de %2$s?</item>
     </plurals>
     <string name="action_add_to_library">Adicionar à biblioteca</string>

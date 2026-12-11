@@ -3,7 +3,7 @@
 
   Keys are the English text, exactly as in en.lproj. A key that does not match
   character for character silently falls back to English, and nothing in the
-  build says so, which is why tools/check-translations.py compares the two key
+  build says so, which is why the shared translation check (l10n.json) compares the key
   sets rather than trusting that they match.
 
   The wording is shared with android/app/src/main/res/values-de/strings.xml,
