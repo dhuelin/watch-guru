@@ -947,7 +947,6 @@
     <string name="lists_note_label">Warum auf der Liste?</string>
     <string name="lists_move_up">Nach oben</string>
     <string name="lists_move_down">Nach unten</string>
-    <string name="lists_reorder">Zum Sortieren ziehen</string>
     <string name="lists_remove_from_list">Von der Liste entfernen</string>
     <plurals name="lists_title_count">
         <item quantity="one">%1$d Titel</item>

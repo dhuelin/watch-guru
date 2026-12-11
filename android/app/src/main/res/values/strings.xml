@@ -1000,7 +1000,6 @@
     <string name="lists_note_label">Why it\'s on the list</string>
     <string name="lists_move_up">Move up</string>
     <string name="lists_move_down">Move down</string>
-    <string name="lists_reorder">Drag to reorder</string>
     <string name="lists_remove_from_list">Remove from list</string>
     <plurals name="lists_title_count">
         <item quantity="one">%1$d title</item>

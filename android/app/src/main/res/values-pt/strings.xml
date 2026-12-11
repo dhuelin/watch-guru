@@ -1030,7 +1030,6 @@
     <string name="lists_note_label">Por que está na lista</string>
     <string name="lists_move_up">Mover para cima</string>
     <string name="lists_move_down">Mover para baixo</string>
-    <string name="lists_reorder">Arraste para reordenar</string>
     <string name="lists_remove_from_list">Remover da lista</string>
     <plurals name="lists_title_count">
         <item quantity="one">%1$d título</item>
