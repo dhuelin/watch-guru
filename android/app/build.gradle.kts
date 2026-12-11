@@ -173,6 +173,8 @@ dependencies {
 
     implementation(libs.ads.nextgen)
     implementation(libs.ump)
+    // The in-app rating dialog (#255), shown only at a happy moment.
+    implementation(libs.play.review)
 
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.analytics)

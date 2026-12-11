@@ -41,6 +41,7 @@ adsNextGen = "1.7.0"
 # Google's consent tool (GDPR/UK/Swiss consent, privacy options). The version
 # the ads SDK itself depends on; named here because the app calls it directly.
 ump = "4.0.0"
+playReview = "2.0.2"
 # Google Analytics for Firebase (docs/ANALYTICS.md). The BoM picks the
 # analytics version. Not 35.x: its analytics (24.0.0) is compiled with Kotlin
 # 2.4, whose metadata this project's Kotlin 2.1 compiler refuses ("Module was
@@ -103,6 +104,7 @@ hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", ve
 
 ads-nextgen = { module = "com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk", version.ref = "adsNextGen" }
 ump = { module = "com.google.android.ump:user-messaging-platform", version.ref = "ump" }
+play-review = { module = "com.google.android.play:review-ktx", version.ref = "playReview" }
 
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }

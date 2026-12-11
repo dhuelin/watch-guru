@@ -19,6 +19,8 @@ struct LogSheetView: View {
     @Binding var review: TitleDetailModel.LoggedEpisode.Review
     let save: () -> Void
     let markNext: () -> Void
+    /// Done at a happy moment: the presenter asks for a rating after closing.
+    var happyMoment: () -> Void = {}
 
     @FocusState private var noteFocused: Bool
 
@@ -31,6 +33,9 @@ struct LogSheetView: View {
             content
                 .toolbar(.hidden, for: .navigationBar)
         }
+        // Every logged viewing counts towards "used it for a while", also
+        // the ones closed with Next in the middle of a binge.
+        .task(id: logged.episodeId) { ReviewPrompt().record() }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
@@ -147,7 +152,13 @@ struct LogSheetView: View {
     }
 
     private func doneButton(fills: Bool) -> some View {
-        Button { dismiss() } label: {
+        Button {
+            // The presenter asks once the sheet has gone (#255).
+            if ReviewPrompt().shouldAsk(rating: review.rating, streak: logged.streak?.current) {
+                happyMoment()
+            }
+            dismiss()
+        } label: {
             Text("Done")
                 .frame(maxWidth: fills ? .infinity : nil)
         }
