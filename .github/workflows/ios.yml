@@ -37,6 +37,10 @@ jobs:
   build:
     uses: dhuelin/app-ci/.github/workflows/ios-ci.yml@v1
     with:
+      # Xcode 27 on macOS 27, as on the Mac the app is developed on: the
+      # iOS 26+ SDK is what Liquid Glass (#233) needs. Deployment target
+      # stays iOS 17.
+      runs-on: xcode-27
       project: WatchGuru.xcodeproj
       scheme: WatchGuru
       # Seconds, before the ten-minute build: version agreement, untranslated

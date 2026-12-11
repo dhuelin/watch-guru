@@ -43,6 +43,10 @@ jobs:
     uses: dhuelin/app-ci/.github/workflows/ios-testflight.yml@v1
     secrets: inherit
     with:
+      # Xcode 27 on macOS 27, as on the Mac the app is developed on: the
+      # iOS 26+ SDK is what Liquid Glass (#233) needs. Deployment target
+      # stays iOS 17.
+      runs-on: xcode-27
       project: WatchGuru.xcodeproj
       scheme: WatchGuru
       build-number-offset: 100
