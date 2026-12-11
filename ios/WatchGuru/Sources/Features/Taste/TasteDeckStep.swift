@@ -411,7 +411,7 @@ struct TasteCardView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 10))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.onAccent)
             }
             Button(action: onDetails) {
                 VStack(alignment: .leading, spacing: 6) {
