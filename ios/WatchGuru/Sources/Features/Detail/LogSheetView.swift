@@ -234,9 +234,10 @@ private struct LogShareCard: View {
     let content: Content
     let poster: UIImage?
 
+    @MainActor
     static func png(_ content: Content, posterUrl: String?) async -> Data? {
         let poster = await ShareCardRenderer.poster(posterUrl)
-        return await render(content, poster: poster)
+        return render(content, poster: poster)
     }
 
     @MainActor

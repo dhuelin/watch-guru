@@ -69,6 +69,7 @@ private struct FavouritesShareCard: View {
     let posters: [Int64: UIImage]
 
     /// Fetches the posters side by side, then draws the card.
+    @MainActor
     static func png(favourites: [FavouriteTitleResponse]) async -> Data? {
         var posters: [Int64: UIImage] = [:]
         await withTaskGroup(of: (Int64, UIImage?).self) { group in
@@ -81,7 +82,7 @@ private struct FavouritesShareCard: View {
                 posters[id] = poster
             }
         }
-        return await render(favourites: favourites, posters: posters)
+        return render(favourites: favourites, posters: posters)
     }
 
     @MainActor
