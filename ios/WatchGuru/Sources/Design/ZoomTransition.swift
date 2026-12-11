@@ -20,7 +20,7 @@ extension View {
     }
 
     /// The artwork that grows into the detail screen, for the card around it
-    /// marked with `zoomSource`. Nothing outside such a card.
+    /// marked with `zoomSource`. No effect outside such a card.
     func zoomArtwork(cornerRadius: CGFloat = TitleContextMenuMetrics.posterCornerRadius) -> some View {
         modifier(ZoomArtwork(cornerRadius: cornerRadius))
     }

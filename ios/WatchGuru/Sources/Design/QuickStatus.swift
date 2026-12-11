@@ -170,7 +170,14 @@ struct QuickStatusAccessibility: ViewModifier {
                         Button(status.action) { set(status) }
                     }
                     if let select {
-                        Button("Select", action: select)
+                        Button("Select") {
+                            select()
+                            // Says where the user now is, as the bar that
+                            // appears says it on screen.
+                            AccessibilityNotification.Announcement(
+                                String(localized: "\(1) selected")
+                            ).post()
+                        }
                     }
                     if let remove {
                         Button("Remove from library", action: remove)
