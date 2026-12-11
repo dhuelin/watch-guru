@@ -11,13 +11,13 @@ struct ReviewPromptTests {
     }
 
     /// A fresh suite per test, removed again when the test ends.
-    private final class Suite {
+    private final class TestDefaults {
         let name = "ReviewPromptTests.\(UUID().uuidString)"
         lazy var defaults = UserDefaults(suiteName: name)!
         deinit { UserDefaults.standard.removePersistentDomain(forName: name) }
     }
 
-    private let suite = Suite()
+    private let suite = TestDefaults()
     private let clock = Clock()
 
     private func prompt(version: String = "1.0") -> ReviewPrompt {
@@ -59,7 +59,7 @@ struct ReviewPromptTests {
         use(logs: 3, days: 0)
         #expect(prompt().shouldAsk(rating: 10, streak: nil))
 
-        let fresh = Suite()
+        let fresh = TestDefaults()
         let early = ReviewPrompt(defaults: fresh.defaults, now: { [clock] in clock.date }, version: "1.0")
         for _ in 0..<12 { early.record() }
         clock.advance(days: 2)
