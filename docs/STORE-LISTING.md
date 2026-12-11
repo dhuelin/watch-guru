@@ -55,10 +55,10 @@ WHAT IT DOES
 
 • Mark a film or an episode watched in one tap, from the title screen or the
   home-screen widget.
-• Up next — the exact episode you are on for every series you have started,
+• Up Next — the exact episode you are on for every series you have started,
   without you having to remember a season number.
-• Your library, by status: watching, on the watchlist, finished, on hold,
-  dropped.
+• Your library, by status: Watching, Watchlist, Watched, On hold,
+  Dropped.
 • Rate what you have seen and keep a history you can filter, search and edit.
 • Statistics and streaks: what you watched this month, your longest run of
   days, how your viewing has changed.
@@ -74,7 +74,7 @@ BRING YOUR HISTORY WITH YOU
 
 • Connect Plex, Jellyfin or Emby, and what you finish there is recorded here.
 • Connect Trakt and your existing history comes across, along with anything
-  scrobbled by the dozen other apps that already write to it.
+  scrobbled by the many other apps that already write to it.
 • Import a viewing history from a CSV file.
 
 WATCH WITH FRIENDS
@@ -93,7 +93,7 @@ BUILT PROPERLY
   app.
 • Works offline — changes you make are queued and replayed when you are back.
 • Material 3 throughout, with dynamic color on Android 12 and later.
-• English and German.
+• English, German, Spanish, French and Portuguese.
 • Free, with one small banner ad. Basic usage statistics help improve the
   app, with no titles or searches attached. What you watch is never used for
   ads. Delete your account, and everything in it, from inside the app.
@@ -131,12 +131,11 @@ WAS DIE APP KANN
   direkt im Widget auf dem Startbildschirm.
 • Als Nächstes: genau die Folge, bei der du stehen geblieben bist, für jede
   begonnene Serie – ohne dass du dir eine Staffelnummer merken musst.
-• Deine Bibliothek nach Status: Schaue ich, Merkliste, Abgeschlossen,
-  Pausiert, Abgebrochen.
+• Deine Bibliothek nach Status: Am Schauen, Merkliste, Gesehen, Pausiert,
+  Abgebrochen.
 • Bewerte, was du gesehen hast, und führe einen Verlauf, den du filtern,
   durchsuchen und bearbeiten kannst.
-• Statistiken und Serien-Streaks: was du diesen Monat gesehen hast, deine
-  längste Folge von Tagen, wie sich dein Sehverhalten verändert.
+• Statistiken und Strähnen: was du diesen Monat gesehen hast, deine längste Strähne, wie sich dein Sehverhalten verändert.
 
 WO LÄUFT ES
 
@@ -168,7 +167,7 @@ ORDENTLICH GEBAUT
   öffnen.
 • Funktioniert offline – Änderungen werden gespeichert und später übertragen.
 • Durchgehend Material 3, mit dynamischen Farben ab Android 12.
-• Deutsch und Englisch.
+• Deutsch, Englisch, Spanisch, Französisch und Portugiesisch.
 • Kostenlos, mit einem kleinen Werbebanner. Einfache Nutzungsstatistiken
   helfen, die App zu verbessern, ohne Titel oder Suchbegriffe. Was du schaust,
   wird nie für Werbung genutzt. Dein Konto und alles darin löschst du in der
@@ -176,6 +175,183 @@ ORDENTLICH GEBAUT
 
 Katalogdaten von TMDB. Watch Guru wird von TMDB weder unterstützt noch
 zertifiziert.
+```
+
+## Store listing — Spanish
+
+Play locale `es-ES`. Paragraphs are on one line each so they paste as paragraphs.
+
+**App name**
+
+```
+Watch Guru
+```
+
+**Short description** (80 max)
+
+```
+Registra cada película y episodio que ves y sabe siempre qué ver después.
+```
+
+**Full description**
+
+```
+Watch Guru recuerda lo que has visto para que tú no tengas que hacerlo.
+
+¿Qué he visto ya, en qué episodio voy y qué veo ahora? Watch Guru responde a las tres preguntas en un solo lugar y con todos los servicios que usas, porque tu progreso es tuyo y no de la app que reprodujo el episodio.
+
+QUÉ HACE
+
+• Marca una película o un episodio como visto con un toque, desde la ficha del título o desde el widget de la pantalla de inicio.
+• A continuación: el episodio exacto por el que vas en cada serie que has empezado, sin tener que recordar el número de temporada.
+• Tu biblioteca por estado: Viendo, Pendientes, Visto, En pausa, Abandonado.
+• Puntúa lo que has visto y lleva un historial que puedes filtrar, buscar y editar.
+• Estadísticas y rachas: lo que has visto este mes, tu racha de días más larga y cómo ha cambiado lo que ves.
+
+DÓNDE VERLO
+
+Mira qué plataformas de streaming tienen un título en tu país: por suscripción, alquiler, compra, gratis o con anuncios. Dile a Watch Guru qué servicios ya pagas y aparecerán primero. Nunca se oculta nada, así que ves un título incluso la semana antes de que llegue a tu servicio.
+
+TRAE TU HISTORIAL
+
+• Conecta Plex, Jellyfin o Emby, y lo que termines allí quedará registrado aquí.
+• Conecta Trakt y tu historial viene contigo, junto con todo lo que registran en él muchas otras apps.
+• Importa un historial desde un archivo CSV.
+
+CON AMIGOS
+
+• Sigue a tus amigos y mira lo que han visto últimamente, solo si deciden compartirlo.
+• Recomienda una película o una serie a tus seguidores con una nota breve.
+• Haz un quiz sobre una serie o película famosa, o crea el tuyo para que lo hagan otros.
+• La sección Amigos es opcional. Compartir lo que ves está desactivado hasta que lo actives, y puedes bloquear o denunciar a cualquiera.
+
+BIEN HECHA
+
+• Un widget de verdad que marca un episodio como visto sin abrir la app.
+• Funciona sin conexión: tus cambios se guardan y se envían cuando vuelves a estar en línea.
+• Material 3 en toda la app, con colores dinámicos desde Android 12.
+• En español, inglés, alemán, francés y portugués.
+• Gratis, con un pequeño banner de publicidad. Unas estadísticas básicas de uso ayudan a mejorar la app, sin títulos ni búsquedas. Lo que ves nunca se usa para publicidad. Puedes borrar tu cuenta, y todo lo que contiene, desde la propia app.
+
+Datos del catálogo de TMDB. Watch Guru no está respaldada ni certificada por TMDB.
+```
+
+## Store listing — French
+
+Play locale `fr-FR`. Paragraphs are on one line each so they paste as paragraphs.
+
+**App name**
+
+```
+Watch Guru
+```
+
+**Short description** (80 max)
+
+```
+Suivez chaque film et épisode regardé, et sachez toujours quoi voir ensuite.
+```
+
+**Full description**
+
+```
+Watch Guru se souvient de ce que vous avez regardé, pour que vous n'ayez pas à le faire.
+
+Qu'ai-je déjà vu, à quel épisode en suis-je, et que regarder ensuite ? Watch Guru répond aux trois questions au même endroit, quels que soient vos services, parce que votre progression vous appartient, et non à l'app qui a lu l'épisode.
+
+CE QU'ELLE FAIT
+
+• Marquez un film ou un épisode comme vu d'un seul geste, depuis la fiche du titre ou le widget de l'écran d'accueil.
+• À suivre : l'épisode exact où vous en êtes, pour chaque série commencée, sans avoir à retenir le numéro de saison.
+• Votre bibliothèque par statut : En cours, À voir, Vu, En pause, Abandonné.
+• Notez ce que vous avez vu et gardez un historique que vous pouvez filtrer, rechercher et modifier.
+• Statistiques et jours d'affilée : ce que vous avez regardé ce mois-ci, votre plus longue suite de jours, l'évolution de vos habitudes.
+
+OÙ REGARDER
+
+Voyez quelles plateformes de streaming proposent un titre dans votre pays : abonnement, location, achat, gratuit ou avec publicité. Indiquez à Watch Guru les services auxquels vous êtes déjà abonné, et ils s'affichent en premier. Rien n'est jamais masqué : vous voyez un titre même la semaine avant son arrivée sur votre service.
+
+APPORTEZ VOTRE HISTORIQUE
+
+• Connectez Plex, Jellyfin ou Emby : ce que vous y terminez est enregistré ici.
+• Connectez Trakt et votre historique vous suit, avec tout ce que les nombreuses autres apps y enregistrent déjà.
+• Importez un historique depuis un fichier CSV.
+
+AVEC VOS AMIS
+
+• Suivez vos amis et voyez ce qu'ils ont regardé récemment, seulement s'ils choisissent de le partager.
+• Recommandez un film ou une série à vos abonnés avec un petit mot.
+• Faites un quiz sur une série ou un film célèbre, ou créez le vôtre pour les autres.
+• La section Amis est facultative. Le partage de ce que vous regardez reste désactivé jusqu'à ce que vous l'activiez, et vous pouvez bloquer ou signaler n'importe qui.
+
+BIEN CONÇUE
+
+• Un vrai widget qui marque un épisode comme vu sans ouvrir l'app.
+• Fonctionne hors connexion : vos modifications sont mises en attente et envoyées dès votre retour en ligne.
+• Material 3 partout, avec les couleurs dynamiques à partir d'Android 12.
+• En français, anglais, allemand, espagnol et portugais.
+• Gratuite, avec une petite bannière publicitaire. Des statistiques d'utilisation de base aident à améliorer l'app, sans titres ni recherches. Ce que vous regardez n'est jamais utilisé pour la publicité. Supprimez votre compte, et tout son contenu, depuis l'app.
+
+Données du catalogue fournies par TMDB. Watch Guru n'est ni approuvée ni certifiée par TMDB.
+```
+
+## Store listing — Portuguese (Brazil)
+
+Play locale `pt-BR`. Paragraphs are on one line each so they paste as paragraphs.
+
+**App name**
+
+```
+Watch Guru
+```
+
+**Short description** (80 max)
+
+```
+Acompanhe cada filme e episódio que você assiste e saiba o que ver a seguir.
+```
+
+**Full description**
+
+```
+O Watch Guru lembra o que você já assistiu, para você não precisar lembrar.
+
+O que eu já vi, em qual episódio estou e o que assisto agora? O Watch Guru responde às três perguntas em um só lugar, em todos os serviços que você usa, porque o seu progresso é seu, e não do app que reproduziu o episódio.
+
+O QUE ELE FAZ
+
+• Marque um filme ou episódio como assistido com um toque, na tela do título ou no widget da tela de início.
+• A seguir: o episódio exato em que você está em cada série que começou, sem precisar lembrar o número da temporada.
+• Sua biblioteca por status: Assistindo, Quero ver, Assistido, Pausado, Abandonado.
+• Avalie o que você assistiu e mantenha um histórico que você pode filtrar, pesquisar e editar.
+• Estatísticas e sequências: o que você assistiu neste mês, sua maior sequência de dias e como seus hábitos mudaram.
+
+ONDE ASSISTIR
+
+Veja quais serviços de streaming têm um título no seu país: por assinatura, aluguel, compra, grátis ou com anúncios. Diga ao Watch Guru quais serviços você já assina e eles aparecem primeiro. Nada fica escondido: você vê um título até na semana antes de ele chegar ao seu serviço.
+
+TRAGA SEU HISTÓRICO
+
+• Conecte Plex, Jellyfin ou Emby, e o que você terminar lá fica registrado aqui.
+• Conecte o Trakt e seu histórico vem junto, com tudo o que muitos outros apps já registram nele.
+• Importe um histórico de um arquivo CSV.
+
+COM AMIGOS
+
+• Siga seus amigos e veja o que eles assistiram recentemente, só se eles quiserem compartilhar.
+• Recomende um filme ou uma série para seus seguidores com uma nota curta.
+• Faça um quiz sobre uma série ou filme famoso, ou crie o seu para outras pessoas.
+• A seção Amigos é opcional. Compartilhar o que você assiste fica desligado até você ativar, e você pode bloquear ou denunciar qualquer pessoa.
+
+BEM FEITO
+
+• Um widget de verdade que marca um episódio como assistido sem abrir o app.
+• Funciona offline: suas alterações ficam guardadas e são enviadas quando você volta a ficar online.
+• Material 3 em todo o app, com cores dinâmicas a partir do Android 12.
+• Em português, inglês, alemão, espanhol e francês.
+• Grátis, com um pequeno banner de anúncio. Estatísticas básicas de uso ajudam a melhorar o app, sem títulos nem pesquisas. O que você assiste nunca é usado para anúncios. Exclua sua conta, e tudo o que há nela, dentro do próprio app.
+
+Dados do catálogo fornecidos pelo TMDB. O Watch Guru não é endossado nem certificado pelo TMDB.
 ```
 
 ## The account these are for

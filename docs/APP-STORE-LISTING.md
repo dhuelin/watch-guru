@@ -97,6 +97,78 @@ serien,filme,tracker,folgen,merkliste,staffel,fortschritt,streaming,verlauf,widg
 **Description:** the German Play description, with the Material 3 line replaced
 by `• Für iOS gebaut, mit Widget und „Mit Apple anmelden“.`
 
+## Listing — Spanish
+
+App Store locale `es-ES`.
+
+**Subtitle**
+
+```
+Sigue tus películas y series
+```
+
+**Promotional text**
+
+```
+Sabe siempre en qué episodio vas. Marca películas y episodios como vistos con un toque, mira dónde verlos y guarda todo tu historial en un solo lugar.
+```
+
+**Keywords**
+
+```
+seguimiento,capítulos,episodios,pendientes,temporadas,pelis,cine,tv,historial,widget,streaming
+```
+
+**Description:** the Spanish Play description, with the line starting `Material 3 en toda la app` replaced by `• Hecha para iOS, con widget en la pantalla de inicio e «Iniciar sesión con Apple».`
+
+## Listing — French
+
+App Store locale `fr-FR`.
+
+**Subtitle**
+
+```
+Suivez vos films et séries
+```
+
+**Promotional text**
+
+```
+Sachez toujours à quel épisode vous en êtes. Marquez films et épisodes comme vus d'un geste, voyez où les regarder et gardez tout votre historique au même endroit.
+```
+
+**Keywords**
+
+```
+suivi,épisodes,saisons,tv,regarder,progression,streaming,historique,widget,cinéma,tracker,liste
+```
+
+**Description:** the French Play description, with the line starting `Material 3 partout` replaced by `• Conçue pour iOS, avec un widget sur l'écran d'accueil et « Se connecter avec Apple ».`
+
+## Listing — Portuguese (Brazil)
+
+App Store locale `pt-BR`.
+
+**Subtitle**
+
+```
+Acompanhe filmes e séries
+```
+
+**Promotional text**
+
+```
+Saiba sempre em qual episódio você está. Marque filmes e episódios como assistidos com um toque, veja onde assistir e guarde todo o seu histórico em um só lugar.
+```
+
+**Keywords**
+
+```
+tracker,episódios,temporadas,assistir,progresso,streaming,histórico,widget,tv,cinema,lista
+```
+
+**Description:** the Portuguese (Brazil) Play description, with the line starting `Material 3 em todo o app` replaced by `• Feito para iOS, com widget na tela de início e “Iniciar sessão com a Apple”.`
+
 ## App information
 
 | Field | Value |
