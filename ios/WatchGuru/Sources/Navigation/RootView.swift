@@ -101,9 +101,6 @@ struct RootView: View {
                 // set apart at the trailing end of the bar on iOS 26 and at
                 // the top of the iPad sidebar, as in Music and TV.
                 Tab(value: AppTab.search, role: .search) {
-                    NavigationStack { SearchView() }.syncStatus().adBanner()
-
-                Tab("Search", systemImage: "magnifyingglass", value: AppTab.search) {
                     NavigationStack { SearchView() }.undoBanner().syncStatus().adBanner()
                 }
                 Tab("Library", systemImage: "books.vertical", value: AppTab.library) {
