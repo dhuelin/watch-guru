@@ -33,7 +33,7 @@
     <!-- After ticking an episode with unwatched ones before it. %1$d = how many, %2$s = the episode ticked, e.g. S02E03. -->
     <plurals name="catch_up_offer">
         <item quantity="one">Marquer aussi %1$d épisode avant %2$s ?</item>
-        <item quantity="many">Marquer aussi les %1$d d\\'épisodes avant %2$s ?</item>
+        <item quantity="many">Marquer aussi les %1$d d\'épisodes avant %2$s ?</item>
         <item quantity="other">Marquer aussi les %1$d épisodes avant %2$s ?</item>
     </plurals>
     <string name="action_add_to_library">Ajouter à la bibliothèque</string>
@@ -954,7 +954,7 @@
     <string name="friends_watched_two">%1$s et %2$s l\'ont vu</string>
     <plurals name="friends_watched_many">
         <item quantity="one">%1$s et %2$d autre l\'ont vu</item>
-        <item quantity="many">%1$s et %2$d d\\'autres l\'ont vu</item>
+        <item quantity="many">%1$s et %2$d d\'autres l\'ont vu</item>
         <item quantity="other">%1$s et %2$d autres l\'ont vu</item>
     </plurals>
     <plurals name="friends_watched_episodes">
