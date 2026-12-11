@@ -155,8 +155,9 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
     /// The anchor whose menu is open.
     private weak var active: MenuAnchorView?
     /// The picture that lifts, taken as the menu opens and reused as it
-    /// closes: by then the window holds the menu's blur as well.
-    private var snapshot: UIView?
+    /// closes: by then the window holds the menu's blur as well. An image,
+    /// so each preview gets a fresh view of its own.
+    private var snapshot: UIImage?
 
     /// The scroll view's registry, made and installed on first use.
     static func of(_ scrollView: UIScrollView) -> MenuRegistry {
@@ -164,6 +165,12 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
             .compactMap({ ($0 as? UIContextMenuInteraction)?.delegate as? MenuRegistry })
             .first {
             return existing
+        }
+        // An interaction whose registry has gone would only compete with
+        // the new one for the long press.
+        for stale in scrollView.interactions
+        where (stale as? UIContextMenuInteraction).map({ $0.delegate == nil }) == true {
+            scrollView.removeInteraction(stale)
         }
         let registry = MenuRegistry()
         let interaction = UIContextMenuInteraction(delegate: registry)
@@ -176,11 +183,11 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
     /// Takes a title out; the last one out takes the interaction with it.
     func remove(_ anchor: MenuAnchorView) {
         anchors.remove(anchor)
-        // A turn later, so a menu still animating away keeps its interaction,
-        // and a list that was only pushed under the details and comes straight
-        // back keeps it too.
-        Task { @MainActor [weak self] in
-            guard let self, self.anchors.allObjects.isEmpty,
+        // A turn later, so a list whose rows are only being swapped (new
+        // results, a reused cell) keeps its interaction. Held strongly until
+        // then: the anchors that held the registry are gone.
+        Task { @MainActor in
+            guard self.anchors.allObjects.isEmpty,
                   let scrollView = self.scrollView, let interaction = self.interaction
             else { return }
             scrollView.removeInteraction(interaction)
@@ -201,11 +208,10 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
         active = anchor
         // Of the scroll view's content only, so no bar or glass over it comes
         // along.
-        snapshot = view.resizableSnapshotView(
-            from: anchor.convert(anchor.bounds, to: view),
-            afterScreenUpdates: false,
-            withCapInsets: .zero
-        )
+        let rect = anchor.convert(anchor.bounds, to: view)
+        snapshot = UIGraphicsImageRenderer(bounds: rect).image { _ in
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
+        }
         return UIContextMenuConfiguration(
             identifier: nil,
             // UIKit calls both on the main thread; the SDK does not say so in
@@ -229,6 +235,26 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
     ) {
         animator.preferredCommitStyle = .pop
         active?.menu?.open()
+    }
+
+    /// Lets go of the picture once the menu has gone.
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        if let animator {
+            animator.addCompletion { [weak self] in
+                MainActor.assumeIsolated { self?.release() }
+            }
+        } else {
+            release()
+        }
+    }
+
+    private func release() {
+        snapshot = nil
+        active = nil
     }
 
     func contextMenuInteraction(
@@ -292,14 +318,17 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
     /// into: a picture of the card or poster as it was on screen, its card
     /// colour included, which the list draws behind the row.
     private func targetedPreview() -> UITargetedPreview? {
-        guard let anchor = active, anchor.window != nil, let snapshot else { return nil }
+        // Not when the title has left the screen meanwhile (a status change
+        // that moved it out of a filter): UIKit then fades the menu instead.
+        guard let anchor = active, anchor.isShown, let snapshot else { return nil }
         let parameters = UIPreviewParameters()
         parameters.backgroundColor = .clear
         parameters.visiblePath = UIBezierPath(
             roundedRect: anchor.bounds, cornerRadius: anchor.menu?.cornerRadius ?? 0)
-        snapshot.frame = anchor.bounds
+        let picture = UIImageView(image: snapshot)
+        picture.frame = anchor.bounds
         let target = UIPreviewTarget(
             container: anchor, center: CGPoint(x: anchor.bounds.midX, y: anchor.bounds.midY))
-        return UITargetedPreview(view: snapshot, parameters: parameters, target: target)
+        return UITargetedPreview(view: picture, parameters: parameters, target: target)
     }
 }
