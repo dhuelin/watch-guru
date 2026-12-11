@@ -600,7 +600,6 @@
 "No viewing matches that search." = "Nenhuma exibição corresponde a essa busca.";
 "That could not be saved. Please try again." = "Não foi possível salvar. Tente novamente.";
 "Last synced %@" = "Última sincronização %@";
-"Recorded 1 viewing." = "1 exibição registrada.";
 "Recorded %lld viewings." = "%lld exibições registradas.";
 "Could not be matched: %@" = "Não foi possível associar: %@";
 "Region" = "Região";
@@ -842,7 +841,6 @@
 "Discard your changes?" = "Descartar suas alterações?";
 "Spoilers" = "Spoilers";
 "Hidden" = "Oculto";
-"Rated %@ of 5 by 1 player" = "Nota %@ de 5 por 1 jogador";
 "This quiz goes up to season %lld, and you haven't watched that far yet." = "Este quiz vai até a temporada %lld, e você ainda não chegou lá.";
 "Friends is not available" = "Amigos não está disponível";
 "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "Um moderador removeu esta conta de Amigos por violar as diretrizes da comunidade. Todo o resto do Watch Guru funciona como antes. Se você acha que é um engano, escreva para support@huelin.dev.";
@@ -864,7 +862,6 @@
 "%lld selected" = "Selecionados: %lld";
 "On your watchlist" = "Em Quero ver";
 "Remove %lld titles from your library?" = "Remover %lld títulos da sua biblioteca?";
-"Remove 1 title from your library?" = "Remover 1 título da sua biblioteca?";
 "Their status and your ratings go with them. Your viewing history is kept." = "O status e as suas notas vão junto. Seu histórico de exibição é mantido.";
 "Nothing watched" = "Nada assistido";
 
@@ -904,8 +901,6 @@
 "%@. Undo is available." = "%@. Dá para desfazer.";
 "Marked %@ watched" = "%@ marcado como assistido";
 "Marked %@ of %@ watched" = "%1$@ de %2$@ marcado como assistido";
-"Marked 1 episode watched" = "1 episódio marcado como assistido";
-"Marked 1 episode of %@ watched" = "1 episódio de %@ marcado como assistido";
 "Marked %lld episodes watched" = "%lld episódios marcados como assistidos";
 "Marked %lld episodes of %@ watched" = "%1$lld episódios de %2$@ marcados como assistidos";
 "Couldn't undo that. Try again from the title." = "Não foi possível desfazer. Tente de novo pelo título.";

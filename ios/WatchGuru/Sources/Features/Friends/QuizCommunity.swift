@@ -96,9 +96,7 @@ struct StarsSummary: View {
             }
             .font(.caption)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(count == 1
-                ? Text("Rated \(average.formatted(.number.precision(.fractionLength(1)))) of 5 by 1 player")
-                : Text("Rated \(average.formatted(.number.precision(.fractionLength(1)))) of 5 by \(count) players"))
+            .accessibilityLabel(Text("Rated \(average.formatted(.number.precision(.fractionLength(1)))) of 5 by \(count) players"))
         }
     }
 }

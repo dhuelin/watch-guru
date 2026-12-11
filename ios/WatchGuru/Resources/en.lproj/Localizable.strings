@@ -600,7 +600,6 @@
 "No viewing matches that search." = "No viewing matches that search.";
 "That could not be saved. Please try again." = "That could not be saved. Please try again.";
 "Last synced %@" = "Last synced %@";
-"Recorded 1 viewing." = "Recorded 1 viewing.";
 "Recorded %lld viewings." = "Recorded %lld viewings.";
 "Could not be matched: %@" = "Could not be matched: %@";
 "Region" = "Region";
@@ -842,7 +841,6 @@
 "Discard your changes?" = "Discard your changes?";
 "Spoilers" = "Spoilers";
 "Hidden" = "Hidden";
-"Rated %@ of 5 by 1 player" = "Rated %@ of 5 by 1 player";
 "This quiz goes up to season %lld, and you haven't watched that far yet." = "This quiz goes up to season %lld, and you haven't watched that far yet.";
 "Friends is not available" = "Friends is not available";
 "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev.";
@@ -864,7 +862,6 @@
 "%lld selected" = "%lld selected";
 "On your watchlist" = "On your watchlist";
 "Remove %lld titles from your library?" = "Remove %lld titles from your library?";
-"Remove 1 title from your library?" = "Remove 1 title from your library?";
 "Their status and your ratings go with them. Your viewing history is kept." = "Their status and your ratings go with them. Your viewing history is kept.";
 "Nothing watched" = "Nothing watched";
 
@@ -904,8 +901,6 @@
 "%@. Undo is available." = "%@. Undo is available.";
 "Marked %@ watched" = "Marked %@ watched";
 "Marked %@ of %@ watched" = "Marked %1$@ of %2$@ watched";
-"Marked 1 episode watched" = "Marked 1 episode watched";
-"Marked 1 episode of %@ watched" = "Marked 1 episode of %@ watched";
 "Marked %lld episodes watched" = "Marked %lld episodes watched";
 "Marked %lld episodes of %@ watched" = "Marked %1$lld episodes of %2$@ watched";
 "Couldn't undo that. Try again from the title." = "Couldn't undo that. Try again from the title.";

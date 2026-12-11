@@ -2,7 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Counts by the language's own plural rules (#244). A key here wins over
      the same key in Localizable.strings, which keeps the "other" form for
-     the catalogue checks. -->
+     the catalogue checks. Whole sentences with numbered arguments, so a
+     language can agree the rest of the sentence with the count. -->
 <plist version="1.0">
 <dict>
 	<key>%lld viewings</key>
@@ -115,6 +116,86 @@
 			<string>Recomendado para %lld pessoa</string>
 			<key>other</key>
 			<string>Recomendado para %lld pessoas</string>
+		</dict>
+	</dict>
+	<key>Remove %lld titles from your library?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Remover %lld título da sua biblioteca?</string>
+			<key>other</key>
+			<string>Remover %lld títulos da sua biblioteca?</string>
+		</dict>
+	</dict>
+	<key>Marked %lld episodes watched</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld episódio marcado como assistido</string>
+			<key>other</key>
+			<string>%lld episódios marcados como assistidos</string>
+		</dict>
+	</dict>
+	<key>Marked %lld episodes of %@ watched</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$lld episódio de %2$@ marcado como assistido</string>
+			<key>other</key>
+			<string>%1$lld episódios de %2$@ marcados como assistidos</string>
+		</dict>
+	</dict>
+	<key>Rated %@ of 5 by %lld players</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Nota %1$@ de 5 por %2$lld jogador</string>
+			<key>other</key>
+			<string>Nota %1$@ de 5 por %2$lld jogadores</string>
+		</dict>
+	</dict>
+	<key>Recorded %lld viewings.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld exibição registrada.</string>
+			<key>other</key>
+			<string>%lld exibições registradas.</string>
 		</dict>
 	</dict>
 </dict>

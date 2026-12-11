@@ -586,7 +586,6 @@
 "No viewing matches that search." = "Keine Sichtung passt zu dieser Suche.";
 "That could not be saved. Please try again." = "Das konnte nicht gespeichert werden. Bitte versuch es noch einmal.";
 "Last synced %@" = "Zuletzt synchronisiert %@";
-"Recorded 1 viewing." = "1 Sichtung erfasst.";
 "Recorded %lld viewings." = "%lld Sichtungen erfasst.";
 "Could not be matched: %@" = "Konnte nicht zugeordnet werden: %@";
 "App language" = "App-Sprache";
@@ -833,7 +832,6 @@
 "Discard your changes?" = "Änderungen verwerfen?";
 "Spoilers" = "Spoiler";
 "Hidden" = "Ausgeblendet";
-"Rated %@ of 5 by 1 player" = "Mit %@ von 5 bewertet von 1 Spieler";
 "This quiz goes up to season %lld, and you haven't watched that far yet." = "Dieses Quiz reicht bis Staffel %lld, und so weit hast du noch nicht geschaut.";
 "Friends is not available" = "Freunde ist nicht verfügbar";
 "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "Ein Moderator hat dieses Konto wegen Verstößen gegen die Community-Richtlinien von Freunde ausgeschlossen. Alles andere in Watch Guru funktioniert wie bisher. Falls das ein Irrtum ist, schreib an support@huelin.dev.";
@@ -855,7 +853,6 @@
 "%lld selected" = "%lld ausgewählt";
 "On your watchlist" = "Auf deiner Merkliste";
 "Remove %lld titles from your library?" = "%lld Titel aus der Bibliothek entfernen?";
-"Remove 1 title from your library?" = "1 Titel aus der Bibliothek entfernen?";
 "Their status and your ratings go with them. Your viewing history is kept." = "Status und Bewertungen werden mit entfernt. Dein Verlauf bleibt erhalten.";
 "Nothing watched" = "Nichts gesehen";
 
@@ -895,8 +892,6 @@
 "%@. Undo is available." = "%@. Rückgängig machen ist möglich.";
 "Marked %@ watched" = "%@ als gesehen markiert";
 "Marked %@ of %@ watched" = "%1$@ von %2$@ als gesehen markiert";
-"Marked 1 episode watched" = "1 Folge als gesehen markiert";
-"Marked 1 episode of %@ watched" = "1 Folge von %@ als gesehen markiert";
 "Marked %lld episodes watched" = "%lld Folgen als gesehen markiert";
 "Marked %lld episodes of %@ watched" = "%1$lld Folgen von %2$@ als gesehen markiert";
 "Couldn't undo that. Try again from the title." = "Das ließ sich nicht rückgängig machen. Versuche es im Titel erneut.";

@@ -275,7 +275,5 @@ func selectionTitle(_ count: Int) -> String {
 
 /// The question before a selection is removed, with one title said as one.
 func bulkRemovalQuestion(_ count: Int) -> String {
-    count == 1
-        ? String(localized: "Remove 1 title from your library?")
-        : String(localized: "Remove \(count) titles from your library?")
+    String(localized: "Remove \(count) titles from your library?")
 }
