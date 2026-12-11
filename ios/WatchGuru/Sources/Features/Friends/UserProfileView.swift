@@ -187,7 +187,7 @@ struct UserProfileView: View {
                                     await session.refreshFriendsBadge()
                                 }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .prominentAction()
                         }
                         .disabled(isBusy)
                     }

@@ -128,7 +128,7 @@ struct SelectionMark: View {
         Group {
             if isSelected {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.white, Color.accentColor)
+                    .foregroundStyle(Color.onAccent, Color.accentColor)
             } else {
                 Image(systemName: "circle")
                     .foregroundStyle(onArtwork ? Color.white : Color.secondary)

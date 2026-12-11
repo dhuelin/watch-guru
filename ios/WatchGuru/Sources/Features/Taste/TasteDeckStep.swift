@@ -154,7 +154,7 @@ struct TasteDeckStep: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     Button("See your taste", action: done)
-                        .buttonStyle(.borderedProminent)
+                        .prominentAction()
                         .buttonBorderShape(.capsule)
                 }
                 .padding(32)
@@ -540,7 +540,7 @@ private struct TasteDetailsSheet: View {
             .buttonStyle(.bordered)
             .tint(Color.caution)
         Button("Watchlist") { decide(.want) }
-            .buttonStyle(.borderedProminent)
+            .prominentAction()
         Button("Watched") { decide(.seen) }
             .buttonStyle(.bordered)
             .tint(Color.positive)
