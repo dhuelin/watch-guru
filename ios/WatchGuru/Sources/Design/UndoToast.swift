@@ -80,7 +80,12 @@ final class UndoCenter {
     /// The banner's Undo: through the undo manager when this is its newest
     /// step, so shake afterwards does not offer it again; directly otherwise.
     func undoFromBanner(_ id: UUID) {
-        if registered.last == id, let undoManager, undoManager.canUndo {
+        // Only when the top step is really ours: typing a note in the log
+        // sheet registers with the same manager, and undoing that instead
+        // would leave the episode marked.
+        if registered.last == id, let undoManager, undoManager.canUndo,
+           !undoManager.isUndoing, !undoManager.isRedoing,
+           undoManager.undoActionName == String(localized: "Mark watched") {
             undoManager.undo()
         } else {
             perform(id)
