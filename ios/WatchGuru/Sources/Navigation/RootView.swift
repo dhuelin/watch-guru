@@ -11,6 +11,7 @@ struct RootView: View {
     @Environment(Session.self) private var session
     @Environment(AdsConsent.self) private var ads
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.undoManager) private var undoManager
     @State private var showTasteSetup = false
     /// The tab on screen; a link to a title switches to Home, which shows it.
     @State private var tab = AppTab.home
@@ -53,6 +54,12 @@ struct RootView: View {
                 await ads.gather()
             }
         }
+        // Shake, three-finger swipe and ⌘Z undo a mark (#224).
+        .onAppear { session.undo.undoManager = undoManager }
+        // Signed out or expired: the tabs go, and so do their undos, so the
+        // next person on a shared phone cannot shake away this one's marks.
+        .onDisappear { session.undo.reset() }
+        .onChange(of: undoManager) { _, manager in session.undo.undoManager = manager }
         // Said once when changes start waiting, rather than by the line in
         // each of five tabs.
         .onChange(of: session.pendingChanges) { before, now in
@@ -85,20 +92,20 @@ struct RootView: View {
                 // HomeView brings its own container: a split view at regular
                 // width.
                 Tab("Home", systemImage: "house", value: AppTab.home) {
-                    HomeView().syncStatus().adBanner()
+                    HomeView().undoBanner().syncStatus().adBanner()
                 }
                 Tab("Search", systemImage: "magnifyingglass", value: AppTab.search) {
-                    NavigationStack { SearchView() }.syncStatus().adBanner()
+                    NavigationStack { SearchView() }.undoBanner().syncStatus().adBanner()
                 }
                 Tab("Library", systemImage: "books.vertical", value: AppTab.library) {
-                    NavigationStack { LibraryView() }.syncStatus().adBanner()
+                    NavigationStack { LibraryView() }.undoBanner().syncStatus().adBanner()
                 }
                 Tab("Friends", systemImage: "person.2", value: AppTab.friends) {
-                    NavigationStack { FriendsView() }.syncStatus().adBanner()
+                    NavigationStack { FriendsView() }.undoBanner().syncStatus().adBanner()
                 }
                 .badge(session.friendsBadge)
                 Tab("Profile", systemImage: "person", value: AppTab.profile) {
-                    NavigationStack { ProfileView() }.syncStatus().adBanner()
+                    NavigationStack { ProfileView() }.undoBanner().syncStatus().adBanner()
                 }
             }
             // A tab bar on iPhone and in compact width, a sidebar on iPad at
@@ -107,24 +114,24 @@ struct RootView: View {
         } else {
             TabView(selection: $tab) {
                 HomeView()
-                    .syncStatus().adBanner()
+                    .undoBanner().syncStatus().adBanner()
                     .tag(AppTab.home)
                     .tabItem { Label("Home", systemImage: "house") }
                 NavigationStack { SearchView() }
-                    .syncStatus().adBanner()
+                    .undoBanner().syncStatus().adBanner()
                     .tag(AppTab.search)
                     .tabItem { Label("Search", systemImage: "magnifyingglass") }
                 NavigationStack { LibraryView() }
-                    .syncStatus().adBanner()
+                    .undoBanner().syncStatus().adBanner()
                     .tag(AppTab.library)
                     .tabItem { Label("Library", systemImage: "books.vertical") }
                 NavigationStack { FriendsView() }
-                    .syncStatus().adBanner()
+                    .undoBanner().syncStatus().adBanner()
                     .tag(AppTab.friends)
                     .tabItem { Label("Friends", systemImage: "person.2") }
                     .badge(session.friendsBadge)
                 NavigationStack { ProfileView() }
-                    .syncStatus().adBanner()
+                    .undoBanner().syncStatus().adBanner()
                     .tag(AppTab.profile)
                     .tabItem { Label("Profile", systemImage: "person") }
             }

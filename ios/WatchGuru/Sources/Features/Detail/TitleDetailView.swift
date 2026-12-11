@@ -107,6 +107,8 @@ struct TitleDetailView: View {
                     },
                     markNext: { Task { await model.markNextEpisodeWatched() } }
                 )
+                // The sheet covers the tab's banner, so it carries its own.
+                .undoBanner()
             }
         }
         .sheet(item: $openEpisode) { route in
@@ -121,6 +123,7 @@ struct TitleDetailView: View {
                     isMarking: model.isMarking,
                     toggleWatched: { Task { await model.toggleEpisode(episode, offerCatchUp: false) } }
                 )
+                .undoBanner()
             }
         }
         .navigationDestination(item: $quizRoute) { QuizDestination(route: $quizRoute, value: $0) }
@@ -182,6 +185,7 @@ struct TitleDetailView: View {
         .task {
             if model == nil {
                 let created = TitleDetailModel(client: session.client, offline: session.offline, titleId: titleId)
+                created.undo = session.undo
                 seenWatchRevision = session.watchRevision
                 created.onWatched = { [session] in
                     session.watchRevision += 1

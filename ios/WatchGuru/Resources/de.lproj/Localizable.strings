@@ -886,6 +886,18 @@
 "Expanded" = "Ausgeklappt";
 "Collapsed" = "Eingeklappt";
 
+/* Undo after marking watched (#224) */
+"Undo" = "Rückgängig";
+"Undone" = "Rückgängig gemacht";
+"%@. Undo is available." = "%@. Rückgängig machen ist möglich.";
+"Marked %@ watched" = "%@ als gesehen markiert";
+"Marked %@ of %@ watched" = "%1$@ von %2$@ als gesehen markiert";
+"Marked 1 episode watched" = "1 Folge als gesehen markiert";
+"Marked 1 episode of %@ watched" = "1 Folge von %@ als gesehen markiert";
+"Marked %lld episodes watched" = "%lld Folgen als gesehen markiert";
+"Marked %lld episodes of %@ watched" = "%1$lld Folgen von %2$@ als gesehen markiert";
+"Couldn't undo that. Try again from the title." = "Das ließ sich nicht rückgängig machen. Versuche es im Titel erneut.";
+
 /* Long-press menus (#229) */
 "Unlike" = "Gefällt mir nicht mehr";
 "View profile" = "Profil ansehen";
