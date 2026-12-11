@@ -12,6 +12,8 @@ struct RootView: View {
     @Environment(AdsConsent.self) private var ads
     @Environment(\.scenePhase) private var scenePhase
     @State private var showTasteSetup = false
+    /// The tab on screen; a link to a title switches to Home, which shows it.
+    @State private var tab = AppTab.home
 
     var body: some View {
         tabs
@@ -61,6 +63,9 @@ struct RootView: View {
                     : String(localized: "\(now) changes waiting to sync")
             ).post()
         }
+        .onChange(of: DeepLinks.shared.pendingTitleId, initial: true) { _, id in
+            if id != nil { tab = .home }
+        }
         .fullScreenCover(isPresented: $showTasteSetup, onDismiss: {
             Task { await ads.gather() }
         }) {
@@ -76,23 +81,23 @@ struct RootView: View {
     @ViewBuilder
     private var tabs: some View {
         if #available(iOS 18, *) {
-            TabView {
+            TabView(selection: $tab) {
                 // HomeView brings its own container: a split view at regular
                 // width.
-                Tab("Home", systemImage: "house") {
+                Tab("Home", systemImage: "house", value: AppTab.home) {
                     HomeView().syncStatus().adBanner()
                 }
-                Tab("Search", systemImage: "magnifyingglass") {
+                Tab("Search", systemImage: "magnifyingglass", value: AppTab.search) {
                     NavigationStack { SearchView() }.syncStatus().adBanner()
                 }
-                Tab("Library", systemImage: "books.vertical") {
+                Tab("Library", systemImage: "books.vertical", value: AppTab.library) {
                     NavigationStack { LibraryView() }.syncStatus().adBanner()
                 }
-                Tab("Friends", systemImage: "person.2") {
+                Tab("Friends", systemImage: "person.2", value: AppTab.friends) {
                     NavigationStack { FriendsView() }.syncStatus().adBanner()
                 }
                 .badge(session.friendsBadge)
-                Tab("Profile", systemImage: "person") {
+                Tab("Profile", systemImage: "person", value: AppTab.profile) {
                     NavigationStack { ProfileView() }.syncStatus().adBanner()
                 }
             }
@@ -100,26 +105,36 @@ struct RootView: View {
             // regular width, switchable by the user.
             .tabViewStyle(.sidebarAdaptable)
         } else {
-            TabView {
+            TabView(selection: $tab) {
                 HomeView()
                     .syncStatus().adBanner()
+                    .tag(AppTab.home)
                     .tabItem { Label("Home", systemImage: "house") }
                 NavigationStack { SearchView() }
                     .syncStatus().adBanner()
+                    .tag(AppTab.search)
                     .tabItem { Label("Search", systemImage: "magnifyingglass") }
                 NavigationStack { LibraryView() }
                     .syncStatus().adBanner()
+                    .tag(AppTab.library)
                     .tabItem { Label("Library", systemImage: "books.vertical") }
                 NavigationStack { FriendsView() }
                     .syncStatus().adBanner()
+                    .tag(AppTab.friends)
                     .tabItem { Label("Friends", systemImage: "person.2") }
                     .badge(session.friendsBadge)
                 NavigationStack { ProfileView() }
                     .syncStatus().adBanner()
+                    .tag(AppTab.profile)
                     .tabItem { Label("Profile", systemImage: "person") }
             }
         }
     }
+}
+
+/// The five tabs, for selection.
+enum AppTab: Hashable {
+    case home, search, library, friends, profile
 }
 
 /// "Some of what you did is not on the server yet."
