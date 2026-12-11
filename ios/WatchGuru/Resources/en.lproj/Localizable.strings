@@ -895,6 +895,10 @@
 "Expanded" = "Expanded";
 "Collapsed" = "Collapsed";
 
+/* Long-press menus (#229) */
+"Unlike" = "Unlike";
+"View profile" = "View profile";
+
 /* Series bell asks for notification permission (#225) */
 "Notifications are off" = "Notifications are off";
 "To hear about new episodes, allow notifications for Watch Guru in Settings." = "To hear about new episodes, allow notifications for Watch Guru in Settings.";

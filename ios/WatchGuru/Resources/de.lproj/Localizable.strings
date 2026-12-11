@@ -886,6 +886,10 @@
 "Expanded" = "Ausgeklappt";
 "Collapsed" = "Eingeklappt";
 
+/* Long-press menus (#229) */
+"Unlike" = "Gefällt mir nicht mehr";
+"View profile" = "Profil ansehen";
+
 /* Series bell asks for notification permission (#225) */
 "Notifications are off" = "Benachrichtigungen sind aus";
 "To hear about new episodes, allow notifications for Watch Guru in Settings." = "Erlaube Benachrichtigungen für Watch Guru in den Einstellungen, um von neuen Folgen zu erfahren.";
