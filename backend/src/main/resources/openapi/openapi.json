@@ -1742,13 +1742,6 @@
             "description" : "The profile"
           },
           "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PublicProfileResponse"
-                }
-              }
-            },
             "description" : "No such page: unknown, switched off, private, hidden or banned"
           }
         },

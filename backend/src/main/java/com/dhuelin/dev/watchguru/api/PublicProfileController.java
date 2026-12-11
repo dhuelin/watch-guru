@@ -8,6 +8,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
 import com.dhuelin.dev.watchguru.tracking.favourites.FavouriteStore;
 import com.dhuelin.dev.watchguru.tracking.service.StatsService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import java.time.Duration;
@@ -56,7 +57,8 @@ public class PublicProfileController {
     @Operation(operationId = "getPublicProfile", summary = "A public web profile; 404 unless its owner turned it on")
     @SecurityRequirements
     @ApiResponse(responseCode = "200", description = "The profile")
-    @ApiResponse(responseCode = "404", description = "No such page: unknown, switched off, private, hidden or banned")
+    @ApiResponse(responseCode = "404", description = "No such page: unknown, switched off, private, hidden or banned",
+            content = @Content)
     public ResponseEntity<Responses.PublicProfileResponse> profile(@PathVariable String handle) {
         SocialService.PublicView view = social.publicProfile(handle);
         long userId = view.profile().userId();

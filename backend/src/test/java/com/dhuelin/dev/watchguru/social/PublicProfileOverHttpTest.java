@@ -139,6 +139,10 @@ class PublicProfileOverHttpTest {
                         INSERT INTO social_sanction (user_id, hidden_at, created_at)
                         SELECT user_id, now(), now() FROM social_profile WHERE handle = ?""", handle);
         page(handle).andExpect(status().isNotFound());
+        jdbc.update("""
+                        UPDATE social_sanction SET hidden_at = NULL, banned_at = now()
+                        WHERE user_id = (SELECT user_id FROM social_profile WHERE handle = ?)""", handle);
+        page(handle).andExpect(status().isNotFound());
 
         page("nobody_" + seed).andExpect(status().isNotFound());
     }
