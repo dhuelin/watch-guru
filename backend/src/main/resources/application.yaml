@@ -226,7 +226,7 @@ watch-guru:
     # Languages, besides the default, that titles, plots and episode names are
     # translated into for apps running in them. Matches the languages both
     # apps ship; add one here when an app gains it (docs/LOCALISATION.md).
-    content-languages: ${WATCH_GURU_CONTENT_LANGUAGES:de}
+    content-languages: ${WATCH_GURU_CONTENT_LANGUAGES:de,es,fr,pt}
   social:
     # Friends (#90): profiles, following, blocking, reporting. Off hides it in
     # both apps without a new build; see docs/MODERATION.md.

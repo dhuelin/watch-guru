@@ -545,7 +545,19 @@ public class TmdbMetadataProvider implements MetadataProvider {
     }
 
     private String language(String language) {
-        return language == null || language.isBlank() ? properties.defaultLanguage() : language;
+        return tmdbLanguage(language, properties.defaultLanguage());
+    }
+
+    /**
+     * The {@code language} TMDB is asked for. TMDB keeps Brazilian and European
+     * Portuguese apart, and a bare {@code pt} picks whichever it finds first;
+     * the apps' Portuguese is Brazilian, so {@code pt} becomes {@code pt-BR}.
+     */
+    static String tmdbLanguage(String language, String defaultLanguage) {
+        if (language == null || language.isBlank()) {
+            return defaultLanguage;
+        }
+        return "pt".equalsIgnoreCase(language) ? "pt-BR" : language;
     }
 
     private String region(String region) {

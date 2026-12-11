@@ -1,15 +1,16 @@
 # Localisation
 
-Watch Guru ships in **English and German**. This is the shape of that, and the
-decisions inside it that are not obvious.
+Watch Guru ships in **English, German, Spanish, French and Brazilian
+Portuguese** (Spanish, French and Portuguese since #253). This is the shape of
+that, and the decisions inside it that are not obvious.
 
 ## Where the copy lives
 
-| Bundle | Base | German |
+| Bundle | Base | Translations |
 |---|---|---|
-| Android app | `android/app/src/main/res/values/strings.xml` | `values-de/strings.xml` |
-| iOS app | `ios/WatchGuru/Resources/en.lproj/Localizable.strings` | `de.lproj/` |
-| iOS widget | `ios/WatchGuruWidgets/Resources/en.lproj/Localizable.strings` | `de.lproj/` |
+| Android app | `android/app/src/main/res/values/strings.xml` | `values-de`, `values-es`, `values-fr`, `values-pt` |
+| iOS app | `ios/WatchGuru/Resources/en.lproj/Localizable.strings` | `de.lproj`, `es.lproj`, `fr.lproj`, `pt-BR.lproj` |
+| iOS widget | `ios/WatchGuruWidgets/Resources/en.lproj/Localizable.strings` | the same four |
 
 Three catalogues, not two, and the third is not an oversight: a widget
 extension is its own bundle, a literal is looked up in the bundle it was
@@ -219,15 +220,35 @@ the same check is Xcode's scheme option Run, Options, App Language, *Double-Leng
 Pseudolanguage* (or *Right-to-Left Pseudolanguage*); it is not set in the
 shared scheme because it would apply to every debug run.
 
+## Spanish, French and Portuguese
+
+The terms for each state are in the table in [DESIGN.md](DESIGN.md#copy); a
+new string uses them, never a synonym.
+
+- **Address.** Spanish *tú*, Portuguese *você* (both informal, like German
+  *du*). French uses *vous*: the informal *tu* reads as a children's app in
+  French software.
+- **Portuguese is Brazilian.** iOS calls the folder `pt-BR`; Android's
+  `values-pt` serves every Portuguese locale, so a Portuguese phone gets the
+  Brazilian copy rather than English. The backend asks TMDB for `pt-BR` when
+  an app sends `pt` (`TmdbMetadataProvider.language`), because a bare `pt`
+  returns whichever Portuguese translation TMDB finds first.
+- **French punctuation.** A narrow no-break space goes before `?`, `!` and
+  `;`, a no-break space before `:` and inside « », so a line never starts with
+  the mark.
+- **Watchlist in French** is *À voir*, quoted as « À voir » inside a sentence
+  ("Ajouter aux « À voir »"). *En cours* is the Watching status, so a sync run
+  in progress is *En cours d'exécution*.
+
 ## Adding a language
 
 1. Copy `values/strings.xml` to `values-<code>/strings.xml` and translate the
    values, leaving every `name` alone.
 2. Copy both `en.lproj` directories to `<code>.lproj` and translate the right
    hand side of each entry, leaving every key byte-identical.
-3. Add the code to `tools/check-translations.py`'s `CATALOGUES`, and to
-   `res/xml/locales_config.xml` so Android offers it in the per-app language
-   picker.
+3. Add the code to `ANDROID_LANGUAGES` and `IOS_LANGUAGES` in
+   `tools/check-translations.py`, and to `res/xml/locales_config.xml` so
+   Android offers it in the per-app language picker.
 4. Set `content_language` in the new `values-<code>/strings.xml` to the
    language's own code. It is the one value there that is not a translation:
    it is what the app asks the backend to translate the catalogue into. The
@@ -236,6 +257,8 @@ shared scheme because it would apply to every debug run.
    (`WATCH_GURU_CONTENT_LANGUAGES`, comma-separated), or the server answers
    that language with English.
 6. Run `python3 tools/check-translations.py`.
+7. Run `xcodegen generate` in `ios/` and commit the regenerated project, so
+   `knownRegions` and the variant groups list the new `.lproj` folders.
 
 Plural classes are the one thing that is not mechanical. German, French,
 Italian, Spanish and Portuguese use the same `one`/`other` pair as English, so

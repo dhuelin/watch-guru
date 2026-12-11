@@ -1,0 +1,971 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copy is shared with the iOS app verbatim: see docs/DESIGN.md. A status called
+  "Watching" on one platform and "In progress" on the other is the same product
+  contradicting itself.
+-->
+<resources>
+    <string name="app_name">Watch Guru</string>
+    <!-- Not copy. The language this catalogue is written in, sent to the backend
+         so titles and plot summaries arrive in it; see ContentLanguageInterceptor.
+         A new language sets this to its own ISO 639-1 code. -->
+    <string name="content_language">fr</string>
+
+    <string name="tab_home">Accueil</string>
+    <string name="tab_search">Rechercher</string>
+    <string name="tab_library">Bibliothèque</string>
+    <string name="tab_profile">Profil</string>
+
+    <string name="status_watchlist">À voir</string>
+    <string name="status_watching">En cours</string>
+    <string name="status_completed">Vu</string>
+    <string name="status_on_hold">En pause</string>
+    <string name="status_dropped">Abandonné</string>
+
+    <string name="action_mark_watched">Marquer comme vu</string>
+    <!-- Short, beside a question that already says what is marked. -->
+    <string name="action_mark">Marquer</string>
+    <string name="action_mark_up_to_here">Tout marquer jusqu\'ici</string>
+    <string name="action_mark_unwatched">Marquer comme non vu</string>
+    <string name="action_mark_season_watched">Marquer la saison comme vue</string>
+    <string name="action_episode_details">Afficher les détails</string>
+    <string name="episode_no_overview">Pas encore de description.</string>
+    <!-- After ticking an episode with unwatched ones before it. %1$d = how many, %2$s = the episode ticked, e.g. S02E03. -->
+    <plurals name="catch_up_offer">
+        <item quantity="one">Marquer aussi l\'épisode avant %2$s ?</item>
+        <item quantity="other">Marquer aussi les %1$d épisodes avant %2$s ?</item>
+    </plurals>
+    <string name="action_add_to_library">Ajouter à la bibliothèque</string>
+    <string name="action_retry">Réessayer</string>
+    <string name="action_ok">OK</string>
+
+    <string name="empty_up_next">Rien en cours. Commencez une série et elle apparaîtra ici.</string>
+    <string name="title_history">Historique</string>
+    <string name="empty_history">Rien vu pour l\'instant. Les épisodes marqués apparaîtront ici.</string>
+    <string name="action_view_history">Historique de visionnage</string>
+    <string name="empty_library">Rien de suivi pour l\'instant. Recherchez un film ou une série pour commencer.</string>
+    <string name="empty_search">Aucun résultat pour « %1$s ».</string>
+    <string name="search_hint">Rechercher des films et des séries</string>
+    <string name="search_prompt">Cherchez quelque chose à regarder.</string>
+    <!-- Heading over the shelf shown before anything is typed. Named, because
+         an unlabelled list on a search screen reads as results for a search
+         nobody made. -->
+    <string name="trending_this_week">Tendances de la semaine</string>
+
+    <!-- The title screen's account of what the user has recorded. Rating is out
+         of ten, which is the scale the column has held since the first
+         migration and the one the TMDB and IMDb figures beside it use. -->
+    <string name="library_your_entry">Votre bibliothèque</string>
+    <string name="library_not_tracked">Vous ne suivez pas encore ce titre.</string>
+    <string name="action_remove_from_library">Retirer de la bibliothèque</string>
+    <string name="library_your_rating">Votre note</string>
+    <string name="library_not_rated">Non noté</string>
+    <string name="action_clear_rating">Effacer</string>
+    <string name="library_rating_value">%1$d / 10</string>
+
+    <string name="error_offline">Hors ligne : les modifications seront synchronisées à la reconnexion.</string>
+    <string name="error_provider_down">Impossible de joindre le catalogue. Votre bibliothèque reste à jour.</string>
+    <string name="error_generic">Une erreur s\'est produite.</string>
+
+    <!-- Sign-in. There is no account to create: the first valid token from a
+         trusted provider provisions one, so this screen only signs in. -->
+    <string name="welcome_headline">Sachez toujours où vous en êtes.</string>
+    <string name="welcome_subtitle">Suivez films et séries, voyez où les regarder et partagez ce que vous regardez avec vos amis.</string>
+    <string name="welcome_highlight_up_next">À suivre</string>
+    <string name="welcome_highlight_where">Où regarder</string>
+    <string name="welcome_highlight_friends">Amis</string>
+    <string name="sign_in_progress">Connexion…</string>
+    <string name="action_sign_in_apple">Se connecter avec Apple</string>
+    <string name="action_sign_in_google">Se connecter avec Google</string>
+    <string name="action_sign_out">Se déconnecter</string>
+    <string name="action_delete_account">Supprimer le compte</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="delete_account_title">Supprimer votre compte ?</string>
+    <string name="delete_account_message">Cela efface définitivement votre bibliothèque, votre progression et votre historique. Action irréversible.</string>
+    <string name="delete_account_footer">Supprimer votre compte efface définitivement votre bibliothèque, votre progression et votre historique.</string>
+
+    <!-- Region. Not cosmetic: it decides which streaming offers are shown,
+         and every account starts on a default that is wrong for most people. -->
+    <string name="region_label">Région</string>
+    <string name="region_picker_title">Choisissez votre région</string>
+    <string name="region_search_hint">Rechercher un pays</string>
+    <string name="region_explainer">Les offres de streaming sont affichées pour ce pays.</string>
+    <string name="error_region_update">Impossible de changer votre région. Veuillez réessayer.</string>
+
+    <!-- Where to watch. The provider gives one link per region listing every
+         way to watch a title, not a deep link per service, so the section
+         offers a single link rather than pretending each row opens that app. -->
+    <string name="where_to_watch">Où regarder</string>
+    <string name="offer_flatrate">Streaming</string>
+    <string name="offer_free">Gratuit</string>
+    <string name="offer_ads">Gratuit avec pubs</string>
+    <string name="offer_rent">Louer</string>
+    <string name="offer_buy">Acheter</string>
+    <string name="action_watch_options">Voir toutes les options</string>
+    <string name="where_to_watch_region">Offres pour le pays choisi dans votre profil.</string>
+    <string name="where_to_watch_none">Sur aucun service de streaming dans votre région.</string>
+    <string name="where_to_watch_updated">Vérifié %1$s</string>
+    <!-- "My services" (#18). Ordering only, never a filter: hiding titles the
+         user cannot stream today would hide the thing they were looking for
+         the week before it arrives on their service. -->
+    <string name="where_to_watch_yours">Vous y êtes abonné</string>
+    <string name="action_my_services">Mes services</string>
+    <string name="title_my_services">Mes services</string>
+    <string name="my_services_explainer">Indiquez vos abonnements et ces services seront affichés en premier sur chaque titre. Rien n\'est masqué dans tous les cas.</string>
+    <string name="my_services_none_available">Aucun service de streaming connu pour votre région pour l\'instant.</string>
+    <string name="justwatch_attribution">Données de disponibilité en streaming fournies par JustWatch.</string>
+
+    <!-- Stats. The streak rule is stated in the UI rather than left to be
+         inferred, because an arbitrary-feeling streak is worse than none. -->
+    <string name="title_stats">Statistiques</string>
+    <string name="action_view_stats">Statistiques</string>
+    <string name="empty_stats">Rien vu pour l\'instant. Marquez quelque chose comme vu et cela se remplira.</string>
+    <string name="empty_stats_period">Rien vu sur cette période.</string>
+    <string name="stats_period_month">Ce mois-ci</string>
+    <string name="stats_period_year">Cette année</string>
+    <string name="stats_period_all">Depuis toujours</string>
+    <plurals name="stats_hero_titles">
+        <item quantity="one">%1$d titre</item>
+        <item quantity="other">%1$d titres</item>
+    </plurals>
+    <plurals name="stats_hero_films">
+        <item quantity="one">%1$d film</item>
+        <item quantity="other">%1$d films</item>
+    </plurals>
+    <plurals name="stats_hero_episodes">
+        <item quantity="one">%1$d épisode</item>
+        <item quantity="other">%1$d épisodes</item>
+    </plurals>
+    <string name="stats_hero_detail">%1$s · %2$s · %3$s</string>
+    <string name="stats_current_streak">Jours d\'affilée</string>
+    <string name="stats_longest_streak">Record de jours d\'affilée</string>
+    <string name="stats_hero_label">Temps de visionnage · %1$s</string>
+    <plurals name="stats_hero_days">
+        <item quantity="one">Soit %1$d jour d\'histoires.</item>
+        <item quantity="other">Soit %1$d jours d\'histoires.</item>
+    </plurals>
+    <string name="stats_share">Partager</string>
+    <plurals name="stats_share_text">
+        <item quantity="one">%1$d heure de films et de séries, suivie avec Watch Guru.</item>
+        <item quantity="other">%1$d heures de films et de séries, suivies avec Watch Guru.</item>
+    </plurals>
+    <string name="stats_activity_title">Chaque jour où vous avez regardé</string>
+    <string name="stats_activity_span">26 dernières semaines</string>
+    <string name="stats_activity_less">Moins</string>
+    <string name="stats_activity_more">Plus</string>
+    <string name="cd_stats_activity">Visionnage sur %1$d des %2$d derniers jours</string>
+    <string name="stats_streak_rule">Compte les jours consécutifs avec au moins un visionnage. Hier compte encore, donc rien n\'est perdu avant la fin de la journée.</string>
+    <string name="stats_by_month">Par mois</string>
+    <string name="stats_by_genre">Par genre</string>
+    <string name="stats_by_service">Par service</string>
+    <string name="stats_top_titles">Les plus regardés</string>
+    <string name="stats_hours">%1$d h</string>
+
+    <!-- Connecting a media server (#39): Plex, Jellyfin or Emby. One set of
+         strings, because the setup is the same; what differs (the name, the
+         menus to paste it into) comes back from the server. -->
+    <string name="action_back">Retour</string>
+    <string name="action_copy">Copier</string>
+    <string name="action_done">OK</string>
+    <string name="server_explainer">Ce que vous regardez sur votre propre serveur %1$s est enregistré ici, sans rien marquer. Votre serveur contacte Watch Guru, il n\'y a donc aucun mot de passe à donner : vous collez une URL dans ses réglages et il s\'occupe du reste.</string>
+    <string name="server_username_optional_label">Nom d\'utilisateur %1$s (facultatif)</string>
+    <string name="server_username_required_label">Nom d\'utilisateur %1$s</string>
+    <string name="server_username_optional_explainer">Utile seulement si d\'autres personnes regardent sur le même serveur. Sans lui, seuls les visionnages que votre serveur vous attribue sont enregistrés.</string>
+    <string name="server_username_required_explainer">Obligatoire : ce serveur envoie un seul webhook pour tous ses utilisateurs, c\'est donc le nom d\'utilisateur qui distingue vos visionnages des leurs.</string>
+    <string name="action_server_connect">Connecter</string>
+    <string name="action_server_reconnect">Générer une nouvelle URL</string>
+    <string name="action_server_disconnect">Déconnecter</string>
+    <string name="server_reconnect_explainer">Une nouvelle URL remplace l\'ancienne : c\'est la solution si la vôtre s\'est retrouvée publique.</string>
+    <string name="server_url_heading">Votre URL de webhook</string>
+    <string name="server_waiting">En attente de votre serveur %1$s. Collez-y l\'URL du webhook, puis regardez quelque chose.</string>
+    <string name="server_last_heard">Dernier signal de votre serveur %1$s</string>
+    <string name="server_recent_deliveries">Envois récents</string>
+    <string name="server_other_services">Netflix, Prime Video et Apple TV ne peuvent pas fonctionner ainsi : aucun ne permet de demander ce que vous avez regardé. Importez plutôt leur export ; réimporter ne crée aucun doublon.</string>
+
+    <!-- Connecting Trakt (#39). The explainer leads with what it brings,
+         because "connect Trakt" means nothing to somebody who has not heard
+         of it and everything to somebody who already scrobbles. -->
+    <string name="title_trakt">Trakt</string>
+    <string name="trakt_explainer">Si vous scrobblez déjà vers Trakt, depuis Plex, Kodi, Infuse ou ailleurs, le connecter rapatrie tout ici. Vous l\'approuvez sur trakt.tv dans votre navigateur ; Watch Guru ne voit jamais votre mot de passe Trakt.</string>
+    <string name="action_trakt_connect">Connecter Trakt</string>
+    <string name="action_trakt_sync">Synchroniser</string>
+    <string name="action_trakt_disconnect">Déconnecter</string>
+    <string name="trakt_waiting">Approuvez la connexion dans votre navigateur. Trakt vous renvoie directement ici.</string>
+    <string name="trakt_last_synced">Dernière synchronisation %1$s</string>
+    <string name="trakt_recent_syncs">Synchronisations récentes</string>
+    <string name="trakt_sync_problems">Association impossible : %1$s</string>
+    <string name="trakt_no_browser">Aucun navigateur disponible pour ouvrir la page Trakt.</string>
+    <string name="trakt_privacy_note">Watch Guru conserve chiffré l\'accès que Trakt lui donne, et jamais votre mot de passe. Se déconnecter le révoque aussi chez Trakt.</string>
+    <plurals name="trakt_sync_result">
+        <item quantity="one">%1$d visionnage enregistré.</item>
+        <item quantity="other">%1$d visionnages enregistrés.</item>
+    </plurals>
+
+    <!-- History timeline and editing (#22). The search box says what it
+         searches, because "Search" over a screen full of dates reads as a
+         search of the whole app. -->
+    <string name="history_search_label">Rechercher dans votre historique</string>
+    <string name="history_filter_all">Tout</string>
+    <string name="history_filter_films">Films</string>
+    <string name="history_filter_series">Séries</string>
+    <string name="history_any_service">Tous les services</string>
+    <string name="history_any_time">Toutes les dates</string>
+    <!-- The filter chip when only one bound is set: "everything since March"
+         and "everything up to March" are both questions people ask. -->
+    <string name="history_since">Depuis le %1$s</string>
+    <string name="history_until">Jusqu\'au %1$s</string>
+    <string name="history_clear_dates">Effacer les dates</string>
+    <string name="history_watched_on">Vu le</string>
+    <string name="history_watched_where">Vu où</string>
+    <string name="action_save">Enregistrer</string>
+
+    <!-- Logging a film. A film has no episode to tick, so these are the only
+         way one reaches the history at all. Two actions rather than one with a
+         date in it: finishing a film and logging it is the common case and
+         stays one tap. -->
+    <string name="action_log_film_today">Vu aujourd\'hui</string>
+    <string name="action_log_film_on_a_date">Vu à une date</string>
+    <string name="film_logged_on">Ajouté à votre historique au %1$s.</string>
+    <!-- Deliberately different from the sent case: on a train the honest
+         answer is that the record is still on the phone. -->
+    <string name="film_log_queued">Enregistré pour le %1$s. Il sera envoyé quand vous serez de nouveau en ligne.</string>
+
+    <string name="tmdb_attribution">Ce produit utilise l\'API TMDB, mais n\'est ni approuvé ni certifié par TMDB.</string>
+
+    <!-- Shown when changes made offline have not reached the server yet. Not
+         an error: nothing has gone wrong, and they will be sent. -->
+    <plurals name="pending_changes">
+        <item quantity="one">%1$d modification en attente de synchronisation</item>
+        <item quantity="other">%1$d modifications en attente de synchronisation</item>
+    </plurals>
+
+    <!-- Content descriptions. These say what a control does, not what it is:
+         "button" tells a TalkBack user nothing about which episode it marks. -->
+    <string name="cd_mark_episode_watched">Marquer %1$s comme vu</string>
+    <string name="cd_mark_episode_unwatched">Marquer %1$s comme non vu</string>
+    <string name="cd_poster">Affiche de %1$s</string>
+    <plurals name="cd_progress">
+        <item quantity="one">%1$d épisode vu sur %2$d</item>
+        <item quantity="other">%1$d épisodes vus sur %2$d</item>
+    </plurals>
+    <!-- Names the episode and the series, because Up Next shows several of
+         these at once and "Mark watched" alone does not say which. -->
+    <string name="cd_mark_next_episode">Marquer %1$s de %2$s comme vu</string>
+    <string name="cd_more_actions">Plus d\'actions pour %1$s</string>
+    <string name="cd_your_rating">Votre note sur dix</string>
+    <string name="cd_loading">Chargement</string>
+    <string name="cd_delete_entry">Supprimer cette entrée pour %1$s</string>
+
+    <!-- Title detail figures. Format strings rather than concatenation, so a
+         translation can put the unit where its language puts it. -->
+    <string name="detail_about">À propos</string>
+    <string name="detail_runtime_minutes">%1$d min</string>
+    <string name="detail_rating_tmdb">TMDB %1$s</string>
+    <string name="detail_rating_imdb">IMDb %1$s</string>
+    <string name="library_filter_all">Tout</string>
+
+    <!-- A single title's type, on a search result. Resources rather than
+         literals: these were hardcoded in SearchScreen, which meant the badge
+         stayed English in every language. "TV series" rather than "Series" so
+         the key cannot collide with the history filter's plural category,
+         which is a different word in most languages. -->
+    <string name="title_type_film">Film</string>
+    <string name="title_type_series">Série</string>
+
+    <!-- Reading an existing history in from another service. Two steps, and
+         the copy says so before a file is chosen: an import that wrote
+         straight from the file would be the thing people are wary of. -->
+    <string name="action_import_history">Importer un historique</string>
+    <string name="import_title">Importer</string>
+    <string name="import_intro">Importez ce que vous avez déjà vu. Rien n\'est ajouté à votre bibliothèque avant que vous ayez vu le contenu du fichier et dit oui.</string>
+    <string name="import_sources_title">Fichiers pris en charge</string>
+    <string name="import_sources_body">IMDb (Ratings, Watchlist ou une liste → Export), Letterboxd (Settings → Import &amp; Export, le ZIP tel quel), Netflix (Activité de visionnage → Tout télécharger), TV Time (les fichiers tvtime-movies et tvtime-series de TV Time Out) et le CSV de Watch Guru. Le format est déduit du fichier, il n\'y a donc rien à choisir.</string>
+    <string name="action_choose_file">Choisir un fichier</string>
+    <string name="import_reading">Lecture du fichier…</string>
+    <string name="import_source_label">Lu comme %1$s</string>
+    <string name="import_source_watch_guru">un export Watch Guru</string>
+    <string name="import_source_imdb">un export IMDb</string>
+    <string name="import_source_letterboxd">un export Letterboxd</string>
+    <string name="import_source_netflix">un export Netflix</string>
+    <string name="import_source_unknown">un fichier non reconnu</string>
+    <string name="import_nothing_found">Rien dans ce fichier n\'a pu être lu comme un historique.</string>
+    <!-- Counts the user acts on. Separated because they need different things
+         from them: matched rows need only a glance, ambiguous ones need a
+         choice, and unmatched ones need nothing at all. -->
+    <plurals name="import_already_imported">
+        <item quantity="one">%1$d déjà importé. Il est ignoré.</item>
+        <item quantity="other">%1$d déjà importés. Ils sont ignorés.</item>
+    </plurals>
+    <string name="import_section_matched">Prêt à importer</string>
+    <string name="import_section_ambiguous">Choix requis</string>
+    <string name="import_ambiguous_hint">Plusieurs titres correspondent. Choisissez le bon ou laissez-le de côté.</string>
+    <string name="import_unmatched_hint">Ces lignes n\'ont pu être associées à aucun titre et ne peuvent donc pas être importées. Rien n\'est perdu : vous pourrez les ajouter à la main plus tard.</string>
+    <string name="import_row_watched_on">Vu %1$s</string>
+    <string name="import_row_rating">Noté %1$s</string>
+    <string name="import_candidate_year">%1$s (%2$d)</string>
+    <string name="import_problems_title">Lignes illisibles</string>
+    <string name="import_warnings_title">Bon à savoir sur ce fichier</string>
+    <string name="action_import_selected">Importer %1$d</string>
+    <string name="import_none_selected">Aucune sélection</string>
+    <string name="import_matching">Association des titres… %1$d sur %2$d</string>
+    <string name="import_source_tv_time">un export TV Time</string>
+    <string name="import_row_watchlist">Va dans « À voir »</string>
+    <string name="error_import_partial">L\'importation s\'est arrêtée en cours de route. Importez à nouveau le même fichier pour ajouter le reste ; rien n\'est ajouté deux fois.</string>
+    <string name="import_committing_progress">Importation… %1$d sur %2$d</string>
+    <string name="error_import_matching_stopped">L\'association s\'est arrêtée en cours de route. Choisissez à nouveau le fichier pour continuer ; rien n\'a encore été ajouté.</string>
+    <string name="state_expanded">Développé</string>
+    <string name="state_collapsed">Réduit</string>
+    <string name="import_summary_episodes">Épisodes</string>
+    <string name="import_summary_shows">Toutes séries confondues</string>
+    <string name="import_summary_titles">Titres</string>
+    <string name="import_summary_watchlist">Pour « À voir »</string>
+    <string name="import_hide_list">Masquer la liste</string>
+    <string name="import_review_list">Vérifier la liste (%1$d)</string>
+    <string name="import_show_list">Afficher la liste</string>
+    <string name="import_not_found_count">Introuvables (%1$d)</string>
+    <string name="import_committing">Importation…</string>
+    <string name="import_done_title">Importé</string>
+    <string name="import_done_body">%1$d ajoutés, %2$d déjà présents.</string>
+    <string name="import_done_failed">%1$d n\'ont pas pu être enregistrés.</string>
+    <string name="action_import_another">Importer un autre fichier</string>
+    <string name="error_import_unreadable">Ce fichier n\'a pas pu être lu.</string>
+    <string name="error_import_too_large">Ce fichier est trop volumineux pour être importé.</string>
+    <string name="error_import_preview">Le fichier n\'a pas pu être vérifié. Réessayez.</string>
+    <string name="error_import_commit">Cette importation n\'a pas abouti. Rien n\'a été ajouté.</string>
+
+    <!-- The home-screen widget. Short on purpose: a widget has room for a line,
+         and a sentence that wraps three times is worse than no sentence. -->
+    <!-- New-episode notifications (#19). -->
+    <string name="title_notifications">Notifications</string>
+    <string name="notifications_new_episodes">Nouveaux épisodes</string>
+    <string name="notifications_new_episodes_detail">Soyez prévenu quand un nouvel épisode d\'une série que vous regardez est diffusé.</string>
+    <string name="notifications_permission_needed">Android n\'autorise pas encore Watch Guru à envoyer des notifications : cette option reste désactivée tant que vous ne les autorisez pas.</string>
+    <string name="action_allow_notifications">Autoriser les notifications</string>
+    <string name="notifications_no_devices">Cet appareil n\'est pas encore inscrit aux notifications, rien ne peut donc lui parvenir.</string>
+    <string name="notifications_series_detail">Ces séries ne vous préviendront pas. Mettez une série en sourdine sur sa propre page ; réactivez-la ici pour retirer la sourdine.</string>
+    <string name="notifications_series_heading">Séries en sourdine</string>
+    <string name="notifications_no_series">Vous n\'avez rien mis en sourdine. Toutes les séries de votre bibliothèque peuvent vous prévenir.</string>
+    <string name="detail_notify_new_episodes">Me prévenir des nouveaux épisodes</string>
+    <string name="notifications_unavailable">Impossible de charger les réglages de notifications.</string>
+
+    <string name="widget_label">Watch Guru</string>
+    <string name="widget_description">Quoi regarder ensuite, à marquer sans ouvrir l\'app.</string>
+    <string name="widget_up_next">À suivre</string>
+    <string name="widget_mark_watched">Vu</string>
+    <string name="widget_signed_out">Connectez-vous pour voir la suite.</string>
+    <string name="widget_nothing_next">Rien en attente. Touchez pour trouver quelque chose.</string>
+    <string name="widget_offline">Pas de connexion. Mieux vaut ne rien afficher qu\'afficher quelque chose de faux.</string>
+    <string name="widget_unavailable">Impossible de charger pour le moment.</string>
+    <string name="widget_episode_named">%1$s · %2$s</string>
+
+    <!-- Season and episode listing. The progress line exists twice rather
+         than once with a clause appended: a language that orders the clause
+         differently has nowhere to put a glued-on suffix. -->
+    <string name="season_specials">Épisodes spéciaux</string>
+    <string name="season_number">Saison %1$d</string>
+    <string name="season_progress">%1$d sur %2$d vus</string>
+    <string name="season_progress_specials">%1$d sur %2$d vus · non compté dans la progression</string>
+    <string name="episode_airs_on">Diffusion %1$s</string>
+    <string name="episode_up_next_badge">À suivre</string>
+    <string name="state_selected">Sélectionné</string>
+    <string name="episode_not_aired">Pas encore diffusé</string>
+    <string name="title_episodes">Épisodes</string>
+    <plurals name="episode_progress">
+        <item quantity="one">%1$d sur %2$d épisode</item>
+        <item quantity="other">%1$d sur %2$d épisodes</item>
+    </plurals>
+    <string name="episode_next">Suivant : %1$s</string>
+    <string name="episode_all_caught_up">Vous êtes à jour.</string>
+    <string name="history_rewatch">Revisionnage</string>
+    <string name="stats_busiest_month">Mois le plus chargé : %1$s · %2$d h</string>
+    <string name="stats_hero_hours">%1$d h</string>
+    <string name="stats_hero_minutes">%1$d min</string>
+    <plurals name="episode_watch_count">
+        <item quantity="one">Vu %1$d fois</item>
+        <item quantity="other">Vu %1$d fois</item>
+    </plurals>
+
+    <!-- UI/UX review fixes: search, undo, profile, notifications. -->
+    <string name="error_not_found">Introuvable. Ce titre a peut-être été supprimé.</string>
+    <string name="error_session">Votre session a pris fin. Veuillez vous reconnecter.</string>
+    <string name="error_server">Le serveur Watch Guru a rencontré un problème. Réessayez dans un instant.</string>
+    <string name="action_clear_search">Effacer la recherche</string>
+    <string name="action_show_as_list">Afficher en liste</string>
+    <string name="action_show_as_grid">Afficher en grille</string>
+    <string name="cd_in_library">%1$s est dans votre bibliothèque</string>
+    <string name="cd_add_title_to_library">Ajouter %1$s à votre bibliothèque</string>
+    <string name="title_up_next">À suivre</string>
+    <string name="snackbar_marked_watched">%1$s de %2$s marqué comme vu</string>
+    <string name="action_undo">Annuler</string>
+    <string name="snackbar_entry_deleted">%1$s supprimé de votre historique</string>
+    <string name="action_edit_entry">Modifier</string>
+    <string name="action_delete_entry">Supprimer</string>
+    <string name="profile_group_connections">Connexions</string>
+    <string name="profile_group_data">Données</string>
+    <string name="profile_group_appearance">Apparence</string>
+    <string name="appearance_system">Système</string>
+    <string name="appearance_light">Clair</string>
+    <string name="appearance_dark">Sombre</string>
+    <string name="appearance_wallpaper_colours">Utiliser les couleurs du fond d\'écran</string>
+    <string name="appearance_wallpaper_colours_detail">Les couleurs Android de votre fond d\'écran au lieu du violet de Watch Guru, dans l\'app et son widget</string>
+    <string name="profile_history_detail">Tout ce que vous avez vu, jour après jour</string>
+    <string name="profile_stats_detail">Temps de visionnage, jours d\'affilée et favoris</string>
+    <string name="profile_region_value">Offres affichées pour %1$s</string>
+    <string name="profile_my_services_detail">Les services auxquels vous êtes abonné apparaissent en premier</string>
+    <string name="profile_import_detail">Depuis le fichier d\'export d\'une autre app</string>
+    <string name="profile_notifications_detail">Quand un nouvel épisode d\'une série que vous regardez est diffusé</string>
+    <string name="action_ad_privacy">Confidentialité des pubs</string>
+    <string name="profile_ad_privacy_detail">Modifiez ce que vous avez accepté pour les pubs</string>
+    <string name="profile_connected">Connecté</string>
+    <string name="profile_not_connected">Non connecté</string>
+    <string name="profile_signed_in_with_google">Connecté avec Google</string>
+    <string name="server_name_plex">Plex</string>
+    <string name="server_name_jellyfin">Jellyfin</string>
+    <string name="server_name_emby">Emby</string>
+    <string name="notifications_permission_denied">Les notifications de Watch Guru sont désactivées dans les réglages d\'Android.</string>
+    <string name="action_open_android_settings">Ouvrir les réglages Android</string>
+
+    <!-- Friends: profiles, following, blocking and reporting (#90). -->
+    <string name="tab_friends">Amis</string>
+    <string name="social_banned_title">Amis n\'est pas disponible</string>
+    <string name="social_banned_body">Un modérateur a retiré ce compte d\'Amis pour non-respect des règles de la communauté. Tout le reste de Watch Guru fonctionne comme avant. Si vous pensez qu\'il s\'agit d\'une erreur, écrivez à support@huelin.dev.</string>
+    <string name="social_follow_back">Suivre en retour</string>
+    <string name="social_asked_to_follow">%1$s demande à vous suivre.</string>
+    <string name="social_discard_title">Abandonner vos modifications ?</string>
+    <string name="social_discard">Abandonner les modifications</string>
+    <string name="social_keep_editing">Continuer la modification</string>
+    <string name="social_handle_available">@%1$s est disponible</string>
+    <string name="social_handle_taken_hint">@%1$s est déjà pris</string>
+    <string name="social_handle_not_allowed">Ce pseudo n\'est pas autorisé</string>
+    <string name="social_handle_needs_letter">Utilisez au moins une lettre</string>
+    <plurals name="social_waiting">
+        <item quantity="one">%d en attente</item>
+        <item quantity="other">%d en attente</item>
+    </plurals>
+    <string name="social_intro_title">Trouvez vos amis</string>
+    <string name="social_intro_body">Créez un profil pour trouver des amis et vous suivre mutuellement. Ce que vous regardez reste privé, sauf si vous choisissez de le partager avec vos abonnés.</string>
+    <string name="social_create_profile">Créer votre profil</string>
+    <string name="social_unavailable">Amis n\'est pas disponible pour le moment.</string>
+    <string name="social_search_hint">Rechercher par nom ou @pseudo</string>
+    <string name="social_search_empty">Aucune personne trouvée à ce nom.</string>
+    <string name="social_search_prompt">Trouvez des amis par leur nom ou leur @pseudo.</string>
+    <string name="social_followers">Abonnés</string>
+    <string name="social_following">Abonnements</string>
+    <string name="social_requests">Demandes d\'abonnement</string>
+    <string name="social_requests_empty">Aucune demande en attente.</string>
+    <string name="social_followers_empty">Pas encore d\'abonnés.</string>
+    <string name="social_following_empty">Vous ne suivez personne pour l\'instant.</string>
+    <string name="social_blocked">Comptes bloqués</string>
+    <string name="social_blocked_empty">Vous n\'avez bloqué personne.</string>
+    <string name="social_edit_profile">Modifier le profil</string>
+    <string name="social_guidelines">Règles de la communauté</string>
+    <string name="social_leave">Supprimer le profil Amis</string>
+    <string name="social_leave_title">Supprimer votre profil Amis ?</string>
+    <string name="social_leave_message">Votre profil est supprimé, ainsi que vos abonnés et vos abonnements. Votre bibliothèque et votre historique restent. Les personnes bloquées le restent.</string>
+    <string name="social_leave_confirm">Supprimer</string>
+    <string name="social_hidden_notice">Un modérateur a masqué votre profil. Les autres ne peuvent pas le voir.</string>
+    <string name="social_guidelines_updated">Les règles de la communauté ont changé. Relisez-les et acceptez-les pour continuer à utiliser Amis.</string>
+    <string name="social_review">Relire et accepter</string>
+    <string name="social_handle_label">Pseudo</string>
+    <string name="social_handle_supporting">De 3 à 30 lettres, chiffres ou tirets bas. On vous trouve grâce à lui.</string>
+    <string name="social_name_label">Nom</string>
+    <string name="social_name_supporting">Visible par les autres. Ce n\'est pas forcément votre vrai nom.</string>
+    <string name="social_visibility_label">Qui peut vous suivre</string>
+    <string name="social_visibility_only_me">Moi uniquement</string>
+    <string name="social_visibility_only_me_detail">Personne ne peut vous trouver ni vous suivre.</string>
+    <string name="social_visibility_approved">Les personnes que vous acceptez</string>
+    <string name="social_visibility_approved_detail">Tout le monde peut vous trouver, et vous décidez qui vous suit.</string>
+    <string name="social_visibility_everyone">Tout le monde</string>
+    <string name="social_visibility_everyone_detail">Tout le monde peut vous trouver et vous suivre.</string>
+    <string name="social_accept_guidelines">J\'accepte les règles de la communauté</string>
+    <string name="social_read_guidelines">Lire les règles</string>
+    <string name="social_error_handle_taken">Ce pseudo est déjà pris. Essayez-en un autre.</string>
+    <string name="social_error_handle_invalid">Utilisez de 3 à 30 lettres, chiffres ou tirets bas, dont au moins une lettre.</string>
+    <string name="social_error_name_invalid">Saisissez un nom de 50 caractères maximum.</string>
+    <string name="social_error_not_allowed">Ce n\'est pas autorisé ici. Choisissez autre chose.</string>
+    <string name="social_error_guidelines">Acceptez les règles de la communauté pour continuer.</string>
+    <string name="social_error_not_found">Ce profil n\'est pas disponible.</string>
+    <string name="social_error_too_many_reports">Vous avez envoyé beaucoup de signalements aujourd\'hui. Réessayez demain.</string>
+    <string name="social_error_too_many_follows">Vous avez suivi beaucoup de personnes aujourd\'hui. Réessayez demain.</string>
+    <string name="social_error_hidden">Un modérateur a masqué votre profil : vous ne pouvez donc pas voir ni suivre d\'autres personnes pour le moment.</string>
+    <string name="social_error_banned">Ce compte ne peut pas utiliser Amis.</string>
+    <string name="social_watching_label">Ce que vous regardez</string>
+    <string name="social_share_watching">Partager ce que je regarde</string>
+    <string name="social_share_watching_detail">Vos abonnés voient les films et épisodes que vous regardez à partir de maintenant, pendant 30 jours. Si tout le monde peut vous suivre, tout le monde peut les voir. Les importations et les titres pour adultes ne sont jamais partagés.</string>
+    <string name="social_feed_title">Des personnes que vous suivez</string>
+    <string name="social_feed_empty">Rien pour l\'instant. Quand les personnes que vous suivez partagent ce qu\'elles regardent, cela apparaît ici.</string>
+    <string name="social_feed_more_failed">Impossible d\'en charger plus. Réessayer</string>
+    <string name="social_feed_open_title">Ouvrir le titre</string>
+    <string name="social_feed_open_profile">Ouvrir le profil de %1$s</string>
+    <string name="social_recommend">Recommander</string>
+    <string name="social_recommend_title">Recommander %1$s</string>
+    <string name="social_recommend_who">Seules les personnes qui vous suivent peuvent la recevoir.</string>
+    <string name="social_recommend_note">Ajouter une note (facultatif)</string>
+    <string name="social_recommend_no_followers">Personne ne vous suit encore. Quand des gens vous suivront, vous pourrez leur recommander des titres.</string>
+    <string name="social_recommend_search">Rechercher parmi vos abonnés</string>
+    <string name="social_recommend_no_match">Aucun de vos abonnés ne correspond à « %1$s ».</string>
+    <string name="social_blocked_report_title">%1$s est bloqué</string>
+    <string name="social_blocked_report_text">Voulez-vous aussi le signaler ? Les signalements vont à nos modérateurs, qui les examinent sous 24 heures.</string>
+    <string name="social_not_now">Pas maintenant</string>
+    <string name="social_recommend_send">Envoyer</string>
+    <string name="social_recommend_max">Vous pouvez choisir jusqu\'à %1$d personnes.</string>
+    <string name="social_recommendations_open">Ouvrir les recommandations</string>
+    <string name="social_recommendations">Recommandé pour vous</string>
+    <string name="social_recommendations_empty">Rien pour l\'instant. Quand les personnes que vous suivez vous recommandent quelque chose, cela apparaît ici.</string>
+    <string name="social_recommended_by">%1$s recommande %2$s</string>
+    <string name="social_recommendation_note">« %1$s »</string>
+    <string name="social_recommendation_dismiss">Ignorer</string>
+    <string name="social_error_too_many_recommendations">Vous avez envoyé beaucoup de recommandations aujourd\'hui. Réessayez demain.</string>
+    <string name="social_error_note_invalid">Une note peut faire jusqu\'à 200 caractères.</string>
+    <string name="social_error_title_not_found">Ce titre ne peut pas être recommandé.</string>
+    <plurals name="social_recommend_send_to">
+        <item quantity="one">Envoyer à %d personne</item>
+        <item quantity="other">Envoyer à %d personnes</item>
+    </plurals>
+    <plurals name="social_recommend_sent">
+        <item quantity="one">Recommandé à %d personne</item>
+        <item quantity="other">Recommandé à %d personnes</item>
+    </plurals>
+    <plurals name="social_recommendations_unseen">
+        <item quantity="one">%d nouvelle</item>
+        <item quantity="other">%d nouvelles</item>
+    </plurals>
+    <string name="social_feed_share_yours">Partagez ce que vous regardez</string>
+    <string name="social_recently_watched">Vus récemment</string>
+    <string name="social_recently_watched_empty">Rien partagé ces 30 derniers jours.</string>
+    <string name="social_feed_watched">%1$s a vu %2$s</string>
+    <string name="social_feed_episode">%1$s, %2$s</string>
+    <string name="social_feed_rewatch">Revisionnage</string>
+    <plurals name="social_feed_episodes">
+        <item quantity="one">%1$d épisode de %2$s</item>
+        <item quantity="other">%1$d épisodes de %2$s</item>
+    </plurals>
+    <string name="social_error_connections_private">Seuls les abonnés acceptés peuvent voir cette liste.</string>
+    <plurals name="social_everyone_accepts">
+        <item quantity="one">Votre %d demande d\'abonnement en attente sera acceptée.</item>
+        <item quantity="other">Vos %d demandes d\'abonnement en attente seront acceptées.</item>
+    </plurals>
+    <string name="social_private_follower">%1$s garde son profil privé. Vous pouvez quand même le bloquer ou le signaler depuis le menu.</string>
+    <string name="social_action_failed">Ça n\'a pas marché. Veuillez réessayer.</string>
+    <string name="social_follow">Suivre</string>
+    <string name="social_requested">Demandé</string>
+    <string name="social_following_state">Abonnements</string>
+    <string name="social_follows_you">Vous suit</string>
+    <string name="social_unfollow_title">Ne plus suivre %1$s ?</string>
+    <string name="social_unfollow">Ne plus suivre</string>
+    <string name="social_cancel_request">Annuler la demande</string>
+    <string name="social_remove_follower">Retirer l\'abonné</string>
+    <string name="social_remove_follower_title">Retirer %1$s de vos abonnés ?</string>
+    <string name="social_not_told">Cette personne ne sera pas prévenue.</string>
+    <string name="social_block">Bloquer</string>
+    <string name="social_block_title">Bloquer %1$s ?</string>
+    <string name="social_block_message">Vous ne vous verrez plus et ne pourrez plus vous suivre, et les abonnements entre vous prennent fin. Cette personne ne sera pas prévenue.</string>
+    <string name="social_unblock">Débloquer</string>
+    <string name="social_report">Signaler</string>
+    <string name="social_report_title">Signaler %1$s</string>
+    <string name="social_report_abuse">Harcèlement ou haine</string>
+    <string name="social_report_inappropriate">Contenu inapproprié</string>
+    <string name="social_report_impersonation">Usurpation d\'identité</string>
+    <string name="social_report_spam">Spam ou arnaque</string>
+    <string name="social_report_other">Autre chose</string>
+    <string name="social_report_note">Autre chose à nous dire ? (facultatif)</string>
+    <string name="social_report_send">Envoyer le signalement</string>
+    <string name="social_reported">Merci. Nous examinerons cela sous 24 heures.</string>
+    <string name="social_connections_private">Seuls les abonnés acceptés de %1$s peuvent voir ces listes.</string>
+    <string name="social_approval_needed">%1$s accepte ses nouveaux abonnés.</string>
+    <string name="social_this_is_you">C\'est vous.</string>
+    <string name="social_accept">Accepter</string>
+    <string name="social_decline">Refuser</string>
+    <string name="social_more">Plus d\'options</string>
+    <string name="social_handle">\@%1$s</string>
+
+    <!-- Quizzes (#90, step 4) -->
+    <string name="social_error_profile_private">Les quiz nécessitent un profil visible par les autres. Changez qui peut vous suivre dans votre profil Amis.</string>
+    <string name="social_quiz_block_author">Bloquer @%1$s</string>
+    <string name="social_quiz_score_spoken">%1$d sur %2$d justes</string>
+    <string name="social_quiz_discard_title">Abandonner ce quiz ?</string>
+    <string name="social_quiz_discard">Abandonner</string>
+    <string name="social_quiz_keep_editing">Continuer la modification</string>
+    <string name="social_quizzes">Quiz</string>
+    <string name="social_quizzes_open">Ouvrir les quiz</string>
+    <string name="social_quizzes_subtitle">Testez vos connaissances sur les films et les séries</string>
+    <string name="social_quizzes_take">Faire un quiz</string>
+    <string name="social_quizzes_empty">Pas encore de quiz ici.</string>
+    <string name="social_quizzes_empty_title">Pas encore de quiz sur ce titre. Écrivez le premier.</string>
+    <string name="social_quizzes_none_yet">Pas encore de quiz sur ce titre.</string>
+    <string name="social_quizzes_all">Tous les quiz</string>
+    <string name="social_quiz">Quiz</string>
+    <string name="social_quiz_open">Ouvrir le quiz</string>
+    <string name="social_quiz_by_service">Quiz Watch Guru</string>
+    <string name="social_quiz_by">par %1$s</string>
+    <string name="social_quiz_average">moyenne %1$d %%</string>
+    <string name="social_quiz_your_score">Vous : %1$d/%2$d</string>
+    <string name="social_quiz_progress">Question %1$d sur %2$d</string>
+    <string name="social_quiz_previous">Retour</string>
+    <string name="social_quiz_next">Suivant</string>
+    <string name="social_quiz_finish">Voir le résultat</string>
+    <string name="social_quiz_score">%1$d / %2$d</string>
+    <string name="social_quiz_perfect">Score parfait !</string>
+    <string name="social_quiz_good">Bravo.</string>
+    <string name="social_quiz_keep_watching">Et si vous le revoyiez ?</string>
+    <string name="social_quiz_first_counts">Seul votre premier essai compte : %1$d sur %2$d.</string>
+    <string name="social_quiz_right">Juste</string>
+    <string name="social_quiz_wrong">Faux</string>
+    <string name="social_quiz_your_answer">Votre réponse : %1$s</string>
+    <string name="social_quiz_right_answer">Bonne réponse : %1$s</string>
+    <string name="social_quiz_retake">Réessayer</string>
+    <string name="social_quiz_done">OK</string>
+    <string name="social_quiz_delete">Supprimer le quiz</string>
+    <string name="social_quiz_delete_title">Supprimer ce quiz ?</string>
+    <string name="social_quiz_delete_message">Il disparaît pour tout le monde, avec les scores de chacun.</string>
+    <string name="social_quiz_report_name">le quiz de %1$s</string>
+    <string name="social_quiz_write">Écrire un quiz</string>
+    <string name="social_quiz_write_about">Quiz : %1$s</string>
+    <string name="social_quiz_write_hint">De 3 à 15 questions, chacune avec 2 à 4 réponses. Cochez la bonne. Tout le monde dans Amis peut y jouer, alors respectez les règles de la communauté.</string>
+    <string name="social_quiz_publish">Publier</string>
+    <string name="social_quiz_question_number">Question %1$d</string>
+    <string name="social_quiz_question">Question</string>
+    <string name="social_quiz_mark_right">Réponses (sélectionnez la bonne)</string>
+    <string name="social_quiz_mark_right_answer">La réponse %1$d est la bonne</string>
+    <string name="social_quiz_answer_number">Réponse %1$d</string>
+    <string name="social_quiz_add_answer">Ajouter une réponse</string>
+    <string name="social_quiz_remove_answer">Retirer la réponse %1$d</string>
+    <string name="social_quiz_add_question">Ajouter une question</string>
+    <!-- Community quizzes (#151) -->
+    <plurals name="social_quiz_stars">
+        <item quantity="one">%1$d étoile</item>
+        <item quantity="other">%1$d étoiles</item>
+    </plurals>
+    <plurals name="social_quiz_rated_spoken">
+        <item quantity="one">Noté %1$s sur 5 par %2$d joueur</item>
+        <item quantity="other">Noté %1$s sur 5 par %2$d joueurs</item>
+    </plurals>
+    <string name="social_quiz_level_easy">Facile</string>
+    <string name="social_quiz_level_medium">Moyen</string>
+    <string name="social_quiz_level_hard">Difficile</string>
+    <string name="social_quiz_season_one">Saison 1 uniquement</string>
+    <string name="social_quiz_seasons">Saisons 1 à %1$d</string>
+    <string name="social_quiz_flag_wrong_answer">Mauvaise réponse</string>
+    <string name="social_quiz_flag_unclear">Peu clair ou trompeur</string>
+    <string name="social_quiz_flag_spoiler">Spoiler non signalé</string>
+    <string name="social_quiz_flag_offensive">Choquant</string>
+    <string name="social_quiz_flag_spam">Spam ou publicité</string>
+    <string name="social_quiz_flag_wrong_title">Porte sur un autre titre</string>
+    <string name="social_quiz_flag_duplicate">Copie d\'un autre quiz</string>
+    <string name="social_quiz_flag_other">Autre chose</string>
+    <string name="social_quiz_spoilers">Spoilers</string>
+    <string name="social_quiz_hidden">Masqué</string>
+    <string name="social_quiz_rate_title">Notez ce quiz</string>
+    <string name="social_quiz_rate_level">C\'était difficile ?</string>
+    <string name="social_quiz_rate_hint">Votre note aide les autres à trouver les meilleurs quiz.</string>
+    <string name="social_quiz_flag_quiz">Signaler le quiz</string>
+    <string name="social_quiz_flag_question">Signaler la question</string>
+    <string name="social_quiz_flag_note">Ajouter une note (facultatif)</string>
+    <string name="social_quiz_flag_hint">Quand plusieurs joueurs signalent la même chose, elle est masquée jusqu\'à ce que l\'auteur la corrige. Les contenus choquants vont aussi à nos modérateurs.</string>
+    <string name="social_quiz_flag_thanks">Merci pour le signalement. Il aide à garder les quiz justes.</string>
+    <string name="social_quiz_edit">Modifier le quiz</string>
+    <string name="social_quiz_spoiler_title">Attention spoilers</string>
+    <string name="social_quiz_spoiler_seasons">Ce quiz va jusqu\'à la saison %1$d, et vous n\'en êtes pas encore là.</string>
+    <string name="social_quiz_spoiler_whole">Ce quiz porte sur tout le titre, et vous ne l\'avez pas encore terminé.</string>
+    <string name="social_quiz_spoiler_play">Jouer quand même</string>
+    <string name="social_quiz_spoiler_leave">Pas maintenant</string>
+    <string name="social_quiz_author_hidden">Masqué aux joueurs</string>
+    <string name="social_quiz_author_flagged">Des joueurs ont signalé ce quiz</string>
+    <string name="social_quiz_author_question">Question %1$d : %2$s (%3$d)</string>
+    <string name="social_quiz_author_whole">Tout le quiz : %1$s (%2$d)</string>
+    <string name="social_quiz_author_hidden_questions">Les questions masquées sont exclues jusqu\'à ce que vous les modifiiez.</string>
+    <string name="social_quiz_flag_question_number">Signaler la question %1$d</string>
+    <string name="social_quiz_flag_footer">Une réponse est fausse ? Signalez la question pour que l\'auteur la corrige.</string>
+    <string name="social_quiz_sort_top">Les mieux notés</string>
+    <string name="social_quiz_sort_popular">Les plus joués</string>
+    <string name="social_quiz_sort_new">Les plus récents</string>
+    <string name="social_quizzes_empty_level">Aucun quiz de cette difficulté.</string>
+    <string name="social_quiz_save">Enregistrer</string>
+    <string name="social_quiz_about">À propos de ce quiz</string>
+    <string name="social_quiz_difficulty">Difficulté</string>
+    <string name="social_quiz_covers">Porte sur</string>
+    <string name="social_quiz_whole_series">Toute la série</string>
+    <string name="social_quiz_covers_hint">Les joueurs qui n\'en sont pas encore là sont d\'abord prévenus des spoilers.</string>
+    <string name="social_quiz_discard_changes">Abandonner vos modifications ?</string>
+    <string name="social_quiz_remove_question">Retirer la question %1$d</string>
+    <string name="social_quiz_problem_question">Écrivez la question.</string>
+    <string name="social_quiz_problem_empty">Remplissez toutes les réponses ou retirez les vides.</string>
+    <string name="social_quiz_problem_same">Les réponses doivent être différentes.</string>
+    <string name="social_quiz_invalid">Vérifiez le quiz : de 3 à 15 questions, chacune avec 2 à 4 réponses différentes et la bonne cochée.</string>
+    <string name="social_error_quiz_not_found">Ce quiz n\'est plus disponible.</string>
+    <string name="social_error_too_many_quizzes">Vous avez écrit beaucoup de quiz aujourd\'hui. Réessayez demain.</string>
+    <plurals name="social_quiz_questions">
+        <item quantity="one">%d question</item>
+        <item quantity="other">%d questions</item>
+    </plurals>
+    <plurals name="social_quiz_takers">
+        <item quantity="one">%d joueur</item>
+        <item quantity="other">%d joueurs</item>
+    </plurals>
+    <!-- Signing in with Plex, for servers without Plex Pass. -->
+    <string name="title_plex">Plex</string>
+    <string name="plex_explainer">Connectez-vous avec Plex et chaque épisode ou film terminé sur votre propre serveur Plex sera marqué comme vu ici. Pas besoin de Plex Pass. Vous vous connectez sur plex.tv dans votre navigateur ; Watch Guru ne voit jamais votre mot de passe Plex.</string>
+    <string name="action_plex_sign_in">Se connecter avec Plex</string>
+    <string name="plex_waiting">Connecté. Votre historique arrive avec la première synchronisation.</string>
+    <string name="plex_signed_in_as">Connecté en tant que %1$s</string>
+    <string name="plex_remote_access_hint">L\'accès à distance doit être activé dans les réglages de votre serveur Plex pour que Watch Guru puisse le joindre.</string>
+    <string name="plex_sync_running">Synchronisation de votre historique Plex…</string>
+    <string name="plex_sync_progress">%1$d visionnages lus sur %2$d, %3$d enregistrés pour l\'instant</string>
+    <string name="plex_schedule_note">Se synchronise tout seul à l\'ouverture de l\'app et une fois par nuit. Une synchronisation ne retire jamais rien de ce que vous avez vu.</string>
+    <string name="action_plex_full_sync">Synchronisation complète</string>
+    <string name="plex_full_sync_title">Relire tout votre historique Plex ?</string>
+    <string name="plex_full_sync_message">Cela peut prendre quelques minutes. Ce qui manque est ajouté et ce que vous avez déjà vu reste tel quel.</string>
+    <string name="plex_no_browser">Aucun navigateur disponible pour ouvrir la page de connexion Plex.</string>
+    <string name="plex_unavailable">Plex ne peut pas être connecté depuis ce serveur pour le moment.</string>
+    <string name="plex_finish_failed">La connexion à Plex n\'a pas abouti. Recommencez à partir d\'ici.</string>
+    <string name="plex_sync_failed">Cette synchronisation n\'a pas marché. Réessayez.</string>
+    <string name="plex_action_failed">Ça n\'a pas marché. Réessayez.</string>
+    <string name="action_plex_use_webhook">Utiliser plutôt un webhook</string>
+    <string name="plex_webhook_note">Avec Plex Pass, votre serveur peut prévenir Watch Guru dès que vous terminez quelque chose, et Watch Guru ne garde aucune connexion Plex.</string>
+    <string name="plex_privacy_note">Watch Guru conserve chiffré l\'accès que Plex lui donne, ne lit que votre propre historique de visionnage et jamais votre mot de passe. Se déconnecter vous déconnecte aussi chez Plex.</string>
+
+    <!-- Sentences that used to be Kotlin literals in view models and in
+         ConnectionActivity, so they were shown in English on a German phone.
+         ConnectionActivity now answers with a Sentence and the screen looks the
+         words up; the view models hold a resource id, as Plex's already did. -->
+    <string name="connection_not_connected">Non connecté.</string>
+    <string name="connection_working">Connecté et en cours d\'enregistrement.</string>
+    <string name="connection_needs_attention">Connecté, mais la dernière tentative n\'a pas pu aboutir.</string>
+    <string name="connection_run_recorded">%1$d enregistrés</string>
+    <string name="connection_run_nothing_new">Rien de nouveau</string>
+    <string name="connection_run_in_progress">En cours d\'exécution</string>
+    <string name="connection_run_nothing_to_record">Rien à enregistrer</string>
+    <string name="trakt_unavailable">Trakt ne peut pas être connecté depuis ce serveur pour le moment.</string>
+    <string name="trakt_finish_failed">La connexion à Trakt n\'a pas abouti. Recommencez à partir d\'ici.</string>
+    <string name="trakt_sync_failed">Cette synchronisation n\'a pas marché. Réessayez.</string>
+    <string name="trakt_action_failed">Ça n\'a pas marché. Réessayez.</string>
+    <string name="server_connect_failed">Ça n\'a pas marché. Vérifiez le nom d\'utilisateur et réessayez.</string>
+    <string name="server_action_failed">Ça n\'a pas marché. Réessayez.</string>
+    <string name="signin_session_expired">Votre session a expiré. Veuillez vous reconnecter.</string>
+    <string name="signin_google_unavailable">La connexion avec Google ne fonctionne pas dans cette version de Watch Guru. Mettez l\'app à jour ou réessayez plus tard.</string>
+    <string name="signin_google_failed">Impossible de se connecter avec Google. Veuillez réessayer.</string>
+    <string name="signin_google_no_session">Connecté avec Google, mais Watch Guru n\'a pas pu ouvrir de session. Veuillez réessayer.</string>
+    <string name="signin_apple_failed">Impossible de se connecter avec Apple. Veuillez réessayer.</string>
+    <string name="signin_apple_no_session">Connecté avec Apple, mais Watch Guru n\'a pas pu ouvrir de session. Veuillez réessayer.</string>
+    <!-- The profile row that opens Android's own per-app language setting. -->
+    <string name="profile_app_language">Langue de l\'app</string>
+    <!-- What TalkBack reads for the monthly chart: every month and its hours. -->
+    <string name="stats_chart_spoken_empty">Aucun visionnage enregistré sur cette période.</string>
+    <string name="stats_chart_spoken_prefix">Heures vues par mois :\u0020</string>
+    <string name="stats_chart_spoken_month">%1$s, %2$s heures</string>
+    <string name="profile_group_language">Langue</string>
+    <!-- Poster-first redesign (Dec 2026): Up Next's shelves and the line under a library poster. -->
+    <string name="shelf_continue_watching">Reprendre</string>
+    <string name="shelf_your_queue">Votre file</string>
+    <!-- Library row: episodes still to watch. -->
+    <string name="library_episodes_left">Encore %1$d</string>
+    <string name="library_progress_short">%1$d sur %2$d vus</string>
+    <string name="region_suggested">Suggestions</string>
+    <string name="region_all">Tous les pays</string>
+    <string name="region_no_match">Aucun pays ne correspond à « %1$s »</string>
+    <string name="profile_add_name">Ajoutez votre nom</string>
+    <string name="profile_edit_name">modifier votre nom</string>
+    <string name="edit_name_title">Votre nom</string>
+    <string name="edit_name_label">Nom</string>
+    <string name="edit_name_explainer">Affiché sur votre profil. Votre profil Amis a son propre nom.</string>
+    <string name="error_name_update">Impossible de changer votre nom. Veuillez réessayer.</string>
+
+    <!-- Taste setup (#120): the swipe deck after the first sign-in, and Profile > Tune your taste. -->
+    <string name="taste_profile_row">Affiner vos goûts</string>
+    <string name="taste_profile_row_detail">Swipez des titres pour affiner les suggestions</string>
+    <string name="taste_skip_setup">Passer la configuration</string>
+    <string name="taste_welcome_title">Découvrons vos goûts</string>
+    <string name="taste_welcome_body">Faites défiler quelques séries et films. Watch Guru remplit votre bibliothèque et apprend à vous suggérer quoi regarder ensuite.</string>
+    <string name="taste_welcome_footer">Environ deux minutes. Vous pourrez recommencer depuis Profil.</string>
+    <string name="taste_seen_it">Vu</string>
+    <string name="taste_want_it">À voir</string>
+    <string name="taste_not_for_me">Pas pour moi</string>
+    <string name="taste_get_started">Commencer</string>
+    <string name="taste_close">Fermer</string>
+    <string name="taste_no_preference">Pas de préférence</string>
+    <string name="taste_still_watching">Vous le regardez encore ? Gardez-le dans À suivre</string>
+    <string name="taste_unsaved">Certaines réponses n\'ont pas pu être enregistrées. Vérifiez votre connexion.</string>
+    <string name="taste_summary_title_updated">Vos goûts sont à jour</string>
+    <string name="taste_so_far">Jusqu\'ici</string>
+    <string name="taste_picks_title">Que regardez-vous ?</string>
+    <string name="taste_picks_body">Un coup de pouce pour vos premières cartes. Facultatif.</string>
+    <string name="taste_kind_series">Séries</string>
+    <string name="taste_kind_movies">Films</string>
+    <string name="taste_kind_both">Les deux</string>
+    <string name="taste_kind_movie">Film</string>
+    <string name="taste_kind_one_series">Série</string>
+    <string name="taste_genres_you_like">Genres que vous aimez</string>
+    <string name="taste_start_swiping">Commencer à swiper</string>
+    <string name="taste_genre_action">Action</string>
+    <string name="taste_genre_animation">Animation</string>
+    <string name="taste_genre_comedy">Comédie</string>
+    <string name="taste_genre_crime">Policier</string>
+    <string name="taste_genre_documentary">Documentaire</string>
+    <string name="taste_genre_drama">Drame</string>
+    <string name="taste_genre_family">Famille</string>
+    <string name="taste_genre_fantasy">Fantastique</string>
+    <string name="taste_genre_history">Histoire et guerre</string>
+    <string name="taste_genre_horror">Horreur</string>
+    <string name="taste_genre_mystery">Mystère</string>
+    <string name="taste_genre_reality">Téléréalité et talk-shows</string>
+    <string name="taste_genre_romance">Romance</string>
+    <string name="taste_genre_scifi">Science-fiction</string>
+    <string name="taste_genre_thriller">Thriller</string>
+    <string name="taste_undo">Annuler le dernier swipe</string>
+    <string name="taste_progress">%1$d sur environ %2$d</string>
+    <string name="taste_done">OK</string>
+    <string name="taste_learning">Apprentissage</string>
+    <string name="taste_swipe_to_start">Swipez pour commencer</string>
+    <string name="taste_want_to_watch">À voir</string>
+    <string name="taste_not_interested">Pas intéressé</string>
+    <string name="taste_dont_know_it">Je ne connais pas</string>
+    <string name="taste_dont_know">Je ne sais pas</string>
+    <string name="taste_show_details">Afficher les détails</string>
+    <string name="taste_all_done_title">C\'est tout pour le moment</string>
+    <string name="taste_all_done_body">Vous avez trié toutes nos cartes. D\'autres arrivent avec les nouvelles sorties.</string>
+    <string name="taste_see_your_taste">Voir vos goûts</string>
+    <string name="taste_feedback_seen">Marqué comme vu</string>
+    <string name="taste_feedback_want">Ajouté aux « À voir »</string>
+    <string name="taste_feedback_not_interested">Pas pour vous. Il pourra revenir dans quelques mois.</string>
+    <string name="taste_feedback_skipped">Passé</string>
+    <string name="taste_feedback_hint">Faites glisser la carte ou utilisez les boutons</string>
+    <string name="taste_tap_for_details">Touchez pour les détails</string>
+    <string name="taste_reason_because">Parce que vous avez aimé %1$s</string>
+    <string name="taste_reason_picked">Choisi pour vous</string>
+    <string name="taste_reason_genres">Dans vos genres</string>
+    <string name="taste_reason_new">Pour changer</string>
+    <string name="taste_stamp_seen">VU</string>
+    <string name="taste_stamp_nope">NON</string>
+    <string name="taste_stamp_want">À VOIR</string>
+    <string name="taste_summary_title">Votre bibliothèque est prête</string>
+    <string name="taste_summary_line">Vous aimez %1$s.</string>
+    <string name="taste_count_seen">Vu</string>
+    <string name="taste_count_want">À voir</string>
+    <string name="taste_top_genres">Vos genres préférés</string>
+    <string name="taste_summary_hint">Affinez-le quand vous voulez dans Profil, sous Affiner vos goûts. Les titres écartés peuvent revenir plus tard, et Rechercher affiche toujours tout.</string>
+    <string name="taste_go_to_up_next">Aller à À suivre</string>
+    <string name="taste_keep_swiping">Continuer à swiper</string>
+    <!-- Log sheet after marking an episode -->
+    <string name="log_watched_code">Vu · %1$s</string>
+    <string name="log_watched">Vu</string>
+    <string name="log_when">%1$s · Aujourd\'hui, %2$s</string>
+    <string name="log_queued">Enregistré. Il sera envoyé quand vous serez de nouveau en ligne.</string>
+    <string name="log_next">Suivant : %1$s %2$s</string>
+    <plurals name="log_streak">
+        <item quantity="one">%d jour d\'affilée</item>
+        <item quantity="other">%d jours d\'affilée</item>
+    </plurals>
+    <string name="log_streak_longest">Votre record.</string>
+    <plurals name="log_streak_best">
+        <item quantity="one">Votre record est de %d jour.</item>
+        <item quantity="other">Votre record est de %d jours.</item>
+    </plurals>
+    <string name="log_rating_spoken">%1$d sur 10</string>
+    <string name="log_rating_hint">Glissez sur les étoiles ou touchez. Une demi-étoile donne un nombre impair.</string>
+    <!-- Profile summary -->
+    <string name="profile_strip_episodes">Épisodes</string>
+    <string name="profile_strip_films">Films</string>
+    <string name="profile_strip_hours_value">%1$s h</string>
+    <string name="profile_strip_past_year">12 derniers mois</string>
+    <string name="profile_strip_streak">Jours d\'affilée</string>
+    <string name="profile_diary">Journal</string>
+    <string name="profile_diary_all">Voir tout votre journal</string>
+    <string name="profile_diary_film">Film</string>
+    <!-- Friends feed cards -->
+    <string name="social_feed_person_recent">%1$s, a regardé quelque chose ces dernières 24 heures</string>
+    <plurals name="social_feed_card_episodes">
+        <item quantity="one">%d épisode</item>
+        <item quantity="other">%d épisodes</item>
+    </plurals>
+    <string name="social_feed_card_watched">vu · %1$s</string>
+    <string name="social_feed_want">Ajouter aux « À voir »</string>
+    <string name="social_feed_want_added">Ajouté aux « À voir »</string>
+    <string name="social_feed_want_already">Déjà dans votre bibliothèque</string>
+    <string name="social_feed_recommends">%1$s vous recommande</string>
+    <string name="social_feed_quote">« %1$s »</string>
+    <string name="social_feed_see_all_recommendations">Voir toutes les recommandations</string>
+    <string name="profile_favourites">Vos quatre favoris</string>
+    <string name="profile_favourites_edit">Modifier</string>
+    <string name="profile_favourites_edit_label">Modifier vos quatre favoris</string>
+    <string name="profile_favourites_add">Ajouter un favori</string>
+    <string name="favourites_yours">Vos quatre</string>
+    <string name="favourites_pick_hint">Choisissez jusqu\'à quatre titres de votre bibliothèque.</string>
+    <string name="favourites_order_hint">Utilisez les flèches pour changer l\'ordre.</string>
+    <string name="favourites_from_library">De votre bibliothèque</string>
+    <string name="favourites_search">Rechercher dans votre bibliothèque</string>
+    <string name="favourites_no_match">Rien dans votre bibliothèque ne correspond.</string>
+    <string name="favourites_library_empty">Votre bibliothèque est vide. Ajoutez d\'abord des titres, puis choisissez vos favoris.</string>
+    <string name="favourites_save_failed_title">Impossible d\'enregistrer vos favoris</string>
+    <string name="favourites_save_failed_body">Vos favoris n\'ont pas changé. Veuillez réessayer.</string>
+    <string name="favourites_move_up">Monter %1$s</string>
+    <string name="favourites_move_down">Descendre %1$s</string>
+    <string name="favourites_remove">Retirer %1$s</string>
+    <string name="favourites_full">Quatre choisis. Retirez-en un pour en choisir un autre.</string>
+    <string name="log_rate_episode">Notez cet épisode</string>
+    <string name="log_mood_title">C\'était comment ?</string>
+    <string name="mood_hooked">Accro</string>
+    <string name="mood_mind_blown">Bluffé</string>
+    <string name="mood_laughed">J\'ai ri</string>
+    <string name="mood_moved">Ému</string>
+    <string name="mood_tense">Tendu</string>
+    <string name="mood_meh">Bof</string>
+    <string name="mood_chip">%1$s %2$s</string>
+    <string name="log_note_title">Note</string>
+    <string name="log_note_hint">Qu\'en avez-vous retenu ? Vous seul le voyez.</string>
+    <string name="log_note_count">%1$d / %2$d</string>
+    <string name="log_review_failed">Impossible d\'enregistrer votre avis. Nouvel essai à la fermeture.</string>
+    <string name="detail_cast">Distribution</string>
+    <string name="detail_cast_as">%1$s dans le rôle de %2$s</string>
+    <string name="title_settings">Réglages</string>
+    <string name="social_feed_like">J\'aime</string>
+    <plurals name="social_feed_likes">
+        <item quantity="one">%1$d j\'aime</item>
+        <item quantity="other">%1$d j\'aime</item>
+    </plurals>
+    <string name="friends_watched">Amis qui l\'ont vu</string>
+    <string name="friends_watched_open_profile">ouvrir le profil</string>
+    <string name="friends_watched_one">%1$s l\'a vu</string>
+    <string name="friends_watched_two">%1$s et %2$s l\'ont vu</string>
+    <plurals name="friends_watched_many">
+        <item quantity="one">%1$s et %2$d autre l\'ont vu</item>
+        <item quantity="other">%1$s et %2$d autres l\'ont vu</item>
+    </plurals>
+    <plurals name="friends_watched_episodes">
+        <item quantity="one">%1$d épisode</item>
+        <item quantity="other">%1$d épisodes</item>
+    </plurals>
+    <!-- Coming up (release calendar) -->
+    <string name="title_coming_up">À venir</string>
+    <string name="coming_up_show_as">Afficher en</string>
+    <string name="coming_up_layout_list">Liste</string>
+    <string name="coming_up_layout_week">Semaine</string>
+    <string name="coming_up_layout_month">Mois</string>
+    <string name="coming_up_empty">Rien à venir. Quand de nouveaux épisodes de vos séries sont annoncés, ils apparaissent ici.</string>
+    <string name="coming_up_today">Aujourd\'hui</string>
+    <string name="coming_up_watched">Vu</string>
+    <string name="coming_up_tomorrow">Demain</string>
+    <string name="coming_up_later">Plus tard</string>
+    <string name="coming_up_this_week">Cette semaine</string>
+    <string name="coming_up_nothing_this_day">Rien n\'est diffusé ce jour-là.</string>
+    <string name="cd_previous_week">Semaine précédente</string>
+    <string name="cd_next_week">Semaine suivante</string>
+    <string name="cd_previous_month">Mois précédent</string>
+    <string name="cd_next_month">Mois suivant</string>
+    <string name="cd_new_episodes">Nouveaux épisodes</string>
+    <string name="badge_series_premiere">Première de la série</string>
+    <string name="badge_new_season">Nouvelle saison</string>
+    <string name="badge_mid_season_finale">Final de mi-saison</string>
+    <string name="badge_season_finale">Final de saison</string>
+    <string name="coming_up_open_series">ouvrir la série</string>
+    <plurals name="coming_up_episode_count">
+        <item quantity="one">%d épisode</item>
+        <item quantity="other">%d épisodes</item>
+    </plurals>
+    <!-- Quick status and multi-select in Library and Search (#159). -->
+    <string name="cd_close_selection">Fermer la sélection</string>
+    <string name="action_select">Sélectionner</string>
+    <plurals name="selection_count">
+        <item quantity="one">%1$d sélectionné</item>
+        <item quantity="other">%1$d sélectionnés</item>
+    </plurals>
+</resources>
