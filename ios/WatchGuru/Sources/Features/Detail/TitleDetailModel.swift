@@ -60,6 +60,8 @@ final class TitleDetailModel {
     private let titleId: Int64
     /// Called after a mark the server accepted, so other screens can catch up.
     var onWatched: (() -> Void)?
+    /// Where a mark offers its undo (#224). Nil in previews.
+    var undo: UndoCenter?
 
     init(client: WatchGuruClient, offline: OfflineClient, titleId: Int64) {
         self.client = client
@@ -191,8 +193,9 @@ final class TitleDetailModel {
             let earlier = Self.earlierUnwatched(before: episode, in: seasons?.seasons ?? [])
             let written = await offline.markEpisodeWatched(episodeId: episode.id, titleId: titleId)
             succeeded = written == .sent
-            if case .failed = written {} else if earlier > 0 {
-                offer = CatchUpOffer(episode: episode, earlier: earlier)
+            if case .failed = written {} else {
+                offerUndo(UndoMessages.marked(episode.code, of: titleName), unmarking: [episode.id])
+                if earlier > 0 { offer = CatchUpOffer(episode: episode, earlier: earlier) }
             }
         }
 
@@ -218,7 +221,13 @@ final class TitleDetailModel {
         isMarking = true
         defer { isMarking = false }
 
-        if await offline.markWatchedUpTo(episodeId: episode.id) == .sent {
+        // What this will tick, read before the write, so an undo unticks
+        // exactly these and leaves what was watched before alone.
+        let ticking = Self.unwatchedUpTo(episode, in: seasons?.seasons ?? [])
+        let written = await offline.markWatchedUpTo(episodeId: episode.id)
+        if case .failed = written { return }
+        offerUndo(UndoMessages.marked(count: ticking.count, of: titleName), unmarking: ticking)
+        if written == .sent {
             onWatched?()
             await refreshProgress()
             await refreshSeasons()
@@ -240,7 +249,11 @@ final class TitleDetailModel {
 
         let first = season.episodes.filter(\.aired).min { $0.episodeNumber < $1.episodeNumber }
         let earlier = first.map { Self.earlierUnwatched(before: $0, in: seasons?.seasons ?? []) } ?? 0
+        let ticking = season.episodes.filter { $0.aired && !$0.watched }.map(\.id)
         let written = await offline.markSeasonWatched(titleId: titleId, seasonNumber: season.seasonNumber)
+        if case .failed = written {} else {
+            offerUndo(UndoMessages.marked(count: ticking.count, of: titleName), unmarking: ticking)
+        }
         if written == .sent {
             onWatched?()
             await refreshProgress()
@@ -249,6 +262,37 @@ final class TitleDetailModel {
         if case .failed = written {} else if let first, earlier > 0 {
             catchUpOffer = CatchUpOffer(episode: first, earlier: earlier)
         }
+    }
+
+    /// The series' name for an undo message, empty until it has loaded.
+    private var titleName: String { state.value?.primaryTitle ?? "" }
+
+    /// Offers to untick episodes just ticked (#224).
+    ///
+    /// - Parameter then: runs once the undo has gone through, on this model.
+    private func offerUndo(
+        _ message: String,
+        unmarking ids: [Int64],
+        then: (@MainActor () -> Void)? = nil
+    ) {
+        guard !ids.isEmpty, let undo else { return }
+        let offline = offline
+        undo.offer(message) {
+            let worked = await offline.unmark(ids)
+            if worked { then?() }
+            return worked
+        }
+    }
+
+    /// The aired, unwatched episodes of the main run up to and including one
+    /// episode: what "mark all up to here" ticks. Specials (season 0) are
+    /// left out, as the server leaves them out.
+    nonisolated static func unwatchedUpTo(_ target: EpisodeResponse, in seasons: [SeasonResponse]) -> [Int64] {
+        seasons.flatMap(\.episodes).filter { episode in
+            episode.seasonNumber > 0 && episode.aired && !episode.watched
+                && (episode.seasonNumber < target.seasonNumber
+                    || (episode.seasonNumber == target.seasonNumber && episode.episodeNumber <= target.episodeNumber))
+        }.map(\.id)
     }
 
     /// One episode as the latest season list has it, or nil.
@@ -435,6 +479,13 @@ final class TitleDetailModel {
         // The rating on the sheet has its own busy state, so it answers
         // throughout.
         if case .failed = outcome { isMarking = false; return }
+        if let code {
+            // Undoing closes the log sheet for this episode: a rating or note
+            // saved afterwards would describe a viewing that no longer exists.
+            offerUndo(UndoMessages.marked(code, of: state.value?.primaryTitle ?? ""), unmarking: [next]) { [weak self] in
+                if self?.loggedEpisode?.episodeId == next { self?.loggedEpisode = nil }
+            }
+        }
 
         // The sheet opens as soon as the mark is in, and holds its own copy
         // of the title's name and rating: the screen behind it reloads after

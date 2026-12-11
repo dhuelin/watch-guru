@@ -138,6 +138,24 @@ actor OfflineClient {
         return counted(written, .filmWatched)
     }
 
+    /// Unticks episodes for an undo (#224), after sending whatever is queued.
+    ///
+    /// A write goes to the network first and only queues on failure, so an
+    /// unmark sent while its mark still waits in the queue would land first
+    /// and the replayed mark would win. Flushing first keeps the order; if the
+    /// queue cannot be flushed, the network is down and the unmarks queue
+    /// behind the marks.
+    ///
+    /// - Returns: false if the server refused any of them.
+    func unmark(_ episodeIds: [Int64]) async -> Bool {
+        _ = await sync()
+        var worked = true
+        for id in episodeIds {
+            if case .failed = await unmarkEpisode(episodeId: id) { worked = false }
+        }
+        return worked
+    }
+
     func unmarkEpisode(episodeId: Int64) async -> Written {
         await write {
             try await client.unmarkEpisode(episodeId: episodeId)

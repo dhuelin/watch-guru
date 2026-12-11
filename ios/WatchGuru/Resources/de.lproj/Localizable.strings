@@ -588,7 +588,6 @@
 "Checked %@" = "Geprüft %@";
 "Marking an episode will show it here." = "Sobald du eine Folge markierst, erscheint sie hier.";
 "No viewing matches that search." = "Keine Sichtung passt zu dieser Suche.";
-"That did not work" = "Das hat nicht geklappt";
 "That could not be saved. Please try again." = "Das konnte nicht gespeichert werden. Bitte versuch es noch einmal.";
 "Last synced %@" = "Zuletzt synchronisiert %@";
 "Recorded 1 viewing." = "1 Sichtung erfasst.";
@@ -890,6 +889,18 @@
 "Clear recent searches" = "Letzte Suchen löschen";
 "Recent" = "Zuletzt gesucht";
 
+/* Undo after marking watched (#224) */
+"Undo" = "Rückgängig";
+"Undone" = "Rückgängig gemacht";
+"%@. Undo is available." = "%@. Rückgängig machen ist möglich.";
+"Marked %@ watched" = "%@ als gesehen markiert";
+"Marked %@ of %@ watched" = "%1$@ von %2$@ als gesehen markiert";
+"Marked 1 episode watched" = "1 Folge als gesehen markiert";
+"Marked 1 episode of %@ watched" = "1 Folge von %@ als gesehen markiert";
+"Marked %lld episodes watched" = "%lld Folgen als gesehen markiert";
+"Marked %lld episodes of %@ watched" = "%1$lld Folgen von %2$@ als gesehen markiert";
+"Couldn't undo that. Try again from the title." = "Das ließ sich nicht rückgängig machen. Versuche es im Titel erneut.";
+
 /* Long-press menus (#229) */
 "Unlike" = "Gefällt mir nicht mehr";
 "View profile" = "Profil ansehen";
@@ -897,3 +908,10 @@
 /* Series bell asks for notification permission (#225) */
 "Notifications are off" = "Benachrichtigungen sind aus";
 "To hear about new episodes, allow notifications for Watch Guru in Settings." = "Erlaube Benachrichtigungen für Watch Guru in den Einstellungen, um von neuen Folgen zu erfahren.";
+
+/* iOS polish (#234) */
+"Couldn't update the server" = "Server konnte nicht aktualisiert werden";
+"Import stopped" = "Import abgebrochen";
+"Couldn't update Trakt" = "Trakt konnte nicht aktualisiert werden";
+"Couldn't save notification settings" = "Benachrichtigungseinstellungen konnten nicht gespeichert werden";
+"Couldn't update your Plex account" = "Dein Plex-Konto konnte nicht aktualisiert werden";

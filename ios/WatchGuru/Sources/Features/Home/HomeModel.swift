@@ -14,6 +14,8 @@ final class HomeModel {
     private let offline: OfflineClient
     /// Called after a mark the server accepted, so other screens can catch up.
     var onWatched: (() -> Void)?
+    /// Where a mark offers its undo (#224). Nil in previews.
+    var undo: UndoCenter?
 
     init(client: WatchGuruClient, offline: OfflineClient) {
         self.client = client
@@ -64,7 +66,16 @@ final class HomeModel {
         marking.insert(entry.titleId)
         defer { marking.remove(entry.titleId) }
 
-        if await offline.markEpisodeWatched(episodeId: entry.nextEpisodeId, titleId: entry.titleId) == .sent {
+        let written = await offline.markEpisodeWatched(episodeId: entry.nextEpisodeId, titleId: entry.titleId)
+        if case .failed = written { return }
+        // Queued counts too: the mark will reach the server, and the undo
+        // flushes the queue first so the unmark lands after it.
+        let offline = offline
+        let episodeId = entry.nextEpisodeId
+        undo?.offer(UndoMessages.marked(entry.nextEpisodeCode, of: entry.primaryTitle)) {
+            await offline.unmark([episodeId])
+        }
+        if written == .sent {
             onWatched?()
             await load()
         }
