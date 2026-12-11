@@ -1,40 +1,62 @@
 import SwiftUI
 
-/// The card a title was opened from grows into its detail screen, and
+/// The poster a title was opened from grows into its detail screen, and
 /// shrinks back into it on the way back (#221), the way a trip opens in the
 /// SBB app. iOS 18's zoom transition; on iOS 17 the usual push.
 ///
 /// The source and the destination meet by an id within a namespace that the
 /// list screen owns, so each screen pairs its own cards with its own pushes.
+///
+/// The card says which title it is (`zoomSource`), and its poster is what
+/// grows (`zoomArtwork`), as a cover does in TV and a photo in Photos (#246):
+/// growing the whole card stretched its text and its pressed tint along with
+/// it. The two are split because the card knows the title and the poster is
+/// deep inside a row or a cell that does not.
 extension View {
-    /// Marks the card a title opens from.
-    ///
-    /// - Parameters:
-    ///   - background: drawn under the card while it grows, for a row whose
-    ///     card colour is the list's row background rather than its own.
-    ///   - cornerRadius: the card's corners, so the zoom starts from its shape.
+    /// Marks the card a title opens from; its poster, marked with
+    /// `zoomArtwork()`, is where the zoom starts.
+    func zoomSource(id: some Hashable, in namespace: Namespace.ID) -> some View {
+        environment(\.zoomAnchor, ZoomAnchor(id: AnyHashable(id), namespace: namespace))
+    }
+
+    /// The artwork that grows into the detail screen, for the card around it
+    /// marked with `zoomSource`. No effect outside such a card.
+    func zoomArtwork(cornerRadius: CGFloat = TitleContextMenuMetrics.posterCornerRadius) -> some View {
+        modifier(ZoomArtwork(cornerRadius: cornerRadius))
+    }
+
+    /// The detail screen, grown out of the poster marked with the same id.
     @ViewBuilder
-    func zoomSource(
-        id: some Hashable, in namespace: Namespace.ID, background: Color? = nil, cornerRadius: CGFloat = 12
-    ) -> some View {
+    func zoomTransition(from id: some Hashable, in namespace: Namespace.ID) -> some View {
         if #available(iOS 18, *) {
-            matchedTransitionSource(id: id, in: namespace) { source in
-                source
-                    .background(background ?? .clear)
-                    .clipShape(.rect(cornerRadius: cornerRadius))
-            }
+            navigationTransition(.zoom(sourceID: AnyHashable(id), in: namespace))
         } else {
             self
         }
     }
+}
 
-    /// The detail screen, grown out of the card marked with the same id.
-    @ViewBuilder
-    func zoomTransition(from id: some Hashable, in namespace: Namespace.ID) -> some View {
-        if #available(iOS 18, *) {
-            navigationTransition(.zoom(sourceID: id, in: namespace))
+/// Which title a card is, for the poster inside it.
+struct ZoomAnchor {
+    let id: AnyHashable
+    let namespace: Namespace.ID
+}
+
+extension EnvironmentValues {
+    @Entry var zoomAnchor: ZoomAnchor?
+}
+
+private struct ZoomArtwork: ViewModifier {
+    let cornerRadius: CGFloat
+    @Environment(\.zoomAnchor) private var anchor
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *), let anchor {
+            content.matchedTransitionSource(id: anchor.id, in: anchor.namespace) { source in
+                source.clipShape(.rect(cornerRadius: cornerRadius))
+            }
         } else {
-            self
+            content
         }
     }
 }

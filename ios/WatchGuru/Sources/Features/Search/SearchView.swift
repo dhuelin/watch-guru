@@ -163,13 +163,13 @@ struct SearchView: View {
         // detail screen takes ours. ProviderTitleView turns one into the other.
         .navigationDestination(for: ProviderTitle.self) { title in
             ProviderTitleView(title: title)
-                .zoomTransition(from: title.providerId, in: zoom)
+                .zoomTransition(from: title, in: zoom)
                 // Opening a result counts as a search worth remembering.
                 .onAppear { remember(model.query) }
         }
         .navigationDestination(item: $opened) { title in
             ProviderTitleView(title: title)
-                .zoomTransition(from: title.providerId, in: zoom)
+                .zoomTransition(from: title, in: zoom)
                 .onAppear { remember(model.query) }
         }
     }
@@ -318,7 +318,7 @@ struct SearchView: View {
                         .padding(4)
                     }
                 }
-                .zoomSource(id: hit.providerId, in: zoom, cornerRadius: TitleContextMenuMetrics.posterCornerRadius)
+                .zoomSource(id: ProviderTitle(hit), in: zoom)
                 .modifier(itemMenu(hit, model: model, cornerRadius: TitleContextMenuMetrics.posterCornerRadius))
                 .modifier(itemAccessibility(hit, model: model))
             }
@@ -356,8 +356,7 @@ struct SearchView: View {
                 // The row pads itself, so the pressed tint reaches the card's
                 // edges.
                 .listRowInsets(EdgeInsets())
-                .zoomSource(id: hit.providerId, in: zoom, background: .cardBackground,
-                             cornerRadius: TitleContextMenuMetrics.cardCornerRadius)
+                .zoomSource(id: ProviderTitle(hit), in: zoom)
                 .modifier(itemMenu(hit, model: model))
                 .modifier(itemAccessibility(hit, model: model))
                 // Kept as a shortcut beside the visible button. On its own it was
@@ -418,7 +417,11 @@ struct SearchView: View {
             isSelecting: selecting,
             isSelected: selection[hit.providerId] != nil,
             current: model.quickStatus(of: hit),
-            set: { apply($0, to: [hit], model: model) }
+            set: { apply($0, to: [hit], model: model) },
+            select: {
+                selection = [hit.providerId: hit]
+                selecting = true
+            }
         )
     }
 
@@ -487,6 +490,7 @@ private struct SearchResultRow: View {
         HStack(spacing: 12) {
             PosterView(url: hit.posterUrl.flatMap(URL.init(string:)), title: hit.title)
                 .frame(width: TitleRowMetrics.posterWidth)
+                .zoomArtwork()
 
             // Three lines, always: the third holds its place when the title
             // is not in the library yet, so every result is the same height,
