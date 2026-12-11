@@ -80,7 +80,8 @@ public class SocialController {
     @Operation(operationId = "saveSocialProfile")
     public Responses.OwnSocialProfileResponse save(@Valid @RequestBody Requests.SaveSocialProfile request) {
         return own(social.saveProfile(currentUser.require(), request.handle(), request.name(),
-                request.visibility(), request.acceptedGuidelinesVersion(), request.shareWatching()));
+                request.visibility(), request.acceptedGuidelinesVersion(), request.shareWatching(),
+                request.webProfile()));
     }
 
     /** Leaves: deletes the profile and every follow. The rest of the account is untouched. */
@@ -322,7 +323,8 @@ public class SocialController {
         SocialStore.Profile p = own.profile();
         return new Responses.OwnSocialProfileResponse(p.handle(), p.name(), p.visibility(),
                 own.counts().followers(), own.counts().following(), own.pendingRequests(),
-                own.guidelinesAccepted(), p.hidden(), p.shareWatching(), own.unseenRecommendations());
+                own.guidelinesAccepted(), p.hidden(), p.shareWatching(), own.unseenRecommendations(),
+                p.webProfile());
     }
 
     private static List<Responses.SocialUserResponse> users(List<SocialService.Entry> entries) {

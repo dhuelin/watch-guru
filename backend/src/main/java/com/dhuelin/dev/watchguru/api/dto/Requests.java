@@ -363,7 +363,10 @@ public final class Requests {
             @NotNull com.dhuelin.dev.watchguru.social.Visibility visibility,
             Integer acceptedGuidelinesVersion,
             @Schema(description = "Share what you watch with your followers. Left out, the setting stays as it is.")
-            Boolean shareWatching
+            Boolean shareWatching,
+            @Schema(description = "Show the profile on a public web page (#258). Left out, the setting stays as it is;"
+                    + " a profile seen only by its owner never has one.")
+            Boolean webProfile
     ) {
     }
 

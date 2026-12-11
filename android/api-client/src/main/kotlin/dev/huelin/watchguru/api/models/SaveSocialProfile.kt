@@ -37,6 +37,7 @@ import kotlinx.serialization.Contextual
  * @param visibility 
  * @param acceptedGuidelinesVersion 
  * @param shareWatching Share what you watch with your followers. Left out, the setting stays as it is.
+ * @param webProfile Show the profile on a public web page (#258). Left out, the setting stays as it is; a profile seen only by its owner never has one.
  */
 @Serializable
 
@@ -56,7 +57,11 @@ data class SaveSocialProfile (
 
     /* Share what you watch with your followers. Left out, the setting stays as it is. */
     @SerialName(value = "shareWatching")
-    val shareWatching: kotlin.Boolean? = null
+    val shareWatching: kotlin.Boolean? = null,
+
+    /* Show the profile on a public web page (#258). Left out, the setting stays as it is; a profile seen only by its owner never has one. */
+    @SerialName(value = "webProfile")
+    val webProfile: kotlin.Boolean? = null
 
 ) {
 

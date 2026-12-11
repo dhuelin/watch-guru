@@ -184,7 +184,7 @@ public class SocialService {
      */
     @Transactional
     public Own saveProfile(AppUser user, String handle, String name, Visibility visibility,
-                           Integer acceptedGuidelines, Boolean shareWatching) {
+                           Integer acceptedGuidelines, Boolean shareWatching, Boolean webProfile) {
         enabled();
         long id = user.getId();
         if (store.banned(id)) {
@@ -213,8 +213,12 @@ public class SocialService {
             // app that does not know the setting leaves it as it was.
             boolean sharing = shareWatching != null ? shareWatching
                     : existing.map(SocialStore.Profile::shareWatching).orElse(false);
+            // The same for the web page (#258), which a profile seen only by
+            // its owner never has: turning to Only me switches it off.
+            boolean web = visibility != Visibility.ONLY_ME
+                    && (webProfile != null ? webProfile : existing.map(SocialStore.Profile::webProfile).orElse(false));
             store.saveProfile(id, cleanHandle, cleanName, visibility,
-                    accepting ? current : existing.get().guidelinesVersion(), sharing, now);
+                    accepting ? current : existing.get().guidelinesVersion(), sharing, web, now);
         } catch (DuplicateKeyException e) {
             throw new SocialException(HttpStatus.CONFLICT, SocialException.HANDLE_TAKEN,
                     "That handle is taken.");
@@ -505,6 +509,57 @@ public class SocialService {
     }
 
     /** A run being built: its newest event, its oldest so far, and how many episodes. */
+    /** A public web profile (#258): the profile and its newest shared viewings. */
+    public record PublicView(SocialStore.Profile profile, List<Viewing> recent) {
+    }
+
+    /** At most this many entries on a web page, and this many events read to make them. */
+    static final int PUBLIC_RECENT = 12;
+    private static final int PUBLIC_EVENTS = 60;
+
+    /**
+     * A profile as its public web page shows it, for anyone, signed in or
+     * not. Only one whose owner turned the page on, that others may see at
+     * all (not Only me, not hidden by a moderator, not banned); everything
+     * else is "not found", the same answer as a handle nobody has, so the
+     * page never tells a private profile from a missing one.
+     */
+    @Transactional(readOnly = true)
+    public PublicView publicProfile(String handle) {
+        enabled();
+        SocialStore.Profile profile = store.byHandle(normalisedHandle(handle))
+                .filter(p -> p.webProfile() && p.discoverable() && !store.banned(p.userId()))
+                .orElseThrow(SocialException::notFound);
+        Instant now = clock.instant();
+        List<Long> ids = store.publicViewings(profile.userId(), now.minus(WATCHING_WINDOW), now, PUBLIC_EVENTS);
+        Map<Long, WatchEvent> byId = new HashMap<>();
+        events.findWithTitlesByIdIn(ids).forEach(e -> byId.put(e.getId(), e));
+        // Runs of one series' episodes, as the feed groups a binge.
+        List<Run> runs = new ArrayList<>();
+        Map<Long, Run> open = new HashMap<>();
+        for (Long id : ids) {
+            WatchEvent event = byId.get(id);
+            if (event == null) {
+                continue;
+            }
+            Run run = event.getEpisode() == null ? null : open.get(event.getTitle().getId());
+            if (run != null && Duration.between(event.getWatchedAt(), run.oldest.getWatchedAt()).compareTo(BINGE_GAP) <= 0) {
+                run.oldest = event;
+                run.episodes++;
+                continue;
+            }
+            Run started = new Run(event);
+            runs.add(started);
+            if (event.getEpisode() != null) {
+                open.put(event.getTitle().getId(), started);
+            }
+        }
+        List<Viewing> recent = runs.stream().limit(PUBLIC_RECENT)
+                .map(run -> new Viewing(profile, run.newest, run.episodes, SocialStore.Likes.NONE))
+                .toList();
+        return new PublicView(profile, recent);
+    }
+
     private static final class Run {
         final WatchEvent newest;
         WatchEvent oldest;

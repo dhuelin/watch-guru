@@ -28,7 +28,7 @@ public class SocialStore {
      * and is set when a moderator has hidden the user.
      */
     public record Profile(long userId, String handle, String name, Visibility visibility,
-                          int guidelinesVersion, Instant hiddenAt, boolean shareWatching) {
+                          int guidelinesVersion, Instant hiddenAt, boolean shareWatching, boolean webProfile) {
 
         public boolean hidden() {
             return hiddenAt != null;
@@ -41,7 +41,8 @@ public class SocialStore {
     }
 
     private static final String PROFILE_COLUMNS =
-            "p.user_id, p.handle, p.name, p.visibility, p.guidelines_version, s.hidden_at, p.share_watching";
+            "p.user_id, p.handle, p.name, p.visibility, p.guidelines_version, s.hidden_at, p.share_watching,"
+                    + " p.web_profile";
 
     /** Joined wherever a profile is read, so a sanction travels with it. */
     private static final String SANCTION = " LEFT JOIN social_sanction s ON s.user_id = p.user_id ";
@@ -50,7 +51,7 @@ public class SocialStore {
         Timestamp hidden = rs.getTimestamp(6);
         return new Profile(rs.getLong(1), rs.getString(2), rs.getString(3),
                 Visibility.valueOf(rs.getString(4)), rs.getInt(5), hidden == null ? null : hidden.toInstant(),
-                rs.getBoolean(7));
+                rs.getBoolean(7), rs.getBoolean(8));
     };
 
     /**
@@ -105,12 +106,12 @@ public class SocialStore {
      * the only check that cannot race.
      */
     public void saveProfile(long userId, String handle, String name, Visibility visibility,
-                            int guidelinesVersion, boolean shareWatching, Instant now) {
+                            int guidelinesVersion, boolean shareWatching, boolean webProfile, Instant now) {
         jdbc.update("""
                         INSERT INTO social_profile (user_id, handle, name, visibility, guidelines_version,
                                                     guidelines_accepted_at, created_at, updated_at,
-                                                    share_watching, share_watching_since)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN CAST(? AS timestamptz) END)
+                                                    share_watching, share_watching_since, web_profile)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN CAST(? AS timestamptz) END, ?)
                         ON CONFLICT (user_id) DO UPDATE SET
                             handle = EXCLUDED.handle,
                             name = EXCLUDED.name,
@@ -122,6 +123,7 @@ public class SocialStore {
                                 WHEN social_profile.share_watching THEN social_profile.share_watching_since
                                 ELSE EXCLUDED.share_watching_since END,
                             share_watching = EXCLUDED.share_watching,
+                            web_profile = EXCLUDED.web_profile,
                             guidelines_accepted_at = CASE
                                 WHEN social_profile.guidelines_version = EXCLUDED.guidelines_version
                                 THEN social_profile.guidelines_accepted_at
@@ -130,7 +132,7 @@ public class SocialStore {
                             updated_at = EXCLUDED.updated_at""",
                 userId, handle, name, visibility.name(), guidelinesVersion,
                 Timestamp.from(now), Timestamp.from(now), Timestamp.from(now),
-                shareWatching, shareWatching, Timestamp.from(now));
+                shareWatching, shareWatching, Timestamp.from(now), webProfile);
     }
 
     /**
@@ -405,7 +407,7 @@ public class SocialStore {
         return jdbc.query("""
                         SELECT b.blocked_id, COALESCE(p.handle, b.blocked_handle), COALESCE(p.name, b.blocked_name),
                                COALESCE(p.visibility, 'ONLY_ME'), COALESCE(p.guidelines_version, 0), s.hidden_at,
-                               COALESCE(p.share_watching, false)
+                               COALESCE(p.share_watching, false), COALESCE(p.web_profile, false)
                         FROM user_block b
                         LEFT JOIN social_profile p ON p.user_id = b.blocked_id
                         LEFT JOIN social_sanction s ON s.user_id = b.blocked_id
@@ -611,6 +613,25 @@ public class SocialStore {
     }
 
     /**
+     * The newest viewings a public web page may show (#258): what the owner
+     * shares with followers, under the same {@link #SHAREABLE} rules, and only
+     * while anybody may follow them, since a page anyone can open goes no
+     * further than a follow anyone could make. Nothing older than
+     * {@code since}, nothing in the future.
+     */
+    public List<Long> publicViewings(long userId, Instant since, Instant now, int limit) {
+        String sql = """
+                SELECT e.id FROM watch_event e
+                JOIN social_profile p ON p.user_id = e.user_id
+                LEFT JOIN social_sanction s ON s.user_id = p.user_id
+                JOIN title t ON t.id = e.title_id
+                WHERE e.user_id = ? AND e.watched_at >= ? AND e.watched_at <= ?
+                  AND p.visibility = 'EVERYONE' AND p.web_profile AND
+                """ + SHAREABLE + " ORDER BY e.watched_at DESC, e.id DESC LIMIT ?";
+        return jdbc.queryForList(sql, Long.class, userId, Timestamp.from(since), Timestamp.from(now), limit);
+    }
+
+    /**
      * Shared viewings the viewer may see, newest first: from people they
      * follow (accepted), or from {@code onlyUserId} alone when given, which
      * may be the viewer themselves.
@@ -707,9 +728,10 @@ public class SocialStore {
     }
 
     private static final RowMapper<Recommendation> RECOMMENDATION = (rs, row) -> {
-        Timestamp seen = rs.getTimestamp(12);
-        return new Recommendation(rs.getLong(8), PROFILE.mapRow(rs, row), rs.getLong(9), rs.getString(10),
-                rs.getTimestamp(11).toInstant(), seen != null);
+        // After the eight profile columns.
+        Timestamp seen = rs.getTimestamp(13);
+        return new Recommendation(rs.getLong(9), PROFILE.mapRow(rs, row), rs.getLong(10), rs.getString(11),
+                rs.getTimestamp(12).toInstant(), seen != null);
     };
 
     /**

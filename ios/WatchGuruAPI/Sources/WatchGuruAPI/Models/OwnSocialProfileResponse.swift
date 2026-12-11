@@ -19,8 +19,10 @@ public struct OwnSocialProfileResponse: Sendable, Codable, Hashable {
     public var shareWatching: Bool
     public var unseenRecommendations: Int
     public var visibility: Visibility
+    /** Whether the profile has a public web page. */
+    public var webProfile: Bool?
 
-    public init(followers: Int, following: Int, guidelinesAccepted: Bool, handle: String, hidden: Bool, name: String, pendingRequests: Int, shareWatching: Bool, unseenRecommendations: Int, visibility: Visibility) {
+    public init(followers: Int, following: Int, guidelinesAccepted: Bool, handle: String, hidden: Bool, name: String, pendingRequests: Int, shareWatching: Bool, unseenRecommendations: Int, visibility: Visibility, webProfile: Bool? = nil) {
         self.followers = followers
         self.following = following
         self.guidelinesAccepted = guidelinesAccepted
@@ -31,6 +33,7 @@ public struct OwnSocialProfileResponse: Sendable, Codable, Hashable {
         self.shareWatching = shareWatching
         self.unseenRecommendations = unseenRecommendations
         self.visibility = visibility
+        self.webProfile = webProfile
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
@@ -44,6 +47,7 @@ public struct OwnSocialProfileResponse: Sendable, Codable, Hashable {
         case shareWatching
         case unseenRecommendations
         case visibility
+        case webProfile
     }
 
     // Encodable protocol methods
@@ -60,6 +64,7 @@ public struct OwnSocialProfileResponse: Sendable, Codable, Hashable {
         try container.encode(shareWatching, forKey: .shareWatching)
         try container.encode(unseenRecommendations, forKey: .unseenRecommendations)
         try container.encode(visibility, forKey: .visibility)
+        try container.encodeIfPresent(webProfile, forKey: .webProfile)
     }
 }
 

@@ -648,7 +648,48 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean guidelinesAccepted,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hidden,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean shareWatching,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int unseenRecommendations
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int unseenRecommendations,
+            // Optional in the schema, so an app built against it still reads
+            // a server that predates it (#258).
+            @Schema(description = "Whether the profile has a public web page.") Boolean webProfile
+    ) {
+    }
+
+    /**
+     * A profile as its public web page shows it (#258), to anyone: only what
+     * its owner chose to show. Never the account's own name, an id or a time
+     * of day.
+     */
+    public record PublicProfileResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String handle,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) java.util.List<FavouriteTitleResponse> favourites,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) PublicStatsResponse stats,
+            @Schema(description = "Newest first; empty unless the owner shares what they watch with everyone.",
+                    requiredMode = Schema.RequiredMode.REQUIRED)
+            java.util.List<PublicViewingResponse> recent
+    ) {
+    }
+
+    /** The profile's figures strip, as the app's own profile shows it. */
+    public record PublicStatsResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long hoursLast12Months,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long episodes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long films,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int currentStreakDays
+    ) {
+    }
+
+    /** One entry of recent watching: a film, an episode, or a run of a series' episodes. */
+    public record PublicViewingResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            String posterUrl,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int episodeCount,
+            String episodeCode,
+            String episodeName,
+            @Schema(description = "The day, in the owner's time zone.", requiredMode = Schema.RequiredMode.REQUIRED)
+            java.time.LocalDate watchedOn
     ) {
     }
 
