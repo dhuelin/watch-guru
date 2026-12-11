@@ -22,6 +22,9 @@ struct HomeView: View {
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
+    /// A series opened from a notification or the widget (#225, #226). Shown
+    /// beside the list at regular width even when it is not on Up Next.
+    @State private var linked: Int64?
     /// How often an open Up Next re-reads itself, to pick up syncs.
     private static let quietRefreshInterval = Duration.seconds(120)
 
@@ -69,7 +72,7 @@ struct HomeView: View {
         // rather than showing an unrelated Up Next series.
         if section == .comingUp { return chosen }
         let entries = model?.state.value ?? []
-        if let chosen, entries.contains(where: { $0.titleId == chosen }) { return chosen }
+        if let chosen, chosen == linked || entries.contains(where: { $0.titleId == chosen }) { return chosen }
         return entries.first?.titleId
     }
 
@@ -112,6 +115,14 @@ struct HomeView: View {
         }
         // A series chosen on one half means nothing on the other.
         .onChange(of: section) { chosen = nil }
+        // A link from a notification or the widget: show that series, from
+        // whichever half is up (both push and show `chosen`).
+        .onChange(of: DeepLinks.shared.pendingTitleId, initial: true) { _, id in
+            guard let id else { return }
+            DeepLinks.shared.pendingTitleId = nil
+            linked = id
+            chosen = id
+        }
         .task {
             if model == nil {
                 let created = HomeModel(client: session.client, offline: session.offline)

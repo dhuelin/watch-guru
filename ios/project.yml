@@ -199,6 +199,11 @@ targets:
           - CFBundleURLName: Google sign-in
             CFBundleURLSchemes:
               - $(GOOGLE_IOS_URL_SCHEME)
+          # The app's own links: the widget and notifications open a title
+          # through watchguru://titles/{id} (#225, #226).
+          - CFBundleURLName: Watch Guru
+            CFBundleURLSchemes:
+              - watchguru
     settings:
       configs:
         # Google's published test ids serve labelled test ads and earn
