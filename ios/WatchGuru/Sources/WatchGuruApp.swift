@@ -118,6 +118,10 @@ final class Session {
     /// they made themselves.
     var watchRevision = 0
 
+    /// Changes stored on the phone and not yet on the server, for the line
+    /// at the bottom of each tab. Read on every return to the foreground.
+    var pendingChanges = 0
+
     /// Bumped after blocking somebody, so the lists and the feed behind the
     /// profile stop showing them without a pull to refresh.
     var socialRevision = 0

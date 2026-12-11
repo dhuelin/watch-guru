@@ -11,44 +11,46 @@ struct RootView: View {
     @Environment(Session.self) private var session
     @Environment(AdsConsent.self) private var ads
     @Environment(\.scenePhase) private var scenePhase
-    @State private var pending = 0
     @State private var showTasteSetup = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Only when there is something to say. A permanent "synced" badge
-            // is noise; "3 changes waiting" is information, and it is the
-            // honest answer to "did my taps on the train count?".
-            if pending > 0 {
-                PendingChangesBanner(count: pending)
-            }
-            tabs
-        }
+        tabs
+        // Changes waiting to sync show at the bottom of each tab
+        // (`syncStatus()`), not above the whole tab view (#231).
         // On every return to the foreground, not on a timer: the moment worth
         // trying is when the user picks the phone up, which is also when the
         // signal is most likely to have come back.
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             _ = await session.offline.sync()
-            pending = await session.offline.pendingCount()
+            session.pendingChanges = await session.offline.pendingCount()
             await session.refreshFriendsBadge()
         }
         // Once signed in rather than at launch: a consent form in front of
         // the sign-in screen would be the first thing a new user ever saw of
         // the app. Only the first call in a launch does anything.
         //
-        // A new account then starts with the swipe taste setup (#120). Asked
-        // of the server rather than remembered on the phone, so it is shown
-        // once per account, not once per install, and never to accounts that
-        // existed before it. After the consent form, never alongside it: two
-        // things presenting at once means one of them fails to appear.
+        // A new account starts with the swipe taste setup (#120). Asked of
+        // the server rather than remembered on the phone, so it is shown once
+        // per account, not once per install, and never to accounts that
+        // existed before it.
+        //
+        // The ad consent form and Apple's tracking prompt come after it, not
+        // before (#232): three prompts in a row before the user has seen
+        // anything of the app is what the HIG warns against, and a prompt
+        // answered after seeing some value is answered more kindly. Never
+        // alongside it either: two things presenting at once means one of
+        // them fails to appear.
         .task {
-            await ads.gather()
             if let taste = try? await session.client.tasteProfile(), taste.onboardedAt == nil {
                 showTasteSetup = true
+            } else {
+                await ads.gather()
             }
         }
-        .fullScreenCover(isPresented: $showTasteSetup) {
+        .fullScreenCover(isPresented: $showTasteSetup, onDismiss: {
+            Task { await ads.gather() }
+        }) {
             TasteSetupView(firstStep: .welcome) { showTasteSetup = false }
         }
     }
@@ -65,20 +67,20 @@ struct RootView: View {
                 // HomeView brings its own container: a split view at regular
                 // width.
                 Tab("Home", systemImage: "house") {
-                    HomeView().adBanner()
+                    HomeView().syncStatus().adBanner()
                 }
                 Tab("Search", systemImage: "magnifyingglass") {
-                    NavigationStack { SearchView() }.adBanner()
+                    NavigationStack { SearchView() }.syncStatus().adBanner()
                 }
                 Tab("Library", systemImage: "books.vertical") {
-                    NavigationStack { LibraryView() }.adBanner()
+                    NavigationStack { LibraryView() }.syncStatus().adBanner()
                 }
                 Tab("Friends", systemImage: "person.2") {
-                    NavigationStack { FriendsView() }.adBanner()
+                    NavigationStack { FriendsView() }.syncStatus().adBanner()
                 }
                 .badge(session.friendsBadge)
                 Tab("Profile", systemImage: "person") {
-                    NavigationStack { ProfileView() }.adBanner()
+                    NavigationStack { ProfileView() }.syncStatus().adBanner()
                 }
             }
             // A tab bar on iPhone and in compact width, a sidebar on iPad at
@@ -87,20 +89,20 @@ struct RootView: View {
         } else {
             TabView {
                 HomeView()
-                    .adBanner()
+                    .syncStatus().adBanner()
                     .tabItem { Label("Home", systemImage: "house") }
                 NavigationStack { SearchView() }
-                    .adBanner()
+                    .syncStatus().adBanner()
                     .tabItem { Label("Search", systemImage: "magnifyingglass") }
                 NavigationStack { LibraryView() }
-                    .adBanner()
+                    .syncStatus().adBanner()
                     .tabItem { Label("Library", systemImage: "books.vertical") }
                 NavigationStack { FriendsView() }
-                    .adBanner()
+                    .syncStatus().adBanner()
                     .tabItem { Label("Friends", systemImage: "person.2") }
                     .badge(session.friendsBadge)
                 NavigationStack { ProfileView() }
-                    .adBanner()
+                    .syncStatus().adBanner()
                     .tabItem { Label("Profile", systemImage: "person") }
             }
         }
@@ -111,18 +113,57 @@ struct RootView: View {
 ///
 /// Deliberately not an error. Nothing has gone wrong: the changes are stored
 /// and will be sent. It exists so a user who marked three episodes underground
-/// can see that the app knows about them.
-private struct PendingChangesBanner: View {
+/// can see that the app knows about them. Only when there is something to
+/// say: a permanent "synced" badge is noise.
+///
+/// A quiet line at the bottom of the tab, as Mail and Photos show sync status
+/// in their bottom bar, rather than a strip above the whole tab view that
+/// pushed every screen down and ran across the iPad sidebar (#231).
+private struct SyncStatusModifier: ViewModifier {
+
+    @Environment(Session.self) private var session
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            if session.pendingChanges > 0 {
+                PendingChangesLabel(count: session.pendingChanges)
+                    .padding(.bottom, 6)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: session.pendingChanges > 0)
+    }
+}
+
+private struct PendingChangesLabel: View {
 
     let count: Int
 
     var body: some View {
-        (count == 1 ? Text("1 change waiting to sync") : Text("\(count) changes waiting to sync"))
-            .font(.footnote)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(Color.accentColor.opacity(0.12))
+        Label {
+            count == 1 ? Text("1 change waiting to sync") : Text("\(count) changes waiting to sync")
+        } icon: {
+            Image(systemName: "icloud.and.arrow.up")
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.regularMaterial, in: Capsule())
+        .accessibilityElement(children: .combine)
+        .onAppear {
+            AccessibilityNotification.Announcement(
+                count == 1
+                    ? String(localized: "1 change waiting to sync")
+                    : String(localized: "\(count) changes waiting to sync")
+            ).post()
+        }
+    }
+}
+
+extension View {
+    fileprivate func syncStatus() -> some View {
+        modifier(SyncStatusModifier())
     }
 }
 
