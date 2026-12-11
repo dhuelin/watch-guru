@@ -39,6 +39,7 @@
 		36990B82CFB9639E14C842DD /* EpisodeDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0769569CFADAA35E041ADC7D /* EpisodeDetailView.swift */; };
 		3833BFA9CF3E37B5881D6E16 /* QuizzesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44CF0B67A0615ACFD9F3C40E /* QuizzesView.swift */; };
 		3BD05D7BDC99999E3C1DF184 /* ImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2950B7AF5123D6BF6E518A58 /* ImportView.swift */; };
+		A0774B13765B34B0898E105C /* BringHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 675A1926CF8BF93C12C2C1CC /* BringHistoryView.swift */; };
 		3D7AF8360B70E3AEE797FFB2 /* FriendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 479A0B37E76EF7197029367F /* FriendsView.swift */; };
 		4092927324A0B7B9F7F6AC40 /* AnalyticsConsentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3F3A2C9A4275705B86B5055 /* AnalyticsConsentTests.swift */; };
 		41A1595F4B5DB28AFD4CEBE3 /* FriendsUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70C81A5461710EA0AD2CC505 /* FriendsUI.swift */; };
@@ -203,6 +204,7 @@
 		2450662D65B28FC482918D12 /* SyncEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncEngine.swift; sourceTree = "<group>"; };
 		26217501AF7ECBB6B6F87823 /* MonthlyBreakdownTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyBreakdownTests.swift; sourceTree = "<group>"; };
 		2950B7AF5123D6BF6E518A58 /* ImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportView.swift; sourceTree = "<group>"; };
+		675A1926CF8BF93C12C2C1CC /* BringHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BringHistoryView.swift; sourceTree = "<group>"; };
 		297077BED995181E202BC30A /* ProfileSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileSummary.swift; sourceTree = "<group>"; };
 		2975D580E2C0C65C8AFF2ED4 /* PlexSignInURLTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlexSignInURLTests.swift; sourceTree = "<group>"; };
 		2D1A18542E8D48BDC0E8E5BB /* ProviderTitleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderTitleTests.swift; sourceTree = "<group>"; };
@@ -743,6 +745,7 @@
 			isa = PBXGroup;
 			children = (
 				9104AF0A44C568052B5120B0 /* ImportModel.swift */,
+				675A1926CF8BF93C12C2C1CC /* BringHistoryView.swift */,
 				2950B7AF5123D6BF6E518A58 /* ImportView.swift */,
 			);
 			path = Import;
@@ -930,6 +933,7 @@
 				B6A45F39190C349FBF707B6A /* HomeView.swift in Sources */,
 				D14EA6BB171E1D91836564F4 /* ImportModel.swift in Sources */,
 				3BD05D7BDC99999E3C1DF184 /* ImportView.swift in Sources */,
+				A0774B13765B34B0898E105C /* BringHistoryView.swift in Sources */,
 				536858A3E786FC90B42FEACC /* LibraryEntryView.swift in Sources */,
 				984B6E47E392254CED74B051 /* LibraryModel.swift in Sources */,
 				8DEA8CACBDA62126D0648C97 /* LibraryView.swift in Sources */,

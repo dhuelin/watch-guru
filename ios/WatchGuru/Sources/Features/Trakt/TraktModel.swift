@@ -86,10 +86,18 @@ final class TraktModel {
             // Hoisted for the region based isolation checker; see syncNow.
             let status = try await client.completeTrakt(code: parameters.code, state: parameters.state)
             state = .content(status)
+            firstSyncPending = status.account?.lastSyncAt == nil
         } catch {
             failureMessage = String(localized: "Trakt did not finish connecting. Start again from here.")
+            return
         }
     }
+
+    /// Set when a new connection has never synced. The view then syncs at
+    /// once rather than leaving it to the next scheduled run (#254): somebody
+    /// connecting during setup is about to be asked about titles, and should
+    /// not be asked about ones they already logged on Trakt.
+    var firstSyncPending = false
 
     /// The code and state from `watchguru://trakt/callback?code=…&state=…`, or
     /// nil for anything else.

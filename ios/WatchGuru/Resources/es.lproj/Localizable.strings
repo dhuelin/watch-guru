@@ -931,3 +931,15 @@
 "Couldn't update Trakt" = "No se pudo actualizar Trakt";
 "Couldn't save notification settings" = "No se pudieron guardar los ajustes de notificaciones";
 "Couldn't update your Plex account" = "No se pudo actualizar tu cuenta de Plex";
+
+/* MARK: Bring your history (#254) */
+"Coming from TV Time, Trakt or Letterboxd?" = "¿Vienes de TV Time, Trakt o Letterboxd?";
+"Bring your history" = "Trae tu historial";
+"Start with everything you have already watched. A file shows what it adds before anything is saved." = "Empieza con todo lo que ya has visto. Un archivo te muestra lo que añade antes de guardar nada.";
+"TV Time" = "TV Time";
+"The files you exported before TV Time closed, or from TV Time Out" = "Los archivos que exportaste antes del cierre de TV Time, o desde TV Time Out";
+"Letterboxd" = "Letterboxd";
+"Settings › Import & Export on letterboxd.com, the ZIP as it is" = "En letterboxd.com, Settings › Import & Export, el ZIP tal cual";
+"Connect your account; your history keeps syncing" = "Conecta tu cuenta; tu historial se sigue sincronizando";
+"IMDb, Netflix or a CSV file" = "IMDb, Netflix o un archivo CSV";
+"Export it from the site, then choose the file here" = "Expórtalo desde la web y elige el archivo aquí";

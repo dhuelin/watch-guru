@@ -106,7 +106,18 @@ class TraktViewModel @Inject constructor(
         loading = viewModelScope.launch {
             _busy.value = true
             when (val result = repository.completeTrakt(callback.code, callback.state)) {
-                is ApiResult.Success -> _status.value = UiState.Content(result.value)
+                is ApiResult.Success -> {
+                    _status.value = UiState.Content(result.value)
+                    // A new connection reads the history now rather than at
+                    // the next scheduled run (#254): somebody connecting during
+                    // setup is about to be asked about titles, and should not
+                    // be asked about ones they already logged on Trakt.
+                    if (result.value.account?.lastSyncAt == null) {
+                        _busy.value = false
+                        syncNow()
+                        return@launch
+                    }
+                }
                 is ApiResult.Failure -> {
                     _error.value = R.string.trakt_finish_failed
                     _status.value = when (val status = repository.traktStatus()) {
