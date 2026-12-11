@@ -33,6 +33,13 @@ struct ProviderTitle: Hashable {
     }
 }
 
+extension SearchHit {
+    /// What tells one result from another: TMDB numbers movies and series
+    /// separately, so a film and a show can share an id (#249). Rows,
+    /// selection and the zoom all key on this, never on the id alone.
+    var providerTitle: ProviderTitle { ProviderTitle(self) }
+}
+
 /// Resolves a provider title to the catalogue's own, then shows it.
 ///
 /// Importing is the resolution: the server returns the row it already has, or
