@@ -47,7 +47,8 @@ struct LibrarySortTests {
     }
 
     @Test func newestReleaseFirstThenUndated() {
-        #expect(LibrarySort.releaseDate.sorted(items).map(\.id) == [1, 2, 3])
+        let reordered = [items[2], items[1], items[0]]
+        #expect(LibrarySort.releaseDate.sorted(reordered).map(\.id) == [1, 2, 3])
     }
 
     @Test func searchMatchesPartOfTheTitleInAnyCase() {

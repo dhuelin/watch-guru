@@ -70,18 +70,29 @@ struct LibraryView: View {
         // the title collapses into the bar on scroll in every state. The
         // rows are a List of their own, with the chips as its first row.
         Group {
-            if let items = model.state.value, layout == .list, !noMatches(items, model) {
-                rows(sort.arranged(items, query: query), model: model)
+            if let items = model.state.value, layout == .list {
+                let shown = sort.arranged(items, query: query)
+                rows(shown, model: model)
+                    // Over the same list, so typing never swaps containers
+                    // and the bar keeps its state.
+                    .overlay {
+                        if shown.isEmpty && !query.isEmpty {
+                            ContentUnavailableView.search(text: query)
+                        }
+                    }
             } else {
                 ScrollView {
                     // Lazy, so the posters below the fold still load as they scroll in.
                     LazyVStack(alignment: .leading, spacing: 0) {
                         filterChips(model)
-                        if let items = model.state.value, noMatches(items, model) {
-                            ContentUnavailableView.search(text: query)
-                                .padding(.top, 40)
-                        } else if let items = model.state.value {
-                            shelf(sort.arranged(items, query: query), model: model)
+                        if let items = model.state.value {
+                            let shown = sort.arranged(items, query: query)
+                            if shown.isEmpty && !query.isEmpty {
+                                ContentUnavailableView.search(text: query)
+                                    .padding(.top, 40)
+                            } else {
+                                shelf(shown, model: model)
+                            }
                         } else {
                             placeholder(model)
                         }
@@ -100,20 +111,26 @@ struct LibraryView: View {
                         .fontWeight(.semibold)
                 }
             } else {
-                ToolbarItem(placement: .topBarTrailing) {
-                    CollectionLayoutButton(layout: layout) { layout = $0 }
-                }
-                // Sort, beside the layout, as in Music's library (#228).
+                // Layout and sort in one menu, as Files and Photos group
+                // their view options (#228), so the bar keeps two buttons.
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        Picker("Show as", selection: $layout) {
+                            Label("Grid", systemImage: "square.grid.2x2").tag(CollectionLayout.grid)
+                            Label("List", systemImage: "list.bullet").tag(CollectionLayout.list)
+                        }
+                        .pickerStyle(.inline)
                         Picker("Sort by", selection: $sort) {
                             ForEach(LibrarySort.allCases) { option in
                                 Text(option.label).tag(option)
                             }
                         }
+                        .pickerStyle(.inline)
                     } label: {
-                        Label("Sort by", systemImage: "arrow.up.arrow.down")
+                        Label("View options", systemImage: "ellipsis.circle")
                     }
+                    .accessibilityValue(Text(sort.label))
+                    .sensoryFeedback(.selection, trigger: layout)
                 }
                 if model.state.value?.isEmpty == false {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -139,6 +156,8 @@ struct LibraryView: View {
         // A filter change hides ticked titles; acting on what cannot be seen
         // surprises, so a new filter starts a new selection, as in Photos.
         .onChange(of: model.filter) { selection = [] }
+        // A search hides titles; acting on ticked ones out of sight surprises.
+        .onChange(of: query) { selection = [] }
         .confirmationDialog(
             bulkRemovalQuestion(selection.count),
             isPresented: $confirmingBulkRemoval,
@@ -390,11 +409,6 @@ struct LibraryView: View {
         } else {
             selection.insert(item.id)
         }
-    }
-
-    /// Whether the search box hides every title.
-    private func noMatches(_ items: [WatchlistItemResponse], _ model: LibraryModel) -> Bool {
-        !query.isEmpty && sort.arranged(items, query: query).isEmpty
     }
 
     private func endSelecting() {
