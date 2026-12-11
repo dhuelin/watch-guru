@@ -960,7 +960,7 @@
     <string name="share_card_favourites_message">Meine Top 4, auf Watch Guru.</string>
     <string name="share_card_favourites_share">Meine Top 4 teilen</string>
     <string name="share_card_log_message">Gerade %1$s gesehen, festgehalten mit Watch Guru.</string>
-    <string name="share_card_share">Teilen</string>
+    <string name="share_card_log_share">Diese Sichtung teilen</string>
     <plurals name="share_card_longest_streak">
         <item quantity="one">Längste Strähne: %d Tag</item>
         <item quantity="other">Längste Strähne: %d Tage</item>

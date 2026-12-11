@@ -287,7 +287,11 @@ private fun HeroCard(stats: WatchStats, period: StatsPeriod, modifier: Modifier 
                     enabled = !sharer.busy,
                     modifier = Modifier.padding(top = 12.dp),
                 ) {
-                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    if (sharer.busy) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
                     Text(shareTitle, modifier = Modifier.padding(start = 8.dp))
                 }
             }

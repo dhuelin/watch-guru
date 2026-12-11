@@ -152,7 +152,7 @@
         </receiver>
         <!-- Share cards (#257): the PNG in the cache, handed to the app picked in the share sheet. -->
         <provider
-            android:name="androidx.core.content.FileProvider"
+            android:name=".ui.share.ShareCardFileProvider"
             android:authorities="${applicationId}.sharecards"
             android:exported="false"
             android:grantUriPermissions="true">
@@ -160,5 +160,8 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/share_card_paths" />
         </provider>
+        <receiver
+            android:name=".ui.share.ShareCardChosenReceiver"
+            android:exported="false" />
     </application>
 </manifest>

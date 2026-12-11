@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -262,7 +263,11 @@ private fun ShareLogButton(logged: TitleDetailViewModel.LoggedEpisode, posterUrl
     val watched = logged.code?.let { "${logged.titleName} $it" } ?: logged.titleName
     val message = stringResource(R.string.share_card_log_message, watched)
     IconButton(onClick = { sharer.share(card, message) }, enabled = !sharer.busy) {
-        Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.share_card_share))
+        if (sharer.busy) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+        } else {
+            Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.share_card_log_share))
+        }
     }
 }
 

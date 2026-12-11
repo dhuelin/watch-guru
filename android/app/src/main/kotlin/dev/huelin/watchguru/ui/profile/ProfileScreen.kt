@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -381,7 +382,12 @@ private fun FavouritesHeader(favourites: List<FavouriteTitleResponse>, onEdit: (
             )
             val message = stringResource(R.string.share_card_favourites_message)
             IconButton(onClick = { sharer.share(card, message) }, enabled = !sharer.busy) {
-                Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.share_card_favourites_share))
+                // The image takes a moment: posters first, then the drawing.
+                if (sharer.busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.share_card_favourites_share))
+                }
             }
         }
         val label = stringResource(R.string.profile_favourites_edit_label)

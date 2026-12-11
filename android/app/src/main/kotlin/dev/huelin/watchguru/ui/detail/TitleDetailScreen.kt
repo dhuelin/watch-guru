@@ -231,7 +231,7 @@ fun TitleDetailScreen(
             onSaveReview = viewModel::saveReview,
             onMarkNext = viewModel::markNextEpisodeWatched,
             onDismiss = viewModel::dismissLoggedEpisode,
-            posterUrl = (title as? UiState.Content)?.value?.posterUrl,
+            posterUrl = openTitle?.posterUrl,
         )
     }
 }

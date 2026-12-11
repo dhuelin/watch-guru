@@ -1013,7 +1013,7 @@
     <string name="share_card_favourites_message">My favourite four, on Watch Guru.</string>
     <string name="share_card_favourites_share">Share favourite four</string>
     <string name="share_card_log_message">Just watched %1$s, tracked with Watch Guru.</string>
-    <string name="share_card_share">Share</string>
+    <string name="share_card_log_share">Share this viewing</string>
     <plurals name="share_card_longest_streak">
         <item quantity="one">Longest streak: %d day</item>
         <item quantity="other">Longest streak: %d days</item>

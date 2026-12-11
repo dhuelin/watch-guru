@@ -1044,7 +1044,7 @@
     <string name="share_card_favourites_message">Mis cuatro favoritos, en Watch Guru.</string>
     <string name="share_card_favourites_share">Compartir tus cuatro favoritos</string>
     <string name="share_card_log_message">Acabo de ver %1$s, registrado con Watch Guru.</string>
-    <string name="share_card_share">Compartir</string>
+    <string name="share_card_log_share">Compartir este visionado</string>
     <plurals name="share_card_longest_streak">
         <item quantity="one">Racha más larga: %d día</item>
         <item quantity="many">Racha más larga: %d de días</item>
