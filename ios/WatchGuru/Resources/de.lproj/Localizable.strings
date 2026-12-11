@@ -897,3 +897,7 @@
 "Marked %lld episodes watched" = "%lld Folgen als gesehen markiert";
 "Marked %lld episodes of %@ watched" = "%1$lld Folgen von %2$@ als gesehen markiert";
 "Couldn't undo that. Try again from the title." = "Das ließ sich nicht rückgängig machen. Versuche es im Titel erneut.";
+
+/* Series bell asks for notification permission (#225) */
+"Notifications are off" = "Benachrichtigungen sind aus";
+"To hear about new episodes, allow notifications for Watch Guru in Settings." = "Erlaube Benachrichtigungen für Watch Guru in den Einstellungen, um von neuen Folgen zu erfahren.";

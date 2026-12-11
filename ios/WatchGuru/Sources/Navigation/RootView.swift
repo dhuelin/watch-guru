@@ -14,6 +14,8 @@ struct RootView: View {
     @Environment(\.undoManager) private var undoManager
     @State private var pending = 0
     @State private var showTasteSetup = false
+    /// The tab on screen; a link to a title switches to Home, which shows it.
+    @State private var tab = AppTab.home
 
     var body: some View {
         VStack(spacing: 0) {
@@ -55,6 +57,9 @@ struct RootView: View {
         // next person on a shared phone cannot shake away this one's marks.
         .onDisappear { session.undo.reset() }
         .onChange(of: undoManager) { _, manager in session.undo.undoManager = manager }
+        .onChange(of: DeepLinks.shared.pendingTitleId, initial: true) { _, id in
+            if id != nil { tab = .home }
+        }
         .fullScreenCover(isPresented: $showTasteSetup) {
             TasteSetupView(firstStep: .welcome) { showTasteSetup = false }
         }
@@ -68,23 +73,23 @@ struct RootView: View {
     @ViewBuilder
     private var tabs: some View {
         if #available(iOS 18, *) {
-            TabView {
+            TabView(selection: $tab) {
                 // HomeView brings its own container: a split view at regular
                 // width.
-                Tab("Home", systemImage: "house") {
+                Tab("Home", systemImage: "house", value: AppTab.home) {
                     HomeView().undoBanner().adBanner()
                 }
-                Tab("Search", systemImage: "magnifyingglass") {
+                Tab("Search", systemImage: "magnifyingglass", value: AppTab.search) {
                     NavigationStack { SearchView() }.undoBanner().adBanner()
                 }
-                Tab("Library", systemImage: "books.vertical") {
+                Tab("Library", systemImage: "books.vertical", value: AppTab.library) {
                     NavigationStack { LibraryView() }.undoBanner().adBanner()
                 }
-                Tab("Friends", systemImage: "person.2") {
+                Tab("Friends", systemImage: "person.2", value: AppTab.friends) {
                     NavigationStack { FriendsView() }.undoBanner().adBanner()
                 }
                 .badge(session.friendsBadge)
-                Tab("Profile", systemImage: "person") {
+                Tab("Profile", systemImage: "person", value: AppTab.profile) {
                     NavigationStack { ProfileView() }.undoBanner().adBanner()
                 }
             }
@@ -92,26 +97,36 @@ struct RootView: View {
             // regular width, switchable by the user.
             .tabViewStyle(.sidebarAdaptable)
         } else {
-            TabView {
+            TabView(selection: $tab) {
                 HomeView()
                     .undoBanner().adBanner()
+                    .tag(AppTab.home)
                     .tabItem { Label("Home", systemImage: "house") }
                 NavigationStack { SearchView() }
                     .undoBanner().adBanner()
+                    .tag(AppTab.search)
                     .tabItem { Label("Search", systemImage: "magnifyingglass") }
                 NavigationStack { LibraryView() }
                     .undoBanner().adBanner()
+                    .tag(AppTab.library)
                     .tabItem { Label("Library", systemImage: "books.vertical") }
                 NavigationStack { FriendsView() }
                     .undoBanner().adBanner()
+                    .tag(AppTab.friends)
                     .tabItem { Label("Friends", systemImage: "person.2") }
                     .badge(session.friendsBadge)
                 NavigationStack { ProfileView() }
                     .undoBanner().adBanner()
+                    .tag(AppTab.profile)
                     .tabItem { Label("Profile", systemImage: "person") }
             }
         }
     }
+}
+
+/// The five tabs, for selection.
+enum AppTab: Hashable {
+    case home, search, library, friends, profile
 }
 
 /// "Some of what you did is not on the server yet."

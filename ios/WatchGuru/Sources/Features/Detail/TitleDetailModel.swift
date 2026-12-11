@@ -40,6 +40,21 @@ final class TitleDetailModel {
     /// row, so it can only ever undo what is done here.
     private(set) var notifyNewEpisodes: Bool?
 
+    /// What iOS allows, read with the setting (#225). The bell shows on only
+    /// when both say yes: a series set to notify on a phone that refuses
+    /// notifications notifies nobody, and a lit bell there was a promise the
+    /// app could not keep.
+    private(set) var systemNotifications: PushTokens.Permission?
+
+    /// What the bell shows, or nil for no bell.
+    var bellOn: Bool? {
+        notifyNewEpisodes.map { $0 && systemNotifications == .allowed }
+    }
+
+    /// Set when the bell was turned on but iOS refuses notifications, for the
+    /// alert that sends the user to Settings.
+    var showNotificationsOffInSettings = false
+
     private let client: WatchGuruClient
     private let offline: OfflineClient
     private let titleId: Int64
@@ -78,8 +93,15 @@ final class TitleDetailModel {
     /// to be told about. The setting is not on the title response because it
     /// is a property of the user, not the title, and putting it there would
     /// add a per-user field to an otherwise shared, cacheable resource.
+    /// Re-reads what iOS allows, on coming back from the Settings app.
+    func refreshSystemNotifications() async {
+        guard notifyNewEpisodes != nil else { return }
+        systemNotifications = await PushTokens.shared.permission()
+    }
+
     private func refreshNotification() async {
         guard state.value?.titleType == .tvSeries else { return }
+        systemNotifications = await PushTokens.shared.permission()
         do {
             let settings = try await client.notificationSettings()
             // Absent means un-muted, which is the default: the server keeps
@@ -88,6 +110,39 @@ final class TitleDetailModel {
         } catch {
             notifyNewEpisodes = nil
         }
+    }
+
+    /// The bell (#225): asks iOS first when turning on, in context, the
+    /// moment the user has said they want to hear about this series.
+    ///
+    /// Never asked yet: the system prompt, and the series is set to notify
+    /// only if the user allows. Refused before: only Settings can change that,
+    /// so the alert offers to go there rather than appearing to do nothing.
+    func setBell(_ on: Bool) async {
+        guard on else { await setNotifyNewEpisodes(false); return }
+        switch await PushTokens.shared.permission() {
+        case .notAsked:
+            let granted = await PushTokens.shared.requestAuthorization()
+            systemNotifications = granted ? .allowed : .denied
+            guard granted else { return }
+        case .denied:
+            systemNotifications = .denied
+            showNotificationsOffInSettings = true
+            return
+        case .allowed:
+            systemNotifications = .allowed
+        }
+        if notifyNewEpisodes != true { await setNotifyNewEpisodes(true) }
+    }
+
+    /// Asks iOS once a series joins the library, the moment notifications
+    /// about it start to mean something (HIG: ask in context). Does nothing
+    /// if iOS has asked before, so it is at most one prompt per install.
+    private func askForNotificationsIfNeverAsked() async {
+        guard state.value?.titleType == .tvSeries,
+              await PushTokens.shared.permission() == .notAsked else { return }
+        let granted = await PushTokens.shared.requestAuthorization()
+        systemNotifications = granted ? .allowed : .denied
     }
 
     /// Mutes or un-mutes new-episode notifications for this series.
@@ -327,6 +382,7 @@ final class TitleDetailModel {
         )
         if case .failed = await offline.addToLibrary(request) { return }
         await load()
+        await askForNotificationsIfNeverAsked()
     }
 
     func setStatus(itemId: Int64, status: UpdateWatchlistItem.Status) async {
