@@ -74,6 +74,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,6 +115,7 @@ import dev.huelin.watchguru.api.models.TasteCard
 import dev.huelin.watchguru.api.models.TastePreferences
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.detail.TitleDetailScreen
+import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.navigation.Routes
 import dev.huelin.watchguru.ui.theme.caution
 import dev.huelin.watchguru.ui.theme.positive
@@ -215,6 +217,10 @@ private fun TasteSteps(viewModel: TasteViewModel, onOpenTitle: (TasteViewModel.O
 @Composable
 private fun WelcomeStep(viewModel: TasteViewModel) {
     val cards by viewModel.cards.collectAsStateWithLifecycle()
+    var bringingHistory by rememberSaveable { mutableStateOf(false) }
+    if (bringingHistory) {
+        BringHistoryDialog(onDismiss = { bringingHistory = false })
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = { viewModel.close(skipped = true) }) {
@@ -261,8 +267,16 @@ private fun WelcomeStep(viewModel: TasteViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
         )
+        // Somebody switching apps (#254) brings their history first, so the
+        // deck does not ask about titles they already logged.
+        TextButton(
+            onClick = { bringingHistory = true },
+            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+        ) {
+            Text(stringResource(R.string.bring_history_entry), textAlign = TextAlign.Center)
+        }
     }
 }
 

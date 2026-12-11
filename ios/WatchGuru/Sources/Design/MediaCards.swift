@@ -128,20 +128,31 @@ struct FilterChip: View {
 /// before reading it.
 struct SettingsLabel: View {
     let title: LocalizedStringKey
+    let detail: LocalizedStringKey?
     let systemImage: String
     let tint: Color
     /// Grows with the text beside it, as the system's own tiles do.
     @ScaledMetric(relativeTo: .body) private var tile: CGFloat = 28
 
-    init(_ title: LocalizedStringKey, systemImage: String, tint: Color) {
+    init(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, systemImage: String, tint: Color) {
         self.title = title
+        self.detail = detail
         self.systemImage = systemImage
         self.tint = tint
     }
 
     var body: some View {
         Label {
-            Text(title)
+            if let detail {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(detail)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Text(title)
+            }
         } icon: {
             Image(systemName: systemImage)
                 .font(.system(size: tile * 0.5, weight: .semibold))

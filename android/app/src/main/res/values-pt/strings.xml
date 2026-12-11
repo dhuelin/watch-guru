@@ -968,4 +968,16 @@
         <item quantity="one">%1$d selecionado</item>
         <item quantity="other">%1$d selecionados</item>
     </plurals>
+
+    <!-- Bring your history (#254): the switcher's way in, on the taste welcome screen. -->
+    <string name="bring_history_entry">Vindo do TV Time, Trakt ou Letterboxd?</string>
+    <string name="bring_history_title">Traga seu histórico</string>
+    <string name="bring_history_footer">Comece com tudo o que você já assistiu. Nada é adicionado até você dizer sim.</string>
+    <string name="bring_history_tvtime">TV Time</string>
+    <string name="bring_history_tvtime_detail">Os arquivos que você exportou antes do fim do TV Time, ou pelo TV Time Out</string>
+    <string name="bring_history_letterboxd">Letterboxd</string>
+    <string name="bring_history_letterboxd_detail">No letterboxd.com, Settings › Import &amp; Export, o ZIP como está</string>
+    <string name="bring_history_trakt_detail">Conecte sua conta; seu histórico continua sincronizado</string>
+    <string name="bring_history_other">IMDb, Netflix ou um arquivo CSV</string>
+    <string name="bring_history_other_detail">Exporte pelo site e escolha o arquivo aqui</string>
 </resources>

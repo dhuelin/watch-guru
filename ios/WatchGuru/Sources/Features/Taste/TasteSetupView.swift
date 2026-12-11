@@ -91,6 +91,7 @@ private struct TasteWelcomeStep: View {
     let model: TasteSetupModel
     let next: () -> Void
     let skip: () -> Void
+    @State private var bringingHistory = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -144,6 +145,15 @@ private struct TasteWelcomeStep: View {
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
                 .padding(.top, 10)
+            // Somebody switching apps (#254) brings their history first, so
+            // the deck does not ask about titles they already logged.
+            Button("Coming from TV Time, Trakt or Letterboxd?") { bringingHistory = true }
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .padding(.top, 4)
+        }
+        .sheet(isPresented: $bringingHistory) {
+            BringHistoryView()
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 16)
