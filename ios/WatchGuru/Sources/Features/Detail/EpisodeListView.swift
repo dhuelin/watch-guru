@@ -272,14 +272,14 @@ private struct EpisodeRow: View {
             .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 
-    /// Filled once watched; a strong ring on the next episode, a faint one
-    /// on the rest. An unaired episode cannot be watched, so the control is
-    /// disabled rather than offering an action the server would reject. A
-    /// watched one toggles back, which is the common correction.
     /// Changes only when the episode becomes watched, so the bounce
     /// celebrates finishing and not unticking.
     private var watchedBounce: Int { episode.watched ? episode.watchCount : 0 }
 
+    /// Filled once watched; a strong ring on the next episode, a faint one
+    /// on the rest. An unaired episode cannot be watched, so the control is
+    /// disabled rather than offering an action the server would reject. A
+    /// watched one toggles back, which is the common correction.
     private var watchedControl: some View {
         Button(action: markWatched) {
             Image(systemName: "checkmark")
