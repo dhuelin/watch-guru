@@ -60,7 +60,6 @@ struct FriendsWatchedSection: View {
         let when = watcher.lastWatchedAt.formatted(.relative(presentation: .named))
         switch watcher.episodes {
         case 0: return when
-        case 1: return String(localized: "1 episode") + " · " + when
         default: return String(localized: "\(watcher.episodes) episodes") + " · " + when
         }
     }

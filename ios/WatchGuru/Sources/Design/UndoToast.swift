@@ -21,8 +21,10 @@ final class UndoCenter {
     struct Offer: Identifiable, Equatable {
         let id = UUID()
         let message: String
-        /// False for the note that an undo failed: no button, nothing to take back.
+        /// False for a note: no button, nothing to take back.
         var undoable = true
+        /// The note that an undo failed, drawn as an error.
+        var isError = false
 
         static func == (a: Offer, b: Offer) -> Bool { a.id == b.id }
     }
@@ -77,6 +79,14 @@ final class UndoCenter {
         trim()
     }
 
+    /// Says something was done that has nothing to undo ("Recommended to 3
+    /// people", #244): the same banner, without its Undo, rather than an
+    /// alert to dismiss.
+    func notify(_ message: String) {
+        AccessibilityNotification.Announcement(message).post()
+        show(Offer(message: message, undoable: false))
+    }
+
     /// The banner's Undo: through the undo manager when this is its newest
     /// step, so shake afterwards does not offer it again; directly otherwise.
     func undoFromBanner(_ id: UUID) {
@@ -105,7 +115,7 @@ final class UndoCenter {
             } else {
                 let note = String(localized: "Couldn't undo that. Try again from the title.")
                 AccessibilityNotification.Announcement(note).post()
-                show(Offer(message: note, undoable: false))
+                show(Offer(message: note, undoable: false, isError: true))
             }
         }
     }
@@ -183,8 +193,8 @@ private struct UndoBanner: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: offer.undoable ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                .foregroundStyle(offer.undoable ? Color.accentColor : Color.negative)
+            Image(systemName: offer.isError ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                .foregroundStyle(offer.isError ? Color.negative : Color.accentColor)
                 .accessibilityHidden(true)
             Text(offer.message)
                 .font(.subheadline)
@@ -238,12 +248,7 @@ enum UndoMessages {
 
     /// "Marked 8 episodes of Severance watched".
     static func marked(count: Int, of title: String) -> String {
-        if count == 1 {
-            return title.isEmpty
-                ? String(localized: "Marked 1 episode watched")
-                : String(localized: "Marked 1 episode of \(title) watched")
-        }
-        return title.isEmpty
+        title.isEmpty
             ? String(localized: "Marked \(count) episodes watched")
             : String(localized: "Marked \(count) episodes of \(title) watched")
     }

@@ -18,7 +18,8 @@ struct TitleDetailView: View {
     /// The title's name while the Recommend sheet is up; kept here so a
     /// reload of the screen underneath cannot empty the sheet.
     @State private var recommending: RecommendTarget?
-    @State private var recommendNotice: String?
+    /// Bumped when a recommendation went out, for the success haptic.
+    @State private var recommendsSent = 0
     /// What to say once the sheet has gone: an alert raised while it is
     /// still up would never appear.
     @State private var afterRecommend: String?
@@ -83,15 +84,17 @@ struct TitleDetailView: View {
             }
         }
         .sheet(item: $recommending, onDismiss: {
-            recommendNotice = afterRecommend
+            // A passing banner and a tap, not an alert to dismiss (#244).
+            if let afterRecommend {
+                session.undo.notify(afterRecommend)
+                recommendsSent += 1
+            }
             afterRecommend = nil
         }) { target in
             if let ownHandle {
                 NavigationStack {
                     RecommendView(titleId: titleId, titleName: target.name, ownHandle: ownHandle) { count in
-                        afterRecommend = count == 1
-                            ? String(localized: "Recommended to 1 person")
-                            : String(localized: "Recommended to \(count) people")
+                        afterRecommend = String(localized: "Recommended to \(count) people")
                     }
                 }
             }
@@ -171,12 +174,7 @@ struct TitleDetailView: View {
         } message: {
             Text("To hear about new episodes, allow notifications for Watch Guru in Settings.")
         }
-        .alert(
-            Text(verbatim: recommendNotice ?? ""),
-            isPresented: Binding(get: { recommendNotice != nil }, set: { if !$0 { recommendNotice = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        }
+        .sensoryFeedback(.success, trigger: recommendsSent)
         .task {
             // Whether Recommend is on offer: only to someone in Friends, who
             // has followers to send it to.

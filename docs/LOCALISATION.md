@@ -262,7 +262,12 @@ new string uses them, never a synonym.
 
 Plural classes are the one thing that is not mechanical. German, French,
 Italian, Spanish and Portuguese use the same `one`/`other` pair as English, so
-the existing `<plurals>` entries port across directly. Polish, Russian and
+the existing `<plurals>` entries (Android) and `Localizable.stringsdict`
+entries (iOS, #244) port across directly. On iOS a counted string is one key
+in `Localizable.strings` (its "other" form, for the checks) and the same key
+in `Localizable.stringsdict` with whole-sentence `one` and `other` forms and
+numbered arguments; code never picks a "1 …" string itself. A new language
+copies `en.lproj/Localizable.stringsdict` and translates it. Polish, Russian and
 Czech need three or four forms each, which means adding `few` and `many` items
 rather than translating the two that are there — and the checker will say so,
 because a quantity class present in the base and missing in the translation is

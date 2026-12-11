@@ -216,9 +216,7 @@ private struct LastSyncRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            result.imported == 1
-                ? Text("Recorded 1 viewing.")
-                : Text("Recorded \(result.imported) viewings.")
+            Text("Recorded \(result.imported) viewings.")
             if !result.problems.isEmpty {
                 Text("Could not be matched: \(result.problems.joined(separator: ", "))")
                     .font(.caption)
