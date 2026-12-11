@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WatchGuruAPI
 
 /// The sheet after "Mark … watched": what was logged, the streak it kept
@@ -21,6 +22,8 @@ struct LogSheetView: View {
     let markNext: () -> Void
     /// Done at a happy moment: the presenter asks for a rating after closing.
     var happyMoment: () -> Void = {}
+    /// The title's poster, for the share card.
+    var posterUrl: String?
 
     @FocusState private var noteFocused: Bool
 
@@ -106,6 +109,27 @@ struct LogSheetView: View {
     }
 
     private var header: some View {
+        HStack(alignment: .top, spacing: 12) {
+            headerText
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ShareCardLink(kind: .log, message: shareMessage, make: { [card = LogShareCard.Content(logged: logged, review: review), posterUrl] in
+                await LogShareCard.png(card, posterUrl: posterUrl)
+            }) {
+                Label("Share", systemImage: "square.and.arrow.up")
+                    .labelStyle(.iconOnly)
+                    .font(.title3)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+        }
+    }
+
+    private var shareMessage: String {
+        let watched = logged.code.map { "\(logged.titleName) \($0)" } ?? logged.titleName
+        return String(localized: "Just watched \(watched), tracked with Watch Guru.")
+    }
+
+    private var headerText: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label {
                 if let code = logged.code {
@@ -183,6 +207,84 @@ struct LogSheetView: View {
             .prominentAction()
             .controlSize(.large)
             .disabled(isMarking)
+        }
+    }
+}
+
+/// One viewing as a story-sized card (#257): the poster, the episode, the
+/// stars and the mood. The note stays private, as the sheet promises.
+private struct LogShareCard: View {
+    /// What the card shows, taken from the sheet; never the note.
+    struct Content: Sendable {
+        let code: String?
+        let name: String?
+        let titleName: String
+        let rating: Int?
+        let mood: ReviewWatch.Mood?
+
+        init(logged: TitleDetailModel.LoggedEpisode, review: TitleDetailModel.LoggedEpisode.Review) {
+            code = logged.code
+            name = logged.name
+            titleName = logged.titleName
+            rating = review.rating
+            mood = review.mood
+        }
+    }
+
+    let content: Content
+    let poster: UIImage?
+
+    @MainActor
+    static func png(_ content: Content, posterUrl: String?) async -> Data? {
+        let poster = await ShareCardRenderer.poster(posterUrl)
+        return render(content, poster: poster)
+    }
+
+    @MainActor
+    private static func render(_ content: Content, poster: UIImage?) -> Data? {
+        ShareCardRenderer.png(of: LogShareCard(content: content, poster: poster))
+    }
+
+    var body: some View {
+        ShareCardCanvas {
+            VStack(alignment: .leading, spacing: 14) {
+                ShareCardPoster(image: poster, title: content.titleName, cornerRadius: 14)
+                    .frame(width: 170)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 8)
+                Group {
+                    if let code = content.code {
+                        Text("Watched · \(code)")
+                    } else {
+                        Text("Watched")
+                    }
+                }
+                .font(.system(size: 16, weight: .semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(Color.accentColor)
+                // The episode's name as the headline; a film's own title.
+                Text(verbatim: content.name ?? content.titleName)
+                    .font(.system(size: 28, weight: .heavy))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                if content.name != nil {
+                    Text(verbatim: content.titleName)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                if let rating = content.rating {
+                    ShareCardStars(rating: rating)
+                        .padding(.top, 6)
+                }
+                if let mood = content.mood {
+                    Text(verbatim: "\(MoodChips.emoji(mood)) \(MoodChips.label(mood))")
+                        .font(.system(size: 18, weight: .semibold))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Color.cardBackground, in: Capsule())
+                }
+            }
         }
     }
 }

@@ -73,6 +73,7 @@ struct ProfileView: View {
                             HStack {
                                 Text("Favourite four")
                                 Spacer()
+                                FavouritesShareButton(favourites: favourites)
                                 Button("Edit") { editingFavourites = true }
                                     .font(.subheadline.weight(.semibold))
                                     .textCase(nil)

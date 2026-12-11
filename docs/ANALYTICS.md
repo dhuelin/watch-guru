@@ -16,7 +16,7 @@ tests check them against this list: `home`, `search`, `library`, `friends`,
 `stats`, `server`, `trakt`, `plex-account`, `import`, `notifications`,
 `my-services`. Never an id, a handle or a title.
 
-**Events**, with no parameters:
+**Events**, with no parameters other than the ones named:
 
 | Event | When |
 |---|---|
@@ -29,6 +29,7 @@ tests check them against this list: `home`, `search`, `library`, `friends`,
 | `recommendation_sent` | A title recommended to followers |
 | `user_followed` | A follow (or follow request) sent |
 | `taste_setup_started` / `taste_setup_finished` / `taste_setup_skipped` | The swipe taste setup opened / closed from its summary / skipped from its welcome screen. No titles or verdicts are sent |
+| `share_card` (`card_type` = `stats`, `favourites` or `log`) | A share card handed to the target picked in the share sheet (#257); a cancelled sheet is not counted, a target that loads the image twice may count twice Never which title or whose favourites |
 
 The offline writes are counted where they happen (`OfflineRepository`,
 `OfflineClient`), so a mark from Up Next, a title screen and a swipe all count,

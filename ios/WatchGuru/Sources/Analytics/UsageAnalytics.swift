@@ -98,6 +98,13 @@ enum UsageAnalytics {
         Analytics.logEvent(event.rawValue, parameters: nil)
     }
 
+    /// A share card handed to the target picked in the share sheet (#257). The kind of card is the only
+    /// detail: never which title, or whose favourites.
+    static func sharedCard(_ kind: ShareCardKind) {
+        guard configured else { return }
+        Analytics.logEvent("share_card", parameters: ["card_type": kind.rawValue])
+    }
+
     /// Google's standard login event; the method is the only detail.
     static func signedIn(method: String) {
         guard configured else { return }
