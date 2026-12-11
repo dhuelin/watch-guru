@@ -77,7 +77,7 @@ struct ListEditorView: View {
         saving = true
         Task {
             defer { saving = false }
-            do {
+            do throws(APIFailure) {
                 let list: ListDetailResponse
                 if let existing {
                     list = try await session.client.updateList(existing.id, name: trimmedName, description: description)
