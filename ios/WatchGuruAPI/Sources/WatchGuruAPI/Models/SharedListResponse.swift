@@ -13,14 +13,16 @@ public struct SharedListResponse: Sendable, Codable, Hashable {
     public var items: [ListItemResponse]
     public var name: String
     public var own: Bool
-    public var ownerName: String
+    public var ownerHandle: String?
+    public var ownerName: String?
     public var updatedAt: Date
 
-    public init(description: String? = nil, items: [ListItemResponse], name: String, own: Bool, ownerName: String, updatedAt: Date) {
+    public init(description: String? = nil, items: [ListItemResponse], name: String, own: Bool, ownerHandle: String? = nil, ownerName: String? = nil, updatedAt: Date) {
         self.description = description
         self.items = items
         self.name = name
         self.own = own
+        self.ownerHandle = ownerHandle
         self.ownerName = ownerName
         self.updatedAt = updatedAt
     }
@@ -30,6 +32,7 @@ public struct SharedListResponse: Sendable, Codable, Hashable {
         case items
         case name
         case own
+        case ownerHandle
         case ownerName
         case updatedAt
     }
@@ -42,7 +45,8 @@ public struct SharedListResponse: Sendable, Codable, Hashable {
         try container.encode(items, forKey: .items)
         try container.encode(name, forKey: .name)
         try container.encode(own, forKey: .own)
-        try container.encode(ownerName, forKey: .ownerName)
+        try container.encodeIfPresent(ownerHandle, forKey: .ownerHandle)
+        try container.encodeIfPresent(ownerName, forKey: .ownerName)
         try container.encode(updatedAt, forKey: .updatedAt)
     }
 }

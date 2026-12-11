@@ -23,9 +23,10 @@ import java.util.Set;
  * The user_list and user_list_item tables: a user's own lists of titles
  * (#256), each in the order they chose.
  *
- * <p>Every method that takes a list id also takes the owner's id and touches
- * nothing that belongs to somebody else: a wrong or foreign id reads as a
- * list that does not exist.
+ * <p>Only {@link #lists}, {@link #head} and {@link #delete} filter by owner
+ * themselves. Every other method takes a list id that the caller has already
+ * checked with {@code head(userId, listId)}; a wrong or foreign id must read
+ * as a list that does not exist.
  */
 @Repository
 public class ListStore {
@@ -43,11 +44,16 @@ public class ListStore {
     ) {
     }
 
-    /** A list's own fields and its owner, for a reader who has the link. */
+    /**
+     * A list's own fields and its owner. The owner's Friends name and
+     * @handle, never the account name (that comes from Apple or Google and
+     * is often a legal name); both null without a Friends profile.
+     */
     public record ListHead(
             long id,
             long userId,
             String ownerName,
+            String ownerHandle,
             String name,
             String description,
             String shareToken,
@@ -85,9 +91,10 @@ public class ListStore {
      */
     public List<ListSummary> lists(long userId, Long titleId) {
         List<ListHead> heads = jdbc.query("""
-                        select l.id, l.user_id, u.display_name, l.name, l.description, l.share_token, l.updated_at
+                        select l.id, l.user_id, p.name as owner_name, p.handle as owner_handle, l.name,
+                               l.description, l.share_token, l.updated_at
                         from user_list l
-                        join app_user u on u.id = l.user_id
+                        left join social_profile p on p.user_id = l.user_id
                         where l.user_id = ?
                         order by l.updated_at desc, l.id desc""",
                 HEAD, userId);
@@ -147,20 +154,29 @@ public class ListStore {
 
     public Optional<ListHead> head(long userId, long listId) {
         return jdbc.query("""
-                        select l.id, l.user_id, u.display_name, l.name, l.description, l.share_token, l.updated_at
+                        select l.id, l.user_id, p.name as owner_name, p.handle as owner_handle, l.name,
+                               l.description, l.share_token, l.updated_at
                         from user_list l
-                        join app_user u on u.id = l.user_id
+                        left join social_profile p on p.user_id = l.user_id
                         where l.id = ? and l.user_id = ?""",
                 HEAD, listId, userId).stream().findFirst();
     }
 
-    public Optional<ListHead> byShareToken(String token) {
+    /**
+     * A shared list, for this reader. Somebody the owner blocked, or who
+     * blocked the owner, finds nothing, as with every other social read.
+     */
+    public Optional<ListHead> byShareToken(String token, long viewerId) {
         return jdbc.query("""
-                        select l.id, l.user_id, u.display_name, l.name, l.description, l.share_token, l.updated_at
+                        select l.id, l.user_id, p.name as owner_name, p.handle as owner_handle, l.name,
+                               l.description, l.share_token, l.updated_at
                         from user_list l
-                        join app_user u on u.id = l.user_id
-                        where l.share_token = ?""",
-                HEAD, token).stream().findFirst();
+                        left join social_profile p on p.user_id = l.user_id
+                        where l.share_token = ?
+                          and not exists (select 1 from user_block b
+                                          where (b.blocker_id = l.user_id and b.blocked_id = ?)
+                                             or (b.blocker_id = ? and b.blocked_id = l.user_id))""",
+                HEAD, token, viewerId, viewerId).stream().findFirst();
     }
 
     /** In the order the owner chose. */
@@ -286,7 +302,7 @@ public class ListStore {
         return true;
     }
 
-    /** How many of these ids are titles that exist. */
+    /** Whether a title with this id exists. */
     public boolean titleExists(long titleId) {
         Integer n = jdbc.queryForObject("select count(*) from title where id = ?", Integer.class, titleId);
         return n != null && n > 0;
@@ -332,7 +348,8 @@ public class ListStore {
     private static final RowMapper<ListHead> HEAD = (rs, n) -> new ListHead(
             rs.getLong("id"),
             rs.getLong("user_id"),
-            rs.getString("display_name"),
+            rs.getString("owner_name"),
+            rs.getString("owner_handle"),
             rs.getString("name"),
             rs.getString("description"),
             rs.getString("share_token"),

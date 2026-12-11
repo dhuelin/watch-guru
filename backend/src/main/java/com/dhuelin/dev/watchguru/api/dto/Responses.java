@@ -1021,7 +1021,10 @@ public final class Responses {
     public record SharedListResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
             String description,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String ownerName,
+            /** The owner's Friends name; null when they have no Friends profile. */
+            String ownerName,
+            /** The owner's Friends @handle, without the @; null as above. */
+            String ownerHandle,
             /** Whether the caller made it. */
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean own,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ListItemResponse> items,

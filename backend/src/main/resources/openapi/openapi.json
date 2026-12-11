@@ -4804,6 +4804,9 @@
           "own" : {
             "type" : "boolean"
           },
+          "ownerHandle" : {
+            "type" : "string"
+          },
           "ownerName" : {
             "type" : "string"
           },
@@ -4812,7 +4815,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "items", "name", "own", "ownerName", "updatedAt" ]
+        "required" : [ "items", "name", "own", "updatedAt" ]
       },
       "SocialProfileResponse" : {
         "type" : "object",

@@ -48,8 +48,12 @@ class ListsOverHttpTest {
     private AppUserRepository users;
     @Autowired
     private TitleRepository titles;
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private final ObjectMapper json = new ObjectMapper();
+    private AppUser user;
+    private AppUser other;
     private String bearer;
     private String otherBearer;
     private Title a;
@@ -59,8 +63,8 @@ class ListsOverHttpTest {
     @BeforeEach
     void setUp() {
         long seed = System.nanoTime();
-        AppUser user = users.save(new AppUser("list-" + seed + "@example.com", "Lister"));
-        AppUser other = users.save(new AppUser("list-other-" + seed + "@example.com", "Other"));
+        user = users.save(new AppUser("list-" + seed + "@example.com", "Lister"));
+        other = users.save(new AppUser("list-other-" + seed + "@example.com", "Other"));
         a = titles.save(new Title(9_600_000L + seed % 100_000, TitleType.MOVIE, "Alpha " + seed));
         b = titles.save(new Title(9_500_000L + seed % 100_000, TitleType.TV_SERIES, "Beta " + seed));
         c = titles.save(new Title(9_400_000L + seed % 100_000, TitleType.MOVIE, "Gamma " + seed));
@@ -168,6 +172,8 @@ class ListsOverHttpTest {
                 .andExpect(jsonPath("$.description").doesNotExist());
         mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id)).content("{\"name\":\"  \"}"))
                 .andExpect(status().isBadRequest());
+        mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id + "/items/" + b.getId()))
+                .content("{\"note\":\"not on it\"}")).andExpect(status().isNotFound());
     }
 
     @Test
@@ -179,6 +185,10 @@ class ListsOverHttpTest {
         mvc.perform(as(otherBearer, post("/api/v1/me/lists/" + id + "/items"))
                 .content("{\"titleId\":" + b.getId() + "}")).andExpect(status().isNotFound());
         mvc.perform(as(otherBearer, delete("/api/v1/me/lists/" + id))).andExpect(status().isNotFound());
+        mvc.perform(as(otherBearer, patch("/api/v1/me/lists/" + id + "/items/" + a.getId()))
+                .content("{\"note\":\"mine now\"}")).andExpect(status().isNotFound());
+        mvc.perform(as(otherBearer, delete("/api/v1/me/lists/" + id + "/items/" + a.getId())))
+                .andExpect(status().isNotFound());
         mvc.perform(as(otherBearer, get("/api/v1/me/lists"))).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(as(bearer, get("/api/v1/me/lists/" + id))).andExpect(jsonPath("$.items.length()").value(1));
     }
@@ -199,12 +209,35 @@ class ListsOverHttpTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(json.readTree(again).get("shareToken").asText()).isEqualTo(token);
 
-        mvc.perform(as(otherBearer, get("/api/v1/lists/shared/" + token)))
+        // Without a Friends profile the owner stays nameless: the account
+        // name comes from Apple or Google and is often a legal name.
+        String shared = mvc.perform(as(otherBearer, get("/api/v1/lists/shared/" + token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Shared"))
-                .andExpect(jsonPath("$.ownerName").value("Lister"))
+                .andExpect(jsonPath("$.ownerName").doesNotExist())
                 .andExpect(jsonPath("$.own").value(false))
-                .andExpect(jsonPath("$.items[0].titleId").value(a.getId()));
+                .andExpect(jsonPath("$.items[0].titleId").value(a.getId()))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(shared).doesNotContain("Lister");
+
+        String handle = "lister" + (System.nanoTime() % 1_000_000);
+        jdbc.update("""
+                insert into social_profile (user_id, handle, name, visibility, guidelines_version,
+                                            guidelines_accepted_at, created_at, updated_at)
+                values (?, ?, 'Lists by Lou', 'EVERYONE', 1, now(), now(), now())""", user.getId(), handle);
+        mvc.perform(as(otherBearer, get("/api/v1/lists/shared/" + token)))
+                .andExpect(jsonPath("$.ownerName").value("Lists by Lou"))
+                .andExpect(jsonPath("$.ownerHandle").value(handle));
+
+        // A block either way closes the link for the two of them.
+        jdbc.update("insert into user_block (blocker_id, blocked_id, created_at) values (?, ?, now())",
+                user.getId(), other.getId());
+        mvc.perform(as(otherBearer, get("/api/v1/lists/shared/" + token))).andExpect(status().isNotFound());
+        jdbc.update("delete from user_block where blocker_id = ?", user.getId());
+        jdbc.update("insert into user_block (blocker_id, blocked_id, created_at) values (?, ?, now())",
+                other.getId(), user.getId());
+        mvc.perform(as(otherBearer, get("/api/v1/lists/shared/" + token))).andExpect(status().isNotFound());
+        jdbc.update("delete from user_block where blocker_id = ?", other.getId());
         mvc.perform(as(bearer, get("/api/v1/lists/shared/" + token))).andExpect(jsonPath("$.own").value(true));
 
         mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id)).content("{\"shared\":false}"))

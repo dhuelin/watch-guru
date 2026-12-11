@@ -198,11 +198,12 @@ public class ListsController {
     @GetMapping("/api/v1/lists/shared/{token}")
     @Operation(operationId = "getSharedList")
     public Responses.SharedListResponse shared(@PathVariable String token) {
-        ListStore.ListHead head = store.byShareToken(token)
+        long viewerId = currentUser.require().getId();
+        ListStore.ListHead head = store.byShareToken(token, viewerId)
                 .orElseThrow(() -> new NotFoundException("This list is no longer shared"));
         List<Responses.ListItemResponse> items = items(head.id());
         return new Responses.SharedListResponse(head.name(), head.description(), head.ownerName(),
-                head.userId() == currentUser.require().getId(), items, head.updatedAt());
+                head.ownerHandle(), head.userId() == viewerId, items, head.updatedAt());
     }
 
     private ListStore.ListHead own(long userId, long listId) {

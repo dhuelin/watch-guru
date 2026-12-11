@@ -35,9 +35,10 @@ import kotlinx.serialization.Contextual
  * @param items 
  * @param name 
  * @param own 
- * @param ownerName 
  * @param updatedAt 
  * @param description 
+ * @param ownerHandle 
+ * @param ownerName 
  */
 @Serializable
 
@@ -52,14 +53,17 @@ data class SharedListResponse (
     @SerialName(value = "own")
     val own: kotlin.Boolean,
 
-    @SerialName(value = "ownerName")
-    val ownerName: kotlin.String,
-
     @Contextual @SerialName(value = "updatedAt")
     val updatedAt: java.time.OffsetDateTime,
 
     @SerialName(value = "description")
-    val description: kotlin.String? = null
+    val description: kotlin.String? = null,
+
+    @SerialName(value = "ownerHandle")
+    val ownerHandle: kotlin.String? = null,
+
+    @SerialName(value = "ownerName")
+    val ownerName: kotlin.String? = null
 
 ) {
 
