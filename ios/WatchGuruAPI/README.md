@@ -66,7 +66,7 @@ Class | Method | HTTP request | Description
 *PlexAccountControllerAPI* | [**fullSyncPlexAccount**](docs/PlexAccountControllerAPI.md#fullsyncplexaccount) | **POST** /api/v1/me/streaming-accounts/plex-account/full-sync | 
 *PlexAccountControllerAPI* | [**getPlexAccountStatus**](docs/PlexAccountControllerAPI.md#getplexaccountstatus) | **GET** /api/v1/me/streaming-accounts/plex-account | 
 *PlexAccountControllerAPI* | [**syncPlexAccount**](docs/PlexAccountControllerAPI.md#syncplexaccount) | **POST** /api/v1/me/streaming-accounts/plex-account/sync | 
-*PublicProfileControllerAPI* | [**getPublicProfile**](docs/PublicProfileControllerAPI.md#getpublicprofile) | **GET** /api/v1/public/profiles/{handle} | 
+*PublicProfileControllerAPI* | [**getPublicProfile**](docs/PublicProfileControllerAPI.md#getpublicprofile) | **GET** /api/v1/public/profiles/{handle} | A public web profile; 404 unless its owner turned it on
 *QuizControllerAPI* | [**answerQuiz**](docs/QuizControllerAPI.md#answerquiz) | **POST** /api/v1/social/quizzes/{id}/attempts | 
 *QuizControllerAPI* | [**createQuiz**](docs/QuizControllerAPI.md#createquiz) | **POST** /api/v1/social/quizzes | 
 *QuizControllerAPI* | [**deleteQuiz**](docs/QuizControllerAPI.md#deletequiz) | **DELETE** /api/v1/social/quizzes/{id} | 

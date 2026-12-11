@@ -508,9 +508,8 @@ public class SocialService {
         return ids.isEmpty() ? List.of(eventId) : ids;
     }
 
-    /** A run being built: its newest event, its oldest so far, and how many episodes. */
     /** A public web profile (#258): the profile and its newest shared viewings. */
-    public record PublicView(SocialStore.Profile profile, List<Viewing> recent) {
+    public record PublicView(SocialStore.Profile profile, java.time.ZoneId zone, List<Viewing> recent) {
     }
 
     /** At most this many entries on a web page, and this many events read to make them. */
@@ -532,6 +531,9 @@ public class SocialService {
                 .orElseThrow(SocialException::notFound);
         Instant now = clock.instant();
         List<Long> ids = store.publicViewings(profile.userId(), now.minus(WATCHING_WINDOW), now, PUBLIC_EVENTS);
+        if (ids.isEmpty()) {
+            return new PublicView(profile, null, List.of());
+        }
         Map<Long, WatchEvent> byId = new HashMap<>();
         events.findWithTitlesByIdIn(ids).forEach(e -> byId.put(e.getId(), e));
         // Runs of one series' episodes, as the feed groups a binge.
@@ -557,9 +559,12 @@ public class SocialService {
         List<Viewing> recent = runs.stream().limit(PUBLIC_RECENT)
                 .map(run -> new Viewing(profile, run.newest, run.episodes, SocialStore.Likes.NONE))
                 .toList();
-        return new PublicView(profile, recent);
+        // The owner's day, not the visitor's: read once, from the first event.
+        java.time.ZoneId zone = byId.values().iterator().next().getUser().zone();
+        return new PublicView(profile, zone, recent);
     }
 
+    /** A run being built: its newest event, its oldest so far, and how many episodes. */
     private static final class Run {
         final WatchEvent newest;
         WatchEvent oldest;

@@ -12,10 +12,11 @@ import dev.huelin.watchguru.api.models.PublicProfileResponse
 interface PublicProfileControllerApi {
     /**
      * GET api/v1/public/profiles/{handle}
-     * 
+     * A public web profile; 404 unless its owner turned it on
      * 
      * Responses:
-     *  - 200: OK
+     *  - 200: The profile
+     *  - 404: No such page: unknown, switched off, private, hidden or banned
      *
      * @param handle 
      * @return [PublicProfileResponse]

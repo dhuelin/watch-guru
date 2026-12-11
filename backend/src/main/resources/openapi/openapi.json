@@ -1733,15 +1733,27 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PublicProfileResponse"
                 }
               }
             },
-            "description" : "OK"
+            "description" : "The profile"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicProfileResponse"
+                }
+              }
+            },
+            "description" : "No such page: unknown, switched off, private, hidden or banned"
           }
         },
+        "security" : [ ],
+        "summary" : "A public web profile; 404 unless its owner turned it on",
         "tags" : [ "public-profile-controller" ]
       }
     },

@@ -7,13 +7,15 @@ import com.dhuelin.dev.watchguru.social.SocialService;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
 import com.dhuelin.dev.watchguru.tracking.favourites.FavouriteStore;
 import com.dhuelin.dev.watchguru.tracking.service.StatsService;
-import com.dhuelin.dev.watchguru.tracking.service.WatchStats;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -50,8 +52,11 @@ public class PublicProfileController {
         this.text = text;
     }
 
-    @GetMapping("/{handle}")
-    @Operation(operationId = "getPublicProfile")
+    @GetMapping(value = "/{handle}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(operationId = "getPublicProfile", summary = "A public web profile; 404 unless its owner turned it on")
+    @SecurityRequirements
+    @ApiResponse(responseCode = "200", description = "The profile")
+    @ApiResponse(responseCode = "404", description = "No such page: unknown, switched off, private, hidden or banned")
     public ResponseEntity<Responses.PublicProfileResponse> profile(@PathVariable String handle) {
         SocialService.PublicView view = social.publicProfile(handle);
         long userId = view.profile().userId();
@@ -67,14 +72,15 @@ public class PublicProfileController {
                         year(f.releaseDate() != null ? f.releaseDate() : f.firstAirDate())))
                 .toList();
 
-        WatchStats figures = stats.forUser(userId, 1);
+        StatsService.Strip figures = stats.strip(userId);
         Responses.PublicStatsResponse strip = new Responses.PublicStatsResponse(
                 Math.round(figures.minutesLast365Days() / 60.0),
-                figures.totalEpisodeViewings(),
-                figures.totalMovieViewings(),
+                figures.episodes(),
+                figures.films(),
                 figures.currentStreakDays());
 
-        List<Responses.PublicViewingResponse> recent = view.recent().stream().map(this::viewing).toList();
+        List<Responses.PublicViewingResponse> recent = view.recent().stream()
+                .map(v -> viewing(v, view.zone())).toList();
 
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(CACHE).cachePublic())
@@ -82,9 +88,8 @@ public class PublicProfileController {
                         favouriteTitles, strip, recent));
     }
 
-    private Responses.PublicViewingResponse viewing(SocialService.Viewing viewing) {
+    private Responses.PublicViewingResponse viewing(SocialService.Viewing viewing, ZoneId zone) {
         WatchEvent event = viewing.latest();
-        ZoneId zone = event.getUser().zone();
         return new Responses.PublicViewingResponse(
                 event.getTitle().getTitleType(),
                 text.titleName(event.getTitle()),

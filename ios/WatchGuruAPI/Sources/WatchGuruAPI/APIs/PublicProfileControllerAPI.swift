@@ -10,7 +10,8 @@ import Foundation
 open class PublicProfileControllerAPI {
 
     /**
-
+     A public web profile; 404 unless its owner turned it on
+     
      - parameter handle: (path)  
      - parameter apiConfiguration: The configuration for the http request.
      - returns: PublicProfileResponse
@@ -20,10 +21,8 @@ open class PublicProfileControllerAPI {
     }
 
     /**
+     A public web profile; 404 unless its owner turned it on
      - GET /api/v1/public/profiles/{handle}
-     - Bearer Token:
-       - type: http
-       - name: bearerAuth
      - parameter handle: (path)  
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<PublicProfileResponse> 
@@ -46,6 +45,6 @@ open class PublicProfileControllerAPI {
 
         let localVariableRequestBuilder: RequestBuilder<PublicProfileResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
 
-        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: false, apiConfiguration: apiConfiguration)
     }
 }
