@@ -321,6 +321,14 @@ actor OfflineClient {
     ///   the parameter declares a typed throw, so declaring the narrower type
     ///   here only produced "invalid conversion of thrown error type" at every
     ///   call site. The mapping happens below instead.
+    /// Told how many changes wait whenever one is queued, so the sync line
+    /// shows at once rather than on the next return to the foreground.
+    private var onQueued: (@Sendable (Int) -> Void)?
+
+    func setOnQueued(_ handler: @escaping @Sendable (Int) -> Void) {
+        onQueued = handler
+    }
+
     private func write(
         _ operation: () async throws -> Void,
         queueing build: (Int64) -> PendingMutation
@@ -331,6 +339,7 @@ actor OfflineClient {
         } catch let failure as APIFailure {
             if case .offline = failure {
                 queue.enqueue(build)
+                onQueued?(queue.pending().count)
                 return .queued
             }
             // Anything the server actually answered is a real failure. Queueing

@@ -198,6 +198,11 @@ final class Session {
             Task { await client.forgetSocialStatus() }
         }
 
+        // A change queued offline shows in the sync line straight away.
+        Task { await offline.setOnQueued { @Sendable [weak self] count in
+            Task { @MainActor in self?.pendingChanges = count }
+        } }
+
         // Where this user's new-episode notifications go (#19).
         let devices = DeviceRegistrar(client: client)
 

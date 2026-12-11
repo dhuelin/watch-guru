@@ -42,11 +42,24 @@ struct RootView: View {
         // alongside it either: two things presenting at once means one of
         // them fails to appear.
         .task {
+            // No UI: the consent status and analytics, so the taste setup's
+            // own events count where consent is not needed.
+            await ads.prepare()
             if let taste = try? await session.client.tasteProfile(), taste.onboardedAt == nil {
                 showTasteSetup = true
             } else {
                 await ads.gather()
             }
+        }
+        // Said once when changes start waiting, rather than by the line in
+        // each of five tabs.
+        .onChange(of: session.pendingChanges) { before, now in
+            guard now > 0, before == 0 else { return }
+            AccessibilityNotification.Announcement(
+                now == 1
+                    ? String(localized: "1 change waiting to sync")
+                    : String(localized: "\(now) changes waiting to sync")
+            ).post()
         }
         .fullScreenCover(isPresented: $showTasteSetup, onDismiss: {
             Task { await ads.gather() }
@@ -151,13 +164,6 @@ private struct PendingChangesLabel: View {
         .padding(.vertical, 6)
         .background(.regularMaterial, in: Capsule())
         .accessibilityElement(children: .combine)
-        .onAppear {
-            AccessibilityNotification.Announcement(
-                count == 1
-                    ? String(localized: "1 change waiting to sync")
-                    : String(localized: "\(count) changes waiting to sync")
-            ).post()
-        }
     }
 }
 
