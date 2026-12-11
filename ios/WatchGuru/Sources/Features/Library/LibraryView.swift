@@ -24,6 +24,8 @@ struct LibraryView: View {
     @State private var confirmingBulkRemoval = false
     /// Bumped when a quick status lands, for the haptic.
     @State private var statusChanges = 0
+    /// Pairs each card with the detail screen it zooms into (#221).
+    @Namespace private var zoom
 
     var body: some View {
         Group {
@@ -133,9 +135,11 @@ struct LibraryView: View {
         }
         .navigationDestination(for: Int64.self) { titleId in
             TitleDetailView(titleId: titleId)
+                .zoomTransition(from: titleId, in: zoom)
         }
         .navigationDestination(item: $opened) { titleId in
             TitleDetailView(titleId: titleId)
+                .zoomTransition(from: titleId, in: zoom)
         }
         // A swipe is easy to make by accident, and a removal takes the rating
         // and status with it, so it asks first.
@@ -242,7 +246,8 @@ struct LibraryView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .modifier(itemMenu(item, model: model))
+                .zoomSource(id: item.title.id, in: zoom, cornerRadius: TitleContextMenuMetrics.posterCornerRadius)
+                .modifier(itemMenu(item, model: model, cornerRadius: TitleContextMenuMetrics.posterCornerRadius))
                 .modifier(itemAccessibility(item, model: model, offersRemoval: true))
             }
         }
@@ -282,6 +287,8 @@ struct LibraryView: View {
                     // The whole card darkens under the finger, edge to edge.
                     .buttonStyle(PressableCardStyle())
                     .listRowInsets(EdgeInsets())
+                    .zoomSource(id: item.title.id, in: zoom, background: .cardBackground,
+                             cornerRadius: TitleContextMenuMetrics.cardCornerRadius)
                     .modifier(itemMenu(item, model: model))
                     // The swipe already offers removal to VoiceOver.
                     .modifier(itemAccessibility(item, model: model, offersRemoval: false))
@@ -312,23 +319,27 @@ struct LibraryView: View {
 
     /// A long press on a title: its preview, the two quick statuses, Select,
     /// and removal.
-    private func itemMenu(_ item: WatchlistItemResponse, model: LibraryModel) -> some ViewModifier {
-        TitleContextMenu(isEnabled: !selecting) {
-            QuickStatusMenuItems(current: QuickStatus(raw: item.status.rawValue)) { status in
+    private func itemMenu(
+        _ item: WatchlistItemResponse, model: LibraryModel, cornerRadius: CGFloat = TitleContextMenuMetrics.cardCornerRadius
+    ) -> some ViewModifier {
+        TitleContextMenu(isEnabled: !selecting, cornerRadius: cornerRadius) {
+            let statuses = quickStatusMenuItems(current: QuickStatus(raw: item.status.rawValue)) { status in
                 apply(status, to: [item.id], model: model)
             }
-            Button {
-                selection = [item.id]
-                selecting = true
-            } label: {
-                Label("Select", systemImage: "checkmark.circle")
-            }
-            Divider()
-            Button(role: .destructive) {
-                pendingRemoval = item
-            } label: {
-                Label("Remove from library", systemImage: "trash")
-            }
+            return statuses + [
+                TitleMenuItem(title: String(localized: "Select"), systemImage: "checkmark.circle") {
+                    selection = [item.id]
+                    selecting = true
+                },
+                TitleMenuItem(
+                    title: String(localized: "Remove from library"), systemImage: "trash",
+                    isDestructive: true, startsGroup: true
+                ) {
+                    pendingRemoval = item
+                },
+            ]
+        } open: {
+            opened = item.title.id
         } preview: {
             TitlePreviewCard(
                 posterURL: item.title.posterUrl.flatMap(URL.init(string:)),

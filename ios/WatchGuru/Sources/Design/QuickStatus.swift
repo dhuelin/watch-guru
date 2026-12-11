@@ -29,6 +29,22 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// `action` and `label` as strings, for a UIKit menu, which takes no
+    /// `LocalizedStringKey`. The same keys, so one translation serves both.
+    var actionText: String {
+        switch self {
+        case .watched: String(localized: "Mark watched")
+        case .watchlist: String(localized: "Add to watchlist")
+        }
+    }
+
+    var labelText: String {
+        switch self {
+        case .watched: String(localized: "Watched")
+        case .watchlist: String(localized: "Watchlist")
+        }
+    }
+
     var symbol: String {
         switch self {
         case .watched: "checkmark.circle"
@@ -55,25 +71,11 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
 /// The state the title is already in is shown ticked and cannot be chosen
 /// again; the other is a verb. A title outside the library has neither
 /// ticked, and the menu never names that state.
-struct QuickStatusMenuItems: View {
-    let current: QuickStatus?
-    let set: (QuickStatus) -> Void
-
-    var body: some View {
-        ForEach(QuickStatus.allCases) { status in
-            if status == current {
-                Button {} label: {
-                    Label(status.label, systemImage: "checkmark")
-                }
-                .disabled(true)
-            } else {
-                Button {
-                    set(status)
-                } label: {
-                    Label(status.action, systemImage: status.symbol)
-                }
-            }
-        }
+func quickStatusMenuItems(current: QuickStatus?, set: @escaping (QuickStatus) -> Void) -> [TitleMenuItem] {
+    QuickStatus.allCases.map { status in
+        status == current
+            ? TitleMenuItem(title: status.labelText, systemImage: "checkmark", isDone: true) {}
+            : TitleMenuItem(title: status.actionText, systemImage: status.symbol) { set(status) }
     }
 }
 
@@ -143,27 +145,6 @@ struct SelectionMark: View {
         }
         .shadow(color: .black.opacity(onArtwork ? 0.3 : 0), radius: 2)
         .accessibilityHidden(true)
-    }
-}
-
-/// A long press's menu and preview, only while the screen is not selecting:
-/// in selection mode a press is a tick, and a menu would get in its way.
-///
-/// Always applied, with no items while selecting (the system shows no menu
-/// for empty items), rather than added and taken away: swapping modifiers
-/// would give every row a new identity on entering selection, reloading
-/// the posters and skipping the selection marks' transition.
-struct TitleContextMenu<Items: View, Preview: View>: ViewModifier {
-    let isEnabled: Bool
-    @ViewBuilder let items: () -> Items
-    @ViewBuilder let preview: () -> Preview
-
-    func body(content: Content) -> some View {
-        content.contextMenu {
-            if isEnabled { items() }
-        } preview: {
-            preview()
-        }
     }
 }
 
