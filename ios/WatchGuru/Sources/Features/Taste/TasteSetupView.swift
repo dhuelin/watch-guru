@@ -134,7 +134,7 @@ private struct TasteWelcomeStep: View {
             Button(action: next) {
                 Text("Get started").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .prominentAction()
             .controlSize(.large)
             .buttonBorderShape(.capsule)
             .padding(.top, 12)
@@ -254,7 +254,7 @@ private struct TastePicksStep: View {
             Button(action: next) {
                 Text("Start swiping").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .prominentAction()
             .controlSize(.large)
             .buttonBorderShape(.capsule)
             .padding(.top, 12)
@@ -275,7 +275,7 @@ private struct TastePicksStep: View {
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
-                .foregroundStyle(on ? Color.white : Color.primary)
+                .foregroundStyle(on ? Color.onAccent : Color.primary)
                 .background(on ? Color.accentColor : Color.clear, in: Capsule())
                 .overlay(Capsule().strokeBorder(on ? Color.accentColor : Color.secondary.opacity(0.4)))
         }
@@ -396,7 +396,7 @@ private struct TasteSummaryStep: View {
             Button(action: done) {
                 (firstTime ? Text("Go to Up Next") : Text("Done")).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .prominentAction()
             .controlSize(.large)
             .buttonBorderShape(.capsule)
             .padding(.top, 12)

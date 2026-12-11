@@ -362,7 +362,7 @@ struct CatchUpBanner: View {
 
             HStack(spacing: 4) {
                 Button("Mark", action: accept)
-                    .buttonStyle(.borderedProminent)
+                    .prominentAction()
                     .controlSize(.small)
                     .disabled(isMarking)
 
