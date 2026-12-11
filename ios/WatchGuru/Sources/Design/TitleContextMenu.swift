@@ -123,6 +123,19 @@ private final class MenuAnchorView: UIView {
         registry = nil
     }
 
+    /// Whether the title is really on screen. A list keeps cells waiting for
+    /// reuse as hidden subviews, still in the window and still at their last
+    /// place, which can be right under a new row after the results change.
+    var isShown: Bool {
+        guard window != nil else { return false }
+        var view: UIView? = self
+        while let current = view, !(current is UIScrollView) {
+            if current.isHidden || current.alpha < 0.01 { return false }
+            view = current.superview
+        }
+        return true
+    }
+
     private func enclosingScrollView() -> UIScrollView? {
         var view = superview
         while let current = view {
@@ -141,6 +154,9 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
     private weak var interaction: UIContextMenuInteraction?
     /// The anchor whose menu is open.
     private weak var active: MenuAnchorView?
+    /// The picture that lifts, taken as the menu opens and reused as it
+    /// closes: by then the window holds the menu's blur as well.
+    private var snapshot: UIView?
 
     /// The scroll view's registry, made and installed on first use.
     static func of(_ scrollView: UIScrollView) -> MenuRegistry {
@@ -160,8 +176,15 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
     /// Takes a title out; the last one out takes the interaction with it.
     func remove(_ anchor: MenuAnchorView) {
         anchors.remove(anchor)
-        guard anchors.allObjects.isEmpty, let scrollView, let interaction else { return }
-        scrollView.removeInteraction(interaction)
+        // A turn later, so a menu still animating away keeps its interaction,
+        // and a list that was only pushed under the details and comes straight
+        // back keeps it too.
+        Task { @MainActor [weak self] in
+            guard let self, self.anchors.allObjects.isEmpty,
+                  let scrollView = self.scrollView, let interaction = self.interaction
+            else { return }
+            scrollView.removeInteraction(interaction)
+        }
     }
 
     func contextMenuInteraction(
@@ -170,12 +193,19 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
     ) -> UIContextMenuConfiguration? {
         guard let view = interaction.view,
               let anchor = anchors.allObjects.first(where: { anchor in
-                  anchor.window != nil
+                  anchor.isShown
                       && anchor.bounds.contains(anchor.convert(location, from: view))
               }),
               let menu = anchor.menu, menu.isEnabled
         else { return nil }
         active = anchor
+        // Of the scroll view's content only, so no bar or glass over it comes
+        // along.
+        snapshot = view.resizableSnapshotView(
+            from: anchor.convert(anchor.bounds, to: view),
+            afterScreenUpdates: false,
+            withCapInsets: .zero
+        )
         return UIContextMenuConfiguration(
             identifier: nil,
             // UIKit calls both on the main thread; the SDK does not say so in
@@ -258,17 +288,11 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
         }
     }
 
-    /// What lifts and grows into the preview: a picture of the card or
-    /// poster as it is on screen, taken from the window, so a row lifts with
-    /// its card colour, which the list draws behind it.
+    /// What lifts and grows into the preview, and what it shrinks back
+    /// into: a picture of the card or poster as it was on screen, its card
+    /// colour included, which the list draws behind the row.
     private func targetedPreview() -> UITargetedPreview? {
-        guard let anchor = active, let window = anchor.window,
-              let snapshot = window.resizableSnapshotView(
-                from: anchor.convert(anchor.bounds, to: window),
-                afterScreenUpdates: false,
-                withCapInsets: .zero
-              )
-        else { return nil }
+        guard let anchor = active, anchor.window != nil, let snapshot else { return nil }
         let parameters = UIPreviewParameters()
         parameters.backgroundColor = .clear
         parameters.visiblePath = UIBezierPath(

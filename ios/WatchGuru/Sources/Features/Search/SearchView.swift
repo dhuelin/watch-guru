@@ -81,6 +81,8 @@ struct SearchView: View {
                         }
                     } else {
                         placeholder(model)
+                            // Only Retry takes a tap, not the whole tall row.
+                            .buttonStyle(.borderless)
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
                     }
