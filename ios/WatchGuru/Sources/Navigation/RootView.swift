@@ -117,6 +117,7 @@ struct RootView: View {
             // A tab bar on iPhone and in compact width, a sidebar on iPad at
             // regular width, switchable by the user.
             .tabViewStyle(.sidebarAdaptable)
+            .tabBarMinimizesOnScroll()
         } else {
             TabView(selection: $tab) {
                 HomeView()
@@ -209,7 +210,7 @@ private struct PendingChangesLabel: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(.regularMaterial, in: Capsule())
+        .floatingGlass(in: Capsule())
         .accessibilityElement(children: .combine)
     }
 }
