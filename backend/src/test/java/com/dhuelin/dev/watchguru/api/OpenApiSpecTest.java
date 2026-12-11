@@ -91,6 +91,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         PlexAccountController.class,
         TasteController.class,
         FavouritesController.class,
+        ListsController.class,
         CastController.class,
         AuthController.class})
 @Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class,
@@ -183,6 +184,7 @@ class OpenApiSpecTest {
     @MockitoBean private com.dhuelin.dev.watchguru.social.QuizService quizService;
     @MockitoBean private com.dhuelin.dev.watchguru.taste.TasteService tasteService;
     @MockitoBean private com.dhuelin.dev.watchguru.tracking.favourites.FavouriteStore favouriteStore;
+    @MockitoBean private com.dhuelin.dev.watchguru.tracking.lists.ListStore listStore;
     @MockitoBean private com.dhuelin.dev.watchguru.api.dto.ImageUrls imageUrls;
 
     /**

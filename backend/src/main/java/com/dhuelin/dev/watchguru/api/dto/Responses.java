@@ -977,4 +977,55 @@ public final class Responses {
             String profileUrl
     ) {
     }
+
+    /** One of the user's custom lists, without its items (#256). */
+    public record ListSummaryResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            String description,
+            /** Opens the list for anybody signed in who has it; null while the list is private. */
+            String shareToken,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int itemCount,
+            /** The first few posters, in the list's order. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> posterUrls,
+            /** Whether the title asked about is on this list; null when none was asked about. */
+            Boolean containsTitle,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant updatedAt
+    ) {
+    }
+
+    /** A custom list with its items, in the owner's order. */
+    public record ListDetailResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            String description,
+            String shareToken,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ListItemResponse> items,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant updatedAt
+    ) {
+    }
+
+    /** One title on a custom list. */
+    public record ListItemResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            String posterUrl,
+            Integer year,
+            String note,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant addedAt
+    ) {
+    }
+
+    /** Somebody's list, opened with its link. */
+    public record SharedListResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            String description,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String ownerName,
+            /** Whether the caller made it. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean own,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ListItemResponse> items,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant updatedAt
+    ) {
+    }
 }

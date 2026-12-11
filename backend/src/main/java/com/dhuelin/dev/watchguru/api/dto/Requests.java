@@ -479,4 +479,70 @@ public final class Requests {
             @NotNull @Size(max = 4) List<@NotNull @Positive Long> titleIds
     ) {
     }
+
+    /** A new custom list (#256). */
+    public record CreateList(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            @NotBlank @Size(max = 100) String name,
+            @Size(max = 500) String description
+    ) {
+    }
+
+    /**
+     * Partial update of a list; a null field is left as it is. An empty
+     * description clears it. {@code shared} true makes a link anybody with it
+     * can open; false takes it back, and the old link stops working.
+     */
+    public record UpdateList(
+            @Size(max = 100) String name,
+            @Size(max = 500) String description,
+            Boolean shared
+    ) {
+        @JsonIgnore
+        @AssertTrue(message = "name must not be blank")
+        public boolean isNameValid() {
+            return name == null || !name.isBlank();
+        }
+    }
+
+    /**
+     * A title to put at the end of a list: by its id, or, straight from a
+     * search result, by its type and provider id. Adding a title that is on
+     * the list already changes nothing.
+     */
+    public record AddListItem(
+            @Positive Long titleId,
+            TitleType titleType,
+            @Positive Long providerId,
+            @Size(max = 500) String note
+    ) {
+        @JsonIgnore
+        @AssertTrue(message = "give either titleId, or titleType and providerId")
+        public boolean isTitleGiven() {
+            return titleId != null ? titleType == null && providerId == null
+                    : titleType != null && providerId != null;
+        }
+    }
+
+    /** The note on one title of a list; empty or null clears it. */
+    public record UpdateListItem(
+            @Size(max = 500) String note
+    ) {
+    }
+
+    /** Every title on the list, once each, in the new order. */
+    public record ReorderList(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            @NotNull @Size(max = ListLimits.MAX_ITEMS) List<@NotNull @Positive Long> titleIds
+    ) {
+    }
+
+    /** Generous, so nobody meets them, but finite. */
+    public static final class ListLimits {
+        public static final int MAX_LISTS = 1000;
+        public static final int MAX_ITEMS = 5000;
+
+        private ListLimits() {
+        }
+    }
 }
