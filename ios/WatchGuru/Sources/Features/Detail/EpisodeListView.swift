@@ -60,7 +60,7 @@ struct SeasonEpisodes: View {
                         proxy.scrollTo(number, anchor: .center)
                     }
                 }
-                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             }
 
             if let season {

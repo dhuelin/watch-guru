@@ -114,6 +114,8 @@ struct FilterChip: View {
             // padding outside the background is invisible and still tappable.
             .padding(.vertical, 4)
             .contentShape(Rectangle())
+            // The pointer's highlight keeps the capsule's shape.
+            .contentShape(.hoverEffect, Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

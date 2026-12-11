@@ -31,7 +31,7 @@ struct TasteDeckStep: View {
             buttons
                 .padding(.top, 16)
             caption
-                .padding(.top, 8)
+                .padding(.top, 4)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 12)
