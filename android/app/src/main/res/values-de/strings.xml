@@ -952,4 +952,17 @@
         <item quantity="one">%1$d Titel</item>
         <item quantity="other">%1$d Titel</item>
     </plurals>
+    <!-- Share cards (#257) -->
+    <string name="share_card_chooser">Karte teilen</string>
+    <string name="share_card_failed">Das Bild konnte nicht erstellt werden. Versuch es noch einmal.</string>
+    <string name="share_card_top_genres">Top-Genres</string>
+    <string name="share_card_favourites_heading">Meine Top 4</string>
+    <string name="share_card_favourites_message">Meine Top 4, auf Watch Guru.</string>
+    <string name="share_card_favourites_share">Meine Top 4 teilen</string>
+    <string name="share_card_log_message">Gerade %1$s gesehen, festgehalten mit Watch Guru.</string>
+    <string name="share_card_log_share">Diese Sichtung teilen</string>
+    <plurals name="share_card_longest_streak">
+        <item quantity="one">Längste Strähne: %d Tag</item>
+        <item quantity="other">Längste Strähne: %d Tage</item>
+    </plurals>
 </resources>

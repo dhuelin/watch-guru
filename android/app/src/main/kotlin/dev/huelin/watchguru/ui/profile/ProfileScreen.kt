@@ -21,8 +21,10 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -66,6 +68,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.FavouriteTitleResponse
 import dev.huelin.watchguru.api.models.UserResponse
 import dev.huelin.watchguru.data.AccountIdentity
 import dev.huelin.watchguru.data.Appearance
@@ -73,6 +76,8 @@ import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.IconTile
 import dev.huelin.watchguru.ui.components.InitialsAvatar
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.share.ShareCard
+import dev.huelin.watchguru.ui.share.rememberShareCardSharer
 
 /**
  * The signed-in user's profile.
@@ -190,7 +195,7 @@ fun ProfileScreen(
                 // Hidden until read, so a slow or failed load shows nothing
                 // rather than four empty slots that suggest none were chosen.
                 favourites?.let { chosen ->
-                    FavouritesHeader(onEdit = viewModel::editFavourites)
+                    FavouritesHeader(chosen, onEdit = viewModel::editFavourites)
                     FavouriteFourRow(chosen, onOpenTitle = onOpenTitle, onEdit = viewModel::editFavourites)
                 }
                 favouritesEditor?.let { editor ->
@@ -352,7 +357,8 @@ private fun EditNameDialog(current: String, onDismiss: () -> Unit, onSave: (Stri
 
 /** The favourites' group header, with Edit at its end like a settings section's action. */
 @Composable
-private fun FavouritesHeader(onEdit: () -> Unit) {
+private fun FavouritesHeader(favourites: List<FavouriteTitleResponse>, onEdit: () -> Unit) {
+    val sharer = rememberShareCardSharer()
     Row(
         verticalAlignment = Alignment.Bottom,
         modifier = Modifier
@@ -368,6 +374,22 @@ private fun FavouritesHeader(onEdit: () -> Unit) {
                 .padding(bottom = 12.dp)
                 .semantics { heading() },
         )
+        if (favourites.isNotEmpty()) {
+            val card = ShareCard.Favourites(
+                // "My", not the profile's own heading: the sharer is speaking.
+                heading = stringResource(R.string.share_card_favourites_heading),
+                titles = favourites.take(4).map { ShareCard.Poster(it.title, it.posterUrl) },
+            )
+            val message = stringResource(R.string.share_card_favourites_message)
+            IconButton(onClick = { sharer.share(card, message) }, enabled = !sharer.busy) {
+                // The image takes a moment: posters first, then the drawing.
+                if (sharer.busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.share_card_favourites_share))
+                }
+            }
+        }
         val label = stringResource(R.string.profile_favourites_edit_label)
         TextButton(onClick = onEdit, modifier = Modifier.semantics { contentDescription = label }) {
             Text(stringResource(R.string.profile_favourites_edit))

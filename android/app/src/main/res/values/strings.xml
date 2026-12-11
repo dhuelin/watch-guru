@@ -1005,4 +1005,17 @@
         <item quantity="one">%1$d title</item>
         <item quantity="other">%1$d titles</item>
     </plurals>
+    <!-- Share cards (#257) -->
+    <string name="share_card_chooser">Share card</string>
+    <string name="share_card_failed">Couldn\'t make the image. Try again.</string>
+    <string name="share_card_top_genres">Top genres</string>
+    <string name="share_card_favourites_heading">My favourite four</string>
+    <string name="share_card_favourites_message">My favourite four, on Watch Guru.</string>
+    <string name="share_card_favourites_share">Share favourite four</string>
+    <string name="share_card_log_message">Just watched %1$s, tracked with Watch Guru.</string>
+    <string name="share_card_log_share">Share this viewing</string>
+    <plurals name="share_card_longest_streak">
+        <item quantity="one">Longest streak: %d day</item>
+        <item quantity="other">Longest streak: %d days</item>
+    </plurals>
 </resources>
