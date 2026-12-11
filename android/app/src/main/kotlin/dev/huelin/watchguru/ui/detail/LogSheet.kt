@@ -70,6 +70,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -116,9 +117,14 @@ fun LogSheet(
     // Done slides the sheet away as a swipe would, then clears it, and at a
     // happy moment asks for a Play rating once it has gone (#255).
     // Every logged viewing counts towards "used it for a while", also the
-    // ones closed with Next in the middle of a binge.
+    // ones closed with Next in the middle of a binge. Saved, so turning the
+    // phone doesn't count the same viewing twice.
+    var recordedEpisode by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(logged.episodeId) {
-        ReviewPrompt.forApp(context, BuildConfig.VERSION_NAME).record()
+        if (recordedEpisode != logged.episodeId) {
+            recordedEpisode = logged.episodeId
+            ReviewPrompt.forApp(context, BuildConfig.VERSION_NAME).record()
+        }
     }
     val close: () -> Unit = {
         val ask = ReviewPrompt.forApp(context, BuildConfig.VERSION_NAME)
