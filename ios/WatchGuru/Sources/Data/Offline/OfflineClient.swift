@@ -138,6 +138,24 @@ actor OfflineClient {
         return counted(written, .filmWatched)
     }
 
+    /// Unticks episodes for an undo (#224), after sending whatever is queued.
+    ///
+    /// A write goes to the network first and only queues on failure, so an
+    /// unmark sent while its mark still waits in the queue would land first
+    /// and the replayed mark would win. Flushing first keeps the order; if the
+    /// queue cannot be flushed, the network is down and the unmarks queue
+    /// behind the marks.
+    ///
+    /// - Returns: false if the server refused any of them.
+    func unmark(_ episodeIds: [Int64]) async -> Bool {
+        _ = await sync()
+        var worked = true
+        for id in episodeIds {
+            if case .failed = await unmarkEpisode(episodeId: id) { worked = false }
+        }
+        return worked
+    }
+
     func unmarkEpisode(episodeId: Int64) async -> Written {
         await write {
             try await client.unmarkEpisode(episodeId: episodeId)
@@ -316,6 +334,14 @@ actor OfflineClient {
     /// Long enough that two phones cannot collide, short enough for the field.
     private static func newClientRef() -> String { UUID().uuidString }
 
+    /// Told how many changes wait whenever one is queued, so the sync line
+    /// shows at once rather than on the next return to the foreground.
+    private var onQueued: (@Sendable (Int) -> Void)?
+
+    func setOnQueued(_ handler: @escaping @Sendable (Int) -> Void) {
+        onQueued = handler
+    }
+
     /// - Parameter operation: untyped `throws` rather than `throws(APIFailure)`.
     ///   Swift infers a closure literal's thrown type as `any Error` even when
     ///   the parameter declares a typed throw, so declaring the narrower type
@@ -331,6 +357,7 @@ actor OfflineClient {
         } catch let failure as APIFailure {
             if case .offline = failure {
                 queue.enqueue(build)
+                onQueued?(queue.pending().count)
                 return .queued
             }
             // Anything the server actually answered is a real failure. Queueing

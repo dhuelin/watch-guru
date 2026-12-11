@@ -602,7 +602,6 @@
 "Checked %@" = "Checked %@";
 "Marking an episode will show it here." = "Marking an episode will show it here.";
 "No viewing matches that search." = "No viewing matches that search.";
-"That did not work" = "That did not work";
 "That could not be saved. Please try again." = "That could not be saved. Please try again.";
 "Last synced %@" = "Last synced %@";
 "Recorded 1 viewing." = "Recorded 1 viewing.";
@@ -902,6 +901,18 @@
 "Grid" = "Grid";
 "View options" = "View options";
 
+/* Undo after marking watched (#224) */
+"Undo" = "Undo";
+"Undone" = "Undone";
+"%@. Undo is available." = "%@. Undo is available.";
+"Marked %@ watched" = "Marked %@ watched";
+"Marked %@ of %@ watched" = "Marked %1$@ of %2$@ watched";
+"Marked 1 episode watched" = "Marked 1 episode watched";
+"Marked 1 episode of %@ watched" = "Marked 1 episode of %@ watched";
+"Marked %lld episodes watched" = "Marked %lld episodes watched";
+"Marked %lld episodes of %@ watched" = "Marked %1$lld episodes of %2$@ watched";
+"Couldn't undo that. Try again from the title." = "Couldn't undo that. Try again from the title.";
+
 /* Long-press menus (#229) */
 "Unlike" = "Unlike";
 "View profile" = "View profile";
@@ -909,3 +920,10 @@
 /* Series bell asks for notification permission (#225) */
 "Notifications are off" = "Notifications are off";
 "To hear about new episodes, allow notifications for Watch Guru in Settings." = "To hear about new episodes, allow notifications for Watch Guru in Settings.";
+
+/* iOS polish (#234) */
+"Couldn't update the server" = "Couldn't update the server";
+"Import stopped" = "Import stopped";
+"Couldn't update Trakt" = "Couldn't update Trakt";
+"Couldn't save notification settings" = "Couldn't save notification settings";
+"Couldn't update your Plex account" = "Couldn't update your Plex account";

@@ -116,6 +116,7 @@ struct FilterChip: View {
             .contentShape(Rectangle())
             // The pointer's highlight keeps the capsule's shape.
             .contentShape(.hoverEffect, Capsule())
+            .hoverEffect(.highlight)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -185,6 +186,8 @@ struct CheckCircleButton: View {
                 }
             }
             .contentShape(Circle())
+            .contentShape(.hoverEffect, Circle())
+            .hoverEffect(.highlight)
         }
         .buttonStyle(.plain)
         .disabled(busy)
