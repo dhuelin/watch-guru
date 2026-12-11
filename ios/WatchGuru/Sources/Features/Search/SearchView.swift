@@ -314,7 +314,7 @@ struct SearchView: View {
                             }
                         }
                         .frame(width: 44, height: 44)
-                        .background(.regularMaterial, in: Circle())
+                        .floatingGlass(in: Circle(), interactive: true)
                         .padding(4)
                     }
                 }

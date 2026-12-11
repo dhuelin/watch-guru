@@ -396,8 +396,7 @@ struct CatchUpBanner: View {
         }
         .padding(.leading, 16)
         .padding(.vertical, 4)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+        .floatingGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous), fallbackShadow: 10)
         // A phone's width on iPad, not a strip across the whole screen.
         .frame(maxWidth: 560)
         .padding(.horizontal, 16)

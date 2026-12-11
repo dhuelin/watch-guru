@@ -211,8 +211,7 @@ private struct UndoBanner: View {
         .padding(.trailing, 8)
         .padding(.vertical, 4)
         .frame(minHeight: 52)
-        .background(.regularMaterial, in: Capsule())
-        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .floatingGlass(in: Capsule(), fallbackShadow: 12)
         .accessibilityElement(children: .contain)
         // VoiceOver's scrub gesture and a named action, since the swipe
         // below is not something VoiceOver can perform.

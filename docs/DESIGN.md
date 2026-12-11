@@ -117,6 +117,7 @@ edge read as a settings page, however nicely they are carded.
 | Title screen header | `BackdropView`, 240pt, poster over its faded lower edge | `Backdrop` and `DetailHeader`, 240dp |
 | Title screen episodes | `FilterChip` row of seasons (specials last, a tick on finished ones), the season's count with a direct "Mark season watched" button, then rows with a 16:9 `StillView` thumbnail; the next episode is tinted with an UP NEXT badge | The same: `FilterChip` row, `TextButton`, `Still` thumbnails |
 | Other screens (forms, settings) | System grouped style | Material defaults on `background` |
+| Floating elements (undo banner, sync line, episode panel, add button on a poster) | Liquid Glass on iOS 26+ via `floatingGlass(in:)`, frosted material before; the tab bar shrinks while scrolling down | Material 3 surfaces with tonal elevation |
 
 **Text on artwork only over a scrim.** A hero card's title and episode sit on
 a gradient that reaches 85% black, so white text clears 4.5:1 whatever the
