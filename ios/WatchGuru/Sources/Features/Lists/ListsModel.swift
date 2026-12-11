@@ -85,16 +85,25 @@ final class ListDetailModel {
     var list: ListDetailResponse? { state.value }
 
     func load() async {
-        if let current = state.value {
-            state = .refreshing(current)
+        let shown = state.value
+        if let shown {
+            state = .refreshing(shown)
         } else {
             state = .loading
         }
-        do {
-            state = .content(try await client.list(id))
+        let result: Result<ListDetailResponse, APIFailure>
+        do throws(APIFailure) {
+            result = .success(try await client.list(id))
         } catch {
-            if case .refreshing(let current) = state {
-                state = .content(current)
+            result = .failure(error)
+        }
+        switch result {
+        case .success(let list):
+            state = .content(list)
+        case .failure(let error):
+            // A failed refresh keeps what was on screen.
+            if let shown {
+                state = .content(shown)
             } else {
                 state = .failed(error)
             }
