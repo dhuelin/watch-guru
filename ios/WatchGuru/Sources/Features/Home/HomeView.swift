@@ -453,6 +453,8 @@ private struct UpNextShelves<Header: View>: View {
                             ) {
                                 Task { await model.markWatched(entry) }
                             }
+                            // Lifted with the card's own corners.
+                            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
                             .upNextMenu(entry, model: model)
                             // One card and a slice of the next, so it is plain
                             // that the row scrolls.
@@ -481,6 +483,7 @@ private struct UpNextShelves<Header: View>: View {
                             ) {
                                 Task { await model.markWatched(entry) }
                             }
+                            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
                             .upNextMenu(entry, model: model)
                             if entry.titleId != queue.last?.titleId {
                                 Divider().padding(.leading, 72)

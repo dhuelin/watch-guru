@@ -73,6 +73,7 @@ struct HistoryView: View {
                                 } label: {
                                     Label("Edit", systemImage: "pencil")
                                 }
+                                Divider()
                                 Button(role: .destructive) {
                                     Task { await model.delete(event) }
                                 } label: {
