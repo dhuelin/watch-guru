@@ -229,6 +229,9 @@ struct TasteDeckStep: View {
                         .padding(.horizontal, 14)
                         .frame(minHeight: 36)
                         .background(Color.accentColor.opacity(0.15), in: Capsule())
+                        // A 44 pt target around the 36 pt capsule (#230).
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.accentColor)
