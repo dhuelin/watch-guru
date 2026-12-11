@@ -439,11 +439,11 @@ private struct DayCell: View {
                 Text(day.formatted(.dateTime.day()))
                     .font(weekday == nil ? .body.weight(.semibold) : .title3.weight(.bold))
                 Circle()
-                    .fill(hasEpisodes ? (isSelected ? Color.white : Color.accentColor) : Color.clear)
+                    .fill(hasEpisodes ? (isSelected ? Color.onAccent : Color.accentColor) : Color.clear)
                     .frame(width: 5, height: 5)
             }
             .frame(maxWidth: .infinity, minHeight: weekday == nil ? 44 : 64)
-            .foregroundStyle(isSelected ? Color.white : (isPast ? Color.secondary : Color.primary))
+            .foregroundStyle(isSelected ? Color.onAccent : (isPast ? Color.secondary : Color.primary))
             .background {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(isSelected ? Color.accentColor : Color.clear)
