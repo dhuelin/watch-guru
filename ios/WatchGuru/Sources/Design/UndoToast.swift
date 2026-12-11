@@ -77,6 +77,14 @@ final class UndoCenter {
         trim()
     }
 
+    /// Says something was done that has nothing to undo ("Recommended to 3
+    /// people", #244): the same banner, without its Undo, rather than an
+    /// alert to dismiss.
+    func notify(_ message: String) {
+        AccessibilityNotification.Announcement(message).post()
+        show(Offer(message: message, undoable: false))
+    }
+
     /// The banner's Undo: through the undo manager when this is its newest
     /// step, so shake afterwards does not offer it again; directly otherwise.
     func undoFromBanner(_ id: UUID) {

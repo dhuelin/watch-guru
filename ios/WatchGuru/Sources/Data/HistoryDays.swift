@@ -58,8 +58,6 @@ enum HistoryDays {
     /// the note in docs/LOCALISATION.md about plural classes being the one
     /// part of adding a language that is not mechanical.
     static func spokenSummary(_ day: Day) -> String {
-        day.events.count == 1
-            ? String(localized: "1 viewing")
-            : String(localized: "\(day.events.count) viewings")
+        String(localized: "\(day.events.count) viewings")
     }
 }

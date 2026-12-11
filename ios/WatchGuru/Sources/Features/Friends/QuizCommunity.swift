@@ -130,7 +130,7 @@ struct RateQuizSection: View {
                             .frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.borderless)
-                    .accessibilityLabel(value == 1 ? Text("1 star") : Text("\(value) stars"))
+                    .accessibilityLabel(Text("\(value) stars"))
                     .accessibilityAddTraits(stars == value ? .isSelected : [])
                 }
             }

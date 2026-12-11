@@ -65,9 +65,7 @@ struct RootView: View {
         .onChange(of: session.pendingChanges) { before, now in
             guard now > 0, before == 0 else { return }
             AccessibilityNotification.Announcement(
-                now == 1
-                    ? String(localized: "1 change waiting to sync")
-                    : String(localized: "\(now) changes waiting to sync")
+                String(localized: "\(now) changes waiting to sync")
             ).post()
         }
         .onChange(of: DeepLinks.shared.pendingTitleId, initial: true) { _, id in
@@ -202,7 +200,7 @@ private struct PendingChangesLabel: View {
 
     var body: some View {
         Label {
-            count == 1 ? Text("1 change waiting to sync") : Text("\(count) changes waiting to sync")
+            Text("\(count) changes waiting to sync")
         } icon: {
             Image(systemName: "icloud.and.arrow.up")
         }

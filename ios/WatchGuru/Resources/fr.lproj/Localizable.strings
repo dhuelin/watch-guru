@@ -313,7 +313,6 @@
 "Required: this server sends one webhook for everybody on it, so the username is what separates your viewing from theirs." = "Obligatoire : ce serveur envoie un seul webhook pour tous ses utilisateurs, c'est donc le nom d'utilisateur qui distingue vos visionnages des leurs.";
 "The username is only needed if other people watch things on the same server. Without it, only viewing your server marks as yours is recorded." = "Le nom d'utilisateur n'est utile que si d'autres personnes regardent sur le même serveur. Sans lui, seuls les visionnages que votre serveur vous attribue sont enregistrés.";
 "Specials" = "Épisodes spéciaux";
-"1 viewing" = "1 visionnage";
 "No viewing recorded in this period." = "Aucun visionnage enregistré sur cette période.";
 "Minutes watched by month: " = "Minutes vues par mois : ";
 
@@ -444,7 +443,6 @@
 "Only people who follow you can receive it." = "Seules les personnes qui vous suivent peuvent la recevoir.";
 "Recommend" = "Recommander";
 "Recommend %@" = "Recommander %@";
-"Recommended to 1 person" = "Recommandé à 1 personne";
 "Recommended to %lld people" = "Recommandé à %lld personnes";
 "Recommended to you" = "Recommandé pour vous";
 "%lld new" = "Nouvelles : %lld";
@@ -513,8 +511,6 @@
 "Change what you agreed to for ads." = "Modifiez ce que vous avez accepté pour les pubs.";
 
 /* Quizzes (#90, step 4) */
-"1 player" = "1 joueur";
-"1 question" = "1 question";
 "3 to 15 questions, each with 2 to 4 answers. Mark the right one. Everybody in Friends can take it, so keep to the community guidelines." = "De 3 à 15 questions, chacune avec 2 à 4 réponses. Cochez la bonne. Tout le monde dans Amis peut y jouer, alors respectez les règles de la communauté.";
 "Add answer" = "Ajouter une réponse";
 "Add question" = "Ajouter une question";
@@ -645,7 +641,6 @@
 "Syncing also runs by itself every couple of hours." = "La synchronisation se lance aussi toute seule toutes les deux heures environ.";
 "This opens trakt.tv. Approve there and you come straight back here." = "Cela ouvre trakt.tv. Approuvez là-bas et vous revenez directement ici.";
 "Approve the connection in your browser, then come back here." = "Approuvez la connexion dans votre navigateur, puis revenez ici.";
-"1 change waiting to sync" = "1 modification en attente de synchronisation";
 "%lld changes waiting to sync" = "%lld modifications en attente de synchronisation";
 "Suggested" = "Suggestions";
 "All countries" = "Tous les pays";
@@ -796,7 +791,6 @@
 "%@ watched this" = "%@ l'a vu";
 "%@ and %@ watched this" = "%1$@ et %2$@ l'ont vu";
 "%@ and %lld others watched this" = "%1$@ et %2$lld autres l'ont vu";
-"1 episode" = "1 épisode";
 
 /* Community quizzes (#151) */
 "Easy" = "Facile";
@@ -848,7 +842,6 @@
 "Discard your changes?" = "Abandonner vos modifications ?";
 "Spoilers" = "Spoilers";
 "Hidden" = "Masqué";
-"1 star" = "1 étoile";
 "Rated %@ of 5 by 1 player" = "Noté %@ sur 5 par 1 joueur";
 "This quiz goes up to season %lld, and you haven't watched that far yet." = "Ce quiz va jusqu'à la saison %lld, et vous n'en êtes pas encore là.";
 "Friends is not available" = "Amis n'est pas disponible";

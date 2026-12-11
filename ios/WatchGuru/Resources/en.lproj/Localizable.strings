@@ -313,7 +313,6 @@
 "Required: this server sends one webhook for everybody on it, so the username is what separates your viewing from theirs." = "Required: this server sends one webhook for everybody on it, so the username is what separates your viewing from theirs.";
 "The username is only needed if other people watch things on the same server. Without it, only viewing your server marks as yours is recorded." = "The username is only needed if other people watch things on the same server. Without it, only viewing your server marks as yours is recorded.";
 "Specials" = "Specials";
-"1 viewing" = "1 viewing";
 "No viewing recorded in this period." = "No viewing recorded in this period.";
 "Minutes watched by month: " = "Minutes watched by month: ";
 
@@ -444,7 +443,6 @@
 "Only people who follow you can receive it." = "Only people who follow you can receive it.";
 "Recommend" = "Recommend";
 "Recommend %@" = "Recommend %@";
-"Recommended to 1 person" = "Recommended to 1 person";
 "Recommended to %lld people" = "Recommended to %lld people";
 "Recommended to you" = "Recommended to you";
 "%lld new" = "%lld new";
@@ -513,8 +511,6 @@
 "Change what you agreed to for ads." = "Change what you agreed to for ads.";
 
 /* Quizzes (#90, step 4) */
-"1 player" = "1 player";
-"1 question" = "1 question";
 "3 to 15 questions, each with 2 to 4 answers. Mark the right one. Everybody in Friends can take it, so keep to the community guidelines." = "3 to 15 questions, each with 2 to 4 answers. Mark the right one. Everybody in Friends can take it, so keep to the community guidelines.";
 "Add answer" = "Add answer";
 "Add question" = "Add question";
@@ -645,7 +641,6 @@
 "Syncing also runs by itself every couple of hours." = "Syncing also runs by itself every couple of hours.";
 "This opens trakt.tv. Approve there and you come straight back here." = "This opens trakt.tv. Approve there and you come straight back here.";
 "Approve the connection in your browser, then come back here." = "Approve the connection in your browser, then come back here.";
-"1 change waiting to sync" = "1 change waiting to sync";
 "%lld changes waiting to sync" = "%lld changes waiting to sync";
 "Suggested" = "Suggested";
 "All countries" = "All countries";
@@ -796,7 +791,6 @@
 "%@ watched this" = "%@ watched this";
 "%@ and %@ watched this" = "%1$@ and %2$@ watched this";
 "%@ and %lld others watched this" = "%1$@ and %2$lld others watched this";
-"1 episode" = "1 episode";
 
 /* Community quizzes (#151) */
 "Easy" = "Easy";
@@ -848,7 +842,6 @@
 "Discard your changes?" = "Discard your changes?";
 "Spoilers" = "Spoilers";
 "Hidden" = "Hidden";
-"1 star" = "1 star";
 "Rated %@ of 5 by 1 player" = "Rated %@ of 5 by 1 player";
 "This quiz goes up to season %lld, and you haven't watched that far yet." = "This quiz goes up to season %lld, and you haven't watched that far yet.";
 "Friends is not available" = "Friends is not available";

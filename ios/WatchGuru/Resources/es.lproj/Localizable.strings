@@ -313,7 +313,6 @@
 "Required: this server sends one webhook for everybody on it, so the username is what separates your viewing from theirs." = "Obligatorio: este servidor envía un único webhook para todos sus usuarios, así que el nombre de usuario es lo que separa lo que ves tú de lo que ven ellos.";
 "The username is only needed if other people watch things on the same server. Without it, only viewing your server marks as yours is recorded." = "El nombre de usuario solo hace falta si otras personas ven cosas en el mismo servidor. Sin él, solo se registra lo que tu servidor marca como tuyo.";
 "Specials" = "Especiales";
-"1 viewing" = "1 visionado";
 "No viewing recorded in this period." = "No hay visionados registrados en este periodo.";
 "Minutes watched by month: " = "Minutos vistos por mes: ";
 
@@ -444,7 +443,6 @@
 "Only people who follow you can receive it." = "Solo pueden recibirla las personas que te siguen.";
 "Recommend" = "Recomendar";
 "Recommend %@" = "Recomendar %@";
-"Recommended to 1 person" = "Recomendado a 1 persona";
 "Recommended to %lld people" = "Recomendado a %lld personas";
 "Recommended to you" = "Te recomiendan";
 "%lld new" = "Nuevas: %lld";
@@ -513,8 +511,6 @@
 "Change what you agreed to for ads." = "Cambia lo que aceptaste para los anuncios.";
 
 /* Quizzes (#90, step 4) */
-"1 player" = "1 jugador";
-"1 question" = "1 pregunta";
 "3 to 15 questions, each with 2 to 4 answers. Mark the right one. Everybody in Friends can take it, so keep to the community guidelines." = "De 3 a 15 preguntas, cada una con 2 a 4 respuestas. Marca la correcta. Cualquiera en Amigos puede hacerlo, así que respeta las normas de la comunidad.";
 "Add answer" = "Añadir respuesta";
 "Add question" = "Añadir pregunta";
@@ -645,7 +641,6 @@
 "Syncing also runs by itself every couple of hours." = "La sincronización también se ejecuta sola cada par de horas.";
 "This opens trakt.tv. Approve there and you come straight back here." = "Esto abre trakt.tv. Apruébalo allí y volverás directamente aquí.";
 "Approve the connection in your browser, then come back here." = "Aprueba la conexión en tu navegador y vuelve aquí.";
-"1 change waiting to sync" = "1 cambio pendiente de sincronizar";
 "%lld changes waiting to sync" = "%lld cambios pendientes de sincronizar";
 "Suggested" = "Sugeridos";
 "All countries" = "Todos los países";
@@ -796,7 +791,6 @@
 "%@ watched this" = "%@ lo vio";
 "%@ and %@ watched this" = "%1$@ y %2$@ lo vieron";
 "%@ and %lld others watched this" = "%1$@ y %2$lld más lo vieron";
-"1 episode" = "1 episodio";
 
 /* Community quizzes (#151) */
 "Easy" = "Fácil";
@@ -848,7 +842,6 @@
 "Discard your changes?" = "¿Descartar tus cambios?";
 "Spoilers" = "Spoilers";
 "Hidden" = "Oculto";
-"1 star" = "1 estrella";
 "Rated %@ of 5 by 1 player" = "Valorado con %@ de 5 por 1 jugador";
 "This quiz goes up to season %lld, and you haven't watched that far yet." = "Este quiz llega hasta la temporada %lld y todavía no has visto hasta ahí.";
 "Friends is not available" = "Amigos no está disponible";
