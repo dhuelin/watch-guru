@@ -98,7 +98,7 @@ enum UsageAnalytics {
         Analytics.logEvent(event.rawValue, parameters: nil)
     }
 
-    /// A share card's button tapped (#257). The kind of card is the only
+    /// A share card handed to the target picked in the share sheet (#257). The kind of card is the only
     /// detail: never which title, or whose favourites.
     static func sharedCard(_ kind: ShareCardKind) {
         guard configured else { return }

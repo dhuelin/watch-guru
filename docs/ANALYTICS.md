@@ -29,7 +29,7 @@ tests check them against this list: `home`, `search`, `library`, `friends`,
 | `recommendation_sent` | A title recommended to followers |
 | `user_followed` | A follow (or follow request) sent |
 | `taste_setup_started` / `taste_setup_finished` / `taste_setup_skipped` | The swipe taste setup opened / closed from its summary / skipped from its welcome screen. No titles or verdicts are sent |
-| `share_card` (`card_type` = `stats`, `favourites` or `log`) | A share card's button tapped (#257); iOS first, Android follows. Never which title or whose favourites |
+| `share_card` (`card_type` = `stats`, `favourites` or `log`) | A share card handed to the target picked in the share sheet (#257); a cancelled sheet is not counted, a target that loads the image twice may count twice; iOS first, Android follows. Never which title or whose favourites |
 
 The offline writes are counted where they happen (`OfflineRepository`,
 `OfflineClient`), so a mark from Up Next, a title screen and a swipe all count,

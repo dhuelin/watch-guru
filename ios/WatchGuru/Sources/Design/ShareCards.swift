@@ -85,7 +85,9 @@ enum ShareCardRenderer {
     /// title's initials rather than not being shareable at all.
     static func poster(_ urlString: String?) async -> UIImage? {
         guard let urlString, let url = URL(string: sized(urlString)) else { return nil }
-        guard let (data, response) = try? await URLSession.shared.data(from: url),
+        // Short: the share target waits for this, and initials beat a hang.
+        let request = URLRequest(url: url, timeoutInterval: 5)
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200
         else { return nil }
         return UIImage(data: data)
