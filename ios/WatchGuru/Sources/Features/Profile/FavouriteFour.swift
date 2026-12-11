@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WatchGuruAPI
 
 /// Four poster slots on the profile: the titles the user says stand for
@@ -38,6 +39,90 @@ struct FavouriteFourRow: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// Shares the favourite four as a story-sized card (#257). Shown once there
+/// is at least one; the posters are fetched before the card is drawn.
+struct FavouritesShareButton: View {
+    let favourites: [FavouriteTitleResponse]
+
+    @State private var image: Image?
+
+    var body: some View {
+        Group {
+            if let image, !favourites.isEmpty {
+                ShareCardLink(kind: .favourites, image: image, message: String(localized: "My favourite four, tracked with Watch Guru.")) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                        .labelStyle(.iconOnly)
+                }
+                .font(.subheadline.weight(.semibold))
+                .padding(.trailing, 12)
+            }
+        }
+        .task(id: favourites.map(\.titleId)) {
+            guard !favourites.isEmpty else { image = nil; return }
+            var posters: [Int64: UIImage] = [:]
+            await withTaskGroup(of: (Int64, UIImage?).self) { group in
+                for favourite in favourites {
+                    let id = favourite.titleId
+                    let url = favourite.posterUrl
+                    group.addTask { (id, await ShareCardRenderer.poster(url)) }
+                }
+                for await (id, poster) in group {
+                    posters[id] = poster
+                }
+            }
+            guard !Task.isCancelled else { return }
+            image = ShareCardRenderer.image(of: FavouritesShareCard(favourites: favourites, posters: posters))
+        }
+    }
+}
+
+/// The favourite four as a 2 x 2 wall of posters with their names.
+private struct FavouritesShareCard: View {
+    let favourites: [FavouriteTitleResponse]
+    let posters: [Int64: UIImage]
+
+    var body: some View {
+        ShareCardCanvas {
+            VStack(alignment: .leading, spacing: 18) {
+                // "My", not the profile's "Your": the sharer is speaking.
+                Text("My favourite four")
+                    .font(.system(size: 30, weight: .heavy))
+                // Grid, not LazyVGrid: ImageRenderer draws one pass and a
+                // lazy container may not have made its cells yet.
+                let shown = Array(favourites.prefix(4))
+                Grid(horizontalSpacing: 14, verticalSpacing: 14) {
+                    ForEach(0..<2, id: \.self) { row in
+                        GridRow {
+                            ForEach(0..<2, id: \.self) { column in
+                                let index = row * 2 + column
+                                if index < shown.count {
+                                    cell(shown[index])
+                                } else {
+                                    Color.clear.frame(width: Self.cellWidth, height: 1)
+                                }
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    /// Fixed, so one or two favourites keep the size four would have.
+    private static let cellWidth: CGFloat = 136
+
+    private func cell(_ favourite: FavouriteTitleResponse) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ShareCardPoster(image: posters[favourite.titleId], title: favourite.title)
+            Text(verbatim: favourite.title)
+                .font(.system(size: 14, weight: .semibold))
+                .lineLimit(1)
+        }
+        .frame(width: Self.cellWidth)
     }
 }
 

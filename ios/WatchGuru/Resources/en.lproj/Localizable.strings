@@ -954,3 +954,10 @@
 "The titles stay in your library." = "The titles stay in your library.";
 "Why it's on the list" = "Why it's on the list";
 "%lld titles" = "%lld titles";
+
+/* Share cards (#257) */
+"Longest streak: %lld days" = "Longest streak: %lld days";
+"Top genres" = "Top genres";
+"My favourite four, tracked with Watch Guru." = "My favourite four, tracked with Watch Guru.";
+"Just watched %@, tracked with Watch Guru." = "Just watched %@, tracked with Watch Guru.";
+"My favourite four" = "My favourite four";

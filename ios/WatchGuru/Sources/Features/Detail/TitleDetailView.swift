@@ -150,7 +150,8 @@ struct TitleDetailView: View {
                         }
                     },
                     markNext: { Task { await model.markNextEpisodeWatched() } },
-                    happyMoment: { askForReview = true }
+                    happyMoment: { askForReview = true },
+                    posterUrl: model.state.value?.posterUrl
                 )
                 // The sheet covers the tab's banner, so it carries its own.
                 .undoBanner()

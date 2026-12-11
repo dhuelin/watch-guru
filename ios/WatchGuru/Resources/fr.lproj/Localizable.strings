@@ -954,3 +954,10 @@
 "The titles stay in your library." = "Les titres restent dans votre bibliothèque.";
 "Why it's on the list" = "Pourquoi sur cette liste";
 "%lld titles" = "%lld titres";
+
+/* Share cards (#257) */
+"Longest streak: %lld days" = "Record : %lld jours d'affilée";
+"Top genres" = "Genres préférés";
+"My favourite four, tracked with Watch Guru." = "Mes quatre favoris, suivis avec Watch Guru.";
+"Just watched %@, tracked with Watch Guru." = "Je viens de regarder %@, suivi avec Watch Guru.";
+"My favourite four" = "Mes quatre favoris";
