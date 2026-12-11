@@ -229,6 +229,15 @@ class ListsOverHttpTest {
                 .andExpect(jsonPath("$.ownerName").value("Lists by Lou"))
                 .andExpect(jsonPath("$.ownerHandle").value(handle));
 
+        // A profile a moderator hid is seen by nobody but its owner.
+        jdbc.update("insert into social_sanction (user_id, hidden_at, created_at) values (?, now(), now())",
+                user.getId());
+        mvc.perform(as(otherBearer, get("/api/v1/lists/shared/" + token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ownerName").doesNotExist())
+                .andExpect(jsonPath("$.ownerHandle").doesNotExist());
+        jdbc.update("delete from social_sanction where user_id = ?", user.getId());
+
         // A block either way closes the link for the two of them.
         jdbc.update("insert into user_block (blocker_id, blocked_id, created_at) values (?, ?, now())",
                 user.getId(), other.getId());
