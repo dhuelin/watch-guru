@@ -227,6 +227,11 @@ watch-guru:
     # translated into for apps running in them. Matches the languages both
     # apps ship; add one here when an app gains it (docs/LOCALISATION.md).
     content-languages: ${WATCH_GURU_CONTENT_LANGUAGES:de,es,fr,pt}
+  web:
+    # Shared with the public web page's Worker (website/, #258), at least 32
+    # characters. With it, the Worker's requests are budgeted per visitor
+    # rather than all together. Unset: per address, as for anyone else.
+    key: ${WATCH_GURU_WEB_KEY:}
   social:
     # Friends (#90): profiles, following, blocking, reporting. Off hides it in
     # both apps without a new build; see docs/MODERATION.md.

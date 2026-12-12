@@ -197,6 +197,7 @@ one step in place of the `Roll out` step:
 | `WATCH_GURU_CREDENTIALS_SECRET` | Base64 of at least 32 random bytes (`openssl rand -base64 32`): the AES-GCM key that seals third-party access tokens. No generated fallback, for the same reason as the session secret — a key invented at boot would lose every connection on the next restart, and every user would have to reconnect without being told why. Needed for Trakt and for signing in with Plex; without it both are refused up front. To rotate it, see [`TRAKT.md`](TRAKT.md#rotating-the-key). |
 | `WATCH_GURU_CREDENTIALS_KEY_ID` / `_RETIRED_KEYS` | Which key the secret above is (default `primary`), and older keys kept only to open rows during a rotation, as `id:base64` pairs separated by commas. A malformed entry stops startup, rather than quietly disconnecting everyone whose token it sealed. |
 | `WATCH_GURU_PUBLIC_BASE_URL` | Where this service is reachable from outside, e.g. `https://api.watch-guru.dev`. The media-server webhook URLs and the Trakt OAuth redirect are built from it. Unset, it is derived from the incoming request, which is right in development and wrong behind a proxy that does not forward the original host — and a webhook URL that is wrong in that way fails silently, because Plex reports nothing for a URL that resolves to nothing. |
+| `WATCH_GURU_WEB_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). The same value as the website Worker's `WEB_KEY` secret; with it, public profile pages are rate-limited per visitor instead of all of Cloudflare together. See [`website/README.md`](../website/README.md). |
 
 ### Webhook URLs are credentials, and they are in the path
 
@@ -222,6 +223,13 @@ that reported success silently would leave a deployment looking like it was
 notifying people. Registering the credentials is tracked as a manual-setup
 issue, and until it is done the honest description of this feature is that it
 decides correctly and sends nothing.
+
+## Website
+
+`watchguru.huelin.dev` (public profile pages, #258) is a Cloudflare Worker in
+[`website/`](../website/README.md), deployed by the **Website** workflow from
+`main`. The owner's one-time steps (Cloudflare secrets, `WATCH_GURU_WEB_KEY` /
+`WEB_KEY`, uptime check) are in that README.
 
 ## Android signing
 

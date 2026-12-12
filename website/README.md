@@ -1,0 +1,33 @@
+# watchguru.huelin.dev
+
+A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99).
+
+| Path | What |
+|---|---|
+| `/` | Landing page (`public/index.html`) |
+| `/u/<handle>` | Public profile, rendered by `src/worker.js` from `GET /api/v1/public/profiles/{handle}`; the 404 page unless its owner turned on "Show my profile on the web" |
+| everything else | Files in `public/`, `public/404.html` when missing |
+
+## How it behaves
+
+- **Caching.** Turning the page off must show within 5 minutes (docs/PRIVACY.md). The Worker never lets Cloudflare cache the API response, keeps a rendered page for 4 minutes in the edge cache and tells browsers 1 minute. 404s are not cached. Do not add `stale-while-revalidate` or a longer TTL anywhere.
+- **Rate limit.** Every request the Worker makes comes from Cloudflare's addresses, so it sends the secret `WEB_KEY` in `X-Watch-Guru-Web-Key` and the visitor's address in `X-Watch-Guru-Web-Client`. The backend budgets `/api/v1/public/` per visitor when the key matches its `WATCH_GURU_WEB_KEY` (60 a minute), per address otherwise.
+- **Safety.** Every value is HTML-escaped, posters must be `https://image.tmdb.org/t/p/` URLs, and the CSP allows nothing else (no scripts at all).
+- **Language.** English only for now, so the cached page does not depend on `Accept-Language`.
+
+## Run the tests
+
+```sh
+cd website && npm test
+```
+
+## Going live (owner, once)
+
+1. Cloudflare: create an API token with **Workers Scripts: Edit** (account) and **Workers Routes: Edit** (zone `huelin.dev`). Add the GitHub repository secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (or on the `website` environment).
+2. Generate the shared key: `openssl rand -base64 36`. Set it on both sides:
+   - `fly secrets set WATCH_GURU_WEB_KEY='<key>' -a watch-guru-api`
+   - `cd website && npx --yes wrangler@4.173.1 secret put WEB_KEY` (paste the same key)
+3. Deploy the backend from `main` (the public endpoint and the key handling ship with it).
+4. Run **Website** from the Actions tab on `main` (or merge a change under `website/` into `main`). `custom_domain = true` creates the DNS record and certificate for `watchguru.huelin.dev`.
+5. Add a check to `dhuelin/huelin-ops` `src/checks.ts`: `watchguru-home` checks `/` returns 200 and contains "Watch Guru".
+6. When the App Store listing is live, set `APP_STORE_URL` in `wrangler.toml`.
