@@ -1,0 +1,22 @@
+# watchguru.huelin.dev (#258, pattern from #99 and Schüssele).
+# Deployed by .github/workflows/website.yml; owner's steps in README.md.
+name = "watch-guru-web"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [{ pattern = "watchguru.huelin.dev", custom_domain = true }]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "404-page"
+# Profile pages go to the Worker; everything else is a static file.
+run_worker_first = ["/u/*"]
+
+[vars]
+API_BASE = "https://watch-guru-api.fly.dev"
+PLAY_URL = "https://play.google.com/store/apps/details?id=dev.huelin.watchguru"
+# Empty until the App Store listing is live; the button is hidden while empty.
+APP_STORE_URL = ""
+# Secret, set once with `npx wrangler secret put WEB_KEY`: the same value as
+# the backend's WATCH_GURU_WEB_KEY.

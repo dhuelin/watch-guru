@@ -1,0 +1,152 @@
+// Renders the public profile page (#258) from GET /api/v1/public/profiles/{handle}.
+// Pure functions, no Worker APIs, so `node --test` covers them.
+
+const POSTER_PREFIX = "https://image.tmdb.org/t/p/";
+const plural = new Intl.PluralRules("en");
+const numbers = new Intl.NumberFormat("en");
+const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" });
+const dates = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/** Escapes text for HTML element content and double-quoted attributes. */
+export function escape(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+/** Only TMDB posters over https; anything else is dropped, never echoed. */
+export function poster(url) {
+  return typeof url === "string" && url.startsWith(POSTER_PREFIX) && !/["'<>\s]/.test(url) ? url : null;
+}
+
+/** "1 film", "2 films": English plural rules, never a hand-written ternary. */
+export function count(n, one, other) {
+  const value = Number.isFinite(n) ? n : 0;
+  return `${numbers.format(value)} ${plural.select(value) === "one" ? one : other}`;
+}
+
+/** A LocalDate (YYYY-MM-DD) as "12 Dec 2026"; anything else as given. */
+export function day(localDate) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(localDate ?? "");
+  if (!match) return String(localDate ?? "");
+  return dates.format(Date.UTC(+match[1], +match[2] - 1, +match[3]));
+}
+
+/** The first character as a person sees it (emoji and flags stay whole). */
+export function initial(text) {
+  const first = graphemes.segment(String(text ?? "")).containing(0);
+  return first ? first.segment.toUpperCase() : "";
+}
+
+function posterImg(url, width, height) {
+  const src = poster(url);
+  // Decorative: the title is written right next to it.
+  if (!src) return `<div class="poster blank" aria-hidden="true"></div>`;
+  return `<img class="poster" src="${escape(src)}" alt="" width="${width}" height="${height}" loading="lazy" decoding="async">`;
+}
+
+function viewingLine(v) {
+  if (v.titleType === "SERIES" || v.episodeCount > 0) {
+    if (v.episodeCount > 1) return count(v.episodeCount, "episode", "episodes");
+    const code = v.episodeCode ? escape(v.episodeCode) : "";
+    const name = v.episodeName ? escape(v.episodeName) : "";
+    return [code, name].filter(Boolean).join(" · ") || "Episode";
+  }
+  return "Film";
+}
+
+function stores(env) {
+  const links = [];
+  if (env.APP_STORE_URL) links.push(`<a class="button" href="${escape(env.APP_STORE_URL)}">App Store</a>`);
+  if (env.PLAY_URL) links.push(`<a class="button" href="${escape(env.PLAY_URL)}">Google Play</a>`);
+  return links.join("");
+}
+
+/** The whole page. `origin` is the site's own origin, for canonical and OG URLs. */
+export function renderProfile(profile, env, origin) {
+  const handle = escape(profile.handle);
+  const name = escape(profile.name || profile.handle);
+  const stats = profile.stats ?? {};
+  const favourites = (profile.favourites ?? []).slice(0, 4);
+  const recent = profile.recent ?? [];
+  const url = `${origin}/u/${encodeURIComponent(profile.handle)}`;
+
+  const summary = [
+    count(stats.films, "film", "films"),
+    count(stats.episodes, "episode", "episodes"),
+  ].join(", ");
+  const favouriteNames = favourites.map((f) => f.title).join(", ");
+  const description = favouriteNames ? `${summary}. Favourites: ${favouriteNames}.` : `${summary}.`;
+
+  const statTiles = [
+    [count(stats.hoursLast12Months, "hour", "hours"), "watched in the last 12 months"],
+    [count(stats.films, "film", "films"), "watched"],
+    [count(stats.episodes, "episode", "episodes"), "watched"],
+    [numbers.format(stats.currentStreakDays ?? 0), "Day streak"],
+  ].map(([value, label]) => `<li><strong>${escape(value)}</strong><span>${escape(label)}</span></li>`).join("");
+
+  const favouriteSection = favourites.length === 0 ? "" : `
+    <section aria-labelledby="favourites">
+      <h2 id="favourites">Favourite four</h2>
+      <ol class="favourites">${favourites.map((f) => `
+        <li>${posterImg(f.posterUrl, 185, 278)}
+          <span class="title">${escape(f.title)}</span>${f.year ? `<span class="meta">${escape(f.year)}</span>` : ""}</li>`).join("")}
+      </ol>
+    </section>`;
+
+  const recentSection = recent.length === 0 ? "" : `
+    <section aria-labelledby="recent">
+      <h2 id="recent">Recently watched</h2>
+      <ul class="recent">${recent.map((v) => `
+        <li>${posterImg(v.posterUrl, 56, 84)}
+          <div><span class="title">${escape(v.title)}</span>
+          <span class="meta">${viewingLine(v)}</span>
+          <time datetime="${escape(v.watchedOn)}">${escape(day(v.watchedOn))}</time></div></li>`).join("")}
+      </ul>
+    </section>`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>${name} (@${handle}) on Watch Guru</title>
+<meta name="description" content="${escape(description)}">
+<link rel="canonical" href="${escape(url)}">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/styles.css">
+<meta property="og:type" content="profile">
+<meta property="og:site_name" content="Watch Guru">
+<meta property="og:title" content="${name} (@${handle}) on Watch Guru">
+<meta property="og:description" content="${escape(description)}">
+<meta property="og:url" content="${escape(url)}">
+<meta property="og:image" content="${escape(origin)}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Watch Guru">
+<meta property="profile:username" content="${handle}">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<main>
+  <header class="profile">
+    <div class="avatar" aria-hidden="true">${escape(initial(profile.name || profile.handle))}</div>
+    <h1>${name}</h1>
+    <p class="handle">@${handle}</p>
+  </header>
+  <ul class="stats" aria-label="Stats">${statTiles}</ul>
+  ${favouriteSection}
+  ${recentSection}
+  <aside class="cta">
+    <p>Track what you watch and see what your friends are watching.</p>
+    <div class="stores">${stores(env)}</div>
+  </aside>
+</main>
+<footer><a href="/">Watch Guru</a> · <a href="https://huelin.dev">huelin.dev</a></footer>
+</body>
+</html>`;
+}
