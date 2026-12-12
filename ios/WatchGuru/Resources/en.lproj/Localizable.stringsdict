@@ -214,5 +214,43 @@
 			<string>%lld titles</string>
 		</dict>
 	</dict>
+	<key>%lld titles · %lld films · %lld episodes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@titles@ · %2$#@films@ · %3$#@episodes@</string>
+		<key>titles</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$lld title</string>
+			<key>other</key>
+			<string>%1$lld titles</string>
+		</dict>
+		<key>films</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%2$lld film</string>
+			<key>other</key>
+			<string>%2$lld films</string>
+		</dict>
+		<key>episodes</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%3$lld episode</string>
+			<key>other</key>
+			<string>%3$lld episodes</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
