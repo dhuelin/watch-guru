@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { count, day, escape, poster, renderProfile } from "../src/render.js";
+import { count, day, escape, initial, poster, renderProfile } from "../src/render.js";
 
 const env = { PLAY_URL: "https://play.google.com/store/apps/details?id=dev.huelin.watchguru", APP_STORE_URL: "" };
 const origin = "https://watchguru.huelin.dev";
@@ -66,4 +66,12 @@ test("leaves out empty sections", () => {
   const html = renderProfile({ ...profile, favourites: [], recent: [] }, env, origin);
   assert.ok(!html.includes("Favourite four"));
   assert.ok(!html.includes("Recently watched"));
+});
+
+test("the avatar letter keeps emoji whole, and posters are decorative", () => {
+  assert.equal(initial("dana"), "D");
+  assert.equal(initial("🇨🇭 Zurich"), "🇨🇭");
+  const html = renderProfile(profile, env, origin);
+  assert.ok(html.includes('alt=""'));
+  assert.ok(html.includes("Day streak"));
 });

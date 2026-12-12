@@ -43,4 +43,6 @@ h2 { font-size: 1.1rem; margin: 2rem 0 .75rem; }
 .notice { text-align: center; padding-top: 4rem; }
 .notice img { border-radius: 1.25rem; }
 footer { text-align: center; color: var(--muted); font-size: .875rem; padding: 0 1rem 2.5rem; }
-.favourites .title { font-size: .875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.favourites .title { font-size: .875rem; overflow-wrap: break-word; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+@media (max-width: 24rem) { .favourites { grid-template-columns: repeat(2, 1fr); } }

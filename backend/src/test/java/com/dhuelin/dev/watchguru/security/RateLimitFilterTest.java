@@ -139,4 +139,15 @@ class RateLimitFilterTest {
         }
         assertThat(fromWorker(shortKey, "short", "198.51.100.250", passed)).isEqualTo(429);
     }
+
+    @Test
+    @DisplayName("IPv6 visitors share one budget per /64; names and junk are never looked up")
+    void ipv6VisitorsAreKeyedByPrefix() {
+        assertThat(RateLimitFilter.visitorKey("2001:db8:1:2::1"))
+                .isEqualTo(RateLimitFilter.visitorKey("2001:db8:1:2:ffff::9"))
+                .isNotEqualTo(RateLimitFilter.visitorKey("2001:db8:1:3::1"));
+        assertThat(RateLimitFilter.visitorKey("198.51.100.7")).isEqualTo("198.51.100.7");
+        assertThat(RateLimitFilter.visitorKey("example.com")).isNull();
+        assertThat(RateLimitFilter.visitorKey("")).isNull();
+    }
 }

@@ -5,7 +5,9 @@ import worker from "../src/worker.js";
 const assets = {
   async fetch(request) {
     const path = new URL(request.url ?? request).pathname;
-    return new Response(`asset ${path}`, { status: path === "/missing" ? 404 : 200 });
+    // Like the real binding: "/x.html" redirects to "/x".
+    if (path.endsWith(".html")) return new Response("", { status: 307, headers: { Location: path.slice(0, -5) } });
+    return new Response(`asset ${path}`, { status: 200 });
   },
 };
 const env = { API_BASE: "https://api.test", WEB_KEY: "k".repeat(40), PLAY_URL: "https://play.test", ASSETS: assets };
@@ -28,7 +30,7 @@ test("renders a profile, vouching for the visitor with the key", async () => {
   api(200, body);
   const res = await worker.fetch(get("/u/Fan", { "CF-Connecting-IP": "198.51.100.7" }), env);
   assert.equal(res.status, 200);
-  assert.equal(res.headers.get("Cache-Control"), "public, max-age=60");
+  assert.equal(res.headers.get("Cache-Control"), "private, max-age=60");
   assert.match(res.headers.get("Content-Security-Policy"), /default-src 'none'/);
   assert.match(await res.text(), /Fan \(@fan\)/);
   assert.equal(calls[0].url, "https://api.test/api/v1/public/profiles/Fan");
@@ -42,7 +44,7 @@ test("a page that is off or unknown is the 404 page, never cached", async () => 
   const res = await worker.fetch(get("/u/nobody"), env);
   assert.equal(res.status, 404);
   assert.equal(res.headers.get("Cache-Control"), "no-store");
-  assert.equal(await res.text(), "asset /404.html");
+  assert.equal(await res.text(), "asset /404");
 });
 
 test("rate limits and backend failures get their own pages", async () => {
@@ -80,5 +82,5 @@ test("the edge keeps a page 4 minutes, keyed by the lower-case handle", async ()
   assert.equal(stored.headers.get("Cache-Control"), "public, max-age=240");
   const hit = await worker.fetch(get("/u/fan"), env);
   assert.equal(calls.length, 1);
-  assert.equal(hit.headers.get("Cache-Control"), "public, max-age=60");
+  assert.equal(hit.headers.get("Cache-Control"), "private, max-age=60");
 });

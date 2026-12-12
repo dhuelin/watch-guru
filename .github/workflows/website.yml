@@ -3,6 +3,8 @@ name: Website
 # watchguru.huelin.dev (website/, #258): tests on pull requests, deploys from
 # main. Skips the deploy with a notice until the Cloudflare secrets exist
 # (website/README.md), so a missing secret sends no failure mail.
+# Standalone rather than an app-ci caller: no other app has a Worker yet.
+# Move it to dhuelin/app-ci when a second one does.
 on:
   pull_request:
     paths:
@@ -32,6 +34,8 @@ jobs:
         working-directory: website
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
@@ -70,6 +74,8 @@ jobs:
           fi
       - if: steps.secrets.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - if: steps.secrets.outputs.ready == 'true'
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:

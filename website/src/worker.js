@@ -5,8 +5,8 @@ import { renderProfile } from "./render.js";
 const PROFILE = /^\/u\/([A-Za-z0-9_]{3,30})\/?$/;
 
 // Switching the page off must show within 5 minutes (docs/PRIVACY.md): the
-// edge keeps a page 4 minutes and a browser 1 more. The API response itself
-// is never cached, so nothing else adds to that.
+// edge keeps a page 4 minutes and a browser 1 more (private, so no shared
+// proxy adds its own minute). The API response itself is never cached.
 const EDGE_SECONDS = 240;
 const BROWSER_SECONDS = 60;
 
@@ -16,6 +16,7 @@ const SECURITY_HEADERS = {
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Strict-Transport-Security": "max-age=31536000",
 };
 
 function html(body, status, extra = {}) {
@@ -25,19 +26,23 @@ function html(body, status, extra = {}) {
   });
 }
 
+// Asset paths without ".html": the assets binding answers "/404" with a
+// redirect to "/404" (html_handling auto-trailing-slash).
+const FALLBACK = '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Watch Guru</title><p>Watch Guru</p></html>';
+
 async function page(env, origin, path, status, extra = {}) {
   const asset = await env.ASSETS.fetch(new Request(`${origin}${path}`));
-  return html(asset.body, status, { "Cache-Control": "no-store", ...extra });
+  return html(asset.ok ? asset.body : FALLBACK, status, { "Cache-Control": "no-store", ...extra });
 }
 
-export async function profile(request, env, handle, cache) {
+export async function profile(request, env, handle, cache, ctx) {
   const origin = new URL(request.url).origin;
   const key = new Request(`${origin}/u/${handle.toLowerCase()}`);
   const hit = cache ? await cache.match(key) : undefined;
   if (hit) {
     // The stored copy says 4 minutes for the edge; a browser gets 1.
     const response = new Response(hit.body, hit);
-    response.headers.set("Cache-Control", `public, max-age=${BROWSER_SECONDS}`);
+    response.headers.set("Cache-Control", `private, max-age=${BROWSER_SECONDS}`);
     return response;
   }
 
@@ -52,25 +57,27 @@ export async function profile(request, env, handle, cache) {
       cache: "no-store",
     });
   } catch {
-    return page(env, origin, "/unavailable.html", 502);
+    return page(env, origin, "/unavailable", 502);
   }
 
-  if (api.status === 404) return page(env, origin, "/404.html", 404);
+  if (api.status === 404) return page(env, origin, "/404", 404);
   if (api.status === 429) {
-    return page(env, origin, "/busy.html", 429, { "Retry-After": api.headers.get("Retry-After") ?? "60" });
+    return page(env, origin, "/busy", 429, { "Retry-After": api.headers.get("Retry-After") ?? "60" });
   }
-  if (!api.ok) return page(env, origin, "/unavailable.html", 502);
+  if (!api.ok) return page(env, origin, "/unavailable", 502);
 
   let body;
   try {
     body = renderProfile(await api.json(), env, origin);
   } catch {
-    return page(env, origin, "/unavailable.html", 502);
+    return page(env, origin, "/unavailable", 502);
   }
-  const response = html(body, 200, { "Cache-Control": `public, max-age=${BROWSER_SECONDS}` });
+  const response = html(body, 200, { "Cache-Control": `private, max-age=${BROWSER_SECONDS}` });
   if (cache) {
     const stored = html(body, 200, { "Cache-Control": `public, max-age=${EDGE_SECONDS}` });
-    await cache.put(key, stored);
+    const put = cache.put(key, stored);
+    if (ctx?.waitUntil) ctx.waitUntil(put);
+    else await put;
   }
   return response;
 }
@@ -83,6 +90,6 @@ export default {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
     }
-    return profile(request, env, match[1], globalThis.caches?.default);
+    return profile(request, env, match[1], globalThis.caches?.default, ctx);
   },
 };

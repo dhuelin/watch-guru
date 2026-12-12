@@ -4,6 +4,7 @@
 const POSTER_PREFIX = "https://image.tmdb.org/t/p/";
 const plural = new Intl.PluralRules("en");
 const numbers = new Intl.NumberFormat("en");
+const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" });
 const dates = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 /** Escapes text for HTML element content and double-quoted attributes. */
@@ -34,10 +35,17 @@ export function day(localDate) {
   return dates.format(Date.UTC(+match[1], +match[2] - 1, +match[3]));
 }
 
-function posterImg(url, alt, width, height) {
+/** The first character as a person sees it (emoji and flags stay whole). */
+export function initial(text) {
+  const first = graphemes.segment(String(text ?? "")).containing(0);
+  return first ? first.segment.toUpperCase() : "";
+}
+
+function posterImg(url, width, height) {
   const src = poster(url);
-  if (!src) return `<div class="poster blank" role="img" aria-label="${escape(alt)}"></div>`;
-  return `<img class="poster" src="${escape(src)}" alt="${escape(alt)}" width="${width}" height="${height}" loading="lazy" decoding="async">`;
+  // Decorative: the title is written right next to it.
+  if (!src) return `<div class="poster blank" aria-hidden="true"></div>`;
+  return `<img class="poster" src="${escape(src)}" alt="" width="${width}" height="${height}" loading="lazy" decoding="async">`;
 }
 
 function viewingLine(v) {
@@ -77,14 +85,14 @@ export function renderProfile(profile, env, origin) {
     [count(stats.hoursLast12Months, "hour", "hours"), "watched in the last 12 months"],
     [count(stats.films, "film", "films"), "watched"],
     [count(stats.episodes, "episode", "episodes"), "watched"],
-    [count(stats.currentStreakDays, "day", "days"), "current streak"],
+    [numbers.format(stats.currentStreakDays ?? 0), "Day streak"],
   ].map(([value, label]) => `<li><strong>${escape(value)}</strong><span>${escape(label)}</span></li>`).join("");
 
   const favouriteSection = favourites.length === 0 ? "" : `
     <section aria-labelledby="favourites">
       <h2 id="favourites">Favourite four</h2>
       <ol class="favourites">${favourites.map((f) => `
-        <li>${posterImg(f.posterUrl, f.title, 185, 278)}
+        <li>${posterImg(f.posterUrl, 185, 278)}
           <span class="title">${escape(f.title)}</span>${f.year ? `<span class="meta">${escape(f.year)}</span>` : ""}</li>`).join("")}
       </ol>
     </section>`;
@@ -93,7 +101,7 @@ export function renderProfile(profile, env, origin) {
     <section aria-labelledby="recent">
       <h2 id="recent">Recently watched</h2>
       <ul class="recent">${recent.map((v) => `
-        <li>${posterImg(v.posterUrl, v.title, 56, 84)}
+        <li>${posterImg(v.posterUrl, 56, 84)}
           <div><span class="title">${escape(v.title)}</span>
           <span class="meta">${viewingLine(v)}</span>
           <time datetime="${escape(v.watchedOn)}">${escape(day(v.watchedOn))}</time></div></li>`).join("")}
@@ -126,7 +134,7 @@ export function renderProfile(profile, env, origin) {
 <body>
 <main>
   <header class="profile">
-    <div class="avatar" aria-hidden="true">${escape([...(profile.name || profile.handle)][0]?.toUpperCase() ?? "")}</div>
+    <div class="avatar" aria-hidden="true">${escape(initial(profile.name || profile.handle))}</div>
     <h1>${name}</h1>
     <p class="handle">@${handle}</p>
   </header>

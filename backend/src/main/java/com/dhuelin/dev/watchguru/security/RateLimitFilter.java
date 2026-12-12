@@ -186,10 +186,41 @@ public class RateLimitFilter extends OncePerRequestFilter {
             String client = request.getHeader(WEB_CLIENT_HEADER);
             if (key != null && client != null && !client.isBlank() && client.length() <= 64
                     && MessageDigest.isEqual(webKey, key.getBytes(StandardCharsets.UTF_8))) {
-                return "web:" + client.strip();
+                String visitor = visitorKey(client.strip());
+                if (visitor != null) {
+                    return "web:" + visitor;
+                }
             }
         }
         return "ip:" + request.getRemoteAddr();
+    }
+
+    private static final java.util.regex.Pattern IP_LITERAL = java.util.regex.Pattern.compile("[0-9A-Fa-f:.]{2,45}");
+
+    /**
+     * An IPv4 address as is; an IPv6 one by its /64, the block one household
+     * or server usually gets, so walking its addresses buys no extra budget.
+     * Null for anything that is not an address literal (checked first, so the
+     * parse never looks a name up).
+     */
+    static String visitorKey(String client) {
+        if (!IP_LITERAL.matcher(client).matches()) {
+            return null;
+        }
+        try {
+            java.net.InetAddress address = java.net.InetAddress.getByName(client);
+            byte[] bytes = address.getAddress();
+            if (bytes.length == 16) {
+                StringBuilder prefix = new StringBuilder("v6:");
+                for (int i = 0; i < 8; i++) {
+                    prefix.append(String.format("%02x", bytes[i]));
+                }
+                return prefix.toString();
+            }
+            return address.getHostAddress();
+        } catch (java.net.UnknownHostException e) {
+            return null;
+        }
     }
 
     record Rule(String name, HttpMethod method, String pathPrefix, int perMinute) {
