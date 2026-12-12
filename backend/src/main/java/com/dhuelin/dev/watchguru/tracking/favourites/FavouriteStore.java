@@ -32,11 +32,23 @@ public class FavouriteStore {
 
     /** In the order the user chose. */
     public List<Favourite> list(long userId) {
+        return list(userId, false);
+    }
+
+    /**
+     * For a public web page (#258): the same, without adult titles, which
+     * are never shown to anyone but their owner.
+     */
+    public List<Favourite> listPublic(long userId) {
+        return list(userId, true);
+    }
+
+    private List<Favourite> list(long userId, boolean publicOnly) {
         return jdbc.query("""
                         select t.id, t.primary_title, t.title_type, t.poster_path, t.release_date, t.first_air_date
                         from favourite_title f
                         join title t on t.id = f.title_id
-                        where f.user_id = ?
+                        where f.user_id = ? and (not ? or not t.adult)
                         order by f.position""",
                 (rs, n) -> new Favourite(
                         rs.getLong("id"),
@@ -45,7 +57,7 @@ public class FavouriteStore {
                         rs.getString("poster_path"),
                         rs.getObject("release_date", LocalDate.class),
                         rs.getObject("first_air_date", LocalDate.class)),
-                userId);
+                userId, publicOnly);
     }
 
     /** How many of these ids are titles that exist. */

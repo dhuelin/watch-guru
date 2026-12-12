@@ -46,6 +46,27 @@ public class StatsService {
         this.text = text;
     }
 
+    /** The profile's figures strip, without the rest of the statistics (#258). */
+    public record Strip(long minutesLast365Days, long films, long episodes, int currentStreakDays) {
+    }
+
+    /**
+     * Only the four figures a profile strip shows: a public web page asks
+     * for these on every cache miss, and the full statistics read the whole
+     * history a dozen more ways.
+     */
+    @Transactional(readOnly = true)
+    public Strip strip(Long userId) {
+        AppUser user = users.findById(userId).orElseThrow(() -> NotFoundException.of("User", userId));
+        Instant now = Instant.now();
+        List<LocalDate> watchDays = events.distinctWatchDays(userId, user.getTimeZone());
+        return new Strip(
+                events.minutesWatchedSince(userId, now.minus(ONE_YEAR)),
+                events.countMovieViewings(userId, null),
+                events.countEpisodeViewings(userId, null),
+                currentStreak(watchDays, LocalDate.now(user.zone())));
+    }
+
     @Transactional(readOnly = true)
     public WatchStats forUser(Long userId, int monthsOfHistory) {
         return forUser(userId, monthsOfHistory, StatsPeriod.ALL_TIME);

@@ -92,6 +92,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         TasteController.class,
         FavouritesController.class,
         ListsController.class,
+        PublicProfileController.class,
         CastController.class,
         AuthController.class})
 @Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class,
