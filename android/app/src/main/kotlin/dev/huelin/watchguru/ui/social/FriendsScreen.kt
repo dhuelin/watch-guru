@@ -1,5 +1,8 @@
 package dev.huelin.watchguru.ui.social
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +60,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
@@ -144,6 +148,7 @@ fun FriendsScreen(
 
     val current = status.contentOrNull()
     val own = current?.profile
+    val context = LocalContext.current
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -161,6 +166,12 @@ fun FriendsScreen(
                                     text = { Text(stringResource(R.string.social_edit_profile)) },
                                     onClick = { menuOpen = false; onEditProfile() },
                                 )
+                                if (own.webProfile == true) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.social_share_profile)) },
+                                        onClick = { menuOpen = false; shareWebProfile(context, own.handle) },
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.social_blocked)) },
                                     onClick = { menuOpen = false; onOpenBlocked() },
@@ -641,3 +652,15 @@ internal fun visibilityLabel(visibility: Visibility): Int = when (visibility) {
     Visibility.APPROVED -> R.string.social_visibility_approved
     Visibility.EVERYONE -> R.string.social_visibility_everyone
 }
+
+/** The share sheet for the profile's public web page (#258). */
+private fun shareWebProfile(context: Context, handle: String) {
+    val url = WEB_PROFILE_BASE + Uri.encode(handle)
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, url)
+    }
+    context.startActivity(Intent.createChooser(send, null))
+}
+
+private const val WEB_PROFILE_BASE = "https://watchguru.huelin.dev/u/"

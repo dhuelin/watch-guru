@@ -18,6 +18,7 @@ struct EditSocialProfileView: View {
     @State private var visibility: WatchGuruAPI.Visibility = .approved
     @State private var accepted = false
     @State private var shareWatching = false
+    @State private var webProfile = false
     @State private var isSaving = false
     @State private var failure: APIFailure?
     /// What the server says about the handle as typed, once it has paused.
@@ -31,10 +32,12 @@ struct EditSocialProfileView: View {
         var name: String
         var visibility: WatchGuruAPI.Visibility
         var shareWatching: Bool
+        var webProfile: Bool
     }
 
     private var current: Snapshot {
-        Snapshot(handle: handle, name: name, visibility: visibility, shareWatching: shareWatching)
+        Snapshot(handle: handle, name: name, visibility: visibility, shareWatching: shareWatching,
+                 webProfile: webProfile)
     }
 
     private var hasChanges: Bool { original.map { $0 != current } ?? false }
@@ -173,6 +176,19 @@ struct EditSocialProfileView: View {
                 Text("The people who follow you see the films and episodes you watch from now on, for 30 days. If anyone can follow you, anyone can see them. Imports and adult titles are never shared.")
             }
 
+            Section {
+                Toggle("Show my profile on the web", isOn: $webProfile)
+                    .disabled(visibility == .onlyMe)
+            } header: {
+                Text("On the web")
+            } footer: {
+                if visibility == .onlyMe {
+                    Text("Not available while only you can see your profile.")
+                } else {
+                    Text("Anyone with the link can see your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, it shows that too. Search engines may list it.")
+                }
+            }
+
             if needsAgreement {
                 Section {
                     Toggle("I agree to the community guidelines", isOn: $accepted)
@@ -190,6 +206,10 @@ struct EditSocialProfileView: View {
         }
         .onChange(of: handle) { failure = nil }
         .onChange(of: name) { failure = nil }
+        // The server switches the page off with "Only me"; show it here first.
+        .onChange(of: visibility) { _, value in
+            if value == .onlyMe { webProfile = false }
+        }
     }
 
     private var handleCheckMessage: String? {
@@ -232,6 +252,7 @@ struct EditSocialProfileView: View {
                 name = own.name
                 visibility = own.visibility
                 shareWatching = own.shareWatching
+                webProfile = own.webProfile ?? false
             }
             original = current
             state = .content(status)
@@ -250,7 +271,8 @@ struct EditSocialProfileView: View {
                 name: name.trimmingCharacters(in: .whitespaces),
                 visibility: visibility,
                 acceptedGuidelinesVersion: needsAgreement ? status.guidelinesVersion : nil,
-                shareWatching: shareWatching
+                shareWatching: shareWatching,
+                webProfile: webProfile && visibility != .onlyMe
             )
             dismiss()
         } catch {

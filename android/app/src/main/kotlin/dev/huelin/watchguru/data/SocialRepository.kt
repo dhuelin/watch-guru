@@ -148,9 +148,12 @@ class SocialRepository(
         visibility: Visibility,
         acceptedGuidelinesVersion: Int?,
         shareWatching: Boolean,
+        webProfile: Boolean,
     ): ApiResult<OwnSocialProfileResponse> = try {
         call {
-            api.saveSocialProfile(SaveSocialProfile(handle, name, visibility, acceptedGuidelinesVersion, shareWatching))
+            api.saveSocialProfile(
+                SaveSocialProfile(handle, name, visibility, acceptedGuidelinesVersion, shareWatching, webProfile),
+            )
         }
     } finally {
         forgetStatus()

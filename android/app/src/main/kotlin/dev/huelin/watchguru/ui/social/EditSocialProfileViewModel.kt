@@ -40,6 +40,7 @@ class EditSocialProfileViewModel @Inject constructor(
         val visibility: Visibility = Visibility.APPROVED,
         val accepted: Boolean = false,
         val shareWatching: Boolean = false,
+        val webProfile: Boolean = false,
     )
 
     private val _status = MutableStateFlow<UiState<SocialStatusResponse>>(UiState.Loading)
@@ -88,7 +89,7 @@ class EditSocialProfileViewModel @Inject constructor(
                 is ApiResult.Success -> {
                     result.value.profile?.let { own ->
                         _form.value = Form(own.handle, own.name, own.visibility, accepted = false,
-                            shareWatching = own.shareWatching)
+                            shareWatching = own.shareWatching, webProfile = own.webProfile == true)
                     }
                     original = _form.value.copy(accepted = false)
                     _status.value = UiState.Content(result.value)
@@ -109,9 +110,13 @@ class EditSocialProfileViewModel @Inject constructor(
      */
     fun setHandle(value: String) = edit { copy(handle = cleanHandle(value)) }
     fun setName(value: String) = edit { copy(name = value.takeCodePoints(50)) }
-    fun setVisibility(value: Visibility) = edit { copy(visibility = value) }
+    // The server switches the web page off with "Only me"; show it here first.
+    fun setVisibility(value: Visibility) = edit {
+        copy(visibility = value, webProfile = webProfile && value != Visibility.ONLY_ME)
+    }
     fun setAccepted(value: Boolean) = edit { copy(accepted = value) }
     fun setShareWatching(value: Boolean) = edit { copy(shareWatching = value) }
+    fun setWebProfile(value: Boolean) = edit { copy(webProfile = value && visibility != Visibility.ONLY_ME) }
 
     private fun edit(change: Form.() -> Form) {
         _form.update(change)
@@ -129,7 +134,10 @@ class EditSocialProfileViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _saving.value = true
-            when (val result = social.saveProfile(form.handle, form.name.trim(), form.visibility, agreement, form.shareWatching)) {
+            when (val result = social.saveProfile(
+                form.handle, form.name.trim(), form.visibility, agreement, form.shareWatching,
+                form.webProfile && form.visibility != Visibility.ONLY_ME,
+            )) {
                 is ApiResult.Success -> _saved.value = true
                 is ApiResult.Failure -> _failure.value = result
             }

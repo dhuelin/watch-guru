@@ -251,6 +251,38 @@ fun EditSocialProfileScreen(
                         Switch(checked = form.shareWatching, onCheckedChange = null)
                     }
 
+                    Text(
+                        text = stringResource(R.string.social_web_label),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 24.dp, bottom = 4.dp).semantics { heading() },
+                    )
+                    val webAvailable = form.visibility != Visibility.ONLY_ME
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = form.webProfile,
+                                enabled = webAvailable,
+                                role = Role.Switch,
+                                onValueChange = viewModel::setWebProfile,
+                            )
+                            .padding(vertical = 8.dp),
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                            Text(stringResource(R.string.social_web_profile), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = stringResource(
+                                    if (webAvailable) R.string.social_web_profile_detail else R.string.social_web_profile_unavailable,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = form.webProfile, onCheckedChange = null, enabled = webAvailable)
+                    }
+
                     if (needsAgreement) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

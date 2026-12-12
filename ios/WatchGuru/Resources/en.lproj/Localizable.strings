@@ -962,3 +962,10 @@
 "My favourite four" = "My favourite four";
 "My favourite four, on Watch Guru." = "My favourite four, on Watch Guru.";
 "Share favourite four" = "Share favourite four";
+
+/* Web profile (#258) */
+"Show my profile on the web" = "Show my profile on the web";
+"On the web" = "On the web";
+"Not available while only you can see your profile." = "Not available while only you can see your profile.";
+"Anyone with the link can see your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, it shows that too. Search engines may list it." = "Anyone with the link can see your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, it shows that too. Search engines may list it.";
+"Share profile" = "Share profile";

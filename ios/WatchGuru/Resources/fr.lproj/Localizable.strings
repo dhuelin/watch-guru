@@ -962,3 +962,10 @@
 "Top genres" = "Genres les plus regardés";
 "My favourite four, on Watch Guru." = "Mes quatre favoris, sur Watch Guru.";
 "Share favourite four" = "Partager vos quatre favoris";
+
+/* Web profile (#258) */
+"Show my profile on the web" = "Afficher mon profil sur le web";
+"On the web" = "Sur le web";
+"Not available while only you can see your profile." = "Indisponible tant que vous seul voyez votre profil.";
+"Anyone with the link can see your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, it shows that too. Search engines may list it." = "Toute personne ayant le lien voit votre nom, votre pseudo, vos quatre favoris et vos chiffres sur watchguru.huelin.dev. Si tout le monde peut vous suivre et que vous partagez ce que vous regardez, elle le montre aussi. Les moteurs de recherche peuvent l’indexer.";
+"Share profile" = "Partager le profil";
