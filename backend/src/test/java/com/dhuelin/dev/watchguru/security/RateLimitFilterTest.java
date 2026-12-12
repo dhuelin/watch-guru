@@ -148,6 +148,8 @@ class RateLimitFilterTest {
                 .isNotEqualTo(RateLimitFilter.visitorKey("2001:db8:1:3::1"));
         assertThat(RateLimitFilter.visitorKey("198.51.100.7")).isEqualTo("198.51.100.7");
         assertThat(RateLimitFilter.visitorKey("example.com")).isNull();
+        assertThat(RateLimitFilter.visitorKey("cafe.de")).isNull();
+        assertThat(RateLimitFilter.visitorKey("ab")).isNull();
         assertThat(RateLimitFilter.visitorKey("")).isNull();
     }
 }

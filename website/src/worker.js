@@ -26,8 +26,8 @@ function html(body, status, extra = {}) {
   });
 }
 
-// Asset paths without ".html": the assets binding answers "/404" with a
-// redirect to "/404" (html_handling auto-trailing-slash).
+// Asset paths without ".html": the assets binding redirects "/404.html" to
+// "/404" (html_handling auto-trailing-slash).
 const FALLBACK = '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Watch Guru</title><p>Watch Guru</p></html>';
 
 async function page(env, origin, path, status, extra = {}) {
