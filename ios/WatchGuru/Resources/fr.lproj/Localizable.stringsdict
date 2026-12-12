@@ -279,7 +279,7 @@
 			<key>one</key>
 			<string>%3$lld épisode</string>
 			<key>many</key>
-			<string>%3$lld d’épisodes</string>
+			<string>%3$lld d'épisodes</string>
 			<key>other</key>
 			<string>%3$lld épisodes</string>
 		</dict>
