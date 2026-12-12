@@ -507,8 +507,8 @@
     <string name="social_share_watching_detail">Seus seguidores veem os filmes e episódios que você assistir de agora em diante, por 30 dias. Se qualquer pessoa pode seguir você, qualquer pessoa pode vê-los. Importações e títulos adultos nunca são compartilhados.</string>
     <string name="social_web_label">Na web</string>
     <string name="social_web_profile">Mostrar meu perfil na web</string>
-    <string name="social_web_profile_detail">Qualquer pessoa com o link vê seu nome, usuário, seus quatro favoritos e seus números em watchguru.huelin.dev. Se qualquer pessoa pode seguir você e você compartilha o que assiste, ela mostra isso também. Buscadores podem listá-la.</string>
-    <string name="social_web_profile_unavailable">Indisponível enquanto só você vê seu perfil.</string>
+    <string name="social_web_profile_detail">Qualquer pessoa com o link pode ver uma página com seu nome, usuário, seus quatro favoritos e seus números em watchguru.huelin.dev. Se qualquer pessoa pode seguir você e você compartilha o que assiste, a página mostra isso também. Buscadores podem listar a página.</string>
+    <string name="social_web_profile_unavailable">Indisponível com “Só eu”. Escolha acima quem pode seguir você.</string>
     <string name="social_share_profile">Compartilhar perfil</string>
     <string name="social_feed_title">De pessoas que você segue</string>
     <string name="social_feed_empty">Nada ainda. Quando as pessoas que você segue compartilharem o que assistem, aparece aqui.</string>

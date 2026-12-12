@@ -494,8 +494,8 @@
     <string name="social_share_watching_detail">The people who follow you see the films and episodes you watch from now on, for 30 days. If anyone can follow you, anyone can see them. Imports and adult titles are never shared.</string>
     <string name="social_web_label">On the web</string>
     <string name="social_web_profile">Show my profile on the web</string>
-    <string name="social_web_profile_detail">Anyone with the link can see your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, it shows that too. Search engines may list it.</string>
-    <string name="social_web_profile_unavailable">Not available while only you can see your profile.</string>
+    <string name="social_web_profile_detail">Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it.</string>
+    <string name="social_web_profile_unavailable">Not available with “Only me”. Choose who can follow you above.</string>
     <string name="social_share_profile">Share profile</string>
     <string name="social_feed_title">From people you follow</string>
     <string name="social_feed_empty">Nothing yet. When people you follow share what they watch, it shows up here.</string>

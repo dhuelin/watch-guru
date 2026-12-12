@@ -103,7 +103,7 @@ class SocialStatusMemoTest {
     @Test
     fun `saving the profile forgets it, even when the save fails`() {
         assertEquals(1, repository.version())
-        runBlocking { repository.saveProfile("h", "n", Visibility.EVERYONE, null, false) }
+        runBlocking { repository.saveProfile("h", "n", Visibility.EVERYONE, null, false, false) }
         assertEquals(2, repository.version())
     }
 }

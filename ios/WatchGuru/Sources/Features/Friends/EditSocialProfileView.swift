@@ -179,13 +179,25 @@ struct EditSocialProfileView: View {
             Section {
                 Toggle("Show my profile on the web", isOn: $webProfile)
                     .disabled(visibility == .onlyMe)
+                // Once the page is saved as on, the link is one tap away.
+                if webProfile, original?.webProfile == true, status.profile?.hidden != true,
+                   let own = status.profile, let url = WebProfile.url(handle: own.handle) {
+                    ShareLink(item: url) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label("Share profile", systemImage: "square.and.arrow.up")
+                            Text(verbatim: url.absoluteString.replacingOccurrences(of: "https://", with: ""))
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
             } header: {
                 Text("On the web")
             } footer: {
                 if visibility == .onlyMe {
-                    Text("Not available while only you can see your profile.")
+                    Text("Not available with “Only me”. Choose who can follow you above.")
                 } else {
-                    Text("Anyone with the link can see your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, it shows that too. Search engines may list it.")
+                    Text("Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it.")
                 }
             }
 

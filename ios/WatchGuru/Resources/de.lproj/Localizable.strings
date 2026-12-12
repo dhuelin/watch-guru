@@ -957,6 +957,6 @@
 /* Web profile (#258) */
 "Show my profile on the web" = "Mein Profil im Web zeigen";
 "On the web" = "Im Web";
-"Not available while only you can see your profile." = "Nicht verfügbar, solange nur du dein Profil siehst.";
-"Anyone with the link can see your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, it shows that too. Search engines may list it." = "Alle mit dem Link sehen deinen Namen, Benutzernamen, deine Top 4 und deine Zahlen auf watchguru.huelin.dev. Wenn dir alle folgen können und du teilst, was du schaust, steht auch das dort. Suchmaschinen können die Seite aufnehmen.";
+"Not available with “Only me”. Choose who can follow you above." = "Nicht verfügbar mit „Nur ich“. Wähle oben, wer dir folgen kann.";
+"Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it." = "Alle mit dem Link sehen eine Seite mit deinem Namen, Benutzernamen, deinen Top 4 und deinen Zahlen auf watchguru.huelin.dev. Wenn dir alle folgen können und du teilst, was du schaust, zeigt die Seite auch das. Suchmaschinen können sie aufnehmen.";
 "Share profile" = "Profil teilen";

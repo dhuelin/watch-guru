@@ -100,7 +100,7 @@ struct FriendsView: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Edit profile") { editing = true }
-                    if let own = status.profile, own.webProfile == true, let url = WebProfile.url(handle: own.handle) {
+                    if let own = status.profile, own.webProfile == true, !own.hidden, let url = WebProfile.url(handle: own.handle) {
                         ShareLink("Share profile", item: url)
                     }
                     Button("Blocked accounts") { openList = PeopleListDestination(kind: .blocked) }

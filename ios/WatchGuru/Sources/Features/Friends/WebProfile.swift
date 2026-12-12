@@ -1,7 +1,8 @@
 import Foundation
 
 /// The public web page of a profile whose owner turned on "Show my profile on
-/// the web" (#258), served by website/ in this repository.
+/// the web" (#258), served by website/ in this repository. Android has the
+/// same base in ui/social/WebProfile.kt; change both with website/.
 enum WebProfile {
     static let base = "https://watchguru.huelin.dev/u/"
 

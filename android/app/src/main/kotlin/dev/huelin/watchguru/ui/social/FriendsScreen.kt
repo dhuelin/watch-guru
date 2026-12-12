@@ -1,8 +1,5 @@
 package dev.huelin.watchguru.ui.social
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -166,7 +163,7 @@ fun FriendsScreen(
                                     text = { Text(stringResource(R.string.social_edit_profile)) },
                                     onClick = { menuOpen = false; onEditProfile() },
                                 )
-                                if (own.webProfile == true) {
+                                if (own.webProfile == true && !own.hidden) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.social_share_profile)) },
                                         onClick = { menuOpen = false; shareWebProfile(context, own.handle) },
@@ -652,15 +649,3 @@ internal fun visibilityLabel(visibility: Visibility): Int = when (visibility) {
     Visibility.APPROVED -> R.string.social_visibility_approved
     Visibility.EVERYONE -> R.string.social_visibility_everyone
 }
-
-/** The share sheet for the profile's public web page (#258). */
-private fun shareWebProfile(context: Context, handle: String) {
-    val url = WEB_PROFILE_BASE + Uri.encode(handle)
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, url)
-    }
-    context.startActivity(Intent.createChooser(send, null))
-}
-
-private const val WEB_PROFILE_BASE = "https://watchguru.huelin.dev/u/"
