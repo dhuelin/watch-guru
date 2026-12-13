@@ -170,7 +170,7 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
         // handleDeepLink rebuilds the whole task, a visible restart that drops
         // every tab's history, rather than navigating in the app as it is.
         val listener = Consumer<Intent> { intent ->
-            navController.handleDeepLink(Intent(intent).removeFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            navController.handleDeepLink(Intent(intent).apply { removeFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
         }
         activity?.addOnNewIntentListener(listener)
         onDispose { activity?.removeOnNewIntentListener(listener) }
