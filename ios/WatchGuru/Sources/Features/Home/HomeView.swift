@@ -123,6 +123,12 @@ struct HomeView: View {
         }
         // A link from a notification or the widget: show that series, from
         // whichever half is up (both push and show `chosen`).
+        // The Coming up widget's header (#281).
+        .onChange(of: DeepLinks.shared.pendingComingUp, initial: true) { _, pending in
+            guard pending else { return }
+            DeepLinks.shared.pendingComingUp = false
+            section = .comingUp
+        }
         .onChange(of: DeepLinks.shared.pendingTitleId, initial: true) { _, id in
             guard let id else { return }
             DeepLinks.shared.pendingTitleId = nil

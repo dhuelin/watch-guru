@@ -1,5 +1,6 @@
 package dev.huelin.watchguru
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -14,6 +15,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.data.AppearanceStore
+import dev.huelin.watchguru.data.HomePrefs
+import dev.huelin.watchguru.data.HomeSection
 import dev.huelin.watchguru.ui.WatchGuruApp
 import dev.huelin.watchguru.ui.signin.AuthState
 import dev.huelin.watchguru.ui.signin.SignInViewModel
@@ -24,12 +27,18 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
 
     @Inject lateinit var appearanceStore: AppearanceStore
+    @Inject lateinit var homePrefs: HomePrefs
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Edge to edge before setContent, so the first frame already accounts
         // for the system bars rather than shifting once insets arrive.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // The Coming up widget's header (#281): Home opens on Coming up. Set
+        // before the first frame, so Home never shows Up Next first; the link
+        // itself takes the app to Home (WatchGuruNavHost).
+        if (savedInstanceState == null) showComingUpIfAsked(intent)
+        addOnNewIntentListener { showComingUpIfAsked(it) }
         setContent {
             val appearance by appearanceStore.appearance.collectAsStateWithLifecycle()
             val wallpaperColours by appearanceStore.wallpaperColours.collectAsStateWithLifecycle()
@@ -69,6 +78,11 @@ class MainActivity : ComponentActivity() {
                 WatchGuruApp()
             }
         }
+    }
+
+    private fun showComingUpIfAsked(intent: Intent?) {
+        val link = intent?.data ?: return
+        if (link.scheme == "watchguru" && link.host == "coming-up") homePrefs.setSection(HomeSection.COMING_UP)
     }
 
     private companion object {

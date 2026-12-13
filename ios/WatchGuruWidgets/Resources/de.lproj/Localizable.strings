@@ -37,3 +37,10 @@
 "As of %@" = "Stand %@";
 "Mark %@ of %@ watched" = "%@ von %@ als gesehen markieren";
 "%lld of %lld episodes watched" = "%lld von %lld Folgen gesehen";
+
+/* MARK: Coming up (#281) */
+"Coming Up" = "Kalender";
+"New episodes of the series you follow, by day." = "Neue Folgen deiner Serien, nach Tag.";
+"Today" = "Heute";
+"Tomorrow" = "Morgen";
+"Nothing coming up" = "Nichts in Sicht";

@@ -347,8 +347,6 @@
     <string name="notifications_no_series">You have not muted anything. Every series in your library can notify you.</string>
     <string name="detail_notify_new_episodes">Notify me about new episodes</string>
     <string name="notifications_unavailable">Notification settings could not be loaded.</string>
-
-    <string name="widget_label">Watch Guru</string>
     <string name="widget_description">What to watch next, markable without opening the app.</string>
     <string name="widget_up_next">Up next</string>
     <string name="widget_mark_watched">Watched</string>
@@ -357,6 +355,11 @@
     <string name="widget_offline">No connection. Showing nothing rather than something wrong.</string>
     <string name="widget_unavailable">Could not load this just now.</string>
     <string name="widget_episode_named">%1$s · %2$s</string>
+    <!-- Coming up widget and the round Watched button (#281). -->
+    <string name="widget_coming_up">Coming up</string>
+    <string name="widget_coming_up_description">New episodes of the series you follow, by day.</string>
+    <string name="widget_nothing_coming_up">Nothing coming up.</string>
+    <string name="widget_cd_mark_watched">Mark %1$s of %2$s watched</string>
 
     <!-- Season and episode listing. The progress line exists twice rather
          than once with a clause appended: a language that orders the clause

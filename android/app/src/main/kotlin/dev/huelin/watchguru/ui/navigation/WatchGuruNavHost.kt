@@ -81,10 +81,13 @@ fun WatchGuruNavHost(
             startDestination = TopLevelDestination.HOME.rootRoute,
             route = TopLevelDestination.HOME.route,
         ) {
-            composable(TopLevelDestination.HOME.rootRoute) {
+            composable(
+                route = TopLevelDestination.HOME.rootRoute,
+                deepLinks = listOf(navDeepLink { uriPattern = Routes.COMING_UP_DEEP_LINK }),
+            ) {
                 HomeScreen(onOpenTitle = { navController.openTitle(TopLevelDestination.HOME, it) })
             }
-            titleDetail(TopLevelDestination.HOME, navController)
+            titleDetail(TopLevelDestination.HOME, navController, deepLink = Routes.TITLE_DEEP_LINK)
         }
 
         navigation(
@@ -155,7 +158,11 @@ private fun NavHostController.openTitle(tab: TopLevelDestination, titleId: Title
     navigate(Routes.titleDetail(tab, titleId))
 }
 
-private fun NavGraphBuilder.titleDetail(tab: TopLevelDestination, navController: NavHostController) {
+private fun NavGraphBuilder.titleDetail(
+    tab: TopLevelDestination,
+    navController: NavHostController,
+    deepLink: String? = null,
+) {
     val openQuiz: (Long) -> Unit = { navController.navigate(Routes.quiz(tab, it)) }
     val writeQuiz: (Long) -> Unit = { navController.navigate(Routes.writeQuiz(tab, it)) }
     val openUser: (String) -> Unit = {
@@ -166,6 +173,7 @@ private fun NavGraphBuilder.titleDetail(tab: TopLevelDestination, navController:
     composable(
         route = Routes.titleDetailPattern(tab),
         arguments = listOf(navArgument(Routes.ARG_TITLE_ID) { type = NavType.LongType }),
+        deepLinks = listOfNotNull(deepLink?.let { pattern -> navDeepLink { uriPattern = pattern } }),
     ) {
         TitleDetailScreen(
             onBack = { navController.popBackStack() },

@@ -39,3 +39,10 @@
 "As of %@" = "Au %@";
 "Mark %@ of %@ watched" = "Marquer %@ de %@ comme vu";
 "%lld of %lld episodes watched" = "%lld sur %lld épisodes vus";
+
+/* MARK: Coming up (#281) */
+"Coming Up" = "À venir";
+"New episodes of the series you follow, by day." = "Les nouveaux épisodes des séries que vous suivez, jour par jour.";
+"Today" = "Aujourd'hui";
+"Tomorrow" = "Demain";
+"Nothing coming up" = "Rien à venir";

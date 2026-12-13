@@ -3,9 +3,8 @@ package dev.huelin.watchguru.data
 import android.app.UiModeManager
 import android.content.Context
 import android.os.Build
-import androidx.glance.appwidget.updateAll
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.huelin.watchguru.widget.UpNextWidget
+import dev.huelin.watchguru.widget.updateAllWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,7 +65,7 @@ class AppearanceStore @Inject constructor(@ApplicationContext private val contex
         // The widget follows the same choice. Redrawn on a scope of its own,
         // not the screen's, so leaving Profile straight away does not cancel
         // it; a launcher with no widget placed is not an error.
-        widgetScope.launch { runCatching { UpNextWidget().updateAll(context) } }
+        widgetScope.launch { runCatching { updateAllWidgets(context) } }
     }
 
     /**

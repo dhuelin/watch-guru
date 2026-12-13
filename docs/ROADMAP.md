@@ -159,7 +159,7 @@ library rots.
 | [#18](https://github.com/dhuelin/watch-guru/issues/18) | Where to watch, and deep links | Turns a ledger into a guide. Offers render on both apps, and "My services" now orders them by what the user pays for; the per-service deep link remains the stretch goal, see below |
 | [#19](https://github.com/dhuelin/watch-guru/issues/19) | New-episode notifications | The strongest reason to reopen the app. Backend and both apps are built; nothing is delivered until the push credentials in [#37](https://github.com/dhuelin/watch-guru/issues/37) exist, see below |
 | [#21](https://github.com/dhuelin/watch-guru/issues/21) | Import from Trakt, CSV, Netflix | Nobody starts from zero; an empty library is why tracking apps get deleted on day one |
-| [#20](https://github.com/dhuelin/watch-guru/issues/20) | Home screen widgets | Next episode, markable, without opening the app. Done on both platforms; the poster is not there yet, see below |
+| [#20](https://github.com/dhuelin/watch-guru/issues/20) | Home screen widgets | Next episode, markable, without opening the app. Done on both platforms; reworked in [#281](https://github.com/dhuelin/watch-guru/issues/281) with artwork and a Coming up widget, see below |
 | [#17](https://github.com/dhuelin/watch-guru/issues/17) | Stats and streaks | Already computed server-side, never rendered |
 | [#22](https://github.com/dhuelin/watch-guru/issues/22) | History timeline and editing | Where mistakes get corrected, and backdated entries get logged. Done: filters, search, date range, editing, and logging a film for any past date |
 | [#23](https://github.com/dhuelin/watch-guru/issues/23) | Accessibility and localisation | Filed separately because that is the only way it does not get skipped. Both apps ship English and German, checked in CI, and the catalogue's own text (titles, plots, episode names) follows the app's language; see [`LOCALISATION.md`](LOCALISATION.md) |
@@ -303,19 +303,30 @@ them daily (Apple asks for action within 24 hours).
 
 ---
 
-## The widget, and the one thing it does not show
+## The widgets
 
-[#20](https://github.com/dhuelin/watch-guru/issues/20) ships on both platforms:
-next episode, series, code and progress, at every size, markable from the home
-screen without launching anything, with a prompt rather than an error while
-signed out.
+[#20](https://github.com/dhuelin/watch-guru/issues/20) shipped Up Next on both
+platforms: next episode, series, code and progress, at every size, markable
+from the home screen without launching anything, with a prompt rather than an
+error while signed out. [#281](https://github.com/dhuelin/watch-guru/issues/281)
+reworked it and added a second widget:
 
-**No artwork yet.** Neither framework can render a URL. Glance needs a decoded
-`Bitmap`; WidgetKit needs the image already in the timeline entry, because
-`AsyncImage` does not load in a widget. So a poster means fetching, decoding and
-caching inside two extensions that are killed rather than warned when they exceed
-their memory budget — a change of its own, not a line in this one. The series,
-the episode and the progress are what the widget is *for*, and they are there.
+- **Up Next** is poster-first like the app: the small size is the episode's
+  still with the text over it, the wider sizes put the poster beside each row,
+  and progress is a bar. iOS adds the round and one-line lock-screen sizes.
+- **Coming up** lists new episodes of the series in the library, by day
+  ("Today", "Tomorrow", then weekdays), from the same calendar as Home. iOS
+  writes one timeline entry per midnight from a two-week feed; Android asks for
+  a redraw just after midnight with an inexact, non-waking alarm. Either way
+  "Tomorrow" becomes "Today" without the app being opened. The header opens
+  Coming up on Home (`watchguru://coming-up`), a row opens the series.
+
+**Artwork.** Neither framework can draw a URL. On iOS the app downloads each
+poster and still once, shrinks it to the pixels a widget draws, and stores a
+JPEG in the App Group (`WidgetArtwork`); the widget reads files of a few
+kilobytes and draws a placeholder until they arrive. On Android the widget asks
+the app's Coil loader for bitmaps at their drawn size, from its disk cache,
+before composing, since every bitmap travels to the launcher in one parcel.
 
 **How each platform gets its data differs, and it is not drift.** On Android a
 Glance widget runs inside the app's own process, so it uses the very repository

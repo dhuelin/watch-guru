@@ -89,8 +89,9 @@ struct UpNextWidget: Widget {
             UpNextWidgetView(entry: entry)
                 // The modifier, not a coloured Rectangle: StandBy and the lock
                 // screen remove the background entirely, and a hard-coded one
-                // would leave a floating slab on the nightstand.
-                .containerBackground(.fill.tertiary, for: .widget)
+                // would leave a floating slab on the nightstand. The small
+                // size's still goes here too, for the same reason (#281).
+                .containerBackground(for: .widget) { UpNextBackground(entry: entry) }
         }
         .configurationDisplayName("Up Next")
         .description("The next episode of what you are watching, markable from here.")
@@ -103,6 +104,10 @@ struct UpNextWidget: Widget {
             .systemExtraLarge,
             // Lock screen, and the same view StandBy uses on a charging phone.
             .accessoryRectangular,
+            // How far into the series, as a ring (#281), and one line above
+            // the clock.
+            .accessoryCircular,
+            .accessoryInline,
         ])
     }
 }

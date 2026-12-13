@@ -2,8 +2,9 @@ import Foundation
 import Observation
 
 /// Links into the app: `watchguru://titles/{id}`, optionally followed by
-/// `/episodes/{id}` (#225, #226), and `watchguru://lists/shared/{token}`, a
-/// list somebody shared (#295).
+/// `/episodes/{id}` (#225, #226), `watchguru://lists/shared/{token}`, a
+/// list somebody shared (#295), and `watchguru://coming-up`, the release
+/// calendar on Home, from the Coming up widget (#281).
 ///
 /// Opened from three places that cannot share an owner: a tapped notification
 /// (on the app delegate, which UIKit constructs), the widget and any other URL
@@ -20,6 +21,8 @@ final class DeepLinks {
     var pendingTitleId: Int64?
     /// A shared list waiting to be shown, cleared by whoever shows it.
     var pendingSharedList: SharedListLink?
+    /// Coming up waiting to be shown, cleared by Home when it shows it.
+    var pendingComingUp = false
 
     private init() {}
 
@@ -32,6 +35,10 @@ final class DeepLinks {
     /// Queues the title a link points to. - Returns: whether it was understood.
     @discardableResult
     func open(_ url: URL) -> Bool {
+        if Self.isComingUp(url) {
+            pendingComingUp = true
+            return true
+        }
         if let token = Self.sharedListToken(in: url) {
             pendingSharedList = SharedListLink(token: token)
             return true
@@ -56,6 +63,11 @@ final class DeepLinks {
     /// The web address that hands a shared list over to the app (website/).
     nonisolated static func sharedListURL(token: String) -> URL? {
         URL(string: "https://watchguru.huelin.dev/l/" + token)
+    }
+
+    /// Whether a URL is `watchguru://coming-up`.
+    nonisolated static func isComingUp(_ url: URL) -> Bool {
+        isOurs(url) && url.host() == "coming-up"
     }
 
     /// The title id in `watchguru://titles/{id}[/episodes/{id}]`, or nil.

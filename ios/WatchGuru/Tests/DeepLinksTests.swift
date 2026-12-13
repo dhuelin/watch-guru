@@ -33,4 +33,11 @@ struct DeepLinksTests {
     @Test func noId() {
         #expect(id("watchguru://titles") == nil)
     }
+
+    @Test func comingUp() {
+        #expect(DeepLinks.isComingUp(URL(string: "watchguru://coming-up")!))
+        #expect(!DeepLinks.isComingUp(URL(string: "watchguru://titles/42")!))
+        #expect(!DeepLinks.isComingUp(URL(string: "https://coming-up")!))
+        #expect(id("watchguru://coming-up") == nil)
+    }
 }

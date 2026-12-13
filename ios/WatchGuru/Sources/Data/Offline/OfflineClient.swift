@@ -39,17 +39,28 @@ actor OfflineClient {
     /// marked something from the widget itself — and this is the one place all
     /// three pass through.
     private let feed: WidgetFeedStore
+    /// What the Coming up widget reads (#281), written alongside Up Next.
+    private let comingUpFeed: ComingUpFeedStore
+    /// Posters and stills, shrunk for the widgets (#281).
+    private let artwork: WidgetArtwork
+    /// When the Coming up feed was last fetched, so opening Home ten times an
+    /// hour does not mean ten calendar requests.
+    private var comingUpFetchedAt: Date?
 
     init(
         client: WatchGuruClient,
         cache: SnapshotCache,
         queue: MutationQueue,
-        feed: WidgetFeedStore = WidgetFeedStore()
+        feed: WidgetFeedStore = WidgetFeedStore(),
+        comingUpFeed: ComingUpFeedStore = ComingUpFeedStore(),
+        artwork: WidgetArtwork = WidgetArtwork()
     ) {
         self.client = client
         self.cache = cache
         self.queue = queue
         self.feed = feed
+        self.comingUpFeed = comingUpFeed
+        self.artwork = artwork
     }
 
     // MARK: - Reads
@@ -84,6 +95,9 @@ actor OfflineClient {
             let entries = try await client.upNext(limit: limit)
             cache.put(SnapshotCache.Key.upNext, entries)
             publishToWidget(entries)
+            // Not awaited: Home shows Up Next now, and the calendar for the
+            // widget follows in the background.
+            Task { await refreshComingUpWidget() }
             return entries
         } catch {
             if case .offline = error,
@@ -276,6 +290,9 @@ actor OfflineClient {
         // The feed is one signed-out user's viewing sitting on the home screen
         // of a phone the next one is holding. It goes with everything else.
         feed.clear()
+        comingUpFeed.clear()
+        artwork.clear()
+        comingUpFetchedAt = nil
         reloadWidget()
     }
 
@@ -309,24 +326,103 @@ actor OfflineClient {
     ///
     /// Only the fields the widget shows: it is a separate process with a small
     /// memory budget and no reason to decode a full API response.
+    ///
+    /// Artwork names go into the feed at once, whether or not the files exist
+    /// yet: the widget draws a placeholder for a missing file, and the
+    /// download below redraws it once the files are there.
     private func publishToWidget(_ entries: [UpNextResponse]) {
-        feed.write(
-            WidgetFeed(
-                entries: entries.map {
-                    WidgetFeed.Episode(
-                        titleId: $0.titleId,
-                        episodeId: $0.nextEpisodeId,
-                        title: $0.primaryTitle,
-                        episodeCode: $0.nextEpisodeCode,
-                        episodeName: $0.nextEpisodeName,
-                        watchedEpisodes: $0.watchedEpisodes,
-                        airedEpisodes: $0.airedEpisodes
-                    )
-                },
-                storedAt: .now
+        var wanted: [ArtworkRequest] = []
+        let episodes = entries.enumerated().map { index, entry in
+            // Posters for the rows the large widget shows, and a still for the
+            // one the small and medium sizes put behind the text.
+            let poster = index < Self.widgetRows ? ArtworkRequest(entry.posterUrl, .poster) : nil
+            let still = index == 0 ? ArtworkRequest(entry.nextEpisodeStillUrl ?? entry.posterUrl, .still) : nil
+            wanted += [poster, still].compactMap { $0 }
+            return WidgetFeed.Episode(
+                titleId: entry.titleId,
+                episodeId: entry.nextEpisodeId,
+                title: entry.primaryTitle,
+                episodeCode: entry.nextEpisodeCode,
+                episodeName: entry.nextEpisodeName,
+                watchedEpisodes: entry.watchedEpisodes,
+                airedEpisodes: entry.airedEpisodes,
+                poster: poster?.name,
+                still: still?.name
             )
-        )
+        }
+        feed.write(WidgetFeed(entries: episodes, storedAt: .now))
         reloadWidget()
+        Task { await downloadArtwork(wanted) }
+    }
+
+    /// Fetches the next two weeks of the calendar for the Coming up widget.
+    ///
+    /// At most once an hour unless `force`d; a failure leaves the last feed,
+    /// which the widget keeps trimming day by day on its own.
+    func refreshComingUpWidget(force: Bool = false, now: Date = .now) async {
+        if !force, let last = comingUpFetchedAt, now.timeIntervalSince(last) < 60 * 60 { return }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        guard let end = calendar.date(byAdding: .day, value: Self.comingUpDays - 1, to: today),
+              let responses = try? await client.comingUp(from: today, to: end) else { return }
+        comingUpFetchedAt = now
+
+        var wanted: [ArtworkRequest] = []
+        let releases = ComingUpEntry.rows(from: responses, calendar: calendar)
+            // Already watched (a screener, an early release): nothing to wait for.
+            .filter { !$0.watched }
+            .map { row in
+                let poster = ArtworkRequest(row.response.posterUrl, .poster)
+                if let poster { wanted.append(poster) }
+                return ComingUpFeed.Release(
+                    titleId: row.response.titleId,
+                    title: row.response.primaryTitle,
+                    episodeLine: row.episodeLine,
+                    day: ComingUpFeed.dayString(row.day, calendar: calendar),
+                    serviceName: row.response.serviceName,
+                    badge: KindBadge.text(for: row.kind),
+                    artwork: poster?.name
+                )
+            }
+        comingUpFeed.write(ComingUpFeed(releases: releases, storedAt: now))
+        reloadWidget()
+        await downloadArtwork(wanted)
+    }
+
+    /// Rows the large Up Next widget shows; posters beyond them are never drawn.
+    private static let widgetRows = 4
+    /// How far ahead the Coming up widget looks. The large size shows a week;
+    /// two keep it useful when the app is not opened for days.
+    private static let comingUpDays = 14
+
+    /// One image a widget wants, and the file it is kept in.
+    private struct ArtworkRequest: Hashable {
+        let url: URL
+        let name: String
+        let size: WidgetArtwork.Size
+
+        init?(_ string: String?, _ size: WidgetArtwork.Size) {
+            guard let string, let url = URL(string: string), url.scheme == "https",
+                  let name = WidgetArtwork.name(for: url, size: size) else { return nil }
+            self.url = url
+            self.name = name
+            self.size = size
+        }
+    }
+
+    /// Downloads what is missing, redraws if anything arrived, and deletes
+    /// images that neither feed names any more.
+    private func downloadArtwork(_ wanted: [ArtworkRequest]) async {
+        var arrived = false
+        for request in Set(wanted) where !artwork.exists(request.name) {
+            guard let (data, response) = try? await URLSession.shared.data(from: request.url),
+                  (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
+            if artwork.store(data, as: request.name, size: request.size) { arrived = true }
+        }
+        let named = (feed.read()?.entries ?? []).flatMap { [$0.poster, $0.still] }
+            + (comingUpFeed.read()?.releases ?? []).map(\.artwork)
+        artwork.prune(keeping: Set(named.compactMap { $0 }))
+        if arrived { reloadWidget() }
     }
 
     // MARK: - Internals
