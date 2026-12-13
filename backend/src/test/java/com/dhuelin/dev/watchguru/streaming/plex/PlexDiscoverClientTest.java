@@ -35,7 +35,7 @@ class PlexDiscoverClientTest {
     @Test
     @DisplayName("the Watchlist is read page by page until Plex's total is reached")
     void readsEveryPage() {
-        String url = BASE + "/library/sections/watchlist/all?includeCollections=0&includeExternalMedia=0";
+        String url = BASE + "/library/sections/watchlist/all";
         server.expect(requestTo(url))
                 .andExpect(header("X-Plex-Token", "token"))
                 .andExpect(header("X-Plex-Container-Start", "0"))
@@ -57,11 +57,45 @@ class PlexDiscoverClientTest {
     @Test
     @DisplayName("a Watchlist that cannot be read is an error, never an empty list")
     void failedReadThrows() {
-        server.expect(requestTo(BASE + "/library/sections/watchlist/all?includeCollections=0&includeExternalMedia=0"))
+        server.expect(requestTo(BASE + "/library/sections/watchlist/all"))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
 
         assertThatThrownBy(() -> client.watchlist("token"))
                 .isInstanceOfSatisfying(PlexException.class, e -> assertThat(e.isAuthFailure()).isTrue());
+    }
+
+    @Test
+    @DisplayName("a list cut short, or without its length, is an error, never part of the list")
+    void partialReadThrows() {
+        String url = BASE + "/library/sections/watchlist/all";
+        // Entries in a shape not read, while Plex says three titles are there.
+        server.expect(requestTo(url)).andRespond(withSuccess(
+                "{\"MediaContainer\":{\"totalSize\":3,\"Other\":[{\"ratingKey\":\"a\"}]}}",
+                MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.watchlist("token")).isInstanceOf(PlexException.class);
+
+        server.reset();
+        server.expect(requestTo(url)).andRespond(withSuccess(page(2, 0, 2).replace("\"totalSize\":2,", ""),
+                MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.watchlist("token")).isInstanceOf(PlexException.class);
+
+        server.reset();
+        // The first page again where the second should be: two titles, three said.
+        server.expect(requestTo(url)).andRespond(withSuccess(page(2, 0, 3), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(url)).andRespond(withSuccess(page(1, 0, 3), MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.watchlist("token")).isInstanceOf(PlexException.class);
+    }
+
+    @Test
+    @DisplayName("entries Plex sends as Video or Directory are read too")
+    void readsOtherShapes() {
+        server.expect(requestTo(BASE + "/library/sections/watchlist/all")).andRespond(withSuccess(
+                "{\"MediaContainer\":{\"totalSize\":2,\"Video\":[{\"ratingKey\":\"v1\",\"type\":\"movie\"}],"
+                        + "\"Directory\":[{\"ratingKey\":\"d1\",\"type\":\"show\"}]}}",
+                MediaType.APPLICATION_JSON));
+
+        assertThat(client.watchlist("token")).extracting(PlexDiscoverClient.Item::ratingKey)
+                .containsExactly("v1", "d1");
     }
 
     @Test

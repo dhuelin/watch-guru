@@ -184,13 +184,11 @@ public class PlexSyncService {
         if (syncSoon(accountId)) {
             return;
         }
-        if (!running.contains(accountId)) {
-            // Not syncable (the reason is on the link), not a busy one.
-            return;
-        }
+        // Busy, or not syncable (then the queued run finds that and stops).
         wanted.add(accountId);
-        // The run may have ended between the two looks; it checks after it
-        // lets go and this checks after asking, so one of the two starts it.
+        // The run going lets go and then looks for a request; this asks and
+        // then looks for a run. Whichever order they happen in, one of the
+        // two starts it, and only one can take it.
         if (!running.contains(accountId)) {
             startWantedFullSync(accountId);
         }

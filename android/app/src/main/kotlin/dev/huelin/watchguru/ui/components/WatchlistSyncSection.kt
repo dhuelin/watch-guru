@@ -66,7 +66,8 @@ enum class WatchlistSyncProvider(
 /**
  * Two-way Watchlist sync with a provider (#305 Trakt, #307 Plex): the switch,
  * and what its last run did. Off until the person turns it on, because it
- * writes to their account there.
+ * writes to their account there. The whole row toggles, with the switch as
+ * its visual only, so a screen reader hears one control.
  *
  * @param pending the position just chosen, shown until the server answers
  */

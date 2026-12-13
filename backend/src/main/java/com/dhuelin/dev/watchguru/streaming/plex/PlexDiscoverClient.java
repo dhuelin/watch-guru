@@ -65,9 +65,10 @@ public class PlexDiscoverClient {
             try {
                 Envelope envelope = client.get()
                         .uri(UriComponentsBuilder.fromUriString(baseUrl)
+                                // No filters, as Overseerr asks: whatever Plex
+                                // lists is read, so nothing added here can be
+                                // missing from the next read and look removed.
                                 .path("/library/sections/watchlist/all")
-                                .queryParam("includeCollections", 0)
-                                .queryParam("includeExternalMedia", 0)
                                 .build().toUri())
                         .header(TOKEN_HEADER, token)
                         .header("X-Plex-Container-Start", Integer.toString(start))
@@ -81,12 +82,26 @@ public class PlexDiscoverClient {
             if (container == null) {
                 throw new PlexException("Plex returned no Watchlist", false);
             }
-            List<Item> items = container.items() == null ? List.of() : container.items();
+            // A list read only in part would make what is missing look
+            // removed, so anything short of Plex's own total is an error.
+            if (container.totalSize() == null) {
+                throw new PlexException("Plex's Watchlist did not say how long it is", false);
+            }
+            int total = container.totalSize();
+            List<Item> items = container.all();
             all.addAll(items);
             start += items.size();
-            int total = container.totalSize() != null ? container.totalSize() : start;
-            if (items.isEmpty() || start >= total) {
+            if (start >= total) {
+                long distinct = all.stream().map(Item::ratingKey).distinct().count();
+                if (distinct != total) {
+                    throw new PlexException("Plex's Watchlist came back with " + distinct
+                            + " of " + total + " titles", false);
+                }
                 return all;
+            }
+            if (items.isEmpty()) {
+                throw new PlexException("Plex's Watchlist ended after " + start + " of " + total
+                        + " titles", false);
             }
         }
         throw new PlexException("Plex's Watchlist did not end within " + MAX_PAGES + " pages", false);
@@ -109,10 +124,10 @@ public class PlexDiscoverClient {
                     .header(TOKEN_HEADER, token)
                     .retrieve()
                     .body(Envelope.class);
-            if (envelope == null || envelope.container() == null || envelope.container().items() == null) {
+            if (envelope == null || envelope.container() == null) {
                 return Optional.empty();
             }
-            return envelope.container().items().stream().findFirst();
+            return envelope.container().all().stream().findFirst();
         } catch (HttpClientErrorException.NotFound e) {
             return Optional.empty();
         } catch (RestClientException e) {
@@ -195,7 +210,25 @@ public class PlexDiscoverClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Container(Integer totalSize, @JsonProperty("Metadata") List<Item> items) {
+    record Container(Integer totalSize,
+                     @JsonProperty("Metadata") List<Item> items,
+                     @JsonProperty("Video") List<Item> videos,
+                     @JsonProperty("Directory") List<Item> directories) {
+
+        /** Every entry, whichever of the shapes Plex has answered in. */
+        List<Item> all() {
+            List<Item> found = new ArrayList<>();
+            if (items != null) {
+                found.addAll(items);
+            }
+            if (videos != null) {
+                found.addAll(videos);
+            }
+            if (directories != null) {
+                found.addAll(directories);
+            }
+            return found;
+        }
     }
 
     /**

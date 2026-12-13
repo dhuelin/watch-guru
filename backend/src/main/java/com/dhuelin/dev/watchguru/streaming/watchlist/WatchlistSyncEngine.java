@@ -90,10 +90,17 @@ public class WatchlistSyncEngine {
      * @param limitReached the provider refused more because the list is full;
      *                     what was done before still counts
      * @param notFound     titles the provider could not place
+     * @param failed       the provider stopped answering part way; what was
+     *                     done before still counts and is recorded, so the
+     *                     next run neither repeats nor undoes it
      */
-    public record Change(Set<WatchlistKey> done, boolean limitReached, int notFound) {
+    public record Change(Set<WatchlistKey> done, boolean limitReached, int notFound, boolean failed) {
 
-        public static final Change NONE = new Change(Set.of(), false, 0);
+        public static final Change NONE = new Change(Set.of(), false, 0, false);
+
+        public Change(Set<WatchlistKey> done, boolean limitReached, int notFound) {
+            this(done, limitReached, notFound, false);
+        }
     }
 
     /**
@@ -295,11 +302,21 @@ public class WatchlistSyncEngine {
         }
         // Held back, not agreed away: kept so the next run can confirm the drop.
         agreed.addAll(plan.heldBack());
+        // Still to be taken off there (the provider stopped, or refused one):
+        // kept, so the next run tries again rather than reading the title as
+        // newly added there and putting it back here.
+        for (WatchlistKey key : plan.removeThere()) {
+            if (!removed.done().contains(key)) {
+                agreed.add(key);
+            }
+        }
 
         WatchlistSyncNotice notice = null;
         // Held back first: the next run reads it to confirm the drop.
         if (plan.guarded()) {
             notice = WatchlistSyncNotice.REMOVALS_HELD_BACK;
+        } else if (removed.failed() || added.failed()) {
+            notice = WatchlistSyncNotice.FAILED;
         } else if (added.limitReached()) {
             notice = WatchlistSyncNotice.PROVIDER_LIST_FULL;
         } else if (unmatched > 0) {

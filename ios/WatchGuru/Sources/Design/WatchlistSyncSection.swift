@@ -59,7 +59,7 @@ struct WatchlistSyncSection: View {
     let sync: WatchlistSyncResponse
     let provider: WatchlistSyncProvider
     let isBusy: Bool
-    let setEnabled: (Bool) async -> Void
+    let setEnabled: @MainActor (Bool) async -> Void
 
     /// The position the person just chose, shown until the server answers:
     /// turning it on runs the first sync, which can take a few seconds.

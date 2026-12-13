@@ -99,9 +99,14 @@ Plex-specific:
   no TMDB id for is reported and left out; it is never read as a removal.
 - Adding a title to Plex searches Plex by name and takes the result whose
   metadata carries the same TMDB id (same year first); nothing is added by
-  name alone. Up to 25 searches a run; the rest follow with later runs.
-- The whole list is read before anything is compared; a list that cannot
-  be read skips the run. Calls are paced a few a second.
+  name alone. Up to 25 searches a run; the rest follow with later runs. A
+  title Plex has no match for is remembered (`plex_discover_miss`) and not
+  searched for again for two weeks.
+- The whole list is read before anything is compared, and it must hold as
+  many titles as Plex says it has; a list that cannot be read in full skips
+  the run. Calls are paced a few a second.
+- If Plex stops answering part way through writing, what was done is kept
+  and the screen says the sync did not work; the next run carries on.
 - *Sync now*, or turning the switch on, during a run queues one more run
   after it, so edits made meanwhile are sent too.
 - Signing out of Plex turns the switch off and forgets the snapshot.

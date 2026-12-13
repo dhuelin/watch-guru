@@ -40,6 +40,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -181,6 +182,81 @@ class PlexWatchlistSyncIntegrationTest {
         assertThat(statusHere(film)).contains(WatchStatus.WATCHLIST);
         assertThat(syncStates.findById(account.getId()).orElseThrow().getNote())
                 .isEqualTo(WatchlistSyncNotice.SOME_UNMATCHED.name());
+    }
+
+    @Test
+    @DisplayName("a title Plex had no match for is not searched again on the next run")
+    void missIsRemembered() {
+        LinkedStreamingAccount account = connect();
+        onWatchlistHere(film);
+        when(discover.watchlist(TOKEN)).thenReturn(List.of());
+        when(discover.search(TOKEN, film.getPrimaryTitle(), true)).thenReturn(List.of());
+
+        watchlistSync.setEnabled(account, true);
+        sync.sync(account);
+        sync.sync(reload(account));
+
+        verify(discover, times(1)).search(anyString(), anyString(), anyBoolean());
+        assertThat(syncStates.findById(account.getId()).orElseThrow().getNote())
+                .isEqualTo(WatchlistSyncNotice.SOME_UNMATCHED.name());
+    }
+
+    @Test
+    @DisplayName("Plex failing part way keeps what was done, so the next run neither repeats nor undoes it")
+    void partialFailureKeepsProgress() {
+        LinkedStreamingAccount account = connect();
+        onWatchlistHere(series);
+        when(discover.watchlist(TOKEN)).thenReturn(List.of(listed(seriesKey, "show")));
+        watchlistSync.setEnabled(account, true);
+        sync.sync(account);
+
+        // Now taken off here, and a film added; Plex takes the removal, then fails.
+        items.findByUserIdAndTitleId(user.getId(), series.getId()).ifPresent(items::delete);
+        onWatchlistHere(film);
+        when(discover.search(TOKEN, film.getPrimaryTitle(), true)).thenReturn(
+                List.of(new PlexDiscoverClient.Item(filmKey, "movie", film.getPrimaryTitle(), 2016, null)));
+        org.mockito.Mockito.doThrow(new PlexException("plex.tv could not be reached while adding", false))
+                .when(discover).add(TOKEN, filmKey);
+        sync.sync(reload(account));
+
+        verify(discover).remove(TOKEN, seriesKey);
+        WatchlistSync state = syncStates.findById(account.getId()).orElseThrow();
+        assertThat(state.getNote()).isEqualTo(WatchlistSyncNotice.FAILED.name());
+        assertThat(state.getRemovedThere()).isEqualTo(1);
+
+        // Next run: Plex works again. The series stays off both lists; the film goes to Plex.
+        org.mockito.Mockito.doNothing().when(discover).add(TOKEN, filmKey);
+        when(discover.watchlist(TOKEN)).thenReturn(List.of());
+        clearInvocations(discover);
+        sync.sync(reload(account));
+
+        assertThat(statusHere(series)).isEmpty();
+        verify(discover).add(TOKEN, filmKey);
+        assertThat(syncStates.findById(account.getId()).orElseThrow().getNote()).isNull();
+    }
+
+    @Test
+    @DisplayName("a removal Plex did not take stays agreed, so the title is not put back here")
+    void unfinishedRemovalIsNotUndone() {
+        LinkedStreamingAccount account = connect();
+        onWatchlistHere(series);
+        when(discover.watchlist(TOKEN)).thenReturn(List.of(listed(seriesKey, "show")));
+        watchlistSync.setEnabled(account, true);
+        sync.sync(account);
+
+        items.findByUserIdAndTitleId(user.getId(), series.getId()).ifPresent(items::delete);
+        org.mockito.Mockito.doThrow(new PlexException("plex.tv could not be reached while removing", false))
+                .when(discover).remove(TOKEN, seriesKey);
+        sync.sync(reload(account));
+        assertThat(statusHere(series)).isEmpty();
+
+        // Still on Plex next time: taken off there again, not added back here.
+        org.mockito.Mockito.doNothing().when(discover).remove(TOKEN, seriesKey);
+        clearInvocations(discover);
+        sync.sync(reload(account));
+
+        assertThat(statusHere(series)).isEmpty();
+        verify(discover).remove(TOKEN, seriesKey);
     }
 
     @Test

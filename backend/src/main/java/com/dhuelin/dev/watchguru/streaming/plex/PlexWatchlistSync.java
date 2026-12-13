@@ -4,8 +4,10 @@ import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
+import com.dhuelin.dev.watchguru.streaming.domain.PlexDiscoverMiss;
 import com.dhuelin.dev.watchguru.streaming.domain.PlexDiscoverTitle;
 import com.dhuelin.dev.watchguru.streaming.domain.WatchlistSync;
+import com.dhuelin.dev.watchguru.streaming.repository.PlexDiscoverMissRepository;
 import com.dhuelin.dev.watchguru.streaming.repository.PlexDiscoverTitleRepository;
 import com.dhuelin.dev.watchguru.streaming.watchlist.WatchlistKey;
 import com.dhuelin.dev.watchguru.streaming.watchlist.WatchlistSyncEngine;
@@ -56,9 +58,13 @@ public class PlexWatchlistSync {
     /** How long "Plex knows no TMDB id for this" is believed before asking again. */
     static final Duration RECHECK_UNKNOWN = Duration.ofDays(30);
 
+    /** How long "a search on Plex found no match" is believed before searching again. */
+    static final Duration RECHECK_MISS = Duration.ofDays(14);
+
     private final WatchlistSyncEngine engine;
     private final PlexDiscoverClient discover;
     private final PlexDiscoverTitleRepository known;
+    private final PlexDiscoverMissRepository misses;
     private final TitleRepository titles;
     private final Clock clock;
 
@@ -68,11 +74,13 @@ public class PlexWatchlistSync {
     public PlexWatchlistSync(WatchlistSyncEngine engine,
                              PlexDiscoverClient discover,
                              PlexDiscoverTitleRepository known,
+                             PlexDiscoverMissRepository misses,
                              TitleRepository titles,
                              Clock clock) {
         this.engine = engine;
         this.discover = discover;
         this.known = known;
+        this.misses = misses;
         this.titles = titles;
         this.clock = clock;
     }
@@ -115,8 +123,11 @@ public class PlexWatchlistSync {
     private final class Side implements WatchlistSyncEngine.Provider {
 
         private final String token;
-        /** The Plex id of each title read from the Watchlist, for removing it. */
-        private final Map<WatchlistKey, String> ratingKeys = new HashMap<>();
+        /**
+         * The Plex ids of each title read from the Watchlist, for removing it:
+         * more than one when Plex lists the same film twice.
+         */
+        private final Map<WatchlistKey, List<String>> ratingKeys = new HashMap<>();
         private long lastCall;
 
         Side(String token) {
@@ -163,7 +174,7 @@ public class PlexWatchlistSync {
                 }
                 WatchlistKey key = new WatchlistKey(type, tmdb.get());
                 there.put(key, null);
-                ratingKeys.put(key, item.ratingKey());
+                ratingKeys.computeIfAbsent(key, k -> new ArrayList<>()).add(item.ratingKey());
             }
             return new WatchlistSyncEngine.Read(there, unmatched);
         }
@@ -172,14 +183,25 @@ public class PlexWatchlistSync {
         public WatchlistSyncEngine.Change remove(Set<WatchlistKey> keys, WatchlistSyncEngine.StillOn stillOn) {
             Set<WatchlistKey> done = new HashSet<>();
             for (WatchlistKey key : keys) {
-                String ratingKey = ratingKeys.get(key);
-                if (ratingKey == null) {
+                List<String> ids = ratingKeys.getOrDefault(key, List.of());
+                if (ids.isEmpty()) {
                     continue;
                 }
                 stillOn.check();
-                pace();
-                discover.remove(token, ratingKey);
-                done.add(key);
+                try {
+                    for (String ratingKey : ids) {
+                        pace();
+                        discover.remove(token, ratingKey);
+                    }
+                    done.add(key);
+                } catch (PlexException e) {
+                    if (!refusedThisTitle(e)) {
+                        // What was taken off before still counts.
+                        log.warn("Plex stopped taking titles off the Watchlist: {}", e.toString());
+                        return new WatchlistSyncEngine.Change(done, false, 0, true);
+                    }
+                    log.debug("Plex would not take {} off the Watchlist: {}", key, e.toString());
+                }
             }
             return new WatchlistSyncEngine.Change(done, false, 0);
         }
@@ -189,15 +211,33 @@ public class PlexWatchlistSync {
             Set<WatchlistKey> done = new HashSet<>();
             int notFound = 0;
             int searches = 0;
+            Instant missesSince = clock.instant().minus(RECHECK_MISS);
             for (WatchlistKey key : keys) {
                 Optional<String> ratingKey = knownRatingKey(key);
                 if (ratingKey.isEmpty()) {
+                    boolean missedLately = misses.findById(key.encode())
+                            .filter(miss -> miss.getCheckedAt().isAfter(missesSince))
+                            .isPresent();
+                    if (missedLately) {
+                        // Not on Plex when last searched: not searched again yet.
+                        notFound++;
+                        continue;
+                    }
                     if (searches >= SEARCHES_PER_RUN) {
                         // Neither done nor missing: a later run adds it.
                         continue;
                     }
                     searches++;
-                    ratingKey = find(key);
+                    try {
+                        ratingKey = find(key);
+                    } catch (PlexException e) {
+                        // Plex stopped answering: what was added before still counts.
+                        log.warn("Plex stopped answering a search: {}", e.toString());
+                        return new WatchlistSyncEngine.Change(done, false, notFound, true);
+                    }
+                    if (ratingKey.isEmpty()) {
+                        rememberMiss(key);
+                    }
                 }
                 if (ratingKey.isEmpty()) {
                     notFound++;
@@ -205,8 +245,18 @@ public class PlexWatchlistSync {
                 }
                 stillOn.check();
                 pace();
-                discover.add(token, ratingKey.get());
-                done.add(key);
+                try {
+                    discover.add(token, ratingKey.get());
+                    done.add(key);
+                } catch (PlexException e) {
+                    if (!refusedThisTitle(e)) {
+                        // What was added before still counts.
+                        log.warn("Plex stopped adding titles to the Watchlist: {}", e.toString());
+                        return new WatchlistSyncEngine.Change(done, false, notFound, true);
+                    }
+                    notFound++;
+                    log.debug("Plex would not add {} to the Watchlist: {}", key, e.toString());
+                }
             }
             return new WatchlistSyncEngine.Change(done, false, notFound);
         }
@@ -219,7 +269,9 @@ public class PlexWatchlistSync {
             }
             PlexDiscoverClient.Item item = metadata(ratingKey).orElse(null);
             if (item == null) {
-                // Gone from Plex while still on the list: nothing to match it to.
+                // Gone from Plex while still on the list: nothing to match it
+                // to, and not asked about again for a while.
+                remember(ratingKey, type, null);
                 return Optional.empty();
             }
             Long tmdb = item.tmdbId().orElse(null);
@@ -228,9 +280,9 @@ public class PlexWatchlistSync {
         }
 
         private Optional<String> knownRatingKey(WatchlistKey key) {
-            String read = ratingKeys.get(key);
-            if (read != null) {
-                return Optional.of(read);
+            List<String> read = ratingKeys.get(key);
+            if (read != null && !read.isEmpty()) {
+                return Optional.of(read.getFirst());
             }
             return known.findByTitleTypeAndTmdbId(key.type(), key.tmdbId()).stream()
                     .map(PlexDiscoverTitle::getRatingKey)
@@ -264,7 +316,8 @@ public class PlexWatchlistSync {
                 looked++;
                 Optional<PlexDiscoverTitle> cached = known.findById(candidate.ratingKey());
                 Long tmdb;
-                if (cached.isPresent() && cached.get().getTmdbId() != null) {
+                if (cached.isPresent() && (cached.get().getTmdbId() != null
+                        || cached.get().getCheckedAt().isAfter(clock.instant().minus(RECHECK_UNKNOWN)))) {
                     tmdb = cached.get().getTmdbId();
                 } else {
                     tmdb = candidate.tmdbId().orElseGet(() ->
@@ -294,6 +347,14 @@ public class PlexWatchlistSync {
             }
         }
 
+        private void rememberMiss(WatchlistKey key) {
+            try {
+                misses.save(new PlexDiscoverMiss(key.encode(), clock.instant()));
+            } catch (RuntimeException e) {
+                log.debug("Could not keep the Plex miss for {}: {}", key, e.toString());
+            }
+        }
+
         private void pace() {
             long wait = callInterval.toNanos() - (System.nanoTime() - lastCall);
             if (lastCall != 0 && wait > 0) {
@@ -305,6 +366,18 @@ public class PlexWatchlistSync {
             }
             lastCall = System.nanoTime();
         }
+    }
+
+    /**
+     * Plex turned down this one title (a 4xx other than a sign-in or rate
+     * problem): skip it and carry on. Anything else stops the writing.
+     */
+    static boolean refusedThisTitle(PlexException e) {
+        if (e.isAuthFailure() || !(e.getCause() instanceof org.springframework.web.client.HttpClientErrorException http)) {
+            return false;
+        }
+        int code = http.getStatusCode().value();
+        return code != 401 && code != 403 && code != 429;
     }
 
     static TitleType typeOf(String plexType) {

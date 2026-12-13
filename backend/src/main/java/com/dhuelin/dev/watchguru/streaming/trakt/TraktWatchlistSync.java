@@ -147,7 +147,12 @@ public class TraktWatchlistSync {
                     if (add && e.isLimitReached()) {
                         return new WatchlistSyncEngine.Change(done, true, notFound);
                     }
-                    throw e;
+                    if (done.isEmpty() && notFound == 0) {
+                        throw e;
+                    }
+                    // Earlier batches went through: they are recorded, so the
+                    // next run neither repeats nor undoes them.
+                    return new WatchlistSyncEngine.Change(done, false, notFound, true);
                 } finally {
                     pacer.wrote();
                 }

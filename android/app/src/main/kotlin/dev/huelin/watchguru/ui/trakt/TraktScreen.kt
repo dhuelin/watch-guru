@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -315,12 +316,6 @@ private fun LastSync(result: SyncResultResponse, modifier: Modifier = Modifier) 
     }
 }
 
-/**
- * Two-way Watchlist sync with Trakt (#305): the switch, and what its last run
- * did. Off until the person turns it on, because it writes to their Trakt
- * account. The whole row toggles, with the switch as its visual only, so a
- * screen reader hears one control.
- */
 @Composable
 private fun SyncRun(run: SyncRunResponse) {
     Row(

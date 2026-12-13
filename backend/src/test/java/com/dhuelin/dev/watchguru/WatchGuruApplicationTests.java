@@ -56,6 +56,7 @@ class WatchGuruApplicationTests {
                 "notification_delivery",
                 "notification_preference",
                 "oauth_state",
+                "plex_discover_miss",
                 "plex_discover_title",
                 "quiz",
                 "quiz_attempt",

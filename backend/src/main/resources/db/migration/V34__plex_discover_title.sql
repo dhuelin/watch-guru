@@ -18,3 +18,13 @@ CREATE TABLE plex_discover_title
 );
 
 CREATE INDEX idx_plex_discover_title_tmdb ON plex_discover_title (title_type, tmdb_id);
+
+-- Titles a search on Plex found no match for, by WatchlistKey ("m:603",
+-- "t:1399"), so a title Plex does not have is not searched for on every run
+-- (and does not use up the searches later titles need). Looked at again
+-- after checked_at ages.
+CREATE TABLE plex_discover_miss
+(
+    title_key  VARCHAR(32) PRIMARY KEY,
+    checked_at TIMESTAMP(6) WITH TIME ZONE NOT NULL
+);
