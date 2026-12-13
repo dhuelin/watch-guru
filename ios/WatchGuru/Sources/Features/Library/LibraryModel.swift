@@ -23,7 +23,15 @@ final class LibraryModel {
         self.offline = offline
     }
 
+    /// Counts loads, so only the newest one may change what is shown: a
+    /// first load retrying for a few seconds (#298) must not land after a
+    /// newer one for another filter and show the wrong titles under the chip.
+    private var loadGeneration = 0
+
     func load() async {
+        loadGeneration += 1
+        let generation = loadGeneration
+        let before = state
         // Keep showing what is already on screen while the refresh runs.
         // Replacing a populated library with a spinner every time the user
         // returns to the tab is worse than briefly stale rows.
@@ -34,9 +42,28 @@ final class LibraryModel {
         }
 
         do {
-            let items = try await offline.library(status: filter)
+            let offline = offline
+            let filter = filter
+            let items = state.value == nil
+                ? try await FirstLoad.retrying { () async throws(APIFailure) in
+                    try await offline.library(status: filter)
+                }
+                : try await offline.library(status: filter)
+            guard generation == loadGeneration else { return }
             state = items.isEmpty ? .empty : .content(items)
         } catch {
+            guard generation == loadGeneration else { return }
+            // Cut short, not failed (#298): see HomeModel.load.
+            if Task.isCancelled {
+                if case .refreshing(let current) = state {
+                    state = .content(current)
+                } else if case .refreshing(let current) = before {
+                    state = .content(current)
+                } else {
+                    state = before
+                }
+                return
+            }
             // A failed refresh of a library that is on screen keeps the
             // library: what was loaded a minute ago is worth more than an
             // error page in its place.
