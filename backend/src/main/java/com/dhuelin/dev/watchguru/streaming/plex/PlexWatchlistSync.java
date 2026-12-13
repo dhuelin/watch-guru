@@ -255,6 +255,10 @@ public class PlexWatchlistSync {
                         return new WatchlistSyncEngine.Change(done, false, notFound, true);
                     }
                     notFound++;
+                    if (e.getCause() instanceof org.springframework.web.client.HttpClientErrorException.NotFound) {
+                        // An id Plex no longer has: forgotten, so a later run searches again.
+                        known.deleteById(ratingKey.get());
+                    }
                     log.debug("Plex would not add {} to the Watchlist: {}", key, e.toString());
                 }
             }

@@ -60,6 +60,7 @@ public class PlexDiscoverClient {
     public List<Item> watchlist(String token) {
         List<Item> all = new ArrayList<>();
         int start = 0;
+        Integer expected = null;
         for (int page = 0; page < MAX_PAGES; page++) {
             Container container;
             try {
@@ -88,6 +89,12 @@ public class PlexDiscoverClient {
                 throw new PlexException("Plex's Watchlist did not say how long it is", false);
             }
             int total = container.totalSize();
+            if (expected != null && total != expected) {
+                // Changed between pages: what moved across a page edge was
+                // never read.
+                throw new PlexException("Plex's Watchlist changed while it was read", false);
+            }
+            expected = total;
             List<Item> items = container.all();
             all.addAll(items);
             start += items.size();

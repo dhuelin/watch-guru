@@ -262,6 +262,7 @@ public class WatchlistSyncEngine {
             }
         }
         Set<WatchlistKey> removedHere = new HashSet<>();
+        Set<WatchlistKey> keptHere = new HashSet<>();
         for (WatchlistKey key : plan.removeHere()) {
             try {
                 if (watchlist.removeFromSync(userId, key.type(), key.tmdbId())) {
@@ -271,6 +272,7 @@ public class WatchlistSyncEngine {
                 // Changed by the person at the same moment (started, say):
                 // their change wins, and the next run looks again.
                 log.debug("{} changed here meanwhile; left as it is", key);
+                keptHere.add(key);
             }
         }
 
@@ -282,7 +284,9 @@ public class WatchlistSyncEngine {
             }
         };
         Change removed = plan.removeThere().isEmpty() ? Change.NONE : provider.remove(plan.removeThere(), stillOn);
-        Change added = plan.addThere().isEmpty() ? Change.NONE : provider.add(plan.addThere(), stillOn);
+        // A provider that just stopped answering is not asked again this run.
+        Change added = removed.failed() || plan.addThere().isEmpty()
+                ? Change.NONE : provider.add(plan.addThere(), stillOn);
         unmatched += added.notFound();
 
         // What both sides hold now, from what actually happened.
@@ -310,6 +314,9 @@ public class WatchlistSyncEngine {
                 agreed.add(key);
             }
         }
+        // Not taken off here (changed at the same moment): kept, so the next
+        // run looks again rather than reading it as newly added here.
+        agreed.addAll(keptHere);
 
         WatchlistSyncNotice notice = null;
         // Held back first: the next run reads it to confirm the drop.

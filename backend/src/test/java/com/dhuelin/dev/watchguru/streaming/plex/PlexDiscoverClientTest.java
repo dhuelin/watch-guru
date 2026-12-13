@@ -84,6 +84,12 @@ class PlexDiscoverClientTest {
         server.expect(requestTo(url)).andRespond(withSuccess(page(2, 0, 3), MediaType.APPLICATION_JSON));
         server.expect(requestTo(url)).andRespond(withSuccess(page(1, 0, 3), MediaType.APPLICATION_JSON));
         assertThatThrownBy(() -> client.watchlist("token")).isInstanceOf(PlexException.class);
+
+        server.reset();
+        // A title removed on Plex between the pages: the total shrinks.
+        server.expect(requestTo(url)).andRespond(withSuccess(page(2, 0, 3), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(url)).andRespond(withSuccess(page(0, 2, 2), MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.watchlist("token")).isInstanceOf(PlexException.class);
     }
 
     @Test
