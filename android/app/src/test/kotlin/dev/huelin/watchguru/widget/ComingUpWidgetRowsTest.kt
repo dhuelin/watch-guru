@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.widget
 
+import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.api.models.ComingUpResponse
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -42,5 +43,24 @@ class ComingUpWidgetRowsTest {
         )
         assertEquals(listOf(7L, 9L), rows.map { it.first.titleId })
         assertEquals(2, rows.first().episodes.size)
+    }
+}
+
+/** How many list rows a widget holds, at the user's font size (#281). */
+class RowsThatFitTest {
+
+    @Test
+    fun `larger text means taller rows and fewer of them`() {
+        val normal = rowHeight(36.dp, textSp = 26f, extra = 0.dp, gap = 6.dp, fontScale = 1f)
+        val large = rowHeight(36.dp, textSp = 26f, extra = 0.dp, gap = 6.dp, fontScale = 1.3f)
+        assertEquals(42f, normal.value, 0.01f)
+        assertEquals(true, large > normal)
+        val height = 170.dp
+        assertEquals(true, rowsThatFit(height, headingHeight(1.3f), large) < rowsThatFit(height, headingHeight(1f), normal))
+    }
+
+    @Test
+    fun `always at least one row`() {
+        assertEquals(1, rowsThatFit(60.dp, headingHeight(2f), 80.dp))
     }
 }

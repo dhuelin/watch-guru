@@ -108,8 +108,13 @@ class ComingUpWidget : GlanceAppWidget() {
 
                 is ComingUpWidgetState.Ready -> if (wide) {
                     WidgetHeading(context.getString(R.string.widget_coming_up))
-                    val row = if (tall) 58.dp else 42.dp
-                    val fit = rowsThatFit(LocalSize.current.height, heading = 18.dp, row = row)
+                    val fontScale = context.resources.configuration.fontScale
+                    val row = if (tall) {
+                        rowHeight(48.dp, textSp = 14f + 12f + 11f, extra = 0.dp, gap = 10.dp, fontScale = fontScale)
+                    } else {
+                        rowHeight(36.dp, textSp = 14f + 12f, extra = 0.dp, gap = 6.dp, fontScale = fontScale)
+                    }
+                    val fit = rowsThatFit(LocalSize.current.height, heading = headingHeight(fontScale), row = row)
                     val shown = state.releases.take(fit.coerceAtMost(MaximumRows))
                     shown.forEachIndexed { index, release ->
                         Spacer(GlanceModifier.height(if (tall) 10.dp else 6.dp))
@@ -240,6 +245,21 @@ class ComingUpWidget : GlanceAppWidget() {
  */
 internal fun rowsThatFit(height: Dp, heading: Dp, row: Dp): Int =
     ((height - 24.dp - heading) / row).toInt().coerceAtLeast(1)
+
+/**
+ * A list row's height: the poster or the text beside it, whichever is
+ * taller at the user's font size, and the gap below.
+ *
+ * @param textSp the font sizes of the row's lines added up; a line takes
+ *   about 1.35 times its size with Android's font padding
+ */
+internal fun rowHeight(poster: Dp, textSp: Float, extra: Dp, gap: Dp, fontScale: Float): Dp =
+    maxOf(poster, (textSp * LINE_HEIGHT * fontScale).dp + extra) + gap
+
+/** The heading's height at the user's font size. */
+internal fun headingHeight(fontScale: Float): Dp = (12f * LINE_HEIGHT * fontScale).dp + 4.dp
+
+private const val LINE_HEIGHT = 1.35f
 
 /** What the Coming up widget draws. */
 sealed interface ComingUpWidgetState {

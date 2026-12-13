@@ -109,7 +109,7 @@ class UpNextWidget : GlanceAppWidget() {
         val wide = LocalSize.current.width >= 200.dp
         val tall = LocalSize.current.height >= 180.dp
         val first = (state as? UpNextWidgetState.Ready)?.entries?.first()
-        val onStill = first != null && !wide && !tall && artwork.still != null
+        val onStill = first != null && !wide && artwork.still != null
 
         Box(
             modifier = GlanceModifier
@@ -139,9 +139,14 @@ class UpNextWidget : GlanceAppWidget() {
                     )
 
                     is UpNextWidgetState.Ready -> when {
-                        tall -> {
+                        // Narrow and tall still gets the single episode: the
+                        // list needs the width for its buttons.
+                        tall && wide -> {
                             WidgetHeading(context.getString(R.string.widget_up_next))
-                            val fit = rowsThatFit(LocalSize.current.height, heading = 18.dp, row = 58.dp)
+                            val fontScale = context.resources.configuration.fontScale
+                            // Two lines of text and the 4 dp bar with its 4 dp gap.
+                            val row = rowHeight(48.dp, textSp = 14f + 12f, extra = 8.dp, gap = 10.dp, fontScale = fontScale)
+                            val fit = rowsThatFit(LocalSize.current.height, heading = headingHeight(fontScale), row = row)
                             state.entries.take(fit.coerceAtMost(MaximumRows)).forEach { entry ->
                                 Spacer(GlanceModifier.height(10.dp))
                                 ListRow(entry, artwork.poster(entry))

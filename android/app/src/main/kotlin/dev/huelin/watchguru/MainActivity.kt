@@ -32,10 +32,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Edge to edge before setContent, so the first frame already accounts
         // for the system bars rather than shifting once insets arrive.
-        // A watchguru:// link opens in this task without rebuilding it:
-        // Navigation restarts the task when it sees NEW_TASK, which a widget's
-        // or launcher's intent always carries (#281).
-        if (intent?.data?.scheme == "watchguru") intent.removeFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // A watchguru:// link (a widget's, #281) carries NEW_TASK. With
+        // CLEAR_TASK as well, Navigation builds Home and then the link's
+        // screen in place, so Back returns to Home; with NEW_TASK alone it
+        // would restart the activity first.
+        if (intent?.data?.scheme == "watchguru") intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // The Coming up widget's header (#281): Home opens on Coming up. Set

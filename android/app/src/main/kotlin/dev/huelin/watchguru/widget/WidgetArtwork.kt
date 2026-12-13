@@ -27,20 +27,20 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 internal object WidgetArtwork {
 
-    /** Poster beside a row, 2:3: the 52 dp medium poster at 2x. */
-    const val POSTER_WIDTH = 104
-    const val POSTER_HEIGHT = 156
+    /** Poster beside a row, 2:3: the 52 dp medium poster at 3x. */
+    const val POSTER_WIDTH = 156
+    const val POSTER_HEIGHT = 234
 
-    /** The still behind the small Up Next size, 16:9. */
-    const val STILL_WIDTH = 400
-    const val STILL_HEIGHT = 225
+    /** The still behind the small Up Next size, 16:9, cropped to its square. */
+    const val STILL_WIDTH = 800
+    const val STILL_HEIGHT = 450
 
     private const val TIMEOUT_MS = 5_000L
     private val TMDB_SIZE = Regex("""image\.tmdb\.org/t/p/[^/]+/""")
 
     /** TMDB's own smaller rendition, so the download is a few kilobytes. */
     internal fun sized(url: String, still: Boolean): String =
-        TMDB_SIZE.replace(url, if (still) "image.tmdb.org/t/p/w500/" else "image.tmdb.org/t/p/w185/")
+        TMDB_SIZE.replace(url, if (still) "image.tmdb.org/t/p/w780/" else "image.tmdb.org/t/p/w342/")
 
     suspend fun load(context: Context, url: String?, still: Boolean = false): Bitmap? {
         if (url.isNullOrBlank()) return null
@@ -51,11 +51,9 @@ internal object WidgetArtwork {
                 // bitmap cannot be.
                 .allowHardware(false)
                 // Exactly this size, never a larger copy from the memory cache
-                // the app's screens fill, and 16 bits a pixel: artwork has no
-                // transparency, and every byte counts against the parcel.
+                // the app's screens fill: every byte counts against the parcel.
                 .precision(Precision.EXACT)
                 .memoryCachePolicy(CachePolicy.DISABLED)
-                .bitmapConfig(Bitmap.Config.RGB_565)
                 .size(
                     if (still) STILL_WIDTH else POSTER_WIDTH,
                     if (still) STILL_HEIGHT else POSTER_HEIGHT,

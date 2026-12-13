@@ -96,7 +96,10 @@ actor OfflineClient {
 
     func upNext(limit: Int = 20) async throws(APIFailure) -> [UpNextResponse] {
         do {
+            let started = generation
             let entries = try await client.upNext(limit: limit)
+            // Signed out while this was in flight: hand it back, keep nothing.
+            guard generation == started else { return entries }
             cache.put(SnapshotCache.Key.upNext, entries)
             publishToWidget(entries)
             // Not awaited: Home shows Up Next now, and the calendar for the
@@ -363,7 +366,8 @@ actor OfflineClient {
         feed.write(WidgetFeed(entries: episodes, storedAt: .now))
         reloadWidget()
         let requests = wanted
-        Task { await downloadArtwork(requests) }
+        let started = generation
+        Task { await downloadArtwork(requests, generation: started) }
     }
 
     /// Fetches the next two weeks of the calendar for the Coming up widget.
@@ -405,7 +409,8 @@ actor OfflineClient {
             }
         comingUpFeed.write(ComingUpFeed(releases: releases, storedAt: now))
         reloadWidget()
-        await downloadArtwork(wanted)
+        // Only the posters the large size can show.
+        await downloadArtwork(Array(wanted.prefix(Self.comingUpRows)), generation: started)
     }
 
     /// Rows the large Up Next widget shows; posters beyond them are never drawn.
@@ -413,6 +418,8 @@ actor OfflineClient {
     /// How far ahead the Coming up widget looks. The large size shows a week;
     /// two keep it useful when the app is not opened for days.
     private static let comingUpDays = 14
+    /// Rows the large Coming up widget shows.
+    private static let comingUpRows = 5
 
     /// One image a widget wants, and the file it is kept in.
     private struct ArtworkRequest: Hashable {
@@ -431,11 +438,12 @@ actor OfflineClient {
 
     /// Downloads what is missing, redraws if anything arrived, and deletes
     /// images that neither feed names any more.
-    private func downloadArtwork(_ wanted: [ArtworkRequest]) async {
-        let started = generation
+    private func downloadArtwork(_ wanted: [ArtworkRequest], generation started: Int) async {
+        guard generation == started else { return }
         var arrived = false
         for request in Set(wanted) where !artwork.exists(request.name) {
-            guard let (data, response) = try? await URLSession.shared.data(from: request.url),
+            let source = WidgetArtwork.sourceURL(for: request.url, size: request.size)
+            guard let (data, response) = try? await URLSession.shared.data(from: source),
                   (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
             // Signed out while this was downloading: write nothing.
             guard generation == started else { return }

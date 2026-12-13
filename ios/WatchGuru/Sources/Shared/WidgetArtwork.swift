@@ -24,7 +24,7 @@ struct WidgetArtwork: Sendable {
         var maxPixels: Int {
             switch self {
             case .poster: 400
-            case .still: 720
+            case .still: 900
             }
         }
     }
@@ -43,11 +43,23 @@ struct WidgetArtwork: Sendable {
         let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.")
         guard !last.isEmpty, last != "/", last.allSatisfy(allowed.contains) else { return nil }
         let stem = (last as NSString).deletingPathExtension
-        let prefix = size == .poster ? "p-" : "s-" // not copy
+        // "2": files from before the sizes grew (#281) are not reused.
+        let prefix = size == .poster ? "p2-" : "s2-" // not copy
         return prefix + stem + ".jpg" // not copy
     }
 
     func url(of name: String) -> URL { directory.appending(path: name) }
+
+    /// TMDB's rendition of an image with enough pixels for `size`: the API
+    /// sends stills at w300, a third of what the small widget draws.
+    static func sourceURL(for url: URL, size: Size) -> URL {
+        let string = url.absoluteString
+        guard let range = string.range(of: #"image\.tmdb\.org/t/p/[^/]+/"#, options: .regularExpression) else {
+            return url
+        }
+        let rendition = size == .poster ? "w500" : "w780" // not copy
+        return URL(string: string.replacingCharacters(in: range, with: "image.tmdb.org/t/p/\(rendition)/")) ?? url
+    }
 
     func exists(_ name: String) -> Bool {
         FileManager.default.fileExists(atPath: url(of: name).path())

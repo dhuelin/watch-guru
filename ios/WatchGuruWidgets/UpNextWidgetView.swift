@@ -190,6 +190,9 @@ private struct Stack: View {
             StaleNote(storedAt: feed.storedAt)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Four rows fit the text sizes most people use; past that the last
+        // would be cut.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 

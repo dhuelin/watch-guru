@@ -113,7 +113,7 @@ struct ComingUpWidgetView: View {
         } else if entry.feed == nil || (entry.stale && entry.releases.isEmpty) {
             // Never fetched, or fetched so long ago that "nothing coming up"
             // could be untrue: the app knows, the widget does not.
-            WidgetMessage("Open Watch Guru to get started")
+            WidgetMessage(entry.feed == nil ? "Open Watch Guru to get started" : "Open Watch Guru to update")
                 .widgetURL(ComingUpFeed.calendarLink)
         } else if let first = entry.releases.first {
             switch family {
@@ -218,8 +218,19 @@ private struct ReleaseList: View {
     var body: some View {
         let shown = Array(entry.releases.prefix(rows))
         VStack(alignment: .leading, spacing: 8) {
-            Link(destination: ComingUpFeed.calendarLink) {
-                WidgetHeading("Coming Up")
+            HStack(alignment: .firstTextBaseline) {
+                Link(destination: ComingUpFeed.calendarLink) {
+                    WidgetHeading("Coming Up")
+                }
+                Spacer(minLength: 4)
+                // On the heading's line, not a row of its own, which would
+                // push the last release out of a medium widget.
+                if entry.stale, let feed = entry.feed {
+                    Text("As of \(feed.storedAt.formatted(date: .abbreviated, time: .omitted))")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                }
             }
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, release in
                 Link(destination: release.link) {
@@ -256,13 +267,11 @@ private struct ReleaseList: View {
                 .foregroundStyle(.primary)
             }
             Spacer(minLength: 0)
-            if entry.stale, let feed = entry.feed {
-                Text("As of \(feed.storedAt.formatted(date: .abbreviated, time: .omitted))")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Rows are counted for the sizes text usually has; past that the
+        // last one would be cut, as in Apple's own list widgets.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 

@@ -68,8 +68,10 @@ struct ComingUpFeedTests {
     @Test("artwork is named after its URL and its size")
     func artworkNames() {
         let url = URL(string: "https://image.tmdb.org/t/p/w342/abc123.jpg")!
-        #expect(WidgetArtwork.name(for: url, size: .poster) == "p-abc123.jpg")
-        #expect(WidgetArtwork.name(for: url, size: .still) == "s-abc123.jpg")
+        #expect(WidgetArtwork.name(for: url, size: .poster) == "p2-abc123.jpg")
+        #expect(WidgetArtwork.name(for: url, size: .still) == "s2-abc123.jpg")
+        #expect(WidgetArtwork.sourceURL(for: url, size: .still).absoluteString
+            == "https://image.tmdb.org/t/p/w780/abc123.jpg")
         #expect(WidgetArtwork.name(for: URL(string: "https://example.com/")!, size: .poster) == nil)
     }
 
