@@ -235,8 +235,14 @@ public class TraktWatchlistSync {
         }
         Set<WatchlistKey> removedHere = new HashSet<>();
         for (WatchlistKey key : plan.removeHere()) {
-            if (watchlist.removeFromSync(userId, key.type(), key.tmdbId())) {
-                removedHere.add(key);
+            try {
+                if (watchlist.removeFromSync(userId, key.type(), key.tmdbId())) {
+                    removedHere.add(key);
+                }
+            } catch (ObjectOptimisticLockingFailureException e) {
+                // Changed by the person at the same moment (started, say):
+                // their change wins, and the next run looks again.
+                log.debug("{} changed here meanwhile; left as it is", key);
             }
         }
 

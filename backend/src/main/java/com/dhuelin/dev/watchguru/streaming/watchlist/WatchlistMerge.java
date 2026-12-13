@@ -32,8 +32,9 @@ import java.util.Set;
  *       (with two or more titles agreed) or with most of ten or more agreed
  *       titles gone, nothing is removed here that run and the titles stay in
  *       the snapshot: an outage or a half-read list must not empty somebody's
- *       Watchlist. If the next run sees the same, the removals go through, so
- *       a list cleared on purpose is still followed.</li>
+ *       Watchlist. If a run at least ten minutes later sees the same, the
+ *       removals go through, so a list cleared on purpose is still
+ *       followed.</li>
  * </ul>
  *
  * <p>Pure, so every rule has a unit test with no database or network.

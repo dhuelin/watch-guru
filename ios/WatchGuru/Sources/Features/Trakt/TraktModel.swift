@@ -145,6 +145,9 @@ final class TraktModel {
                 // A sync was already going (the switch's first one, say):
                 // follow that instead of reporting counts it has not made.
                 await load()
+                // Already over by now (a quick one): nothing will follow it,
+                // so let the library reload here.
+                if followTask == nil { onSyncFinished?() }
                 return
             }
             lastSync = result

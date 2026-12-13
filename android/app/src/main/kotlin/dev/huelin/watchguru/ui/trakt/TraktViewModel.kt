@@ -163,6 +163,12 @@ class TraktViewModel @Inject constructor(
                         profileEvents.watchesChanged()
                     }
                     load()
+                    // A queued run already over by now (a quick one) has
+                    // nothing following it, so let the library reload here.
+                    loading?.join()
+                    if (result.value.running == true && following?.isActive != true) {
+                        profileEvents.watchesChanged()
+                    }
                 }
                 is ApiResult.Failure -> _error.value = R.string.trakt_sync_failed
             }
