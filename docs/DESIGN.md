@@ -293,6 +293,8 @@ contradicting itself.
 | Friends | Friends | Freunde | Amigos | Amis | Amigos |
 | Custom list (#256) | List | Liste | Lista | Liste | Lista |
 | Put on a list | Add to list | Zur Liste hinzufügen | Añadir a una lista | Ajouter à une liste | Adicionar a uma lista |
+| Web profile (#258) | Show my profile on the web | Mein Profil im Web zeigen | Mostrar mi perfil en la web | Afficher mon profil sur le web | Mostrar meu perfil na web |
+| Share the web profile | Share profile | Profil teilen | Compartir perfil | Partager le profil | Compartilhar perfil |
 | Mark up to here | Mark all up to here |
 | Empty library | Nothing tracked yet. Search for a film or series to get started. |
 | Empty search | No results for "{query}". |

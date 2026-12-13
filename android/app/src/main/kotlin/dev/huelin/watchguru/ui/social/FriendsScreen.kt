@@ -57,6 +57,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
@@ -144,6 +145,7 @@ fun FriendsScreen(
 
     val current = status.contentOrNull()
     val own = current?.profile
+    val context = LocalContext.current
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -161,6 +163,12 @@ fun FriendsScreen(
                                     text = { Text(stringResource(R.string.social_edit_profile)) },
                                     onClick = { menuOpen = false; onEditProfile() },
                                 )
+                                if (own.webProfile == true && !own.hidden) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.social_share_profile)) },
+                                        onClick = { menuOpen = false; shareWebProfile(context, own.handle) },
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.social_blocked)) },
                                     onClick = { menuOpen = false; onOpenBlocked() },

@@ -505,6 +505,11 @@
     <string name="social_watching_label">Ce que vous regardez</string>
     <string name="social_share_watching">Partager ce que je regarde</string>
     <string name="social_share_watching_detail">Vos abonnés voient les films et épisodes que vous regardez à partir de maintenant, pendant 30 jours. Si tout le monde peut vous suivre, tout le monde peut les voir. Les importations et les titres pour adultes ne sont jamais partagés.</string>
+    <string name="social_web_label">Sur le web</string>
+    <string name="social_web_profile">Afficher mon profil sur le web</string>
+    <string name="social_web_profile_detail">Toute personne ayant le lien peut voir une page avec votre nom, votre pseudo, vos quatre favoris et vos chiffres sur watchguru.huelin.dev. Si tout le monde peut vous suivre et que vous partagez ce que vous regardez, la page l’affiche aussi. Les moteurs de recherche peuvent l’indexer.</string>
+    <string name="social_web_profile_unavailable">Indisponible avec « Moi uniquement ». Choisissez plus haut qui peut vous suivre.</string>
+    <string name="social_share_profile">Partager le profil</string>
     <string name="social_feed_title">Des personnes que vous suivez</string>
     <string name="social_feed_empty">Rien pour l\'instant. Quand les personnes que vous suivez partagent ce qu\'elles regardent, cela apparaît ici.</string>
     <string name="social_feed_more_failed">Impossible d\'en charger plus. Réessayer</string>

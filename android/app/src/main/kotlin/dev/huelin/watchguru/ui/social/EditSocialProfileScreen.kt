@@ -1,6 +1,7 @@
 package dev.huelin.watchguru.ui.social
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -40,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -249,6 +252,74 @@ fun EditSocialProfileScreen(
                             )
                         }
                         Switch(checked = form.shareWatching, onCheckedChange = null)
+                    }
+
+                    Text(
+                        text = stringResource(R.string.social_web_label),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 24.dp, bottom = 4.dp).semantics { heading() },
+                    )
+                    val webAvailable = form.visibility != Visibility.ONLY_ME
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = form.webProfile,
+                                enabled = webAvailable,
+                                role = Role.Switch,
+                                onValueChange = viewModel::setWebProfile,
+                            )
+                            .padding(vertical = 8.dp),
+                    ) {
+                        // Material's disabled list item dims all of it, not only the switch.
+                        val alpha = if (webAvailable) 1f else 0.38f
+                        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                            Text(
+                                stringResource(R.string.social_web_profile),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (webAvailable) R.string.social_web_profile_detail else R.string.social_web_profile_unavailable,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = form.webProfile, onCheckedChange = null, enabled = webAvailable)
+                    }
+                    // Once the page is saved as on, the link is one tap away.
+                    val savedOwn = state.value.profile
+                    if (form.webProfile && savedOwn != null && savedOwn.webProfile == true && !savedOwn.hidden) {
+                        val context = LocalContext.current
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(
+                                    onClickLabel = stringResource(R.string.social_share_profile),
+                                    role = Role.Button,
+                                ) { shareWebProfile(context, savedOwn.handle) }
+                                .padding(vertical = 12.dp),
+                        ) {
+                            Icon(
+                                Icons.Outlined.Share,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(end = 16.dp),
+                            )
+                            Column {
+                                Text(stringResource(R.string.social_share_profile), style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    text = webProfileAddress(savedOwn.handle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
 
                     if (needsAgreement) {

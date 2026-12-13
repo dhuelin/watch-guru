@@ -803,14 +803,16 @@ actor WatchGuruClient {
         name: String,
         visibility: WatchGuruAPI.Visibility,
         acceptedGuidelinesVersion: Int?,
-        shareWatching: Bool
+        shareWatching: Bool,
+        webProfile: Bool
     ) async throws(APIFailure) -> OwnSocialProfileResponse {
         let request = SaveSocialProfile(
             acceptedGuidelinesVersion: acceptedGuidelinesVersion,
             handle: handle,
             name: name,
             shareWatching: shareWatching,
-            visibility: visibility
+            visibility: visibility,
+            webProfile: webProfile
         )
         defer { forgetSocialStatus() }
         return try await run {
