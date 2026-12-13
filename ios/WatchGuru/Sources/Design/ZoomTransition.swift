@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The poster a title was opened from grows into its detail screen, and
 /// shrinks back into it on the way back (#221), the way a trip opens in the
-/// SBB app. iOS 18's zoom transition; on iOS 17 the usual push.
+/// SBB app. iOS 18's zoom transition; on iOS 17 the usual push. Since #300
+/// only for a title opened from its long-press preview; a tap slides.
 ///
 /// The source and the destination meet by an id within a namespace that the
 /// list screen owns, so each screen pairs its own cards with its own pushes.
@@ -26,9 +27,15 @@ extension View {
     }
 
     /// The detail screen, grown out of the poster marked with the same id.
+    ///
+    /// Only for a title opened from its long-press preview (#300), where the
+    /// preview grows into the screen as a photo does in Photos. A plain tap
+    /// pushes with the standard slide instead, as Notes and Mail do, because
+    /// only that push can be swiped back from anywhere on the screen; the
+    /// zoom goes back only from the edge or with a swipe down.
     @ViewBuilder
-    func zoomTransition(from id: some Hashable, in namespace: Namespace.ID) -> some View {
-        if #available(iOS 18, *) {
+    func zoomTransition(from id: some Hashable, in namespace: Namespace.ID, enabled: Bool) -> some View {
+        if enabled, #available(iOS 18, *) {
             navigationTransition(.zoom(sourceID: AnyHashable(id), in: namespace))
         } else {
             self
