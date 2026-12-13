@@ -77,7 +77,20 @@ class TraktViewModel @Inject constructor(
                 is ApiResult.Success -> UiState.Content(result.value)
                 is ApiResult.Failure -> UiState.Error(result)
             }
+            followIfRunning()
         }
+    }
+
+    private var following: Job? = null
+
+    /**
+     * Starts following a sync the server says is running, unless already
+     * following one: back on the screen mid-sync, the spinner must still end.
+     */
+    private fun followIfRunning() {
+        val sync = _status.value.contentOrNull()?.watchlistSync ?: return
+        if (!sync.enabled || !sync.running || following?.isActive == true) return
+        following = viewModelScope.launch { followWatchlistSync() }
     }
 
     fun connect() {
@@ -143,8 +156,12 @@ class TraktViewModel @Inject constructor(
             _busy.value = true
             when (val result = repository.syncTrakt()) {
                 is ApiResult.Success -> {
-                    _lastSync.value = result.value
-                    profileEvents.watchesChanged()
+                    // A sync already going (the switch's first one, say) is
+                    // followed instead of reporting counts it has not made.
+                    if (result.value.running != true) {
+                        _lastSync.value = result.value
+                        profileEvents.watchesChanged()
+                    }
                     load()
                 }
                 is ApiResult.Failure -> _error.value = R.string.trakt_sync_failed
@@ -173,7 +190,7 @@ class TraktViewModel @Inject constructor(
             when (result) {
                 is ApiResult.Success -> {
                     _status.value = UiState.Content(result.value)
-                    if (enabled) followWatchlistSync()
+                    if (enabled) followIfRunning()
                 }
                 is ApiResult.Failure -> {
                     // The server may have changed it anyway (a timeout after

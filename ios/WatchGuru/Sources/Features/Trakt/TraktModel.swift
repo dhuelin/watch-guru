@@ -40,9 +40,17 @@ final class TraktModel {
         do {
             let status = try await client.traktStatus()
             state = .content(status)
+            followIfRunning()
         } catch {
             state = .failed(error)
         }
+    }
+
+    /// Starts following a sync the server says is running, unless already
+    /// following one: back on the screen mid-sync, the spinner must still end.
+    private func followIfRunning() {
+        guard followTask == nil, let sync = state.value?.watchlistSync, sync.enabled, sync.running else { return }
+        followTask = Task { await self.followWatchlistSync() }
     }
 
     /// - Returns: where to send the user to approve, or nil if it could not start.
@@ -133,6 +141,12 @@ final class TraktModel {
             // what broke the iOS build last time. TitleDetailModel has the
             // long version of this note.
             let result = try await client.syncTrakt()
+            if result.running == true {
+                // A sync was already going (the switch's first one, say):
+                // follow that instead of reporting counts it has not made.
+                await load()
+                return
+            }
             lastSync = result
             onSyncFinished?()
             await load()
@@ -162,8 +176,7 @@ final class TraktModel {
         }
         if enabled {
             // Not awaited: the switch is usable again while the first sync runs.
-            followTask?.cancel()
-            followTask = Task { await self.followWatchlistSync() }
+            followIfRunning()
         }
     }
 
@@ -189,6 +202,7 @@ final class TraktModel {
             }
         }
         if Task.isCancelled { return }
+        followTask = nil
         onSyncFinished?()
     }
 

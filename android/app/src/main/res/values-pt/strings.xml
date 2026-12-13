@@ -1081,7 +1081,7 @@
     <string name="trakt_watchlist_removed_there">Removidos do Trakt: %1$d</string>
     <string name="trakt_watchlist_no_changes">Nada para mudar</string>
     <string name="trakt_watchlist_syncing">Sincronizando</string>
-    <string name="trakt_watchlist_notice_held_back">A maior parte da sua watchlist do Trakt sumiu de uma vez, então nada foi removido da sua lista Quero ver ainda. Se continuar faltando na próxima sincronização, será removido.</string>
+    <string name="trakt_watchlist_notice_held_back">A maior parte da sua watchlist do Trakt sumiu de uma vez, então nada foi removido da sua lista Quero ver ainda. Se continuar faltando em uma sincronização posterior, será removido.</string>
     <string name="trakt_watchlist_notice_full">Sua watchlist do Trakt está cheia, então alguns títulos não puderam ser adicionados lá. Nada foi removido da sua lista Quero ver aqui.</string>
     <string name="trakt_watchlist_notice_unmatched">Alguns títulos da sua watchlist do Trakt não foram encontrados e ficaram de fora.</string>
     <string name="trakt_watchlist_notice_failed">A última sincronização da sua lista Quero ver com o Trakt não deu certo. A próxima tenta de novo.</string>

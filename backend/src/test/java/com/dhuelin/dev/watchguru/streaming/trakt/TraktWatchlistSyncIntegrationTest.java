@@ -33,6 +33,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -260,6 +263,42 @@ class TraktWatchlistSyncIntegrationTest {
         sync.sync(reload(account));
         assertThat(statusHere(film)).isEmpty();
         assertThat(statusHere(watched)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("one sync per connection: a second waits its turn, a background request follows")
+    void oneRunPerConnection() throws Exception {
+        LinkedStreamingAccount account = connect();
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger historyReads = new AtomicInteger();
+        when(trakt.history(any(), any(), anyInt())).thenAnswer(invocation -> {
+            if (historyReads.incrementAndGet() == 1) {
+                entered.countDown();
+                release.await(10, TimeUnit.SECONDS);
+            }
+            return new TraktResponses.HistoryPage(List.of(), 1, 1);
+        });
+
+        Thread first = Thread.ofVirtual().start(() -> sync.sync(account));
+        assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+
+        assertThat(sync.isRunning(account.getId())).isTrue();
+        assertThat(sync.sync(reload(account))).isEmpty();
+        sync.syncInBackground(account.getId());
+        sync.syncInBackground(account.getId());
+
+        release.countDown();
+        first.join(10_000);
+        long deadline = System.currentTimeMillis() + 10_000;
+        while ((historyReads.get() < 2 || sync.isRunning(account.getId()))
+                && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50);
+        }
+
+        // The skipped call read nothing; the two background requests made one run.
+        assertThat(historyReads.get()).isEqualTo(2);
+        assertThat(sync.isRunning(account.getId())).isFalse();
     }
 
     @Test

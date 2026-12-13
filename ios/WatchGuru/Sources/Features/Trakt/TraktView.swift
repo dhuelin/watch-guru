@@ -41,6 +41,9 @@ struct TraktView: View {
                 created.onSyncFinished = { [session] in session.watchRevision += 1 }
                 model = created
                 await created.load()
+            } else if let model {
+                // Back on the screen: refresh, and pick up a sync still running.
+                await model.load()
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -124,7 +127,7 @@ struct TraktView: View {
                     Button("Sync now") {
                         Task { await model.syncNow() }
                     }
-                    .disabled(model.isBusy)
+                    .disabled(model.isBusy || status.watchlistSync.running)
                     Button("Disconnect", role: .destructive) {
                         Task { await model.disconnect() }
                     }
@@ -317,7 +320,7 @@ private struct WatchlistSyncSection: View {
     static func message(for notice: WatchlistSyncResponse.Notice) -> String {
         switch notice {
         case .removalsHeldBack:
-            String(localized: "Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at the next sync, it will be.")
+            String(localized: "Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be.")
         case .providerListFull:
             String(localized: "Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here.")
         case .someUnmatched:

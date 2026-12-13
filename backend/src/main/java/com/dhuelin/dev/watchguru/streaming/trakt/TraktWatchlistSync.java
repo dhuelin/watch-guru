@@ -109,9 +109,10 @@ public class TraktWatchlistSync {
     public WatchlistSync setEnabled(LinkedStreamingAccount account, boolean enabled) {
         try {
             return applyEnabled(account, enabled);
-        } catch (ObjectOptimisticLockingFailureException e) {
-            // A run saved its result between the read and the write: the
-            // person's choice still wins, on the row as it is now.
+        } catch (ObjectOptimisticLockingFailureException | DataIntegrityViolationException e) {
+            // A run saved its result between the read and the write, or a
+            // second request created the row first: the person's choice
+            // still wins, on the row as it is now.
             return applyEnabled(account, enabled);
         }
     }

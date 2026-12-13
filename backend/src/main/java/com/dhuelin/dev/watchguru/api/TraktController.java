@@ -138,7 +138,8 @@ public class TraktController {
                         "Trakt is not connected."));
 
         WatchlistSync state = watchlistSync.setEnabled(account, request.enabled());
-        if (state.isEnabled() && state.getSyncedAt() == null && !sync.isRunning(account.getId())) {
+        // Safe to ask for twice: a run already going is followed by one more.
+        if (state.isEnabled() && state.getSyncedAt() == null) {
             sync.syncInBackground(account.getId());
         }
         return status();
@@ -179,9 +180,11 @@ public class TraktController {
         return sync.sync(account)
                 .map(result -> new Responses.SyncResultResponse(
                         result.imported(), result.skipped(), result.failed(), result.problems()))
-                // Empty means the connection could not be used at all; the
-                // reason is on the link, which the status call returns.
-                .orElseGet(() -> new Responses.SyncResultResponse(0, 0, 0, List.of()));
+                // Empty means a sync of this link is already going (the apps
+                // then follow it through the status), or the connection could
+                // not be used at all, whose reason is on the link.
+                .orElseGet(() -> new Responses.SyncResultResponse(0, 0, 0, List.of(),
+                        sync.isRunning(account.getId())));
     }
 
     /** Revokes the token at Trakt and forgets it here. */

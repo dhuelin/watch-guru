@@ -119,10 +119,18 @@ public class TraktSyncService {
      * change, so a request made while a run finishes is never lost.
      */
     private void startWanted(Long accountId) {
-        if (!wanted.contains(accountId) || !running.add(accountId)) {
+        if (!running.add(accountId)) {
             return;
         }
-        wanted.remove(accountId);
+        if (!wanted.remove(accountId)) {
+            // Nothing asked for after all. Let go, and look once more in case
+            // a request landed between the two checks.
+            running.remove(accountId);
+            if (wanted.contains(accountId)) {
+                startWanted(accountId);
+            }
+            return;
+        }
         Thread.ofVirtual().name("trakt-sync-" + accountId).start(() -> {
             try {
                 accounts.findWithUserAndServiceById(accountId).ifPresent(this::syncAlone);

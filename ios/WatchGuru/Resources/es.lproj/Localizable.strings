@@ -995,7 +995,7 @@
 "Taken off Trakt: %lld" = "Quitados de Trakt: %lld";
 "Nothing to change" = "Nada que cambiar";
 "Syncing" = "Sincronizando";
-"Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at the next sync, it will be." = "Desapareció de golpe la mayor parte de tu watchlist de Trakt, así que todavía no se quitó nada de Pendientes. Si sigue faltando en la próxima sincronización, se quitará.";
+"Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be." = "Desapareció de golpe la mayor parte de tu watchlist de Trakt, así que todavía no se quitó nada de Pendientes. Si sigue faltando en una sincronización posterior, se quitará.";
 "Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Tu watchlist de Trakt está llena, así que algunos títulos no se pudieron añadir allí. No se quitó nada de tus Pendientes aquí.";
 "Some titles on your Trakt watchlist could not be found and were left out." = "Algunos títulos de tu watchlist de Trakt no se encontraron y se omitieron.";
 "The last Watchlist sync with Trakt did not work. The next sync tries again." = "La última sincronización de Pendientes con Trakt no funcionó. La próxima lo volverá a intentar.";

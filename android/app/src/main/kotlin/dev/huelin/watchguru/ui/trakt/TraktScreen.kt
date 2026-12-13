@@ -190,7 +190,7 @@ private fun TraktContent(
             modifier = Modifier.padding(top = 16.dp),
         ) {
             if (connected) {
-                Button(onClick = onSync, enabled = !busy) {
+                Button(onClick = onSync, enabled = !busy && status?.watchlistSync?.running != true) {
                     Text(stringResource(R.string.action_trakt_sync))
                 }
             } else {
