@@ -31,6 +31,7 @@ final class HomeModel {
     func load() async {
         loadGeneration += 1
         let generation = loadGeneration
+        let before = state
         let previous = state.value
         if let previous {
             state = .refreshing(previous)
@@ -53,7 +54,13 @@ final class HomeModel {
             // tell anyone; the next load is coming, and the screen asks again
             // when it reappears without content.
             if Task.isCancelled {
-                state = previous.map { .content($0) } ?? .loading
+                // What was there before: cards, the empty message or the
+                // error. Never refreshing, which would leave a spinner on.
+                if let previous {
+                    state = .content(previous)
+                } else {
+                    state = before
+                }
                 return
             }
             // A failed refresh keeps the cards on screen: this also runs

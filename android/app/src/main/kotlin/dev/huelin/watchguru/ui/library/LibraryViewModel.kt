@@ -11,6 +11,7 @@ import dev.huelin.watchguru.data.CollectionLayout
 import dev.huelin.watchguru.data.LayoutStore
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
+import dev.huelin.watchguru.data.retryingFirstLoad
 import dev.huelin.watchguru.ui.components.QuickStatus
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
@@ -71,7 +72,14 @@ class LibraryViewModel @Inject constructor(
             val previous = _items.value.contentOrNull()
             _items.value = previous?.let { UiState.Refreshing(it) } ?: UiState.Loading
 
-            _items.value = when (val result = repository.library(status = _filter.value)) {
+            val filter = _filter.value
+            // A first load is retried quietly before it shows an error (#298).
+            val result = if (previous == null) {
+                retryingFirstLoad { repository.library(status = filter) }
+            } else {
+                repository.library(status = filter)
+            }
+            _items.value = when (result) {
                 is ApiResult.Success ->
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
                 // A failed refresh keeps the shelf that is on screen.

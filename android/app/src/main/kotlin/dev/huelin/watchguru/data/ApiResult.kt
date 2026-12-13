@@ -94,7 +94,8 @@ val FIRST_LOAD_RETRY_DELAYS_MS = listOf(1_000L, 3_000L)
  * failure is often passing (the session being renewed alongside other calls,
  * the server just started), and an error page with Retry as the first thing a
  * user sees is worse than the skeleton for a few seconds more. Offline is not
- * retried: the cache already answered what it could.
+ * retried (the cache already answered what it could), nor a refused session
+ * or a missing item.
  */
 suspend fun <T> retryingFirstLoad(
     delaysMs: List<Long> = FIRST_LOAD_RETRY_DELAYS_MS,
@@ -102,7 +103,9 @@ suspend fun <T> retryingFirstLoad(
 ): ApiResult<T> {
     var result = block()
     for (delayMs in delaysMs) {
-        if (result !is ApiResult.Failure || result is ApiResult.Failure.Offline) return result
+        // Only what may pass: an unexpected answer or an unreachable catalogue.
+        // Offline, a refused session or a missing item would fail again.
+        if (result !is ApiResult.Failure.Unexpected && result !is ApiResult.Failure.Upstream) return result
         kotlinx.coroutines.delay(delayMs)
         result = block()
     }

@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.social
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -331,8 +333,14 @@ private fun ProfileAndSearch(
 ) {
     // While a search is typed, only the search and what it found (#299): the
     // profile, requests and quizzes above the field pushed the results away.
-    val searching = query.isNotEmpty()
-    LazyColumn(modifier = modifier) {
+    val searching = query.isNotBlank()
+    val listState = rememberLazyListState()
+    // Back leaves the search first, as Material search does.
+    BackHandler(enabled = query.isNotEmpty()) { onQuery("") }
+    // The profile comes back above the field, so show it rather than leave it
+    // scrolled off the top.
+    LaunchedEffect(searching) { if (!searching) listState.scrollToItem(0) }
+    LazyColumn(modifier = modifier, state = listState) {
         if (!searching) profileItems(
             own = own,
             onEditProfile = onEditProfile,
@@ -366,9 +374,9 @@ private fun ProfileAndSearch(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
-        when (results) {
+        when {
             // Nothing typed: what the people one follows have been watching.
-            is UiState.Empty -> if (!own.hidden && own.guidelinesAccepted) {
+            !searching -> if (!own.hidden && own.guidelinesAccepted) {
                 feedItems(
                     own = own,
                     feed = feed,
@@ -386,12 +394,17 @@ private fun ProfileAndSearch(
                     onEditProfile = onEditProfile,
                 )
             }
-            is UiState.Loading -> item(key = "loading") {
+            // Typed, but too short to search yet or still waiting out the
+            // pause: say what the search finds rather than show the feed.
+            results is UiState.Empty -> item(key = "search-hint") {
+                Hint(stringResource(R.string.social_search_prompt))
+            }
+            results is UiState.Loading -> item(key = "loading") {
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
             }
-            is UiState.Error -> item(key = "error") {
+            results is UiState.Error -> item(key = "error") {
                 SocialErrorView(failure = results.failure, onRetry = onRetrySearch, verticalArrangement = Arrangement.Top)
             }
             else -> {

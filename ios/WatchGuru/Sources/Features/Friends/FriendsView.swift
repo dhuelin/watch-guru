@@ -156,99 +156,99 @@ struct FriendsView: View {
     private func profile(_ own: OwnSocialProfileResponse, status: SocialStatusResponse) -> some View {
         List {
             Group {
-            // While searching, only the search and what it found (#299): the
-            // profile, requests and feed above the results hid them.
-            if isSearching {
-                searchSection
-            } else {
-            Section {
-                HStack(spacing: 16) {
-                    Avatar(name: own.name, handle: own.handle, size: 64)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(own.name).font(.title3.weight(.semibold))
-                        Text("@\(own.handle)").foregroundStyle(.secondary)
-                        Text(own.visibility.label).font(.caption).foregroundStyle(.secondary)
+                // While searching, only the search and what it found (#299): the
+                // profile, requests and feed above the results hid them.
+                if isSearching {
+                    searchSection
+                } else {
+                    Section {
+                        HStack(spacing: 16) {
+                            Avatar(name: own.name, handle: own.handle, size: 64)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(own.name).font(.title3.weight(.semibold))
+                                Text("@\(own.handle)").foregroundStyle(.secondary)
+                                Text(own.visibility.label).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        // Buttons rather than links: two links in one row would both
+                        // answer a tap anywhere on it.
+                        HStack {
+                            Button {
+                                openList = PeopleListDestination(kind: .followers, handle: own.handle)
+                            } label: {
+                                CountLabel(value: own.followers, label: "Followers")
+                            }
+                            Button {
+                                openList = PeopleListDestination(kind: .following, handle: own.handle)
+                            } label: {
+                                CountLabel(value: own.following, label: "Following")
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.primary)
                     }
-                }
-                .accessibilityElement(children: .combine)
-                // Buttons rather than links: two links in one row would both
-                // answer a tap anywhere on it.
-                HStack {
-                    Button {
-                        openList = PeopleListDestination(kind: .followers, handle: own.handle)
-                    } label: {
-                        CountLabel(value: own.followers, label: "Followers")
+                    if own.hidden {
+                        Section {
+                            Text("A moderator has hidden your profile. Other people can't see it.")
+                        }
                     }
-                    Button {
-                        openList = PeopleListDestination(kind: .following, handle: own.handle)
-                    } label: {
-                        CountLabel(value: own.following, label: "Following")
+                    if !own.guidelinesAccepted {
+                        Section {
+                            Text("The community guidelines have changed. Review and accept them to keep using Friends.")
+                            Button("Review and accept") { editing = true }
+                        }
                     }
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.primary)
-            }
-            if own.hidden {
-                Section {
-                    Text("A moderator has hidden your profile. Other people can't see it.")
-                }
-            }
-            if !own.guidelinesAccepted {
-                Section {
-                    Text("The community guidelines have changed. Review and accept them to keep using Friends.")
-                    Button("Review and accept") { editing = true }
-                }
-            }
-            // Shown whenever there could be requests, so where to find them is
-            // learnt before the first one arrives.
-            if own.pendingRequests > 0 || own.visibility == .approved {
-                Section {
-                    NavigationLink {
-                        PeopleListView(kind: .requests)
-                    } label: {
-                        LabeledContent("Follow requests") {
-                            if own.pendingRequests > 0 {
-                                Text(own.pendingRequests, format: .number)
+                    // Shown whenever there could be requests, so where to find them is
+                    // learnt before the first one arrives.
+                    if own.pendingRequests > 0 || own.visibility == .approved {
+                        Section {
+                            NavigationLink {
+                                PeopleListView(kind: .requests)
+                            } label: {
+                                LabeledContent("Follow requests") {
+                                    if own.pendingRequests > 0 {
+                                        Text(own.pendingRequests, format: .number)
+                                    }
+                                }
                             }
                         }
                     }
-                }
-            }
-            // Always there once one may use Friends: recommendations come from
-            // the people one follows, and this is where they will be.
-            if own.guidelinesAccepted {
-                Section {
-                    NavigationLink {
-                        RecommendationsView { Task { await load() } }
-                    } label: {
-                        LabeledContent("Recommended to you") {
-                            if own.unseenRecommendations > 0 {
-                                Text("\(own.unseenRecommendations) new")
+                    // Always there once one may use Friends: recommendations come from
+                    // the people one follows, and this is where they will be.
+                    if own.guidelinesAccepted {
+                        Section {
+                            NavigationLink {
+                                RecommendationsView { Task { await load() } }
+                            } label: {
+                                LabeledContent("Recommended to you") {
+                                    if own.unseenRecommendations > 0 {
+                                        Text("\(own.unseenRecommendations) new")
+                                    }
+                                }
                             }
                         }
                     }
-                }
-            }
-            Section {
-                NavigationLink {
-                    QuizListView()
-                } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Quizzes")
-                            Text("Test what you know about films and series")
-                                .font(.footnote).foregroundStyle(.secondary)
+                    Section {
+                        NavigationLink {
+                            QuizListView()
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Quizzes")
+                                    Text("Test what you know about films and series")
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: "questionmark.bubble")
+                            }
                         }
-                    } icon: {
-                        Image(systemName: "questionmark.bubble")
+                    }
+                    // Not searching: what the people one follows have been watching.
+                    if !own.hidden, own.guidelinesAccepted {
+                        feedSection(own)
                     }
                 }
-            }
-            // Not searching: what the people one follows have been watching.
-            if !own.hidden, own.guidelinesAccepted {
-                feedSection(own)
-            }
-            }
             }
             // Every row on the card colour, so the profile rows and the feed's
             // cards are one tone in dark mode too. Rows that set their own
@@ -259,7 +259,10 @@ struct FriendsView: View {
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .task(id: query) { await search() }
-        .pullToRefresh { await load() }
+        // While searching, a pull asks the search again, not the hidden profile.
+        .pullToRefresh {
+            if isSearching { await search() } else { await load() }
+        }
         // Cards on the tinted screen, like the other main tabs, so the
         // feed's cards read as cards.
         .cardList()

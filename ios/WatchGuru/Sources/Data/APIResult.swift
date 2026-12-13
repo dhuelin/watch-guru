@@ -90,8 +90,14 @@ enum ViewState<Value> {
 /// often passing (the session being renewed alongside other calls, the
 /// server just started), and an error page with Retry as the very first
 /// thing a user sees is worse than a skeleton for a few seconds more.
-/// Offline is not tried again: the cache already answered what it could,
-/// and saying so straight away is the honest answer.
+/// Only failures that may pass are tried again: an unexpected answer and an
+/// unreachable catalogue. Offline is not (the cache already answered what it
+/// could), nor a refused session (the client has already renewed it once) or
+/// a missing title, which would only arrive four seconds later.
+///
+/// Main-actor bound, as every screen model calling it is, so the closure it
+/// is handed never crosses an isolation boundary.
+@MainActor
 enum FirstLoad {
     static let retryDelays: [Duration] = [.seconds(1), .seconds(3)]
 
@@ -104,11 +110,18 @@ enum FirstLoad {
             do {
                 return try await operation()
             } catch {
-                guard attempt < delays.count, error != .offline, !Task.isCancelled else { throw error }
+                guard attempt < delays.count, Self.mayPass(error), !Task.isCancelled else { throw error }
                 try? await Task.sleep(for: delays[attempt])
                 guard !Task.isCancelled else { throw error }
                 attempt += 1
             }
+        }
+    }
+
+    nonisolated static func mayPass(_ failure: APIFailure) -> Bool {
+        switch failure {
+        case .unexpected, .upstream: true
+        case .offline, .unauthorised, .notFound: false
         }
     }
 }

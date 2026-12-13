@@ -172,10 +172,12 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
     /// closes: by then the window holds the menu's blur as well. An image,
     /// so each preview gets a fresh view of its own.
     private var snapshot: UIImage?
-    /// The title hidden under its lifted picture, given back when the
-    /// interaction ends. Strong, so a title scrolled away meanwhile is still
-    /// shown again once its cell is reused.
-    private var lifted: MenuAnchorView?
+    /// Hides the pressed title once its picture is over it. The closure, not
+    /// the anchor: a reused cell's anchor may stand for another title by the
+    /// time the menu ends, and the closure writes to the title it came from.
+    private var liftedSetter: ((Bool) -> Void)?
+    /// Shows the hidden title again; set while one is hidden.
+    private var restoreLifted: (() -> Void)?
     /// The configuration of the interaction under way. The end of an earlier
     /// one, finishing late, must not give back or forget a newer one's title.
     private var current: UIContextMenuConfiguration?
@@ -233,12 +235,10 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
         snapshot = UIGraphicsImageRenderer(bounds: rect).image { _ in
             view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
         }
-        // A menu still open on another title (a quick second press) gives its
-        // title back first.
-        if let lifted, lifted !== anchor { lifted.menu?.setLifted(false) }
-        lifted = anchor
-        // After the picture is taken, so the picture still shows the title.
-        menu.setLifted(true)
+        // A title still hidden from an earlier press is given back first.
+        restoreLifted?()
+        restoreLifted = nil
+        liftedSetter = menu.setLifted
         let configuration = UIContextMenuConfiguration(
             identifier: nil,
             // UIKit calls both on the main thread; the SDK does not say so in
@@ -286,8 +286,9 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
     private func release(_ ended: ObjectIdentifier) {
         guard let current, ObjectIdentifier(current) == ended else { return }
         self.current = nil
-        lifted?.menu?.setLifted(false)
-        lifted = nil
+        restoreLifted?()
+        restoreLifted = nil
+        liftedSetter = nil
         snapshot = nil
         active = nil
     }
@@ -297,7 +298,15 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
         configuration: UIContextMenuConfiguration,
         highlightPreviewForItemWithIdentifier identifier: any NSCopying
     ) -> UITargetedPreview? {
-        targetedPreview()
+        guard let preview = targetedPreview() else { return nil }
+        // Hidden only now, as the picture goes over it (#297): a highlight
+        // that has started always ends with willEndFor, while a press that
+        // turns into a tap or a scroll may never get this far.
+        if restoreLifted == nil, let setLifted = liftedSetter {
+            setLifted(true)
+            restoreLifted = { setLifted(false) }
+        }
+        return preview
     }
 
     func contextMenuInteraction(
