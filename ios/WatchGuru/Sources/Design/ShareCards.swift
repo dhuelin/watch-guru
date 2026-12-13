@@ -122,17 +122,21 @@ struct ShareCardFile: Transferable, Sendable {
 }
 
 /// The share button for a card: the system share sheet with the image and a
-/// line of text.
+/// line of text, ending with where to get the app (#301).
 struct ShareCardLink<Label: View>: View {
     let kind: ShareCardKind
     let message: String
     let make: @Sendable () async -> Data?
     @ViewBuilder let label: () -> Label
 
+    /// The landing page with the store buttons (website/), so one link works
+    /// for whoever sees the card, on any phone.
+    static var appLink: String { "https://watchguru.huelin.dev" }
+
     var body: some View {
         ShareLink(
             item: ShareCardFile(kind: kind, make: make),
-            message: Text(verbatim: message),
+            message: Text(verbatim: "\(message) \(Self.appLink)"),
             preview: SharePreview(Text(verbatim: message), image: Image("WatchGuruLogo")),
             label: label
         )

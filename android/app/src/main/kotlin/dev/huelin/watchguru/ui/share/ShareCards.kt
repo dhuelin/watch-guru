@@ -113,7 +113,7 @@ class ShareCardSharer internal constructor(
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "image/png"
                     putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_TEXT, message)
+                    putExtra(Intent.EXTRA_TEXT, "$message $APP_LINK")
                     // The chooser previews the image from the clip, and the
                     // grant reaches whichever app is picked.
                     clipData = ClipData.newRawUri(null, uri)
@@ -220,3 +220,9 @@ class ShareCardChosenReceiver : BroadcastReceiver() {
 
 /** Its own class, so no library's FileProvider entry can collide with it in the manifest. */
 class ShareCardFileProvider : FileProvider()
+
+/**
+ * Where to get the app, after every card's text (#301): the landing page with
+ * the store buttons (website/), so one link works on any phone.
+ */
+private const val APP_LINK = "https://watchguru.huelin.dev"
