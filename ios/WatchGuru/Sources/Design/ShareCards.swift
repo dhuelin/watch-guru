@@ -129,14 +129,14 @@ struct ShareCardLink<Label: View>: View {
     let make: @Sendable () async -> Data?
     @ViewBuilder let label: () -> Label
 
-    /// The landing page with both store buttons (website/), so one link works
+    /// The landing page with the store buttons (website/), so one link works
     /// for whoever sees the card, on any phone.
     static var appLink: String { "https://watchguru.huelin.dev" }
 
     var body: some View {
         ShareLink(
             item: ShareCardFile(kind: kind, make: make),
-            message: Text(verbatim: "\(message) \(ShareCardLink<Label>.appLink)"),
+            message: Text(verbatim: "\(message) \(Self.appLink)"),
             preview: SharePreview(Text(verbatim: message), image: Image("WatchGuruLogo")),
             label: label
         )

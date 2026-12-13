@@ -223,6 +223,6 @@ class ShareCardFileProvider : FileProvider()
 
 /**
  * Where to get the app, after every card's text (#301): the landing page with
- * both store buttons (website/), so one link works on any phone.
+ * the store buttons (website/), so one link works on any phone.
  */
 private const val APP_LINK = "https://watchguru.huelin.dev"
