@@ -32,8 +32,8 @@ internal object WidgetArtwork {
     const val POSTER_HEIGHT = 234
 
     /** The still behind the small Up Next size, 16:9, cropped to its square. */
-    const val STILL_WIDTH = 800
-    const val STILL_HEIGHT = 450
+    const val STILL_WIDTH = 780
+    const val STILL_HEIGHT = 439
 
     private const val TIMEOUT_MS = 5_000L
     private val TMDB_SIZE = Regex("""image\.tmdb\.org/t/p/[^/]+/""")
@@ -42,11 +42,19 @@ internal object WidgetArtwork {
     internal fun sized(url: String, still: Boolean): String =
         TMDB_SIZE.replace(url, if (still) "image.tmdb.org/t/p/w780/" else "image.tmdb.org/t/p/w342/")
 
+    /**
+     * The larger TMDB rendition, or the URL as the server sent it when TMDB
+     * does not serve that size for this image.
+     */
     suspend fun load(context: Context, url: String?, still: Boolean = false): Bitmap? {
         if (url.isNullOrBlank()) return null
-        return withTimeoutOrNull(TIMEOUT_MS) {
+        return fetch(context, sized(url, still), still) ?: fetch(context, url, still)
+    }
+
+    private suspend fun fetch(context: Context, url: String, still: Boolean): Bitmap? =
+        withTimeoutOrNull(TIMEOUT_MS) {
             val request = ImageRequest.Builder(context)
-                .data(sized(url, still))
+                .data(url)
                 // A widget's bitmap is parcelled to the launcher; a hardware
                 // bitmap cannot be.
                 .allowHardware(false)
@@ -61,7 +69,6 @@ internal object WidgetArtwork {
                 .build()
             (context.imageLoader.execute(request) as? SuccessResult)?.drawable?.toBitmap()
         }
-    }
 
     /** Several posters side by side, keyed by URL; the ones that failed are absent. */
     suspend fun posters(context: Context, urls: List<String?>): Map<String, Bitmap> = coroutineScope {

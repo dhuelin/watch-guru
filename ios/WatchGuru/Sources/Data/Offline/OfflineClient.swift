@@ -409,8 +409,9 @@ actor OfflineClient {
             }
         comingUpFeed.write(ComingUpFeed(releases: releases, storedAt: now))
         reloadWidget()
-        // Only the posters the large size can show.
-        await downloadArtwork(Array(wanted.prefix(Self.comingUpRows)), generation: started)
+        // The posters the large size shows, and a few more for the rows that
+        // move up as days pass with the app closed.
+        await downloadArtwork(Array(wanted.prefix(Self.comingUpRows * 2)), generation: started)
     }
 
     /// Rows the large Up Next widget shows; posters beyond them are never drawn.
@@ -436,15 +437,25 @@ actor OfflineClient {
         }
     }
 
+    /// The bytes at `url`, or nil for anything but a 200.
+    private static func image(at url: URL) async -> Data? {
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return data
+    }
+
     /// Downloads what is missing, redraws if anything arrived, and deletes
     /// images that neither feed names any more.
     private func downloadArtwork(_ wanted: [ArtworkRequest], generation started: Int) async {
         guard generation == started else { return }
         var arrived = false
         for request in Set(wanted) where !artwork.exists(request.name) {
+            // The larger rendition first, then the URL as the server sent it,
+            // in case TMDB does not serve that size for this image.
             let source = WidgetArtwork.sourceURL(for: request.url, size: request.size)
-            guard let (data, response) = try? await URLSession.shared.data(from: source),
-                  (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
+            var fetched = await Self.image(at: source)
+            if fetched == nil, source != request.url { fetched = await Self.image(at: request.url) }
+            guard let data = fetched else { continue }
             // Signed out while this was downloading: write nothing.
             guard generation == started else { return }
             if artwork.store(data, as: request.name, size: request.size) { arrived = true }
