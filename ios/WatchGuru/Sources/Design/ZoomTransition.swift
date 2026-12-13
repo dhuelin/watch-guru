@@ -34,7 +34,7 @@ extension View {
     /// only that push can be swiped back from anywhere on the screen; the
     /// zoom goes back only from the edge or with a swipe down.
     @ViewBuilder
-    func zoomTransition(from id: some Hashable, in namespace: Namespace.ID, enabled: Bool = true) -> some View {
+    func zoomTransition(from id: some Hashable, in namespace: Namespace.ID, enabled: Bool) -> some View {
         if enabled, #available(iOS 18, *) {
             navigationTransition(.zoom(sourceID: AnyHashable(id), in: namespace))
         } else {
