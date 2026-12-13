@@ -131,6 +131,9 @@ class WatchGuruRepositoryTest {
             ) = fail()
             override suspend fun disconnectTrakt() = fail()
             override suspend fun getTraktStatus() = fail()
+            override suspend fun setTraktWatchlistSync(
+                setWatchlistSync: dev.huelin.watchguru.api.models.SetWatchlistSync,
+            ) = fail()
             override suspend fun syncTrakt() = fail()
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
