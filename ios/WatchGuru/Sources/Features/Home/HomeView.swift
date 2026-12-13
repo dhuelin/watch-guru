@@ -107,6 +107,8 @@ struct HomeView: View {
         .sensoryFeedback(.selection, trigger: section)
         .task(id: section) {
             guard section == .comingUp else { return }
+            // The calendar is open, so the widget gets this hour's answer too.
+            Task { await session.offline.refreshComingUpWidget() }
             if let comingUp {
                 // A first load cut short by switching away is tried again.
                 if comingUp.state.value == nil { await comingUp.load() }
@@ -121,14 +123,14 @@ struct HomeView: View {
             chosen = nil
             linked = nil
         }
-        // A link from a notification or the widget: show that series, from
-        // whichever half is up (both push and show `chosen`).
         // The Coming up widget's header (#281).
         .onChange(of: DeepLinks.shared.pendingComingUp, initial: true) { _, pending in
             guard pending else { return }
             DeepLinks.shared.pendingComingUp = false
             section = .comingUp
         }
+        // A link from a notification or the widget: show that series, from
+        // whichever half is up (both push and show `chosen`).
         .onChange(of: DeepLinks.shared.pendingTitleId, initial: true) { _, id in
             guard let id else { return }
             DeepLinks.shared.pendingTitleId = nil

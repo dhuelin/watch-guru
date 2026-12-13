@@ -301,6 +301,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.huelin.watchguru.widgets
+        # The app's violet rather than system blue, from the widget's own copy
+        # of the two colours (an extension cannot read the app's catalogue, #281).
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         # Same team as the app, or the extension cannot be embedded.
         DEVELOPMENT_TEAM: P46W22T3X8
         CODE_SIGN_STYLE: Automatic

@@ -166,7 +166,12 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     // arriving while the app runs comes here instead of starting a second copy.
     DisposableEffect(navController, context) {
         val activity = context.findActivity() as? ComponentActivity
-        val listener = Consumer<Intent> { intent -> navController.handleDeepLink(intent) }
+        // Without NEW_TASK: with it (as launchers and widgets send it, #281)
+        // handleDeepLink rebuilds the whole task, a visible restart that drops
+        // every tab's history, rather than navigating in the app as it is.
+        val listener = Consumer<Intent> { intent ->
+            navController.handleDeepLink(Intent(intent).removeFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
         activity?.addOnNewIntentListener(listener)
         onDispose { activity?.removeOnNewIntentListener(listener) }
     }

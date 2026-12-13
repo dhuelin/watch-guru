@@ -16,14 +16,14 @@ struct WidgetArtwork: Sendable {
 
     /// How large an image is kept, on its longer side, in pixels.
     enum Size: Sendable {
-        /// A poster beside a row: 44 pt tall at 3x, with room.
+        /// A poster: up to the medium Up Next size, about 85 by 126 pt at 3x.
         case poster
         /// The episode still behind the small and medium Up Next widget.
         case still
 
         var maxPixels: Int {
             switch self {
-            case .poster: 240
+            case .poster: 400
             case .still: 720
             }
         }

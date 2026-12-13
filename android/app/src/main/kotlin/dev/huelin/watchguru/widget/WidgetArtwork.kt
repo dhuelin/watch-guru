@@ -4,8 +4,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.core.graphics.drawable.toBitmap
 import coil.imageLoader
+import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.request.SuccessResult
+import coil.size.Precision
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -25,13 +27,13 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 internal object WidgetArtwork {
 
-    /** Poster beside a row, 2:3. */
-    const val POSTER_WIDTH = 120
-    const val POSTER_HEIGHT = 180
+    /** Poster beside a row, 2:3: the 52 dp medium poster at 2x. */
+    const val POSTER_WIDTH = 104
+    const val POSTER_HEIGHT = 156
 
     /** The still behind the small Up Next size, 16:9. */
-    const val STILL_WIDTH = 480
-    const val STILL_HEIGHT = 270
+    const val STILL_WIDTH = 400
+    const val STILL_HEIGHT = 225
 
     private const val TIMEOUT_MS = 5_000L
     private val TMDB_SIZE = Regex("""image\.tmdb\.org/t/p/[^/]+/""")
@@ -48,6 +50,12 @@ internal object WidgetArtwork {
                 // A widget's bitmap is parcelled to the launcher; a hardware
                 // bitmap cannot be.
                 .allowHardware(false)
+                // Exactly this size, never a larger copy from the memory cache
+                // the app's screens fill, and 16 bits a pixel: artwork has no
+                // transparency, and every byte counts against the parcel.
+                .precision(Precision.EXACT)
+                .memoryCachePolicy(CachePolicy.DISABLED)
+                .bitmapConfig(Bitmap.Config.RGB_565)
                 .size(
                     if (still) STILL_WIDTH else POSTER_WIDTH,
                     if (still) STILL_HEIGHT else POSTER_HEIGHT,

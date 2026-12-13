@@ -17,8 +17,6 @@ struct WidgetArtworkImage: View {
     var body: some View {
         if let image = Self.load(name) {
             Self.picture(image)
-                .resizable()
-                .scaledToFill()
         } else {
             Rectangle()
                 .fill(.fill.tertiary)
@@ -36,15 +34,26 @@ struct WidgetArtworkImage: View {
         return UIImage(contentsOfFile: WidgetArtwork().url(of: name).path())
     }
 
-    /// Desaturated and tinted with the rest when the home screen is tinted
-    /// (iOS 18), as Apple's TV and Music widgets do, rather than a full-colour
-    /// photo in a monochrome screen.
-    static func picture(_ image: UIImage) -> Image {
+    /// Filling its frame, and desaturated and tinted with the rest when the
+    /// home screen is tinted (iOS 18), as Apple's TV and Music widgets do,
+    /// rather than a full-colour photo in a monochrome screen.
+    @ViewBuilder
+    static func picture(_ image: UIImage) -> some View {
         if #available(iOS 18.0, *) {
-            Image(uiImage: image).widgetAccentedRenderingMode(.accentedDesaturated)
+            Image(uiImage: image)
+                .resizable()
+                .widgetAccentedRenderingMode(.accentedDesaturated)
+                .scaledToFill()
         } else {
             Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
         }
+    }
+
+    /// Whether the file is there, without decoding it.
+    static func exists(_ name: String?) -> Bool {
+        name.map { WidgetArtwork().exists($0) } ?? false
     }
 }
 
@@ -81,13 +90,18 @@ struct WidgetProgressBar: View {
 struct WidgetHeading: View {
 
     let text: LocalizedStringKey
+    /// White over a photo, where the accent would not read.
+    var onImage = false
 
-    init(_ text: LocalizedStringKey) { self.text = text }
+    init(_ text: LocalizedStringKey, onImage: Bool = false) {
+        self.text = text
+        self.onImage = onImage
+    }
 
     var body: some View {
         Text(text)
             .font(.caption.weight(.semibold))
-            .foregroundStyle(.tint)
+            .foregroundStyle(onImage ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
             .textCase(.uppercase)
             .widgetAccentable()
             .lineLimit(1)
@@ -104,10 +118,32 @@ struct WidgetMessage: View {
     init(_ text: LocalizedStringKey) { self.text = text }
 
     var body: some View {
+        if family == .accessoryCircular {
+            // No sentence fits in a circle; the symbol says "open the app".
+            ZStack {
+                AccessoryWidgetBackground()
+                Image(systemName: "tv")
+                    .font(.title3)
+            }
+            .accessibilityLabel(Text(text))
+        } else if family == .accessoryInline {
+            Text(text)
+        } else {
+            sentence
+        }
+    }
+
+    private var sentence: some View {
         Text(text)
             .font(family == .accessoryRectangular ? .caption : .footnote)
             .multilineTextAlignment(.center)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+}
+
+extension Color {
+    /// The label colour on the accent, from the widget's own catalogue: white
+    /// on the dark accent measured 1.8:1 (#223).
+    static let widgetOnAccent = Color("OnAccent")
 }

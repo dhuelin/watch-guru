@@ -9,16 +9,16 @@ import WidgetKit
 /// episode drops off and "Tomorrow" turns into "Today" with the app closed.
 struct ComingUpProvider: TimelineProvider {
 
-    func placeholder(in context: Context) -> ComingUpEntry {
-        ComingUpEntry(date: .now, feed: .placeholder, signedIn: true)
+    func placeholder(in context: Context) -> ComingUpTimelineEntry {
+        ComingUpTimelineEntry(date: .now, feed: .placeholder, signedIn: true)
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (ComingUpEntry) -> Void) {
+    func getSnapshot(in context: Context, completion: @escaping (ComingUpTimelineEntry) -> Void) {
         let stored = ComingUpFeedStore().read()
         // The gallery shows something for a new user too.
         let feed: ComingUpFeed? = context.isPreview && stored == nil ? ComingUpFeed.placeholder : stored
         completion(
-            ComingUpEntry(
+            ComingUpTimelineEntry(
                 date: .now,
                 feed: feed,
                 signedIn: context.isPreview || KeychainTokenStore().tokens() != nil
@@ -26,25 +26,32 @@ struct ComingUpProvider: TimelineProvider {
         )
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<ComingUpEntry>) -> Void) {
+    func getTimeline(in context: Context, completion: @escaping (Timeline<ComingUpTimelineEntry>) -> Void) {
         let feed = ComingUpFeedStore().read()
         let signedIn = KeychainTokenStore().tokens() != nil
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
         let midnights = (1...7).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
-        let entries = [ComingUpEntry(date: .now, feed: feed, signedIn: signedIn)]
-            + midnights.map { ComingUpEntry(date: $0, feed: feed, signedIn: signedIn) }
+        let entries = [ComingUpTimelineEntry(date: .now, feed: feed, signedIn: signedIn)]
+            + midnights.map { ComingUpTimelineEntry(date: $0, feed: feed, signedIn: signedIn) }
         completion(Timeline(entries: entries, policy: .atEnd))
     }
 }
 
-struct ComingUpEntry: TimelineEntry {
+struct ComingUpTimelineEntry: TimelineEntry {
     let date: Date
     let feed: ComingUpFeed?
     let signedIn: Bool
 
     /// What has not aired yet, as of this entry's day.
     var releases: [ComingUpFeed.Release] { feed?.upcoming(from: date) ?? [] }
+
+    /// The feed is from more than a week before this entry: it covers two
+    /// weeks, so by now series may have new episodes it does not know about.
+    var stale: Bool {
+        guard let feed else { return false }
+        return date.timeIntervalSince(feed.storedAt) > 7 * 24 * 60 * 60
+    }
 }
 
 extension ComingUpFeed {
@@ -98,13 +105,16 @@ struct ComingUpWidgetView: View {
 
     @Environment(\.widgetFamily) private var family
 
-    let entry: ComingUpEntry
+    let entry: ComingUpTimelineEntry
 
     var body: some View {
         if !entry.signedIn {
             WidgetMessage("Sign in to see what's next")
-        } else if entry.feed == nil {
+        } else if entry.feed == nil || (entry.stale && entry.releases.isEmpty) {
+            // Never fetched, or fetched so long ago that "nothing coming up"
+            // could be untrue: the app knows, the widget does not.
             WidgetMessage("Open Watch Guru to get started")
+                .widgetURL(ComingUpFeed.calendarLink)
         } else if let first = entry.releases.first {
             switch family {
             case .accessoryCircular:
@@ -116,11 +126,14 @@ struct ComingUpWidgetView: View {
                     .widgetURL(first.link)
             case .systemSmall:
                 NextRelease(release: first, now: entry.date).widgetURL(first.link)
+            // Rows counted to fit: a clipped last row reads as a rendering
+            // fault, not as a list that continues. Medium: heading and two
+            // rows of a 26 pt poster (39 pt); large: five of 30 pt (45 pt).
             case .systemMedium:
-                ReleaseList(releases: entry.releases, now: entry.date, rows: 3, posterWidth: 26)
+                ReleaseList(entry: entry, rows: 2, posterWidth: 26)
                     .widgetURL(ComingUpFeed.calendarLink)
             default:
-                ReleaseList(releases: entry.releases, now: entry.date, rows: 6, posterWidth: 34)
+                ReleaseList(entry: entry, rows: 5, posterWidth: 30)
                     .widgetURL(ComingUpFeed.calendarLink)
             }
         } else {
@@ -196,14 +209,15 @@ private struct NextRelease: View {
 /// release of it, like the list view of the app's calendar.
 private struct ReleaseList: View {
 
-    let releases: [ComingUpFeed.Release]
-    let now: Date
+    let entry: ComingUpTimelineEntry
     let rows: Int
     let posterWidth: CGFloat
 
+    private var now: Date { entry.date }
+
     var body: some View {
-        let shown = Array(releases.prefix(rows))
-        VStack(alignment: .leading, spacing: posterWidth > 30 ? 8 : 6) {
+        let shown = Array(entry.releases.prefix(rows))
+        VStack(alignment: .leading, spacing: 8) {
             Link(destination: ComingUpFeed.calendarLink) {
                 WidgetHeading("Coming Up")
             }
@@ -234,12 +248,6 @@ private struct ReleaseList: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
-                            if posterWidth > 30, let detail = release.detail {
-                                Text(verbatim: detail)
-                                    .font(.caption2)
-                                    .foregroundStyle(.tertiary)
-                                    .lineLimit(1)
-                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -248,6 +256,11 @@ private struct ReleaseList: View {
                 .foregroundStyle(.primary)
             }
             Spacer(minLength: 0)
+            if entry.stale, let feed = entry.feed {
+                Text("As of \(feed.storedAt.formatted(date: .abbreviated, time: .omitted))")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

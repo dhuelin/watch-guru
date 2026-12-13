@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -68,13 +67,12 @@ class UpNextWidget : GlanceAppWidget() {
      * pick, which is what makes resizing instant instead of a round trip
      * through `provideGlance`.
      */
-    override val sizeMode = SizeMode.Responsive(
-        setOf(
-            DpSize(140.dp, 100.dp),  // small: one episode on its still
-            DpSize(250.dp, 100.dp),  // medium: poster, episode, markable
-            DpSize(250.dp, 250.dp),  // large: several
-        )
-    )
+    /**
+     * The real size, not a bucket: the large size lists as many rows as fit
+     * the height the user gave it, since a clipped last row reads as a
+     * rendering fault rather than a list that continues.
+     */
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         // Loaded before provideContent, not inside it: the content lambda is
@@ -116,8 +114,7 @@ class UpNextWidget : GlanceAppWidget() {
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .background(GlanceTheme.colors.widgetBackground)
-                .cornerRadius(16.dp)
+                .widgetSurface(GlanceTheme.colors.widgetBackground)
                 // A tap opens the series shown (#226), or the app when there
                 // is none, so the empty and error states are a way in rather
                 // than a dead end.
@@ -144,7 +141,8 @@ class UpNextWidget : GlanceAppWidget() {
                     is UpNextWidgetState.Ready -> when {
                         tall -> {
                             WidgetHeading(context.getString(R.string.widget_up_next))
-                            state.entries.take(MaximumRows).forEach { entry ->
+                            val fit = rowsThatFit(LocalSize.current.height, heading = 18.dp, row = 58.dp)
+                            state.entries.take(fit.coerceAtMost(MaximumRows)).forEach { entry ->
                                 Spacer(GlanceModifier.height(10.dp))
                                 ListRow(entry, artwork.poster(entry))
                             }

@@ -11,7 +11,7 @@ import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -25,9 +25,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -60,13 +58,8 @@ import java.util.Locale
  */
 class ComingUpWidget : GlanceAppWidget() {
 
-    override val sizeMode = SizeMode.Responsive(
-        setOf(
-            DpSize(140.dp, 100.dp),  // small: the next release
-            DpSize(250.dp, 100.dp),  // medium: the next three
-            DpSize(250.dp, 250.dp),  // large: the next six
-        )
-    )
+    /** The real size, so the list holds as many rows as fit and none clipped. */
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val today = LocalDate.now()
@@ -94,14 +87,15 @@ class ComingUpWidget : GlanceAppWidget() {
         Column(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .background(GlanceTheme.colors.widgetBackground)
-                .cornerRadius(16.dp)
+                .widgetSurface(GlanceTheme.colors.widgetBackground)
                 .padding(12.dp)
                 .clickable(
-                    if (state is ComingUpWidgetState.SignedOut) {
-                        actionStartActivity<MainActivity>()
-                    } else {
-                        actionStartActivity(context.appLink(COMING_UP_PATH))
+                    when {
+                        state is ComingUpWidgetState.SignedOut -> actionStartActivity<MainActivity>()
+                        // Small shows one release: a tap opens that series, as on iOS.
+                        state is ComingUpWidgetState.Ready && !wide ->
+                            actionStartActivity(context.appLink("titles/${state.releases.first().first.titleId}"))
+                        else -> actionStartActivity(context.appLink(COMING_UP_PATH))
                     }
                 ),
         ) {
@@ -114,7 +108,9 @@ class ComingUpWidget : GlanceAppWidget() {
 
                 is ComingUpWidgetState.Ready -> if (wide) {
                     WidgetHeading(context.getString(R.string.widget_coming_up))
-                    val shown = state.releases.take(if (tall) MaximumRows else 3)
+                    val row = if (tall) 58.dp else 42.dp
+                    val fit = rowsThatFit(LocalSize.current.height, heading = 18.dp, row = row)
+                    val shown = state.releases.take(fit.coerceAtMost(MaximumRows))
                     shown.forEachIndexed { index, release ->
                         Spacer(GlanceModifier.height(if (tall) 10.dp else 6.dp))
                         val newDay = index == 0 || shown[index - 1].first.airDate != release.first.airDate
@@ -185,15 +181,17 @@ class ComingUpWidget : GlanceAppWidget() {
                 .clickable(actionStartActivity(context.appLink("titles/${release.first.titleId}"))),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Two lines allowed: "Aujourd'hui" or "Miércoles" at a large font
+            // wraps rather than being cut.
             Text(
                 text = day,
-                maxLines = 1,
+                maxLines = 2,
                 style = TextStyle(
                     color = GlanceTheme.colors.primary,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                 ),
-                modifier = GlanceModifier.width(72.dp),
+                modifier = GlanceModifier.width(76.dp),
             )
             WidgetPoster(poster, width = if (tall) 32.dp else 24.dp)
             Spacer(GlanceModifier.width(10.dp))
@@ -235,6 +233,13 @@ class ComingUpWidget : GlanceAppWidget() {
         const val COMING_UP_PATH = "coming-up"
     }
 }
+
+/**
+ * How many list rows fit below the heading in a widget of [height], with the
+ * 12 dp padding top and bottom; at least one.
+ */
+internal fun rowsThatFit(height: Dp, heading: Dp, row: Dp): Int =
+    ((height - 24.dp - heading) / row).toInt().coerceAtLeast(1)
 
 /** What the Coming up widget draws. */
 sealed interface ComingUpWidgetState {

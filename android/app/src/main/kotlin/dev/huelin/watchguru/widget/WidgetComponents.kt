@@ -16,6 +16,7 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.appwidget.LinearProgressIndicator
+import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
@@ -104,6 +105,20 @@ internal fun WidgetHeading(text: String, onImage: Boolean = false) {
             fontWeight = FontWeight.Medium,
         ),
     )
+}
+
+/**
+ * The widget's own background: Android 12's system corner radius and
+ * `appWidgetBackground`, so the launcher can animate it into the app; a fixed
+ * radius before that.
+ */
+internal fun GlanceModifier.widgetSurface(colour: androidx.glance.unit.ColorProvider): GlanceModifier {
+    val base = appWidgetBackground().background(colour)
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        base.cornerRadius(android.R.dimen.system_app_widget_background_radius)
+    } else {
+        base.cornerRadius(16.dp)
+    }
 }
 
 /** Every state that is not a list. */

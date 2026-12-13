@@ -57,10 +57,8 @@ struct UpNextBackground: View {
 
     var body: some View {
         if family == .systemSmall, entry.signedIn,
-           let image = WidgetArtworkImage.load(entry.first?.still) {
+           let image = WidgetArtworkImage.load(entry.first?.backdrop) {
             WidgetArtworkImage.picture(image)
-                .resizable()
-                .scaledToFill()
                 .overlay {
                     LinearGradient(
                         colors: [.black.opacity(0), .black.opacity(0.75)],
@@ -86,12 +84,12 @@ private struct Small: View {
     /// White on the photo; the system's own colours when there is no photo or
     /// the home screen is tinted and the photo is gone.
     private var overImage: Bool {
-        renderingMode == .fullColor && WidgetArtworkImage.load(episode.still) != nil
+        renderingMode == .fullColor && WidgetArtworkImage.exists(episode.backdrop)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            WidgetHeading("Up Next")
+            WidgetHeading("Up Next", onImage: overImage)
             Spacer(minLength: 0)
             Text(episode.title)
                 .font(.headline)
@@ -167,7 +165,7 @@ private struct Stack: View {
                 HStack(alignment: .center, spacing: 10) {
                     Link(destination: episode.link) {
                         HStack(spacing: 10) {
-                            PosterThumbnail(name: episode.poster, width: 40)
+                            PosterThumbnail(name: episode.poster, width: 34)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(episode.title)
                                     .font(.subheadline.weight(.semibold))
@@ -267,6 +265,7 @@ private struct MarkButton: View {
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(compact ? .circle : .capsule)
+        .foregroundStyle(Color.widgetOnAccent)
         .accessibilityLabel(Text("Mark \(episode.episodeCode) of \(episode.title) watched"))
     }
 }
@@ -289,6 +288,13 @@ private struct StaleNote: View {
 }
 
 extension WidgetFeed.Episode {
+
+    /// What the small size puts behind its text: the still, or the poster
+    /// when there is none, as after a mark from the widget moves a row up
+    /// whose still was never fetched.
+    var backdrop: String? {
+        WidgetArtworkImage.exists(still) ? still : poster
+    }
 
     /// Opens this series in the app (DeepLinks in the app target).
     var link: URL {
