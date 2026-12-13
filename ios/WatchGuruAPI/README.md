@@ -122,6 +122,7 @@ Class | Method | HTTP request | Description
 *TraktControllerAPI* | [**completeTrakt**](docs/TraktControllerAPI.md#completetrakt) | **POST** /api/v1/me/streaming-accounts/trakt/complete | 
 *TraktControllerAPI* | [**disconnectTrakt**](docs/TraktControllerAPI.md#disconnecttrakt) | **DELETE** /api/v1/me/streaming-accounts/trakt | 
 *TraktControllerAPI* | [**getTraktStatus**](docs/TraktControllerAPI.md#gettraktstatus) | **GET** /api/v1/me/streaming-accounts/trakt | 
+*TraktControllerAPI* | [**setTraktWatchlistSync**](docs/TraktControllerAPI.md#settraktwatchlistsync) | **PUT** /api/v1/me/streaming-accounts/trakt/watchlist-sync | 
 *TraktControllerAPI* | [**syncTrakt**](docs/TraktControllerAPI.md#synctrakt) | **POST** /api/v1/me/streaming-accounts/trakt/sync | 
 *WatchHistoryControllerAPI* | [**deleteWatchEvent**](docs/WatchHistoryControllerAPI.md#deletewatchevent) | **DELETE** /api/v1/me/watch-events/{eventId} | 
 *WatchHistoryControllerAPI* | [**getComingUp**](docs/WatchHistoryControllerAPI.md#getcomingup) | **GET** /api/v1/me/coming-up | 
@@ -219,6 +220,7 @@ Class | Method | HTTP request | Description
  - [SeriesProgress](docs/SeriesProgress.md)
  - [SessionResponse](docs/SessionResponse.md)
  - [SetFavourites](docs/SetFavourites.md)
+ - [SetWatchlistSync](docs/SetWatchlistSync.md)
  - [SharedListResponse](docs/SharedListResponse.md)
  - [SocialProfileResponse](docs/SocialProfileResponse.md)
  - [SocialStatusResponse](docs/SocialStatusResponse.md)
@@ -253,6 +255,7 @@ Class | Method | HTTP request | Description
  - [WatchEventResponse](docs/WatchEventResponse.md)
  - [WatchStats](docs/WatchStats.md)
  - [WatchlistItemResponse](docs/WatchlistItemResponse.md)
+ - [WatchlistSyncResponse](docs/WatchlistSyncResponse.md)
 
 
 <a id="documentation-for-authorization"></a>

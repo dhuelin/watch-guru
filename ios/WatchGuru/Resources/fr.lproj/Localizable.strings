@@ -984,3 +984,19 @@
 "The link stops working for everyone who has it. Sharing again makes a new link." = "Le lien cessera de fonctionner pour tous ceux qui l'ont. Un nouveau partage crée un nouveau lien.";
 "This list is no longer shared" = "Cette liste n'est plus partagée";
 "Ask whoever sent it for a new link." = "Demandez un nouveau lien à la personne qui vous l'a envoyée.";
+
+/* Trakt: two-way Watchlist sync (#305) */
+"Sync Watchlist" = "Synchroniser « À voir »";
+"Watchlist synced %@" = "« À voir » synchronisé %@";
+"Keeps your Watchlist and your Trakt watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist." = "Garde ta liste « À voir » et ta watchlist Trakt identiques, dans les deux sens. À l'activation, ce qui manque de chaque côté est ajouté et rien n'est retiré. Les titres que tu regardes ou as vus ne reviennent jamais dans « À voir ».";
+"Added to your Watchlist: %lld" = "Ajoutés à « À voir » : %lld";
+"Taken off your Watchlist: %lld" = "Retirés de « À voir » : %lld";
+"Added to Trakt: %lld" = "Ajoutés à Trakt : %lld";
+"Taken off Trakt: %lld" = "Retirés de Trakt : %lld";
+"Nothing to change" = "Rien à changer";
+"Syncing" = "Synchronisation";
+"Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be." = "La plus grande partie de ta watchlist Trakt a disparu d'un coup, donc rien n'a encore été retiré de « À voir ». Si elle manque toujours lors d'une synchronisation ultérieure, ce sera fait.";
+"Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Ta watchlist Trakt est pleine, donc certains titres n'ont pas pu y être ajoutés. Rien n'a été retiré de ta liste « À voir » ici.";
+"Some titles on your Trakt watchlist could not be found and were left out." = "Certains titres de ta watchlist Trakt sont introuvables et ont été ignorés.";
+"The last Watchlist sync with Trakt did not work. The next sync tries again." = "La dernière synchronisation de « À voir » avec Trakt n'a pas fonctionné. La prochaine réessaiera.";
+"Couldn't change Sync Watchlist. Try again." = "Impossible de modifier « Synchroniser À voir ». Réessaie.";

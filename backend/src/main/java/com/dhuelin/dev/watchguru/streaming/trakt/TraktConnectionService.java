@@ -50,6 +50,7 @@ public class TraktConnectionService {
     private final PublicUrlProperties urls;
     private final JsonMapper json;
     private final Clock clock;
+    private final TraktWatchlistSync watchlistSync;
 
     public TraktConnectionService(LinkedStreamingAccountRepository accounts,
                                   StreamingServiceRepository services,
@@ -60,7 +61,9 @@ public class TraktConnectionService {
                                   TraktProperties properties,
                                   PublicUrlProperties urls,
                                   JsonMapper json,
-                                  Clock clock) {
+                                  Clock clock,
+                                  TraktWatchlistSync watchlistSync) {
+        this.watchlistSync = watchlistSync;
         this.accounts = accounts;
         this.services = services;
         this.users = users;
@@ -198,6 +201,11 @@ public class TraktConnectionService {
             account.setSyncEnabled(false);
             account.setStatus(LinkStatus.DISCONNECTED);
             accounts.save(account);
+            // A reconnect starts with the watchlist switch off (#305): it may
+            // be a different Trakt account, which must not be written to unasked.
+            // Turned off rather than deleted, so the row's version keeps rising
+            // and a run still going cannot write its result over a new one.
+            watchlistSync.setEnabled(account, false);
         });
     }
 

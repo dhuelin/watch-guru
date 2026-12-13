@@ -975,3 +975,19 @@
 "The link stops working for everyone who has it. Sharing again makes a new link." = "Der Link funktioniert dann für niemanden mehr. Teilst du erneut, entsteht ein neuer Link.";
 "This list is no longer shared" = "Diese Liste wird nicht mehr geteilt";
 "Ask whoever sent it for a new link." = "Bitte die Person, die sie geschickt hat, um einen neuen Link.";
+
+/* Trakt: two-way Watchlist sync (#305) */
+"Sync Watchlist" = "Merkliste synchronisieren";
+"Watchlist synced %@" = "Merkliste synchronisiert %@";
+"Keeps your Watchlist and your Trakt watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist." = "Hält deine Merkliste und deine Watchlist auf Trakt in beide Richtungen gleich. Beim Einschalten wird auf jeder Seite ergänzt, was fehlt, und nichts entfernt. Titel, die du gerade schaust oder gesehen hast, kommen nie zurück auf die Merkliste.";
+"Added to your Watchlist: %lld" = "Zur Merkliste hinzugefügt: %lld";
+"Taken off your Watchlist: %lld" = "Von der Merkliste entfernt: %lld";
+"Added to Trakt: %lld" = "Zu Trakt hinzugefügt: %lld";
+"Taken off Trakt: %lld" = "Von Trakt entfernt: %lld";
+"Nothing to change" = "Nichts zu ändern";
+"Syncing" = "Wird synchronisiert";
+"Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be." = "Der größte Teil deiner Trakt-Watchlist war auf einmal weg, deshalb wurde noch nichts von deiner Merkliste entfernt. Fehlt er bei einer späteren Synchronisierung immer noch, wird er entfernt.";
+"Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Deine Trakt-Watchlist ist voll, deshalb konnten einige Titel dort nicht hinzugefügt werden. Von deiner Merkliste hier wurde nichts entfernt.";
+"Some titles on your Trakt watchlist could not be found and were left out." = "Einige Titel auf deiner Trakt-Watchlist wurden nicht gefunden und ausgelassen.";
+"The last Watchlist sync with Trakt did not work. The next sync tries again." = "Die letzte Synchronisierung der Merkliste mit Trakt hat nicht geklappt. Die nächste versucht es erneut.";
+"Couldn't change Sync Watchlist. Try again." = "„Merkliste synchronisieren“ konnte nicht geändert werden. Versuch es noch einmal.";

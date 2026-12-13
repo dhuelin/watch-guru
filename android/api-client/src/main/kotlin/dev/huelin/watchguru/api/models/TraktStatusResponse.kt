@@ -25,6 +25,7 @@ package dev.huelin.watchguru.api.models
 
 import dev.huelin.watchguru.api.models.LinkedAccountResponse
 import dev.huelin.watchguru.api.models.SyncRunResponse
+import dev.huelin.watchguru.api.models.WatchlistSyncResponse
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -35,6 +36,7 @@ import kotlinx.serialization.Contextual
  *
  * @param connected 
  * @param recentRuns 
+ * @param watchlistSync 
  * @param account 
  */
 @Serializable
@@ -46,6 +48,9 @@ data class TraktStatusResponse (
 
     @SerialName(value = "recentRuns")
     val recentRuns: kotlin.collections.List<SyncRunResponse>,
+
+    @SerialName(value = "watchlistSync")
+    val watchlistSync: WatchlistSyncResponse,
 
     @SerialName(value = "account")
     val account: LinkedAccountResponse? = null

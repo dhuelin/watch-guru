@@ -1071,4 +1071,19 @@
     <string name="lists_no_longer_shared">Esta lista ya no se comparte</string>
     <string name="lists_no_longer_shared_detail">Pide un enlace nuevo a quien te la envió.</string>
     <string name="lists_shared_empty">Aún no hay títulos</string>
+    <!-- Trakt: two-way Watchlist sync (#305) -->
+    <string name="trakt_watchlist_sync">Sincronizar Pendientes</string>
+    <string name="trakt_watchlist_synced">Pendientes sincronizados %1$s</string>
+    <string name="trakt_watchlist_sync_explainer">Mantiene iguales tus Pendientes y tu watchlist de Trakt, en ambos sentidos. Al activarlo se añade lo que falta en cada lado y no se quita nada. Los títulos que estás viendo o ya viste nunca vuelven a Pendientes.</string>
+    <string name="trakt_watchlist_added_here">Añadidos a Pendientes: %1$d</string>
+    <string name="trakt_watchlist_removed_here">Quitados de Pendientes: %1$d</string>
+    <string name="trakt_watchlist_added_there">Añadidos a Trakt: %1$d</string>
+    <string name="trakt_watchlist_removed_there">Quitados de Trakt: %1$d</string>
+    <string name="trakt_watchlist_no_changes">Nada que cambiar</string>
+    <string name="trakt_watchlist_syncing">Sincronizando</string>
+    <string name="trakt_watchlist_notice_held_back">Desapareció de golpe la mayor parte de tu watchlist de Trakt, así que todavía no se quitó nada de Pendientes. Si sigue faltando en una sincronización posterior, se quitará.</string>
+    <string name="trakt_watchlist_notice_full">Tu watchlist de Trakt está llena, así que algunos títulos no se pudieron añadir allí. No se quitó nada de tus Pendientes aquí.</string>
+    <string name="trakt_watchlist_notice_unmatched">Algunos títulos de tu watchlist de Trakt no se encontraron y se omitieron.</string>
+    <string name="trakt_watchlist_notice_failed">La última sincronización de Pendientes con Trakt no funcionó. La próxima lo volverá a intentar.</string>
+    <string name="trakt_watchlist_sync_failed">No se pudo cambiar «Sincronizar Pendientes». Inténtalo de nuevo.</string>
 </resources>

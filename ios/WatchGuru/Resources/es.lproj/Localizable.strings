@@ -984,3 +984,19 @@
 "The link stops working for everyone who has it. Sharing again makes a new link." = "El enlace dejará de funcionar para todos los que lo tengan. Si vuelves a compartirla, se creará un enlace nuevo.";
 "This list is no longer shared" = "Esta lista ya no se comparte";
 "Ask whoever sent it for a new link." = "Pide un enlace nuevo a quien te la envió.";
+
+/* Trakt: two-way Watchlist sync (#305) */
+"Sync Watchlist" = "Sincronizar Pendientes";
+"Watchlist synced %@" = "Pendientes sincronizados %@";
+"Keeps your Watchlist and your Trakt watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist." = "Mantiene iguales tus Pendientes y tu watchlist de Trakt, en ambos sentidos. Al activarlo se añade lo que falta en cada lado y no se quita nada. Los títulos que estás viendo o ya viste nunca vuelven a Pendientes.";
+"Added to your Watchlist: %lld" = "Añadidos a Pendientes: %lld";
+"Taken off your Watchlist: %lld" = "Quitados de Pendientes: %lld";
+"Added to Trakt: %lld" = "Añadidos a Trakt: %lld";
+"Taken off Trakt: %lld" = "Quitados de Trakt: %lld";
+"Nothing to change" = "Nada que cambiar";
+"Syncing" = "Sincronizando";
+"Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be." = "Desapareció de golpe la mayor parte de tu watchlist de Trakt, así que todavía no se quitó nada de Pendientes. Si sigue faltando en una sincronización posterior, se quitará.";
+"Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Tu watchlist de Trakt está llena, así que algunos títulos no se pudieron añadir allí. No se quitó nada de tus Pendientes aquí.";
+"Some titles on your Trakt watchlist could not be found and were left out." = "Algunos títulos de tu watchlist de Trakt no se encontraron y se omitieron.";
+"The last Watchlist sync with Trakt did not work. The next sync tries again." = "La última sincronización de Pendientes con Trakt no funcionó. La próxima lo volverá a intentar.";
+"Couldn't change Sync Watchlist. Try again." = "No se pudo cambiar «Sincronizar Pendientes». Inténtalo de nuevo.";

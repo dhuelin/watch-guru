@@ -612,6 +612,16 @@ actor WatchGuruClient {
         try await run { try await TraktControllerAPI.syncTrakt(apiConfiguration: $0) }
     }
 
+    /// Turns two-way Watchlist sync with Trakt on or off (#305). Turning it
+    /// on starts the first sync on the server in the background; the status
+    /// that comes back says it is running.
+    func setTraktWatchlistSync(enabled: Bool) async throws(APIFailure) -> TraktStatusResponse {
+        try await run {
+            try await TraktControllerAPI.setTraktWatchlistSync(
+                setWatchlistSync: SetWatchlistSync(enabled: enabled), apiConfiguration: $0)
+        }
+    }
+
     func disconnectTrakt() async throws(APIFailure) {
         try await runVoid { try await TraktControllerAPI.disconnectTrakt(apiConfiguration: $0) }
     }

@@ -28,6 +28,7 @@ import dev.huelin.watchguru.api.models.MediaServerConnectionResponse
 import dev.huelin.watchguru.api.models.MediaServerStatusResponse
 import dev.huelin.watchguru.api.models.NotificationSettingsResponse
 import dev.huelin.watchguru.api.models.RegisterDevice
+import dev.huelin.watchguru.api.models.SetWatchlistSync
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.SyncResultResponse
 import dev.huelin.watchguru.api.models.UpdateWatchEvent
@@ -317,6 +318,14 @@ class WatchGuruRepository(
     suspend fun syncTrakt(): ApiResult<SyncResultResponse> = call { trakt.syncTrakt() }
 
     suspend fun disconnectTrakt(): ApiResult<Unit> = call { trakt.disconnectTrakt() }
+
+    /**
+     * Turns two-way Watchlist sync with Trakt on or off (#305). Turning it on
+     * starts the first sync on the server in the background; the status that
+     * comes back says it is running.
+     */
+    suspend fun setTraktWatchlistSync(enabled: Boolean): ApiResult<TraktStatusResponse> =
+        call { trakt.setTraktWatchlistSync(SetWatchlistSync(enabled = enabled)) }
 
     /** Whether a Plex account is signed in, and what its last few syncs did. */
     suspend fun plexAccountStatus(): ApiResult<PlexAccountStatusResponse> =

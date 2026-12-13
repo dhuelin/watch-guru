@@ -984,3 +984,19 @@
 "The link stops working for everyone who has it. Sharing again makes a new link." = "The link stops working for everyone who has it. Sharing again makes a new link.";
 "This list is no longer shared" = "This list is no longer shared";
 "Ask whoever sent it for a new link." = "Ask whoever sent it for a new link.";
+
+/* Trakt: two-way Watchlist sync (#305) */
+"Sync Watchlist" = "Sync Watchlist";
+"Watchlist synced %@" = "Watchlist synced %@";
+"Keeps your Watchlist and your Trakt watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist." = "Keeps your Watchlist and your Trakt watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist.";
+"Added to your Watchlist: %lld" = "Added to your Watchlist: %lld";
+"Taken off your Watchlist: %lld" = "Taken off your Watchlist: %lld";
+"Added to Trakt: %lld" = "Added to Trakt: %lld";
+"Taken off Trakt: %lld" = "Taken off Trakt: %lld";
+"Nothing to change" = "Nothing to change";
+"Syncing" = "Syncing";
+"Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be." = "Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be.";
+"Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here.";
+"Some titles on your Trakt watchlist could not be found and were left out." = "Some titles on your Trakt watchlist could not be found and were left out.";
+"The last Watchlist sync with Trakt did not work. The next sync tries again." = "The last Watchlist sync with Trakt did not work. The next sync tries again.";
+"Couldn't change Sync Watchlist. Try again." = "Couldn't change Sync Watchlist. Try again.";

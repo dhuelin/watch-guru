@@ -12,17 +12,20 @@ public struct TraktStatusResponse: Sendable, Codable, Hashable {
     public var account: LinkedAccountResponse?
     public var connected: Bool
     public var recentRuns: [SyncRunResponse]
+    public var watchlistSync: WatchlistSyncResponse
 
-    public init(account: LinkedAccountResponse? = nil, connected: Bool, recentRuns: [SyncRunResponse]) {
+    public init(account: LinkedAccountResponse? = nil, connected: Bool, recentRuns: [SyncRunResponse], watchlistSync: WatchlistSyncResponse) {
         self.account = account
         self.connected = connected
         self.recentRuns = recentRuns
+        self.watchlistSync = watchlistSync
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case account
         case connected
         case recentRuns
+        case watchlistSync
     }
 
     // Encodable protocol methods
@@ -32,6 +35,7 @@ public struct TraktStatusResponse: Sendable, Codable, Hashable {
         try container.encodeIfPresent(account, forKey: .account)
         try container.encode(connected, forKey: .connected)
         try container.encode(recentRuns, forKey: .recentRuns)
+        try container.encode(watchlistSync, forKey: .watchlistSync)
     }
 }
 
