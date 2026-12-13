@@ -41,19 +41,31 @@ struct TitleContextMenu<Preview: View>: ViewModifier {
     /// What a tap on the preview does: open the title.
     let open: () -> Void
     @ViewBuilder let preview: () -> Preview
+    /// Whether the title's picture is lifted out of it: the title itself is
+    /// hidden meanwhile, as UIKit hides a view it lifts (#297). Left on
+    /// screen, it showed through under the lifting picture, its pressed
+    /// tint included, and the text read twice.
+    @State private var isLifted = false
 
     func body(content: Content) -> some View {
-        content.background {
-            MenuAnchor(
-                menu: TitleMenu(
-                    isEnabled: isEnabled,
-                    cornerRadius: cornerRadius,
-                    items: items,
-                    open: open,
-                    preview: { AnyView(preview()) }
+        content
+            .opacity(isLifted ? 0 : 1)
+            .background {
+                MenuAnchor(
+                    menu: TitleMenu(
+                        isEnabled: isEnabled,
+                        cornerRadius: cornerRadius,
+                        items: items,
+                        open: open,
+                        preview: { AnyView(preview()) },
+                        setLifted: { lifted in
+                            var instant = Transaction()
+                            instant.disablesAnimations = true
+                            withTransaction(instant) { isLifted = lifted }
+                        }
+                    )
                 )
-            )
-        }
+            }
     }
 }
 
@@ -71,6 +83,8 @@ private struct TitleMenu {
     let items: () -> [TitleMenuItem]
     let open: () -> Void
     let preview: () -> AnyView
+    /// Hides the title while its picture is lifted, and shows it again.
+    let setLifted: (Bool) -> Void
 }
 
 private struct MenuAnchor: UIViewRepresentable {
@@ -158,6 +172,13 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
     /// closes: by then the window holds the menu's blur as well. An image,
     /// so each preview gets a fresh view of its own.
     private var snapshot: UIImage?
+    /// The title hidden under its lifted picture, given back when the
+    /// interaction ends. Strong, so a title scrolled away meanwhile is still
+    /// shown again once its cell is reused.
+    private var lifted: MenuAnchorView?
+    /// The configuration of the interaction under way. The end of an earlier
+    /// one, finishing late, must not give back or forget a newer one's title.
+    private var current: UIContextMenuConfiguration?
 
     /// The scroll view's registry, made and installed on first use.
     static func of(_ scrollView: UIScrollView) -> MenuRegistry {
@@ -212,7 +233,13 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
         snapshot = UIGraphicsImageRenderer(bounds: rect).image { _ in
             view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
         }
-        return UIContextMenuConfiguration(
+        // A menu still open on another title (a quick second press) gives its
+        // title back first.
+        if let lifted, lifted !== anchor { lifted.menu?.setLifted(false) }
+        lifted = anchor
+        // After the picture is taken, so the picture still shows the title.
+        menu.setLifted(true)
+        let configuration = UIContextMenuConfiguration(
             identifier: nil,
             // UIKit calls both on the main thread; the SDK does not say so in
             // their types. The registry is main-actor bound, so Sendable.
@@ -223,6 +250,8 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
                 MainActor.assumeIsolated { self?.activeMenu() }
             }
         )
+        current = configuration
+        return configuration
     }
 
     /// A tap on the preview: the title opens as the preview pops away, as a
@@ -243,16 +272,22 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
         willEndFor configuration: UIContextMenuConfiguration,
         animator: (any UIContextMenuInteractionAnimating)?
     ) {
+        // By identity: the configuration itself is not Sendable.
+        let ended = ObjectIdentifier(configuration)
         if let animator {
             animator.addCompletion { [weak self] in
-                MainActor.assumeIsolated { self?.release() }
+                MainActor.assumeIsolated { self?.release(ended) }
             }
         } else {
-            release()
+            release(ended)
         }
     }
 
-    private func release() {
+    private func release(_ ended: ObjectIdentifier) {
+        guard let current, ObjectIdentifier(current) == ended else { return }
+        self.current = nil
+        lifted?.menu?.setLifted(false)
+        lifted = nil
         snapshot = nil
         active = nil
     }

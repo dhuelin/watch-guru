@@ -329,85 +329,19 @@ private fun ProfileAndSearch(
     onOpenQuizzes: () -> Unit,
     modifier: Modifier,
 ) {
+    // While a search is typed, only the search and what it found (#299): the
+    // profile, requests and quizzes above the field pushed the results away.
+    val searching = query.isNotEmpty()
     LazyColumn(modifier = modifier) {
-        item(key = "header") {
-            OwnHeader(own, onOpenFollowers = onOpenFollowers, onOpenFollowing = onOpenFollowing)
-        }
-        if (own.hidden) {
-            item(key = "hidden") { Notice(stringResource(R.string.social_hidden_notice)) }
-        }
-        if (!own.guidelinesAccepted) {
-            item(key = "guidelines") {
-                Notice(
-                    text = stringResource(R.string.social_guidelines_updated),
-                    action = stringResource(R.string.social_review),
-                    onAction = onEditProfile,
-                )
-            }
-        }
-        // Shown whenever there could be requests, so where to find them is
-        // learnt before the first one arrives.
-        if (own.pendingRequests > 0 || own.visibility == Visibility.APPROVED) {
-            item(key = "requests") {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.social_requests)) },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (own.pendingRequests > 0) {
-                                Badge { Text(own.pendingRequests.toString()) }
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
-                        }
-                    },
-                    modifier = Modifier.clickable(onClick = onOpenRequests),
-                )
-            }
-        }
-        // Always there once one may use Friends: recommendations come from
-        // the people one follows, and this is where they will be.
-        if (own.guidelinesAccepted) {
-            item(key = "recommendations") {
-                val unseen = own.unseenRecommendations
-                val unseenText = if (unseen > 0) {
-                    pluralStringResource(R.plurals.social_recommendations_unseen, unseen, unseen)
-                } else {
-                    null
-                }
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.social_recommendations)) },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (unseen > 0) {
-                                Badge { Text(unseen.toString()) }
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
-                        }
-                    },
-                    modifier = Modifier
-                        .clickable(
-                            onClickLabel = stringResource(R.string.social_recommendations_open),
-                            role = Role.Button,
-                            onClick = onOpenRecommendations,
-                        )
-                        .semantics { if (unseenText != null) stateDescription = unseenText },
-                )
-            }
-        }
-        item(key = "quizzes") {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.social_quizzes)) },
-                supportingContent = { Text(stringResource(R.string.social_quizzes_subtitle)) },
-                leadingContent = { Icon(Icons.Outlined.Quiz, contentDescription = null) },
-                trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
-                modifier = Modifier.clickable(
-                    onClickLabel = stringResource(R.string.social_quizzes_open),
-                    role = Role.Button,
-                    onClick = onOpenQuizzes,
-                ),
-            )
-        }
+        if (!searching) profileItems(
+            own = own,
+            onEditProfile = onEditProfile,
+            onOpenFollowers = onOpenFollowers,
+            onOpenFollowing = onOpenFollowing,
+            onOpenRequests = onOpenRequests,
+            onOpenRecommendations = onOpenRecommendations,
+            onOpenQuizzes = onOpenQuizzes,
+        )
         item(key = "search") {
             OutlinedTextField(
                 value = query,
@@ -471,6 +405,96 @@ private fun ProfileAndSearch(
                 }
             }
         }
+    }
+}
+
+/** The own profile, requests, recommendations and quizzes above the search. */
+private fun LazyListScope.profileItems(
+    own: OwnSocialProfileResponse,
+    onEditProfile: () -> Unit,
+    onOpenFollowers: () -> Unit,
+    onOpenFollowing: () -> Unit,
+    onOpenRequests: () -> Unit,
+    onOpenRecommendations: () -> Unit,
+    onOpenQuizzes: () -> Unit,
+) {
+    item(key = "header") {
+        OwnHeader(own, onOpenFollowers = onOpenFollowers, onOpenFollowing = onOpenFollowing)
+    }
+    if (own.hidden) {
+        item(key = "hidden") { Notice(stringResource(R.string.social_hidden_notice)) }
+    }
+    if (!own.guidelinesAccepted) {
+        item(key = "guidelines") {
+            Notice(
+                text = stringResource(R.string.social_guidelines_updated),
+                action = stringResource(R.string.social_review),
+                onAction = onEditProfile,
+            )
+        }
+    }
+    // Shown whenever there could be requests, so where to find them is
+    // learnt before the first one arrives.
+    if (own.pendingRequests > 0 || own.visibility == Visibility.APPROVED) {
+        item(key = "requests") {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.social_requests)) },
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (own.pendingRequests > 0) {
+                            Badge { Text(own.pendingRequests.toString()) }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                    }
+                },
+                modifier = Modifier.clickable(onClick = onOpenRequests),
+            )
+        }
+    }
+    // Always there once one may use Friends: recommendations come from
+    // the people one follows, and this is where they will be.
+    if (own.guidelinesAccepted) {
+        item(key = "recommendations") {
+            val unseen = own.unseenRecommendations
+            val unseenText = if (unseen > 0) {
+                pluralStringResource(R.plurals.social_recommendations_unseen, unseen, unseen)
+            } else {
+                null
+            }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.social_recommendations)) },
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (unseen > 0) {
+                            Badge { Text(unseen.toString()) }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                    }
+                },
+                modifier = Modifier
+                    .clickable(
+                        onClickLabel = stringResource(R.string.social_recommendations_open),
+                        role = Role.Button,
+                        onClick = onOpenRecommendations,
+                    )
+                    .semantics { if (unseenText != null) stateDescription = unseenText },
+            )
+        }
+    }
+    item(key = "quizzes") {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.social_quizzes)) },
+            supportingContent = { Text(stringResource(R.string.social_quizzes_subtitle)) },
+            leadingContent = { Icon(Icons.Outlined.Quiz, contentDescription = null) },
+            trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
+            modifier = Modifier.clickable(
+                onClickLabel = stringResource(R.string.social_quizzes_open),
+                role = Role.Button,
+                onClick = onOpenQuizzes,
+            ),
+        )
     }
 }
 

@@ -82,3 +82,33 @@ enum ViewState<Value> {
         }
     }
 }
+
+/// A screen's first load, tried again quietly before it gives up (#298).
+///
+/// Only a first load, when there is nothing on screen to keep: a refresh
+/// that fails keeps the screen's content instead. At launch one failure is
+/// often passing (the session being renewed alongside other calls, the
+/// server just started), and an error page with Retry as the very first
+/// thing a user sees is worse than a skeleton for a few seconds more.
+/// Offline is not tried again: the cache already answered what it could,
+/// and saying so straight away is the honest answer.
+enum FirstLoad {
+    static let retryDelays: [Duration] = [.seconds(1), .seconds(3)]
+
+    static func retrying<T>(
+        delays: [Duration] = retryDelays,
+        _ operation: () async throws(APIFailure) -> T
+    ) async throws(APIFailure) -> T {
+        var attempt = 0
+        while true {
+            do {
+                return try await operation()
+            } catch {
+                guard attempt < delays.count, error != .offline, !Task.isCancelled else { throw error }
+                try? await Task.sleep(for: delays[attempt])
+                guard !Task.isCancelled else { throw error }
+                attempt += 1
+            }
+        }
+    }
+}

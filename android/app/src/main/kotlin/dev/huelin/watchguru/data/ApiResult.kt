@@ -83,3 +83,28 @@ private fun failureFor(status: Int, message: String?): ApiResult.Failure = when 
     502, 503 -> ApiResult.Failure.Upstream
     else -> ApiResult.Failure.Unexpected(status, message)
 }
+
+/** How long a first load waits before each quiet retry (#298). */
+val FIRST_LOAD_RETRY_DELAYS_MS = listOf(1_000L, 3_000L)
+
+/**
+ * A screen's first load, tried again quietly before it gives up (#298).
+ *
+ * Only for a first load, when there is nothing on screen to keep. At launch one
+ * failure is often passing (the session being renewed alongside other calls,
+ * the server just started), and an error page with Retry as the first thing a
+ * user sees is worse than the skeleton for a few seconds more. Offline is not
+ * retried: the cache already answered what it could.
+ */
+suspend fun <T> retryingFirstLoad(
+    delaysMs: List<Long> = FIRST_LOAD_RETRY_DELAYS_MS,
+    block: suspend () -> ApiResult<T>,
+): ApiResult<T> {
+    var result = block()
+    for (delayMs in delaysMs) {
+        if (result !is ApiResult.Failure || result is ApiResult.Failure.Offline) return result
+        kotlinx.coroutines.delay(delayMs)
+        result = block()
+    }
+    return result
+}

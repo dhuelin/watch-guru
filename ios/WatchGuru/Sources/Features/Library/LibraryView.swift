@@ -48,6 +48,10 @@ struct LibraryView: View {
                 seenWatchRevision = session.watchRevision
                 model = created
                 await created.load()
+            } else if let model, case .loading = model.state {
+                // A first load cut short by leaving the tab is tried again
+                // (#298).
+                await model.load()
             }
         }
         // Episodes marked elsewhere, or brought in by a Plex or Trakt sync,

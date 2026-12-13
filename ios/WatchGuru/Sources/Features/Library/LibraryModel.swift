@@ -34,9 +34,20 @@ final class LibraryModel {
         }
 
         do {
-            let items = try await offline.library(status: filter)
+            let offline = offline
+            let filter = filter
+            let items = state.value == nil
+                ? try await FirstLoad.retrying { () async throws(APIFailure) in
+                    try await offline.library(status: filter)
+                }
+                : try await offline.library(status: filter)
             state = items.isEmpty ? .empty : .content(items)
         } catch {
+            // Cut short, not failed (#298): see HomeModel.load.
+            if Task.isCancelled {
+                if case .refreshing(let current) = state { state = .content(current) }
+                return
+            }
             // A failed refresh of a library that is on screen keeps the
             // library: what was loaded a minute ago is worth more than an
             // error page in its place.

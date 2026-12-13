@@ -140,6 +140,10 @@ struct HomeView: View {
                 }
                 model = created
                 await created.load()
+            } else if let model, case .loading = model.state {
+                // A first load cut short (the screen went away, or the app
+                // went inactive for a launch prompt) is tried again (#298).
+                await model.load()
             }
         }
         // A mark made on a title screen, beside this list on an iPad or behind

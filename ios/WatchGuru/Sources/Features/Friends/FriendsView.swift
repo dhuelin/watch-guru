@@ -12,6 +12,9 @@ struct FriendsView: View {
     @Environment(\.openURL) private var openURL
     @State private var state: ViewState<SocialStatusResponse> = .loading
     @State private var query = ""
+    /// Whether the search field is active: the screen then shows only the
+    /// search (#299).
+    @State private var searchPresented = false
     @State private var results: ViewState<[SocialUserResponse]> = .empty
     @State private var editing = false
     @State private var confirmingLeave = false
@@ -153,6 +156,11 @@ struct FriendsView: View {
     private func profile(_ own: OwnSocialProfileResponse, status: SocialStatusResponse) -> some View {
         List {
             Group {
+            // While searching, only the search and what it found (#299): the
+            // profile, requests and feed above the results hid them.
+            if isSearching {
+                searchSection
+            } else {
             Section {
                 HStack(spacing: 16) {
                     Avatar(name: own.name, handle: own.handle, size: 64)
@@ -236,18 +244,18 @@ struct FriendsView: View {
                     }
                 }
             }
-            // Nothing typed: what the people one follows have been watching.
-            if query.isEmpty, !own.hidden, own.guidelinesAccepted {
+            // Not searching: what the people one follows have been watching.
+            if !own.hidden, own.guidelinesAccepted {
                 feedSection(own)
             }
-            searchSection
+            }
             }
             // Every row on the card colour, so the profile rows and the feed's
             // cards are one tone in dark mode too. Rows that set their own
             // background (the people rail) keep it.
             .listRowBackground(Color.cardBackground)
         }
-        .searchable(text: $query, prompt: "Search by name or @handle")
+        .searchable(text: $query, isPresented: $searchPresented, prompt: "Search by name or @handle")
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .task(id: query) { await search() }
@@ -397,6 +405,8 @@ struct FriendsView: View {
             failure = error.socialMessage
         }
     }
+
+    private var isSearching: Bool { searchPresented || !query.isEmpty }
 
     @ViewBuilder
     private var searchSection: some View {

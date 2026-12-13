@@ -39,11 +39,23 @@ final class HomeModel {
         }
 
         do {
-            let entries = try await offline.upNext()
+            let offline = offline
+            let entries = previous == nil
+                ? try await FirstLoad.retrying { () async throws(APIFailure) in try await offline.upNext() }
+                : try await offline.upNext()
             guard generation == loadGeneration else { return }
             state = entries.isEmpty ? .empty : .content(entries)
         } catch {
             guard generation == loadGeneration else { return }
+            // Cut short, not failed (#298): the task that asked went away
+            // (the screen left, or the app went inactive for a moment at
+            // launch). The request ends as "cancelled", which is nothing to
+            // tell anyone; the next load is coming, and the screen asks again
+            // when it reappears without content.
+            if Task.isCancelled {
+                state = previous.map { .content($0) } ?? .loading
+                return
+            }
             // A failed refresh keeps the cards on screen: this also runs
             // quietly every few minutes, and a blip on the network must not
             // swap Up Next for an error page.
