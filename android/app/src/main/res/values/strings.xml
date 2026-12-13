@@ -1023,4 +1023,15 @@
         <item quantity="one">Longest streak: %d day</item>
         <item quantity="other">Longest streak: %d days</item>
     </plurals>
+    <!-- Sharing a list (#295) -->
+    <string name="lists_share">Share list</string>
+    <string name="lists_share_ellipsis">Share list…</string>
+    <string name="lists_stop_sharing">Stop sharing</string>
+    <string name="lists_share_confirm_title">Share this list?</string>
+    <string name="lists_share_confirm_message">Anyone signed in to Watch Guru who has the link can see this list, its notes and your Friends name. You can stop sharing at any time.</string>
+    <string name="lists_shared_title">Shared list</string>
+    <string name="lists_your_list">Your list</string>
+    <string name="lists_by_handle">By %1$s (@%2$s)</string>
+    <string name="lists_by">By %1$s</string>
+    <string name="lists_share_confirm_action">Share</string>
 </resources>

@@ -84,3 +84,15 @@ test("the edge keeps a page 4 minutes, keyed by the lower-case handle", async ()
   assert.equal(calls.length, 1);
   assert.equal(hit.headers.get("Cache-Control"), "private, max-age=60");
 });
+
+test("a shared list link hands over to the app without calling the API", async () => {
+  api(200, body);
+  const res = await worker.fetch(get("/l/AbC-def_123456789012"), env);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("X-Robots-Tag"), "noindex");
+  const html = await res.text();
+  assert.ok(html.includes('href="watchguru://lists/shared/AbC-def_123456789012"'));
+  assert.equal(calls.length, 0);
+  const bad = await worker.fetch(get("/l/short"), env);
+  assert.equal(bad.status, 404);
+});

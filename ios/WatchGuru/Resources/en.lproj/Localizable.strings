@@ -969,3 +969,14 @@
 "Not available with “Only me”. Choose who can follow you above." = "Not available with “Only me”. Choose who can follow you above.";
 "Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it." = "Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it.";
 "Share profile" = "Share profile";
+
+/* Sharing a list (#295) */
+"Share list" = "Share list";
+"Share list…" = "Share list…";
+"Stop sharing" = "Stop sharing";
+"Share this list?" = "Share this list?";
+"Anyone signed in to Watch Guru who has the link can see this list, its notes and your Friends name. You can stop sharing at any time." = "Anyone signed in to Watch Guru who has the link can see this list, its notes and your Friends name. You can stop sharing at any time.";
+"Shared list" = "Shared list";
+"Your list" = "Your list";
+"By %@ (@%@)" = "By %1$@ (@%2$@)";
+"By %@" = "By %@";

@@ -252,6 +252,19 @@ actor WatchGuruClient {
         }
     }
 
+    /// Shares the list by link, or takes the link back for good (#295).
+    func setListShared(_ id: Int64, shared: Bool) async throws(APIFailure) -> ListDetailResponse {
+        try await run {
+            try await ListsControllerAPI.updateList(
+                listId: id, updateList: UpdateList(shared: shared), apiConfiguration: $0)
+        }
+    }
+
+    /// Somebody's list, opened from the link they shared.
+    func sharedList(token: String) async throws(APIFailure) -> SharedListResponse {
+        try await run { try await ListsControllerAPI.getSharedList(token: token, apiConfiguration: $0) }
+    }
+
     func deleteList(_ id: Int64) async throws(APIFailure) {
         try await runVoid { try await ListsControllerAPI.deleteList(listId: id, apiConfiguration: $0) }
     }

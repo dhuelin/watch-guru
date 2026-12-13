@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.models.ListDetailResponse
 import dev.huelin.watchguru.api.models.ListSummaryResponse
+import dev.huelin.watchguru.api.models.SharedListResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.ListsRepository
 import dev.huelin.watchguru.ui.components.UiState
@@ -212,6 +213,27 @@ class ListDetailViewModel @Inject constructor(
         }
     }
 
+    /** A link to hand to the share sheet, once sharing has just been turned on. */
+    private val _shareLink = MutableStateFlow<String?>(null)
+    val shareLink: StateFlow<String?> = _shareLink.asStateFlow()
+
+    /** Shares the list by link (then offers the share sheet) or takes the link back. */
+    fun setShared(shared: Boolean) {
+        viewModelScope.launch {
+            when (val result = repository.setShared(listId, shared)) {
+                is ApiResult.Success -> {
+                    _list.value = UiState.Content(result.value)
+                    if (shared) _shareLink.value = result.value.shareToken?.let(::sharedListUrl)
+                }
+                is ApiResult.Failure -> _failure.value = result
+            }
+        }
+    }
+
+    fun shareLinkShown() {
+        _shareLink.value = null
+    }
+
     fun delete() {
         viewModelScope.launch {
             when (val result = repository.delete(listId)) {
@@ -223,6 +245,34 @@ class ListDetailViewModel @Inject constructor(
 
     fun failureShown() {
         _failure.value = null
+    }
+}
+
+/** Somebody's list, read-only, opened from the link they shared (#295). */
+@HiltViewModel
+class SharedListViewModel @Inject constructor(
+    private val repository: ListsRepository,
+    savedStateHandle: SavedStateHandle,
+) : ViewModel() {
+
+    private val token: String = checkNotNull(savedStateHandle[Routes.ARG_SHARE_TOKEN])
+
+    private val _list = MutableStateFlow<UiState<SharedListResponse>>(UiState.Loading)
+    val list: StateFlow<UiState<SharedListResponse>> = _list.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            val current = _list.value.contentOrNull()
+            if (current != null) _list.value = UiState.Refreshing(current)
+            _list.value = when (val result = repository.shared(token)) {
+                is ApiResult.Success -> UiState.Content(result.value)
+                is ApiResult.Failure -> if (current != null) UiState.Content(current) else UiState.Error(result)
+            }
+        }
     }
 }
 

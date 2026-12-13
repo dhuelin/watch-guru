@@ -1055,4 +1055,15 @@
         <item quantity="many">Maior sequência: %d de dias</item>
         <item quantity="other">Maior sequência: %d dias</item>
     </plurals>
+    <!-- Sharing a list (#295) -->
+    <string name="lists_share">Compartilhar lista</string>
+    <string name="lists_share_ellipsis">Compartilhar lista…</string>
+    <string name="lists_stop_sharing">Parar de compartilhar</string>
+    <string name="lists_share_confirm_title">Compartilhar esta lista?</string>
+    <string name="lists_share_confirm_message">Qualquer pessoa conectada ao Watch Guru que tenha o link pode ver esta lista, as notas e seu nome em Amigos. Você pode parar de compartilhar quando quiser.</string>
+    <string name="lists_shared_title">Lista compartilhada</string>
+    <string name="lists_your_list">Sua lista</string>
+    <string name="lists_by_handle">De %1$s (@%2$s)</string>
+    <string name="lists_by">De %1$s</string>
+    <string name="lists_share_confirm_action">Compartilhar</string>
 </resources>

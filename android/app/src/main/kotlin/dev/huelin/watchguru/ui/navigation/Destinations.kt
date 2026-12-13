@@ -62,6 +62,9 @@ object Routes {
     /** Custom lists (#256), under Library. */
     const val LISTS = "library/lists"
     const val LIST_DETAIL = "library/lists/{listId}"
+    /** A list somebody shared (#295); opened from watchguru://lists/shared/{token}. */
+    const val SHARED_LIST = "library/lists/shared/{token}"
+    const val SHARED_LIST_DEEP_LINK = "watchguru://lists/shared/{token}"
 
     fun listDetail(listId: Long) = "library/lists/$listId"
 
@@ -130,4 +133,5 @@ object Routes {
     const val ARG_HANDLE = "handle"
     const val ARG_LIST = "list"
     const val ARG_LIST_ID = "listId"
+    const val ARG_SHARE_TOKEN = "token"
 }

@@ -20,12 +20,15 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -100,11 +104,20 @@ fun ListDetailScreen(
     var confirmingDeletion by rememberSaveable { mutableStateOf(false) }
     // Saved as an id, so the note dialog survives rotation.
     var noteForId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var confirmingShare by rememberSaveable { mutableStateOf(false) }
+    val shareLink by viewModel.shareLink.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     // Again on every return, so a change made from a title opened here
     // (Add to list on its screen) shows when coming back.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     LaunchedEffect(deleted) { if (deleted) onBack() }
+    // Sharing just turned on: straight to the share sheet, as the menu item promised.
+    LaunchedEffect(shareLink) {
+        val link = shareLink ?: return@LaunchedEffect
+        shareListLink(context, link, viewModel.list.value.contentOrNull()?.name.orEmpty())
+        viewModel.shareLinkShown()
+    }
     val failureText = failure?.let { failureMessage(it) }
     LaunchedEffect(failureText) {
         if (failureText != null) {
@@ -136,6 +149,35 @@ fun ListDetailScreen(
                                 Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.cd_more_actions, list.name))
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                val token = list.shareToken
+                                if (token != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.lists_share)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                        onClick = {
+                                            menu = false
+                                            shareListLink(context, sharedListUrl(token), list.name)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.lists_stop_sharing)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
+                                        onClick = {
+                                            menu = false
+                                            viewModel.setShared(false)
+                                        },
+                                    )
+                                } else {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.lists_share_ellipsis)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                        onClick = {
+                                            menu = false
+                                            confirmingShare = true
+                                        },
+                                    )
+                                }
+                                HorizontalDivider()
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.lists_edit_details)) },
                                     leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
@@ -194,6 +236,22 @@ fun ListDetailScreen(
             onSave = { name, description ->
                 editing = false
                 viewModel.update(name, description)
+            },
+        )
+    }
+    if (confirmingShare) {
+        AlertDialog(
+            onDismissRequest = { confirmingShare = false },
+            title = { Text(stringResource(R.string.lists_share_confirm_title)) },
+            text = { Text(stringResource(R.string.lists_share_confirm_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmingShare = false
+                    viewModel.setShared(true)
+                }) { Text(stringResource(R.string.lists_share_confirm_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingShare = false }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
@@ -395,7 +453,7 @@ private fun ItemMenu(
 }
 
 @Composable
-private fun kindAndYear(item: ListItemResponse): String {
+internal fun kindAndYear(item: ListItemResponse): String {
     val kind = stringResource(
         if (item.titleType == ListItemResponse.TitleType.MOVIE) R.string.title_type_film else R.string.title_type_series,
     )

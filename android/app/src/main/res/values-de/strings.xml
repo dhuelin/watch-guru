@@ -970,4 +970,15 @@
         <item quantity="one">Längste Strähne: %d Tag</item>
         <item quantity="other">Längste Strähne: %d Tage</item>
     </plurals>
+    <!-- Sharing a list (#295) -->
+    <string name="lists_share">Liste teilen</string>
+    <string name="lists_share_ellipsis">Liste teilen …</string>
+    <string name="lists_stop_sharing">Nicht mehr teilen</string>
+    <string name="lists_share_confirm_title">Diese Liste teilen?</string>
+    <string name="lists_share_confirm_message">Alle, die bei Watch Guru angemeldet sind und den Link haben, sehen diese Liste, ihre Notizen und deinen Namen in Freunde. Du kannst das Teilen jederzeit beenden.</string>
+    <string name="lists_shared_title">Geteilte Liste</string>
+    <string name="lists_your_list">Deine Liste</string>
+    <string name="lists_by_handle">Von %1$s (@%2$s)</string>
+    <string name="lists_by">Von %1$s</string>
+    <string name="lists_share_confirm_action">Teilen</string>
 </resources>

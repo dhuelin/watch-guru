@@ -150,3 +150,43 @@ export function renderProfile(profile, env, origin) {
 </body>
 </html>`;
 }
+
+/**
+ * The page a shared list's link opens (#295). Reading a list needs sign-in,
+ * so the page only hands over to the app (or the store); it shows nothing of
+ * the list itself.
+ */
+export function renderListInvite(token, env, origin) {
+  const deepLink = `watchguru://lists/shared/${encodeURIComponent(token)}`;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="noindex">
+<title>A list on Watch Guru</title>
+<meta name="description" content="Open this list in Watch Guru.">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/styles.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Watch Guru">
+<meta property="og:title" content="A list on Watch Guru">
+<meta property="og:description" content="Open this list in Watch Guru.">
+<meta property="og:image" content="${escape(origin)}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<main class="notice">
+  <img src="/icon.png" alt="" width="96" height="96">
+  <h1>Someone shared a list with you</h1>
+  <p>Open it in Watch Guru. You need to be signed in to see it.</p>
+  <div class="stores"><a class="button" href="${escape(deepLink)}">Open in Watch Guru</a></div>
+  <p>Don’t have the app yet?</p>
+  <div class="stores">${stores(env)}</div>
+</main>
+</body>
+</html>`;
+}
