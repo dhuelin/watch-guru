@@ -55,7 +55,7 @@ class RowsThatFitTest {
         val large = rowHeight(36.dp, textSp = 26f, extra = 0.dp, gap = 6.dp, fontScale = 1.3f)
         assertEquals(42f, normal.value, 0.01f)
         assertEquals(true, large > normal)
-        val height = 170.dp
+        val height = 200.dp
         assertEquals(true, rowsThatFit(height, headingHeight(1.3f), large) < rowsThatFit(height, headingHeight(1f), normal))
     }
 
