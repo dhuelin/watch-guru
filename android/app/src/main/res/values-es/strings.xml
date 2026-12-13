@@ -1060,10 +1060,15 @@
     <string name="lists_share_ellipsis">Compartir lista…</string>
     <string name="lists_stop_sharing">Dejar de compartir</string>
     <string name="lists_share_confirm_title">¿Compartir esta lista?</string>
-    <string name="lists_share_confirm_message">Cualquier persona con sesión iniciada en Watch Guru que tenga el enlace puede ver esta lista, sus notas y tu nombre en Amigos. Puedes dejar de compartirla cuando quieras.</string>
+    <string name="lists_share_confirm_message">Cualquier persona con sesión iniciada en Watch Guru que tenga el enlace puede ver esta lista, sus notas, y tu nombre y usuario en Amigos. Puedes dejar de compartirla cuando quieras.</string>
     <string name="lists_shared_title">Lista compartida</string>
     <string name="lists_your_list">Tu lista</string>
     <string name="lists_by_handle">De %1$s (@%2$s)</string>
     <string name="lists_by">De %1$s</string>
     <string name="lists_share_confirm_action">Compartir</string>
+    <string name="lists_stop_sharing_title">¿Dejar de compartir esta lista?</string>
+    <string name="lists_stop_sharing_message">El enlace dejará de funcionar para todos los que lo tengan. Si vuelves a compartirla, se creará un enlace nuevo.</string>
+    <string name="lists_no_longer_shared">Esta lista ya no se comparte</string>
+    <string name="lists_no_longer_shared_detail">Pide un enlace nuevo a quien te la envió.</string>
+    <string name="lists_shared_empty">Aún no hay títulos</string>
 </resources>

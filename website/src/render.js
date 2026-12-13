@@ -183,9 +183,9 @@ export function renderListInvite(token, env, origin) {
   <img src="/icon.png" alt="" width="96" height="96">
   <h1>Someone shared a list with you</h1>
   <p>Open it in Watch Guru. You need to be signed in to see it.</p>
-  <div class="stores"><a class="button" href="${escape(deepLink)}">Open in Watch Guru</a></div>
-  <p>Don’t have the app yet?</p>
-  <div class="stores">${stores(env)}</div>
+  <div class="stores"><a class="button primary" href="${escape(deepLink)}">Open in Watch Guru</a></div>
+  ${stores(env) ? `<p>Don’t have the app yet?</p>
+  <div class="stores secondary">${stores(env)}</div>` : ""}
 </main>
 </body>
 </html>`;

@@ -972,13 +972,18 @@
     </plurals>
     <!-- Sharing a list (#295) -->
     <string name="lists_share">Liste teilen</string>
-    <string name="lists_share_ellipsis">Liste teilen …</string>
+    <string name="lists_share_ellipsis">Liste teilen…</string>
     <string name="lists_stop_sharing">Nicht mehr teilen</string>
     <string name="lists_share_confirm_title">Diese Liste teilen?</string>
-    <string name="lists_share_confirm_message">Alle, die bei Watch Guru angemeldet sind und den Link haben, sehen diese Liste, ihre Notizen und deinen Namen in Freunde. Du kannst das Teilen jederzeit beenden.</string>
+    <string name="lists_share_confirm_message">Alle, die bei Watch Guru angemeldet sind und den Link haben, sehen diese Liste, ihre Notizen sowie deinen Namen und Benutzernamen in Freunde. Du kannst das Teilen jederzeit beenden.</string>
     <string name="lists_shared_title">Geteilte Liste</string>
     <string name="lists_your_list">Deine Liste</string>
     <string name="lists_by_handle">Von %1$s (@%2$s)</string>
     <string name="lists_by">Von %1$s</string>
     <string name="lists_share_confirm_action">Teilen</string>
+    <string name="lists_stop_sharing_title">Diese Liste nicht mehr teilen?</string>
+    <string name="lists_stop_sharing_message">Der Link funktioniert dann für niemanden mehr. Teilst du erneut, entsteht ein neuer Link.</string>
+    <string name="lists_no_longer_shared">Diese Liste wird nicht mehr geteilt</string>
+    <string name="lists_no_longer_shared_detail">Bitte die Person, die sie geschickt hat, um einen neuen Link.</string>
+    <string name="lists_shared_empty">Noch keine Titel</string>
 </resources>

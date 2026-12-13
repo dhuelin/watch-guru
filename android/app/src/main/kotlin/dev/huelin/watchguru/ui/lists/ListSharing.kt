@@ -12,6 +12,7 @@ internal fun shareListLink(context: Context, url: String, name: String) {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, url)
         putExtra(Intent.EXTRA_TITLE, name)
+        putExtra(Intent.EXTRA_SUBJECT, name)
     }
     context.startActivity(Intent.createChooser(send, null))
 }

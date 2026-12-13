@@ -20,7 +20,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Share
@@ -105,6 +105,7 @@ fun ListDetailScreen(
     // Saved as an id, so the note dialog survives rotation.
     var noteForId by rememberSaveable { mutableStateOf<Long?>(null) }
     var confirmingShare by rememberSaveable { mutableStateOf(false) }
+    var confirmingStopSharing by rememberSaveable { mutableStateOf(false) }
     val shareLink by viewModel.shareLink.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -161,10 +162,10 @@ fun ListDetailScreen(
                                     )
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.lists_stop_sharing)) },
-                                        leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
+                                        leadingIcon = { Icon(Icons.Outlined.LinkOff, contentDescription = null) },
                                         onClick = {
                                             menu = false
-                                            viewModel.setShared(false)
+                                            confirmingStopSharing = true
                                         },
                                     )
                                 } else {
@@ -252,6 +253,22 @@ fun ListDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmingShare = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+    if (confirmingStopSharing) {
+        AlertDialog(
+            onDismissRequest = { confirmingStopSharing = false },
+            title = { Text(stringResource(R.string.lists_stop_sharing_title)) },
+            text = { Text(stringResource(R.string.lists_stop_sharing_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmingStopSharing = false
+                    viewModel.setShared(false)
+                }) { Text(stringResource(R.string.lists_stop_sharing), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingStopSharing = false }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }

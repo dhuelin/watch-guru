@@ -3,6 +3,8 @@ package dev.huelin.watchguru.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,6 +42,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.util.Consumer
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -159,6 +162,14 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     LaunchedEffect(Unit) { taste.checkOnboarding() }
 
     val navController = rememberNavController()
+    // MainActivity is singleTop: a watchguru:// link (a shared list, #295)
+    // arriving while the app runs comes here instead of starting a second copy.
+    DisposableEffect(navController, context) {
+        val activity = context.findActivity() as? ComponentActivity
+        val listener = Consumer<Intent> { intent -> navController.handleDeepLink(intent) }
+        activity?.addOnNewIntentListener(listener)
+        onDispose { activity?.removeOnNewIntentListener(listener) }
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 

@@ -10,7 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,6 +33,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.SharedListResponse
+import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
@@ -79,7 +80,17 @@ fun SharedListScreen(
     ) { padding ->
         when (val s = state) {
             is UiState.Loading -> SkeletonList(modifier = Modifier.padding(padding))
-            is UiState.Error -> ErrorView(s.failure, Modifier.padding(padding), onRetry = viewModel::refresh)
+            // Taken back or deleted: trying again cannot help.
+            is UiState.Error -> if (s.failure is ApiResult.Failure.NotFound) {
+                FullScreenMessage(
+                    icon = Icons.Outlined.LinkOff,
+                    message = stringResource(R.string.lists_no_longer_shared) + "\n" +
+                        stringResource(R.string.lists_no_longer_shared_detail),
+                    modifier = Modifier.padding(padding),
+                )
+            } else {
+                ErrorView(s.failure, Modifier.padding(padding), onRetry = viewModel::refresh)
+            }
             is UiState.Empty -> Unit
             is UiState.Content, is UiState.Refreshing -> {
                 val current = list ?: return@Scaffold
@@ -97,14 +108,6 @@ private fun SharedItems(list: SharedListResponse, modifier: Modifier, onOpenTitl
             stringResource(R.string.lists_by_handle, list.ownerName!!, list.ownerHandle!!)
         list.ownerName != null -> stringResource(R.string.lists_by, list.ownerName!!)
         else -> null
-    }
-    if (list.items.isEmpty() && owner == null && list.description.isNullOrBlank()) {
-        FullScreenMessage(
-            icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
-            message = stringResource(R.string.lists_no_titles),
-            modifier = modifier,
-        )
-        return
     }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -128,6 +131,17 @@ private fun SharedItems(list: SharedListResponse, modifier: Modifier, onOpenTitl
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                )
+            }
+        }
+        if (list.items.isEmpty()) {
+            item(key = "empty") {
+                Text(
+                    text = stringResource(R.string.lists_shared_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
                 )
             }
         }
@@ -166,7 +180,7 @@ private fun SharedItems(list: SharedListResponse, modifier: Modifier, onOpenTitl
                 }
             }
         }
-        item(key = "count") {
+        if (list.items.isNotEmpty()) item(key = "count") {
             Text(
                 text = pluralStringResource(R.plurals.lists_title_count, list.items.size, list.items.size),
                 style = MaterialTheme.typography.bodySmall,

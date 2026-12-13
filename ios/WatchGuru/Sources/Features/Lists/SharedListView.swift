@@ -2,38 +2,38 @@ import SwiftUI
 import WatchGuruAPI
 
 /// A list somebody shared by link (#295), read-only: their order, their
-/// notes, and whose it is. Opened from `watchguru://lists/shared/{token}`.
+/// notes, and whose it is. Opened from `watchguru://lists/shared/{token}`,
+/// pushed onto Library's stack.
 struct SharedListView: View {
     let token: String
 
     @Environment(Session.self) private var session
-    @Environment(\.dismiss) private var dismiss
     @State private var state: ViewState<SharedListResponse> = .loading
 
     var body: some View {
-        NavigationStack {
-            Group {
-                switch state {
-                case .loading:
-                    SkeletonList(style: .plain)
-                case .failed(let failure):
-                    FailureView(failure: failure) { Task { await load() } }
-                case .empty:
-                    EmptyView()
-                case .content(let list), .refreshing(let list):
-                    content(list)
-                }
+        Group {
+            switch state {
+            case .loading:
+                SkeletonList(style: .plain)
+            case .failed(.notFound):
+                // Taken back or deleted: trying again cannot help.
+                ContentUnavailableView(
+                    "This list is no longer shared",
+                    systemImage: "list.bullet",
+                    description: Text("Ask whoever sent it for a new link.")
+                )
+            case .failed(let failure):
+                FailureView(failure: failure) { Task { await load() } }
+            case .empty:
+                EmptyView()
+            case .content(let list), .refreshing(let list):
+                content(list)
             }
-            .navigationTitle(state.value.map { Text(verbatim: $0.name) } ?? Text("Shared list"))
-            .navigationBarTitleDisplayMode(.large)
-            .navigationDestination(for: ListTitleRoute.self) { route in
-                TitleDetailView(titleId: route.titleId)
-            }
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+        }
+        .navigationTitle(state.value.map { Text(verbatim: $0.name) } ?? Text("Shared list"))
+        .navigationBarTitleDisplayMode(.large)
+        .navigationDestination(for: ListTitleRoute.self) { route in
+            TitleDetailView(titleId: route.titleId)
         }
         .task { await load() }
     }

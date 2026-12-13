@@ -68,7 +68,7 @@ final class DeepLinks {
 }
 
 /// A shared list to open, as a sheet item.
-struct SharedListLink: Identifiable, Equatable {
+struct SharedListLink: Identifiable, Hashable {
     let token: String
     var id: String { token }
 }

@@ -46,3 +46,5 @@ footer { text-align: center; color: var(--muted); font-size: .875rem; padding: 0
 .favourites .title { font-size: .875rem; overflow-wrap: break-word; display: -webkit-box; -webkit-box-orient: vertical;
   -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 @media (max-width: 24rem) { .favourites { grid-template-columns: repeat(2, 1fr); } }
+.button.primary { padding: .85rem 1.6rem; font-size: 1.05rem; }
+.stores.secondary .button { background: transparent; color: var(--accent); border: 2px solid var(--accent); }

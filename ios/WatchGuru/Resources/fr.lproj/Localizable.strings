@@ -975,8 +975,12 @@
 "Share list…" = "Partager la liste…";
 "Stop sharing" = "Ne plus partager";
 "Share this list?" = "Partager cette liste ?";
-"Anyone signed in to Watch Guru who has the link can see this list, its notes and your Friends name. You can stop sharing at any time." = "Toute personne connectée à Watch Guru qui a le lien peut voir cette liste, ses notes et votre nom dans Amis. Vous pouvez arrêter le partage à tout moment.";
+"Anyone signed in to Watch Guru who has the link can see this list, its notes, and your Friends name and handle. You can stop sharing at any time." = "Toute personne connectée à Watch Guru qui a le lien peut voir cette liste, ses notes, ainsi que votre nom et votre pseudo dans Amis. Vous pouvez arrêter le partage à tout moment.";
 "Shared list" = "Liste partagée";
 "Your list" = "Votre liste";
 "By %@ (@%@)" = "De %1$@ (@%2$@)";
 "By %@" = "De %@";
+"Stop sharing this list?" = "Ne plus partager cette liste ?";
+"The link stops working for everyone who has it. Sharing again makes a new link." = "Le lien cessera de fonctionner pour tous ceux qui l'ont. Un nouveau partage crée un nouveau lien.";
+"This list is no longer shared" = "Cette liste n'est plus partagée";
+"Ask whoever sent it for a new link." = "Demandez un nouveau lien à la personne qui vous l'a envoyée.";

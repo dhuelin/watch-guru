@@ -71,12 +71,10 @@ struct RootView: View {
         .onChange(of: DeepLinks.shared.pendingTitleId, initial: true) { _, id in
             if id != nil { tab = .home }
         }
-        // A list somebody shared (#295), over whichever tab is showing.
-        .sheet(item: Binding(
-            get: { DeepLinks.shared.pendingSharedList },
-            set: { DeepLinks.shared.pendingSharedList = $0 }
-        )) { link in
-            SharedListView(token: link.token)
+        // A list somebody shared (#295) opens in Library, where lists live:
+        // pushed rather than a sheet, so it never collides with one already up.
+        .onChange(of: DeepLinks.shared.pendingSharedList, initial: true) { _, link in
+            if link != nil { tab = .library }
         }
         // ⌘1 to ⌘5 switch tabs on an iPad keyboard, listed when ⌘ is held,
         // as in Apple's own tabbed apps (#234).

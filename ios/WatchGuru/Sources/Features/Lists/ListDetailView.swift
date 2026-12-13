@@ -15,6 +15,7 @@ struct ListDetailView: View {
     @State private var confirmingDeletion = false
     @State private var editingNote: NoteTarget?
     @State private var confirmingShare = false
+    @State private var confirmingStopSharing = false
     /// The link to hand to the share sheet once sharing has just been turned on.
     @State private var sharing: ShareItem?
 
@@ -79,8 +80,8 @@ struct ListDetailView: View {
                                     ShareLink(item: url, subject: Text(verbatim: list.name)) {
                                         Label("Share list", systemImage: "square.and.arrow.up")
                                     }
-                                    Button("Stop sharing", systemImage: "lock") {
-                                        Task { await model.setShared(false) }
+                                    Button("Stop sharing", systemImage: "person.crop.circle.badge.xmark", role: .destructive) {
+                                        confirmingStopSharing = true
                                     }
                                 } else {
                                     Button("Share list…", systemImage: "square.and.arrow.up") { confirmingShare = true }
@@ -119,12 +120,19 @@ struct ListDetailView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Anyone signed in to Watch Guru who has the link can see this list, its notes and your Friends name. You can stop sharing at any time.")
+            Text("Anyone signed in to Watch Guru who has the link can see this list, its notes, and your Friends name and handle. You can stop sharing at any time.")
         }
         .sheet(item: $sharing) { item in
             ActivitySheet(items: [item.url])
-                .presentationDetents([.medium, .large])
                 .ignoresSafeArea()
+        }
+        .confirmationDialog("Stop sharing this list?", isPresented: $confirmingStopSharing, titleVisibility: .visible) {
+            Button("Stop sharing", role: .destructive) {
+                Task { await model.setShared(false) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The link stops working for everyone who has it. Sharing again makes a new link.")
         }
         .confirmationDialog(
             String(localized: "Delete \(model.list?.name ?? route.name)?"),
