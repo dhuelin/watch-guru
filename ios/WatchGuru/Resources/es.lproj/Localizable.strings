@@ -969,3 +969,18 @@
 "Not available with “Only me”. Choose who can follow you above." = "No disponible con «Solo yo». Elige arriba quién puede seguirte.";
 "Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it." = "Cualquiera con el enlace puede ver una página con tu nombre, usuario, tus cuatro favoritos y tus cifras en watchguru.huelin.dev. Si cualquiera puede seguirte y compartes lo que ves, la página también lo muestra. Los buscadores pueden indexarla.";
 "Share profile" = "Compartir perfil";
+
+/* Sharing a list (#295) */
+"Share list" = "Compartir lista";
+"Share list…" = "Compartir lista…";
+"Stop sharing" = "Dejar de compartir";
+"Share this list?" = "¿Compartir esta lista?";
+"Anyone signed in to Watch Guru who has the link can see this list, its notes, and your Friends name and handle. You can stop sharing at any time." = "Cualquier persona con sesión iniciada en Watch Guru que tenga el enlace puede ver esta lista, sus notas, y tu nombre y usuario en Amigos. Puedes dejar de compartirla cuando quieras.";
+"Shared list" = "Lista compartida";
+"Your list" = "Tu lista";
+"By %@ (@%@)" = "De %1$@ (@%2$@)";
+"By %@" = "De %@";
+"Stop sharing this list?" = "¿Dejar de compartir esta lista?";
+"The link stops working for everyone who has it. Sharing again makes a new link." = "El enlace dejará de funcionar para todos los que lo tengan. Si vuelves a compartirla, se creará un enlace nuevo.";
+"This list is no longer shared" = "Esta lista ya no se comparte";
+"Ask whoever sent it for a new link." = "Pide un enlace nuevo a quien te la envió.";

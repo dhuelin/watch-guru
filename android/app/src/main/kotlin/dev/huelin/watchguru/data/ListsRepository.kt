@@ -7,6 +7,7 @@ import dev.huelin.watchguru.api.models.ListDetailResponse
 import dev.huelin.watchguru.api.models.ListItemResponse
 import dev.huelin.watchguru.api.models.ListSummaryResponse
 import dev.huelin.watchguru.api.models.ReorderList
+import dev.huelin.watchguru.api.models.SharedListResponse
 import dev.huelin.watchguru.api.models.UpdateList
 import dev.huelin.watchguru.api.models.UpdateListItem
 import kotlinx.coroutines.CoroutineDispatcher
@@ -34,6 +35,13 @@ class ListsRepository(
     /** Name and description; an empty description clears it. */
     suspend fun update(id: Long, name: String, description: String): ApiResult<ListDetailResponse> =
         call { api.updateList(id, UpdateList(name = name, description = description)) }
+
+    /** Shares the list by link, or takes the link back for good (#295). */
+    suspend fun setShared(id: Long, shared: Boolean): ApiResult<ListDetailResponse> =
+        call { api.updateList(id, UpdateList(shared = shared)) }
+
+    /** Somebody's list, opened from the link they shared. */
+    suspend fun shared(token: String): ApiResult<SharedListResponse> = call { api.getSharedList(token) }
 
     suspend fun delete(id: Long): ApiResult<Unit> = call { api.deleteList(id) }
 

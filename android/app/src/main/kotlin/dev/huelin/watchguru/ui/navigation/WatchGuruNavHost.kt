@@ -21,9 +21,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
+import androidx.navigation.navDeepLink
 import dev.huelin.watchguru.ui.detail.TitleDetailScreen
 import dev.huelin.watchguru.ui.history.HistoryScreen
 import dev.huelin.watchguru.ui.imports.ImportScreen
+import dev.huelin.watchguru.ui.lists.SharedListScreen
 import dev.huelin.watchguru.ui.stats.StatsScreen
 import dev.huelin.watchguru.ui.home.HomeScreen
 import dev.huelin.watchguru.ui.library.LibraryScreen
@@ -116,6 +118,16 @@ fun WatchGuruNavHost(
                 arguments = listOf(navArgument(Routes.ARG_LIST_ID) { type = NavType.LongType }),
             ) {
                 ListDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenTitle = { navController.openTitle(TopLevelDestination.LIBRARY, TitleId(it)) },
+                )
+            }
+            composable(
+                route = Routes.SHARED_LIST,
+                arguments = listOf(navArgument(Routes.ARG_SHARE_TOKEN) { type = NavType.StringType }),
+                deepLinks = listOf(navDeepLink { uriPattern = Routes.SHARED_LIST_DEEP_LINK }),
+            ) {
+                SharedListScreen(
                     onBack = { navController.popBackStack() },
                     onOpenTitle = { navController.openTitle(TopLevelDestination.LIBRARY, TitleId(it)) },
                 )

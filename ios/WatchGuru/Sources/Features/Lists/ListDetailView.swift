@@ -14,6 +14,10 @@ struct ListDetailView: View {
     @State private var editingDetails = false
     @State private var confirmingDeletion = false
     @State private var editingNote: NoteTarget?
+    @State private var confirmingShare = false
+    @State private var confirmingStopSharing = false
+    /// The link to hand to the share sheet once sharing has just been turned on.
+    @State private var sharing: ShareItem?
 
     var body: some View {
         Group {
@@ -71,6 +75,18 @@ struct ListDetailView: View {
                 if !editMode.isEditing {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
+                            Section {
+                                if let token = list.shareToken, let url = DeepLinks.sharedListURL(token: token) {
+                                    ShareLink(item: url, subject: Text(verbatim: list.name)) {
+                                        Label("Share list", systemImage: "square.and.arrow.up")
+                                    }
+                                    Button("Stop sharing", systemImage: "person.crop.circle.badge.xmark", role: .destructive) {
+                                        confirmingStopSharing = true
+                                    }
+                                } else {
+                                    Button("Share list…", systemImage: "square.and.arrow.up") { confirmingShare = true }
+                                }
+                            }
                             Button("Edit name and description", systemImage: "pencil") { editingDetails = true }
                             Button("Delete list", systemImage: "trash", role: .destructive) { confirmingDeletion = true }
                         } label: {
@@ -91,6 +107,32 @@ struct ListDetailView: View {
         // Removing the last title in edit mode would leave no way out of it.
         .onChange(of: model.list?.items.isEmpty) {
             if model.list?.items.isEmpty == true { editMode = .inactive }
+        }
+        // Asked once, the first time: from then on the link is in the menu.
+        .alert("Share this list?", isPresented: $confirmingShare) {
+            Button("Share") {
+                Task {
+                    if let token = await model.setShared(true)?.shareToken,
+                       let url = DeepLinks.sharedListURL(token: token) {
+                        sharing = ShareItem(url: url)
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Anyone signed in to Watch Guru who has the link can see this list, its notes, and your Friends name and handle. You can stop sharing at any time.")
+        }
+        .sheet(item: $sharing) { item in
+            ActivitySheet(items: [item.url])
+                .ignoresSafeArea()
+        }
+        .confirmationDialog("Stop sharing this list?", isPresented: $confirmingStopSharing, titleVisibility: .visible) {
+            Button("Stop sharing", role: .destructive) {
+                Task { await model.setShared(false) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The link stops working for everyone who has it. Sharing again makes a new link.")
         }
         .confirmationDialog(
             String(localized: "Delete \(model.list?.name ?? route.name)?"),
@@ -179,6 +221,24 @@ struct ListDetailView: View {
             .pullToRefresh { await model.load() }
         }
     }
+}
+
+/// A link for the share sheet, as a sheet item.
+struct ShareItem: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+/// The system share sheet, for a link that only exists after a tap: ShareLink
+/// needs its item up front.
+struct ActivitySheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 /// A title whose note is being written. The generated item is not

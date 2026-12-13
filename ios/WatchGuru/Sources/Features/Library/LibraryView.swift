@@ -194,6 +194,13 @@ struct LibraryView: View {
             TitleDetailView(titleId: titleId)
                 .zoomTransition(from: titleId, in: zoom)
         }
+        // A list somebody shared (#295), from watchguru://lists/shared/{token}.
+        .navigationDestination(item: Binding(
+            get: { DeepLinks.shared.pendingSharedList },
+            set: { DeepLinks.shared.pendingSharedList = $0 }
+        )) { link in
+            SharedListView(token: link.token)
+        }
         // A swipe is easy to make by accident, and a removal takes the rating
         // and status with it, so it asks first.
         .confirmationDialog(

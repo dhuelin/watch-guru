@@ -175,6 +175,20 @@ final class ListDetailModel {
         }
     }
 
+    /// Shares the list by link or takes the link back (#295). - Returns: the
+    /// list as it is now, or nil when the server refused.
+    @discardableResult
+    func setShared(_ shared: Bool) async -> ListDetailResponse? {
+        do {
+            let list = try await client.setListShared(id, shared: shared)
+            state = .content(list)
+            return list
+        } catch {
+            failure = error
+            return nil
+        }
+    }
+
     /// The list as the editor saved it.
     func replace(_ list: ListDetailResponse) {
         state = .content(list)

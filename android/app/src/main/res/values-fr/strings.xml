@@ -1055,4 +1055,20 @@
         <item quantity="many">Record : %d de jours d\'affilée</item>
         <item quantity="other">Record : %d jours d\'affilée</item>
     </plurals>
+    <!-- Sharing a list (#295) -->
+    <string name="lists_share">Partager la liste</string>
+    <string name="lists_share_ellipsis">Partager la liste…</string>
+    <string name="lists_stop_sharing">Ne plus partager</string>
+    <string name="lists_share_confirm_title">Partager cette liste ?</string>
+    <string name="lists_share_confirm_message">Toute personne connectée à Watch Guru qui a le lien peut voir cette liste, ses notes, ainsi que votre nom et votre pseudo dans Amis. Vous pouvez arrêter le partage à tout moment.</string>
+    <string name="lists_shared_title">Liste partagée</string>
+    <string name="lists_your_list">Votre liste</string>
+    <string name="lists_by_handle">De %1$s (@%2$s)</string>
+    <string name="lists_by">De %1$s</string>
+    <string name="lists_share_confirm_action">Partager</string>
+    <string name="lists_stop_sharing_title">Ne plus partager cette liste ?</string>
+    <string name="lists_stop_sharing_message">Le lien cessera de fonctionner pour tous ceux qui l\'ont. Un nouveau partage crée un nouveau lien.</string>
+    <string name="lists_no_longer_shared">Cette liste n\'est plus partagée</string>
+    <string name="lists_no_longer_shared_detail">Demandez un nouveau lien à la personne qui vous l\'a envoyée.</string>
+    <string name="lists_shared_empty">Aucun titre pour l\'instant</string>
 </resources>

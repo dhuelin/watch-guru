@@ -1,8 +1,10 @@
 // watchguru.huelin.dev: static pages from public/, and /u/<handle> rendered
 // from the backend's public profile endpoint (#258). See website/README.md.
-import { renderProfile } from "./render.js";
+import { renderListInvite, renderProfile } from "./render.js";
 
 const PROFILE = /^\/u\/([A-Za-z0-9_]{3,30})\/?$/;
+// Share tokens are 128 random bits in URL-safe Base64 (22 characters).
+const SHARED_LIST = /^\/l\/([A-Za-z0-9_-]{16,64})\/?$/;
 
 // Switching the page off must show within 5 minutes (docs/PRIVACY.md): the
 // edge keeps a page 4 minutes and a browser 1 more (private, so no shared
@@ -86,9 +88,21 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const match = PROFILE.exec(url.pathname);
-    if (!match) return env.ASSETS.fetch(request);
+    const list = match ? null : SHARED_LIST.exec(url.pathname);
+    if (!match && !list) {
+      // /l/ with a malformed token: the 404 page rather than the Worker's nothing.
+      if (url.pathname.startsWith("/l/")) return page(env, url.origin, "/404", 404);
+      return env.ASSETS.fetch(request);
+    }
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+    }
+    if (list) {
+      // The same for every token; nothing of the list is on it.
+      return html(renderListInvite(list[1], env, url.origin), 200, {
+        "Cache-Control": "public, max-age=3600",
+        "X-Robots-Tag": "noindex",
+      });
     }
     return profile(request, env, match[1], globalThis.caches?.default, ctx);
   },
