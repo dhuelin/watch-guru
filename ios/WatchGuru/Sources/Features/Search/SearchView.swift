@@ -22,6 +22,9 @@ struct SearchView: View {
     @AppStorage(CollectionLayout.searchKey) private var chosenLayout = ""
     /// Pairs each card with the detail screen it zooms into (#221).
     @Namespace private var zoom
+    /// Whether the open title came from its long-press preview, the one way
+    /// in that zooms (#300).
+    @State private var openedFromPreview = false
     /// Recent searches on this device, as JSON (#227).
     @AppStorage(RecentSearches.key) private var recentStore = ""
     /// Whether the search field is active, so cancelling it can reset the scope.
@@ -161,15 +164,16 @@ struct SearchView: View {
         .sensoryFeedback(.success, trigger: statusChanges)
         // A provider title, never a bare number: a hit's id is TMDB's, and the
         // detail screen takes ours. ProviderTitleView turns one into the other.
+        // A tap slides the title in, so it can be swiped back from anywhere
+        // as in Notes; only the long-press preview zooms into it (#300).
         .navigationDestination(for: ProviderTitle.self) { title in
             ProviderTitleView(title: title)
-                .zoomTransition(from: title, in: zoom)
                 // Opening a result counts as a search worth remembering.
                 .onAppear { remember(model.query) }
         }
         .navigationDestination(item: $opened) { title in
             ProviderTitleView(title: title)
-                .zoomTransition(from: title, in: zoom)
+                .zoomTransition(from: title, in: zoom, enabled: openedFromPreview)
                 .onAppear { remember(model.query) }
         }
     }
@@ -352,7 +356,7 @@ struct SearchView: View {
                     libraryCaption: libraryCaption(model.quickStatus(of: hit)),
                     isAdding: model.adding.contains(hit.providerTitle),
                     selectionMark: selecting ? selection[hit.providerTitle] != nil : nil,
-                    open: { if selecting { toggle(hit) } else { opened = ProviderTitle(hit) } },
+                    open: { if selecting { toggle(hit) } else { openedFromPreview = false; opened = ProviderTitle(hit) } },
                     add: { Task { await model.addToLibrary(hit) } }
                 )
                 // The row pads itself, so the pressed tint reaches the card's
@@ -403,6 +407,7 @@ struct SearchView: View {
                 },
             ]
         } open: {
+            openedFromPreview = true
             opened = ProviderTitle(hit)
         } preview: {
             TitlePreviewCard(

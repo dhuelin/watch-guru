@@ -26,6 +26,9 @@ struct LibraryView: View {
     @State private var statusChanges = 0
     /// Pairs each card with the detail screen it zooms into (#221).
     @Namespace private var zoom
+    /// Whether the open title came from its long-press preview, the one way
+    /// in that zooms (#300).
+    @State private var openedFromPreview = false
     /// The search box's text; filters the loaded library on the phone (#228).
     @State private var query = ""
     @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.recentlyAdded
@@ -186,13 +189,14 @@ struct LibraryView: View {
         .sheet(item: $addingToList) { target in
             AddToListView(target: target)
         }
+        // A tap slides the title in, so it can be swiped back from anywhere
+        // as in Notes; only the long-press preview zooms into it (#300).
         .navigationDestination(for: Int64.self) { titleId in
             TitleDetailView(titleId: titleId)
-                .zoomTransition(from: titleId, in: zoom)
         }
         .navigationDestination(item: $opened) { titleId in
             TitleDetailView(titleId: titleId)
-                .zoomTransition(from: titleId, in: zoom)
+                .zoomTransition(from: titleId, in: zoom, enabled: openedFromPreview)
         }
         // A swipe is easy to make by accident, and a removal takes the rating
         // and status with it, so it asks first.
@@ -326,7 +330,7 @@ struct LibraryView: View {
             ForEach(items, id: \.id) { item in
                 CardRow {
                     Button {
-                        if selecting { toggle(item) } else { opened = item.title.id }
+                        if selecting { toggle(item) } else { openedFromPreview = false; opened = item.title.id }
                     } label: {
                         HStack(spacing: 0) {
                             if selecting {
@@ -394,6 +398,7 @@ struct LibraryView: View {
                 },
             ]
         } open: {
+            openedFromPreview = true
             opened = item.title.id
         } preview: {
             TitlePreviewCard(
