@@ -49,7 +49,7 @@ final class TraktModel {
     /// Starts following a sync the server says is running, unless already
     /// following one: back on the screen mid-sync, the spinner must still end.
     private func followIfRunning() {
-        guard followTask == nil, let sync = state.value?.watchlistSync, sync.enabled, sync.running else { return }
+        guard followTask == nil, state.value?.watchlistSync.running == true else { return }
         followTask = Task { await self.followWatchlistSync() }
     }
 
@@ -189,13 +189,16 @@ final class TraktModel {
         followTask = nil
     }
 
-    /// Looks every two seconds, for up to five minutes, until the server says
-    /// no sync is running, then lets the library reload. A failed look is
-    /// skipped rather than shown: the screen already says what it knows.
+    /// Looks every two seconds (every fifteen after five minutes, for a long
+    /// first sync) until the server says no sync is running, then lets the
+    /// library reload. Any Trakt sync counts, with the switch on or off: Sync
+    /// now waits for it. A failed look is skipped rather than shown: the
+    /// screen already says what it knows. Leaving the screen stops it.
     private func followWatchlistSync() async {
-        for _ in 0..<150 {
-            guard let sync = state.value?.watchlistSync, sync.enabled, sync.running else { break }
-            try? await Task.sleep(for: .seconds(2))
+        var looks = 0
+        while state.value?.watchlistSync.running == true {
+            looks += 1
+            try? await Task.sleep(for: .seconds(looks <= 150 ? 2 : 15))
             if Task.isCancelled { return }
             if let status = try? await client.traktStatus() {
                 state = .content(status)

@@ -198,11 +198,14 @@ private fun TraktContent(
                     Text(stringResource(R.string.action_trakt_connect))
                 }
             }
-            if (busy) {
+            val running = status?.watchlistSync?.running == true
+            if (busy || running) {
+                val syncing = stringResource(R.string.trakt_watchlist_syncing)
                 CircularProgressIndicator(
                     modifier = Modifier
                         .padding(start = 12.dp)
-                        .size(20.dp),
+                        .size(20.dp)
+                        .then(if (running) Modifier.semantics { contentDescription = syncing } else Modifier),
                 )
             }
         }

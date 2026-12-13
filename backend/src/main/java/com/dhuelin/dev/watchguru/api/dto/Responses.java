@@ -621,7 +621,7 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int failed,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> problems,
             @Schema(description = "True when the sync carries on in the background; the counts are "
-                    + "then empty and the newest of the status's recent runs shows its progress. "
+                    + "then empty and the service's status shows when it ends. "
                     + "Optional for apps talking to a backend that predates it")
             Boolean running
     ) {

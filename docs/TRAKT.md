@@ -85,8 +85,9 @@ is already Watching or Watched here when the lists are compared.
 - **Mass-removal guard**, judged for films and series apart (Trakt sends them
   separately). When Trakt's list comes back empty (with two or more titles
   agreed), or with most of ten or more agreed titles of a kind gone, nothing is
-  removed here that run and the screen says so. If the next run sees the same,
-  the removals go through, so a list cleared on purpose is still followed.
+  removed here that run and the screen says so. If a run at least ten minutes
+  later sees the same, the removals go through, so a list cleared on purpose
+  is still followed.
 - **Titles already watched here stay on Trakt.** A title that is Watching or
   Watched here and sits on the Trakt watchlist was never agreed on, so the sync
   leaves it there; only titles that leave the Watchlist here are taken off
@@ -98,8 +99,11 @@ is already Watching or Watched here when the lists are compared.
   between writes, and on a 429 waits as long as Trakt asks and tries once more.
 - **One run at a time.** A Trakt sync (history, then Watchlist) never runs
   twice at once for the same connection, whoever asks: the schedule, *Sync
-  now* or the switch. Turning the switch on while a run is going queues one
-  more run right after it, with a fresh token. A run that finds the switch
+  now* or the switch. Turning the switch on, or tapping *Sync now*, while a
+  run is going queues one more run right after it, with a fresh token, so
+  edits made after that run read the Watchlist are sent too. *Sync now* then
+  answers `running: true` with empty counts, and the apps follow the run
+  through the status (switch on or off) until it ends. A run that finds the switch
   turned off (or Trakt disconnected) while it worked writes nothing more to
   Trakt and drops its result. The status says `running` while a run is going,
   which is what the apps' "Syncing" shows. The lock is per process, which is

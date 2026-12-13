@@ -5108,7 +5108,7 @@
           },
           "running" : {
             "type" : "boolean",
-            "description" : "True when the sync carries on in the background; the counts are then empty and the newest of the status's recent runs shows its progress. Optional for apps talking to a backend that predates it"
+            "description" : "True when the sync carries on in the background; the counts are then empty and the service's status shows when it ends. Optional for apps talking to a backend that predates it"
           },
           "skipped" : {
             "type" : "integer",

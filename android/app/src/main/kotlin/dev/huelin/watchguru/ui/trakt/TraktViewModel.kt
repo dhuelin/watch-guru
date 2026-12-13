@@ -89,7 +89,7 @@ class TraktViewModel @Inject constructor(
      */
     private fun followIfRunning() {
         val sync = _status.value.contentOrNull()?.watchlistSync ?: return
-        if (!sync.enabled || !sync.running || following?.isActive == true) return
+        if (!sync.running || following?.isActive == true) return
         following = viewModelScope.launch { followWatchlistSync() }
     }
 
@@ -203,16 +203,17 @@ class TraktViewModel @Inject constructor(
     }
 
     /**
-     * Looks every two seconds, for up to five minutes, until the server says
-     * no sync is running, then lets the library reload. A failed look is
-     * skipped: the screen already says what it knows. Ends with the screen,
-     * since it runs in [viewModelScope].
+     * Looks every two seconds (every fifteen after five minutes, for a long
+     * first sync) until the server says no sync is running, then lets the
+     * library reload. Any Trakt sync counts, with the switch on or off: Sync
+     * now waits for it. A failed look is skipped: the screen already says
+     * what it knows. Ends with the screen, since it runs in [viewModelScope].
      */
     private suspend fun followWatchlistSync() {
-        for (attempt in 0 until 150) {
-            val sync = _status.value.contentOrNull()?.watchlistSync
-            if (sync == null || !sync.enabled || !sync.running) break
-            delay(2_000)
+        var looks = 0
+        while (_status.value.contentOrNull()?.watchlistSync?.running == true) {
+            looks += 1
+            delay(if (looks <= 150) 2_000 else 15_000)
             val result = repository.traktStatus()
             if (result is ApiResult.Success) _status.value = UiState.Content(result.value)
         }

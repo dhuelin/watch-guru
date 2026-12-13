@@ -302,6 +302,46 @@ class TraktWatchlistSyncIntegrationTest {
     }
 
     @Test
+    @DisplayName("Sync now during a run queues exactly one more run after it")
+    void syncNowDuringARunQueuesOneMore() throws Exception {
+        LinkedStreamingAccount account = connect();
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger historyReads = new AtomicInteger();
+        when(trakt.history(any(), any(), anyInt())).thenAnswer(invocation -> {
+            if (historyReads.incrementAndGet() == 1) {
+                entered.countDown();
+                release.await(10, TimeUnit.SECONDS);
+            }
+            return new TraktResponses.HistoryPage(List.of(), 1, 1);
+        });
+
+        Thread first = Thread.ofVirtual().start(() -> sync.sync(account));
+        assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+
+        TraktSyncService.NowResult tapped = sync.syncNow(reload(account));
+        TraktSyncService.NowResult again = sync.syncNow(reload(account));
+        assertThat(tapped.queued()).isTrue();
+        assertThat(tapped.result()).isEmpty();
+        assertThat(again.queued()).isTrue();
+
+        release.countDown();
+        first.join(10_000);
+        long deadline = System.currentTimeMillis() + 10_000;
+        while ((historyReads.get() < 2 || sync.isRunning(account.getId()))
+                && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50);
+        }
+        assertThat(historyReads.get()).isEqualTo(2);
+
+        // With nothing going, Sync now runs at once.
+        TraktSyncService.NowResult idle = sync.syncNow(reload(account));
+        assertThat(idle.queued()).isFalse();
+        assertThat(idle.result()).isPresent();
+        assertThat(historyReads.get()).isEqualTo(3);
+    }
+
+    @Test
     @DisplayName("disconnecting forgets the switch, so a reconnect starts with it off")
     void disconnectForgets() {
         LinkedStreamingAccount account = connect();

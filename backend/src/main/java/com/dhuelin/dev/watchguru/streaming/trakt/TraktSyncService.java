@@ -169,6 +169,30 @@ public class TraktSyncService {
         }
     }
 
+    /** What Sync now did: ran (with what it found, if it could run), or queued a run. */
+    public record NowResult(Optional<Result> result, boolean queued) {
+    }
+
+    /**
+     * Sync now: runs at once, or, when a run of this link is already going,
+     * queues one more after it. That run may have read the Watchlist before
+     * the edits the user wants sent, so it is not enough on its own (#305).
+     * A queued run is never lost: see {@link #startWanted}.
+     */
+    public NowResult syncNow(LinkedStreamingAccount account) {
+        Long accountId = account.getId();
+        if (!running.add(accountId)) {
+            syncInBackground(accountId);
+            return new NowResult(Optional.empty(), true);
+        }
+        try {
+            return new NowResult(syncAlone(account), false);
+        } finally {
+            running.remove(accountId);
+            startWanted(accountId);
+        }
+    }
+
     private Optional<Result> syncAlone(LinkedStreamingAccount account) {
         if (!account.isSyncable()) {
             return Optional.empty();

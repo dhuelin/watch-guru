@@ -177,14 +177,19 @@ public class TraktController {
                 .orElseThrow(() -> new TraktConnectionService.NotAvailableException(
                         "Trakt is not connected."));
 
-        return sync.sync(account)
+        TraktSyncService.NowResult now = sync.syncNow(account);
+        if (now.queued()) {
+            // A run of this link is going; one more is queued after it, so
+            // edits made since that run read the Watchlist are sent too. The
+            // apps follow it through the status.
+            return new Responses.SyncResultResponse(0, 0, 0, List.of(), true);
+        }
+        return now.result()
                 .map(result -> new Responses.SyncResultResponse(
                         result.imported(), result.skipped(), result.failed(), result.problems()))
-                // Empty means a sync of this link is already going (the apps
-                // then follow it through the status), or the connection could
-                // not be used at all, whose reason is on the link.
-                .orElseGet(() -> new Responses.SyncResultResponse(0, 0, 0, List.of(),
-                        sync.isRunning(account.getId())));
+                // Empty: the connection could not be used at all; the reason
+                // is on the link.
+                .orElseGet(() -> new Responses.SyncResultResponse(0, 0, 0, List.of(), false));
     }
 
     /** Revokes the token at Trakt and forgets it here. */

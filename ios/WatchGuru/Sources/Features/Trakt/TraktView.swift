@@ -124,8 +124,17 @@ struct TraktView: View {
 
             Section {
                 if status.connected {
-                    Button("Sync now") {
+                    Button {
                         Task { await model.syncNow() }
+                    } label: {
+                        HStack {
+                            Text("Sync now")
+                            if status.watchlistSync.running {
+                                Spacer()
+                                ProgressView()
+                                    .accessibilityLabel(Text("Syncing"))
+                            }
+                        }
                     }
                     .disabled(model.isBusy || status.watchlistSync.running)
                     Button("Disconnect", role: .destructive) {
