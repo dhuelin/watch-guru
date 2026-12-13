@@ -1071,4 +1071,14 @@
     <string name="lists_no_longer_shared">Esta lista não é mais compartilhada</string>
     <string name="lists_no_longer_shared_detail">Peça um link novo a quem enviou.</string>
     <string name="lists_shared_empty">Nenhum título ainda</string>
+    <!-- Trakt: two-way Watchlist sync (#305) -->
+    <string name="trakt_watchlist_sync">Sincronizar Quero ver</string>
+    <string name="trakt_watchlist_synced">Quero ver sincronizado %1$s</string>
+    <string name="trakt_watchlist_sync_counts">Watch Guru +%1$d −%2$d · Trakt +%3$d −%4$d</string>
+    <string name="trakt_watchlist_sync_explainer">Mantém sua lista Quero ver e sua watchlist do Trakt iguais, nos dois sentidos. Ao ativar, o que falta de cada lado é adicionado e nada é removido. Títulos que você está assistindo ou já assistiu nunca voltam para Quero ver.</string>
+    <string name="trakt_watchlist_notice_held_back">A maior parte da sua watchlist do Trakt sumiu de uma vez, então nada foi removido do seu Quero ver aqui.</string>
+    <string name="trakt_watchlist_notice_full">Sua watchlist do Trakt está cheia, então alguns títulos não puderam ser adicionados lá. Seu Quero ver aqui não muda.</string>
+    <string name="trakt_watchlist_notice_unmatched">Alguns títulos da sua watchlist do Trakt não foram encontrados e ficaram de fora.</string>
+    <string name="trakt_watchlist_notice_failed">Não foi possível acessar o Trakt para o Quero ver. A próxima sincronização tenta de novo.</string>
+    <string name="trakt_watchlist_sync_failed">Não foi possível alterar Sincronizar Quero ver. Tente de novo.</string>
 </resources>

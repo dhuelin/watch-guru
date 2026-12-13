@@ -6,6 +6,7 @@ import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.OfferType;
 import com.dhuelin.dev.watchguru.streaming.domain.SyncStatus;
+import com.dhuelin.dev.watchguru.streaming.watchlist.WatchlistSyncNotice;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.service.ComingUpService;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -568,11 +569,38 @@ public final class Responses {
     ) {
     }
 
-    /** Whether Trakt is connected, and what its last few syncs did. */
+    /**
+     * Whether Trakt is connected, and what its last few syncs did.
+     *
+     * @param watchlistSync the two-way Watchlist switch and what its last run
+     *                      did (#305); off until the person turns it on
+     */
     public record TraktStatusResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean connected,
             LinkedAccountResponse account,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SyncRunResponse> recentRuns
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SyncRunResponse> recentRuns,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) WatchlistSyncResponse watchlistSync
+    ) {
+    }
+
+    /**
+     * Two-way Watchlist sync with one provider (#305).
+     *
+     * @param lastSyncAt   when it last ran; null until the first run
+     * @param addedHere    titles the last run put on the Watchlist here
+     * @param removedHere  titles the last run took off the Watchlist here
+     * @param addedThere   titles the last run added to the provider's watchlist
+     * @param removedThere titles the last run took off the provider's watchlist
+     * @param notice       something to tell the person about the last run, or null
+     */
+    public record WatchlistSyncResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean enabled,
+            Instant lastSyncAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int addedHere,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int removedHere,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int addedThere,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int removedThere,
+            WatchlistSyncNotice notice
     ) {
     }
 

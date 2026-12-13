@@ -90,6 +90,49 @@ public class WatchlistService {
                 .orElseGet(() -> items.save(new WatchlistItem(user, title, status)));
     }
 
+    /**
+     * Puts a title on the Watchlist for a provider's watchlist sync (#305).
+     *
+     * <p>Only when the title is not in the library at all: a title already
+     * there keeps whatever status it has, so a sync never moves something
+     * watched back to the Watchlist.
+     *
+     * @param originRef where it came from, such as {@code trakt:watchlist}
+     * @return true when an entry was created
+     */
+    @Transactional
+    public boolean addFromSync(Long userId, TitleType titleType, long tmdbId, String originRef) {
+        AppUser user = requireUser(userId);
+        Title title = catalog.importTitle(titleType, tmdbId);
+        if (items.findByUserIdAndTitleId(userId, title.getId()).isPresent()) {
+            return false;
+        }
+        WatchlistItem item = new WatchlistItem(user, title, WatchStatus.WATCHLIST);
+        item.setOrigin(WatchOrigin.STREAMING_SYNC);
+        item.setOriginRef(originRef);
+        items.save(item);
+        return true;
+    }
+
+    /**
+     * Takes a title off the Watchlist for a provider's watchlist sync (#305),
+     * only while it is still on the Watchlist: a title started or watched
+     * since is left exactly as it is.
+     *
+     * @return true when an entry was removed
+     */
+    @Transactional
+    public boolean removeFromSync(Long userId, TitleType titleType, long tmdbId) {
+        return titles.findByTmdbIdAndTitleType(tmdbId, titleType)
+                .flatMap(title -> items.findByUserIdAndTitleId(userId, title.getId()))
+                .filter(item -> item.getStatus() == WatchStatus.WATCHLIST)
+                .map(item -> {
+                    items.delete(item);
+                    return true;
+                })
+                .orElse(false);
+    }
+
     /** Loads one item, scoped to the owning user. */
     @Transactional(readOnly = true)
     public WatchlistItem get(Long userId, Long itemId) {

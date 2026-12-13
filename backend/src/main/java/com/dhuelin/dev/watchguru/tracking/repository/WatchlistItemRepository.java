@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.tracking.repository;
 
+import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import org.springframework.data.domain.Page;
@@ -9,6 +10,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -45,6 +47,26 @@ public interface WatchlistItemRepository extends JpaRepository<WatchlistItem, Lo
 
     @Query("select w.status as status, count(w) as count from WatchlistItem w where w.user.id = :userId group by w.status")
     List<StatusCount> countByStatus(@Param("userId") Long userId);
+
+    /**
+     * Every library entry as a watchlist sync sees it (#305): type, TMDB id,
+     * status and when it was added. A projection, because a sync compares
+     * hundreds of these and needs none of the rest.
+     */
+    @Query("select w.title.titleType as titleType, w.title.tmdbId as tmdbId, w.status as status, "
+            + "w.addedAt as addedAt from WatchlistItem w where w.user.id = :userId")
+    List<LibraryKey> libraryKeys(@Param("userId") Long userId);
+
+    /** Projection for {@link #libraryKeys}. */
+    interface LibraryKey {
+        TitleType getTitleType();
+
+        Long getTmdbId();
+
+        WatchStatus getStatus();
+
+        Instant getAddedAt();
+    }
 
     /** Projection for the status breakdown on the stats endpoint. */
     interface StatusCount {

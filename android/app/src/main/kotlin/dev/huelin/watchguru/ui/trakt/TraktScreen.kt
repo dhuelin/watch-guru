@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -25,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -47,6 +50,7 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.SyncResultResponse
 import dev.huelin.watchguru.api.models.SyncRunResponse
 import dev.huelin.watchguru.api.models.TraktStatusResponse
+import dev.huelin.watchguru.api.models.WatchlistSyncResponse
 import dev.huelin.watchguru.data.ConnectionActivity
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.UiState
@@ -72,6 +76,7 @@ fun TraktScreen(
     val lastSync by viewModel.lastSync.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
+    val watchlistSyncPending by viewModel.watchlistSyncPending.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val noBrowser = stringResource(R.string.trakt_no_browser)
@@ -134,6 +139,8 @@ fun TraktScreen(
                 status = current.contentOrNull(),
                 lastSync = lastSync,
                 busy = busy,
+                watchlistSyncPending = watchlistSyncPending,
+                onWatchlistSync = viewModel::setWatchlistSync,
                 onConnect = viewModel::connect,
                 onSync = viewModel::syncNow,
                 onDisconnect = viewModel::disconnect,
@@ -148,6 +155,8 @@ private fun TraktContent(
     status: TraktStatusResponse?,
     lastSync: SyncResultResponse?,
     busy: Boolean,
+    watchlistSyncPending: Boolean?,
+    onWatchlistSync: (Boolean) -> Unit,
     onConnect: () -> Unit,
     onSync: () -> Unit,
     onDisconnect: () -> Unit,
@@ -203,6 +212,16 @@ private fun TraktContent(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+        }
+
+        if (connected && status != null) {
+            HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+            WatchlistSyncSection(
+                sync = status.watchlistSync,
+                pending = watchlistSyncPending,
+                busy = busy,
+                onChange = onWatchlistSync,
+            )
         }
 
         val runs = status?.recentRuns.orEmpty()
@@ -290,6 +309,93 @@ private fun LastSync(result: SyncResultResponse, modifier: Modifier = Modifier) 
             )
         }
     }
+}
+
+/**
+ * Two-way Watchlist sync with Trakt (#305): the switch, and what its last run
+ * did. Off until the person turns it on, because it writes to their Trakt
+ * account. The whole row toggles, with the switch as its visual only, so a
+ * screen reader hears one control.
+ */
+@Composable
+private fun WatchlistSyncSection(
+    sync: WatchlistSyncResponse,
+    pending: Boolean?,
+    busy: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    val checked = pending ?: sync.enabled
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = checked,
+                    enabled = !busy,
+                    role = Role.Switch,
+                    onValueChange = onChange,
+                )
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.trakt_watchlist_sync),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(checked = checked, onCheckedChange = null, enabled = !busy)
+        }
+        Text(
+            text = stringResource(R.string.trakt_watchlist_sync_explainer),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        val lastSyncAt = sync.lastSyncAt
+        if (sync.enabled && lastSyncAt != null) {
+            Text(
+                text = stringResource(
+                    R.string.trakt_watchlist_synced,
+                    relativeTime(lastSyncAt.toEpochSecond()),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            Text(
+                text = stringResource(
+                    R.string.trakt_watchlist_sync_counts,
+                    sync.addedHere,
+                    sync.removedHere,
+                    sync.addedThere,
+                    sync.removedThere,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        val notice = sync.notice
+        if (sync.enabled && notice != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            ) {
+                Text(
+                    text = stringResource(watchlistNotice(notice)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun watchlistNotice(notice: WatchlistSyncResponse.Notice): Int = when (notice) {
+    WatchlistSyncResponse.Notice.REMOVALS_HELD_BACK -> R.string.trakt_watchlist_notice_held_back
+    WatchlistSyncResponse.Notice.PROVIDER_LIST_FULL -> R.string.trakt_watchlist_notice_full
+    WatchlistSyncResponse.Notice.SOME_UNMATCHED -> R.string.trakt_watchlist_notice_unmatched
+    WatchlistSyncResponse.Notice.FAILED -> R.string.trakt_watchlist_notice_failed
 }
 
 @Composable

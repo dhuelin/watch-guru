@@ -89,4 +89,47 @@ public final class TraktResponses {
             return page < pageCount;
         }
     }
+
+    /**
+     * One entry on somebody's Trakt watchlist (#305).
+     *
+     * @param type     {@code movie} or {@code show}; seasons and episodes can
+     *                 be listed too and are left alone
+     * @param listedAt when it was put on the list, which is what lets a sync
+     *                 tell a re-add from an old entry
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record WatchlistEntry(
+            String type,
+            @JsonProperty("listed_at") Instant listedAt,
+            Movie movie,
+            Show show
+    ) {
+    }
+
+    /** Titles to add to or remove from a watchlist, by id. */
+    public record WatchlistChange(List<IdsOnly> movies, List<IdsOnly> shows) {
+    }
+
+    public record IdsOnly(TmdbId ids) {
+    }
+
+    public record TmdbId(long tmdb) {
+    }
+
+    /**
+     * What Trakt did with a {@link WatchlistChange}: {@code not_found} lists
+     * the ids it could not place, which are the ones not to count as done.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record WatchlistChangeResult(@JsonProperty("not_found") NotFound notFound) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record NotFound(List<IdsHolder> movies, List<IdsHolder> shows) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record IdsHolder(Ids ids) {
+    }
 }

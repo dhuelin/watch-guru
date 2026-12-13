@@ -61,6 +61,7 @@ public class TraktSyncService {
     private final StreamingWatchWriter writer;
     private final TraktProperties properties;
     private final Clock clock;
+    private final TraktWatchlistSync watchlistSync;
 
     public TraktSyncService(LinkedStreamingAccountRepository accounts,
                             SyncRunRepository syncRuns,
@@ -69,7 +70,9 @@ public class TraktSyncService {
                             ImportMatcher matcher,
                             StreamingWatchWriter writer,
                             TraktProperties properties,
-                            Clock clock) {
+                            Clock clock,
+                            TraktWatchlistSync watchlistSync) {
+        this.watchlistSync = watchlistSync;
         this.accounts = accounts;
         this.syncRuns = syncRuns;
         this.connections = connections;
@@ -109,6 +112,9 @@ public class TraktSyncService {
             Result result = read(account, token, run);
             run.finish();
             syncRuns.save(run);
+            // After the history, so whatever was watched on Trakt is already
+            // Watching or Watched here when the watchlists are compared (#305).
+            watchlistSync.sync(account, token);
             return Optional.of(result);
         } catch (TraktException e) {
             run.fail(e.getMessage());

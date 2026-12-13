@@ -87,6 +87,7 @@ docs/SeriesNotificationResponse.md
 docs/SeriesProgress.md
 docs/SessionResponse.md
 docs/SetFavourites.md
+docs/SetWatchlistSync.md
 docs/SharedListResponse.md
 docs/SocialControllerApi.md
 docs/SocialProfileResponse.md
@@ -128,6 +129,7 @@ docs/WatchHistoryControllerApi.md
 docs/WatchStats.md
 docs/WatchlistControllerApi.md
 docs/WatchlistItemResponse.md
+docs/WatchlistSyncResponse.md
 gradle/wrapper/gradle-wrapper.jar
 gradle/wrapper/gradle-wrapper.properties
 gradlew
@@ -244,6 +246,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/SeriesNotificationResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SeriesProgress.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SessionResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SetFavourites.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/SetWatchlistSync.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SharedListResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SocialProfileResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/SocialStatusResponse.kt
@@ -278,6 +281,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/Visibility.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/WatchEventResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/WatchStats.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/WatchlistItemResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/WatchlistSyncResponse.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/AuthenticationApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/CastControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/FavouritesControllerApiTest.kt
@@ -371,6 +375,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/SeriesNotificationResponseTest.k
 src/test/kotlin/dev/huelin/watchguru/api/models/SeriesProgressTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SessionResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SetFavouritesTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/SetWatchlistSyncTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SharedListResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SocialProfileResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/SocialStatusResponseTest.kt
@@ -405,3 +410,4 @@ src/test/kotlin/dev/huelin/watchguru/api/models/VisibilityTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/WatchEventResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/WatchStatsTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/WatchlistItemResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/WatchlistSyncResponseTest.kt

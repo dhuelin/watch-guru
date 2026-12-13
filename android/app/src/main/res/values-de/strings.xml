@@ -986,4 +986,14 @@
     <string name="lists_no_longer_shared">Diese Liste wird nicht mehr geteilt</string>
     <string name="lists_no_longer_shared_detail">Bitte die Person, die sie geschickt hat, um einen neuen Link.</string>
     <string name="lists_shared_empty">Noch keine Titel</string>
+    <!-- Trakt: two-way Watchlist sync (#305) -->
+    <string name="trakt_watchlist_sync">Merkliste synchronisieren</string>
+    <string name="trakt_watchlist_synced">Merkliste synchronisiert %1$s</string>
+    <string name="trakt_watchlist_sync_counts">Watch Guru +%1$d −%2$d · Trakt +%3$d −%4$d</string>
+    <string name="trakt_watchlist_sync_explainer">Hält deine Merkliste und deine Watchlist auf Trakt in beide Richtungen gleich. Beim Einschalten wird auf jeder Seite ergänzt, was fehlt, und nichts entfernt. Titel, die du gerade schaust oder gesehen hast, kommen nie zurück auf die Merkliste.</string>
+    <string name="trakt_watchlist_notice_held_back">Der größte Teil deiner Trakt-Watchlist war auf einmal weg, deshalb wurde hier nichts von deiner Merkliste entfernt.</string>
+    <string name="trakt_watchlist_notice_full">Deine Trakt-Watchlist ist voll, deshalb konnten einige Titel dort nicht hinzugefügt werden. Deine Merkliste hier bleibt unverändert.</string>
+    <string name="trakt_watchlist_notice_unmatched">Einige Titel auf deiner Trakt-Watchlist wurden nicht gefunden und ausgelassen.</string>
+    <string name="trakt_watchlist_notice_failed">Trakt war für die Merkliste nicht erreichbar. Die nächste Synchronisierung versucht es erneut.</string>
+    <string name="trakt_watchlist_sync_failed">Merkliste synchronisieren konnte nicht geändert werden. Versuch es noch einmal.</string>
 </resources>

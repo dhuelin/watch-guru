@@ -94,6 +94,10 @@ public final class Requests {
             @NotBlank @Size(max = 128) String state) {
     }
 
+    /** Turns two-way Watchlist sync with a provider on or off (#305). */
+    public record SetWatchlistSync(boolean enabled) {
+    }
+
     /**
      * Asks whether a Plex sign-in has been approved yet, and finishes it if so.
      *

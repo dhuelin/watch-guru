@@ -85,7 +85,8 @@ class WatchGuruApplicationTests {
                 "user_report",
                 "viewing_like",
                 "watch_event",
-                "watchlist_item");
+                "watchlist_item",
+                "watchlist_sync");
     }
 
     @Test

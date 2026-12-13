@@ -1,6 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.trakt;
 
-import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestClientException;
 
 /**
@@ -12,28 +12,44 @@ import org.springframework.web.client.RestClientException;
  */
 public class TraktException extends RuntimeException {
 
+    /** Trakt's answer when a list is at the account's limit (#305). */
+    static final int LIMIT_REACHED = 420;
+
     private final boolean authFailure;
+    private final int status;
 
     public TraktException(String message, boolean authFailure) {
-        super(message);
-        this.authFailure = authFailure;
+        this(message, authFailure, 0, null);
     }
 
     public TraktException(String message, boolean authFailure, Throwable cause) {
+        this(message, authFailure, 0, cause);
+    }
+
+    private TraktException(String message, boolean authFailure, int status, Throwable cause) {
         super(message, cause);
         this.authFailure = authFailure;
+        this.status = status;
     }
 
     public boolean isAuthFailure() {
         return authFailure;
     }
 
+    /**
+     * Trakt refused because a list is full: free accounts have a capped
+     * watchlist, and Trakt answers 420 rather than a 4xx anybody else uses.
+     */
+    public boolean isLimitReached() {
+        return status == LIMIT_REACHED;
+    }
+
     static TraktException from(String what, RestClientException cause) {
-        if (cause instanceof HttpStatusCodeException status) {
+        if (cause instanceof RestClientResponseException status) {
             int code = status.getStatusCode().value();
             boolean auth = code == 401 || code == 403;
             return new TraktException(
-                    "Trakt refused " + what + " with " + code, auth, cause);
+                    "Trakt refused " + what + " with " + code, auth, code, cause);
         }
         return new TraktException("Trakt could not be reached while " + what, false, cause);
     }

@@ -11,11 +11,12 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Trakt's HTTP API, in the four calls this service makes.
+ * Trakt's HTTP API, in the calls this service makes.
  *
  * <p>Everything here is a network call to somebody else's service, so every
  * failure arrives as {@link TraktException} -- one type, whether Trakt was
@@ -29,6 +30,10 @@ public class TraktClient {
     private static final Logger log = LoggerFactory.getLogger(TraktClient.class);
 
     private static final ParameterizedTypeReference<List<TraktResponses.HistoryItem>> HISTORY =
+            new ParameterizedTypeReference<>() {
+            };
+
+    private static final ParameterizedTypeReference<List<TraktResponses.WatchlistEntry>> WATCHLIST =
             new ParameterizedTypeReference<>() {
             };
 
@@ -112,6 +117,59 @@ public class TraktClient {
                     pageCount(response.getHeaders()));
         } catch (RestClientException e) {
             throw TraktException.from("reading history", e);
+        }
+    }
+
+    /**
+     * The whole watchlist, films and series (#305).
+     *
+     * <p>Unpaged: Trakt returns every item when no page is asked for, and a
+     * watchlist is capped per account, so this is bounded.
+     */
+    public List<TraktResponses.WatchlistEntry> watchlist(String accessToken) {
+        try {
+            List<TraktResponses.WatchlistEntry> entries = new ArrayList<>();
+            for (String type : List.of("movies", "shows")) {
+                List<TraktResponses.WatchlistEntry> page = client.get()
+                        .uri("/sync/watchlist/{type}", type)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                        .retrieve()
+                        .body(WATCHLIST);
+                if (page != null) {
+                    entries.addAll(page);
+                }
+            }
+            return entries;
+        } catch (RestClientException e) {
+            throw TraktException.from("reading the watchlist", e);
+        }
+    }
+
+    /** Adds titles to the watchlist. Refused with 420 when the list is full. */
+    public TraktResponses.WatchlistChangeResult addToWatchlist(String accessToken,
+                                                               TraktResponses.WatchlistChange change) {
+        return changeWatchlist(accessToken, "/sync/watchlist", change, "adding to the watchlist");
+    }
+
+    /** Takes titles off the watchlist. Titles not on it are reported, not refused. */
+    public TraktResponses.WatchlistChangeResult removeFromWatchlist(String accessToken,
+                                                                    TraktResponses.WatchlistChange change) {
+        return changeWatchlist(accessToken, "/sync/watchlist/remove", change, "removing from the watchlist");
+    }
+
+    private TraktResponses.WatchlistChangeResult changeWatchlist(String accessToken, String path,
+                                                                 TraktResponses.WatchlistChange change,
+                                                                 String what) {
+        try {
+            TraktResponses.WatchlistChangeResult result = client.post()
+                    .uri(path)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                    .body(change)
+                    .retrieve()
+                    .body(TraktResponses.WatchlistChangeResult.class);
+            return result == null ? new TraktResponses.WatchlistChangeResult(null) : result;
+        } catch (RestClientException e) {
+            throw TraktException.from(what, e);
         }
     }
 

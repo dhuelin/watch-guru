@@ -151,6 +151,31 @@ class TraktViewModel @Inject constructor(
         }
     }
 
+    /** The position just chosen, shown until the server answers (#305). */
+    private val _watchlistSyncPending = MutableStateFlow<Boolean?>(null)
+    val watchlistSyncPending: StateFlow<Boolean?> = _watchlistSyncPending.asStateFlow()
+
+    /**
+     * Turns two-way Watchlist sync on or off (#305). Turning it on runs the
+     * first sync on the server, so the library may have changed.
+     */
+    fun setWatchlistSync(enabled: Boolean) {
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            _watchlistSyncPending.value = enabled
+            when (val result = repository.setTraktWatchlistSync(enabled)) {
+                is ApiResult.Success -> {
+                    _status.value = UiState.Content(result.value)
+                    if (enabled) profileEvents.watchesChanged()
+                }
+                is ApiResult.Failure -> _error.value = R.string.trakt_watchlist_sync_failed
+            }
+            _watchlistSyncPending.value = null
+            _busy.value = false
+        }
+    }
+
     fun disconnect() {
         if (_busy.value) return
         viewModelScope.launch {

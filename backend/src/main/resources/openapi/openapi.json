@@ -1164,6 +1164,34 @@
         "tags" : [ "trakt-controller" ]
       }
     },
+    "/api/v1/me/streaming-accounts/trakt/watchlist-sync" : {
+      "put" : {
+        "operationId" : "setTraktWatchlistSync",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SetWatchlistSync"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TraktStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "trakt-controller" ]
+      }
+    },
     "/api/v1/me/taste" : {
       "get" : {
         "operationId" : "getTasteProfile",
@@ -4906,6 +4934,14 @@
         },
         "required" : [ "titleIds" ]
       },
+      "SetWatchlistSync" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "SharedListResponse" : {
         "type" : "object",
         "properties" : {
@@ -5517,9 +5553,12 @@
             "items" : {
               "$ref" : "#/components/schemas/SyncRunResponse"
             }
+          },
+          "watchlistSync" : {
+            "$ref" : "#/components/schemas/WatchlistSyncResponse"
           }
         },
-        "required" : [ "connected", "recentRuns" ]
+        "required" : [ "connected", "recentRuns", "watchlistSync" ]
       },
       "UpNextResponse" : {
         "type" : "object",
@@ -5904,6 +5943,39 @@
           }
         },
         "required" : [ "addedAt", "favorite", "id", "priority", "status", "title" ]
+      },
+      "WatchlistSyncResponse" : {
+        "type" : "object",
+        "properties" : {
+          "addedHere" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "addedThere" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "lastSyncAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "notice" : {
+            "type" : "string",
+            "enum" : [ "REMOVALS_HELD_BACK", "PROVIDER_LIST_FULL", "SOME_UNMATCHED", "FAILED" ]
+          },
+          "removedHere" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "removedThere" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "addedHere", "addedThere", "enabled", "removedHere", "removedThere" ]
       }
     },
     "securitySchemes" : {

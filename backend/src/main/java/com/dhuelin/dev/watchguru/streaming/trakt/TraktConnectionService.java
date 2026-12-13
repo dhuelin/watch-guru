@@ -10,6 +10,7 @@ import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
 import com.dhuelin.dev.watchguru.streaming.domain.StreamingService;
 import com.dhuelin.dev.watchguru.streaming.repository.LinkedStreamingAccountRepository;
 import com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository;
+import com.dhuelin.dev.watchguru.streaming.repository.WatchlistSyncRepository;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import org.slf4j.Logger;
@@ -50,6 +51,7 @@ public class TraktConnectionService {
     private final PublicUrlProperties urls;
     private final JsonMapper json;
     private final Clock clock;
+    private final WatchlistSyncRepository watchlistSyncs;
 
     public TraktConnectionService(LinkedStreamingAccountRepository accounts,
                                   StreamingServiceRepository services,
@@ -60,7 +62,9 @@ public class TraktConnectionService {
                                   TraktProperties properties,
                                   PublicUrlProperties urls,
                                   JsonMapper json,
-                                  Clock clock) {
+                                  Clock clock,
+                                  WatchlistSyncRepository watchlistSyncs) {
+        this.watchlistSyncs = watchlistSyncs;
         this.accounts = accounts;
         this.services = services;
         this.users = users;
@@ -198,6 +202,9 @@ public class TraktConnectionService {
             account.setSyncEnabled(false);
             account.setStatus(LinkStatus.DISCONNECTED);
             accounts.save(account);
+            // A reconnect starts with the watchlist switch off (#305): it may
+            // be a different Trakt account, which must not be written to unasked.
+            watchlistSyncs.findById(account.getId()).ifPresent(watchlistSyncs::delete);
         });
     }
 

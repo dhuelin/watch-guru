@@ -140,6 +140,10 @@ struct TraktView: View {
                     : Text("This opens trakt.tv. Approve there and you come straight back here.")
             }
 
+            if status.connected {
+                WatchlistSyncSection(sync: status.watchlistSync, model: model)
+            }
+
             if !status.recentRuns.isEmpty {
                 Section("Recent syncs") {
                     ForEach(status.recentRuns, id: \.id) { run in
@@ -222,6 +226,83 @@ private struct LastSyncRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+/// Two-way Watchlist sync with Trakt (#305): the switch, and what its last
+/// run did. Off until the person turns it on, because it writes to their
+/// Trakt account.
+private struct WatchlistSyncSection: View {
+
+    let sync: WatchlistSyncResponse
+    let model: TraktModel
+
+    /// The position the person just chose, shown until the server answers:
+    /// turning it on runs the first sync, which can take a few seconds.
+    @State private var pending: Bool?
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(
+                get: { pending ?? sync.enabled },
+                set: { enabled in
+                    pending = enabled
+                    Task {
+                        await model.setWatchlistSync(enabled)
+                        pending = nil
+                    }
+                }
+            )) {
+                HStack {
+                    Text("Sync Watchlist")
+                    if pending != nil {
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(model.isBusy)
+
+            if sync.enabled, let lastSyncAt = sync.lastSyncAt {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Watchlist synced \(lastSyncAt.formatted(.relative(presentation: .named)))")
+                    Text("Watch Guru +\(sync.addedHere) −\(sync.removedHere) · Trakt +\(sync.addedThere) −\(sync.removedThere)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
+            }
+
+            if sync.enabled, let notice = sync.notice {
+                Label {
+                    Text(Self.message(for: notice))
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.caution)
+                }
+                .font(.subheadline)
+            }
+        } footer: {
+            Text(
+                """
+                Keeps your Watchlist and your Trakt watchlist the same, both ways. Turning it on \
+                adds what is missing on each side and removes nothing. Titles you are watching or \
+                have watched never go back to your Watchlist.
+                """
+            )
+        }
+    }
+
+    static func message(for notice: WatchlistSyncResponse.Notice) -> String {
+        switch notice {
+        case .removalsHeldBack:
+            String(localized: "Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist here.")
+        case .providerListFull:
+            String(localized: "Your Trakt watchlist is full, so some titles could not be added there. Your Watchlist here is unchanged.")
+        case .someUnmatched:
+            String(localized: "Some titles on your Trakt watchlist could not be found and were left out.")
+        case .failed:
+            String(localized: "Trakt could not be reached for the Watchlist. The next sync tries again.")
         }
     }
 }

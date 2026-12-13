@@ -20,6 +20,7 @@ import com.dhuelin.dev.watchguru.streaming.plex.PlexConnectionService;
 import com.dhuelin.dev.watchguru.streaming.plex.PlexSyncService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktSyncService;
+import com.dhuelin.dev.watchguru.streaming.trakt.TraktWatchlistSync;
 import com.dhuelin.dev.watchguru.streaming.repository.LinkedStreamingAccountRepository;
 import com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository;
 import com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository;
@@ -172,6 +173,7 @@ class OpenApiSpecTest {
     @MockitoBean private MediaServers mediaServers;
     @MockitoBean private TraktConnectionService traktConnectionService;
     @MockitoBean private TraktSyncService traktSyncService;
+    @MockitoBean private TraktWatchlistSync traktWatchlistSync;
     @MockitoBean private PlexConnectionService plexConnectionService;
     @MockitoBean private PlexSyncService plexSyncService;
     @MockitoBean private com.dhuelin.dev.watchguru.streaming.plex.PlexActivitySync plexActivitySync;

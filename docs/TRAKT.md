@@ -61,6 +61,38 @@ several runs instead of holding one connection open for minutes.
   once with the metadata provider, and if it still cannot be placed it is named
   on the connection rather than dropped.
 
+## Syncing the Watchlist both ways
+
+**Profile → Connect Trakt → Sync Watchlist** keeps the Watchlist here and the
+Trakt watchlist the same, in both directions (#305). It is off until you turn
+it on, because it writes to your Trakt account. It runs with every Trakt sync
+(the schedule and *Sync now*), after the history, so anything watched on Trakt
+is already Watching or Watched here when the lists are compared.
+
+- **Turning it on adds and never removes.** Whatever is on one list and not the
+  other is added to the other side.
+- **After that, changes travel both ways.** Each run compares both lists with
+  the titles both sides agreed on last time (the snapshot), which is what tells
+  an addition on one side from a removal on the other.
+- **Add beats remove.** A title removed on one side and added again on the
+  other since the last sync stays on both.
+- **Never downgrades.** A title you are watching, have watched, put on hold or
+  dropped is never put back on the Watchlist. Starting or finishing a title
+  takes it off the Trakt watchlist, as Trakt does itself for what it sees
+  watched.
+- **Mass-removal guard.** When at least ten titles were agreed and Trakt's
+  list comes back empty or with most of them gone, nothing is removed here that
+  run, and the screen says so. Those titles go back to Trakt on the next run.
+- **Full Trakt watchlist.** Free Trakt accounts have a capped watchlist. When
+  Trakt refuses (HTTP 420), the screen says so and the Watchlist here stays as
+  it is.
+- Matched by TMDB id, which Trakt carries; seasons and episodes on a Trakt
+  watchlist are left alone. Up to 25 titles new to the catalogue are added per
+  run, the rest with the next ones.
+- Disconnecting Trakt turns the switch off and forgets the snapshot, so a
+  reconnect (possibly to another Trakt account) writes nothing until it is
+  turned on again.
+
 ## When it stops working
 
 **Profile → Connect Trakt** shows when the last sync ran and what it did.

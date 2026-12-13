@@ -5,15 +5,19 @@ import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
+import com.dhuelin.dev.watchguru.streaming.domain.WatchlistSync;
 import com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktSyncService;
+import com.dhuelin.dev.watchguru.streaming.trakt.TraktWatchlistSync;
+import com.dhuelin.dev.watchguru.streaming.watchlist.WatchlistSyncNotice;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,17 +51,20 @@ public class TraktController {
 
     private final TraktConnectionService connections;
     private final TraktSyncService sync;
+    private final TraktWatchlistSync watchlistSync;
     private final SyncRunRepository syncRuns;
     private final CurrentUserService currentUser;
     private final ApiMapper mapper;
 
     public TraktController(TraktConnectionService connections,
                            TraktSyncService sync,
+                           TraktWatchlistSync watchlistSync,
                            SyncRunRepository syncRuns,
                            CurrentUserService currentUser,
                            ApiMapper mapper) {
         this.connections = connections;
         this.sync = sync;
+        this.watchlistSync = watchlistSync;
         this.syncRuns = syncRuns;
         this.currentUser = currentUser;
         this.mapper = mapper;
@@ -110,7 +117,48 @@ public class TraktController {
         return new Responses.TraktStatusResponse(
                 account.map(a -> a.getCredentialRef() != null).orElse(false),
                 account.map(mapper::toLinkedAccount).orElse(null),
-                runs);
+                runs,
+                watchlistSyncOf(account.orElse(null)));
+    }
+
+    /**
+     * Turns two-way Watchlist sync on or off (#305).
+     *
+     * <p>Off until the person turns it on, because it writes to their Trakt
+     * account. Turning it on syncs at once, starting with a union that
+     * removes nothing on either side.
+     */
+    @PutMapping("/watchlist-sync")
+    @Operation(operationId = "setTraktWatchlistSync")
+    public Responses.TraktStatusResponse setWatchlistSync(@Valid @RequestBody Requests.SetWatchlistSync request) {
+        LinkedStreamingAccount account = connections.find(currentUser.require())
+                .filter(a -> a.getCredentialRef() != null)
+                .orElseThrow(() -> new TraktConnectionService.NotAvailableException(
+                        "Trakt is not connected."));
+
+        watchlistSync.setEnabled(account, request.enabled());
+        if (request.enabled()) {
+            sync.sync(account);
+        }
+        return status();
+    }
+
+    private Responses.WatchlistSyncResponse watchlistSyncOf(LinkedStreamingAccount account) {
+        if (account == null) {
+            return new Responses.WatchlistSyncResponse(false, null, 0, 0, 0, 0, null);
+        }
+        WatchlistSync state = watchlistSync.stateOf(account);
+        WatchlistSyncNotice notice = null;
+        if (state.getNote() != null) {
+            try {
+                notice = WatchlistSyncNotice.valueOf(state.getNote());
+            } catch (IllegalArgumentException ignored) {
+                // A code from a newer version: say nothing rather than fail.
+            }
+        }
+        return new Responses.WatchlistSyncResponse(state.isEnabled(), state.getSyncedAt(),
+                state.getAddedHere(), state.getRemovedHere(),
+                state.getAddedThere(), state.getRemovedThere(), notice);
     }
 
     /**

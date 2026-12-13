@@ -141,6 +141,25 @@ final class TraktModel {
         }
     }
 
+    /// Turns two-way Watchlist sync on or off (#305). The server syncs at
+    /// once when it is turned on, so the library may have changed.
+    func setWatchlistSync(_ enabled: Bool) async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+
+        do {
+            // Hoisted for the region based isolation checker; see syncNow.
+            let status = try await client.setTraktWatchlistSync(enabled: enabled)
+            state = .content(status)
+            if enabled {
+                onSyncFinished?()
+            }
+        } catch {
+            failureMessage = String(localized: "Sync Watchlist could not be changed. Try again.")
+        }
+    }
+
     func disconnect() async {
         guard !isBusy else { return }
         isBusy = true
