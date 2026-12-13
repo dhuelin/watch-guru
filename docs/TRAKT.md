@@ -80,12 +80,23 @@ is already Watching or Watched here when the lists are compared.
   dropped is never put back on the Watchlist. Starting or finishing a title
   takes it off the Trakt watchlist, as Trakt does itself for what it sees
   watched.
-- **Mass-removal guard.** When at least ten titles were agreed and Trakt's
-  list comes back empty or with most of them gone, nothing is removed here that
-  run, and the screen says so. Those titles go back to Trakt on the next run.
+- **Mass-removal guard.** When Trakt's list comes back empty (with two or more
+  titles agreed), or with most of ten or more agreed titles gone, nothing is
+  removed here that run and the screen says so. If the next run sees the same,
+  the removals go through, so a list cleared on purpose is still followed.
+- **Titles already watched here stay on Trakt.** A title that is Watching or
+  Watched here and sits on the Trakt watchlist was never agreed on, so the sync
+  leaves it there; only titles that leave the Watchlist here are taken off
+  Trakt.
 - **Full Trakt watchlist.** Free Trakt accounts have a capped watchlist. When
   Trakt refuses (HTTP 420), the screen says so and the Watchlist here stays as
-  it is.
+  it is. Removals are sent before additions, so they make room first.
+- **Trakt's write limit.** Trakt allows one write a second; the sync waits
+  between writes, and on a 429 waits as long as Trakt asks and tries once more.
+- **One run at a time.** The schedule, *Sync now* and the switch never run the
+  watchlist sync for the same connection twice at once, and a run that finds
+  the switch turned off (or Trakt disconnected) while it worked drops its
+  result.
 - Matched by TMDB id, which Trakt carries; seasons and episodes on a Trakt
   watchlist are left alone. Up to 25 titles new to the catalogue are added per
   run, the rest with the next ones.

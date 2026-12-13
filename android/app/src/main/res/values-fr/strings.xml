@@ -1074,11 +1074,16 @@
     <!-- Trakt: two-way Watchlist sync (#305) -->
     <string name="trakt_watchlist_sync">Synchroniser « À voir »</string>
     <string name="trakt_watchlist_synced">« À voir » synchronisé %1$s</string>
-    <string name="trakt_watchlist_sync_counts">Watch Guru +%1$d −%2$d · Trakt +%3$d −%4$d</string>
     <string name="trakt_watchlist_sync_explainer">Garde ta liste « À voir » et ta watchlist Trakt identiques, dans les deux sens. À l\'activation, ce qui manque de chaque côté est ajouté et rien n\'est retiré. Les titres que tu regardes ou as vus ne reviennent jamais dans « À voir ».</string>
-    <string name="trakt_watchlist_notice_held_back">La plus grande partie de ta watchlist Trakt a disparu d\'un coup, donc rien n\'a été retiré de « À voir » ici.</string>
+    <string name="trakt_watchlist_added_here">Ajoutés à « À voir » : %1$d</string>
+    <string name="trakt_watchlist_removed_here">Retirés de « À voir » : %1$d</string>
+    <string name="trakt_watchlist_added_there">Ajoutés à Trakt : %1$d</string>
+    <string name="trakt_watchlist_removed_there">Retirés de Trakt : %1$d</string>
+    <string name="trakt_watchlist_no_changes">Rien à changer</string>
+    <string name="trakt_watchlist_syncing">Synchronisation</string>
+    <string name="trakt_watchlist_notice_held_back">La plus grande partie de ta watchlist Trakt a disparu d\'un coup, donc rien n\'a encore été retiré de « À voir ». Si elle manque toujours à la prochaine synchronisation, ce sera fait.</string>
     <string name="trakt_watchlist_notice_full">Ta watchlist Trakt est pleine, donc certains titres n\'ont pas pu y être ajoutés. Ta liste « À voir » ici ne change pas.</string>
     <string name="trakt_watchlist_notice_unmatched">Certains titres de ta watchlist Trakt sont introuvables et ont été ignorés.</string>
-    <string name="trakt_watchlist_notice_failed">Trakt était injoignable pour « À voir ». La prochaine synchronisation réessaiera.</string>
+    <string name="trakt_watchlist_notice_failed">La dernière synchronisation de « À voir » avec Trakt n\'a pas fonctionné. La prochaine réessaiera.</string>
     <string name="trakt_watchlist_sync_failed">Impossible de modifier « Synchroniser À voir ». Réessaie.</string>
 </resources>

@@ -95,7 +95,8 @@ public final class Requests {
     }
 
     /** Turns two-way Watchlist sync with a provider on or off (#305). */
-    public record SetWatchlistSync(boolean enabled) {
+    public record SetWatchlistSync(
+            @NotNull @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Boolean enabled) {
     }
 
     /**

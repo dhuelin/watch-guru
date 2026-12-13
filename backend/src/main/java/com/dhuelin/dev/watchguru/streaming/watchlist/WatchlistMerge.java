@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.watchlist;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Map;
@@ -25,19 +26,28 @@ import java.util.Set;
  *   <li><b>Leaving the Watchlist here leaves it there.</b> Starting or
  *       finishing a title takes it off the provider's watchlist, as Trakt does
  *       for what it sees watched.</li>
- *   <li><b>Mass-removal guard.</b> When at least ten titles were agreed and
- *       the provider's list comes back empty or with most of them gone,
- *       nothing is removed here that run: an outage or a half-read list must
- *       not empty somebody's Watchlist. Smaller lists are not guarded, so
- *       removing the one title on a short list on Trakt still works.</li>
+ *   <li><b>Mass-removal guard.</b> When the provider's list comes back empty
+ *       (with two or more titles agreed) or with most of ten or more agreed
+ *       titles gone, nothing is removed here that run and the titles stay in
+ *       the snapshot: an outage or a half-read list must not empty somebody's
+ *       Watchlist. If the next run sees the same, the removals go through, so
+ *       a list cleared on purpose is still followed.</li>
  * </ul>
  *
  * <p>Pure, so every rule has a unit test with no database or network.
  */
 public final class WatchlistMerge {
 
-    /** Below this many agreed titles, even an emptied list is taken at its word. */
+    /** Below this many agreed titles, a big drop is taken at its word. */
     static final int GUARD_MIN_SNAPSHOT = 10;
+
+    /**
+     * How far the provider's clock may run ahead of ours. A title this
+     * service pushed is listed there moments before the snapshot is taken;
+     * without this margin a provider clock a little ahead would make every
+     * such title look re-added there, and it would never be removed again.
+     */
+    static final Duration CLOCK_MARGIN = Duration.ofMinutes(5);
 
     private WatchlistMerge() {
     }
@@ -59,13 +69,18 @@ public final class WatchlistMerge {
      * @param removeHere   to take off Watch Guru's Watchlist
      * @param addThere     to add to the provider's watchlist
      * @param removeThere  to take off the provider's watchlist
-     * @param guarded      removals here were held back by the mass-removal guard
+     * @param heldBack     removals here the mass-removal guard held back; they
+     *                     stay in the snapshot so the next run can confirm them
      */
     public record Plan(Set<WatchlistKey> addHere,
                        Set<WatchlistKey> removeHere,
                        Set<WatchlistKey> addThere,
                        Set<WatchlistKey> removeThere,
-                       boolean guarded) {
+                       Set<WatchlistKey> heldBack) {
+
+        public boolean guarded() {
+            return !heldBack.isEmpty();
+        }
 
         public boolean isEmpty() {
             return addHere.isEmpty() && removeHere.isEmpty() && addThere.isEmpty() && removeThere.isEmpty();
@@ -79,11 +94,14 @@ public final class WatchlistMerge {
      * @param snapshot   titles both sides agreed on after the last sync, or
      *                   null before the first one
      * @param lastSyncAt when the snapshot was taken, or null
+     * @param confirmed  the last run held removals back; if this run sees the
+     *                   same drop, it is real and goes through
      */
     public static Plan plan(Map<WatchlistKey, Instant> provider,
                             Map<WatchlistKey, Local> library,
                             Set<WatchlistKey> snapshot,
-                            Instant lastSyncAt) {
+                            Instant lastSyncAt,
+                            boolean confirmed) {
         Set<WatchlistKey> there = provider.keySet();
         Set<WatchlistKey> here = new HashSet<>();
         library.forEach((key, local) -> {
@@ -108,7 +126,7 @@ public final class WatchlistMerge {
                     addThere.add(key);
                 }
             }
-            return new Plan(addHere, removeHere, addThere, removeThere, false);
+            return new Plan(addHere, removeHere, addThere, removeThere, Set.of());
         }
 
         // Added on the provider since the last sync.
@@ -140,7 +158,7 @@ public final class WatchlistMerge {
             if (here.contains(key) || !there.contains(key)) {
                 continue;
             }
-            if (after(provider.get(key), lastSyncAt)) {
+            if (after(provider.get(key), lastSyncAt == null ? null : lastSyncAt.plus(CLOCK_MARGIN))) {
                 // Listed there again since: add beats remove. Only comes back
                 // here if it is not in the library under another status.
                 if (!library.containsKey(key)) {
@@ -151,16 +169,19 @@ public final class WatchlistMerge {
             }
         }
 
-        boolean guarded = false;
-        if (!removeHere.isEmpty() && suspicious(there, snapshot)) {
+        Set<WatchlistKey> heldBack = new HashSet<>();
+        if (!removeHere.isEmpty() && !confirmed && suspicious(there, snapshot)) {
+            heldBack.addAll(removeHere);
             removeHere.clear();
-            guarded = true;
         }
-        return new Plan(addHere, removeHere, addThere, removeThere, guarded);
+        return new Plan(addHere, removeHere, addThere, removeThere, heldBack);
     }
 
     /** The provider's list looks emptied rather than edited. */
     static boolean suspicious(Set<WatchlistKey> there, Set<WatchlistKey> snapshot) {
+        if (there.isEmpty()) {
+            return snapshot.size() >= 2;
+        }
         if (snapshot.size() < GUARD_MIN_SNAPSHOT) {
             return false;
         }

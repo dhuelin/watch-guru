@@ -9,9 +9,9 @@ import Foundation
 
 public struct SetWatchlistSync: Sendable, Codable, Hashable {
 
-    public var enabled: Bool?
+    public var enabled: Bool
 
-    public init(enabled: Bool? = nil) {
+    public init(enabled: Bool) {
         self.enabled = enabled
     }
 
@@ -23,7 +23,7 @@ public struct SetWatchlistSync: Sendable, Codable, Hashable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encodeIfPresent(enabled, forKey: .enabled)
+        try container.encode(enabled, forKey: .enabled)
     }
 }
 

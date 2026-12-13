@@ -156,7 +156,7 @@ final class TraktModel {
                 onSyncFinished?()
             }
         } catch {
-            failureMessage = String(localized: "Sync Watchlist could not be changed. Try again.")
+            failureMessage = String(localized: "Couldn't change Sync Watchlist. Try again.")
         }
     }
 

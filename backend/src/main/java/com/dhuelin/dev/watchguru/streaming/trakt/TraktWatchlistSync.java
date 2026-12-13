@@ -2,6 +2,8 @@ package com.dhuelin.dev.watchguru.streaming.trakt;
 
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.common.NotFoundException;
+import com.dhuelin.dev.watchguru.provider.MetadataProviderException;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
 import com.dhuelin.dev.watchguru.streaming.domain.WatchlistSync;
 import com.dhuelin.dev.watchguru.streaming.repository.WatchlistSyncRepository;
@@ -13,9 +15,12 @@ import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -23,7 +28,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Keeps the Watchlist here and the Trakt watchlist in step, both ways (#305).
@@ -59,6 +67,12 @@ public class TraktWatchlistSync {
     private final TraktClient trakt;
     private final Clock clock;
 
+    /** Runs in progress, by link; see {@link #sync}. */
+    private final Map<Long, ReentrantLock> running = new ConcurrentHashMap<>();
+
+    /** One write a second, Trakt's limit; shorter in tests. */
+    private Duration writeInterval = Duration.ofMillis(1100);
+
     public TraktWatchlistSync(WatchlistSyncRepository states,
                               WatchlistItemRepository items,
                               WatchlistService watchlist,
@@ -71,6 +85,10 @@ public class TraktWatchlistSync {
         this.titles = titles;
         this.trakt = trakt;
         this.clock = clock;
+    }
+
+    void setWriteIntervalForTests(Duration interval) {
+        this.writeInterval = interval;
     }
 
     /** The switch and last result for a link; a default (off) one when never set. */
@@ -90,7 +108,10 @@ public class TraktWatchlistSync {
         return states.save(state);
     }
 
-    /** Forgets everything, for a disconnect: a reconnect starts with the switch off. */
+    /**
+     * Forgets everything, for a disconnect: a reconnect, possibly to another
+     * Trakt account, starts with the switch off and writes nothing unasked.
+     */
     public void forget(LinkedStreamingAccount account) {
         states.findById(account.getId()).ifPresent(states::delete);
     }
@@ -98,18 +119,45 @@ public class TraktWatchlistSync {
     /**
      * One sync, if the switch is on. Never throws: a watchlist that cannot
      * be synced must not cost anybody their history sync.
+     *
+     * <p>One run per link at a time: the schedule, Sync now and turning the
+     * switch on can all ask at once, and two runs reading the same snapshot
+     * would apply the same plan twice. A run that finds one already going
+     * leaves it to that one.
      */
     public void sync(LinkedStreamingAccount account, String accessToken) {
-        WatchlistSync state = states.findById(account.getId()).orElse(null);
-        if (state == null || !state.isEnabled()) {
+        ReentrantLock lock = running.computeIfAbsent(account.getId(), id -> new ReentrantLock());
+        if (!lock.tryLock()) {
             return;
         }
         try {
+            WatchlistSync state = states.findById(account.getId()).orElse(null);
+            if (state == null || !state.isEnabled()) {
+                return;
+            }
             run(account, accessToken, state);
-        } catch (TraktException e) {
+        } catch (ObjectOptimisticLockingFailureException e) {
+            // Turned off or disconnected while this run talked to Trakt: its
+            // result describes a sync nobody wants any more.
+            log.info("Trakt watchlist sync for link {} was switched off mid-run; result dropped",
+                    account.getId());
+        } catch (RuntimeException e) {
             log.warn("Trakt watchlist sync failed for link {}: {}", account.getId(), e.toString());
-            state.setNote(WatchlistSyncNotice.FAILED.name());
-            states.save(state);
+            noteFailure(account);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private void noteFailure(LinkedStreamingAccount account) {
+        try {
+            states.findById(account.getId()).filter(WatchlistSync::isEnabled).ifPresent(fresh -> {
+                fresh.setNote(WatchlistSyncNotice.FAILED.name());
+                states.save(fresh);
+            });
+        } catch (RuntimeException e) {
+            log.warn("Could not record the failed Trakt watchlist sync for link {}: {}",
+                    account.getId(), e.toString());
         }
     }
 
@@ -138,9 +186,15 @@ public class TraktWatchlistSync {
 
         Set<WatchlistKey> snapshot = state.getSnapshot() == null
                 ? null : WatchlistKey.decodeAll(state.getSnapshot());
-        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, snapshot, state.getSyncedAt());
+        boolean confirmed = WatchlistSyncNotice.REMOVALS_HELD_BACK.name().equals(state.getNote());
+        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, snapshot, state.getSyncedAt(), confirmed);
 
-        // Here first: cheap, and nothing here depends on Trakt answering.
+        // The switch may have been turned off while Trakt was being read.
+        if (!stillEnabled(state)) {
+            return;
+        }
+
+        // Here first: nothing here depends on Trakt answering.
         Set<WatchlistKey> addedHere = new HashSet<>();
         int lookups = 0;
         for (WatchlistKey key : plan.addHere()) {
@@ -155,9 +209,12 @@ public class TraktWatchlistSync {
                 if (watchlist.addFromSync(userId, key.type(), key.tmdbId(), ORIGIN_REF)) {
                     addedHere.add(key);
                 }
-            } catch (RuntimeException e) {
+            } catch (MetadataProviderException | NotFoundException e) {
                 unmatched++;
                 log.debug("Could not add {} from Trakt's watchlist: {}", key, e.toString());
+            } catch (DataIntegrityViolationException e) {
+                // Added by the person at the same moment: it is there, which is the point.
+                log.debug("{} was added here meanwhile", key);
             }
         }
         Set<WatchlistKey> removedHere = new HashSet<>();
@@ -167,22 +224,15 @@ public class TraktWatchlistSync {
             }
         }
 
-        WatchlistSyncNotice notice = null;
-        Set<WatchlistKey> addedThere = new HashSet<>();
-        try {
-            addedThere = change(token, plan.addThere(), true);
-        } catch (TraktException e) {
-            if (!e.isLimitReached()) {
-                throw e;
-            }
-            notice = WatchlistSyncNotice.PROVIDER_LIST_FULL;
-        }
-        Set<WatchlistKey> removedThere = change(token, plan.removeThere(), false);
+        // Removals before additions: on a capped free list they make room.
+        Pacer pacer = new Pacer(writeInterval);
+        Change removed = change(token, plan.removeThere(), false, pacer);
+        Change added = change(token, plan.addThere(), true, pacer);
 
         // What both sides hold now, from what actually happened.
         Set<WatchlistKey> thereNow = new HashSet<>(there.keySet());
-        thereNow.addAll(addedThere);
-        thereNow.removeAll(removedThere);
+        thereNow.addAll(added.done());
+        thereNow.removeAll(removed.done());
         Set<WatchlistKey> agreed = new HashSet<>();
         library.forEach((key, local) -> {
             if (local.onWatchlist() && !removedHere.contains(key) && thereNow.contains(key)) {
@@ -194,11 +244,15 @@ public class TraktWatchlistSync {
                 agreed.add(key);
             }
         }
+        // Held back, not agreed away: kept so the next run can confirm the drop.
+        agreed.addAll(plan.heldBack());
 
-        if (notice == null && plan.guarded()) {
+        WatchlistSyncNotice notice = null;
+        if (added.limitReached()) {
+            notice = WatchlistSyncNotice.PROVIDER_LIST_FULL;
+        } else if (plan.guarded()) {
             notice = WatchlistSyncNotice.REMOVALS_HELD_BACK;
-        }
-        if (notice == null && unmatched > 0) {
+        } else if (unmatched > 0) {
             notice = WatchlistSyncNotice.SOME_UNMATCHED;
         }
 
@@ -206,14 +260,31 @@ public class TraktWatchlistSync {
         state.setSyncedAt(clock.instant());
         state.setAddedHere(addedHere.size());
         state.setRemovedHere(removedHere.size());
-        state.setAddedThere(addedThere.size());
-        state.setRemovedThere(removedThere.size());
+        state.setAddedThere(added.done().size());
+        state.setRemovedThere(removed.done().size());
         state.setNote(notice == null ? null : notice.name());
+        // Fails with an optimistic-lock error if the switch changed meanwhile.
         states.save(state);
     }
 
-    /** @return the keys Trakt accepted, which leaves out what it reported not found */
-    private Set<WatchlistKey> change(String token, Set<WatchlistKey> keys, boolean add) {
+    private boolean stillEnabled(WatchlistSync state) {
+        return states.findById(state.getLinkedAccountId())
+                .filter(WatchlistSync::isEnabled)
+                .filter(fresh -> Objects.equals(fresh.getVersion(), state.getVersion()))
+                .isPresent();
+    }
+
+    /**
+     * What a batch of writes to Trakt did.
+     *
+     * @param done         the keys Trakt accepted, leaving out what it reported not found
+     * @param limitReached Trakt refused a batch because the list is full; the
+     *                     batches before it still count
+     */
+    private record Change(Set<WatchlistKey> done, boolean limitReached) {
+    }
+
+    private Change change(String token, Set<WatchlistKey> keys, boolean add, Pacer pacer) {
         Set<WatchlistKey> done = new HashSet<>();
         List<WatchlistKey> all = new ArrayList<>(keys);
         for (int from = 0; from < all.size(); from += BATCH) {
@@ -225,9 +296,18 @@ public class TraktWatchlistSync {
                 (key.type() == TitleType.MOVIE ? movies : shows).add(ids);
             }
             TraktResponses.WatchlistChange change = new TraktResponses.WatchlistChange(movies, shows);
-            TraktResponses.WatchlistChangeResult result = add
-                    ? trakt.addToWatchlist(token, change)
-                    : trakt.removeFromWatchlist(token, change);
+            pacer.pace();
+            TraktResponses.WatchlistChangeResult result;
+            try {
+                result = add
+                        ? trakt.addToWatchlist(token, change)
+                        : trakt.removeFromWatchlist(token, change);
+            } catch (TraktException e) {
+                if (add && e.isLimitReached()) {
+                    return new Change(done, true);
+                }
+                throw e;
+            }
 
             Set<WatchlistKey> missing = notFound(result);
             for (WatchlistKey key : batch) {
@@ -236,7 +316,35 @@ public class TraktWatchlistSync {
                 }
             }
         }
-        return done;
+        return new Change(done, false);
+    }
+
+    /**
+     * Trakt allows one authenticated write a second per user. One per run:
+     * waits out the rest of that second since the run's last write, so a run
+     * that both removes and adds, or writes several batches, is not answered
+     * with 429.
+     */
+    private static final class Pacer {
+
+        private final Duration interval;
+        private long lastWrite;
+
+        Pacer(Duration interval) {
+            this.interval = interval;
+        }
+
+        void pace() {
+            long wait = lastWrite == 0 ? 0 : interval.toNanos() - (System.nanoTime() - lastWrite);
+            if (wait > 0) {
+                try {
+                    Thread.sleep(Duration.ofNanos(wait));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            lastWrite = System.nanoTime();
+        }
     }
 
     private static Set<WatchlistKey> notFound(TraktResponses.WatchlistChangeResult result) {

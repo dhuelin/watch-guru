@@ -41,6 +41,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -343,6 +345,15 @@ private fun WatchlistSyncSection(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f),
             )
+            if (pending != null) {
+                val syncing = stringResource(R.string.trakt_watchlist_syncing)
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .padding(end = 12.dp)
+                        .size(20.dp)
+                        .semantics { contentDescription = syncing },
+                )
+            }
             Switch(checked = checked, onCheckedChange = null, enabled = !busy)
         }
         Text(
@@ -361,23 +372,38 @@ private fun WatchlistSyncSection(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 12.dp),
             )
-            Text(
-                text = stringResource(
-                    R.string.trakt_watchlist_sync_counts,
-                    sync.addedHere,
-                    sync.removedHere,
-                    sync.addedThere,
-                    sync.removedThere,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            val counts = listOf(
+                R.string.trakt_watchlist_added_here to sync.addedHere,
+                R.string.trakt_watchlist_removed_here to sync.removedHere,
+                R.string.trakt_watchlist_added_there to sync.addedThere,
+                R.string.trakt_watchlist_removed_there to sync.removedThere,
+            ).filter { it.second > 0 }
+            if (counts.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.trakt_watchlist_no_changes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            counts.forEach { (label, count) ->
+                Text(
+                    text = stringResource(label, count),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         val notice = sync.notice
         if (sync.enabled && notice != null) {
+            // Only a failure is an error; the others are information.
+            val failed = notice == WatchlistSyncResponse.Notice.FAILED
             Surface(
-                color = MaterialTheme.colorScheme.errorContainer,
+                color = if (failed) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer
+                },
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             ) {

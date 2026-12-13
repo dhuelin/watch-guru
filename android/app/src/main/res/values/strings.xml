@@ -1042,11 +1042,16 @@
     <!-- Trakt: two-way Watchlist sync (#305) -->
     <string name="trakt_watchlist_sync">Sync Watchlist</string>
     <string name="trakt_watchlist_synced">Watchlist synced %1$s</string>
-    <string name="trakt_watchlist_sync_counts">Watch Guru +%1$d −%2$d · Trakt +%3$d −%4$d</string>
     <string name="trakt_watchlist_sync_explainer">Keeps your Watchlist and your Trakt watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist.</string>
-    <string name="trakt_watchlist_notice_held_back">Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist here.</string>
+    <string name="trakt_watchlist_added_here">Added to your Watchlist: %1$d</string>
+    <string name="trakt_watchlist_removed_here">Taken off your Watchlist: %1$d</string>
+    <string name="trakt_watchlist_added_there">Added to Trakt: %1$d</string>
+    <string name="trakt_watchlist_removed_there">Taken off Trakt: %1$d</string>
+    <string name="trakt_watchlist_no_changes">Nothing to change</string>
+    <string name="trakt_watchlist_syncing">Syncing</string>
+    <string name="trakt_watchlist_notice_held_back">Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at the next sync, it will be.</string>
     <string name="trakt_watchlist_notice_full">Your Trakt watchlist is full, so some titles could not be added there. Your Watchlist here is unchanged.</string>
     <string name="trakt_watchlist_notice_unmatched">Some titles on your Trakt watchlist could not be found and were left out.</string>
-    <string name="trakt_watchlist_notice_failed">Trakt could not be reached for the Watchlist. The next sync tries again.</string>
-    <string name="trakt_watchlist_sync_failed">Sync Watchlist could not be changed. Try again.</string>
+    <string name="trakt_watchlist_notice_failed">The last Watchlist sync with Trakt did not work. The next sync tries again.</string>
+    <string name="trakt_watchlist_sync_failed">Couldn\'t change Sync Watchlist. Try again.</string>
 </resources>

@@ -90,6 +90,7 @@ class TraktWatchlistSyncIntegrationTest {
         series = titles.save(new Title(8_100_000L + seed % 100_000, TitleType.TV_SERIES, "Dark " + seed));
         watched = titles.save(new Title(8_200_000L + seed % 100_000, TitleType.MOVIE, "Heat " + seed));
 
+        watchlistSync.setWriteIntervalForTests(Duration.ZERO);
         when(trakt.history(any(), any(), anyInt()))
                 .thenReturn(new TraktResponses.HistoryPage(List.of(), 1, 1));
         when(trakt.addToWatchlist(any(), any())).thenReturn(new TraktResponses.WatchlistChangeResult(null));
@@ -184,6 +185,65 @@ class TraktWatchlistSyncIntegrationTest {
         WatchlistSync state = syncStates.findById(account.getId()).orElseThrow();
         assertThat(state.getNote()).isEqualTo(WatchlistSyncNotice.PROVIDER_LIST_FULL.name());
         assertThat(statusHere(film)).contains(WatchStatus.WATCHLIST);
+    }
+
+    @Test
+    @DisplayName("turned off while a sync reads Trakt: it stays off and nothing is written")
+    void switchedOffMidRun() {
+        LinkedStreamingAccount account = connect();
+        onWatchlistHere(film);
+        watchlistSync.setEnabled(account, true);
+        when(trakt.watchlist(any())).thenAnswer(invocation -> {
+            watchlistSync.setEnabled(reload(account), false);
+            return List.of(show(series, "2026-11-01T10:00:00Z"));
+        });
+
+        sync.sync(account);
+
+        assertThat(watchlistSync.stateOf(account).isEnabled()).isFalse();
+        assertThat(statusHere(series)).isEmpty();
+        verify(trakt, never()).addToWatchlist(any(), any());
+    }
+
+    @Test
+    @DisplayName("a failure while writing to Trakt is reported and the switch stays on")
+    void reportsAFailure() {
+        LinkedStreamingAccount account = connect();
+        onWatchlistHere(film);
+        givenTraktWatchlist();
+        when(trakt.addToWatchlist(any(), any())).thenThrow(TraktException.from("adding to the watchlist",
+                HttpClientErrorException.create(HttpStatusCode.valueOf(500), "Oops", HttpHeaders.EMPTY,
+                        new byte[0], null)));
+
+        watchlistSync.setEnabled(account, true);
+        sync.sync(account);
+
+        WatchlistSync state = syncStates.findById(account.getId()).orElseThrow();
+        assertThat(state.isEnabled()).isTrue();
+        assertThat(state.getNote()).isEqualTo(WatchlistSyncNotice.FAILED.name());
+        assertThat(statusHere(film)).contains(WatchStatus.WATCHLIST);
+    }
+
+    @Test
+    @DisplayName("an emptied Trakt watchlist is held back once, then followed")
+    void guardHoldsBackOnceThenFollows() {
+        LinkedStreamingAccount account = connect();
+        onWatchlistHere(film);
+        onWatchlistHere(watched);
+        givenTraktWatchlist(movie(film, "2026-11-01T10:00:00Z"), movie(watched, "2026-11-01T10:00:00Z"));
+        watchlistSync.setEnabled(account, true);
+        sync.sync(account);
+
+        givenTraktWatchlist();
+        sync.sync(reload(account));
+        assertThat(statusHere(film)).contains(WatchStatus.WATCHLIST);
+        assertThat(syncStates.findById(account.getId()).orElseThrow().getNote())
+                .isEqualTo(WatchlistSyncNotice.REMOVALS_HELD_BACK.name());
+        verify(trakt, never()).addToWatchlist(any(), any());
+
+        sync.sync(reload(account));
+        assertThat(statusHere(film)).isEmpty();
+        assertThat(statusHere(watched)).isEmpty();
     }
 
     @Test

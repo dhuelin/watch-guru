@@ -21,5 +21,8 @@ CREATE TABLE watchlist_sync
     added_there       INTEGER                     NOT NULL DEFAULT 0,
     removed_there     INTEGER                     NOT NULL DEFAULT 0,
     note              TEXT,
-    updated_at        TIMESTAMP(6) WITH TIME ZONE NOT NULL
+    updated_at        TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    -- Optimistic lock: a sync that read the row before the switch was turned
+    -- off, or the link disconnected, must not write its result back.
+    version           BIGINT                      NOT NULL DEFAULT 0
 );

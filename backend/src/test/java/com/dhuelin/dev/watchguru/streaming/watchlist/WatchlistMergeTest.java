@@ -39,7 +39,7 @@ class WatchlistMergeTest {
         there.put(A, BEFORE);
         onWatchlistHere(B, BEFORE);
 
-        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, null, null);
+        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, null, null, false);
 
         assertThat(plan.addHere()).containsExactly(A);
         assertThat(plan.addThere()).containsExactly(B);
@@ -53,7 +53,7 @@ class WatchlistMergeTest {
         there.put(A, BEFORE);
         onWatchlistHere(B, BEFORE);
 
-        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(), LAST);
+        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(), LAST, false);
 
         assertThat(plan.addHere()).containsExactly(A);
         assertThat(plan.addThere()).containsExactly(B);
@@ -65,8 +65,8 @@ class WatchlistMergeTest {
         there.put(A, AFTER);
         watchedHere(A);
 
-        assertThat(WatchlistMerge.plan(there, library, null, null).addHere()).isEmpty();
-        assertThat(WatchlistMerge.plan(there, library, Set.of(), LAST).addHere()).isEmpty();
+        assertThat(WatchlistMerge.plan(there, library, null, null, false).addHere()).isEmpty();
+        assertThat(WatchlistMerge.plan(there, library, Set.of(), LAST, false).addHere()).isEmpty();
     }
 
     @Test
@@ -74,7 +74,7 @@ class WatchlistMergeTest {
     void removalThereRemovesHere() {
         onWatchlistHere(A, BEFORE);
 
-        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(A), LAST);
+        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(A), LAST, false);
 
         assertThat(plan.removeHere()).containsExactly(A);
         assertThat(plan.addThere()).isEmpty();
@@ -87,7 +87,7 @@ class WatchlistMergeTest {
         there.put(B, BEFORE);
         watchedHere(B);
 
-        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(A, B), LAST);
+        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(A, B), LAST, false);
 
         assertThat(plan.removeThere()).containsExactlyInAnyOrder(A, B);
         assertThat(plan.addHere()).isEmpty();
@@ -98,7 +98,7 @@ class WatchlistMergeTest {
     void reAddedHereBeatsRemovalThere() {
         onWatchlistHere(A, AFTER);
 
-        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(A), LAST);
+        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(A), LAST, false);
 
         assertThat(plan.removeHere()).isEmpty();
         assertThat(plan.addThere()).containsExactly(A);
@@ -109,7 +109,7 @@ class WatchlistMergeTest {
     void reListedThereBeatsRemovalHere() {
         there.put(A, AFTER);
 
-        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(A), LAST);
+        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(A), LAST, false);
 
         assertThat(plan.removeThere()).isEmpty();
         assertThat(plan.addHere()).containsExactly(A);
@@ -125,22 +125,46 @@ class WatchlistMergeTest {
             onWatchlistHere(key, BEFORE);
         }
 
-        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, snapshot, LAST);
+        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, snapshot, LAST, false);
 
         assertThat(plan.removeHere()).isEmpty();
         assertThat(plan.guarded()).isTrue();
     }
 
     @Test
-    @DisplayName("emptying a short list on the provider empties it here too")
-    void shortListsAreNotGuarded() {
+    @DisplayName("an emptied list of two is held back once, then followed")
+    void emptiedListIsConfirmedByTheNextRun() {
         onWatchlistHere(A, BEFORE);
         onWatchlistHere(B, BEFORE);
 
-        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(A, B), LAST);
+        WatchlistMerge.Plan first = WatchlistMerge.plan(there, library, Set.of(A, B), LAST, false);
+        assertThat(first.removeHere()).isEmpty();
+        assertThat(first.heldBack()).containsExactlyInAnyOrder(A, B);
 
-        assertThat(plan.removeHere()).containsExactlyInAnyOrder(A, B);
-        assertThat(plan.guarded()).isFalse();
+        WatchlistMerge.Plan second = WatchlistMerge.plan(there, library, Set.of(A, B), LAST, true);
+        assertThat(second.removeHere()).containsExactlyInAnyOrder(A, B);
+        assertThat(second.guarded()).isFalse();
+    }
+
+    @Test
+    @DisplayName("removing the only title on Trakt removes it here at once")
+    void aSingleTitleIsNotGuarded() {
+        onWatchlistHere(A, BEFORE);
+
+        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(A), LAST, false);
+
+        assertThat(plan.removeHere()).containsExactly(A);
+    }
+
+    @Test
+    @DisplayName("a title this sync pushed is not mistaken for a re-add when Trakt's clock runs ahead")
+    void toleratesProviderClockSkew() {
+        there.put(A, LAST.plusSeconds(90));
+
+        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(A), LAST, false);
+
+        assertThat(plan.removeThere()).containsExactly(A);
+        assertThat(plan.addHere()).isEmpty();
     }
 
     @Test
@@ -156,7 +180,7 @@ class WatchlistMergeTest {
             }
         }
 
-        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, snapshot, LAST);
+        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, snapshot, LAST, false);
 
         assertThat(plan.removeHere()).isEmpty();
         assertThat(plan.guarded()).isTrue();
@@ -175,7 +199,7 @@ class WatchlistMergeTest {
             }
         }
 
-        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, snapshot, LAST);
+        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, snapshot, LAST, false);
 
         assertThat(plan.removeHere()).hasSize(2);
         assertThat(plan.guarded()).isFalse();
@@ -189,7 +213,7 @@ class WatchlistMergeTest {
         there.put(C, BEFORE);
         watchedHere(C);
 
-        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(A), LAST);
+        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, Set.of(A), LAST, false);
 
         assertThat(plan.isEmpty()).isTrue();
     }

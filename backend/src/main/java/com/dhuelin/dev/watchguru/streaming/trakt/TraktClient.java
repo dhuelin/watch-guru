@@ -7,6 +7,7 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -157,19 +158,60 @@ public class TraktClient {
         return changeWatchlist(accessToken, "/sync/watchlist/remove", change, "removing from the watchlist");
     }
 
+    /**
+     * Longest wait for Trakt's {@code Retry-After} before giving up on a
+     * write: Trakt allows one authenticated write a second, so a 429 normally
+     * asks for a second or two.
+     */
+    private static final long MAX_RETRY_AFTER_SECONDS = 10;
+
     private TraktResponses.WatchlistChangeResult changeWatchlist(String accessToken, String path,
                                                                  TraktResponses.WatchlistChange change,
                                                                  String what) {
         try {
-            TraktResponses.WatchlistChangeResult result = client.post()
-                    .uri(path)
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
-                    .body(change)
-                    .retrieve()
-                    .body(TraktResponses.WatchlistChangeResult.class);
-            return result == null ? new TraktResponses.WatchlistChangeResult(null) : result;
+            return postChange(accessToken, path, change);
+        } catch (HttpStatusCodeException e) {
+            if (e.getStatusCode().value() != 429) {
+                throw TraktException.from(what, e);
+            }
+            // Rate limited: wait as long as Trakt asks (bounded), then once more.
+            pause(retryAfterSeconds(e.getResponseHeaders()));
+            try {
+                return postChange(accessToken, path, change);
+            } catch (RestClientException again) {
+                throw TraktException.from(what, again);
+            }
         } catch (RestClientException e) {
             throw TraktException.from(what, e);
+        }
+    }
+
+    private TraktResponses.WatchlistChangeResult postChange(String accessToken, String path,
+                                                            TraktResponses.WatchlistChange change) {
+        TraktResponses.WatchlistChangeResult result = client.post()
+                .uri(path)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .body(change)
+                .retrieve()
+                .body(TraktResponses.WatchlistChangeResult.class);
+        return result == null ? new TraktResponses.WatchlistChangeResult(null) : result;
+    }
+
+    private static long retryAfterSeconds(HttpHeaders headers) {
+        String value = headers == null ? null : headers.getFirst(HttpHeaders.RETRY_AFTER);
+        try {
+            long seconds = value == null ? 1 : Long.parseLong(value.trim());
+            return Math.clamp(seconds, 1, MAX_RETRY_AFTER_SECONDS);
+        } catch (NumberFormatException e) {
+            return 1;
+        }
+    }
+
+    private static void pause(long seconds) {
+        try {
+            Thread.sleep(seconds * 1000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

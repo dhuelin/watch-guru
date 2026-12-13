@@ -6,6 +6,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -58,6 +59,15 @@ public class WatchlistSync {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    /**
+     * A sync reads this row, talks to the provider for seconds, then writes
+     * its result. If the switch was turned off or the link disconnected in
+     * between, that write fails here instead of quietly turning it back on.
+     */
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
 
     public WatchlistSync(Long linkedAccountId) {
         this.linkedAccountId = linkedAccountId;

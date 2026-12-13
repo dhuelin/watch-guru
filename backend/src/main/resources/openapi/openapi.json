@@ -4940,7 +4940,8 @@
           "enabled" : {
             "type" : "boolean"
           }
-        }
+        },
+        "required" : [ "enabled" ]
       },
       "SharedListResponse" : {
         "type" : "object",

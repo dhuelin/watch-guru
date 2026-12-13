@@ -258,6 +258,7 @@ private struct WatchlistSyncSection: View {
                     Text("Sync Watchlist")
                     if pending != nil {
                         ProgressView()
+                            .accessibilityLabel(Text("Syncing"))
                     }
                 }
             }
@@ -266,10 +267,25 @@ private struct WatchlistSyncSection: View {
             if sync.enabled, let lastSyncAt = sync.lastSyncAt {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Watchlist synced \(lastSyncAt.formatted(.relative(presentation: .named)))")
-                    Text("Watch Guru +\(sync.addedHere) −\(sync.removedHere) · Trakt +\(sync.addedThere) −\(sync.removedThere)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
+                    Group {
+                        if sync.addedHere + sync.removedHere + sync.addedThere + sync.removedThere == 0 {
+                            Text("Nothing to change")
+                        }
+                        if sync.addedHere > 0 {
+                            Text("Added to your Watchlist: \(sync.addedHere)")
+                        }
+                        if sync.removedHere > 0 {
+                            Text("Taken off your Watchlist: \(sync.removedHere)")
+                        }
+                        if sync.addedThere > 0 {
+                            Text("Added to Trakt: \(sync.addedThere)")
+                        }
+                        if sync.removedThere > 0 {
+                            Text("Taken off Trakt: \(sync.removedThere)")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -278,7 +294,11 @@ private struct WatchlistSyncSection: View {
                 Label {
                     Text(Self.message(for: notice))
                 } icon: {
-                    Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.caution)
+                    if notice == .failed {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.caution)
+                    } else {
+                        Image(systemName: "info.circle").foregroundStyle(.secondary)
+                    }
                 }
                 .font(.subheadline)
             }
@@ -296,13 +316,13 @@ private struct WatchlistSyncSection: View {
     static func message(for notice: WatchlistSyncResponse.Notice) -> String {
         switch notice {
         case .removalsHeldBack:
-            String(localized: "Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist here.")
+            String(localized: "Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at the next sync, it will be.")
         case .providerListFull:
             String(localized: "Your Trakt watchlist is full, so some titles could not be added there. Your Watchlist here is unchanged.")
         case .someUnmatched:
             String(localized: "Some titles on your Trakt watchlist could not be found and were left out.")
         case .failed:
-            String(localized: "Trakt could not be reached for the Watchlist. The next sync tries again.")
+            String(localized: "The last Watchlist sync with Trakt did not work. The next sync tries again.")
         }
     }
 }

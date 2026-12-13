@@ -38,7 +38,7 @@ import kotlinx.serialization.Contextual
 data class SetWatchlistSync (
 
     @SerialName(value = "enabled")
-    val enabled: kotlin.Boolean? = null
+    val enabled: kotlin.Boolean
 
 ) {
 
