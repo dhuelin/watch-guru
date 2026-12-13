@@ -107,8 +107,6 @@ private struct HeroCard: View {
     let stats: WatchStats
     let period: StatsPeriod
 
-    @State private var shareImage: Image?
-
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             // Named, because "30 h" on its own could be anything: a streak, a
@@ -134,12 +132,10 @@ private struct HeroCard: View {
 
             // From two hours up: the message has no singular form, and "0
             // hours" is nothing to share.
-            if let shareImage, stats.totalMinutes >= 120 {
-                ShareLink(
-                    item: shareImage,
-                    message: Text(shareMessage),
-                    preview: SharePreview(Text(shareMessage), image: shareImage)
-                ) {
+            if stats.totalMinutes >= 120 {
+                ShareCardLink(kind: .stats, message: shareMessage, make: { [stats, period] in
+                    await StatsShareCard.png(stats: stats, period: period)
+                }) {
                     Label("Share", systemImage: "square.and.arrow.up")
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 16)
@@ -152,14 +148,6 @@ private struct HeroCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
         .background(Color.accentColor.opacity(0.16), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        // Rendered once per figure, not on every redraw.
-        .task(id: "\(stats.hashValue)-\(period.rawValue)") {
-            let renderer = ImageRenderer(content: ShareCard(stats: stats, period: period))
-            renderer.scale = 3
-            if let image = renderer.uiImage {
-                shareImage = Image(uiImage: image)
-            }
-        }
     }
 
     private var shareMessage: String {
@@ -181,36 +169,70 @@ private struct HeroFigure: View {
     }
 }
 
-/// What goes into the share sheet: the hero figure on the brand's colours,
-/// at a fixed size, whatever the phone's appearance or text size.
-private struct ShareCard: View {
+/// The stats as a story-sized card (#257): the big number, what it is made
+/// of, the streak and the top genres.
+private struct StatsShareCard: View {
     let stats: WatchStats
     let period: StatsPeriod
 
+    @MainActor
+    static func png(stats: WatchStats, period: StatsPeriod) -> Data? {
+        ShareCardRenderer.png(of: StatsShareCard(stats: stats, period: period))
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Time watched · \(period.label)")
-                .font(.system(size: 15, weight: .semibold))
-                .textCase(.uppercase)
-                .foregroundStyle(Color.accentColor)
-            HeroFigure(minutes: stats.totalMinutes)
-            Text("\(stats.distinctTitles) titles · \(stats.totalMovieViewings) films · \(stats.totalEpisodeViewings) episodes")
-                .font(.system(size: 15))
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 16)
-            HStack(spacing: 10) {
-                Image("WatchGuruLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: 44)
-                Spacer()
+        ShareCardCanvas {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Time watched · \(period.label)")
+                    .font(.system(size: 16, weight: .semibold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(Color.accentColor)
+                (stats.totalMinutes >= 60 ? Text("\(stats.totalMinutes / 60) h") : Text("\(stats.totalMinutes) min"))
+                    .font(.system(size: 92, weight: .heavy))
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                if stats.totalMinutes >= 2 * 24 * 60 {
+                    Text("That's \(stats.totalMinutes / (24 * 60)) days of stories.")
+                        .font(.system(size: 20, weight: .semibold))
+                }
+                Text("\(stats.distinctTitles) titles · \(stats.totalMovieViewings) films · \(stats.totalEpisodeViewings) episodes")
+                    .font(.system(size: 16))
+                    .foregroundStyle(.secondary)
+
+                // From two days up, so the sentence never needs a singular.
+                if stats.longestStreakDays >= 2 {
+                    HStack(spacing: 10) {
+                        Image(systemName: "flame.fill")
+                            .foregroundStyle(Color.accentColor)
+                        Text("Longest streak: \(stats.longestStreakDays) days")
+                    }
+                    .font(.system(size: 18, weight: .semibold))
+                    .padding(.top, 18)
+                }
+
+                let genres = stats.byGenre.prefix(3)
+                if !genres.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Top genres")
+                            .font(.system(size: 14, weight: .semibold))
+                            .textCase(.uppercase)
+                            .foregroundStyle(.secondary)
+                        ForEach(Array(genres.enumerated()), id: \.offset) { index, genre in
+                            HStack(spacing: 12) {
+                                Text(verbatim: "\(index + 1)")
+                                    .font(.system(size: 22, weight: .heavy))
+                                    .foregroundStyle(Color.accentColor)
+                                    .frame(width: 22, alignment: .leading)
+                                Text(verbatim: genre.label)
+                                    .font(.system(size: 22, weight: .semibold))
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
+                    .padding(.top, 18)
+                }
             }
         }
-        .padding(28)
-        .frame(width: 360, height: 300, alignment: .topLeading)
-        .background(Color.screenBackground)
-        .environment(\.colorScheme, .dark)
-        .environment(\.dynamicTypeSize, .large)
     }
 }
 

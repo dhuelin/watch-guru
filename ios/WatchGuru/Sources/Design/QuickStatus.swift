@@ -29,6 +29,22 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// `action` and `label` as strings, for a UIKit menu, which takes no
+    /// `LocalizedStringKey`. The same keys, so one translation serves both.
+    var actionText: String {
+        switch self {
+        case .watched: String(localized: "Mark watched")
+        case .watchlist: String(localized: "Add to watchlist")
+        }
+    }
+
+    var labelText: String {
+        switch self {
+        case .watched: String(localized: "Watched")
+        case .watchlist: String(localized: "Watchlist")
+        }
+    }
+
     var symbol: String {
         switch self {
         case .watched: "checkmark.circle"
@@ -55,25 +71,11 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
 /// The state the title is already in is shown ticked and cannot be chosen
 /// again; the other is a verb. A title outside the library has neither
 /// ticked, and the menu never names that state.
-struct QuickStatusMenuItems: View {
-    let current: QuickStatus?
-    let set: (QuickStatus) -> Void
-
-    var body: some View {
-        ForEach(QuickStatus.allCases) { status in
-            if status == current {
-                Button {} label: {
-                    Label(status.label, systemImage: "checkmark")
-                }
-                .disabled(true)
-            } else {
-                Button {
-                    set(status)
-                } label: {
-                    Label(status.action, systemImage: status.symbol)
-                }
-            }
-        }
+func quickStatusMenuItems(current: QuickStatus?, set: @escaping (QuickStatus) -> Void) -> [TitleMenuItem] {
+    QuickStatus.allCases.map { status in
+        status == current
+            ? TitleMenuItem(title: status.labelText, systemImage: "checkmark", isDone: true) {}
+            : TitleMenuItem(title: status.actionText, systemImage: status.symbol) { set(status) }
     }
 }
 
@@ -128,7 +130,7 @@ struct SelectionMark: View {
         Group {
             if isSelected {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.white, Color.accentColor)
+                    .foregroundStyle(Color.onAccent, Color.accentColor)
             } else {
                 Image(systemName: "circle")
                     .foregroundStyle(onArtwork ? Color.white : Color.secondary)
@@ -146,27 +148,6 @@ struct SelectionMark: View {
     }
 }
 
-/// A long press's menu and preview, only while the screen is not selecting:
-/// in selection mode a press is a tick, and a menu would get in its way.
-///
-/// Always applied, with no items while selecting (the system shows no menu
-/// for empty items), rather than added and taken away: swapping modifiers
-/// would give every row a new identity on entering selection, reloading
-/// the posters and skipping the selection marks' transition.
-struct TitleContextMenu<Items: View, Preview: View>: ViewModifier {
-    let isEnabled: Bool
-    @ViewBuilder let items: () -> Items
-    @ViewBuilder let preview: () -> Preview
-
-    func body(content: Content) -> some View {
-        content.contextMenu {
-            if isEnabled { items() }
-        } preview: {
-            preview()
-        }
-    }
-}
-
 /// What a long press offers, as VoiceOver actions, and whether a title is
 /// ticked while selecting.
 struct QuickStatusAccessibility: ViewModifier {
@@ -176,6 +157,9 @@ struct QuickStatusAccessibility: ViewModifier {
     let set: (QuickStatus) -> Void
     /// Library only.
     var remove: (() -> Void)?
+    /// Starts selecting with this title ticked, as the long press's "Select"
+    /// does (#246): without it VoiceOver users had no way into selection.
+    var select: (() -> Void)?
 
     func body(content: Content) -> some View {
         content
@@ -185,6 +169,16 @@ struct QuickStatusAccessibility: ViewModifier {
                     ForEach(QuickStatus.allCases.filter { $0 != current }) { status in
                         Button(status.action) { set(status) }
                     }
+                    if let select {
+                        Button("Select") {
+                            select()
+                            // Says where the user now is, as the bar that
+                            // appears says it on screen.
+                            AccessibilityNotification.Announcement(
+                                String(localized: "\(1) selected")
+                            ).post()
+                        }
+                    }
                     if let remove {
                         Button("Remove from library", action: remove)
                     }
@@ -193,41 +187,83 @@ struct QuickStatusAccessibility: ViewModifier {
     }
 }
 
-/// The bar under a selection: how many, and what to do with them.
+/// The bar under a selection: what to do with the ticked titles.
 ///
-/// Put in the bottom toolbar while selecting, where the tab bar was, as
-/// Photos and Files do.
-struct SelectionActions: ToolbarContent {
+/// A solid bar of labelled buttons in the tab bar's place, set in with
+/// `safeAreaInset`, rather than bottom-toolbar items: on iOS 26 those become
+/// small see-through glass bubbles, icon only, that vanished on posters.
+/// "Watched" is the filled, accent button as the action people come here
+/// for; "Watchlist" is tinted; removal is a red icon at the end.
+struct SelectionActionBar: View {
     let count: Int
     let set: (QuickStatus) -> Void
     /// Library only: take the selected titles out of the library.
     var remove: (() -> Void)?
 
-    var body: some ToolbarContent {
-        ToolbarItemGroup(placement: .bottomBar) {
-            Button {
-                set(.watched)
-            } label: {
-                Label(QuickStatus.watched.label, systemImage: QuickStatus.watched.symbol)
-                    .labelStyle(.titleAndIcon)
-            }
-            .disabled(count == 0)
-            Spacer()
-            Button {
-                set(.watchlist)
-            } label: {
-                Label(QuickStatus.watchlist.label, systemImage: QuickStatus.watchlist.symbol)
-                    .labelStyle(.titleAndIcon)
-            }
-            .disabled(count == 0)
-            if let remove {
-                Spacer()
-                Button(role: .destructive, action: remove) {
+    var body: some View {
+        // Side by side when the words fit; stacked full width when they do
+        // not (accessibility text sizes, a narrow phone, German).
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { buttons(stacked: false) }
+            VStack(spacing: 8) { buttons(stacked: true) }
+        }
+        .labelStyle(.titleAndIcon)
+        .font(.body.weight(.semibold))
+        .controlSize(.large)
+        .buttonBorderShape(.capsule)
+        .disabled(count == 0)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        // A readable width on an iPad rather than two 500pt capsules.
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    /// - Parameter stacked: full-width rows, where removal has room for its
+    ///   word; side by side it is a trash icon, so three buttons still fit.
+    @ViewBuilder
+    private func buttons(stacked: Bool) -> some View {
+        Button {
+            set(.watched)
+        } label: {
+            Label(QuickStatus.watched.label, systemImage: "checkmark.circle.fill")
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity)
+        }
+        // The app's prominent style, which keeps the label legible on the
+        // pale dark-mode accent (plain borderedProminent is about 1.8:1).
+        .prominentAction()
+
+        Button {
+            set(.watchlist)
+        } label: {
+            Label(QuickStatus.watchlist.label, systemImage: "bookmark.fill")
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+
+        if let remove {
+            Button(role: .destructive, action: remove) {
+                if stacked {
                     Label("Remove", systemImage: "trash")
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    Image(systemName: "trash")
                 }
-                .disabled(count == 0)
-                .accessibilityLabel(Text("Remove from library"))
             }
+            .buttonStyle(.bordered)
+            // The adaptive glyph red, legible on the bar in light and dark.
+            .tint(Color.negative)
+            .accessibilityLabel(Text("Remove from library"))
         }
     }
 }
@@ -239,7 +275,5 @@ func selectionTitle(_ count: Int) -> String {
 
 /// The question before a selection is removed, with one title said as one.
 func bulkRemovalQuestion(_ count: Int) -> String {
-    count == 1
-        ? String(localized: "Remove 1 title from your library?")
-        : String(localized: "Remove \(count) titles from your library?")
+    String(localized: "Remove \(count) titles from your library?")
 }

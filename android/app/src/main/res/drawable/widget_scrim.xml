@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Darkens the bottom of the still behind the small Up Next widget (#281),
+     so the white text over it reads. Glance has no gradient of its own. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:centerY="0.4"
+        android:startColor="#00000000"
+        android:centerColor="#33000000"
+        android:endColor="#CC000000" />
+</shape>

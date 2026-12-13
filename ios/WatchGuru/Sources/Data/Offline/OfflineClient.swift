@@ -39,17 +39,32 @@ actor OfflineClient {
     /// marked something from the widget itself — and this is the one place all
     /// three pass through.
     private let feed: WidgetFeedStore
+    /// What the Coming up widget reads (#281), written alongside Up Next.
+    private let comingUpFeed: ComingUpFeedStore
+    /// Posters and stills, shrunk for the widgets (#281).
+    private let artwork: WidgetArtwork
+    /// When the Coming up feed was last fetched, so opening Home ten times an
+    /// hour does not mean ten calendar requests.
+    private var comingUpFetchedAt: Date?
+    /// Bumped on sign-out. Work that awaited the network checks it before
+    /// writing, so a fetch that outlives a sign-out cannot put the previous
+    /// user's calendar or posters back in the App Group.
+    private var generation = 0
 
     init(
         client: WatchGuruClient,
         cache: SnapshotCache,
         queue: MutationQueue,
-        feed: WidgetFeedStore = WidgetFeedStore()
+        feed: WidgetFeedStore = WidgetFeedStore(),
+        comingUpFeed: ComingUpFeedStore = ComingUpFeedStore(),
+        artwork: WidgetArtwork = WidgetArtwork()
     ) {
         self.client = client
         self.cache = cache
         self.queue = queue
         self.feed = feed
+        self.comingUpFeed = comingUpFeed
+        self.artwork = artwork
     }
 
     // MARK: - Reads
@@ -81,9 +96,15 @@ actor OfflineClient {
 
     func upNext(limit: Int = 20) async throws(APIFailure) -> [UpNextResponse] {
         do {
+            let started = generation
             let entries = try await client.upNext(limit: limit)
+            // Signed out while this was in flight: hand it back, keep nothing.
+            guard generation == started else { return entries }
             cache.put(SnapshotCache.Key.upNext, entries)
             publishToWidget(entries)
+            // Not awaited: Home shows Up Next now, and the calendar for the
+            // widget follows in the background.
+            Task { await refreshComingUpWidget() }
             return entries
         } catch {
             if case .offline = error,
@@ -138,6 +159,24 @@ actor OfflineClient {
         return counted(written, .filmWatched)
     }
 
+    /// Unticks episodes for an undo (#224), after sending whatever is queued.
+    ///
+    /// A write goes to the network first and only queues on failure, so an
+    /// unmark sent while its mark still waits in the queue would land first
+    /// and the replayed mark would win. Flushing first keeps the order; if the
+    /// queue cannot be flushed, the network is down and the unmarks queue
+    /// behind the marks.
+    ///
+    /// - Returns: false if the server refused any of them.
+    func unmark(_ episodeIds: [Int64]) async -> Bool {
+        _ = await sync()
+        var worked = true
+        for id in episodeIds {
+            if case .failed = await unmarkEpisode(episodeId: id) { worked = false }
+        }
+        return worked
+    }
+
     func unmarkEpisode(episodeId: Int64) async -> Written {
         await write {
             try await client.unmarkEpisode(episodeId: episodeId)
@@ -168,6 +207,9 @@ actor OfflineClient {
     ///   already in the library (a quick status, #159). Off for a plain add,
     ///   which leaves an existing entry as the server has it.
     func addToLibrary(_ request: AddToWatchlist, forceStatus: Bool = false) async -> Written {
+        // The library changed, so the Coming up widget refetches at the next
+        // chance rather than up to an hour later (#281).
+        comingUpFetchedAt = nil
         let written = await write {
             try await add(request, forceStatus: forceStatus)
         } queueing: { id in
@@ -227,7 +269,8 @@ actor OfflineClient {
     }
 
     func removeFromLibrary(itemId: Int64) async -> Written {
-        await write {
+        comingUpFetchedAt = nil
+        return await write {
             try await client.removeFromLibrary(itemId: itemId)
         } queueing: { id in
             .removeFromLibrary(id: id, itemId: itemId)
@@ -258,6 +301,10 @@ actor OfflineClient {
         // The feed is one signed-out user's viewing sitting on the home screen
         // of a phone the next one is holding. It goes with everything else.
         feed.clear()
+        comingUpFeed.clear()
+        artwork.clear()
+        comingUpFetchedAt = nil
+        generation += 1
         reloadWidget()
     }
 
@@ -291,30 +338,147 @@ actor OfflineClient {
     ///
     /// Only the fields the widget shows: it is a separate process with a small
     /// memory budget and no reason to decode a full API response.
+    ///
+    /// Artwork names go into the feed at once, whether or not the files exist
+    /// yet: the widget draws a placeholder for a missing file, and the
+    /// download below redraws it once the files are there.
     private func publishToWidget(_ entries: [UpNextResponse]) {
-        feed.write(
-            WidgetFeed(
-                entries: entries.map {
-                    WidgetFeed.Episode(
-                        titleId: $0.titleId,
-                        episodeId: $0.nextEpisodeId,
-                        title: $0.primaryTitle,
-                        episodeCode: $0.nextEpisodeCode,
-                        episodeName: $0.nextEpisodeName,
-                        watchedEpisodes: $0.watchedEpisodes,
-                        airedEpisodes: $0.airedEpisodes
-                    )
-                },
-                storedAt: .now
+        var wanted: [ArtworkRequest] = []
+        let episodes = entries.enumerated().map { index, entry in
+            // Posters for the rows the large widget shows, and a still for the
+            // one the small and medium sizes put behind the text.
+            let poster = index < Self.widgetRows ? ArtworkRequest(entry.posterUrl, .poster) : nil
+            // Two, so a mark from the widget moves up a row that has one.
+            let still = index < 2 ? ArtworkRequest(entry.nextEpisodeStillUrl ?? entry.posterUrl, .still) : nil
+            wanted += [poster, still].compactMap { $0 }
+            return WidgetFeed.Episode(
+                titleId: entry.titleId,
+                episodeId: entry.nextEpisodeId,
+                title: entry.primaryTitle,
+                episodeCode: entry.nextEpisodeCode,
+                episodeName: entry.nextEpisodeName,
+                watchedEpisodes: entry.watchedEpisodes,
+                airedEpisodes: entry.airedEpisodes,
+                poster: poster?.name,
+                still: still?.name
             )
-        )
+        }
+        feed.write(WidgetFeed(entries: episodes, storedAt: .now))
         reloadWidget()
+        let requests = wanted
+        let started = generation
+        Task { await downloadArtwork(requests, generation: started) }
+    }
+
+    /// Fetches the next two weeks of the calendar for the Coming up widget.
+    ///
+    /// At most once an hour unless `force`d; a failure leaves the last feed,
+    /// which the widget keeps trimming day by day on its own.
+    func refreshComingUpWidget(force: Bool = false, now: Date = .now) async {
+        if !force, let last = comingUpFetchedAt, now.timeIntervalSince(last) < 60 * 60 { return }
+        // Before the request, not after: the actor is reentrant, and two
+        // calls in a row would otherwise both pass the check above.
+        let previous = comingUpFetchedAt
+        comingUpFetchedAt = now
+        let started = generation
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        guard let end = calendar.date(byAdding: .day, value: Self.comingUpDays - 1, to: today),
+              let responses = try? await client.comingUp(from: today, to: end) else {
+            if generation == started { comingUpFetchedAt = previous }
+            return
+        }
+        guard generation == started else { return }
+
+        var wanted: [ArtworkRequest] = []
+        let releases = ComingUpEntry.rows(from: responses, calendar: calendar)
+            // Already watched (a screener, an early release): nothing to wait for.
+            .filter { !$0.watched }
+            .map { row in
+                let poster = ArtworkRequest(row.response.posterUrl, .poster)
+                if let poster { wanted.append(poster) }
+                return ComingUpFeed.Release(
+                    titleId: row.response.titleId,
+                    title: row.response.primaryTitle,
+                    episodeLine: row.episodeLine,
+                    day: ComingUpFeed.dayString(row.day, calendar: calendar),
+                    serviceName: row.response.serviceName,
+                    badge: KindBadge.text(for: row.kind),
+                    artwork: poster?.name
+                )
+            }
+        comingUpFeed.write(ComingUpFeed(releases: releases, storedAt: now))
+        reloadWidget()
+        // The posters the large size shows, and a few more for the rows that
+        // move up as days pass with the app closed.
+        await downloadArtwork(Array(wanted.prefix(Self.comingUpRows * 2)), generation: started)
+    }
+
+    /// Rows the large Up Next widget shows; posters beyond them are never drawn.
+    private static let widgetRows = 4
+    /// How far ahead the Coming up widget looks. The large size shows a week;
+    /// two keep it useful when the app is not opened for days.
+    private static let comingUpDays = 14
+    /// Rows the large Coming up widget shows.
+    private static let comingUpRows = 5
+
+    /// One image a widget wants, and the file it is kept in.
+    private struct ArtworkRequest: Hashable {
+        let url: URL
+        let name: String
+        let size: WidgetArtwork.Size
+
+        init?(_ string: String?, _ size: WidgetArtwork.Size) {
+            guard let string, let url = URL(string: string), url.scheme == "https",
+                  let name = WidgetArtwork.name(for: url, size: size) else { return nil }
+            self.url = url
+            self.name = name
+            self.size = size
+        }
+    }
+
+    /// The bytes at `url`, or nil for anything but a 200.
+    private static func image(at url: URL) async -> Data? {
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return data
+    }
+
+    /// Downloads what is missing, redraws if anything arrived, and deletes
+    /// images that neither feed names any more.
+    private func downloadArtwork(_ wanted: [ArtworkRequest], generation started: Int) async {
+        guard generation == started else { return }
+        var arrived = false
+        for request in Set(wanted) where !artwork.exists(request.name) {
+            // The larger rendition first, then the URL as the server sent it,
+            // in case TMDB does not serve that size for this image.
+            let source = WidgetArtwork.sourceURL(for: request.url, size: request.size)
+            var fetched = await Self.image(at: source)
+            if fetched == nil, source != request.url { fetched = await Self.image(at: request.url) }
+            guard let data = fetched else { continue }
+            // Signed out while this was downloading: write nothing.
+            guard generation == started else { return }
+            if artwork.store(data, as: request.name, size: request.size) { arrived = true }
+        }
+        guard generation == started else { return }
+        let named = (feed.read()?.entries ?? []).flatMap { [$0.poster, $0.still] }
+            + (comingUpFeed.read()?.releases ?? []).map(\.artwork)
+        artwork.prune(keeping: Set(named.compactMap { $0 }))
+        if arrived { reloadWidget() }
     }
 
     // MARK: - Internals
 
     /// Long enough that two phones cannot collide, short enough for the field.
     private static func newClientRef() -> String { UUID().uuidString }
+
+    /// Told how many changes wait whenever one is queued, so the sync line
+    /// shows at once rather than on the next return to the foreground.
+    private var onQueued: (@Sendable (Int) -> Void)?
+
+    func setOnQueued(_ handler: @escaping @Sendable (Int) -> Void) {
+        onQueued = handler
+    }
 
     /// - Parameter operation: untyped `throws` rather than `throws(APIFailure)`.
     ///   Swift infers a closure literal's thrown type as `any Error` even when
@@ -331,6 +495,7 @@ actor OfflineClient {
         } catch let failure as APIFailure {
             if case .offline = failure {
                 queue.enqueue(build)
+                onQueued?(queue.pending().count)
                 return .queued
             }
             // Anything the server actually answered is a real failure. Queueing

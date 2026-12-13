@@ -97,6 +97,78 @@ serien,filme,tracker,folgen,merkliste,staffel,fortschritt,streaming,verlauf,widg
 **Description:** the German Play description, with the Material 3 line replaced
 by `• Für iOS gebaut, mit Widget und „Mit Apple anmelden“.`
 
+## Listing — Spanish
+
+App Store locale `es-ES`.
+
+**Subtitle**
+
+```
+Sigue tus películas y series
+```
+
+**Promotional text**
+
+```
+Sabe siempre en qué episodio vas. Marca películas y episodios como vistos con un toque, mira dónde verlos y guarda todo tu historial en un solo lugar.
+```
+
+**Keywords**
+
+```
+seguimiento,capítulos,episodios,pendientes,temporadas,pelis,cine,tv,historial,widget,streaming
+```
+
+**Description:** the Spanish Play description, with the line starting `Material 3 en toda la app` replaced by `• Hecha para iOS, con widget en la pantalla de inicio e «Iniciar sesión con Apple».`
+
+## Listing — French
+
+App Store locale `fr-FR`.
+
+**Subtitle**
+
+```
+Suivez vos films et séries
+```
+
+**Promotional text**
+
+```
+Sachez toujours à quel épisode vous en êtes. Marquez films et épisodes comme vus d'un geste, voyez où les regarder et gardez tout votre historique au même endroit.
+```
+
+**Keywords**
+
+```
+suivi,épisodes,saisons,tv,regarder,progression,streaming,historique,widget,cinéma,tracker,liste
+```
+
+**Description:** the French Play description, with the line starting `Material 3 partout` replaced by `• Conçue pour iOS, avec un widget sur l'écran d'accueil et « Se connecter avec Apple ».`
+
+## Listing — Portuguese (Brazil)
+
+App Store locale `pt-BR`.
+
+**Subtitle**
+
+```
+Acompanhe filmes e séries
+```
+
+**Promotional text**
+
+```
+Saiba sempre em qual episódio você está. Marque filmes e episódios como assistidos com um toque, veja onde assistir e guarde todo o seu histórico em um só lugar.
+```
+
+**Keywords**
+
+```
+tracker,episódios,temporadas,assistir,progresso,streaming,histórico,widget,tv,cinema,lista
+```
+
+**Description:** the Portuguese (Brazil) Play description, with the line starting `Material 3 em todo o app` replaced by `• Feito para iOS, com widget na tela de início e “Iniciar sessão com a Apple”.`
+
 ## App information
 
 | Field | Value |
@@ -121,7 +193,7 @@ the two differences explained below the table.
 |---|---|---|---|
 | Contact Info → Email Address | Yes | No | App Functionality |
 | Contact Info → Name | Yes | No | App Functionality (the sign-in name, and the Friends name a user chooses) |
-| User Content → Other User Content | Yes | No | App Functionality (library and history; Friends handle, follows, blocks and reports; recommendations and their notes; quizzes they write and their first score on each quiz they take; viewings shared with followers when the user turns that on) |
+| User Content → Other User Content | Yes | No | App Functionality (library and history; Friends handle, follows, blocks and reports; recommendations and their notes; quizzes they write, their first score on each quiz they take, and the ratings and flags they give quizzes; likes on viewings in the feed; the rating, mood and note on their own viewings; favourite titles and taste-setup answers; viewings shared with followers when the user turns that on) |
 | Identifiers → User ID | Yes | No | App Functionality |
 | Identifiers → Device ID | Yes | **Yes** | App Functionality (the push token, linked); Third-Party Advertising, Analytics (Google's ads SDK: the advertising identifier, only after "Allow" in the tracking prompt, and the vendor identifier; Google Analytics for Firebase: its app-instance id) |
 | Location → Coarse Location | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK and Google Analytics for Firebase, estimated from the IP address) |
@@ -174,8 +246,7 @@ Not Linked to You**: Diagnostics, Location, Usage Data.
 Answer every content question **None**, except the ones about third-party
 content the app displays: titles, synopses and posters from TMDB include
 mature films. Answering "Infrequent/Mild" for mature or suggestive themes is
-the honest answer and is expected to give **12+**; that is an inference from
-how the questionnaire scores, not something checked against App Store Connect.
+the honest answer; the resulting rating, checked on 2026-12-09, is below.
 No web browsing, no gambling, no purchases. **Advertising: Yes** (the AdMob
 banner); this is its own question in the current questionnaire.
 
@@ -183,11 +254,24 @@ banner); this is its own question in the current questionnaire.
 person's chosen name and @handle, whom they follow, and, if they turn sharing
 on, what they watched lately. A user can recommend a title to their own
 followers with a short note, and write a multiple-choice quiz about a title
-for everybody in Friends to take. There is no chat or messaging. Apple's guideline 1.2 then asks for a filter, reporting, blocking
+for everybody in Friends to take. A user can also like a viewing in the feed,
+and rate or flag a quiz they took. There is no chat or messaging. Apple's guideline 1.2 then asks for a filter, reporting, blocking
 and published terms; where each one is lives in [`MODERATION.md`](MODERATION.md).
-Answer the age-rating questions again before submitting a build with Friends;
-the resulting rating may change and has not been checked against App Store
-Connect.
+**Social Media: Yes.** Friends has a feed of what followed people watched,
+with likes, and community quizzes everybody can find, sorted by rating and
+plays. That is Apple's "interaction with user-generated content through a
+social feed or similar discovery method". **Messaging and Chat: No**,
+**Shared Location: No**, **Unrestricted Web Access: No**, **Parental
+Controls / Age Assurance: No**.
+
+Checked in App Store Connect on 2026-12-09: with these answers the calculated
+rating is **13+** (14+ in Brazil, 12+ in Korea), the same as before Social
+Media was answered Yes.
+
+Nothing in App Privacy changed with likes, viewing ratings and notes, quiz
+ratings and flags, favourite titles or the taste setup: they all fall under
+User Content → Other User Content, linked, App Functionality. The rating, mood
+and note on a viewing are private; only their author sees them.
 
 ## App Review information
 

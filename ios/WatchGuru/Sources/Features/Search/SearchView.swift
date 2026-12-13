@@ -14,12 +14,21 @@ struct SearchView: View {
     /// selection can be built across several searches ("Lost", then
     /// "Fringe") and marked in one go.
     @State private var selecting = false
-    @State private var selection: [Int64: SearchHit] = [:]
+    @State private var selection: [ProviderTitle: SearchHit] = [:]
     /// Bumped when a quick status lands, for the haptic.
     @State private var statusChanges = 0
     /// Posters or rows, once chosen on this device; empty until then, so the
     /// screen keeps its own default (see `layout(for:)`).
     @AppStorage(CollectionLayout.searchKey) private var chosenLayout = ""
+    /// Pairs each card with the detail screen it zooms into (#221).
+    @Namespace private var zoom
+    /// Whether the open title came from its long-press preview, the one way
+    /// in that zooms (#300).
+    @State private var openedFromPreview = false
+    /// Recent searches on this device, as JSON (#227).
+    @AppStorage(RecentSearches.key) private var recentStore = ""
+    /// Whether the search field is active, so cancelling it can reset the scope.
+    @State private var searchPresented = false
 
     var body: some View {
         Group {
@@ -46,49 +55,90 @@ struct SearchView: View {
         @Bindable var model = model
 
         let shown = layout(for: model)
+        // One scroll view in every state (#219), as in the Library. Loading,
+        // content, failure and the empty message used to be separate views,
+        // a skeleton List swapped for the real one, and the navigation bar
+        // stayed tied to the scroll view that had gone: the large title
+        // collapsed under a long press without the list moving, and the next
+        // touch or push snapped the list by a row.
         Group {
-            if let hits = model.visible.value, shown == .grid {
-                grid(hits, model: model)
-            } else if let hits = model.visible.value {
+            if shown == .grid {
+                grid(model)
+            } else {
                 List {
-                    if !model.isSearching {
+                    if showsShelfTitle(model) {
                         ShelfTitle("Trending this week")
                             .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
                     }
-                    rows(hits, model: model)
+                    if let hits = model.visible.value {
+                        rows(hits, model: model)
+                    } else if case .loading = model.visible {
+                        // One "Loading" for VoiceOver, not six.
+                        ForEach(0..<6, id: \.self) { index in
+                            CardRow {
+                                SkeletonRow(showsPoster: true)
+                                    .padding(TitleRowMetrics.padding)
+                                    .listRowInsets(EdgeInsets())
+                                    .accessibilityElement(children: .ignore)
+                                    .accessibilityLabel(Text("Loading"))
+                                    .accessibilityHidden(index > 0)
+                            }
+                        }
+                    } else {
+                        placeholder(model)
+                            // Only Retry takes a tap, not the whole tall row.
+                            .buttonStyle(.borderless)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
                 }
                 .cardList(spacing: 6)
+                // Nothing to scroll while it loads; a failure or an empty
+                // message can be taller than the screen at large text sizes.
+                .scrollDisabled(isLoading(model))
                 // On an iPad, rows a readable width rather than 1,000pt long.
                 .contentMargins(.horizontal, sizeClass == .regular ? ListWidth.regularMargin : 0, for: .scrollContent)
-            } else {
-                switch model.visible {
-                case .loading:
-                    SkeletonList()
-                case .failed(let failure):
-                    FailureView(failure: failure) { model.retry() }
-                case .empty where !model.isSearching:
-                    ContentUnavailableView(
-                        "Search for something to watch",
-                        systemImage: "magnifyingglass"
-                    )
-                case .empty:
-                    ContentUnavailableView.search(text: model.query)
-                default:
-                    EmptyView()
+            }
+        }
+        .searchable(text: $model.query, isPresented: $searchPresented, prompt: "Search films and series")
+        // The scope bar hides with the search; a scope left on would narrow
+        // trending with nothing on screen saying why.
+        .onChange(of: searchPresented) { _, presented in
+            if !presented { model.scope = .all }
+        }
+        // All, Films or Series, shown while searching (#227).
+        .searchScopes($model.scope, activation: .onSearchPresentation) {
+            ForEach(SearchScope.allCases) { scope in
+                Text(scope.label).tag(scope)
+            }
+        }
+        // Recent searches while the box is empty, as in Music and TV.
+        .searchSuggestions {
+            if model.query.isEmpty {
+                let recents = RecentSearches.load(recentStore)
+                if !recents.isEmpty {
+                    Section {
+                        ForEach(recents, id: \.self) { recent in
+                            Label(recent, systemImage: "clock.arrow.circlepath")
+                                .searchCompletion(recent)
+                        }
+                        Button("Clear recent searches", role: .destructive) {
+                            recentStore = ""
+                        }
+                    } header: {
+                        Text("Recent")
+                    }
                 }
             }
         }
-        .searchable(text: $model.query, prompt: "Search films and series")
+        .onSubmit(of: .search) { remember(model.query) }
         .toolbar {
             if selecting {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { endSelecting() }
                         .fontWeight(.semibold)
-                }
-                SelectionActions(count: selection.count) { status in
-                    apply(status, to: Array(selection.values), model: model)
                 }
             } else {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -103,15 +153,35 @@ struct SearchView: View {
         }
         // The selection's actions take the tab bar's place, as in Photos.
         .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
+        .safeAreaInset(edge: .bottom) {
+            if selecting {
+                SelectionActionBar(count: selection.count) { status in
+                    apply(status, to: Array(selection.values), model: model)
+                }
+            }
+        }
+        .animation(.snappy(duration: 0.2), value: selecting)
         .sensoryFeedback(.success, trigger: statusChanges)
         // A provider title, never a bare number: a hit's id is TMDB's, and the
         // detail screen takes ours. ProviderTitleView turns one into the other.
+        // A tap slides the title in, so it can be swiped back from anywhere
+        // as in Notes; only the long-press preview zooms into it (#300).
         .navigationDestination(for: ProviderTitle.self) { title in
             ProviderTitleView(title: title)
+                // Opening a result counts as a search worth remembering.
+                .onAppear { remember(model.query) }
         }
         .navigationDestination(item: $opened) { title in
             ProviderTitleView(title: title)
+                .zoomTransition(from: title, in: zoom, enabled: openedFromPreview)
+                .onAppear { remember(model.query) }
         }
+    }
+
+    /// Puts a search at the top of the recent list (#227).
+    private func remember(_ query: String) {
+        let updated = RecentSearches.adding(query, to: RecentSearches.load(recentStore))
+        recentStore = RecentSearches.encode(updated)
     }
 
     /// The layout chosen on this device, or until one is: trending as a
@@ -127,85 +197,139 @@ struct SearchView: View {
     /// Results and the trending shelf as a grid of posters,
     /// each with the same add control the rows have, under the poster rather
     /// than inside the link so a tap on it adds instead of opening.
-    private func grid(_ hits: [SearchHit], model: SearchModel) -> some View {
+    private func grid(_ model: SearchModel) -> some View {
         ScrollView {
-            if !model.isSearching {
+            if showsShelfTitle(model) {
                 ShelfTitle("Trending this week")
                     .padding(.horizontal)
             }
-            LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
-                ForEach(hits, id: \.providerId) { hit in
-                    let alreadyAdded = model.isInLibrary(hit)
-                    let caption = PosterCell(url: hit.posterUrl.flatMap(URL.init(string:)), title: hit.title) {
-                        if alreadyAdded {
-                            Text(libraryCaption(model.quickStatus(of: hit)))
-                                .font(.caption)
-                                .foregroundStyle(.tint)
-                        } else {
-                            Text(hit.subtitle)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    // The add control on the poster's corner, beside the
-                    // link rather than inside it, so a tap on it adds instead
-                    // of opening; 44pt, on a material so it reads on any art.
-                    ZStack(alignment: .topTrailing) {
-                        if selecting {
-                            Button {
-                                toggle(hit)
-                            } label: {
-                                caption
-                                    .overlay(alignment: .topLeading) {
-                                        SelectionMark(isSelected: selection[hit.providerId] != nil, onArtwork: true)
-                                            .padding(6)
-                                    }
-                            }
-                            .buttonStyle(.plain)
-                        } else {
-                            NavigationLink(value: ProviderTitle(hit)) {
-                                caption
-                            }
-                            .buttonStyle(.plain)
-                        }
-
-                        // No add control while selecting: a tap there would add
-                        // one title instead of ticking it.
-                        if !selecting {
-                            Group {
-                                if alreadyAdded {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 16, weight: .bold))
-                                        .foregroundStyle(.tint)
-                                        .accessibilityHidden(true)
-                                } else if model.adding.contains(hit.providerId) {
-                                    ProgressView()
-                                } else {
-                                    Button {
-                                        Task { await model.addToLibrary(hit) }
-                                    } label: {
-                                        Image(systemName: "plus")
-                                            .font(.system(size: 16, weight: .bold))
-                                            .frame(width: 44, height: 44)
-                                            .contentShape(Circle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .foregroundStyle(.tint)
-                                    .accessibilityLabel("Add \(hit.title) to your library")
-                                }
-                            }
-                            .frame(width: 44, height: 44)
-                            .background(.regularMaterial, in: Circle())
-                            .padding(4)
-                        }
-                    }
-                    .modifier(itemMenu(hit, model: model))
-                    .modifier(itemAccessibility(hit, model: model))
-                }
+            if let hits = model.visible.value {
+                posters(hits, model: model)
+            } else if case .loading = model.visible {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 80)
+            } else {
+                placeholder(model)
             }
-            .padding()
         }
+        .scrollDisabled(isLoading(model))
         .background(Color.screenBackground)
+    }
+
+    private func isLoading(_ model: SearchModel) -> Bool {
+        if case .loading = model.visible { return true }
+        return false
+    }
+
+    /// The trending shelf's heading, over trending and its skeleton; not over
+    /// a failure or an empty message, which say what they are themselves.
+    private func showsShelfTitle(_ model: SearchModel) -> Bool {
+        !model.isSearching && (isLoading(model) || model.visible.value != nil)
+    }
+
+    /// What the screen says when there is no list to show: why, and what
+    /// to do. A row of the one scroll view rather than a screen of its own
+    /// (#219), so it fills most of the screen's height.
+    @ViewBuilder
+    private func placeholder(_ model: SearchModel) -> some View {
+        // At least most of the screen, so the message sits in its middle;
+        // taller where large text needs it.
+        ZStack {
+            Color.clear
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
+            switch model.visible {
+            case .failed(let failure):
+                FailureView(failure: failure) { model.retry() }
+            case .empty where !model.isSearching:
+                ContentUnavailableView(
+                    "Search for something to watch",
+                    systemImage: "magnifyingglass"
+                )
+            case .empty:
+                ContentUnavailableView.search(text: model.query)
+            default:
+                EmptyView()
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func posters(_ hits: [SearchHit], model: SearchModel) -> some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
+            ForEach(hits, id: \.providerTitle) { hit in
+                let alreadyAdded = model.isInLibrary(hit)
+                let caption = PosterCell(url: hit.posterUrl.flatMap(URL.init(string:)), title: hit.title) {
+                    if alreadyAdded {
+                        Text(libraryCaption(model.quickStatus(of: hit)))
+                            .font(.caption)
+                            .foregroundStyle(.tint)
+                    } else {
+                        Text(hit.subtitle)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                // The add control on the poster's corner, beside the
+                // link rather than inside it, so a tap on it adds instead
+                // of opening; 44pt, on a material so it reads on any art.
+                ZStack(alignment: .topTrailing) {
+                    if selecting {
+                        Button {
+                            toggle(hit)
+                        } label: {
+                            caption
+                                .overlay(alignment: .topLeading) {
+                                    SelectionMark(isSelected: selection[hit.providerTitle] != nil, onArtwork: true)
+                                        .padding(6)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        NavigationLink(value: ProviderTitle(hit)) {
+                            caption
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    // No add control while selecting: a tap there would add
+                    // one title instead of ticking it.
+                    if !selecting {
+                        Group {
+                            if alreadyAdded {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 16, weight: .bold))
+                                    .foregroundStyle(.tint)
+                                    .accessibilityHidden(true)
+                            } else if model.adding.contains(hit.providerTitle) {
+                                ProgressView()
+                            } else {
+                                Button {
+                                    Task { await model.addToLibrary(hit) }
+                                } label: {
+                                    Image(systemName: "plus")
+                                        .font(.system(size: 16, weight: .bold))
+                                        .frame(width: 44, height: 44)
+                                        .contentShape(Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(.tint)
+                                .accessibilityLabel("Add \(hit.title) to your library")
+                            }
+                        }
+                        .frame(width: 44, height: 44)
+                        // Reacts to the touch only while it is the add button, not
+                        // the tick or the spinner in its place.
+                        .floatingGlass(in: Circle(), interactive: !alreadyAdded && !model.adding.contains(hit.providerTitle))
+                        .padding(4)
+                    }
+                }
+                .zoomSource(id: ProviderTitle(hit), in: zoom)
+                .modifier(itemMenu(hit, model: model, cornerRadius: TitleContextMenuMetrics.posterCornerRadius))
+                .modifier(itemAccessibility(hit, model: model))
+            }
+        }
+        .padding()
     }
 
     /// Three columns on a phone, two at accessibility text sizes; the
@@ -220,7 +344,7 @@ struct SearchView: View {
     /// same thing -- including the swipe that adds it.
     @ViewBuilder
     private func rows(_ hits: [SearchHit], model: SearchModel) -> some View {
-        ForEach(hits, id: \.providerId) { hit in
+        ForEach(hits, id: \.providerTitle) { hit in
             CardRow {
                 // The server's entry covers anything added before this screen
                 // opened, on this device or another; `added` covers what was added
@@ -230,14 +354,15 @@ struct SearchView: View {
                     hit: hit,
                     alreadyAdded: alreadyAdded,
                     libraryCaption: libraryCaption(model.quickStatus(of: hit)),
-                    isAdding: model.adding.contains(hit.providerId),
-                    selectionMark: selecting ? selection[hit.providerId] != nil : nil,
-                    open: { if selecting { toggle(hit) } else { opened = ProviderTitle(hit) } },
+                    isAdding: model.adding.contains(hit.providerTitle),
+                    selectionMark: selecting ? selection[hit.providerTitle] != nil : nil,
+                    open: { if selecting { toggle(hit) } else { openedFromPreview = false; opened = ProviderTitle(hit) } },
                     add: { Task { await model.addToLibrary(hit) } }
                 )
                 // The row pads itself, so the pressed tint reaches the card's
                 // edges.
                 .listRowInsets(EdgeInsets())
+                .zoomSource(id: ProviderTitle(hit), in: zoom)
                 .modifier(itemMenu(hit, model: model))
                 .modifier(itemAccessibility(hit, model: model))
                 // Kept as a shortcut beside the visible button. On its own it was
@@ -270,17 +395,20 @@ struct SearchView: View {
 
     /// A long press on a result: its preview, the two quick statuses, and
     /// Select.
-    private func itemMenu(_ hit: SearchHit, model: SearchModel) -> some ViewModifier {
-        TitleContextMenu(isEnabled: !selecting) {
-            QuickStatusMenuItems(current: model.quickStatus(of: hit)) { status in
+    private func itemMenu(_ hit: SearchHit, model: SearchModel, cornerRadius: CGFloat = TitleContextMenuMetrics.cardCornerRadius) -> some ViewModifier {
+        TitleContextMenu(isEnabled: !selecting, cornerRadius: cornerRadius) {
+            let statuses = quickStatusMenuItems(current: model.quickStatus(of: hit)) { status in
                 apply(status, to: [hit], model: model)
             }
-            Button {
-                selection = [hit.providerId: hit]
-                selecting = true
-            } label: {
-                Label("Select", systemImage: "checkmark.circle")
-            }
+            return statuses + [
+                TitleMenuItem(title: String(localized: "Select"), systemImage: "checkmark.circle") {
+                    selection = [hit.providerTitle: hit]
+                    selecting = true
+                },
+            ]
+        } open: {
+            openedFromPreview = true
+            opened = ProviderTitle(hit)
         } preview: {
             TitlePreviewCard(
                 posterURL: hit.posterUrl.flatMap(URL.init(string:)),
@@ -294,17 +422,21 @@ struct SearchView: View {
     private func itemAccessibility(_ hit: SearchHit, model: SearchModel) -> some ViewModifier {
         QuickStatusAccessibility(
             isSelecting: selecting,
-            isSelected: selection[hit.providerId] != nil,
+            isSelected: selection[hit.providerTitle] != nil,
             current: model.quickStatus(of: hit),
-            set: { apply($0, to: [hit], model: model) }
+            set: { apply($0, to: [hit], model: model) },
+            select: {
+                selection = [hit.providerTitle: hit]
+                selecting = true
+            }
         )
     }
 
     private func toggle(_ hit: SearchHit) {
-        if selection[hit.providerId] != nil {
-            selection[hit.providerId] = nil
+        if selection[hit.providerTitle] != nil {
+            selection[hit.providerTitle] = nil
         } else {
-            selection[hit.providerId] = hit
+            selection[hit.providerTitle] = hit
         }
     }
 
@@ -365,6 +497,7 @@ private struct SearchResultRow: View {
         HStack(spacing: 12) {
             PosterView(url: hit.posterUrl.flatMap(URL.init(string:)), title: hit.title)
                 .frame(width: TitleRowMetrics.posterWidth)
+                .zoomArtwork()
 
             // Three lines, always: the third holds its place when the title
             // is not in the library yet, so every result is the same height,

@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.social
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -57,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
@@ -144,6 +147,7 @@ fun FriendsScreen(
 
     val current = status.contentOrNull()
     val own = current?.profile
+    val context = LocalContext.current
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -161,6 +165,12 @@ fun FriendsScreen(
                                     text = { Text(stringResource(R.string.social_edit_profile)) },
                                     onClick = { menuOpen = false; onEditProfile() },
                                 )
+                                if (own.webProfile == true && !own.hidden) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.social_share_profile)) },
+                                        onClick = { menuOpen = false; shareWebProfile(context, own.handle) },
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.social_blocked)) },
                                     onClick = { menuOpen = false; onOpenBlocked() },
@@ -321,85 +331,31 @@ private fun ProfileAndSearch(
     onOpenQuizzes: () -> Unit,
     modifier: Modifier,
 ) {
-    LazyColumn(modifier = modifier) {
-        item(key = "header") {
-            OwnHeader(own, onOpenFollowers = onOpenFollowers, onOpenFollowing = onOpenFollowing)
-        }
-        if (own.hidden) {
-            item(key = "hidden") { Notice(stringResource(R.string.social_hidden_notice)) }
-        }
-        if (!own.guidelinesAccepted) {
-            item(key = "guidelines") {
-                Notice(
-                    text = stringResource(R.string.social_guidelines_updated),
-                    action = stringResource(R.string.social_review),
-                    onAction = onEditProfile,
-                )
-            }
-        }
-        // Shown whenever there could be requests, so where to find them is
-        // learnt before the first one arrives.
-        if (own.pendingRequests > 0 || own.visibility == Visibility.APPROVED) {
-            item(key = "requests") {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.social_requests)) },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (own.pendingRequests > 0) {
-                                Badge { Text(own.pendingRequests.toString()) }
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
-                        }
-                    },
-                    modifier = Modifier.clickable(onClick = onOpenRequests),
-                )
-            }
-        }
-        // Always there once one may use Friends: recommendations come from
-        // the people one follows, and this is where they will be.
-        if (own.guidelinesAccepted) {
-            item(key = "recommendations") {
-                val unseen = own.unseenRecommendations
-                val unseenText = if (unseen > 0) {
-                    pluralStringResource(R.plurals.social_recommendations_unseen, unseen, unseen)
-                } else {
-                    null
-                }
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.social_recommendations)) },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (unseen > 0) {
-                                Badge { Text(unseen.toString()) }
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
-                        }
-                    },
-                    modifier = Modifier
-                        .clickable(
-                            onClickLabel = stringResource(R.string.social_recommendations_open),
-                            role = Role.Button,
-                            onClick = onOpenRecommendations,
-                        )
-                        .semantics { if (unseenText != null) stateDescription = unseenText },
-                )
-            }
-        }
-        item(key = "quizzes") {
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.social_quizzes)) },
-                supportingContent = { Text(stringResource(R.string.social_quizzes_subtitle)) },
-                leadingContent = { Icon(Icons.Outlined.Quiz, contentDescription = null) },
-                trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
-                modifier = Modifier.clickable(
-                    onClickLabel = stringResource(R.string.social_quizzes_open),
-                    role = Role.Button,
-                    onClick = onOpenQuizzes,
-                ),
-            )
-        }
+    // While a search is typed, only the search and what it found (#299): the
+    // profile, requests and quizzes above the field pushed the results away.
+    val searching = query.isNotBlank()
+    val listState = rememberLazyListState()
+    // Back leaves the search first, as Material search does.
+    BackHandler(enabled = query.isNotEmpty()) { onQuery("") }
+    // The profile comes back above the field, so show it rather than leave it
+    // scrolled off the top.
+    // Only when a search ends: not on first showing, nor on coming back to
+    // the feed, where the saved position must stay.
+    var wasSearching by rememberSaveable { mutableStateOf(searching) }
+    LaunchedEffect(searching) {
+        if (wasSearching && !searching) listState.scrollToItem(0)
+        wasSearching = searching
+    }
+    LazyColumn(modifier = modifier, state = listState) {
+        if (!searching) profileItems(
+            own = own,
+            onEditProfile = onEditProfile,
+            onOpenFollowers = onOpenFollowers,
+            onOpenFollowing = onOpenFollowing,
+            onOpenRequests = onOpenRequests,
+            onOpenRecommendations = onOpenRecommendations,
+            onOpenQuizzes = onOpenQuizzes,
+        )
         item(key = "search") {
             OutlinedTextField(
                 value = query,
@@ -424,9 +380,9 @@ private fun ProfileAndSearch(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
-        when (results) {
+        when {
             // Nothing typed: what the people one follows have been watching.
-            is UiState.Empty -> if (!own.hidden && own.guidelinesAccepted) {
+            !searching -> if (!own.hidden && own.guidelinesAccepted) {
                 feedItems(
                     own = own,
                     feed = feed,
@@ -444,12 +400,17 @@ private fun ProfileAndSearch(
                     onEditProfile = onEditProfile,
                 )
             }
-            is UiState.Loading -> item(key = "loading") {
+            // Typed, but too short to search yet or still waiting out the
+            // pause: say what the search finds rather than show the feed.
+            results is UiState.Empty -> item(key = "search-hint") {
+                Hint(stringResource(R.string.social_search_prompt))
+            }
+            results is UiState.Loading -> item(key = "loading") {
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
             }
-            is UiState.Error -> item(key = "error") {
+            results is UiState.Error -> item(key = "error") {
                 SocialErrorView(failure = results.failure, onRetry = onRetrySearch, verticalArrangement = Arrangement.Top)
             }
             else -> {
@@ -463,6 +424,96 @@ private fun ProfileAndSearch(
                 }
             }
         }
+    }
+}
+
+/** The own profile, requests, recommendations and quizzes above the search. */
+private fun LazyListScope.profileItems(
+    own: OwnSocialProfileResponse,
+    onEditProfile: () -> Unit,
+    onOpenFollowers: () -> Unit,
+    onOpenFollowing: () -> Unit,
+    onOpenRequests: () -> Unit,
+    onOpenRecommendations: () -> Unit,
+    onOpenQuizzes: () -> Unit,
+) {
+    item(key = "header") {
+        OwnHeader(own, onOpenFollowers = onOpenFollowers, onOpenFollowing = onOpenFollowing)
+    }
+    if (own.hidden) {
+        item(key = "hidden") { Notice(stringResource(R.string.social_hidden_notice)) }
+    }
+    if (!own.guidelinesAccepted) {
+        item(key = "guidelines") {
+            Notice(
+                text = stringResource(R.string.social_guidelines_updated),
+                action = stringResource(R.string.social_review),
+                onAction = onEditProfile,
+            )
+        }
+    }
+    // Shown whenever there could be requests, so where to find them is
+    // learnt before the first one arrives.
+    if (own.pendingRequests > 0 || own.visibility == Visibility.APPROVED) {
+        item(key = "requests") {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.social_requests)) },
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (own.pendingRequests > 0) {
+                            Badge { Text(own.pendingRequests.toString()) }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                    }
+                },
+                modifier = Modifier.clickable(onClick = onOpenRequests),
+            )
+        }
+    }
+    // Always there once one may use Friends: recommendations come from
+    // the people one follows, and this is where they will be.
+    if (own.guidelinesAccepted) {
+        item(key = "recommendations") {
+            val unseen = own.unseenRecommendations
+            val unseenText = if (unseen > 0) {
+                pluralStringResource(R.plurals.social_recommendations_unseen, unseen, unseen)
+            } else {
+                null
+            }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.social_recommendations)) },
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (unseen > 0) {
+                            Badge { Text(unseen.toString()) }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                    }
+                },
+                modifier = Modifier
+                    .clickable(
+                        onClickLabel = stringResource(R.string.social_recommendations_open),
+                        role = Role.Button,
+                        onClick = onOpenRecommendations,
+                    )
+                    .semantics { if (unseenText != null) stateDescription = unseenText },
+            )
+        }
+    }
+    item(key = "quizzes") {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.social_quizzes)) },
+            supportingContent = { Text(stringResource(R.string.social_quizzes_subtitle)) },
+            leadingContent = { Icon(Icons.Outlined.Quiz, contentDescription = null) },
+            trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
+            modifier = Modifier.clickable(
+                onClickLabel = stringResource(R.string.social_quizzes_open),
+                role = Role.Button,
+                onClick = onOpenQuizzes,
+            ),
+        )
     }
 }
 

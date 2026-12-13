@@ -8,6 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 import dev.huelin.watchguru.api.models.CompleteTrakt
+import dev.huelin.watchguru.api.models.SetWatchlistSync
 import dev.huelin.watchguru.api.models.SyncResultResponse
 import dev.huelin.watchguru.api.models.TraktAuthorizationResponse
 import dev.huelin.watchguru.api.models.TraktStatusResponse
@@ -61,6 +62,19 @@ interface TraktControllerApi {
      */
     @GET("api/v1/me/streaming-accounts/trakt")
     suspend fun getTraktStatus(): Response<TraktStatusResponse>
+
+    /**
+     * PUT api/v1/me/streaming-accounts/trakt/watchlist-sync
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param setWatchlistSync 
+     * @return [TraktStatusResponse]
+     */
+    @PUT("api/v1/me/streaming-accounts/trakt/watchlist-sync")
+    suspend fun setTraktWatchlistSync(@Body setWatchlistSync: SetWatchlistSync): Response<TraktStatusResponse>
 
     /**
      * POST api/v1/me/streaming-accounts/trakt/sync

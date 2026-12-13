@@ -1,0 +1,109 @@
+// watchguru.huelin.dev: static pages from public/, and /u/<handle> rendered
+// from the backend's public profile endpoint (#258). See website/README.md.
+import { renderListInvite, renderProfile } from "./render.js";
+
+const PROFILE = /^\/u\/([A-Za-z0-9_]{3,30})\/?$/;
+// Share tokens are 128 random bits in URL-safe Base64 (22 characters).
+const SHARED_LIST = /^\/l\/([A-Za-z0-9_-]{16,64})\/?$/;
+
+// Switching the page off must show within 5 minutes (docs/PRIVACY.md): the
+// edge keeps a page 4 minutes and a browser 1 more (private, so no shared
+// proxy adds its own minute). The API response itself is never cached.
+const EDGE_SECONDS = 240;
+const BROWSER_SECONDS = 60;
+
+const SECURITY_HEADERS = {
+  "Content-Security-Policy":
+    "default-src 'none'; img-src 'self' https://image.tmdb.org; style-src 'self'; " +
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Strict-Transport-Security": "max-age=31536000",
+};
+
+function html(body, status, extra = {}) {
+  return new Response(body, {
+    status,
+    headers: { "Content-Type": "text/html; charset=utf-8", ...SECURITY_HEADERS, ...extra },
+  });
+}
+
+// Asset paths without ".html": the assets binding redirects "/404.html" to
+// "/404" (html_handling auto-trailing-slash).
+const FALLBACK = '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Watch Guru</title><p>Watch Guru</p></html>';
+
+async function page(env, origin, path, status, extra = {}) {
+  const asset = await env.ASSETS.fetch(new Request(`${origin}${path}`));
+  return html(asset.ok ? asset.body : FALLBACK, status, { "Cache-Control": "no-store", ...extra });
+}
+
+export async function profile(request, env, handle, cache, ctx) {
+  const origin = new URL(request.url).origin;
+  const key = new Request(`${origin}/u/${handle.toLowerCase()}`);
+  const hit = cache ? await cache.match(key) : undefined;
+  if (hit) {
+    // The stored copy says 4 minutes for the edge; a browser gets 1.
+    const response = new Response(hit.body, hit);
+    response.headers.set("Cache-Control", `private, max-age=${BROWSER_SECONDS}`);
+    return response;
+  }
+
+  let api;
+  try {
+    api = await fetch(`${env.API_BASE}/api/v1/public/profiles/${encodeURIComponent(handle)}`, {
+      headers: {
+        Accept: "application/json",
+        ...(env.WEB_KEY ? { "X-Watch-Guru-Web-Key": env.WEB_KEY } : {}),
+        "X-Watch-Guru-Web-Client": request.headers.get("CF-Connecting-IP") ?? "",
+      },
+      cache: "no-store",
+    });
+  } catch {
+    return page(env, origin, "/unavailable", 502);
+  }
+
+  if (api.status === 404) return page(env, origin, "/404", 404);
+  if (api.status === 429) {
+    return page(env, origin, "/busy", 429, { "Retry-After": api.headers.get("Retry-After") ?? "60" });
+  }
+  if (!api.ok) return page(env, origin, "/unavailable", 502);
+
+  let body;
+  try {
+    body = renderProfile(await api.json(), env, origin);
+  } catch {
+    return page(env, origin, "/unavailable", 502);
+  }
+  const response = html(body, 200, { "Cache-Control": `private, max-age=${BROWSER_SECONDS}` });
+  if (cache) {
+    const stored = html(body, 200, { "Cache-Control": `public, max-age=${EDGE_SECONDS}` });
+    const put = cache.put(key, stored);
+    if (ctx?.waitUntil) ctx.waitUntil(put);
+    else await put;
+  }
+  return response;
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const match = PROFILE.exec(url.pathname);
+    const list = match ? null : SHARED_LIST.exec(url.pathname);
+    if (!match && !list) {
+      // /l/ with a malformed token: the 404 page rather than the Worker's nothing.
+      if (url.pathname.startsWith("/l/")) return page(env, url.origin, "/404", 404);
+      return env.ASSETS.fetch(request);
+    }
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+    }
+    if (list) {
+      // The same for every token; nothing of the list is on it.
+      return html(renderListInvite(list[1], env, url.origin), 200, {
+        "Cache-Control": "public, max-age=3600",
+        "X-Robots-Tag": "noindex",
+      });
+    }
+    return profile(request, env, match[1], globalThis.caches?.default, ctx);
+  },
+};

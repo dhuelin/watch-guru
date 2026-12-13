@@ -41,6 +41,9 @@ struct TraktView: View {
                 created.onSyncFinished = { [session] in session.watchRevision += 1 }
                 model = created
                 await created.load()
+            } else if let model {
+                // Back on the screen: refresh, and pick up a sync still running.
+                await model.load()
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -50,7 +53,7 @@ struct TraktView: View {
                 Task { await model.load() }
             }
         }
-        .alert("That did not work", isPresented: Binding(
+        .alert("Couldn't update Trakt", isPresented: Binding(
             get: { model?.failureMessage != nil },
             set: { if !$0 { model?.failureMessage = nil } }
         )) {
@@ -58,6 +61,7 @@ struct TraktView: View {
         } message: {
             Text(model?.failureMessage ?? "")
         }
+        .onDisappear { model?.stopFollowing() }
         .screenView(.trakt)
     }
 
@@ -91,6 +95,10 @@ struct TraktView: View {
             return
         }
         await model.finish(callback: callback)
+        if model.firstSyncPending {
+            model.firstSyncPending = false
+            await model.syncNow()
+        }
     }
 
     private func form(status: TraktStatusResponse, model: TraktModel) -> some View {
@@ -116,10 +124,19 @@ struct TraktView: View {
 
             Section {
                 if status.connected {
-                    Button("Sync now") {
+                    Button {
                         Task { await model.syncNow() }
+                    } label: {
+                        HStack {
+                            Text("Sync now")
+                            if status.watchlistSync.running {
+                                Spacer()
+                                ProgressView()
+                                    .accessibilityLabel(Text("Syncing"))
+                            }
+                        }
                     }
-                    .disabled(model.isBusy)
+                    .disabled(model.isBusy || status.watchlistSync.running)
                     Button("Disconnect", role: .destructive) {
                         Task { await model.disconnect() }
                     }
@@ -134,6 +151,10 @@ struct TraktView: View {
                 status.connected
                     ? Text("Syncing also runs by itself every couple of hours.")
                     : Text("This opens trakt.tv. Approve there and you come straight back here.")
+            }
+
+            if status.connected {
+                WatchlistSyncSection(sync: status.watchlistSync, model: model)
             }
 
             if !status.recentRuns.isEmpty {
@@ -212,14 +233,109 @@ private struct LastSyncRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            result.imported == 1
-                ? Text("Recorded 1 viewing.")
-                : Text("Recorded \(result.imported) viewings.")
+            Text("Recorded \(result.imported) viewings.")
             if !result.problems.isEmpty {
                 Text("Could not be matched: \(result.problems.joined(separator: ", "))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+/// Two-way Watchlist sync with Trakt (#305): the switch, and what its last
+/// run did. Off until the person turns it on, because it writes to their
+/// Trakt account.
+private struct WatchlistSyncSection: View {
+
+    let sync: WatchlistSyncResponse
+    let model: TraktModel
+
+    /// The position the person just chose, shown until the server answers:
+    /// turning it on runs the first sync, which can take a few seconds.
+    @State private var pending: Bool?
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(
+                get: { pending ?? sync.enabled },
+                set: { enabled in
+                    pending = enabled
+                    Task {
+                        await model.setWatchlistSync(enabled)
+                        pending = nil
+                    }
+                }
+            )) {
+                HStack {
+                    Text("Sync Watchlist")
+                    if pending == true {
+                        ProgressView()
+                            .accessibilityLabel(Text("Syncing"))
+                    }
+                }
+            }
+            .disabled(model.isBusy)
+
+            if sync.enabled, let lastSyncAt = sync.lastSyncAt {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Watchlist synced \(lastSyncAt.formatted(.relative(presentation: .named)))")
+                    Group {
+                        if sync.addedHere + sync.removedHere + sync.addedThere + sync.removedThere == 0 {
+                            Text("Nothing to change")
+                        }
+                        if sync.addedHere > 0 {
+                            Text("Added to your Watchlist: \(sync.addedHere)")
+                        }
+                        if sync.removedHere > 0 {
+                            Text("Taken off your Watchlist: \(sync.removedHere)")
+                        }
+                        if sync.addedThere > 0 {
+                            Text("Added to Trakt: \(sync.addedThere)")
+                        }
+                        if sync.removedThere > 0 {
+                            Text("Taken off Trakt: \(sync.removedThere)")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+
+            if sync.enabled, let notice = sync.notice {
+                Label {
+                    Text(Self.message(for: notice))
+                } icon: {
+                    if notice == .failed {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.caution)
+                    } else {
+                        Image(systemName: "info.circle").foregroundStyle(.secondary)
+                    }
+                }
+                .font(.subheadline)
+            }
+        } footer: {
+            Text(
+                """
+                Keeps your Watchlist and your Trakt watchlist the same, both ways. Turning it on \
+                adds what is missing on each side and removes nothing. Titles you are watching or \
+                have watched never go back to your Watchlist.
+                """
+            )
+        }
+    }
+
+    static func message(for notice: WatchlistSyncResponse.Notice) -> String {
+        switch notice {
+        case .removalsHeldBack:
+            String(localized: "Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be.")
+        case .providerListFull:
+            String(localized: "Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here.")
+        case .someUnmatched:
+            String(localized: "Some titles on your Trakt watchlist could not be found and were left out.")
+        case .failed:
+            String(localized: "The last Watchlist sync with Trakt did not work. The next sync tries again.")
         }
     }
 }

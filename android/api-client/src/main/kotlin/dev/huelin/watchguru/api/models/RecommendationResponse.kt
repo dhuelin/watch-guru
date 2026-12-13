@@ -39,8 +39,10 @@ import kotlinx.serialization.Contextual
  * @param title 
  * @param titleId 
  * @param titleType 
+ * @param inLibrary 
  * @param note 
  * @param posterUrl 
+ * @param providerId 
  * @param year 
  */
 @Serializable
@@ -71,11 +73,17 @@ data class RecommendationResponse (
     @SerialName(value = "titleType")
     val titleType: RecommendationResponse.TitleType,
 
+    @SerialName(value = "inLibrary")
+    val inLibrary: kotlin.Boolean? = null,
+
     @SerialName(value = "note")
     val note: kotlin.String? = null,
 
     @SerialName(value = "posterUrl")
     val posterUrl: kotlin.String? = null,
+
+    @SerialName(value = "providerId")
+    val providerId: kotlin.Long? = null,
 
     @SerialName(value = "year")
     val year: kotlin.Int? = null

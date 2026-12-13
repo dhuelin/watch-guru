@@ -24,6 +24,16 @@ struct LibraryView: View {
     @State private var confirmingBulkRemoval = false
     /// Bumped when a quick status lands, for the haptic.
     @State private var statusChanges = 0
+    /// Pairs each card with the detail screen it zooms into (#221).
+    @Namespace private var zoom
+    /// Whether the open title came from its long-press preview, the one way
+    /// in that zooms (#300).
+    @State private var openedFromPreview = false
+    /// The search box's text; filters the loaded library on the phone (#228).
+    @State private var query = ""
+    @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.recentlyAdded
+    /// The title whose "Add to list" sheet is open (#256).
+    @State private var addingToList: AddToListTarget?
 
     var body: some View {
         Group {
@@ -41,6 +51,10 @@ struct LibraryView: View {
                 seenWatchRevision = session.watchRevision
                 model = created
                 await created.load()
+            } else if let model, case .loading = model.state {
+                // A first load cut short by leaving the tab is tried again
+                // (#298).
+                await model.load()
             }
         }
         // Episodes marked elsewhere, or brought in by a Plex or Trakt sync,
@@ -66,14 +80,28 @@ struct LibraryView: View {
         // rows are a List of their own, with the chips as its first row.
         Group {
             if let items = model.state.value, layout == .list {
-                rows(items, model: model)
+                let shown = sort.arranged(items, query: query)
+                rows(shown, model: model)
+                    // Over the same list, so typing never swaps containers
+                    // and the bar keeps its state.
+                    .overlay {
+                        if shown.isEmpty && !query.isEmpty {
+                            ContentUnavailableView.search(text: query)
+                        }
+                    }
             } else {
                 ScrollView {
                     // Lazy, so the posters below the fold still load as they scroll in.
                     LazyVStack(alignment: .leading, spacing: 0) {
                         filterChips(model)
                         if let items = model.state.value {
-                            shelf(items, model: model)
+                            let shown = sort.arranged(items, query: query)
+                            if shown.isEmpty && !query.isEmpty {
+                                ContentUnavailableView.search(text: query)
+                                    .padding(.top, 40)
+                            } else {
+                                shelf(shown, model: model)
+                            }
                         } else {
                             placeholder(model)
                         }
@@ -83,20 +111,44 @@ struct LibraryView: View {
             }
         }
         .pullToRefresh { await model.load() }
+        // Searches the titles already in the library, on the phone (#228).
+        .searchable(text: $query, prompt: "Search your library")
         .toolbar {
             if selecting {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { endSelecting() }
                         .fontWeight(.semibold)
                 }
-                SelectionActions(
-                    count: selection.count,
-                    set: { status in apply(status, to: selection, model: model) },
-                    remove: { confirmingBulkRemoval = true }
-                )
             } else {
+                // The user's own lists (#256), on the leading side as Mail
+                // keeps its mailboxes there, away from the view options.
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        ListsView()
+                    } label: {
+                        Label("Lists", systemImage: "list.bullet.rectangle.portrait")
+                    }
+                }
+                // Layout and sort in one menu, as Files and Photos group
+                // their view options (#228), so the bar keeps two buttons.
                 ToolbarItem(placement: .topBarTrailing) {
-                    CollectionLayoutButton(layout: layout) { layout = $0 }
+                    Menu {
+                        Picker("Show as", selection: $layout) {
+                            Label("Grid", systemImage: "square.grid.2x2").tag(CollectionLayout.grid)
+                            Label("List", systemImage: "list.bullet").tag(CollectionLayout.list)
+                        }
+                        .pickerStyle(.inline)
+                        Picker("Sort by", selection: $sort) {
+                            ForEach(LibrarySort.allCases) { option in
+                                Text(option.label).tag(option)
+                            }
+                        }
+                        .pickerStyle(.inline)
+                    } label: {
+                        Label("View options", systemImage: "ellipsis.circle")
+                    }
+                    .accessibilityValue(Text(sort.label))
+                    .sensoryFeedback(.selection, trigger: layout)
                 }
                 if model.state.value?.isEmpty == false {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -107,11 +159,23 @@ struct LibraryView: View {
         }
         // The selection's actions take the tab bar's place, as in Photos.
         .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
+        .safeAreaInset(edge: .bottom) {
+            if selecting {
+                SelectionActionBar(
+                    count: selection.count,
+                    set: { status in apply(status, to: selection, model: model) },
+                    remove: { confirmingBulkRemoval = true }
+                )
+            }
+        }
+        .animation(.snappy(duration: 0.2), value: selecting)
         .sensoryFeedback(.selection, trigger: model.filter)
         .sensoryFeedback(.success, trigger: statusChanges)
         // A filter change hides ticked titles; acting on what cannot be seen
         // surprises, so a new filter starts a new selection, as in Photos.
         .onChange(of: model.filter) { selection = [] }
+        // A search hides titles; acting on ticked ones out of sight surprises.
+        .onChange(of: query) { selection = [] }
         .confirmationDialog(
             bulkRemovalQuestion(selection.count),
             isPresented: $confirmingBulkRemoval,
@@ -126,11 +190,24 @@ struct LibraryView: View {
         } message: {
             Text("Their status and your ratings go with them. Your viewing history is kept.")
         }
+        .sheet(item: $addingToList) { target in
+            AddToListView(target: target)
+        }
+        // A tap slides the title in, so it can be swiped back from anywhere
+        // as in Notes; only the long-press preview zooms into it (#300).
         .navigationDestination(for: Int64.self) { titleId in
             TitleDetailView(titleId: titleId)
         }
         .navigationDestination(item: $opened) { titleId in
             TitleDetailView(titleId: titleId)
+                .zoomTransition(from: titleId, in: zoom, enabled: openedFromPreview)
+        }
+        // A list somebody shared (#295), from watchguru://lists/shared/{token}.
+        .navigationDestination(item: Binding(
+            get: { DeepLinks.shared.pendingSharedList },
+            set: { DeepLinks.shared.pendingSharedList = $0 }
+        )) { link in
+            SharedListView(token: link.token)
         }
         // A swipe is easy to make by accident, and a removal takes the rating
         // and status with it, so it asks first.
@@ -237,7 +314,8 @@ struct LibraryView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .modifier(itemMenu(item, model: model))
+                .zoomSource(id: item.title.id, in: zoom)
+                .modifier(itemMenu(item, model: model, cornerRadius: TitleContextMenuMetrics.posterCornerRadius))
                 .modifier(itemAccessibility(item, model: model, offersRemoval: true))
             }
         }
@@ -263,7 +341,7 @@ struct LibraryView: View {
             ForEach(items, id: \.id) { item in
                 CardRow {
                     Button {
-                        if selecting { toggle(item) } else { opened = item.title.id }
+                        if selecting { toggle(item) } else { openedFromPreview = false; opened = item.title.id }
                     } label: {
                         HStack(spacing: 0) {
                             if selecting {
@@ -277,6 +355,7 @@ struct LibraryView: View {
                     // The whole card darkens under the finger, edge to edge.
                     .buttonStyle(PressableCardStyle())
                     .listRowInsets(EdgeInsets())
+                    .zoomSource(id: item.title.id, in: zoom)
                     .modifier(itemMenu(item, model: model))
                     // The swipe already offers removal to VoiceOver.
                     .modifier(itemAccessibility(item, model: model, offersRemoval: false))
@@ -307,23 +386,31 @@ struct LibraryView: View {
 
     /// A long press on a title: its preview, the two quick statuses, Select,
     /// and removal.
-    private func itemMenu(_ item: WatchlistItemResponse, model: LibraryModel) -> some ViewModifier {
-        TitleContextMenu(isEnabled: !selecting) {
-            QuickStatusMenuItems(current: QuickStatus(raw: item.status.rawValue)) { status in
+    private func itemMenu(
+        _ item: WatchlistItemResponse, model: LibraryModel, cornerRadius: CGFloat = TitleContextMenuMetrics.cardCornerRadius
+    ) -> some ViewModifier {
+        TitleContextMenu(isEnabled: !selecting, cornerRadius: cornerRadius) {
+            let statuses = quickStatusMenuItems(current: QuickStatus(raw: item.status.rawValue)) { status in
                 apply(status, to: [item.id], model: model)
             }
-            Button {
-                selection = [item.id]
-                selecting = true
-            } label: {
-                Label("Select", systemImage: "checkmark.circle")
-            }
-            Divider()
-            Button(role: .destructive) {
-                pendingRemoval = item
-            } label: {
-                Label("Remove from library", systemImage: "trash")
-            }
+            return statuses + [
+                TitleMenuItem(title: String(localized: "Add to list"), systemImage: "text.badge.plus") {
+                    addingToList = AddToListTarget(titleId: item.title.id, name: item.title.primaryTitle)
+                },
+                TitleMenuItem(title: String(localized: "Select"), systemImage: "checkmark.circle") {
+                    selection = [item.id]
+                    selecting = true
+                },
+                TitleMenuItem(
+                    title: String(localized: "Remove from library"), systemImage: "trash",
+                    isDestructive: true, startsGroup: true
+                ) {
+                    pendingRemoval = item
+                },
+            ]
+        } open: {
+            openedFromPreview = true
+            opened = item.title.id
         } preview: {
             TitlePreviewCard(
                 posterURL: item.title.posterUrl.flatMap(URL.init(string:)),
@@ -344,7 +431,11 @@ struct LibraryView: View {
             isSelected: selection.contains(item.id),
             current: QuickStatus(raw: item.status.rawValue),
             set: { apply($0, to: [item.id], model: model) },
-            remove: offersRemoval ? { pendingRemoval = item } : nil
+            remove: offersRemoval ? { pendingRemoval = item } : nil,
+            select: {
+                selection = [item.id]
+                selecting = true
+            }
         )
     }
 
@@ -400,7 +491,9 @@ struct LibraryView: View {
                     }
                 }
             }
-            .padding(.vertical, 8)
+            // 4 rather than 8: each chip's tap area already reaches 4 pt
+            // beyond its capsule.
+            .padding(.vertical, 4)
         }
         // Margins on the scroll content rather than padding, so the first
         // chip lines up with the posters and the title yet still scrolls to
@@ -458,6 +551,7 @@ private struct LibraryPosterCell: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 8))
+            .zoomArtwork()
             .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
 
             Text(item.title.primaryTitle)
@@ -504,6 +598,7 @@ private struct LibraryRow: View {
                 title: item.title.primaryTitle
             )
             .frame(width: large ? TitleRowMetrics.accessibilityPosterWidth : TitleRowMetrics.posterWidth)
+            .zoomArtwork()
 
             VStack(alignment: .leading, spacing: TitleRowMetrics.lineSpacing) {
                 Text(item.title.primaryTitle)

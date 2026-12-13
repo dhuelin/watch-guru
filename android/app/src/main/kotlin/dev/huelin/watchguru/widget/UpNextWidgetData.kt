@@ -30,7 +30,7 @@ sealed interface UpNextWidgetState {
  * One row.
  *
  * A widget-shaped copy of the API model rather than the model itself: what the
- * widget needs is six fields, and depending on the generated type here would
+ * widget needs is a handful of fields, and depending on the generated type here would
  * mean every regeneration of the client is a change to the widget's contract
  * with itself.
  */
@@ -42,7 +42,14 @@ data class UpNextWidgetEntry(
     val episodeName: String?,
     val watchedEpisodes: Int,
     val airedEpisodes: Int,
-)
+    /** The series poster and the episode's still, as TMDB URLs (#281). */
+    val posterUrl: String? = null,
+    val stillUrl: String? = null,
+) {
+    /** Watched share of the aired episodes, 0 to 1. */
+    val progress: Float
+        get() = if (airedEpisodes > 0) (watchedEpisodes.toFloat() / airedEpisodes).coerceIn(0f, 1f) else 0f
+}
 
 /**
  * The app's own singletons, reached from a widget.
@@ -86,6 +93,8 @@ suspend fun loadUpNextWidgetState(context: Context, limit: Int): UpNextWidgetSta
                     episodeName = entry.nextEpisodeName,
                     watchedEpisodes = entry.watchedEpisodes,
                     airedEpisodes = entry.airedEpisodes,
+                    posterUrl = entry.posterUrl,
+                    stillUrl = entry.nextEpisodeStillUrl ?: entry.posterUrl,
                 )
             }
             .let { if (it.isEmpty()) UpNextWidgetState.Empty else UpNextWidgetState.Ready(it) }

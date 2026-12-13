@@ -16,22 +16,26 @@ public struct RecommendationResponse: Sendable, Codable, Hashable {
     public var createdAt: Date
     public var handle: String
     public var id: Int64
+    public var inLibrary: Bool?
     public var name: String
     public var note: String?
     public var posterUrl: String?
+    public var providerId: Int64?
     public var seen: Bool
     public var title: String
     public var titleId: Int64
     public var titleType: TitleType
     public var year: Int?
 
-    public init(createdAt: Date, handle: String, id: Int64, name: String, note: String? = nil, posterUrl: String? = nil, seen: Bool, title: String, titleId: Int64, titleType: TitleType, year: Int? = nil) {
+    public init(createdAt: Date, handle: String, id: Int64, inLibrary: Bool? = nil, name: String, note: String? = nil, posterUrl: String? = nil, providerId: Int64? = nil, seen: Bool, title: String, titleId: Int64, titleType: TitleType, year: Int? = nil) {
         self.createdAt = createdAt
         self.handle = handle
         self.id = id
+        self.inLibrary = inLibrary
         self.name = name
         self.note = note
         self.posterUrl = posterUrl
+        self.providerId = providerId
         self.seen = seen
         self.title = title
         self.titleId = titleId
@@ -43,9 +47,11 @@ public struct RecommendationResponse: Sendable, Codable, Hashable {
         case createdAt
         case handle
         case id
+        case inLibrary
         case name
         case note
         case posterUrl
+        case providerId
         case seen
         case title
         case titleId
@@ -60,9 +66,11 @@ public struct RecommendationResponse: Sendable, Codable, Hashable {
         try container.encode(createdAt, forKey: .createdAt)
         try container.encode(handle, forKey: .handle)
         try container.encode(id, forKey: .id)
+        try container.encodeIfPresent(inLibrary, forKey: .inLibrary)
         try container.encode(name, forKey: .name)
         try container.encodeIfPresent(note, forKey: .note)
         try container.encodeIfPresent(posterUrl, forKey: .posterUrl)
+        try container.encodeIfPresent(providerId, forKey: .providerId)
         try container.encode(seen, forKey: .seen)
         try container.encode(title, forKey: .title)
         try container.encode(titleId, forKey: .titleId)

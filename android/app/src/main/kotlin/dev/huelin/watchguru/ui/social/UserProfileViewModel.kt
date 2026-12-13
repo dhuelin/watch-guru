@@ -47,8 +47,11 @@ class UserProfileViewModel @Inject constructor(
     sealed interface Event {
         data class Failed(val failure: ApiResult.Failure) : Event
         data object Reported : Event
-        /** Blocked: the screen closes, since the profile is no longer the caller's to see. */
-        data object Blocked : Event
+        /**
+         * Blocked: the screen closes, since the profile is no longer the
+         * caller's to see; first, when [offerReport], it offers to report too.
+         */
+        data class Blocked(val offerReport: Boolean) : Event
     }
 
     private val _event = MutableStateFlow<Event?>(null)
@@ -115,9 +118,10 @@ class UserProfileViewModel @Inject constructor(
         }
     }
 
-    fun block() = act {
+    /** [offerReport] false when the block itself came from the offer after a report. */
+    fun block(offerReport: Boolean = true) = act {
         when (val result = social.block(handle)) {
-            is ApiResult.Success -> _event.value = Event.Blocked
+            is ApiResult.Success -> _event.value = Event.Blocked(offerReport)
             is ApiResult.Failure -> fail(result)
         }
     }

@@ -28,8 +28,9 @@ public struct ComingUpResponse: Sendable, Codable, Hashable {
     public var serviceName: String?
     public var stillUrl: String?
     public var titleId: Int64
+    public var watched: Bool?
 
-    public init(airDate: Date, code: String, episodeId: Int64, episodeName: String? = nil, episodeNumber: Int, kind: Kind, posterUrl: String? = nil, primaryTitle: String, seasonNumber: Int, serviceName: String? = nil, stillUrl: String? = nil, titleId: Int64) {
+    public init(airDate: Date, code: String, episodeId: Int64, episodeName: String? = nil, episodeNumber: Int, kind: Kind, posterUrl: String? = nil, primaryTitle: String, seasonNumber: Int, serviceName: String? = nil, stillUrl: String? = nil, titleId: Int64, watched: Bool? = nil) {
         self.airDate = airDate
         self.code = code
         self.episodeId = episodeId
@@ -42,6 +43,7 @@ public struct ComingUpResponse: Sendable, Codable, Hashable {
         self.serviceName = serviceName
         self.stillUrl = stillUrl
         self.titleId = titleId
+        self.watched = watched
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
@@ -57,6 +59,7 @@ public struct ComingUpResponse: Sendable, Codable, Hashable {
         case serviceName
         case stillUrl
         case titleId
+        case watched
     }
 
     // Encodable protocol methods
@@ -75,6 +78,7 @@ public struct ComingUpResponse: Sendable, Codable, Hashable {
         try container.encodeIfPresent(serviceName, forKey: .serviceName)
         try container.encodeIfPresent(stillUrl, forKey: .stillUrl)
         try container.encode(titleId, forKey: .titleId)
+        try container.encodeIfPresent(watched, forKey: .watched)
     }
 }
 

@@ -6,6 +6,7 @@ import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.OfferType;
 import com.dhuelin.dev.watchguru.streaming.domain.SyncStatus;
+import com.dhuelin.dev.watchguru.streaming.watchlist.WatchlistSyncNotice;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.service.ComingUpService;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -309,7 +310,9 @@ public final class Responses {
             String stillUrl,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ComingUpService.Kind kind,
             /** Where it streams in the user's region, when that is already known. */
-            String serviceName
+            String serviceName,
+            /** The caller has watched it. Optional, so an app reading an older server treats it as unknown. */
+            Boolean watched
     ) {
     }
 
@@ -436,7 +439,15 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ImportRowResponse> rows,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> problems,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> warnings,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int alreadyImported
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int alreadyImported,
+            // Optional, so an app built before batching reads this unchanged.
+            // Rows still waiting for a catalogue lookup; 0 when complete.
+            Integer pendingRows,
+            // Every row of the file, for "matching 120 of 800".
+            Integer totalRows,
+            // Where to ask for the next batch: POST .../preview/{continuation}.
+            // Absent once nothing is pending.
+            String continuation
     ) {
     }
 
@@ -558,11 +569,41 @@ public final class Responses {
     ) {
     }
 
-    /** Whether Trakt is connected, and what its last few syncs did. */
+    /**
+     * Whether Trakt is connected, and what its last few syncs did.
+     *
+     * @param watchlistSync the two-way Watchlist switch and what its last run
+     *                      did (#305); off until the person turns it on
+     */
     public record TraktStatusResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean connected,
             LinkedAccountResponse account,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SyncRunResponse> recentRuns
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SyncRunResponse> recentRuns,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) WatchlistSyncResponse watchlistSync
+    ) {
+    }
+
+    /**
+     * Two-way Watchlist sync with one provider (#305).
+     *
+     * @param lastSyncAt   when it last ran; null until the first run
+     * @param addedHere    titles the last run put on the Watchlist here
+     * @param removedHere  titles the last run took off the Watchlist here
+     * @param addedThere   titles the last run added to the provider's watchlist
+     * @param removedThere titles the last run took off the provider's watchlist
+     * @param notice       something to tell the person about the last run, or null
+     * @param running      a sync of this connection is going right now; the
+     *                     apps show it as syncing and look again until it ends
+     */
+    public record WatchlistSyncResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean enabled,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean running,
+            Instant lastSyncAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int addedHere,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int removedHere,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int addedThere,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int removedThere,
+            WatchlistSyncNotice notice
     ) {
     }
 
@@ -580,7 +621,7 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int failed,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> problems,
             @Schema(description = "True when the sync carries on in the background; the counts are "
-                    + "then empty and the newest of the status's recent runs shows its progress. "
+                    + "then empty and the service's status shows when it ends. "
                     + "Optional for apps talking to a backend that predates it")
             Boolean running
     ) {
@@ -638,7 +679,48 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean guidelinesAccepted,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean hidden,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean shareWatching,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int unseenRecommendations
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int unseenRecommendations,
+            // Optional in the schema, so an app built against it still reads
+            // a server that predates it (#258).
+            @Schema(description = "Whether the profile has a public web page.") Boolean webProfile
+    ) {
+    }
+
+    /**
+     * A profile as its public web page shows it (#258), to anyone: only what
+     * its owner chose to show. Never the account's own name, an id or a time
+     * of day.
+     */
+    public record PublicProfileResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String handle,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) java.util.List<FavouriteTitleResponse> favourites,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) PublicStatsResponse stats,
+            @Schema(description = "Newest first; empty unless the owner shares what they watch with everyone.",
+                    requiredMode = Schema.RequiredMode.REQUIRED)
+            java.util.List<PublicViewingResponse> recent
+    ) {
+    }
+
+    /** The profile's figures strip, as the app's own profile shows it. */
+    public record PublicStatsResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long hoursLast12Months,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long episodes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long films,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int currentStreakDays
+    ) {
+    }
+
+    /** One entry of recent watching: a film, an episode, or a run of a series' episodes. */
+    public record PublicViewingResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            String posterUrl,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int episodeCount,
+            String episodeCode,
+            String episodeName,
+            @Schema(description = "The day, in the owner's time zone.", requiredMode = Schema.RequiredMode.REQUIRED)
+            java.time.LocalDate watchedOn
     ) {
     }
 
@@ -734,6 +816,9 @@ public final class Responses {
      * @param id   what dismissing or reporting it is addressed by
      * @param note what the sender wrote, if anything
      * @param seen the caller has opened their recommendations since it came
+     * @param inLibrary the title is already in the caller's library, with any status; optional, so an app
+     *                  reading an older server treats it as unknown
+     * @param providerId the title's TMDB id, which adding it to the library takes; optional for the same reason
      */
     public record RecommendationResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long id,
@@ -746,7 +831,9 @@ public final class Responses {
             Integer year,
             String note,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean seen
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean seen,
+            Boolean inLibrary,
+            Long providerId
     ) {
     }
 
@@ -960,6 +1047,60 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
             String character,
             String profileUrl
+    ) {
+    }
+
+    /** One of the user's custom lists, without its items (#256). */
+    public record ListSummaryResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            String description,
+            /** Opens the list for anybody signed in who has it; null while the list is private. */
+            String shareToken,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int itemCount,
+            /** The first few posters, in the list's order. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> posterUrls,
+            /** Whether the title asked about is on this list; null when none was asked about. */
+            Boolean containsTitle,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant updatedAt
+    ) {
+    }
+
+    /** A custom list with its items, in the owner's order. */
+    public record ListDetailResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            String description,
+            String shareToken,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ListItemResponse> items,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant updatedAt
+    ) {
+    }
+
+    /** One title on a custom list. */
+    public record ListItemResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            String posterUrl,
+            Integer year,
+            String note,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant addedAt
+    ) {
+    }
+
+    /** Somebody's list, opened with its link. */
+    public record SharedListResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            String description,
+            /** The owner's Friends name; null when they have no Friends profile. */
+            String ownerName,
+            /** The owner's Friends @handle, without the @; null as above. */
+            String ownerHandle,
+            /** Whether the caller made it. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean own,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ListItemResponse> items,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant updatedAt
     ) {
     }
 }

@@ -7,8 +7,10 @@ import WatchGuruAPI
 /// per device: a list of the days that have something on (the default), a
 /// week strip, and a month grid. Days only: the catalogue knows the day an
 /// episode airs and not the hour, so no time is ever shown.
-struct ComingUpView: View {
+struct ComingUpView<Header: View>: View {
     let model: ComingUpModel
+    /// The Up Next / Coming Up switcher, scrolled with the days.
+    let header: Header
     /// Opens a series: pushed on a phone, beside the list on an iPad.
     let open: (Int64) -> Void
 
@@ -42,6 +44,7 @@ struct ComingUpView: View {
             ScrollView {
                 // Lazy: Later can hold months of a daily show.
                 LazyVStack(alignment: .leading, spacing: 16) {
+                    header
                     switch layout {
                     case .list:
                         ComingUpList(entries: entries, today: model.today, open: open)
@@ -57,12 +60,15 @@ struct ComingUpView: View {
             .background(Color.screenBackground)
             .pullToRefresh { await model.load() }
         } else {
-            switch model.state {
-            case .failed(let failure):
-                FailureView(failure: failure) { Task { await model.load() } }
-            default:
-                SkeletonList()
+            HomeStateScroll(header: header) {
+                switch model.state {
+                case .failed(let failure):
+                    FailureView(failure: failure) { Task { await model.load() } }
+                default:
+                    SkeletonList()
+                }
             }
+            .pullToRefresh { await model.load() }
         }
     }
 }
@@ -169,15 +175,19 @@ private struct ComingUpWeek: View {
         let days = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
         let previous = calendar.date(byAdding: .day, value: -7, to: start) ?? start
         let next = calendar.date(byAdding: .day, value: 7, to: start) ?? start
+        let canGoBack = previous >= model.window.lowerBound
+        let canGoForward = (calendar.date(byAdding: .day, value: 6, to: next) ?? next) <= model.window.upperBound
+        let holdsToday = days.contains { calendar.isDate($0, inSameDayAs: today) }
 
         PagingHeader(
             title: Self.rangeTitle(days, today: today, calendar: calendar),
             previousLabel: "Previous week",
             nextLabel: "Next week",
-            canGoBack: previous >= model.window.lowerBound,
-            canGoForward: (calendar.date(byAdding: .day, value: 6, to: next) ?? next) <= model.window.upperBound,
+            canGoBack: canGoBack,
+            canGoForward: canGoForward,
             back: { page(to: previous) },
-            forward: { page(to: next) }
+            forward: { page(to: next) },
+            today: holdsToday ? nil : { page(to: Self.startOfWeek(today, calendar: calendar)) }
         )
 
         HStack(spacing: 4) {
@@ -196,6 +206,10 @@ private struct ComingUpWeek: View {
         }
         // Seven cells must fit across: cap the type size rather than overflow.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .pageSwipe(
+            back: canGoBack ? { page(to: previous) } : nil,
+            forward: canGoForward ? { page(to: next) } : nil
+        )
 
         SelectedDay(day: chosen, entries: model.entries(on: chosen), today: today, open: open)
     }
@@ -244,17 +258,22 @@ private struct ComingUpMonth: View {
         let previous = calendar.date(byAdding: .month, value: -1, to: start) ?? start
         let next = calendar.date(byAdding: .month, value: 1, to: start) ?? start
 
+        // Only months wholly inside what was loaded: a month half outside
+        // it would show days as empty that were never asked for.
+        let canGoBack = previous >= model.window.lowerBound
+        let canGoForward = (calendar.dateInterval(of: .month, for: next)
+            .flatMap { calendar.date(byAdding: .day, value: -1, to: $0.end) } ?? next) <= model.window.upperBound
+        let holdsToday = calendar.isDate(today, equalTo: start, toGranularity: .month)
+
         PagingHeader(
             title: start.formatted(.dateTime.month(.wide).year()),
             previousLabel: "Previous month",
             nextLabel: "Next month",
-            // Only months wholly inside what was loaded: a month half
-            // outside it would show days as empty that were never asked for.
-            canGoBack: previous >= model.window.lowerBound,
-            canGoForward: (calendar.dateInterval(of: .month, for: next)
-                .flatMap { calendar.date(byAdding: .day, value: -1, to: $0.end) } ?? next) <= model.window.upperBound,
+            canGoBack: canGoBack,
+            canGoForward: canGoForward,
             back: { page(to: previous) },
-            forward: { page(to: next) }
+            forward: { page(to: next) },
+            today: holdsToday ? nil : { page(to: calendar.dateInterval(of: .month, for: today)?.start ?? today) }
         )
 
         LazyVGrid(columns: columns, spacing: 4) {
@@ -285,6 +304,10 @@ private struct ComingUpMonth: View {
         }
         // Seven cells must fit across: cap the type size rather than overflow.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .pageSwipe(
+            back: canGoBack ? { page(to: previous) } : nil,
+            forward: canGoForward ? { page(to: next) } : nil
+        )
 
         SelectedDay(day: chosen, entries: model.entries(on: chosen), today: today, open: open)
     }
@@ -331,6 +354,8 @@ private struct PagingHeader: View {
     let canGoForward: Bool
     let back: () -> Void
     let forward: () -> Void
+    /// Back to the page with today; nil while that page is on screen.
+    var today: (() -> Void)?
 
     var body: some View {
         HStack {
@@ -340,10 +365,16 @@ private struct PagingHeader: View {
             .disabled(!canGoBack)
             .accessibilityLabel(previousLabel)
 
-            Text(title)
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 8) {
+                Text(title)
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                if let today {
+                    Button("Today", action: today)
+                        .buttonStyle(.bordered)
+                }
+            }
+            .frame(maxWidth: .infinity)
 
             Button(action: forward) {
                 Image(systemName: "chevron.forward").frame(width: 44, height: 44)
@@ -351,6 +382,40 @@ private struct PagingHeader: View {
             .disabled(!canGoForward)
             .accessibilityLabel(nextLabel)
         }
+    }
+}
+
+private extension View {
+    /// A sideways swipe pages like the arrows: towards the trailing edge is
+    /// back, towards the leading edge is forward, so right-to-left languages
+    /// swipe the other way. Nil stops at the edge of what was loaded. The
+    /// arrows stay for VoiceOver and Switch Control.
+    func pageSwipe(back: (() -> Void)?, forward: (() -> Void)?) -> some View {
+        modifier(PageSwipe(back: back, forward: forward))
+    }
+}
+
+private struct PageSwipe: ViewModifier {
+    let back: (() -> Void)?
+    let forward: (() -> Void)?
+
+    @Environment(\.layoutDirection) private var direction
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 24)
+                    .onEnded { drag in
+                        let dx = drag.translation.width
+                        // Mostly sideways and far enough: a vertical scroll that drifts is not a page turn.
+                        guard abs(dx) > 60, abs(dx) > abs(drag.translation.height) * 1.5 else { return }
+                        let towardsLeading = direction == .leftToRight ? dx < 0 : dx > 0
+                        let action = towardsLeading ? forward : back
+                        withAnimation(reduceMotion ? nil : .snappy) { action?() }
+                    }
+            )
     }
 }
 
@@ -374,11 +439,11 @@ private struct DayCell: View {
                 Text(day.formatted(.dateTime.day()))
                     .font(weekday == nil ? .body.weight(.semibold) : .title3.weight(.bold))
                 Circle()
-                    .fill(hasEpisodes ? (isSelected ? Color.white : Color.accentColor) : Color.clear)
+                    .fill(hasEpisodes ? (isSelected ? Color.onAccent : Color.accentColor) : Color.clear)
                     .frame(width: 5, height: 5)
             }
             .frame(maxWidth: .infinity, minHeight: weekday == nil ? 44 : 64)
-            .foregroundStyle(isSelected ? Color.white : (isPast ? Color.secondary : Color.primary))
+            .foregroundStyle(isSelected ? Color.onAccent : (isPast ? Color.secondary : Color.primary))
             .background {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(isSelected ? Color.accentColor : Color.clear)
@@ -479,6 +544,11 @@ private struct ComingUpRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(alignment: .trailing, spacing: 2) {
+                    if entry.watched {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(Color.positive)
+                            .accessibilityLabel(Text("Watched"))
+                    }
                     if showDate {
                         Text(entry.day.formatted(.dateTime.day().month(.abbreviated)))
                             .font(.subheadline.weight(.semibold))

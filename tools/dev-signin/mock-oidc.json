@@ -1,0 +1,22 @@
+{
+  "interactiveLogin": false,
+  "tokenCallbacks": [
+    {
+      "issuerId": "dev",
+      "tokenExpiry": 600,
+      "requestMappings": [
+        {
+          "requestParam": "client_id",
+          "match": "dev.huelin.watchguru",
+          "claims": {
+            "sub": "${sub}",
+            "aud": ["dev.huelin.watchguru"],
+            "nonce": "${nonce}",
+            "email": "${sub}@watch-guru.test",
+            "email_verified": true
+          }
+        }
+      ]
+    }
+  ]
+}

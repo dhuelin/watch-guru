@@ -1,0 +1,38 @@
+name: iOS nightly
+
+# Every night: has dev changed anything the iOS build uses since the last
+# dev build? If so, start Release iOS ("Run workflow") on dev, the same run
+# as a manual "build now". No change, no macOS runner, no new TestFlight
+# build. Replaces the build on every merge to dev (issue #191).
+#
+# A separate workflow, so the nightly runs don't clutter Release iOS's run
+# list or use up its run numbers (the TestFlight build numbers), and GitHub's
+# 60-day inactivity switch-off can only ever hit this one, not the release.
+#
+# GitHub runs a schedule from the default branch's copy of this file and on
+# the default branch, so the job checks out dev itself.
+on:
+  # 01:17 UTC = 02:17 in Zurich in winter, 03:17 in summer (off the full hour,
+  # when GitHub delays scheduled runs most).
+  schedule:
+    - cron: '17 1 * * *'
+  # The same check by hand, e.g. to try it before it is on the default branch.
+  workflow_dispatch:
+
+concurrency:
+  group: ios-nightly
+
+permissions:
+  contents: read
+  # GITHUB_TOKEN may start workflow_dispatch runs (the one event it can).
+  actions: write
+
+jobs:
+  dispatch:
+    uses: dhuelin/app-ci/.github/workflows/ios-nightly.yml@v1
+    with:
+      # Only what the archive uses: a change to tools/preview-ios.sh or the
+      # store graphics scripts is no reason for a TestFlight build.
+      paths: >-
+        ios VERSION .github/workflows/release-ios.yml
+        tools/check-version.py tools/check-ios-entitlements.py

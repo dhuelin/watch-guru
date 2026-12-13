@@ -28,6 +28,7 @@ import dev.huelin.watchguru.api.models.MediaServerConnectionResponse
 import dev.huelin.watchguru.api.models.MediaServerStatusResponse
 import dev.huelin.watchguru.api.models.NotificationSettingsResponse
 import dev.huelin.watchguru.api.models.RegisterDevice
+import dev.huelin.watchguru.api.models.SetWatchlistSync
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.SyncResultResponse
 import dev.huelin.watchguru.api.models.UpdateWatchEvent
@@ -318,6 +319,14 @@ class WatchGuruRepository(
 
     suspend fun disconnectTrakt(): ApiResult<Unit> = call { trakt.disconnectTrakt() }
 
+    /**
+     * Turns two-way Watchlist sync with Trakt on or off (#305). Turning it on
+     * starts the first sync on the server in the background; the status that
+     * comes back says it is running.
+     */
+    suspend fun setTraktWatchlistSync(enabled: Boolean): ApiResult<TraktStatusResponse> =
+        call { trakt.setTraktWatchlistSync(SetWatchlistSync(enabled = enabled)) }
+
     /** Whether a Plex account is signed in, and what its last few syncs did. */
     suspend fun plexAccountStatus(): ApiResult<PlexAccountStatusResponse> =
         call { plex.getPlexAccountStatus() }
@@ -336,6 +345,9 @@ class WatchGuruRepository(
 
     suspend fun syncPlexAccount(): ApiResult<SyncResultResponse> = call { plex.syncPlexAccount() }
 
+    /** Reads the whole Plex history again, in the background (#187). */
+    suspend fun fullSyncPlexAccount(): ApiResult<SyncResultResponse> = call { plex.fullSyncPlexAccount() }
+
     suspend fun disconnectPlexAccount(): ApiResult<Unit> = call { plex.disconnectPlexAccount() }
 
     /**
@@ -347,8 +359,25 @@ class WatchGuruRepository(
      * caller checks it first so an oversized file is refused on the device
      * rather than after a slow upload.
      */
-    suspend fun previewImport(content: String): ApiResult<ImportPreviewResponse> =
-        call { imports.previewImport(PreviewImport(content = content)) }
+    suspend fun previewImport(
+        file: ImportFile,
+        fileName: String?,
+        stepwise: Boolean = false,
+    ): ApiResult<ImportPreviewResponse> {
+        val request = when (file) {
+            is ImportFile.Text -> PreviewImport(content = file.text, fileName = fileName, stepwise = stepwise)
+            is ImportFile.Zip -> PreviewImport(
+                contentBase64 = java.util.Base64.getEncoder().encodeToString(file.bytes),
+                fileName = fileName,
+                stepwise = stepwise,
+            )
+        }
+        return call { imports.previewImport(request) }
+    }
+
+    /** Matches the next batch of a file the server is holding from a stepwise preview. */
+    suspend fun continueImportPreview(continuation: String): ApiResult<ImportPreviewResponse> =
+        call { imports.continueImportPreview(continuation) }
 
     /** Writes the rows the user accepted, and nothing else. */
     suspend fun commitImport(request: CommitImport): ApiResult<ImportResultResponse> =

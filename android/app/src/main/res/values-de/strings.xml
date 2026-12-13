@@ -77,6 +77,7 @@
     <string name="welcome_highlight_where">Wo zu sehen</string>
     <string name="welcome_highlight_friends">Freunde</string>
     <string name="sign_in_progress">Anmeldung läuft…</string>
+    <string name="action_sign_in_apple">Mit Apple anmelden</string>
     <string name="action_sign_in_google">Mit Google anmelden</string>
     <string name="action_sign_out">Abmelden</string>
     <string name="action_delete_account">Konto löschen</string>
@@ -219,8 +220,6 @@
         <item quantity="other">%1$d von %2$d Folgen gesehen</item>
     </plurals>
     <string name="cd_mark_next_episode">%1$s von %2$s als gesehen markieren</string>
-    <string name="cd_expand_season">Staffel aufklappen</string>
-    <string name="cd_collapse_season">Staffel zuklappen</string>
     <string name="cd_more_actions">Weitere Aktionen für %1$s</string>
     <string name="cd_your_rating">Deine Bewertung von zehn</string>
     <string name="cd_loading">Wird geladen</string>
@@ -241,7 +240,7 @@
     <string name="import_title">Import</string>
     <string name="import_intro">Bring mit, was du schon gesehen hast. Nichts kommt in deine Bibliothek, bevor du gesehen hast, was in der Datei steht, und zugestimmt hast.</string>
     <string name="import_sources_title">Diese Dateien werden gelesen</string>
-    <string name="import_sources_body">IMDb (Listen oder Bewertungen → Export), Letterboxd (Einstellungen → Import &amp; Export), Netflix (Sehaktivität → Alle herunterladen) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen.</string>
+    <string name="import_sources_body">IMDb (Bewertungen, Watchlist oder eine Liste → Export), Letterboxd (Einstellungen → Import &amp; Export, die ZIP-Datei so, wie sie ist), Netflix (Sehaktivität → Alle herunterladen), TV Time (die Dateien tvtime-movies und tvtime-series aus TV Time Out) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen.</string>
     <string name="action_choose_file">Datei wählen</string>
     <string name="import_reading">Datei wird gelesen…</string>
     <string name="import_source_label">Gelesen als %1$s</string>
@@ -257,7 +256,6 @@
     </plurals>
     <string name="import_section_matched">Bereit zum Import</string>
     <string name="import_section_ambiguous">Braucht eine Entscheidung</string>
-    <string name="import_section_unmatched">Nicht gefunden</string>
     <string name="import_ambiguous_hint">Mehr als ein Titel passt. Wähle den richtigen oder lass ihn weg.</string>
     <string name="import_unmatched_hint">Diese konnten keinem Titel zugeordnet werden und lassen sich darum nicht importieren. Nichts geht verloren: du kannst sie später von Hand hinzufügen.</string>
     <string name="import_row_watched_on">Gesehen %1$s</string>
@@ -267,6 +265,22 @@
     <string name="import_warnings_title">Wissenswertes zu dieser Datei</string>
     <string name="action_import_selected">%1$d importieren</string>
     <string name="import_none_selected">Nichts ausgewählt</string>
+    <string name="import_matching">Titel werden zugeordnet… %1$d von %2$d</string>
+    <string name="import_source_tv_time">einen TV-Time-Export</string>
+    <string name="import_row_watchlist">Kommt auf deine Merkliste</string>
+    <string name="error_import_partial">Der Import wurde unterbrochen. Importiere dieselbe Datei noch einmal, um den Rest hinzuzufügen; nichts wird doppelt hinzugefügt.</string>
+    <string name="import_committing_progress">Wird importiert… %1$d von %2$d</string>
+    <string name="error_import_matching_stopped">Die Zuordnung wurde unterbrochen. Wähle die Datei noch einmal, um fortzufahren; es wurde noch nichts hinzugefügt.</string>
+    <string name="state_expanded">Ausgeklappt</string>
+    <string name="state_collapsed">Eingeklappt</string>
+    <string name="import_summary_episodes">Folgen</string>
+    <string name="import_summary_shows">Aus Serien</string>
+    <string name="import_summary_titles">Titel</string>
+    <string name="import_summary_watchlist">Für die Merkliste</string>
+    <string name="import_hide_list">Liste ausblenden</string>
+    <string name="import_review_list">Liste ansehen (%1$d)</string>
+    <string name="import_show_list">Liste anzeigen</string>
+    <string name="import_not_found_count">Nicht gefunden (%1$d)</string>
     <string name="import_committing">Wird importiert…</string>
     <string name="import_done_title">Importiert</string>
     <string name="import_done_body">%1$d hinzugefügt, %2$d schon vorhanden.</string>
@@ -288,8 +302,6 @@
     <string name="notifications_no_series">Du hast nichts stummgeschaltet. Jede Serie in deiner Bibliothek kann dich benachrichtigen.</string>
     <string name="detail_notify_new_episodes">Über neue Folgen benachrichtigen</string>
     <string name="notifications_unavailable">Die Benachrichtigungseinstellungen konnten nicht geladen werden.</string>
-
-    <string name="widget_label">Watch Guru</string>
     <string name="widget_description">Was als Nächstes dran ist, markierbar ohne die App zu öffnen.</string>
     <string name="widget_up_next">Als Nächstes</string>
     <string name="widget_mark_watched">Gesehen</string>
@@ -298,6 +310,11 @@
     <string name="widget_offline">Keine Verbindung. Lieber nichts anzeigen als etwas Falsches.</string>
     <string name="widget_unavailable">Das konnte gerade nicht geladen werden.</string>
     <string name="widget_episode_named">%1$s · %2$s</string>
+    <!-- Coming up widget and the round Watched button (#281). -->
+    <string name="widget_coming_up">Kalender</string>
+    <string name="widget_coming_up_description">Neue Folgen deiner Serien, nach Tag.</string>
+    <string name="widget_nothing_coming_up">Nichts in Sicht.</string>
+    <string name="widget_cd_mark_watched">%1$s von %2$s als gesehen markieren</string>
 
     <!-- Staffeln und Folgen. -->
     <string name="season_specials">Specials</string>
@@ -305,6 +322,8 @@
     <string name="season_progress">%1$d von %2$d gesehen</string>
     <string name="season_progress_specials">%1$d von %2$d gesehen · zählt nicht zum Fortschritt</string>
     <string name="episode_airs_on">Läuft am %1$s</string>
+    <string name="episode_up_next_badge">Als Nächstes</string>
+    <string name="state_selected">Ausgewählt</string>
     <string name="episode_not_aired">Noch nicht ausgestrahlt</string>
     <string name="title_episodes">Folgen</string>
     <plurals name="episode_progress">
@@ -429,6 +448,11 @@
     <string name="social_watching_label">Was du schaust</string>
     <string name="social_share_watching">Teilen, was ich schaue</string>
     <string name="social_share_watching_detail">Wer dir folgt, sieht die Filme und Folgen, die du ab jetzt schaust, 30 Tage lang. Kann dir jeder folgen, kann sie also jeder sehen. Importe und Titel für Erwachsene werden nie geteilt.</string>
+    <string name="social_web_label">Im Web</string>
+    <string name="social_web_profile">Mein Profil im Web zeigen</string>
+    <string name="social_web_profile_detail">Alle mit dem Link sehen eine Seite mit deinem Namen, Benutzernamen, deinen Top 4 und deinen Zahlen auf watchguru.huelin.dev. Wenn dir alle folgen können und du teilst, was du schaust, zeigt die Seite auch das. Suchmaschinen können sie aufnehmen.</string>
+    <string name="social_web_profile_unavailable">Nicht verfügbar mit „Nur ich“. Wähle oben, wer dir folgen kann.</string>
+    <string name="social_share_profile">Profil teilen</string>
     <string name="social_feed_title">Von Leuten, denen du folgst</string>
     <string name="social_feed_empty">Noch nichts. Wenn Leute, denen du folgst, teilen, was sie schauen, erscheint es hier.</string>
     <string name="social_feed_more_failed">Mehr konnte nicht geladen werden. Erneut versuchen</string>
@@ -439,6 +463,11 @@
     <string name="social_recommend_who">Nur wer dir folgt, kann sie bekommen.</string>
     <string name="social_recommend_note">Notiz hinzufügen (optional)</string>
     <string name="social_recommend_no_followers">Noch folgt dir niemand. Sobald dir jemand folgt, kannst du ihm Titel empfehlen.</string>
+    <string name="social_recommend_search">Deine Follower durchsuchen</string>
+    <string name="social_recommend_no_match">Keiner deiner Follower passt zu „%1$s“.</string>
+    <string name="social_blocked_report_title">%1$s ist blockiert</string>
+    <string name="social_blocked_report_text">Möchtest du die Person auch melden? Meldungen gehen an unser Moderationsteam, das sie innerhalb von 24 Stunden prüft.</string>
+    <string name="social_not_now">Nicht jetzt</string>
     <string name="social_recommend_send">Senden</string>
     <string name="social_recommend_max">Du kannst bis zu %1$d Personen auswählen.</string>
     <string name="social_recommendations_open">Empfehlungen öffnen</string>
@@ -643,7 +672,10 @@
     <string name="plex_remote_access_hint">In den Einstellungen deines Plex-Servers muss der Fernzugriff an sein, damit Watch Guru ihn erreicht.</string>
     <string name="plex_sync_running">Dein Plex-Verlauf wird synchronisiert…</string>
     <string name="plex_sync_progress">%1$d von %2$d Einträgen gelesen, bisher %3$d erfasst</string>
-    <string name="plex_schedule_note">Die Synchronisierung läuft außerdem alle 15 Minuten von selbst.</string>
+    <string name="plex_schedule_note">Synchronisiert sich von selbst, wenn du die App öffnest, und einmal pro Nacht. Eine Synchronisierung setzt nie etwas Gesehenes zurück.</string>
+    <string name="action_plex_full_sync">Alles synchronisieren</string>
+    <string name="plex_full_sync_title">Deinen ganzen Plex-Verlauf neu einlesen?</string>
+    <string name="plex_full_sync_message">Das kann ein paar Minuten dauern. Was fehlt, wird ergänzt, und was du schon gesehen hast, bleibt, wie es ist.</string>
     <string name="plex_no_browser">Kein Browser verfügbar, um die Plex-Anmeldung zu öffnen.</string>
     <string name="plex_unavailable">Plex kann von diesem Server aus gerade nicht verbunden werden.</string>
     <string name="plex_finish_failed">Plex wurde nicht fertig verbunden. Starte hier noch einmal.</string>
@@ -670,6 +702,8 @@
     <string name="signin_google_unavailable">Die Google-Anmeldung funktioniert in dieser Version von Watch Guru nicht. Bitte aktualisiere die App oder versuch es später noch einmal.</string>
     <string name="signin_google_failed">Die Anmeldung mit Google hat nicht geklappt. Bitte versuch es noch einmal.</string>
     <string name="signin_google_no_session">Mit Google angemeldet, aber Watch Guru konnte keine Sitzung starten. Bitte versuch es noch einmal.</string>
+    <string name="signin_apple_failed">Die Anmeldung mit Apple hat nicht geklappt. Bitte versuch es noch einmal.</string>
+    <string name="signin_apple_no_session">Mit Apple angemeldet, aber Watch Guru konnte keine Sitzung starten. Bitte versuch es noch einmal.</string>
     <string name="profile_app_language">App-Sprache</string>
     <string name="stats_chart_spoken_empty">In diesem Zeitraum keine Sichtung erfasst.</string>
     <string name="stats_chart_spoken_prefix">Gesehene Stunden nach Monat:\u0020</string>
@@ -863,6 +897,7 @@
     <string name="coming_up_layout_month">Monat</string>
     <string name="coming_up_empty">Nichts in Sicht. Sobald neue Folgen deiner Serien angekündigt sind, erscheinen sie hier.</string>
     <string name="coming_up_today">Heute</string>
+    <string name="coming_up_watched">Gesehen</string>
     <string name="coming_up_tomorrow">Morgen</string>
     <string name="coming_up_later">Später</string>
     <string name="coming_up_this_week">Diese Woche</string>
@@ -888,4 +923,85 @@
         <item quantity="one">%1$d ausgewählt</item>
         <item quantity="other">%1$d ausgewählt</item>
     </plurals>
+
+    <!-- Bring your history (#254): the switcher's way in, on the taste welcome screen. -->
+    <string name="bring_history_entry">Kommst du von TV Time, Trakt oder Letterboxd?</string>
+    <string name="bring_history_title">Bring deinen Verlauf mit</string>
+    <string name="bring_history_footer">Fang mit allem an, was du schon gesehen hast. Eine Datei zeigt dir, was sie hinzufügt, bevor etwas gespeichert wird.</string>
+    <string name="bring_history_tvtime">TV Time</string>
+    <string name="bring_history_tvtime_detail">Die Dateien, die du vor dem Ende von TV Time exportiert hast, oder aus TV Time Out</string>
+    <string name="bring_history_letterboxd">Letterboxd</string>
+    <string name="bring_history_letterboxd_detail">Auf letterboxd.com unter Settings › Import &amp; Export, die ZIP-Datei unverändert</string>
+    <string name="bring_history_trakt_detail">Konto verbinden, dein Verlauf bleibt synchron</string>
+    <string name="bring_history_other">IMDb, Netflix oder eine CSV-Datei</string>
+    <string name="bring_history_other_detail">Auf der Website exportieren und die Datei hier auswählen</string>
+
+    <!-- Custom lists (#256). -->
+    <string name="lists_title">Listen</string>
+    <string name="lists_new">Neue Liste</string>
+    <string name="lists_edit">Liste bearbeiten</string>
+    <string name="lists_edit_details">Name und Beschreibung bearbeiten</string>
+    <string name="lists_create">Erstellen</string>
+    <string name="lists_name">Name</string>
+    <string name="lists_description">Beschreibung (optional)</string>
+    <string name="lists_delete">Liste löschen</string>
+    <string name="lists_delete_question">%1$s löschen?</string>
+    <string name="lists_delete_message">Die Titel bleiben in deiner Bibliothek.</string>
+    <string name="lists_empty">Noch keine Listen. Sammle Titel für eine Stimmung, eine Jahreszeit oder einen Freund, so viele Listen, wie du magst.</string>
+    <string name="lists_no_titles">Noch keine Titel. Wähle auf der Seite eines Titels „Zur Liste hinzufügen“.</string>
+    <string name="lists_add_to_list">Zur Liste hinzufügen</string>
+    <string name="lists_add_note">Notiz hinzufügen</string>
+    <string name="lists_edit_note">Notiz bearbeiten</string>
+    <string name="lists_note_label">Warum auf der Liste?</string>
+    <string name="lists_move_up">Nach oben</string>
+    <string name="lists_move_down">Nach unten</string>
+    <string name="lists_remove_from_list">Von der Liste entfernen</string>
+    <plurals name="lists_title_count">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
+    <!-- Share cards (#257) -->
+    <string name="share_card_chooser">Karte teilen</string>
+    <string name="share_card_failed">Das Bild konnte nicht erstellt werden. Versuch es noch einmal.</string>
+    <string name="share_card_top_genres">Top-Genres</string>
+    <string name="share_card_favourites_heading">Meine Top 4</string>
+    <string name="share_card_favourites_message">Meine Top 4, auf Watch Guru.</string>
+    <string name="share_card_favourites_share">Meine Top 4 teilen</string>
+    <string name="share_card_log_message">Gerade %1$s gesehen, festgehalten mit Watch Guru.</string>
+    <string name="share_card_log_share">Diese Sichtung teilen</string>
+    <plurals name="share_card_longest_streak">
+        <item quantity="one">Längste Strähne: %d Tag</item>
+        <item quantity="other">Längste Strähne: %d Tage</item>
+    </plurals>
+    <!-- Sharing a list (#295) -->
+    <string name="lists_share">Liste teilen</string>
+    <string name="lists_share_ellipsis">Liste teilen…</string>
+    <string name="lists_stop_sharing">Nicht mehr teilen</string>
+    <string name="lists_share_confirm_title">Diese Liste teilen?</string>
+    <string name="lists_share_confirm_message">Alle, die bei Watch Guru angemeldet sind und den Link haben, sehen diese Liste, ihre Notizen sowie deinen Namen und Benutzernamen in Freunde. Du kannst das Teilen jederzeit beenden.</string>
+    <string name="lists_shared_title">Geteilte Liste</string>
+    <string name="lists_your_list">Deine Liste</string>
+    <string name="lists_by_handle">Von %1$s (@%2$s)</string>
+    <string name="lists_by">Von %1$s</string>
+    <string name="lists_share_confirm_action">Teilen</string>
+    <string name="lists_stop_sharing_title">Diese Liste nicht mehr teilen?</string>
+    <string name="lists_stop_sharing_message">Der Link funktioniert dann für niemanden mehr. Teilst du erneut, entsteht ein neuer Link.</string>
+    <string name="lists_no_longer_shared">Diese Liste wird nicht mehr geteilt</string>
+    <string name="lists_no_longer_shared_detail">Bitte die Person, die sie geschickt hat, um einen neuen Link.</string>
+    <string name="lists_shared_empty">Noch keine Titel</string>
+    <!-- Trakt: two-way Watchlist sync (#305) -->
+    <string name="trakt_watchlist_sync">Merkliste synchronisieren</string>
+    <string name="trakt_watchlist_synced">Merkliste synchronisiert %1$s</string>
+    <string name="trakt_watchlist_sync_explainer">Hält deine Merkliste und deine Watchlist auf Trakt in beide Richtungen gleich. Beim Einschalten wird auf jeder Seite ergänzt, was fehlt, und nichts entfernt. Titel, die du gerade schaust oder gesehen hast, kommen nie zurück auf die Merkliste.</string>
+    <string name="trakt_watchlist_added_here">Zur Merkliste hinzugefügt: %1$d</string>
+    <string name="trakt_watchlist_removed_here">Von der Merkliste entfernt: %1$d</string>
+    <string name="trakt_watchlist_added_there">Zu Trakt hinzugefügt: %1$d</string>
+    <string name="trakt_watchlist_removed_there">Von Trakt entfernt: %1$d</string>
+    <string name="trakt_watchlist_no_changes">Nichts zu ändern</string>
+    <string name="trakt_watchlist_syncing">Wird synchronisiert</string>
+    <string name="trakt_watchlist_notice_held_back">Der größte Teil deiner Trakt-Watchlist war auf einmal weg, deshalb wurde noch nichts von deiner Merkliste entfernt. Fehlt er bei einer späteren Synchronisierung immer noch, wird er entfernt.</string>
+    <string name="trakt_watchlist_notice_full">Deine Trakt-Watchlist ist voll, deshalb konnten einige Titel dort nicht hinzugefügt werden. Von deiner Merkliste hier wurde nichts entfernt.</string>
+    <string name="trakt_watchlist_notice_unmatched">Einige Titel auf deiner Trakt-Watchlist wurden nicht gefunden und ausgelassen.</string>
+    <string name="trakt_watchlist_notice_failed">Die letzte Synchronisierung der Merkliste mit Trakt hat nicht geklappt. Die nächste versucht es erneut.</string>
+    <string name="trakt_watchlist_sync_failed">„Merkliste synchronisieren“ konnte nicht geändert werden. Versuch es noch einmal.</string>
 </resources>

@@ -230,6 +230,29 @@ public class TmdbMetadataProvider implements MetadataProvider {
     }
 
     @Override
+    public java.util.Optional<Long> findByExternalId(TitleType titleType, ExternalSource source, String externalId) {
+        requireToken();
+        TmdbResponses.FindResults response = get(uriBuilder -> uriBuilder
+                        .path("/find/{id}")
+                        .queryParam("external_source", source.tmdbName())
+                        .build(externalId),
+                TmdbResponses.FindResults.class,
+                "find");
+        if (response == null) {
+            return java.util.Optional.empty();
+        }
+        List<TmdbResponses.FindHit> hits = titleType == TitleType.TV_SERIES
+                ? response.tvResults() : response.movieResults();
+        if (hits == null) {
+            return java.util.Optional.empty();
+        }
+        // More than one title under one external id is a mistake in somebody's
+        // data, and picking one would be a guess.
+        List<Long> ids = hits.stream().map(TmdbResponses.FindHit::id).filter(Objects::nonNull).distinct().toList();
+        return ids.size() == 1 ? java.util.Optional.of(ids.getFirst()) : java.util.Optional.empty();
+    }
+
+    @Override
     public List<ProviderTitleSummary> recommendations(TitleType titleType, long providerId, String language) {
         requireToken();
         TmdbResponses.MultiSearch response = get(uriBuilder -> uriBuilder
@@ -522,7 +545,19 @@ public class TmdbMetadataProvider implements MetadataProvider {
     }
 
     private String language(String language) {
-        return language == null || language.isBlank() ? properties.defaultLanguage() : language;
+        return tmdbLanguage(language, properties.defaultLanguage());
+    }
+
+    /**
+     * The {@code language} TMDB is asked for. TMDB keeps Brazilian and European
+     * Portuguese apart, and a bare {@code pt} picks whichever it finds first;
+     * the apps' Portuguese is Brazilian, so {@code pt} becomes {@code pt-BR}.
+     */
+    static String tmdbLanguage(String language, String defaultLanguage) {
+        if (language == null || language.isBlank()) {
+            return defaultLanguage;
+        }
+        return "pt".equalsIgnoreCase(language) ? "pt-BR" : language;
     }
 
     private String region(String region) {

@@ -170,6 +170,9 @@ watch-guru:
     # upstream on one button press is how an API key gets suspended. Rows past
     # the budget are reported as not looked up rather than as not found.
     provider-lookups-per-import: 50
+    # And how long they may take in one request. A bigger file (TV Time is
+    # hundreds of titles) is matched in batches; the app asks for the next.
+    lookup-time-per-request: 15s
   # Where this service is reachable from outside: the Plex webhook URL a user
   # pastes into their server, and the OAuth redirect Trakt sends them back to,
   # are both built from it. Left empty each falls back to the incoming request,
@@ -200,8 +203,11 @@ watch-guru:
     # send webhooks). Nothing to register: Plex knows this application by its
     # client identifier, which must never change once users have signed in.
     client-identifier: ${WATCH_GURU_PLEX_CLIENT_IDENTIFIER:watch-guru-api-3f6c2a9e-plex}
-    # How often signed-in accounts' servers are read.
-    cron: "0 */15 * * * *"
+    # The nightly safety-net read of every signed-in account (04:40, server
+    # time). Accounts are otherwise synced when their owner opens the app, at
+    # most every activity-sync-interval (#187).
+    cron: "0 40 4 * * *"
+    activity-sync-interval: 30m
     app-callback-uri: watchguru://plex/callback
   credentials:
     # Base64 of at least 32 random bytes (`openssl rand -base64 32`), the
@@ -220,7 +226,12 @@ watch-guru:
     # Languages, besides the default, that titles, plots and episode names are
     # translated into for apps running in them. Matches the languages both
     # apps ship; add one here when an app gains it (docs/LOCALISATION.md).
-    content-languages: ${WATCH_GURU_CONTENT_LANGUAGES:de}
+    content-languages: ${WATCH_GURU_CONTENT_LANGUAGES:de,es,fr,pt}
+  web:
+    # Shared with the public web page's Worker (website/, #258), at least 32
+    # characters. With it, the Worker's requests are budgeted per visitor
+    # rather than all together. Unset: per address, as for anyone else.
+    key: ${WATCH_GURU_WEB_KEY:}
   social:
     # Friends (#90): profiles, following, blocking, reporting. Off hides it in
     # both apps without a new build; see docs/MODERATION.md.

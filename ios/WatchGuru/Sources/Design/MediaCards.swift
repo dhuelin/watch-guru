@@ -84,22 +84,39 @@ struct FilterChip: View {
     /// looked up.
     let title: Text
     let isSelected: Bool
+    /// A small symbol in front of the title, such as the tick on a season
+    /// already watched; nil for none.
+    var systemImage: String? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            title
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14)
-                .frame(minHeight: 36)
-                .foregroundStyle(isSelected ? Color.onAccent : Color.primary)
-                .background {
-                    Capsule().fill(isSelected ? Color.accentColor : Color.cardBackground)
+            HStack(spacing: 5) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(isSelected ? Color.onAccent : Color.accentColor)
+                        .accessibilityHidden(true)
                 }
-                .overlay {
-                    Capsule().strokeBorder(isSelected ? Color.clear : Color.secondary.opacity(0.3))
-                }
-                .contentShape(Capsule())
+                title
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .foregroundStyle(isSelected ? Color.onAccent : Color.primary)
+            .background {
+                Capsule().fill(isSelected ? Color.accentColor : Color.cardBackground)
+            }
+            .overlay {
+                Capsule().strokeBorder(isSelected ? Color.clear : Color.secondary.opacity(0.3))
+            }
+            // A 36 pt capsule, a 44 pt target (HIG minimum, #230): the
+            // padding outside the background is invisible and still tappable.
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+            // The pointer's highlight keeps the capsule's shape.
+            .contentShape(.hoverEffect, Capsule())
+            .hoverEffect(.highlight)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -111,20 +128,31 @@ struct FilterChip: View {
 /// before reading it.
 struct SettingsLabel: View {
     let title: LocalizedStringKey
+    let detail: LocalizedStringKey?
     let systemImage: String
     let tint: Color
     /// Grows with the text beside it, as the system's own tiles do.
     @ScaledMetric(relativeTo: .body) private var tile: CGFloat = 28
 
-    init(_ title: LocalizedStringKey, systemImage: String, tint: Color) {
+    init(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, systemImage: String, tint: Color) {
         self.title = title
+        self.detail = detail
         self.systemImage = systemImage
         self.tint = tint
     }
 
     var body: some View {
         Label {
-            Text(title)
+            if let detail {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(detail)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Text(title)
+            }
         } icon: {
             Image(systemName: systemImage)
                 .font(.system(size: tile * 0.5, weight: .semibold))
@@ -169,6 +197,8 @@ struct CheckCircleButton: View {
                 }
             }
             .contentShape(Circle())
+            .contentShape(.hoverEffect, Circle())
+            .hoverEffect(.highlight)
         }
         .buttonStyle(.plain)
         .disabled(busy)

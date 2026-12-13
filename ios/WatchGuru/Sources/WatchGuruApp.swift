@@ -1,14 +1,14 @@
+import GoogleSignIn
 import SwiftUI
 import WatchGuruAPI
 
 @main
 struct WatchGuruApp: App {
 
-    /// Only here to receive the APNs device token.
+    /// Receives the APNs device token and tapped notifications.
     ///
-    /// A token cannot be awaited: UIKit hands it back on a delegate method and
-    /// nowhere else, so a SwiftUI app that wants one needs an adaptor. See
-    /// `PushDelegate`, which does nothing else.
+    /// Neither can be awaited: UIKit hands them to delegates and nowhere else,
+    /// so a SwiftUI app needs an adaptor. See `PushDelegate`.
     @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
 
     @State private var session = Session()
@@ -55,6 +55,17 @@ struct WatchGuruApp: App {
             // the exception: it is always dark (see SignInView), status bar
             // included, so it overrides the choice until sign-in.
             .preferredColorScheme(effectiveAppearance.colorScheme)
+            // Google's sign-in page returns to the app on the reversed client
+            // id (CFBundleURLTypes in project.yml); the SDK finishes the
+            // sign-in from that URL. watchguru:// links (the widget, #226)
+            // open a title.
+            .onOpenURL { url in
+                if DeepLinks.isOurs(url) {
+                    DeepLinks.shared.open(url)
+                } else {
+                    _ = GIDSignIn.sharedInstance.handle(url)
+                }
+            }
             // And on the windows themselves: what UIKit presents (share
             // sheets, the Safari sheet for Trakt sign-in, alerts) reads the
             // window's style, not SwiftUI's preference.
@@ -110,6 +121,13 @@ final class Session {
     /// recorded it twice. Screens reload when this moves, skipping a change
     /// they made themselves.
     var watchRevision = 0
+
+    /// Undo for marks, shared by every screen (#224).
+    let undo = UndoCenter()
+
+    /// Changes stored on the phone and not yet on the server, for the line
+    /// at the bottom of each tab. Read on every return to the foreground.
+    var pendingChanges = 0
 
     /// Bumped after blocking somebody, so the lists and the feed behind the
     /// profile stop showing them without a pull to refresh.
@@ -177,22 +195,42 @@ final class Session {
         // signs in next -- attributing one person's viewing to another.
         signIn.onSignedOut = { @Sendable [weak self] in
             Task { await offline.clearLocalData() }
+            // What they searched for, too (#227).
+            UserDefaults.standard.removeObject(forKey: RecentSearches.key)
             // Which services somebody subscribes to is a fact about them, not
             // about the phone. On a shared device, leaving it would greet the
             // next user with the last one's subscriptions.
             Task { @MainActor in myServices.clear() }
             // The same for the country: the next user's offers are for theirs.
             Task { @MainActor in self?.region = nil }
+            // And whether they are in Friends, which the title screen remembers.
+            Task { await client.forgetSocialStatus() }
         }
+
+        // An undo changes what every screen shows, like a mark does.
+        undo.onUndone = { [weak self] in self?.watchRevision += 1 }
+
+        // A change queued offline shows in the sync line straight away.
+        Task { await offline.setOnQueued { @Sendable [weak self] count in
+            Task { @MainActor in self?.pendingChanges = count }
+        } }
 
         // Where this user's new-episode notifications go (#19).
         let devices = DeviceRegistrar(client: client)
+        // A token that arrives after the prompt (from a title's bell, say)
+        // reaches the server now, not on the next launch.
+        PushTokens.shared.onNewToken = { [signIn] token in
+            guard signIn.state == .signedIn else { return }
+            _ = await devices.register(token: token)
+        }
 
         // On every launch that has a session, and again after each sign-in.
         // APNs reissues tokens without saying which launch was the one that
         // changed, so the only reliable policy is to send whatever this device
         // has each time; the server treats a token it knows as the same device.
         signIn.onSignedIn = { @Sendable in
+            // Nothing remembered from whoever was signed in before.
+            await client.forgetSocialStatus()
             guard let token = await PushTokens.shared.token else { return }
             await devices.register(token: token)
         }

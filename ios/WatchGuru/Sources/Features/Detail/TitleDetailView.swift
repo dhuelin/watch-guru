@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 import WatchGuruAPI
 
@@ -8,6 +9,13 @@ struct TitleDetailView: View {
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: TitleDetailModel?
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
+    /// Set by the log sheet's Done at a happy moment; asked on dismissal.
+    @State private var askForReview = false
+    /// "Add to list" open for this title (#256).
+    @State private var addingToList: AddToListTarget?
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
@@ -16,7 +24,8 @@ struct TitleDetailView: View {
     /// The title's name while the Recommend sheet is up; kept here so a
     /// reload of the screen underneath cannot empty the sheet.
     @State private var recommending: RecommendTarget?
-    @State private var recommendNotice: String?
+    /// Bumped when a recommendation went out, for the success haptic.
+    @State private var recommendsSent = 0
     /// What to say once the sheet has gone: an alert raised while it is
     /// still up would never appear.
     @State private var afterRecommend: String?
@@ -33,6 +42,12 @@ struct TitleDetailView: View {
     /// The episode whose details are up, by id, so the sheet reads the
     /// current state from the list and a mark made in it shows at once.
     @State private var openEpisode: EpisodeRoute?
+
+    /// The title's TMDB page, for Share.
+    static func shareURL(for title: TitleResponse) -> URL? {
+        let kind = title.titleType == .tvSeries ? "tv" : "movie"
+        return URL(string: "https://www.themoviedb.org/\(kind)/\(title.providerId)")
+    }
 
     var body: some View {
         Group {
@@ -64,17 +79,41 @@ struct TitleDetailView: View {
                     }
                 }
             }
+            // Custom lists (#256), as Music offers "Add to Playlist".
+            if case .content(let title) = model?.state {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        addingToList = AddToListTarget(titleId: titleId, name: title.primaryTitle)
+                    } label: {
+                        Label("Add to list", systemImage: "text.badge.plus")
+                    }
+                }
+            }
+            // Share, as the TV app offers on every title (#234). TMDB's page,
+            // the one public page every title has. Last, as the HIG places Share.
+            if case .content(let title) = model?.state, let url = Self.shareURL(for: title) {
+                ToolbarItem(placement: .primaryAction) {
+                    ShareLink(item: url, subject: Text(verbatim: title.primaryTitle)) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                }
+            }
+        }
+        .sheet(item: $addingToList) { target in
+            AddToListView(target: target)
         }
         .sheet(item: $recommending, onDismiss: {
-            recommendNotice = afterRecommend
+            // A passing banner and a tap, not an alert to dismiss (#244).
+            if let afterRecommend {
+                session.undo.notify(afterRecommend)
+                recommendsSent += 1
+            }
             afterRecommend = nil
         }) { target in
             if let ownHandle {
                 NavigationStack {
                     RecommendView(titleId: titleId, titleName: target.name, ownHandle: ownHandle) { count in
-                        afterRecommend = count == 1
-                            ? String(localized: "Recommended to 1 person")
-                            : String(localized: "Recommended to \(count) people")
+                        afterRecommend = String(localized: "Recommended to \(count) people")
                     }
                 }
             }
@@ -89,7 +128,14 @@ struct TitleDetailView: View {
                 // After clearing, so the model files it as a closed sheet.
                 if let closing { model?.saveReview(closing) }
             }
-        )) { logged in
+        ), onDismiss: {
+            // Asked only once the log sheet is gone, so the system dialog
+            // never lands on top of it (#255).
+            if askForReview {
+                askForReview = false
+                requestReview()
+            }
+        }) { logged in
             if let model {
                 LogSheetView(
                     logged: logged,
@@ -103,8 +149,12 @@ struct TitleDetailView: View {
                             model.saveReview(current)
                         }
                     },
-                    markNext: { Task { await model.markNextEpisodeWatched() } }
+                    markNext: { Task { await model.markNextEpisodeWatched() } },
+                    happyMoment: { askForReview = true },
+                    posterUrl: model.state.value?.posterUrl
                 )
+                // The sheet covers the tab's banner, so it carries its own.
+                .undoBanner()
             }
         }
         .sheet(item: $openEpisode) { route in
@@ -119,6 +169,7 @@ struct TitleDetailView: View {
                     isMarking: model.isMarking,
                     toggleWatched: { Task { await model.toggleEpisode(episode, offerCatchUp: false) } }
                 )
+                .undoBanner()
             }
         }
         .navigationDestination(item: $quizRoute) { QuizDestination(route: $quizRoute, value: $0) }
@@ -129,16 +180,33 @@ struct TitleDetailView: View {
             // Again too, so someone followed meanwhile shows up.
             Task { if let found = try? await session.client.titleWatchers(titleId: titleId) { watchers = found } }
         }
-        .alert(
-            Text(verbatim: recommendNotice ?? ""),
-            isPresented: Binding(get: { recommendNotice != nil }, set: { if !$0 { recommendNotice = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
+        // Back from the Settings app, the bell shows what iOS now allows.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, let model else { return }
+            Task { await model.refreshSystemNotifications() }
         }
+        // The bell turned on while iOS refuses notifications (#225).
+        .alert(
+            "Notifications are off",
+            isPresented: Binding(
+                get: { model?.showNotificationsOffInSettings ?? false },
+                set: { if !$0 { model?.showNotificationsOffInSettings = false } }
+            )
+        ) {
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                    openURL(url)
+                }
+            }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("To hear about new episodes, allow notifications for Watch Guru in Settings.")
+        }
+        .sensoryFeedback(.success, trigger: recommendsSent)
         .task {
             // Whether Recommend is on offer: only to someone in Friends, who
             // has followers to send it to.
-            if let own = try? await session.client.socialStatus().profile, own.guidelinesAccepted, !own.hidden {
+            if let own = try? await session.client.recentSocialStatus().profile, own.guidelinesAccepted, !own.hidden {
                 ownHandle = own.handle
                 canWriteQuiz = own.visibility != .onlyMe
             }
@@ -158,6 +226,7 @@ struct TitleDetailView: View {
         .task {
             if model == nil {
                 let created = TitleDetailModel(client: session.client, offline: session.offline, titleId: titleId)
+                created.undo = session.undo
                 seenWatchRevision = session.watchRevision
                 created.onWatched = { [session] in
                     session.watchRevision += 1
@@ -229,19 +298,19 @@ struct TitleDetailView: View {
                     EpisodeProgressView(
                         progress: progress,
                         isMarking: model.isMarking,
-                        notifying: model.notifyNewEpisodes,
+                        notifying: model.bellOn,
                         markNext: { Task { await model.markNextEpisodeWatched() } },
-                        setNotifying: { on in Task { await model.setNotifyNewEpisodes(on) } }
+                        setNotifying: { on in Task { await model.setBell(on) } }
                     )
                     .buttonStyle(.borderless)
-                } else if let notifying = model.notifyNewEpisodes {
+                } else if let notifying = model.bellOn {
                     // No progress to sit beside (nothing aired yet): the
                     // switch on its own. The only place a series can be muted;
                     // nil means no switch, as a setting that could not be read
                     // would be a guess.
                     Toggle("Notify me about new episodes", isOn: Binding(
                         get: { notifying },
-                        set: { on in Task { await model.setNotifyNewEpisodes(on) } }
+                        set: { on in Task { await model.setBell(on) } }
                     ))
                     .font(.subheadline)
                 }
@@ -293,29 +362,26 @@ struct TitleDetailView: View {
                 if let seasons = model.seasons, !seasons.seasons.isEmpty {
                     Text("Episodes").font(.title3.bold())
                         .accessibilityAddTraits(.isHeader)
-                    ForEach(seasons.seasons, id: \.seasonNumber) { season in
-                        SeasonSection(
-                            season: season,
-                            isExpanded: model.expandedSeason == season.seasonNumber,
-                            isMarking: model.isMarking,
-                            toggle: {
-                                model.expandedSeason =
-                                    model.expandedSeason == season.seasonNumber ? nil : season.seasonNumber
-                            },
-                            markWatched: { episode in
-                                Task { await model.toggleEpisode(episode) }
-                            },
-                            markUpTo: { episode in
-                                Task { await model.markUpTo(episode) }
-                            },
-                            markSeason: {
-                                Task { await model.markSeason(season) }
-                            },
-                            openEpisode: { episode in
-                                openEpisode = EpisodeRoute(snapshot: episode)
-                            }
-                        )
-                    }
+                    SeasonEpisodes(
+                        seasons: seasons.seasons,
+                        selected: model.selectedSeason,
+                        nextEpisodeId: model.progress?.nextEpisodeId,
+                        fallbackStillURL: (title.backdropUrl ?? title.posterUrl).flatMap(URL.init(string:)),
+                        isMarking: model.isMarking,
+                        select: { model.selectedSeason = $0 },
+                        markWatched: { episode in
+                            Task { await model.toggleEpisode(episode) }
+                        },
+                        markUpTo: { episode in
+                            Task { await model.markUpTo(episode) }
+                        },
+                        markSeason: { season in
+                            Task { await model.markSeason(season) }
+                        },
+                        openEpisode: { episode in
+                            openEpisode = EpisodeRoute(snapshot: episode)
+                        }
+                    )
                 }
 
                 // Required by TMDB's terms of use wherever their data is shown.
@@ -515,6 +581,10 @@ private struct EpisodeProgressView: View {
                         setNotifying(!notifying)
                     } label: {
                         Image(systemName: notifying ? "bell.fill" : "bell")
+                            .contentTransition(.symbolEffect(.replace))
+                            // The change lands after a request, outside any
+                            // transaction; this makes the swap animate.
+                            .animation(.default, value: notifying)
                             .font(.title3)
                             .frame(width: 50, height: 50)
                             // On is told apart by more than the glyph: the

@@ -21,12 +21,16 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
+import androidx.navigation.navDeepLink
 import dev.huelin.watchguru.ui.detail.TitleDetailScreen
 import dev.huelin.watchguru.ui.history.HistoryScreen
 import dev.huelin.watchguru.ui.imports.ImportScreen
+import dev.huelin.watchguru.ui.lists.SharedListScreen
 import dev.huelin.watchguru.ui.stats.StatsScreen
 import dev.huelin.watchguru.ui.home.HomeScreen
 import dev.huelin.watchguru.ui.library.LibraryScreen
+import dev.huelin.watchguru.ui.lists.ListDetailScreen
+import dev.huelin.watchguru.ui.lists.ListsScreen
 import dev.huelin.watchguru.ui.notifications.NotificationSettingsScreen
 import dev.huelin.watchguru.ui.server.MediaServerScreen
 import dev.huelin.watchguru.ui.profile.ProfileScreen
@@ -77,10 +81,13 @@ fun WatchGuruNavHost(
             startDestination = TopLevelDestination.HOME.rootRoute,
             route = TopLevelDestination.HOME.route,
         ) {
-            composable(TopLevelDestination.HOME.rootRoute) {
+            composable(
+                route = TopLevelDestination.HOME.rootRoute,
+                deepLinks = listOf(navDeepLink { uriPattern = Routes.COMING_UP_DEEP_LINK }),
+            ) {
                 HomeScreen(onOpenTitle = { navController.openTitle(TopLevelDestination.HOME, it) })
             }
-            titleDetail(TopLevelDestination.HOME, navController)
+            titleDetail(TopLevelDestination.HOME, navController, deepLink = Routes.TITLE_DEEP_LINK)
         }
 
         navigation(
@@ -98,7 +105,35 @@ fun WatchGuruNavHost(
             route = TopLevelDestination.LIBRARY.route,
         ) {
             composable(TopLevelDestination.LIBRARY.rootRoute) {
-                LibraryScreen(onOpenTitle = { navController.openTitle(TopLevelDestination.LIBRARY, it) })
+                LibraryScreen(
+                    onOpenTitle = { navController.openTitle(TopLevelDestination.LIBRARY, it) },
+                    onOpenLists = { navController.navigate(Routes.LISTS) },
+                )
+            }
+            composable(Routes.LISTS) {
+                ListsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenList = { navController.navigate(Routes.listDetail(it)) },
+                )
+            }
+            composable(
+                route = Routes.LIST_DETAIL,
+                arguments = listOf(navArgument(Routes.ARG_LIST_ID) { type = NavType.LongType }),
+            ) {
+                ListDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenTitle = { navController.openTitle(TopLevelDestination.LIBRARY, TitleId(it)) },
+                )
+            }
+            composable(
+                route = Routes.SHARED_LIST,
+                arguments = listOf(navArgument(Routes.ARG_SHARE_TOKEN) { type = NavType.StringType }),
+                deepLinks = listOf(navDeepLink { uriPattern = Routes.SHARED_LIST_DEEP_LINK }),
+            ) {
+                SharedListScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenTitle = { navController.openTitle(TopLevelDestination.LIBRARY, TitleId(it)) },
+                )
             }
             titleDetail(TopLevelDestination.LIBRARY, navController)
         }
@@ -123,7 +158,11 @@ private fun NavHostController.openTitle(tab: TopLevelDestination, titleId: Title
     navigate(Routes.titleDetail(tab, titleId))
 }
 
-private fun NavGraphBuilder.titleDetail(tab: TopLevelDestination, navController: NavHostController) {
+private fun NavGraphBuilder.titleDetail(
+    tab: TopLevelDestination,
+    navController: NavHostController,
+    deepLink: String? = null,
+) {
     val openQuiz: (Long) -> Unit = { navController.navigate(Routes.quiz(tab, it)) }
     val writeQuiz: (Long) -> Unit = { navController.navigate(Routes.writeQuiz(tab, it)) }
     val openUser: (String) -> Unit = {
@@ -134,6 +173,7 @@ private fun NavGraphBuilder.titleDetail(tab: TopLevelDestination, navController:
     composable(
         route = Routes.titleDetailPattern(tab),
         arguments = listOf(navArgument(Routes.ARG_TITLE_ID) { type = NavType.LongType }),
+        deepLinks = listOfNotNull(deepLink?.let { pattern -> navDeepLink { uriPattern = pattern } }),
     ) {
         TitleDetailScreen(
             onBack = { navController.popBackStack() },

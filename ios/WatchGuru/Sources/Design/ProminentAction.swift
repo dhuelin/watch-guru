@@ -9,9 +9,9 @@ extension View {
     /// on the light accent, a deep violet, and fails on the dark one — the same
     /// violet at tone 80, a pale lavender — where white measured about 1.8:1.
     /// The accent stays as it is, because it is the brand tone Android's
-    /// `primary` uses too; the label changes instead, to the colour of the
-    /// screen behind it. That is white in light mode and black in dark, which
-    /// is the pairing Material gives `onPrimary` for the same two tones.
+    /// `primary` uses too; the label changes instead, to `Color.onAccent`
+    /// (Android's `onPrimary`), the one colour every label on the accent uses
+    /// (#223). check-accessibility.py measures the pair.
     ///
     /// Apply `.disabled` outside this, not inside: the label colour depends on
     /// whether the button is enabled, and only a modifier applied outside is
@@ -32,7 +32,7 @@ private struct ProminentAction: ViewModifier {
             // background colour would vanish; secondary is what the system
             // itself uses for a disabled label.
             .foregroundStyle(
-                isEnabled ? AnyShapeStyle(Color(uiColor: .systemBackground)) : AnyShapeStyle(.secondary)
+                isEnabled ? AnyShapeStyle(Color.onAccent) : AnyShapeStyle(.secondary)
             )
     }
 }

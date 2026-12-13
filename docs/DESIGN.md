@@ -115,7 +115,9 @@ edge read as a settings page, however nicely they are carded.
 | Search results for a query | Rows (`CardRow`): year, type and rating tell two matches apart | `RowCard`s |
 | Profile | Initials avatar; rows with a coloured `SettingsLabel` icon tile | `InitialsAvatar`; `IconTile` in each `NavRow` |
 | Title screen header | `BackdropView`, 240pt, poster over its faded lower edge | `Backdrop` and `DetailHeader`, 240dp |
+| Title screen episodes | `FilterChip` row of seasons (specials last, a tick on finished ones), the season's count with a direct "Mark season watched" button, then rows with a 16:9 `StillView` thumbnail; the next episode is tinted with an UP NEXT badge | The same: `FilterChip` row, `TextButton`, `Still` thumbnails |
 | Other screens (forms, settings) | System grouped style | Material defaults on `background` |
+| Floating elements (undo banner, sync line, episode panel, add button on a poster) | Liquid Glass on iOS 26+ via `floatingGlass(in:)`, frosted material before; the tab bar shrinks while scrolling down | Material 3 surfaces with tonal elevation |
 
 **Text on artwork only over a scrim.** A hero card's title and episode sit on
 a gradient that reaches 85% black, so white text clears 4.5:1 whatever the
@@ -125,6 +127,12 @@ on an image.
 
 **Mark watched stays a visible button** on every card and queue row: filled
 on artwork, outlined in a list, 44pt / 48dp.
+
+**No menu with a single item.** If an overflow menu would hold one action,
+show that action as a labelled button instead; a menu earns its tap only
+when it holds a choice. A long-press context menu is different: it is a
+confirmation for a bulk action that is never visible as a button, such as
+Android's "Mark all up to here" on an episode row.
 
 ## Ratings
 
@@ -258,7 +266,7 @@ shifts sideways as it counts from 9 to 10 looks broken.
 |---|---|
 | Library | Poster grid, 3 columns on a phone, adaptive on tablets |
 | Search results | Row: poster thumbnail, title, year, type badge |
-| Episode row | Number, name, air date, watched control |
+| Episode row | Still, code and length, name, air date or watch count, watched control |
 
 The episode row is the highest-traffic control in the app. Its watched
 affordance must be **at least 44pt (iOS) / 48dp (Android)**, which is larger
@@ -271,15 +279,24 @@ Identical wording on both platforms. Users switch devices; a status called
 "Watching" on one and "In progress" on the other is the same product
 contradicting itself.
 
-| Concept | Text | German |
-|---|---|---|
-| `WATCHLIST` | Watchlist | Merkliste |
-| `WATCHING` | Watching | Am Schauen |
-| `COMPLETED` | Watched | Gesehen |
-| `ON_HOLD` | On hold | Pausiert |
-| `DROPPED` | Dropped | Abgebrochen |
-| Mark watched | Mark watched | Als gesehen markieren |
-| Save for later | Add to watchlist | Auf die Merkliste |
+| Concept | Text | German | Spanish | French | Portuguese (Brazil) |
+|---|---|---|---|---|---|
+| `WATCHLIST` | Watchlist | Merkliste | Pendientes | À voir | Quero ver |
+| `WATCHING` | Watching | Am Schauen | Viendo | En cours | Assistindo |
+| `COMPLETED` | Watched | Gesehen | Visto | Vu | Assistido |
+| `ON_HOLD` | On hold | Pausiert | En pausa | En pause | Pausado |
+| `DROPPED` | Dropped | Abgebrochen | Abandonado | Abandonné | Abandonado |
+| Mark watched | Mark watched | Als gesehen markieren | Marcar como visto | Marquer comme vu | Marcar como assistido |
+| Save for later | Add to watchlist | Auf die Merkliste | Añadir a pendientes | Ajouter aux « À voir » | Adicionar a Quero ver |
+| Up Next | Up Next | Als Nächstes | A continuación | À suivre | A seguir |
+| Streak | Day streak | Strähne | Racha | Jours d'affilée (never "série", which is a TV series) | Sequência |
+| Friends | Friends | Freunde | Amigos | Amis | Amigos |
+| Custom list (#256) | List | Liste | Lista | Liste | Lista |
+| Put on a list | Add to list | Zur Liste hinzufügen | Añadir a una lista | Ajouter à une liste | Adicionar a uma lista |
+| Web profile (#258) | Show my profile on the web | Mein Profil im Web zeigen | Mostrar mi perfil en la web | Afficher mon profil sur le web | Mostrar meu perfil na web |
+| Share the web profile | Share profile | Profil teilen | Compartir perfil | Partager le profil | Compartilhar perfil |
+| Share a list by link (#295) | Share list | Liste teilen | Compartir lista | Partager la liste | Compartilhar lista |
+| Take a list's link back | Stop sharing | Nicht mehr teilen | Dejar de compartir | Ne plus partager | Parar de compartilhar |
 | Mark up to here | Mark all up to here |
 | Empty library | Nothing tracked yet. Search for a film or series to get started. |
 | Empty search | No results for "{query}". |
@@ -346,7 +363,7 @@ These should differ, and a reviewer should not file bugs about them:
 | Row actions | Swipe actions, context menus; a full trailing swipe marks watched (the leading edge belongs to going back) | Swipe from the start edge marks watched; swipe-to-dismiss with undo snackbar deletes |
 | Confirmation | `.confirmationDialog` | Snackbar with undo |
 | Sharing | Share sheet | Android share sheet |
-| Widgets | WidgetKit, Lock Screen, StandBy | Glance, resizable, dynamic colour |
+| Widgets | Up Next and Coming up (#281). WidgetKit; small, medium, large, extra large, and the lock screen (rectangular, circular, inline) and StandBy; artwork desaturated on a tinted home screen | Up Next and Coming up (#281). Glance, resizable, dynamic colour; Coming up redraws after midnight |
 | Theming | Semantic system colours plus the brand roles in the asset catalog, each with an Increase Contrast variant | Material 3 roles from the brand palette; wallpaper colours if chosen in Profile |
 
 Someone holding both phones should recognise the same product and, if they

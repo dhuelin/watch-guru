@@ -5,7 +5,8 @@ import WatchGuruAPI
 /// Connecting Plex.
 ///
 /// Signing in is the main way, because it works for everybody: Watch Guru then
-/// reads the server's history every fifteen minutes. The webhook, which is
+/// reads the server's history when the app is opened and once a night. The
+/// webhook, which is
 /// instant but needs Plex Pass, is offered underneath for those who have it.
 struct PlexAccountView: View {
 
@@ -13,6 +14,7 @@ struct PlexAccountView: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: PlexAccountModel?
+    @State private var confirmingFullSync = false
 
     var body: some View {
         Group {
@@ -50,7 +52,7 @@ struct PlexAccountView: View {
                 Task { await model.load() }
             }
         }
-        .alert("That did not work", isPresented: Binding(
+        .alert("Couldn't update your Plex account", isPresented: Binding(
             get: { model?.failureMessage != nil },
             set: { if !$0 { model?.failureMessage = nil } }
         )) {
@@ -122,6 +124,21 @@ struct PlexAccountView: View {
                         Task { await model.syncNow() }
                     }
                     .disabled(model.isBusy || model.running != nil)
+                    Button("Full sync") {
+                        confirmingFullSync = true
+                    }
+                    .disabled(model.isBusy || model.running != nil)
+                    .confirmationDialog(
+                        "Read your whole Plex history again?",
+                        isPresented: $confirmingFullSync,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Full sync") {
+                            Task { await model.syncNow(full: true) }
+                        }
+                    } message: {
+                        Text("This can take a few minutes. Anything missing is added and what you have already watched stays as it is.")
+                    }
                     Button("Disconnect", role: .destructive) {
                         Task { await model.disconnect() }
                     }
@@ -140,7 +157,7 @@ struct PlexAccountView: View {
                 }
             } footer: {
                 Text(status.connected
-                    ? "Syncing also runs by itself every 15 minutes."
+                    ? "Syncs by itself when you open the app and once a night. Nothing you have watched is ever unmarked by a sync."
                     : "Remote Access must be on in your Plex server's settings, so Watch Guru can reach it.")
             }
 
@@ -239,9 +256,7 @@ private struct PlexSyncProgressRow: View {
             } else {
                 ProgressView()
                     .progressViewStyle(.linear)
-                run.itemsImported == 1
-                    ? Text("Recorded 1 viewing.")
-                    : Text("Recorded \(run.itemsImported) viewings.")
+                Text("Recorded \(run.itemsImported) viewings.")
             }
         }
         .padding(.vertical, 2)
@@ -255,9 +270,7 @@ private struct PlexLastSyncRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            result.imported == 1
-                ? Text("Recorded 1 viewing.")
-                : Text("Recorded \(result.imported) viewings.")
+            Text("Recorded \(result.imported) viewings.")
             if !result.problems.isEmpty {
                 Text("Could not be matched: \(result.problems.joined(separator: ", "))")
                     .font(.caption)

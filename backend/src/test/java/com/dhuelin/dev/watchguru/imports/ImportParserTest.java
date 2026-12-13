@@ -337,4 +337,205 @@ class ImportParserTest {
         assertThat(parsed.rows()).isEmpty();
         assertThat(parsed.problems()).singleElement().asString().contains("empty");
     }
+
+    private static String resource(String name) {
+        try (var in = ImportParserTest.class.getResourceAsStream("/imports/" + name)) {
+            return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    @DisplayName("TV Time movies: watched ones are viewings, the rest go to the Watchlist")
+    void tvTimeMovies() {
+        ImportParser.Parsed parsed = ImportParser.parse(resource("tvtime-movies-sample.json"));
+
+        assertThat(parsed.source()).isEqualTo(ImportSource.TV_TIME);
+        assertThat(parsed.problems()).isEmpty();
+        assertThat(parsed.rows()).hasSize(3);
+
+        ImportRow first = parsed.rows().getFirst();
+        assertThat(first.titleText()).isEqualTo("Jurassic Park III");
+        assertThat(first.imdbId()).isEqualTo("tt0163025");
+        assertThat(first.titleType()).isEqualTo(TitleType.MOVIE);
+        assertThat(first.year()).isEqualTo(2001);
+        assertThat(first.watchedAt()).isEqualTo(LocalDate.of(2021, 9, 25));
+        assertThat(first.isWatchlistOnly()).isFalse();
+        assertThat(first.sourceRef()).startsWith("tvtime:movie:");
+
+        ImportRow unwatched = parsed.rows().get(2);
+        assertThat(unwatched.titleText()).isEqualTo("The Wild Robot");
+        assertThat(unwatched.isWatchlistOnly()).isTrue();
+        assertThat(unwatched.watchedAt()).isNull();
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 title(s) you had not watched"));
+    }
+
+    @Test
+    @DisplayName("TV Time series: one row per watched episode, specials left out, unstarted series to the Watchlist")
+    void tvTimeSeries() {
+        ImportParser.Parsed parsed = ImportParser.parse(resource("tvtime-series-sample.json"));
+
+        assertThat(parsed.source()).isEqualTo(ImportSource.TV_TIME);
+        assertThat(parsed.problems()).isEmpty();
+
+        List<ImportRow> finalSpace = parsed.rows().stream()
+                .filter(r -> r.titleText().equals("Final Space")).toList();
+        // Two regular episodes; the watched special is counted, not imported.
+        assertThat(finalSpace).extracting(ImportRow::seasonNumber, ImportRow::episodeNumber)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(1, 1), org.assertj.core.groups.Tuple.tuple(1, 2));
+        assertThat(finalSpace.getFirst().tvdbId()).isEqualTo(332353L);
+        assertThat(finalSpace.getFirst().titleType()).isEqualTo(TitleType.TV_SERIES);
+        assertThat(finalSpace.getFirst().watchedAt()).isEqualTo(LocalDate.of(2021, 9, 22));
+        assertThat(finalSpace.getFirst().isEpisode()).isTrue();
+
+        List<ImportRow> dateALive = parsed.rows().stream()
+                .filter(r -> r.titleText().equals("Date A Live")).toList();
+        assertThat(dateALive).singleElement().satisfies(row -> {
+            assertThat(row.isWatchlistOnly()).isTrue();
+            assertThat(row.isEpisode()).isFalse();
+            assertThat(row.tvdbId()).isEqualTo(264663L);
+        });
+
+        // Slime: episodes 1 and 2 watched, 3 not.
+        assertThat(parsed.rows().stream().filter(r -> r.titleText().startsWith("That Time"))).hasSize(2);
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 watched special(s)"));
+        // Every ref distinct: it is what makes a second import a no-op.
+        assertThat(parsed.rows().stream().map(ImportRow::sourceRef).distinct()).hasSize(parsed.rows().size());
+    }
+
+    @Test
+    @DisplayName("JSON that is not a TV Time export is refused, not guessed at")
+    void unknownJson() {
+        ImportParser.Parsed parsed = ImportParser.parse("[{\"name\": \"x\"}]");
+        assertThat(parsed.source()).isEqualTo(ImportSource.UNKNOWN);
+        assertThat(parsed.rows()).isEmpty();
+        assertThat(parsed.problems()).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("an episode TV Time lists twice is imported once")
+    void tvTimeDuplicates() {
+        String episode = "{\"id\": {\"tvdb\": 42}, \"number\": 1, \"is_watched\": true, \"watched_at\": \"2022-01-01T00:00:00Z\"}";
+        String show = "{\"uuid\": \"%s\", \"id\": {\"tvdb\": 7}, \"title\": \"Twice\", \"seasons\": "
+                + "[{\"number\": 1, \"is_specials\": false, \"episodes\": [" + episode + "]}]}";
+        ImportParser.Parsed parsed = ImportParser.parse("[" + show.formatted("a") + "," + show.formatted("b") + "]");
+
+        assertThat(parsed.rows()).hasSize(1);
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 entr(ies) appear twice"));
+    }
+
+    @Test
+    @DisplayName("Letterboxd's watchlist.csv goes to the Watchlist: same columns as watched.csv, told apart by name")
+    void letterboxdWatchlistByName() {
+        String csv = """
+                Date,Name,Year,Letterboxd URI
+                2024-01-02,Heat,1995,https://boxd.it/2a1
+                """;
+
+        ImportParser.Parsed asWatchlist = ImportParser.parse(csv, "watchlist.csv");
+        ImportParser.Parsed asWatched = ImportParser.parse(csv, "watched.csv");
+
+        assertThat(asWatchlist.rows()).singleElement().satisfies(row -> {
+            assertThat(row.isWatchlistOnly()).isTrue();
+            assertThat(row.watchedAt()).isNull();
+        });
+        assertThat(asWatchlist.notes()).isNotEmpty();
+        assertThat(asWatched.rows()).singleElement()
+                .satisfies(row -> assertThat(row.isWatchlistOnly()).isFalse());
+    }
+
+    @Test
+    @DisplayName("IMDb's WATCHLIST.csv goes to the Watchlist; another list (check-ins) and a ratings export do not")
+    void imdbWatchlist() {
+        String list = """
+                Position,Const,Created,Modified,Description,Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Your Rating,Date Rated
+                1,tt0113277,2024-01-01,2024-01-01,,Heat,https://www.imdb.com/title/tt0113277/,Movie,8.3,170,1995,,
+                """;
+        assertThat(ImportParser.parse(list, "WATCHLIST.csv").rows()).singleElement()
+                .satisfies(row -> assertThat(row.isWatchlistOnly()).isTrue());
+        assertThat(ImportParser.parse(list, "Check-ins.csv").rows()).singleElement()
+                .satisfies(row -> assertThat(row.isWatchlistOnly()).isFalse());
+
+        String ratings = """
+                Const,Your Rating,Date Rated,Title,URL,Title Type,IMDb Rating,Runtime (mins),Year
+                tt0113277,9,2024-01-01,Heat,https://www.imdb.com/title/tt0113277/,Movie,8.3,170,1995
+                """;
+        assertThat(ImportParser.parse(ratings, "ratings.csv").rows()).singleElement()
+                .satisfies(row -> assertThat(row.isWatchlistOnly()).isFalse());
+    }
+
+    private static byte[] zip(java.util.Map<String, String> files) throws java.io.IOException {
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var out = new java.util.zip.ZipOutputStream(bytes)) {
+            for (var file : files.entrySet()) {
+                out.putNextEntry(new java.util.zip.ZipEntry(file.getKey()));
+                out.write(file.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.closeEntry();
+            }
+        }
+        return bytes.toByteArray();
+    }
+
+    @Test
+    @DisplayName("a Letterboxd ZIP: diary viewings, watched films without a diary entry, ratings joined in, watchlist apart")
+    void letterboxdZip() throws Exception {
+        var files = new java.util.LinkedHashMap<String, String>();
+        // The export's own deleted/ folder reuses the names; it must not stand in,
+        // even when it comes first in the archive.
+        files.put("deleted/diary.csv", "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n2020-01-01,Deleted,2000,x,,,,2020-01-01\n");
+        files.put("lists/watchlist.csv", "Date,Name,Year,Letterboxd URI\n2020-01-01,AList,2000,y\n");
+        files.put("diary.csv", """
+                Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date
+                2024-03-02,Heat,1995,https://boxd.it/d1,,,,2024-03-01
+                """);
+        files.put("watched.csv", """
+                Date,Name,Year,Letterboxd URI
+                2023-05-05,Heat,1995,https://boxd.it/f1
+                2023-06-06,Fargo,1996,https://boxd.it/f2
+                """);
+        files.put("ratings.csv", """
+                Date,Name,Year,Letterboxd URI,Rating
+                2023-06-06,Heat,1995,https://boxd.it/f1,4.5
+                """);
+        files.put("watchlist.csv", """
+                Date,Name,Year,Letterboxd URI
+                2024-01-01,Alien,1979,https://boxd.it/f3
+                2024-01-01,Fargo,1996,https://boxd.it/f2
+                """);
+        files.put("likes/films.csv", "Date,Name,Year,Letterboxd URI\n2024-01-01,Ignored,2000,x\n");
+        files.put("__MACOSX/._diary.csv", "junk");
+
+        ImportParser.Parsed parsed = ImportParser.parseZip(zip(files));
+
+        assertThat(parsed.source()).isEqualTo(ImportSource.LETTERBOXD);
+        assertThat(parsed.problems()).isEmpty();
+        assertThat(parsed.rows()).extracting(ImportRow::titleText, ImportRow::isWatchlistOnly)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("Heat", false),
+                        org.assertj.core.groups.Tuple.tuple("Fargo", false),
+                        // Fargo is watched already, so only Alien is wanted.
+                        org.assertj.core.groups.Tuple.tuple("Alien", true));
+        ImportRow heat = parsed.rows().getFirst();
+        assertThat(heat.watchedAt()).isEqualTo(LocalDate.of(2024, 3, 1));
+        assertThat(heat.rating()).isEqualByComparingTo("9");
+        assertThat(parsed.rows().get(1).watchedAt()).isEqualTo(LocalDate.of(2023, 6, 6));
+    }
+
+    @Test
+    @DisplayName("a ZIP that is not a Letterboxd export is refused with a reason")
+    void foreignZip() throws Exception {
+        ImportParser.Parsed parsed = ImportParser.parseZip(zip(java.util.Map.of("notes.txt", "hello")));
+        assertThat(parsed.source()).isEqualTo(ImportSource.UNKNOWN);
+        assertThat(parsed.problems()).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("a Letterboxd export unpacked and zipped again, inside one folder, still reads")
+    void letterboxdZipInOneFolder() throws Exception {
+        ImportParser.Parsed parsed = ImportParser.parseZip(zip(java.util.Map.of(
+                "letterboxd-me-2024/watched.csv", "Date,Name,Year,Letterboxd URI\n2023-06-06,Fargo,1996,https://boxd.it/f2\n")));
+        assertThat(parsed.source()).isEqualTo(ImportSource.LETTERBOXD);
+        assertThat(parsed.rows()).hasSize(1);
+    }
 }

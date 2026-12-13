@@ -22,6 +22,9 @@ struct HomeView: View {
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
+    /// A series opened from a notification or the widget (#225, #226). Shown
+    /// beside the list at regular width even when it is not on Up Next.
+    @State private var linked: Int64?
     /// How often an open Up Next re-reads itself, to pick up syncs.
     private static let quietRefreshInterval = Duration.seconds(120)
 
@@ -55,6 +58,10 @@ struct HomeView: View {
                 set: { chosen = $0.last }
             )) {
                 main
+                    // Once, at the root, so a series pushed from a link (#225)
+                    // opens whatever state the list is in: loading on a cold
+                    // launch from a notification, offline, or empty.
+                    .navigationDestination(for: Int64.self) { TitleDetailView(titleId: $0) }
             }
         }
     }
@@ -69,7 +76,7 @@ struct HomeView: View {
         // rather than showing an unrelated Up Next series.
         if section == .comingUp { return chosen }
         let entries = model?.state.value ?? []
-        if let chosen, entries.contains(where: { $0.titleId == chosen }) { return chosen }
+        if let chosen, chosen == linked || entries.contains(where: { $0.titleId == chosen }) { return chosen }
         return entries.first?.titleId
     }
 
@@ -80,36 +87,28 @@ struct HomeView: View {
                 if let model {
                     content(model)
                 } else {
-                    ProgressView()
+                    HomeStateScroll(header: sectionPicker) { SkeletonList() }
                 }
             case .comingUp:
                 if let comingUp {
                     // Choosing a series sets `chosen`: beside the list at
                     // regular width, pushed through the path at compact.
                     if sizeClass == .regular {
-                        ComingUpView(model: comingUp) { chosen = $0 }
+                        ComingUpView(model: comingUp, header: sectionPicker) { chosen = $0 }
                     } else {
-                        ComingUpView(model: comingUp) { chosen = $0 }
-                            .navigationDestination(for: Int64.self) { TitleDetailView(titleId: $0) }
+                        ComingUpView(model: comingUp, header: sectionPicker) { chosen = $0 }
                     }
                 } else {
-                    ProgressView()
+                    HomeStateScroll(header: sectionPicker) { SkeletonList() }
                 }
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            Picker("Home", selection: $section) {
-                Text("Up Next").tag(HomeSection.upNext)
-                Text("Coming Up").tag(HomeSection.comingUp)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.bottom, 8)
-            .background(Color.screenBackground)
-        }
         .navigationTitle(section == .upNext ? "Up Next" : "Coming Up")
+        .sensoryFeedback(.selection, trigger: section)
         .task(id: section) {
             guard section == .comingUp else { return }
+            // The calendar is open, so the widget gets this hour's answer too.
+            Task { await session.offline.refreshComingUpWidget() }
             if let comingUp {
                 // A first load cut short by switching away is tried again.
                 if comingUp.state.value == nil { await comingUp.load() }
@@ -120,10 +119,28 @@ struct HomeView: View {
             }
         }
         // A series chosen on one half means nothing on the other.
-        .onChange(of: section) { chosen = nil }
+        .onChange(of: section) {
+            chosen = nil
+            linked = nil
+        }
+        // The Coming up widget's header (#281).
+        .onChange(of: DeepLinks.shared.pendingComingUp, initial: true) { _, pending in
+            guard pending else { return }
+            DeepLinks.shared.pendingComingUp = false
+            section = .comingUp
+        }
+        // A link from a notification or the widget: show that series, from
+        // whichever half is up (both push and show `chosen`).
+        .onChange(of: DeepLinks.shared.pendingTitleId, initial: true) { _, id in
+            guard let id else { return }
+            DeepLinks.shared.pendingTitleId = nil
+            linked = id
+            chosen = id
+        }
         .task {
             if model == nil {
                 let created = HomeModel(client: session.client, offline: session.offline)
+                created.undo = session.undo
                 seenWatchRevision = session.watchRevision
                 created.onWatched = { [session] in
                     session.watchRevision += 1
@@ -131,6 +148,10 @@ struct HomeView: View {
                 }
                 model = created
                 await created.load()
+            } else if let model, case .loading = model.state {
+                // A first load cut short (the screen went away, or the app
+                // went inactive for a launch prompt) is tried again (#298).
+                await model.load()
             }
         }
         // A mark made on a title screen, beside this list on an iPad or behind
@@ -170,33 +191,60 @@ struct HomeView: View {
         .screenView(.home)
     }
 
+    /// Up Next or Coming Up. The first thing inside each half's scroll view
+    /// rather than a safe-area inset over it: an inset took the large title's
+    /// place and hid it until a pull to refresh, as it did on Library (#118).
+    /// Now the title shows, the switcher sits under it and scrolls away with
+    /// the content, and the title collapses into the bar on scroll.
+    private var sectionPicker: some View {
+        Picker("Home", selection: $section) {
+            Text("Up Next").tag(HomeSection.upNext)
+            Text("Coming Up").tag(HomeSection.comingUp)
+        }
+        .pickerStyle(.segmented)
+        .padding(.bottom, 4)
+    }
+
     @ViewBuilder
     private func content(_ model: HomeModel) -> some View {
         if let entries = model.state.value {
             if sizeClass == .regular {
                 List {
+                    // The switcher as the list's first row, so it scrolls
+                    // away with the cards. The section inset lines it up
+                    // with them sideways; the top margin below keeps it
+                    // where Coming Up and the loading state put it.
+                    sectionPicker
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listSectionSeparator(.hidden)
                     rows(entries, model: model)
                 }
                 .cardList()
+                .environment(\.defaultMinListHeaderHeight, 0)
+                .contentMargins(.top, 8, for: .scrollContent)
                 .pullToRefresh { await model.load() }
             } else {
-                UpNextShelves(entries: entries, model: model)
+                UpNextShelves(entries: entries, model: model, header: sectionPicker)
                     .pullToRefresh { await model.load() }
-                    .navigationDestination(for: Int64.self) { TitleDetailView(titleId: $0) }
             }
         } else {
-            switch model.state {
-            case .loading:
-                SkeletonList()
-            case .failed(let failure):
-                FailureView(failure: failure) { Task { await model.load() } }
-            default:
-                ContentUnavailableView(
-                    "Nothing on the go",
-                    systemImage: "play.tv",
-                    description: Text("Start a series and it will show up here.")
-                )
+            HomeStateScroll(header: sectionPicker) {
+                switch model.state {
+                case .loading:
+                    SkeletonList()
+                case .failed(let failure):
+                    FailureView(failure: failure) { Task { await model.load() } }
+                default:
+                    ContentUnavailableView(
+                        "Nothing on the go",
+                        systemImage: "play.tv",
+                        description: Text("Start a series and it will show up here.")
+                    )
+                }
             }
+            .pullToRefresh { await model.load() }
         }
     }
 
@@ -241,8 +289,37 @@ struct HomeView: View {
                         .tint(.accentColor)
                     }
                 }
+                // The swipe's action in a long-press menu too, where it can
+                // be found (HIG: Context menus, #229).
+                .upNextMenu(entry, model: model)
             }
         }
+    }
+}
+
+/// A loading, failed or empty state under the switcher, in a scroll view
+/// like the content it stands in for, so the large title shows and collapses
+/// the same way in every state and pull to refresh works there too.
+struct HomeStateScroll<Header: View, Content: View>: View {
+    let header: Header
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                header
+                    .padding(.horizontal)
+                content()
+                    // The skeleton is a List, which would otherwise draw its
+                    // own white box inside the tinted screen.
+                    .scrollContentBackground(.hidden)
+                    // A list or a centred message needs a height of its own
+                    // inside a scroll view.
+                    .containerRelativeFrame(.vertical) { height, _ in height * 0.8 }
+            }
+            .padding(.top, 8)
+        }
+        .background(Color.screenBackground)
     }
 }
 
@@ -373,13 +450,16 @@ private struct UpNextRow: View {
 /// and each queue row keeps its own Mark watched button; a swipe on a row of
 /// a scroll view is not a thing, and the button was always the way people
 /// found the action anyway.
-private struct UpNextShelves: View {
+private struct UpNextShelves<Header: View>: View {
     let entries: [UpNextResponse]
     let model: HomeModel
+    /// The Up Next / Coming Up switcher, scrolled with the shelves.
+    let header: Header
 
     /// How many series get a large card. Enough to swipe through, few enough
     /// that the queue below is still in reach.
-    static let heroCount = 5
+    // Computed: a generic type cannot have a stored static.
+    static var heroCount: Int { 5 }
 
     var body: some View {
         let hero = Array(entries.prefix(Self.heroCount))
@@ -387,6 +467,9 @@ private struct UpNextShelves: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                header
+                    .padding(.horizontal)
+
                 ShelfTitle("Continue watching")
                     .padding(.horizontal)
 
@@ -399,6 +482,9 @@ private struct UpNextShelves: View {
                             ) {
                                 Task { await model.markWatched(entry) }
                             }
+                            // Lifted with the card's own corners.
+                            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .upNextMenu(entry, model: model)
                             // One card and a slice of the next, so it is plain
                             // that the row scrolls.
                             // Capped, so a phone in landscape does not get a
@@ -426,6 +512,8 @@ private struct UpNextShelves: View {
                             ) {
                                 Task { await model.markWatched(entry) }
                             }
+                            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .upNextMenu(entry, model: model)
                             if entry.titleId != queue.last?.titleId {
                                 Divider().padding(.leading, 72)
                             }
@@ -535,13 +623,18 @@ private struct UpNextHeroCard: View {
             Text(entry.primaryTitle)
                 .font(.title3.bold())
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-            Text(episodeLine)
-                .font(.subheadline)
-                .opacity(0.85)
-                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            // The episode code is on the badge in the still's corner, so the
+            // line under the title only names the episode.
+            if let name = entry.nextEpisodeName {
+                Text(name)
+                    .font(.subheadline)
+                    .opacity(0.85)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            }
         }
     }
 
+    /// Code and name together, for VoiceOver, which skips the badge.
     private var episodeLine: String {
         entry.nextEpisodeName.map { "\(entry.nextEpisodeCode) · \($0)" } ?? entry.nextEpisodeCode
     }
@@ -609,5 +702,21 @@ private struct UpNextQueueRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
+    }
+}
+
+private extension View {
+
+    /// Long-press menu for an Up Next series (#229): the card's own action,
+    /// named with the episode it records.
+    func upNextMenu(_ entry: UpNextResponse, model: HomeModel) -> some View {
+        contextMenu {
+            Button {
+                Task { await model.markWatched(entry) }
+            } label: {
+                Label("Mark \(entry.nextEpisodeCode) watched", systemImage: "checkmark.circle")
+            }
+            .disabled(model.marking.contains(entry.titleId))
+        }
     }
 }

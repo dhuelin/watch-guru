@@ -54,7 +54,8 @@ class WatchlistOwnershipTest {
                 mock(WatchEventRepository.class),
                 mock(StreamingServiceRepository.class),
                 mock(CatalogService.class),
-                mock(CatalogText.class));
+                mock(CatalogText.class),
+                mock(com.dhuelin.dev.watchguru.tracking.repository.UnwatchedMarkRepository.class));
 
         AppUser owner = new AppUser("owner@example.com", "Owner");
         owner.setId(OWNER);

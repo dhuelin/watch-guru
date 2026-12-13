@@ -157,6 +157,24 @@ struct FeedCard: View {
             }
         }
         .padding(.vertical, 6)
+        // The card's actions in one long-press menu (#229).
+        .contextMenu {
+            Button(action: toggleLike) {
+                if likes.liked {
+                    Label("Unlike", systemImage: "heart.slash")
+                } else {
+                    Label("Like", systemImage: "heart")
+                }
+            }
+            if want == nil {
+                Button(action: wantToWatch) {
+                    Label("Add to watchlist", systemImage: "bookmark")
+                }
+            }
+            Button(action: openPerson) {
+                Label("View profile", systemImage: "person.crop.circle")
+            }
+        }
     }
 
     /// A heart and how many, as on every social feed: the lightest way to

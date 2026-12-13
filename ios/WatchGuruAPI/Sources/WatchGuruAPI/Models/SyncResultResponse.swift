@@ -12,7 +12,7 @@ public struct SyncResultResponse: Sendable, Codable, Hashable {
     public var failed: Int
     public var imported: Int
     public var problems: [String]
-    /** True when the sync carries on in the background; the counts are then empty and the newest of the status's recent runs shows its progress. Optional for apps talking to a backend that predates it */
+    /** True when the sync carries on in the background; the counts are then empty and the service's status shows when it ends. Optional for apps talking to a backend that predates it */
     public var running: Bool?
     public var skipped: Int
 

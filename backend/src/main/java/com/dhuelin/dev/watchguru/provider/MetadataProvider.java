@@ -86,4 +86,30 @@ public interface MetadataProvider {
             TitleType titleType, long providerId, String language, int limit) {
         return List.of();
     }
+
+    /** The other catalogues whose ids {@link #findByExternalId} can resolve. */
+    enum ExternalSource {
+        IMDB("imdb_id"),
+        TVDB("tvdb_id");
+
+        private final String tmdbName;
+
+        ExternalSource(String tmdbName) {
+            this.tmdbName = tmdbName;
+        }
+
+        public String tmdbName() {
+            return tmdbName;
+        }
+    }
+
+    /**
+     * The provider's own id for a title another catalogue knows by its id:
+     * how an export that names everything by TheTVDB or IMDb id is matched
+     * exactly rather than by name. Empty when the provider knows no title of
+     * that type under that id, or has no such lookup.
+     */
+    default java.util.Optional<Long> findByExternalId(TitleType titleType, ExternalSource source, String externalId) {
+        return java.util.Optional.empty();
+    }
 }

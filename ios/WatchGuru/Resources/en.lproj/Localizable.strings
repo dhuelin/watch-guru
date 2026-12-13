@@ -48,7 +48,6 @@
 "Episodes" = "Episodes";
 "Mark all up to here" = "Mark all up to here";
 "Mark season watched" = "Mark season watched";
-"Actions for %@" = "Actions for %@";
 "Shows the episode's details" = "Shows the episode's details";
 "No description yet." = "No description yet.";
 "Mark" = "Mark";
@@ -136,7 +135,7 @@
 "Bring in what you have already watched. Nothing is added to your library until you have seen what the file contains and said yes." = "Bring in what you have already watched. Nothing is added to your library until you have seen what the file contains and said yes.";
 "Choose a file" = "Choose a file";
 "Files this reads" = "Files this reads";
-"IMDb (Lists or Ratings → Export), Letterboxd (Settings → Import & Export), Netflix (Viewing activity → Download all), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick." = "IMDb (Lists or Ratings → Export), Letterboxd (Settings → Import & Export), Netflix (Viewing activity → Download all), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick.";
+"IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick." = "IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick.";
 "Import" = "Import";
 "Import a watch history" = "Import a watch history";
 "Import another file" = "Import another file";
@@ -227,6 +226,7 @@
 "Always know which episode you're on." = "Always know which episode you're on.";
 "Track films and series, see where to stream them, and share what you watch with friends." = "Track films and series, see where to stream them, and share what you watch with friends.";
 "Sign in with Apple" = "Sign in with Apple";
+"Sign in with Google" = "Sign in with Google";
 "Watch Guru" = "Watch Guru";
 
 /* MARK: Stats */
@@ -255,7 +255,10 @@
 "That sync did not work. Try again." = "That sync did not work. Try again.";
 "Syncing your Plex history…" = "Syncing your Plex history…";
 "Read %lld of %lld viewings, %lld recorded so far" = "Read %lld of %lld viewings, %lld recorded so far";
-"Syncing also runs by itself every 15 minutes." = "Syncing also runs by itself every 15 minutes.";
+"Syncs by itself when you open the app and once a night. Nothing you have watched is ever unmarked by a sync." = "Syncs by itself when you open the app and once a night. Nothing you have watched is ever unmarked by a sync.";
+"Full sync" = "Full sync";
+"Read your whole Plex history again?" = "Read your whole Plex history again?";
+"This can take a few minutes. Anything missing is added and what you have already watched stays as it is." = "This can take a few minutes. Anything missing is added and what you have already watched stays as it is.";
 "Remote Access must be on in your Plex server's settings, so Watch Guru can reach it." = "Remote Access must be on in your Plex server's settings, so Watch Guru can reach it.";
 "Use a webhook instead" = "Use a webhook instead";
 "Watch Guru keeps the access Plex gives it encrypted, reads only your own viewing history, and never your password. Disconnecting signs it out at Plex as well as here." = "Watch Guru keeps the access Plex gives it encrypted, reads only your own viewing history, and never your password. Disconnecting signs it out at Plex as well as here.";
@@ -310,7 +313,6 @@
 "Required: this server sends one webhook for everybody on it, so the username is what separates your viewing from theirs." = "Required: this server sends one webhook for everybody on it, so the username is what separates your viewing from theirs.";
 "The username is only needed if other people watch things on the same server. Without it, only viewing your server marks as yours is recorded." = "The username is only needed if other people watch things on the same server. Without it, only viewing your server marks as yours is recorded.";
 "Specials" = "Specials";
-"1 viewing" = "1 viewing";
 "No viewing recorded in this period." = "No viewing recorded in this period.";
 "Minutes watched by month: " = "Minutes watched by month: ";
 
@@ -441,7 +443,6 @@
 "Only people who follow you can receive it." = "Only people who follow you can receive it.";
 "Recommend" = "Recommend";
 "Recommend %@" = "Recommend %@";
-"Recommended to 1 person" = "Recommended to 1 person";
 "Recommended to %lld people" = "Recommended to %lld people";
 "Recommended to you" = "Recommended to you";
 "%lld new" = "%lld new";
@@ -451,6 +452,12 @@
 "When people you follow recommend something to you, it shows up here." = "When people you follow recommend something to you, it shows up here.";
 "You've sent a lot of recommendations today. Please try again tomorrow." = "You've sent a lot of recommendations today. Please try again tomorrow.";
 "You can choose up to %lld people." = "You can choose up to %lld people.";
+"Search your followers" = "Search your followers";
+"None of your followers match “%@”." = "None of your followers match “%@”.";
+"%lld chosen" = "%lld chosen";
+"Add %@ to your watchlist" = "Add %@ to your watchlist";
+"%@ is blocked" = "%@ is blocked";
+"Do you also want to report them? Reports go to our moderators, who check them within 24 hours." = "Do you also want to report them? Reports go to our moderators, who check them within 24 hours.";
 "Open %@'s profile" = "Open %@'s profile";
 "Share what you watch" = "Share what you watch";
 "Share what I watch" = "Share what I watch";
@@ -504,8 +511,6 @@
 "Change what you agreed to for ads." = "Change what you agreed to for ads.";
 
 /* Quizzes (#90, step 4) */
-"1 player" = "1 player";
-"1 question" = "1 question";
 "3 to 15 questions, each with 2 to 4 answers. Mark the right one. Everybody in Friends can take it, so keep to the community guidelines." = "3 to 15 questions, each with 2 to 4 answers. Mark the right one. Everybody in Friends can take it, so keep to the community guidelines.";
 "Add answer" = "Add answer";
 "Add question" = "Add question";
@@ -576,8 +581,6 @@
    shown through Text(String), a ternary or a `+`, which SwiftUI shows verbatim,
    so the call sites changed as well as this file. */
 "Poster for %@" = "Poster for %@";
-"Collapse %@" = "Collapse %@";
-"Expand %@" = "Expand %@";
 "Mark %@ unwatched" = "Mark %@ unwatched";
 "Mark %@ watched" = "Mark %@ watched";
 "Airs %@" = "Airs %@";
@@ -595,10 +598,8 @@
 "Checked %@" = "Checked %@";
 "Marking an episode will show it here." = "Marking an episode will show it here.";
 "No viewing matches that search." = "No viewing matches that search.";
-"That did not work" = "That did not work";
 "That could not be saved. Please try again." = "That could not be saved. Please try again.";
 "Last synced %@" = "Last synced %@";
-"Recorded 1 viewing." = "Recorded 1 viewing.";
 "Recorded %lld viewings." = "Recorded %lld viewings.";
 "Could not be matched: %@" = "Could not be matched: %@";
 "Region" = "Region";
@@ -618,6 +619,8 @@
 "That sign-in could not be completed. Please try again." = "That sign-in could not be completed. Please try again.";
 "Apple did not return an identity token." = "Apple did not return an identity token.";
 "Signed in with Apple, but Watch Guru couldn't start a session. Please try again." = "Signed in with Apple, but Watch Guru couldn't start a session. Please try again.";
+"Couldn't sign in with Google. Please try again." = "Couldn't sign in with Google. Please try again.";
+"Signed in with Google, but Watch Guru couldn't start a session. Please try again." = "Signed in with Google, but Watch Guru couldn't start a session. Please try again.";
 "Your session expired. Please sign in again." = "Your session expired. Please sign in again.";
 "By month" = "By month";
 "Most watched" = "Most watched";
@@ -637,7 +640,6 @@
 "Syncing also runs by itself every couple of hours." = "Syncing also runs by itself every couple of hours.";
 "This opens trakt.tv. Approve there and you come straight back here." = "This opens trakt.tv. Approve there and you come straight back here.";
 "Approve the connection in your browser, then come back here." = "Approve the connection in your browser, then come back here.";
-"1 change waiting to sync" = "1 change waiting to sync";
 "%lld changes waiting to sync" = "%lld changes waiting to sync";
 "Suggested" = "Suggested";
 "All countries" = "All countries";
@@ -788,7 +790,6 @@
 "%@ watched this" = "%@ watched this";
 "%@ and %@ watched this" = "%1$@ and %2$@ watched this";
 "%@ and %lld others watched this" = "%1$@ and %2$lld others watched this";
-"1 episode" = "1 episode";
 
 /* Community quizzes (#151) */
 "Easy" = "Easy";
@@ -840,8 +841,6 @@
 "Discard your changes?" = "Discard your changes?";
 "Spoilers" = "Spoilers";
 "Hidden" = "Hidden";
-"1 star" = "1 star";
-"Rated %@ of 5 by 1 player" = "Rated %@ of 5 by 1 player";
 "This quiz goes up to season %lld, and you haven't watched that far yet." = "This quiz goes up to season %lld, and you haven't watched that far yet.";
 "Friends is not available" = "Friends is not available";
 "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev.";
@@ -863,6 +862,141 @@
 "%lld selected" = "%lld selected";
 "On your watchlist" = "On your watchlist";
 "Remove %lld titles from your library?" = "Remove %lld titles from your library?";
-"Remove 1 title from your library?" = "Remove 1 title from your library?";
 "Their status and your ratings go with them. Your viewing history is kept." = "Their status and your ratings go with them. Your viewing history is kept.";
 "Nothing watched" = "Nothing watched";
+
+/* TV Time import (#175) */
+"Matching titles… %lld of %lld" = "Matching titles… %lld of %lld";
+"The import stopped part-way. Import the same file again to add the rest; nothing is added twice." = "The import stopped part-way. Import the same file again to add the rest; nothing is added twice.";
+"Read as a TV Time export" = "Read as a TV Time export";
+"Goes to your Watchlist" = "Goes to your Watchlist";
+"Importing… %lld of %lld" = "Importing… %lld of %lld";
+"Matching stopped part-way. Choose the file again to carry on; nothing has been added yet." = "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.";
+
+/* Import summary (#181) */
+"Hide the list" = "Hide the list";
+"Review the list (%lld)" = "Review the list (%lld)";
+"Not found (%lld)" = "Not found (%lld)";
+"Across shows" = "Across shows";
+"Titles" = "Titles";
+"For your Watchlist" = "For your Watchlist";
+"Show the list" = "Show the list";
+"Expanded" = "Expanded";
+"Collapsed" = "Collapsed";
+
+/* Search scopes and recent searches (#227) */
+"Clear recent searches" = "Clear recent searches";
+"Recent" = "Recent";
+
+/* Library search and sort (#228) */
+"Recently added" = "Recently added";
+"Title" = "Title";
+"Release date" = "Release date";
+"Grid" = "Grid";
+"View options" = "View options";
+
+/* Undo after marking watched (#224) */
+"Undo" = "Undo";
+"Undone" = "Undone";
+"%@. Undo is available." = "%@. Undo is available.";
+"Marked %@ watched" = "Marked %@ watched";
+"Marked %@ of %@ watched" = "Marked %1$@ of %2$@ watched";
+"Marked %lld episodes watched" = "Marked %lld episodes watched";
+"Marked %lld episodes of %@ watched" = "Marked %1$lld episodes of %2$@ watched";
+"Couldn't undo that. Try again from the title." = "Couldn't undo that. Try again from the title.";
+
+/* Long-press menus (#229) */
+"Unlike" = "Unlike";
+"View profile" = "View profile";
+
+/* Series bell asks for notification permission (#225) */
+"Notifications are off" = "Notifications are off";
+"To hear about new episodes, allow notifications for Watch Guru in Settings." = "To hear about new episodes, allow notifications for Watch Guru in Settings.";
+
+/* iOS polish (#234) */
+"Couldn't update the server" = "Couldn't update the server";
+"Import stopped" = "Import stopped";
+"Couldn't update Trakt" = "Couldn't update Trakt";
+"Couldn't save notification settings" = "Couldn't save notification settings";
+"Couldn't update your Plex account" = "Couldn't update your Plex account";
+
+/* MARK: Bring your history (#254) */
+"Coming from TV Time, Trakt or Letterboxd?" = "Coming from TV Time, Trakt or Letterboxd?";
+"Bring your history" = "Bring your history";
+"Start with everything you have already watched. A file shows what it adds before anything is saved." = "Start with everything you have already watched. A file shows what it adds before anything is saved.";
+"TV Time" = "TV Time";
+"The files you exported before TV Time closed, or from TV Time Out" = "The files you exported before TV Time closed, or from TV Time Out";
+"Letterboxd" = "Letterboxd";
+"Settings › Import & Export on letterboxd.com, the ZIP as it is" = "Settings › Import & Export on letterboxd.com, the ZIP as it is";
+"Connect your account; your history keeps syncing" = "Connect your account; your history keeps syncing";
+"IMDb, Netflix or a CSV file" = "IMDb, Netflix or a CSV file";
+"Export it from the site, then choose the file here" = "Export it from the site, then choose the file here";
+
+/* Custom lists (#256). */
+"Add to list" = "Add to list";
+"Add note" = "Add note";
+"Edit note" = "Edit note";
+"Choose Add to list on a title's page, or press and hold a title in your library." = "Choose Add to list on a title's page, or press and hold a title in your library.";
+"Create" = "Create";
+"Delete list" = "Delete list";
+"Delete %@?" = "Delete %@?";
+"Description (optional)" = "Description (optional)";
+"Edit list" = "Edit list";
+"Edit name and description" = "Edit name and description";
+"Gather titles for a mood, a season or a friend. Make as many lists as you like." = "Gather titles for a mood, a season or a friend. Make as many lists as you like.";
+"Lists" = "Lists";
+"New list" = "New list";
+"No lists yet" = "No lists yet";
+"No titles yet" = "No titles yet";
+"Puts the title on this list" = "Puts the title on this list";
+"Remove from list" = "Remove from list";
+"Takes the title off this list" = "Takes the title off this list";
+"The titles stay in your library." = "The titles stay in your library.";
+"Why it's on the list" = "Why it's on the list";
+"%lld titles" = "%lld titles";
+
+/* Share cards (#257) */
+"Longest streak: %lld days" = "Longest streak: %lld days";
+"Top genres" = "Top genres";
+"Just watched %@, tracked with Watch Guru." = "Just watched %@, tracked with Watch Guru.";
+"My favourite four" = "My favourite four";
+"My favourite four, on Watch Guru." = "My favourite four, on Watch Guru.";
+"Share favourite four" = "Share favourite four";
+
+/* Web profile (#258) */
+"Show my profile on the web" = "Show my profile on the web";
+"On the web" = "On the web";
+"Not available with “Only me”. Choose who can follow you above." = "Not available with “Only me”. Choose who can follow you above.";
+"Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it." = "Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it.";
+"Share profile" = "Share profile";
+
+/* Sharing a list (#295) */
+"Share list" = "Share list";
+"Share list…" = "Share list…";
+"Stop sharing" = "Stop sharing";
+"Share this list?" = "Share this list?";
+"Anyone signed in to Watch Guru who has the link can see this list, its notes, and your Friends name and handle. You can stop sharing at any time." = "Anyone signed in to Watch Guru who has the link can see this list, its notes, and your Friends name and handle. You can stop sharing at any time.";
+"Shared list" = "Shared list";
+"Your list" = "Your list";
+"By %@ (@%@)" = "By %1$@ (@%2$@)";
+"By %@" = "By %@";
+"Stop sharing this list?" = "Stop sharing this list?";
+"The link stops working for everyone who has it. Sharing again makes a new link." = "The link stops working for everyone who has it. Sharing again makes a new link.";
+"This list is no longer shared" = "This list is no longer shared";
+"Ask whoever sent it for a new link." = "Ask whoever sent it for a new link.";
+
+/* Trakt: two-way Watchlist sync (#305) */
+"Sync Watchlist" = "Sync Watchlist";
+"Watchlist synced %@" = "Watchlist synced %@";
+"Keeps your Watchlist and your Trakt watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist." = "Keeps your Watchlist and your Trakt watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist.";
+"Added to your Watchlist: %lld" = "Added to your Watchlist: %lld";
+"Taken off your Watchlist: %lld" = "Taken off your Watchlist: %lld";
+"Added to Trakt: %lld" = "Added to Trakt: %lld";
+"Taken off Trakt: %lld" = "Taken off Trakt: %lld";
+"Nothing to change" = "Nothing to change";
+"Syncing" = "Syncing";
+"Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be." = "Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be.";
+"Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here.";
+"Some titles on your Trakt watchlist could not be found and were left out." = "Some titles on your Trakt watchlist could not be found and were left out.";
+"The last Watchlist sync with Trakt did not work. The next sync tries again." = "The last Watchlist sync with Trakt did not work. The next sync tries again.";
+"Couldn't change Sync Watchlist. Try again." = "Couldn't change Sync Watchlist. Try again.";

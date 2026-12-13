@@ -89,7 +89,7 @@ struct EpisodeDetailView: View {
                 )
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .prominentAction()
             .tint(episode.watched ? .gray : .accentColor)
             .controlSize(.large)
             .disabled(isMarking)

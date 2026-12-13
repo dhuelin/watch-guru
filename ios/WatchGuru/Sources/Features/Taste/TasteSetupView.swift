@@ -29,9 +29,12 @@ struct TasteSetupView: View {
             if let model {
                 switch step {
                 case .welcome:
-                    TasteWelcomeStep(model: model, next: { go(.picks) }, skip: { Task { await close(skipped: true) } })
+                    TasteWelcomeStep(model: model, next: { go(.picks) }, skip: { close(skipped: true) })
                 case .picks:
-                    TastePicksStep(model: model, back: firstStep == .welcome ? { go(.welcome) } : nil) {
+                    // From Profile the picks are the first step, so their
+                    // corner button closes the setup instead of going back.
+                    TastePicksStep(model: model, closes: firstStep != .welcome,
+                                   back: { if firstStep == .welcome { go(.welcome) } else { close(skipped: false) } }) {
                         Task { await model.savePicks() }
                         go(.deck)
                     }
@@ -42,7 +45,7 @@ struct TasteSetupView: View {
                     }
                 case .summary:
                     TasteSummaryStep(model: model, firstTime: firstStep == .welcome, keepSwiping: { go(.deck) }) {
-                        Task { await close(skipped: false) }
+                        close(skipped: false)
                     }
                 }
             } else {
@@ -65,14 +68,19 @@ struct TasteSetupView: View {
         withAnimation(.easeInOut(duration: 0.25)) { step = next }
     }
 
-    private func close(skipped: Bool) async {
-        if let model {
-            await model.finish()
-            UsageAnalytics.log(skipped ? .tasteSetupSkipped : .tasteSetupFinished)
-        }
-        // Home lists what is in the library; the deck just changed it.
-        session.watchRevision += 1
+    /// Closes at once. The last swipes and "finished" reach the server
+    /// afterwards: waiting for them first left the screen stuck on a slow or
+    /// failing connection, with no other way out (#216).
+    private func close(skipped: Bool) {
+        UsageAnalytics.log(skipped ? .tasteSetupSkipped : .tasteSetupFinished)
         onClose()
+        guard let model else { return }
+        Task { [session] in
+            await model.drain()
+            // Home lists what is in the library; the deck just changed it.
+            session.watchRevision += 1
+            await model.finish()
+        }
     }
 }
 
@@ -83,6 +91,7 @@ private struct TasteWelcomeStep: View {
     let model: TasteSetupModel
     let next: () -> Void
     let skip: () -> Void
+    @State private var bringingHistory = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -126,16 +135,32 @@ private struct TasteWelcomeStep: View {
             Button(action: next) {
                 Text("Get started").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .prominentAction()
             .controlSize(.large)
             .buttonBorderShape(.capsule)
             .padding(.top, 12)
+            // Somebody switching apps (#254) brings their history first, so
+            // the deck does not ask about titles they already logged. Right
+            // under the primary action, as the secondary choice, not fine print.
+            Button {
+                bringingHistory = true
+            } label: {
+                Text("Coming from TV Time, Trakt or Letterboxd?")
+                    .font(.subheadline.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .padding(.top, 4)
             Text("Takes about two minutes. You can do it again in Profile.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
-                .padding(.top, 10)
+                .padding(.top, 4)
+        }
+        .sheet(isPresented: $bringingHistory) {
+            BringHistoryView()
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 16)
@@ -190,20 +215,20 @@ private struct GestureHint: View {
 private struct TastePicksStep: View {
 
     @Bindable var model: TasteSetupModel
-    let back: (() -> Void)?
+    /// The corner button closes the setup rather than going back a step.
+    let closes: Bool
+    let back: () -> Void
     let next: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                if let back {
-                    Button(action: back) {
-                        Image(systemName: "chevron.backward")
-                            .font(.title3.weight(.semibold))
-                            .frame(minWidth: 44, minHeight: 44)
-                    }
-                    .accessibilityLabel("Back")
+                Button(action: back) {
+                    Image(systemName: closes ? "xmark" : "chevron.backward")
+                        .font(.title3.weight(.semibold))
+                        .frame(minWidth: 44, minHeight: 44)
                 }
+                .accessibilityLabel(closes ? Text("Close") : Text("Back"))
                 Spacer()
                 Button("No preference", action: next)
                     .foregroundStyle(.secondary)
@@ -246,7 +271,7 @@ private struct TastePicksStep: View {
             Button(action: next) {
                 Text("Start swiping").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .prominentAction()
             .controlSize(.large)
             .buttonBorderShape(.capsule)
             .padding(.top, 12)
@@ -267,7 +292,7 @@ private struct TastePicksStep: View {
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
-                .foregroundStyle(on ? Color.white : Color.primary)
+                .foregroundStyle(on ? Color.onAccent : Color.primary)
                 .background(on ? Color.accentColor : Color.clear, in: Capsule())
                 .overlay(Capsule().strokeBorder(on ? Color.accentColor : Color.secondary.opacity(0.4)))
         }
@@ -388,7 +413,7 @@ private struct TasteSummaryStep: View {
             Button(action: done) {
                 (firstTime ? Text("Go to Up Next") : Text("Done")).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .prominentAction()
             .controlSize(.large)
             .buttonBorderShape(.capsule)
             .padding(.top, 12)

@@ -78,11 +78,15 @@ class WatchGuruApplicationTests {
                 "title_availability",
                 "title_genre",
                 "title_translation",
+                "unwatched_mark",
                 "user_block",
+                "user_list",
+                "user_list_item",
                 "user_report",
                 "viewing_like",
                 "watch_event",
-                "watchlist_item");
+                "watchlist_item",
+                "watchlist_sync");
     }
 
     @Test

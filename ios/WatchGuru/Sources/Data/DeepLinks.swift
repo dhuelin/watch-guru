@@ -1,0 +1,86 @@
+import Foundation
+import Observation
+
+/// Links into the app: `watchguru://titles/{id}`, optionally followed by
+/// `/episodes/{id}` (#225, #226), `watchguru://lists/shared/{token}`, a
+/// list somebody shared (#295), and `watchguru://coming-up`, the release
+/// calendar on Home, from the Coming up widget (#281).
+///
+/// Opened from three places that cannot share an owner: a tapped notification
+/// (on the app delegate, which UIKit constructs), the widget and any other URL
+/// (`onOpenURL`). Hence a shared box, like `PushTokens`. Home watches it and
+/// shows the title; the episode part is accepted and not used yet, since the
+/// title screen already offers the next episode.
+@MainActor
+@Observable
+final class DeepLinks {
+
+    static let shared = DeepLinks()
+
+    /// A title waiting to be shown, cleared by whoever shows it.
+    var pendingTitleId: Int64?
+    /// A shared list waiting to be shown, cleared by whoever shows it.
+    var pendingSharedList: SharedListLink?
+    /// Coming up waiting to be shown, cleared by Home when it shows it.
+    var pendingComingUp = false
+
+    private init() {}
+
+    /// Whether a URL is one of ours. True even if its title id is malformed,
+    /// so the caller does not hand it to another handler.
+    nonisolated static func isOurs(_ url: URL) -> Bool {
+        url.scheme == "watchguru"
+    }
+
+    /// Queues the title a link points to. - Returns: whether it was understood.
+    @discardableResult
+    func open(_ url: URL) -> Bool {
+        if Self.isComingUp(url) {
+            pendingComingUp = true
+            return true
+        }
+        if let token = Self.sharedListToken(in: url) {
+            pendingSharedList = SharedListLink(token: token)
+            return true
+        }
+        guard let id = Self.titleId(in: url) else { return false }
+        pendingTitleId = id
+        return true
+    }
+
+    /// The token in `watchguru://lists/shared/{token}`, or nil. Tokens are
+    /// URL-safe Base64, so anything else is not one.
+    nonisolated static func sharedListToken(in url: URL) -> String? {
+        guard isOurs(url), url.host() == "lists" else { return nil }
+        let parts = url.pathComponents.filter { $0 != "/" }
+        guard parts.count == 2, parts[0] == "shared" else { return nil }
+        let token = parts[1]
+        let allowed = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+        guard (16...64).contains(token.count), token.allSatisfy(allowed.contains) else { return nil }
+        return token
+    }
+
+    /// The web address that hands a shared list over to the app (website/).
+    nonisolated static func sharedListURL(token: String) -> URL? {
+        URL(string: "https://watchguru.huelin.dev/l/" + token)
+    }
+
+    /// Whether a URL is `watchguru://coming-up`.
+    nonisolated static func isComingUp(_ url: URL) -> Bool {
+        isOurs(url) && url.host() == "coming-up"
+    }
+
+    /// The title id in `watchguru://titles/{id}[/episodes/{id}]`, or nil.
+    nonisolated static func titleId(in url: URL) -> Int64? {
+        guard isOurs(url), url.host() == "titles" else { return nil }
+        let parts = url.pathComponents.filter { $0 != "/" }
+        guard let first = parts.first else { return nil }
+        return Int64(first)
+    }
+}
+
+/// A shared list to open, as a sheet item.
+struct SharedListLink: Identifiable, Hashable {
+    let token: String
+    var id: String { token }
+}

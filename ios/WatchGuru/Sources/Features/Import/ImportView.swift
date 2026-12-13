@@ -39,7 +39,7 @@ struct ImportView: View {
             guard case .success(let urls) = result, let url = urls.first, let model else { return }
             Task { await model.fileChosen(url) }
         }
-        .alert("That did not work", isPresented: Binding(
+        .alert("Import stopped", isPresented: Binding(
             get: { model?.failureMessage != nil },
             set: { if !$0 { model?.failureMessage = nil } }
         )) {
@@ -55,7 +55,7 @@ struct ImportView: View {
     /// `.data` is last and deliberate: several providers hand back a `.csv`
     /// with no better type than that, and a picker greying out the file
     /// somebody just downloaded is a dead end with no explanation.
-    private static let readableTypes: [UTType] = [.commaSeparatedText, .plainText, .text, .data]
+    private static let readableTypes: [UTType] = [.commaSeparatedText, .json, .zip, .plainText, .text, .data]
 
     @ViewBuilder
     private func content(model: ImportModel) -> some View {
@@ -64,8 +64,16 @@ struct ImportView: View {
             chooseFile
         case .reading:
             busy("Reading the file…")
+        case .matching(let done, let total):
+            // A TV Time export is hundreds of titles, matched a batch at a
+            // time; a count that moves says it has not stalled.
+            busy("Matching titles… \(done) of \(total)")
         case .committing:
-            busy("Importing…")
+            if let progress = model.commitProgress, progress.total > ImportModel.commitSlice {
+                busy("Importing… \(progress.done) of \(progress.total)")
+            } else {
+                busy("Importing…")
+            }
         case .previewing(let preview):
             PreviewList(preview: preview, model: model)
         case .finished(let result):
@@ -80,7 +88,7 @@ struct ImportView: View {
                 Button("Choose a file") { picking = true }
             }
             Section("Files this reads") {
-                Text("IMDb (Lists or Ratings → Export), Letterboxd (Settings → Import & Export), Netflix (Viewing activity → Download all), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick.")
+                Text("IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -124,16 +132,43 @@ struct ImportView: View {
     }
 }
 
-/// The file, as a list the user can disagree with.
+/// The file, as a summary and one button.
 ///
-/// Rows are grouped by what they need from the reader rather than left in file
-/// order: a matched row needs a glance, an ambiguous one needs a decision, and
-/// an unmatched one needs nothing at all. Interleaved, the decisions hide among
-/// four hundred rows that do not need any.
+/// Nobody wants to read ten thousand episode rows to agree with them, so what
+/// matched is counted rather than listed, and the list sits behind a tap for
+/// the rare wrong match. Only what needs the reader is shown open: a choice
+/// between titles. What was not found is counted, with the details a tap away.
 private struct PreviewList: View {
 
     let preview: ImportPreviewResponse
     let model: ImportModel
+
+    /// Split once: a TV Time preview is ten thousand rows, and filtering them
+    /// three times on every redraw is a visible stutter.
+    private let matched: [ImportRowResponse]
+    private let ambiguous: [ImportRowResponse]
+    private let unmatched: [ImportRowResponse]
+
+    @State private var showingMatched = false
+    @State private var showingUnmatched = false
+
+    init(preview: ImportPreviewResponse, model: ImportModel) {
+        self.preview = preview
+        self.model = model
+        var matched: [ImportRowResponse] = []
+        var ambiguous: [ImportRowResponse] = []
+        var unmatched: [ImportRowResponse] = []
+        for row in preview.rows {
+            switch row.status {
+            case .matched: matched.append(row)
+            case .ambiguous: ambiguous.append(row)
+            case .unmatched: unmatched.append(row)
+            }
+        }
+        self.matched = matched
+        self.ambiguous = ambiguous
+        self.unmatched = unmatched
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -171,20 +206,52 @@ private struct PreviewList: View {
 
                 if !matched.isEmpty {
                     Section("Ready to import") {
-                        ForEach(matched, id: \.sourceRef) { row in
-                            MatchedRow(row: row, model: model)
+                        // Every selected row, including a choice made above.
+                        let summary = model.summary(of: preview.rows)
+                        if summary.isEmpty {
+                            Text("Nothing selected").foregroundStyle(.secondary)
+                        }
+                        if summary.episodes > 0 {
+                            LabeledContent("Episodes", value: summary.episodes.formatted())
+                            LabeledContent("Across shows", value: summary.shows.formatted())
+                        }
+                        if summary.titles > 0 {
+                            LabeledContent("Titles", value: summary.titles.formatted())
+                        }
+                        if summary.watchlist > 0 {
+                            LabeledContent("For your Watchlist", value: summary.watchlist.formatted())
+                        }
+                        Button(showingMatched ? "Hide the list" : "Review the list (\(matched.count))") {
+                            showingMatched.toggle()
+                        }
+                        .accessibilityValue(showingMatched ? Text("Expanded") : Text("Collapsed"))
+                        if showingMatched {
+                            ForEach(matched, id: \.sourceRef) { row in
+                                MatchedRow(row: row, model: model)
+                            }
                         }
                     }
                 }
 
                 if !unmatched.isEmpty {
                     Section {
-                        ForEach(unmatched, id: \.sourceRef) { row in
-                            Text(Self.label(for: row))
+                        Button(showingUnmatched ? "Hide the list" : "Show the list") {
+                            showingUnmatched.toggle()
+                        }
+                        .accessibilityValue(showingUnmatched ? Text("Expanded") : Text("Collapsed"))
+                        if showingUnmatched {
+                            ForEach(unmatched, id: \.sourceRef) { row in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(Self.label(for: row))
+                                    if let note = row.note {
+                                        Text(note).font(.footnote)
+                                    }
+                                }
                                 .foregroundStyle(.secondary)
+                            }
                         }
                     } header: {
-                        Text("Not found")
+                        Text("Not found (\(unmatched.count))")
                     } footer: {
                         Text("These could not be matched to a title, so they cannot be imported. Nothing is lost — you can add them by hand later.")
                     }
@@ -210,9 +277,6 @@ private struct PreviewList: View {
         }
     }
 
-    private var matched: [ImportRowResponse] { preview.rows.filter { $0.status == .matched } }
-    private var ambiguous: [ImportRowResponse] { preview.rows.filter { $0.status == .ambiguous } }
-    private var unmatched: [ImportRowResponse] { preview.rows.filter { $0.status == .unmatched } }
 
     private func notes(_ title: LocalizedStringKey, _ lines: [String]) -> some View {
         Section(title) {
@@ -239,6 +303,7 @@ private struct PreviewList: View {
         case .imdb: return "Read as an IMDb export"
         case .letterboxd: return "Read as a Letterboxd export"
         case .netflix: return "Read as a Netflix export"
+        case .tvTime: return "Read as a TV Time export"
         case .unknown: return "Read as an unrecognised file"
         }
     }
@@ -276,6 +341,11 @@ private struct MatchedRow: View {
     /// Episode, date, rating, and anything the matcher wants to say.
     static func detail(for row: ImportRowResponse) -> String? {
         var parts: [String] = []
+        // The server marks a "want to watch" row by its reference; it is
+        // added to the Watchlist and records no viewing.
+        if row.sourceRef.hasPrefix("watchlist:") {
+            parts.append(String(localized: "Goes to your Watchlist"))
+        }
         if let code = row.episodeCode { parts.append(code) }
         if let watchedAt = row.watchedAt {
             parts.append(watchedAt.formatted(date: .abbreviated, time: .omitted))

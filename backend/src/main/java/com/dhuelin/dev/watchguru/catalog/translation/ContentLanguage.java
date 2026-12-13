@@ -34,8 +34,10 @@ import java.util.Set;
  * translation of the catalogue each time.
  *
  * <p>Codes are reduced to their primary subtag: {@code pt-BR} is {@code pt}.
- * Right for the languages shipped so far; a language whose regional variants
- * TMDB translates separately (Portuguese, Chinese) would need the region kept,
+ * Portuguese works because the apps ship only Brazilian Portuguese and
+ * {@code TmdbMetadataProvider.tmdbLanguage} asks TMDB for {@code pt-BR}. A
+ * language shipped in two regional variants (European Portuguese next to
+ * Brazilian, Simplified and Traditional Chinese) would need the region kept,
  * and the translation tables keyed on it.
  */
 @Component

@@ -40,9 +40,17 @@ final class TraktModel {
         do {
             let status = try await client.traktStatus()
             state = .content(status)
+            followIfRunning()
         } catch {
             state = .failed(error)
         }
+    }
+
+    /// Starts following a sync the server says is running, unless already
+    /// following one: back on the screen mid-sync, the spinner must still end.
+    private func followIfRunning() {
+        guard followTask == nil, state.value?.watchlistSync.running == true else { return }
+        followTask = Task { await self.followWatchlistSync() }
     }
 
     /// - Returns: where to send the user to approve, or nil if it could not start.
@@ -86,10 +94,18 @@ final class TraktModel {
             // Hoisted for the region based isolation checker; see syncNow.
             let status = try await client.completeTrakt(code: parameters.code, state: parameters.state)
             state = .content(status)
+            firstSyncPending = status.account?.lastSyncAt == nil
         } catch {
             failureMessage = String(localized: "Trakt did not finish connecting. Start again from here.")
+            return
         }
     }
+
+    /// Set when a new connection has never synced. The view then syncs at
+    /// once rather than leaving it to the next scheduled run (#254): somebody
+    /// connecting during setup is about to be asked about titles, and should
+    /// not be asked about ones they already logged on Trakt.
+    var firstSyncPending = false
 
     /// The code and state from `watchguru://trakt/callback?code=…&state=…`, or
     /// nil for anything else.
@@ -125,12 +141,75 @@ final class TraktModel {
             // what broke the iOS build last time. TitleDetailModel has the
             // long version of this note.
             let result = try await client.syncTrakt()
+            if result.running == true {
+                // A sync was already going (the switch's first one, say):
+                // follow that instead of reporting counts it has not made.
+                await load()
+                // Already over by now (a quick one): nothing will follow it,
+                // so let the library reload here.
+                if followTask == nil { onSyncFinished?() }
+                return
+            }
             lastSync = result
             onSyncFinished?()
             await load()
         } catch {
             failureMessage = "That sync did not work. Try again."
         }
+    }
+
+    /// Turns two-way Watchlist sync on or off (#305). Turning it on starts
+    /// the first sync on the server in the background; this follows it until
+    /// it has run, then lets the library reload.
+    func setWatchlistSync(_ enabled: Bool) async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+
+        do {
+            // Hoisted for the region based isolation checker; see syncNow.
+            let status = try await client.setTraktWatchlistSync(enabled: enabled)
+            state = .content(status)
+        } catch {
+            // The server may have changed it anyway (a timeout after the
+            // fact), so show what it holds now rather than guess.
+            failureMessage = String(localized: "Couldn't change Sync Watchlist. Try again.")
+            await load()
+            return
+        }
+        if enabled {
+            // Not awaited: the switch is usable again while the first sync runs.
+            followIfRunning()
+        }
+    }
+
+    /// Follows a running sync, set off by the switch.
+    private var followTask: Task<Void, Never>?
+
+    /// Stops following, for a screen that has gone.
+    func stopFollowing() {
+        followTask?.cancel()
+        followTask = nil
+    }
+
+    /// Looks every two seconds (every fifteen after five minutes, for a long
+    /// first sync) until the server says no sync is running, then lets the
+    /// library reload. Any Trakt sync counts, with the switch on or off: Sync
+    /// now waits for it. A failed look is skipped rather than shown: the
+    /// screen already says what it knows. Leaving the screen stops it.
+    private func followWatchlistSync() async {
+        var looks = 0
+        while state.value?.watchlistSync.running == true {
+            looks += 1
+            try? await Task.sleep(for: .seconds(looks <= 150 ? 2 : 15))
+            if Task.isCancelled { return }
+            if let status = try? await client.traktStatus() {
+                state = .content(status)
+            }
+        }
+        if Task.isCancelled { return }
+        followTask = nil
+        onSyncFinished?()
     }
 
     func disconnect() async {

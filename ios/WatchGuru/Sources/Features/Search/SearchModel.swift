@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Observation
 import WatchGuruAPI
 
@@ -11,13 +12,13 @@ private let debounceInterval = Duration.milliseconds(300)
 final class SearchModel {
 
     private(set) var state: ViewState<[SearchHit]> = .empty
-    private(set) var added: Set<Int64> = []
-    /// Provider ids with an add in flight, so a second tap cannot send a second
+    private(set) var added: Set<ProviderTitle> = []
+    /// Titles with an add in flight, so a second tap cannot send a second
     /// request before the first has answered.
-    private(set) var adding: Set<Int64> = []
-    /// Quick statuses set from this screen (#159), by provider id, so a row
+    private(set) var adding: Set<ProviderTitle> = []
+    /// Quick statuses set from this screen (#159), by title, so a row
     /// says "Watched" at once rather than after the next search.
-    private(set) var statuses: [Int64: QuickStatus] = [:]
+    private(set) var statuses: [ProviderTitle: QuickStatus] = [:]
 
     /// What people are watching this week, shown while the box is empty.
     ///
@@ -33,8 +34,31 @@ final class SearchModel {
     }
 
     /// The list on screen, chosen by the box rather than by whichever load
-    /// finished last.
-    var visible: ViewState<[SearchHit]> { isSearching ? state : trending }
+    /// finished last, narrowed to the scope while searching (#227).
+    var visible: ViewState<[SearchHit]> {
+        Self.narrow(isSearching ? state : trending, to: scope)
+    }
+
+    /// A list narrowed to one scope. Trending too, so a scope tapped before
+    /// typing visibly does something (a Films or Series shelf).
+    nonisolated static func narrow(_ list: ViewState<[SearchHit]>, to scope: SearchScope) -> ViewState<[SearchHit]> {
+        guard let type = scope.titleType else { return list }
+        switch list {
+        case .content(let hits):
+            let kept = hits.filter { $0.titleType == type }
+            return kept.isEmpty ? .empty : .content(kept)
+        case .refreshing(let hits):
+            // Still loading: no "No results" flash while typing.
+            let kept = hits.filter { $0.titleType == type }
+            return kept.isEmpty ? .loading : .refreshing(kept)
+        default:
+            return list
+        }
+    }
+
+    /// All, Films or Series, under the search box as in Music and TV.
+    /// Narrows what is shown, not what is asked: one request covers all three.
+    var scope = SearchScope.all
 
     var query: String = "" {
         didSet { scheduleSearch() }
@@ -116,9 +140,9 @@ final class SearchModel {
     /// The backend imports the title from the provider as part of this call,
     /// so there is nothing to do first.
     func addToLibrary(_ hit: SearchHit) async {
-        guard hit.library == nil, !adding.contains(hit.providerId), !added.contains(hit.providerId) else { return }
-        adding.insert(hit.providerId)
-        defer { adding.remove(hit.providerId) }
+        guard hit.library == nil, !adding.contains(hit.providerTitle), !added.contains(hit.providerTitle) else { return }
+        adding.insert(hit.providerTitle)
+        defer { adding.remove(hit.providerTitle) }
 
         let request = AddToWatchlist(
             providerId: hit.providerId,
@@ -127,19 +151,19 @@ final class SearchModel {
         // Queued counts as added: it is stored and it will be sent. Only a
         // refusal from the server leaves the row untouched.
         if case .failed = await offline.addToLibrary(request) { return }
-        added.insert(hit.providerId)
+        added.insert(hit.providerTitle)
     }
 
     /// The quick status a hit is known to have: one set here since the
     /// screen opened, else the server's. Nil for anything else, including
     /// titles not in the library.
     func quickStatus(of hit: SearchHit) -> QuickStatus? {
-        statuses[hit.providerId] ?? QuickStatus(raw: hit.library?.status.rawValue)
+        statuses[hit.providerTitle] ?? QuickStatus(raw: hit.library?.status.rawValue)
     }
 
     /// Whether a hit is in the library, as far as this screen knows.
     func isInLibrary(_ hit: SearchHit) -> Bool {
-        hit.library != nil || added.contains(hit.providerId) || statuses[hit.providerId] != nil
+        hit.library != nil || added.contains(hit.providerTitle) || statuses[hit.providerTitle] != nil
     }
 
     /// Gives one or many results a quick status, adding those not yet in
@@ -158,18 +182,18 @@ final class SearchModel {
     ///   haptic.
     @discardableResult
     func setStatus(_ status: QuickStatus, hits: [SearchHit]) async -> Bool {
-        let changing = hits.filter { quickStatus(of: $0) != status && !adding.contains($0.providerId) }
+        let changing = hits.filter { quickStatus(of: $0) != status && !adding.contains($0.providerTitle) }
         guard !changing.isEmpty else { return false }
-        var previous: [Int64: QuickStatus?] = [:]
+        var previous: [ProviderTitle: QuickStatus?] = [:]
         for hit in changing {
-            previous[hit.providerId] = statuses[hit.providerId]
-            statuses[hit.providerId] = status
-            adding.insert(hit.providerId)
+            previous[hit.providerTitle] = statuses[hit.providerTitle]
+            statuses[hit.providerTitle] = status
+            adding.insert(hit.providerTitle)
         }
         var refused = false
 
         for hit in changing {
-            defer { adding.remove(hit.providerId) }
+            defer { adding.remove(hit.providerTitle) }
             let written: OfflineClient.Written
             if let itemId = hit.library?.itemId {
                 written = await offline.updateLibraryItem(
@@ -183,12 +207,60 @@ final class SearchModel {
             }
             if case .failed = written {
                 // Back to what the row showed before, for this one only.
-                statuses[hit.providerId] = previous[hit.providerId] ?? nil
+                statuses[hit.providerTitle] = previous[hit.providerTitle] ?? nil
                 refused = true
             } else {
-                added.insert(hit.providerId)
+                added.insert(hit.providerTitle)
             }
         }
         return !refused
+    }
+}
+
+/// The scopes under the search box (#227).
+enum SearchScope: String, CaseIterable, Identifiable {
+    case all, films, series
+
+    var id: Self { self }
+
+    var titleType: SearchHit.TitleType? {
+        switch self {
+        case .all: nil
+        case .films: .movie
+        case .series: .tvSeries
+        }
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .all: "All"
+        case .films: "Films"
+        case .series: "Series"
+        }
+    }
+}
+
+/// The last few searches on this device, offered when the box is empty
+/// (#227), as Music, TV and the App Store do. Kept on the device only and
+/// cleared on sign-out (Session), since what someone searched for is theirs.
+enum RecentSearches {
+
+    static let key = "search.recent"
+    static let limit = 8
+
+    static func load(_ stored: String) -> [String] {
+        (try? JSONDecoder().decode([String].self, from: Data(stored.utf8))) ?? []
+    }
+
+    /// The list with `query` first, without duplicates (ignoring case), capped.
+    static func adding(_ query: String, to list: [String]) -> [String] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2 else { return list }
+        let rest = list.filter { $0.caseInsensitiveCompare(trimmed) != .orderedSame }
+        return Array(([trimmed] + rest).prefix(limit))
+    }
+
+    static func encode(_ list: [String]) -> String {
+        (try? String(data: JSONEncoder().encode(list), encoding: .utf8)) ?? ""
     }
 }

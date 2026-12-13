@@ -14,6 +14,8 @@ final class HomeModel {
     private let offline: OfflineClient
     /// Called after a mark the server accepted, so other screens can catch up.
     var onWatched: (() -> Void)?
+    /// Where a mark offers its undo (#224). Nil in previews.
+    var undo: UndoCenter?
 
     init(client: WatchGuruClient, offline: OfflineClient) {
         self.client = client
@@ -29,6 +31,7 @@ final class HomeModel {
     func load() async {
         loadGeneration += 1
         let generation = loadGeneration
+        let before = state
         let previous = state.value
         if let previous {
             state = .refreshing(previous)
@@ -37,11 +40,29 @@ final class HomeModel {
         }
 
         do {
-            let entries = try await offline.upNext()
+            let offline = offline
+            let entries = previous == nil
+                ? try await FirstLoad.retrying { () async throws(APIFailure) in try await offline.upNext() }
+                : try await offline.upNext()
             guard generation == loadGeneration else { return }
             state = entries.isEmpty ? .empty : .content(entries)
         } catch {
             guard generation == loadGeneration else { return }
+            // Cut short, not failed (#298): the task that asked went away
+            // (the screen left, or the app went inactive for a moment at
+            // launch). The request ends as "cancelled", which is nothing to
+            // tell anyone; the next load is coming, and the screen asks again
+            // when it reappears without content.
+            if Task.isCancelled {
+                // What was there before: cards, the empty message or the
+                // error. Never refreshing, which would leave a spinner on.
+                if let previous {
+                    state = .content(previous)
+                } else {
+                    state = before
+                }
+                return
+            }
             // A failed refresh keeps the cards on screen: this also runs
             // quietly every few minutes, and a blip on the network must not
             // swap Up Next for an error page.
@@ -64,7 +85,16 @@ final class HomeModel {
         marking.insert(entry.titleId)
         defer { marking.remove(entry.titleId) }
 
-        if await offline.markEpisodeWatched(episodeId: entry.nextEpisodeId, titleId: entry.titleId) == .sent {
+        let written = await offline.markEpisodeWatched(episodeId: entry.nextEpisodeId, titleId: entry.titleId)
+        if case .failed = written { return }
+        // Queued counts too: the mark will reach the server, and the undo
+        // flushes the queue first so the unmark lands after it.
+        let offline = offline
+        let episodeId = entry.nextEpisodeId
+        undo?.offer(UndoMessages.marked(entry.nextEpisodeCode, of: entry.primaryTitle)) {
+            await offline.unmark([episodeId])
+        }
+        if written == .sent {
             onWatched?()
             await load()
         }

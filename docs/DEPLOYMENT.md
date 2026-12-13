@@ -6,12 +6,13 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 
 | Workflow | Trigger | Does |
 |---|---|---|
-| `backend.yml` | push to `main`/`dev` or PR, touching `backend/**` | Build, full test suite against a Testcontainers Postgres, OpenAPI drift check |
-| `android.yml` | push to `main`/`dev` or PR, touching `android/**`, `tools/**` or `VERSION` | `assembleDebug` and unit tests |
-| `ios.yml` | PR touching `ios/**`, `tools/**` or `VERSION` (not again on merge; or by hand) | XcodeGen, build and test on a simulator |
+| `backend.yml` | push to `dev` or PR, touching `backend/**` | Build, full test suite against a Testcontainers Postgres, OpenAPI drift check |
+| `android.yml` | push to `dev` or PR, touching `android/**`, the `tools/check-*.py` it runs, or `VERSION` | `assembleDebug` and unit tests |
+| `ios.yml` | PR that is not a draft, touching `ios/**`, the `tools/check-*.py` it runs, or `VERSION` (not again on merge; or by hand) | XcodeGen, build and test on a simulator |
 | `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag | Test → build image → publish to GHCR → deploy |
 | `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag | Signed App Bundle; on a tag, a GitHub release with the `.aab` attached, and uploaded to Play when configured |
-| `release-ios.yml` | push to `dev` touching `ios/**`, `tools/**` or `VERSION`, a `v*` tag | Archive, cloud-sign and upload to TestFlight (see below) |
+| `release-ios.yml` | *Run workflow* (by hand or from `ios-nightly.yml`), a `v*` tag | Archive, cloud-sign and upload to TestFlight (see below) |
+| `ios-nightly.yml` | nightly, 01:17 UTC | Starts *Release iOS* on `dev` if the iOS app changed since the last `dev` build |
 | `branch-name.yml` | every PR | Into `dev`: branch must be `feature/…` or `bugfix/…`; into `main`: only from `dev` (see Branches) |
 
 ## Backend image
@@ -102,7 +103,7 @@ stored third-party token permanently unreadable.
 flyctl secrets set --app watch-guru-api \
   WATCH_GURU_AUTH_SESSION_SECRET='...' \
   WATCH_GURU_CREDENTIALS_SECRET='...' \
-  WATCH_GURU_AUTH_AUDIENCES='<google-web-client-id>,dev.huelin.watchguru' \
+  WATCH_GURU_AUTH_AUDIENCES='<google-web-client-id>,<google-ios-client-id>,dev.huelin.watchguru,dev.huelin.watchguru.signin' \
   TMDB_API_TOKEN='...'
 ```
 
@@ -196,6 +197,7 @@ one step in place of the `Roll out` step:
 | `WATCH_GURU_CREDENTIALS_SECRET` | Base64 of at least 32 random bytes (`openssl rand -base64 32`): the AES-GCM key that seals third-party access tokens. No generated fallback, for the same reason as the session secret — a key invented at boot would lose every connection on the next restart, and every user would have to reconnect without being told why. Needed for Trakt and for signing in with Plex; without it both are refused up front. To rotate it, see [`TRAKT.md`](TRAKT.md#rotating-the-key). |
 | `WATCH_GURU_CREDENTIALS_KEY_ID` / `_RETIRED_KEYS` | Which key the secret above is (default `primary`), and older keys kept only to open rows during a rotation, as `id:base64` pairs separated by commas. A malformed entry stops startup, rather than quietly disconnecting everyone whose token it sealed. |
 | `WATCH_GURU_PUBLIC_BASE_URL` | Where this service is reachable from outside, e.g. `https://api.watch-guru.dev`. The media-server webhook URLs and the Trakt OAuth redirect are built from it. Unset, it is derived from the incoming request, which is right in development and wrong behind a proxy that does not forward the original host — and a webhook URL that is wrong in that way fails silently, because Plex reports nothing for a URL that resolves to nothing. |
+| `WATCH_GURU_WEB_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). The same value as the website Worker's `WEB_KEY` secret; with it, public profile pages are rate-limited per visitor instead of all of Cloudflare together. See [`website/README.md`](../website/README.md). |
 
 ### Webhook URLs are credentials, and they are in the path
 
@@ -221,6 +223,13 @@ that reported success silently would leave a deployment looking like it was
 notifying people. Registering the credentials is tracked as a manual-setup
 issue, and until it is done the honest description of this feature is that it
 decides correctly and sends nothing.
+
+## Website
+
+`watchguru.huelin.dev` (public profile pages, #258) is a Cloudflare Worker in
+[`website/`](../website/README.md), deployed by the **Website** workflow from
+`main`. The owner's one-time steps (Cloudflare secrets, `WATCH_GURU_WEB_KEY` /
+`WEB_KEY`, uptime check) are in that README.
 
 ## Android signing
 
@@ -266,13 +275,33 @@ the console, then delete the variable once the app is out of draft.
 Xcode's cloud signing and an App Store Connect API key, and uploads it, the
 same way the Schuessele app does. Nothing to set up on a Mac, no certificate
 or profile stored in the repository, and the repository is public, so the macOS
-minutes are free. It runs on:
+minutes are free. It runs:
 
-- a merge to `dev` that touches `ios/`, `tools/` or `VERSION`: uploaded as
-  **internal testing only**, so it can never be sent to App Review by
-  mistake. Two quick merges cancel the older build.
+- **nightly** at 01:17 UTC (02:17 in Zurich in winter, 03:17 in summer):
+  `ios-nightly.yml`, a small Linux job, checks whether `dev` changed
+  `ios/`, `VERSION`, `release-ios.yml` or the two `tools/` scripts the
+  archive runs since the last `dev`
+  build that ran to the end. Only then does it start *Run workflow* on
+  `dev`. No change, no macOS runner and no new TestFlight build. A failed
+  build is not retried every night: the next iOS change (or a manual run)
+  builds again. A merge to `dev` no longer builds on its own (issue #191):
+  it meant several builds an evening.
+- **build now**: Actions → **Release iOS** → *Run workflow* on `dev` (or
+  `main`) always builds. Use it when a fix should reach TestFlight before
+  the night.
 - a `v*` tag on `main`: the release build, which can go to review.
-- *Run workflow* from `dev` or `main`.
+
+`dev` builds are uploaded as **internal testing only**, so they can never be
+sent to App Review by mistake. One `dev` build runs at a time: a newer one
+cancels an older one still running. A tag build is never cancelled.
+
+GitHub runs a schedule only from the **default branch**'s copy of
+`ios-nightly.yml` (the job checks out `dev` itself), so the nightly starts,
+and a change to it takes effect, once it is on the default branch. Until
+then, *Run workflow* on **iOS nightly** runs the same check by hand. GitHub
+disables a scheduled workflow after 60 days without activity in a public
+repository, and a push does not bring it back: Actions → **iOS nightly** →
+*Enable workflow*. Release iOS itself is never affected.
 
 Until the secrets below exist it skips with a notice instead of failing, so
 it sends no failure e-mails.
@@ -325,13 +354,16 @@ new Mac) breaks CI until the secret is replaced; a build with an unusable
 certificate fails at "Install the signing certificate" rather than quietly
 creating new ones.
 
-Until `IOS_DEV_CERT_P12` is set the workflow falls back to a throwaway
-certificate per run, which `tools/asc-certificates.py` revokes at the end
-(and clears leftovers older than two hours first): builds work, but each
-sends one Apple e-mail. It only touches "Created via API" development
-certificates, never one made in Xcode or a distribution certificate.
+`IOS_DEV_CERT_P12` is required: without it the run fails at once instead
+of letting Xcode create a certificate per run (the shared workflow in
+dhuelin/app-ci has no throwaway-certificate fallback). Should "Created via
+API" development certificates ever pile up again,
 `python3 tools/asc-certificates.py list` (with `ASC_KEY_ID`, `ASC_ISSUER_ID`,
-`ASC_KEY_PATH`) shows them.
+`ASC_KEY_PATH`) shows them and `revoke-stale` clears them.
+
+The workflows themselves live in
+[dhuelin/app-ci](https://github.com/dhuelin/app-ci); the files in
+`.github/workflows/` only call them with Watch Guru's names, paths and checks.
 
 Re-running a run reuses its
 build number, which App Store Connect rejects; start a new run instead.
@@ -350,14 +382,17 @@ Cloud workflow does not fail differently.
 feature/<topic> ─┐
 bugfix/<topic>  ─┴─▶ dev ──(release PR)──▶ main ──(tag v1.2.0)──▶ stores
                       │
-                      └─▶ TestFlight (release-ios.yml)
+                      └─▶ TestFlight, nightly if iOS changed (release-ios.yml)
 ```
 
-- **dev** is the default branch (Settings → General → Default branch).
+- **dev** is meant to be the default branch (Settings → General → Default
+  branch); as of December 2026 it is still `main`.
   All work branches off it and merges back
   into it, named `feature/<topic>` or `bugfix/<topic>`; the *Branch name*
   check (`.github/workflows/branch-name.yml`) fails any other name.
-  Squash-merging into `dev` is fine.
+  Squash-merging into `dev` is fine. Merging does not build iOS: TestFlight
+  gets the night's `dev` if the app changed, or right away with *Run
+  workflow* (see iOS above).
 - **main** only takes pull requests from `dev`, merged with a **merge
   commit** (not squash or rebase), so `dev` and `main` keep the same history
   and the next release pull request has no conflicts. A merge to `main`
@@ -372,6 +407,25 @@ bugfix/<topic>  ─┴─▶ dev ──(release PR)──▶ main ──(tag v1.
 - Manual runs ("Run workflow") of *Deploy backend* and *Release Android* do
   nothing unless started from `main` or a `v*` tag, because the branch picker
   starts on `dev`.
+
+### Keeping CI runs down (issue #199)
+
+- **Open pull requests as drafts.** While a PR is a draft the macOS iOS
+  build is skipped (the check shows *skipped*); Android, backend and the
+  branch name still run on every push. Push the review fixes, then mark the
+  PR *Ready for review*: that starts the iOS build, and every later push
+  builds again. Merge only once it is green.
+- Only the `tools/` scripts a workflow runs trigger it. Changing
+  `tools/preview-ios.sh` or the store graphics scripts builds nothing.
+- A newer push cancels the running check of the same PR, **except on a
+  release PR into `main`**: its Android, backend and iOS builds always run
+  to the end, so the release PR shows a finished build for exactly what
+  ships. The merge into `main` does not run Android and Backend CI again
+  (same tree); *Deploy backend* still tests and builds, and *Release Android* builds a signed bundle
+  there.
+- No status check is required besides *Branch name*. A path-filtered
+  workflow that does not run never reports, so making one of them required
+  would leave PRs that don't touch it waiting forever.
 
 Settings to keep in place (Settings → Rules → Rulesets), one ruleset for
 `dev` and `main`: restrict deletions, block force pushes, require the
@@ -410,8 +464,8 @@ the same way the Schuessele app keeps it in `package.json`.
    console.
 4. Right away, bump `VERSION` and `MARKETING_VERSION` on `dev` to the next
    version (a `feature/…` pull request). App Store Connect refuses new builds
-   for a version once it is approved, so until then Dev builds stop reaching
-   TestFlight.
+   for a version once it is approved, so until then nightly `dev` builds stop
+   reaching TestFlight.
 
 | Number | Comes from |
 |---|---|

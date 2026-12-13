@@ -184,7 +184,7 @@ public class SocialService {
      */
     @Transactional
     public Own saveProfile(AppUser user, String handle, String name, Visibility visibility,
-                           Integer acceptedGuidelines, Boolean shareWatching) {
+                           Integer acceptedGuidelines, Boolean shareWatching, Boolean webProfile) {
         enabled();
         long id = user.getId();
         if (store.banned(id)) {
@@ -213,8 +213,12 @@ public class SocialService {
             // app that does not know the setting leaves it as it was.
             boolean sharing = shareWatching != null ? shareWatching
                     : existing.map(SocialStore.Profile::shareWatching).orElse(false);
+            // The same for the web page (#258), which a profile seen only by
+            // its owner never has: turning to Only me switches it off.
+            boolean web = visibility != Visibility.ONLY_ME
+                    && (webProfile != null ? webProfile : existing.map(SocialStore.Profile::webProfile).orElse(false));
             store.saveProfile(id, cleanHandle, cleanName, visibility,
-                    accepting ? current : existing.get().guidelinesVersion(), sharing, now);
+                    accepting ? current : existing.get().guidelinesVersion(), sharing, web, now);
         } catch (DuplicateKeyException e) {
             throw new SocialException(HttpStatus.CONFLICT, SocialException.HANDLE_TAKEN,
                     "That handle is taken.");
@@ -268,6 +272,25 @@ public class SocialService {
 
     // ---- other people -----------------------------------------------------
 
+    /**
+     * A search inside a follower or following list: null for the whole list.
+     * Unlike people search it has no minimum length, since the list is
+     * already narrow; "@" is dropped and it is cut to a name's length.
+     */
+    static String connectionQuery(String query) {
+        if (query == null) {
+            return null;
+        }
+        String prefix = query.strip();
+        if (prefix.startsWith("@")) {
+            prefix = prefix.substring(1);
+        }
+        if (prefix.isEmpty()) {
+            return null;
+        }
+        return prefix.length() > NAME_MAX ? prefix.substring(0, NAME_MAX) : prefix;
+    }
+
     public List<Entry> search(AppUser user, String query) {
         long viewer = active(user).userId();
         String prefix = query == null ? "" : query.trim();
@@ -319,24 +342,24 @@ public class SocialService {
         throw SocialException.notFound();
     }
 
-    public List<Entry> followers(AppUser user, String handle, int page) {
+    public List<Entry> followers(AppUser user, String handle, String query, int page) {
         SocialStore.Profile caller = participant(user);
         long viewer = caller.userId();
         SocialStore.Profile target = connectionsOf(viewer, handle);
         if (caller.hidden() && target.userId() != viewer) {
             throw hidden();
         }
-        return entries(viewer, store.followers(target.userId(), viewer, PAGE_SIZE, offset(page)));
+        return entries(viewer, store.followers(target.userId(), viewer, connectionQuery(query), PAGE_SIZE, offset(page)));
     }
 
-    public List<Entry> following(AppUser user, String handle, int page) {
+    public List<Entry> following(AppUser user, String handle, String query, int page) {
         SocialStore.Profile caller = participant(user);
         long viewer = caller.userId();
         SocialStore.Profile target = connectionsOf(viewer, handle);
         if (caller.hidden() && target.userId() != viewer) {
             throw hidden();
         }
-        return entries(viewer, store.following(target.userId(), viewer, PAGE_SIZE, offset(page)));
+        return entries(viewer, store.following(target.userId(), viewer, connectionQuery(query), PAGE_SIZE, offset(page)));
     }
 
     // ---- watching ---------------------------------------------------------
@@ -483,6 +506,62 @@ public class SocialService {
             oldest = moment.watchedAt();
         }
         return ids.isEmpty() ? List.of(eventId) : ids;
+    }
+
+    /** A public web profile (#258): the profile and its newest shared viewings. */
+    public record PublicView(SocialStore.Profile profile, java.time.ZoneId zone, List<Viewing> recent) {
+    }
+
+    /** At most this many entries on a web page, and this many events read to make them. */
+    static final int PUBLIC_RECENT = 12;
+    private static final int PUBLIC_EVENTS = 60;
+
+    /**
+     * A profile as its public web page shows it, for anyone, signed in or
+     * not. Only one whose owner turned the page on, that others may see at
+     * all (not Only me, not hidden by a moderator, not banned); everything
+     * else is "not found", the same answer as a handle nobody has, so the
+     * page never tells a private profile from a missing one.
+     */
+    @Transactional(readOnly = true)
+    public PublicView publicProfile(String handle) {
+        enabled();
+        SocialStore.Profile profile = store.byHandle(normalisedHandle(handle))
+                .filter(p -> p.webProfile() && p.discoverable() && !store.banned(p.userId()))
+                .orElseThrow(SocialException::notFound);
+        Instant now = clock.instant();
+        List<Long> ids = store.publicViewings(profile.userId(), now.minus(WATCHING_WINDOW), now, PUBLIC_EVENTS);
+        if (ids.isEmpty()) {
+            return new PublicView(profile, null, List.of());
+        }
+        Map<Long, WatchEvent> byId = new HashMap<>();
+        events.findWithTitlesByIdIn(ids).forEach(e -> byId.put(e.getId(), e));
+        // Runs of one series' episodes, as the feed groups a binge.
+        List<Run> runs = new ArrayList<>();
+        Map<Long, Run> open = new HashMap<>();
+        for (Long id : ids) {
+            WatchEvent event = byId.get(id);
+            if (event == null) {
+                continue;
+            }
+            Run run = event.getEpisode() == null ? null : open.get(event.getTitle().getId());
+            if (run != null && Duration.between(event.getWatchedAt(), run.oldest.getWatchedAt()).compareTo(BINGE_GAP) <= 0) {
+                run.oldest = event;
+                run.episodes++;
+                continue;
+            }
+            Run started = new Run(event);
+            runs.add(started);
+            if (event.getEpisode() != null) {
+                open.put(event.getTitle().getId(), started);
+            }
+        }
+        List<Viewing> recent = runs.stream().limit(PUBLIC_RECENT)
+                .map(run -> new Viewing(profile, run.newest, run.episodes, SocialStore.Likes.NONE))
+                .toList();
+        // The owner's day, not the visitor's: read once, from the first event.
+        java.time.ZoneId zone = byId.values().iterator().next().getUser().zone();
+        return new PublicView(profile, zone, recent);
     }
 
     /** A run being built: its newest event, its oldest so far, and how many episodes. */
@@ -686,8 +765,8 @@ public class SocialService {
 
     // ---- recommendations --------------------------------------------------
 
-    /** A recommendation and the title it is for. */
-    public record Received(SocialStore.Recommendation recommendation, Title title) {
+    /** A recommendation, the title it is for, and whether the caller already has that title in their library. */
+    public record Received(SocialStore.Recommendation recommendation, Title title, boolean inLibrary) {
     }
 
     /**
@@ -745,9 +824,10 @@ public class SocialService {
         Map<Long, Title> byId = new HashMap<>();
         titles.findAllById(received.stream().map(SocialStore.Recommendation::titleId).toList())
                 .forEach(t -> byId.put(t.getId(), t));
+        Set<Long> owned = store.inLibrary(viewer, byId.keySet());
         return received.stream()
                 .filter(r -> byId.containsKey(r.titleId()))
-                .map(r -> new Received(r, byId.get(r.titleId())))
+                .map(r -> new Received(r, byId.get(r.titleId()), owned.contains(r.titleId())))
                 .toList();
     }
 

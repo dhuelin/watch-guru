@@ -619,6 +619,41 @@ class SocialOverHttpTest {
     }
 
     @Test
+    @DisplayName("followers and following can be searched the way people search matches")
+    void searchingConnections() throws Exception {
+        profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
+        profile(bob, bobHandle, "Bobby Tables", "EVERYONE").andExpect(status().isOk());
+        profile(carol, carolHandle, "Zoë Çelik", "ONLY_ME").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        as(carol, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        String followers = "/api/v1/social/users/" + aliceHandle + "/followers";
+
+        // No query, or a blank one: everybody, as before.
+        as(alice, get(followers)).andExpect(jsonPath("$", hasSize(2)));
+        as(alice, get(followers).param("q", "  ")).andExpect(jsonPath("$", hasSize(2)));
+        // A word of the name, one letter is enough here; the owner sees an only-me follower too.
+        as(alice, get(followers).param("q", "ç"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].handle").value(carolHandle));
+        as(alice, get(followers).param("q", "bob tab"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].handle").value(bobHandle));
+        // The start of the handle, with or without @.
+        as(alice, get(followers).param("q", "@" + bobHandle.substring(0, 4).toUpperCase()))
+                .andExpect(jsonPath("$[0].handle").value(bobHandle));
+        // Nothing that could match, and odd characters: an empty list, not everybody.
+        as(alice, get(followers).param("q", "!& |:*"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+        // Following works the same way.
+        as(bob, get("/api/v1/social/users/" + bobHandle + "/following").param("q", "ali"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].handle").value(aliceHandle));
+        // Bob sees Alice's followers without Carol, who chose only me, query or not.
+        as(bob, get(followers).param("q", "zo")).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
     @DisplayName("somebody blocked who has since left Friends stays on the blocked list and can be unblocked")
     void blockedWhoLeft() throws Exception {
         profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
@@ -1129,8 +1164,14 @@ class SocialOverHttpTest {
                 .andExpect(jsonPath("$[0].title").value("Paddington 2 " + seed))
                 .andExpect(jsonPath("$[0].note").value("You will love it"))
                 .andExpect(jsonPath("$[0].seen").value(false))
+                .andExpect(jsonPath("$[0].inLibrary").value(false))
+                .andExpect(jsonPath("$[0].providerId").isNumber())
                 .andReturn().getResponse().getContentAsString();
         long id = ((Number) com.jayway.jsonpath.JsonPath.read(list, "$[0].id")).longValue();
+        // Once Bob has it in his library, with any status, the list says so.
+        jdbc.update("INSERT INTO watchlist_item (user_id, title_id, status) "
+                + "SELECT user_id, ?, 'WATCHLIST' FROM social_profile WHERE handle = ?", film, bobHandle);
+        as(bob, get("/api/v1/social/recommendations")).andExpect(jsonPath("$[0].inLibrary").value(true));
         // One that arrives after the list was read keeps its badge.
         recommend(alice, title("Later " + seed, "MOVIE", false), null, bobHandle).andExpect(status().isNoContent());
         as(bob, post("/api/v1/social/recommendations/seen").param("through", Long.toString(id)))

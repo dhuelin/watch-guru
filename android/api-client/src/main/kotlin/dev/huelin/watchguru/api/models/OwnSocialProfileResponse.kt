@@ -42,6 +42,7 @@ import kotlinx.serialization.Contextual
  * @param shareWatching 
  * @param unseenRecommendations 
  * @param visibility 
+ * @param webProfile Whether the profile has a public web page.
  */
 @Serializable
 
@@ -75,7 +76,11 @@ data class OwnSocialProfileResponse (
     val unseenRecommendations: kotlin.Int,
 
     @Contextual @SerialName(value = "visibility")
-    val visibility: Visibility
+    val visibility: Visibility,
+
+    /* Whether the profile has a public web page. */
+    @SerialName(value = "webProfile")
+    val webProfile: kotlin.Boolean? = null
 
 ) {
 

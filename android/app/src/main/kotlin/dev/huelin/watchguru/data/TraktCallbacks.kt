@@ -23,7 +23,7 @@ data class TraktCallback(val code: String, val state: String) {
             val params = query.split("&").mapNotNull { pair ->
                 val at = pair.indexOf('=')
                 if (at <= 0) return@mapNotNull null
-                val decode = { value: String -> URLDecoder.decode(value, Charsets.UTF_8) }
+                val decode = { value: String -> URLDecoder.decode(value, "UTF-8") }
                 decode(pair.substring(0, at)) to decode(pair.substring(at + 1))
             }.toMap()
             val code = params["code"]?.takeIf { it.isNotEmpty() } ?: return null

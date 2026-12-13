@@ -250,7 +250,7 @@ struct FollowButton: View {
         switch state {
         case ._none:
             Button(action: action) { Text("Follow").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent)
+                .prominentAction()
         case .requested:
             Button(action: action) { Text("Requested").frame(maxWidth: .infinity) }
                 .buttonStyle(.bordered)

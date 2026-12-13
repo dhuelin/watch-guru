@@ -2,6 +2,7 @@ package dev.huelin.watchguru.ui.imports
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -12,6 +13,7 @@ import dev.huelin.watchguru.api.models.ImportResultResponse
 import dev.huelin.watchguru.api.models.ImportRowResponse
 import dev.huelin.watchguru.api.models.ImportSelection
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.ImportFile
 import dev.huelin.watchguru.data.WatchGuruRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,9 +34,45 @@ sealed interface ImportStage {
     /** Nothing chosen yet. What the screen opens on. */
     data object Choosing : ImportStage
     data object Reading : ImportStage
+    /** A big file being matched in batches: rows done, rows in the file. */
+    data class Matching(val done: Int, val total: Int) : ImportStage
     data class Previewing(val preview: ImportPreviewResponse) : ImportStage
-    data class Committing(val preview: ImportPreviewResponse) : ImportStage
+    data class Committing(
+        val preview: ImportPreviewResponse,
+        /** Rows sent so far and rows to send, when it goes in several slices. */
+        val done: Int = 0,
+        val total: Int = 0,
+    ) : ImportStage
     data class Finished(val result: ImportResultResponse) : ImportStage
+}
+
+/** What the selected rows add up to, shown in place of a list of them. */
+data class ImportSummary(val episodes: Int, val shows: Int, val titles: Int, val watchlist: Int) {
+    val isEmpty: Boolean get() = episodes == 0 && titles == 0 && watchlist == 0
+}
+
+/**
+ * Counts only rows still selected, so switching one off in the list shows in
+ * the totals at once. A "watchlist:" reference is the server's mark for a row
+ * that adds to the Watchlist and records no viewing.
+ */
+fun importSummary(rows: List<ImportRowResponse>, chosen: Map<String, Long>): ImportSummary {
+    var episodes = 0
+    var titles = 0
+    var watchlist = 0
+    val shows = HashSet<Long>()
+    for (row in rows) {
+        val titleId = chosen[row.sourceRef] ?: continue
+        when {
+            row.sourceRef.startsWith("watchlist:") -> watchlist++
+            row.episodeId != null -> {
+                episodes++
+                shows += titleId
+            }
+            else -> titles++
+        }
+    }
+    return ImportSummary(episodes = episodes, shows = shows.size, titles = titles, watchlist = watchlist)
 }
 
 /**
@@ -71,17 +109,37 @@ class ImportViewModel @Inject constructor(
     val error: StateFlow<ImportError?> = _error.asStateFlow()
 
     /** What went wrong, in terms the screen turns into a sentence. */
-    enum class ImportError { UNREADABLE, TOO_LARGE, PREVIEW_FAILED, COMMIT_FAILED }
+    enum class ImportError { UNREADABLE, TOO_LARGE, PREVIEW_FAILED, MATCHING_STOPPED, COMMIT_FAILED, COMMIT_PARTIAL }
 
     fun fileChosen(uri: Uri) {
         viewModelScope.launch {
             _stage.value = ImportStage.Reading
-            val text = read(uri)
-            if (text == null) {
+            val file = read(uri)
+            if (file == null) {
                 _stage.value = ImportStage.Choosing
                 return@launch
             }
-            when (val result = repository.previewImport(text)) {
+            var result = repository.previewImport(file, fileName(uri), stepwise = true)
+            // A big file comes back a batch at a time. The server holds it, so
+            // each next batch is a small request, and it ends the batches
+            // itself once one settles nothing. The cap is only a backstop.
+            var batches = 0
+            while (result is ApiResult.Success && batches < MAX_BATCHES) {
+                val continuation = result.value.continuation ?: break
+                val pending = result.value.pendingRows ?: break
+                if (pending <= 0) break
+                batches++
+                val total = result.value.totalRows ?: pending
+                _stage.value = ImportStage.Matching(done = total - pending, total = total)
+                result = repository.continueImportPreview(continuation)
+                if (result is ApiResult.Failure) {
+                    // Usually a server restart, which loses the kept file.
+                    _error.value = ImportError.MATCHING_STOPPED
+                    _stage.value = ImportStage.Choosing
+                    return@launch
+                }
+            }
+            when (result) {
                 is ApiResult.Success -> {
                     _chosen.value = result.value.rows
                         .filter { it.status == ImportRowResponse.Status.MATCHED && it.titleId != null }
@@ -134,13 +192,42 @@ class ImportViewModel @Inject constructor(
 
         viewModelScope.launch {
             _stage.value = ImportStage.Committing(previewing.preview)
-            _stage.value = when (val result = repository.commitImport(CommitImport(rows = selections))) {
-                is ApiResult.Success -> ImportStage.Finished(result.value)
-                is ApiResult.Failure -> {
-                    _error.value = ImportError.COMMIT_FAILED
-                    previewing
+            // In slices: a TV Time history is ten thousand episodes, more than
+            // the server takes in one request. Each row is written on its own
+            // and a repeat is a no-op, so a slice that fails after others
+            // landed can simply be tried again with the same file.
+            var imported = 0
+            var skipped = 0
+            var failed = 0
+            val problems = mutableListOf<String>()
+            var sent = 0
+            for (slice in selections.chunked(COMMIT_SLICE)) {
+                _stage.value = ImportStage.Committing(previewing.preview, done = sent, total = selections.size)
+                when (val result = repository.commitImport(CommitImport(rows = slice))) {
+                    is ApiResult.Success -> {
+                        imported += result.value.imported
+                        skipped += result.value.skipped
+                        failed += result.value.failed
+                        problems += result.value.problems
+                        sent += slice.size
+                    }
+                    is ApiResult.Failure -> {
+                        if (sent == 0) {
+                            _error.value = ImportError.COMMIT_FAILED
+                            _stage.value = previewing
+                        } else {
+                            _error.value = ImportError.COMMIT_PARTIAL
+                            _stage.value = ImportStage.Finished(
+                                ImportResultResponse(failed = failed, imported = imported, problems = problems, skipped = skipped),
+                            )
+                        }
+                        return@launch
+                    }
                 }
             }
+            _stage.value = ImportStage.Finished(
+                ImportResultResponse(failed = failed, imported = imported, problems = problems, skipped = skipped),
+            )
         }
     }
 
@@ -162,21 +249,33 @@ class ImportViewModel @Inject constructor(
      * connection. The limit is the server's own, so nothing this passes is
      * rejected on arrival for being too long.
      */
-    private suspend fun read(uri: Uri): String? = withContext(Dispatchers.IO) {
+    private suspend fun read(uri: Uri): ImportFile? = withContext(Dispatchers.IO) {
         try {
-            val text = context.contentResolver.openInputStream(uri)?.use { stream ->
-                stream.bufferedReader().readText()
-            }
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            // "PK\u0003\u0004": a ZIP (Letterboxd's export) whatever its name
+            // says. It goes up as base64, a third bigger, which is what the
+            // server's limit counts.
+            val zip = bytes != null && bytes.size >= 4 && bytes[0] == 0x50.toByte() &&
+                bytes[1] == 0x4B.toByte() && bytes[2] == 0x03.toByte() && bytes[3] == 0x04.toByte()
             when {
-                text == null -> {
+                bytes == null -> {
                     _error.value = ImportError.UNREADABLE
                     null
                 }
-                text.length > MAX_CONTENT -> {
+                zip && (bytes.size + 2) / 3 * 4 > MAX_CONTENT -> {
                     _error.value = ImportError.TOO_LARGE
                     null
                 }
-                else -> text
+                zip -> ImportFile.Zip(bytes)
+                else -> {
+                    val text = bytes.toString(Charsets.UTF_8)
+                    if (text.length > MAX_CONTENT) {
+                        _error.value = ImportError.TOO_LARGE
+                        null
+                    } else {
+                        ImportFile.Text(text)
+                    }
+                }
             }
         } catch (e: Exception) {
             // A document provider that has gone away, a revoked permission, a
@@ -187,8 +286,30 @@ class ImportViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The picked file's own name, which the server needs: Letterboxd's
+     * watchlist.csv has the columns of its watched.csv.
+     */
+    private suspend fun fileName(uri: Uri): String? = withContext(Dispatchers.IO) {
+        try {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     private companion object {
         /** Matches the server's own cap on a preview body. */
-        const val MAX_CONTENT = 5_000_000
+        const val MAX_CONTENT = 10_000_000
+
+        /**
+         * Rows per commit request. Small enough that one finishes well inside
+         * the 30-second read timeout on the server's single shared CPU.
+         */
+        const val COMMIT_SLICE = 250
+
+        /** A backstop on preview batches; the server normally ends them first. */
+        const val MAX_BATCHES = 200
     }
 }

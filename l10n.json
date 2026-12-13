@@ -1,0 +1,58 @@
+{
+  "source": "en",
+  "languages": [
+    "de",
+    "es",
+    "fr",
+    "pt-BR"
+  ],
+  "declarations": {
+    "android": "android/app/src/main/res/xml/locales_config.xml"
+  },
+  "catalogues": [
+    {
+      "name": "android",
+      "format": "android",
+      "base": "android/app/src/main/res/values/strings.xml",
+      "translations": {
+        "de": "android/app/src/main/res/values-de/strings.xml",
+        "es": "android/app/src/main/res/values-es/strings.xml",
+        "fr": "android/app/src/main/res/values-fr/strings.xml",
+        "pt-BR": "android/app/src/main/res/values-pt/strings.xml"
+      }
+    },
+    {
+      "name": "ios app",
+      "format": "strings",
+      "base": "ios/WatchGuru/Resources/en.lproj/Localizable.strings",
+      "translations": {
+        "de": "ios/WatchGuru/Resources/de.lproj/Localizable.strings",
+        "es": "ios/WatchGuru/Resources/es.lproj/Localizable.strings",
+        "fr": "ios/WatchGuru/Resources/fr.lproj/Localizable.strings",
+        "pt-BR": "ios/WatchGuru/Resources/pt-BR.lproj/Localizable.strings"
+      }
+    },
+    {
+      "name": "ios widget",
+      "format": "strings",
+      "base": "ios/WatchGuruWidgets/Resources/en.lproj/Localizable.strings",
+      "translations": {
+        "de": "ios/WatchGuruWidgets/Resources/de.lproj/Localizable.strings",
+        "es": "ios/WatchGuruWidgets/Resources/es.lproj/Localizable.strings",
+        "fr": "ios/WatchGuruWidgets/Resources/fr.lproj/Localizable.strings",
+        "pt-BR": "ios/WatchGuruWidgets/Resources/pt-BR.lproj/Localizable.strings"
+      }
+    },
+    {
+      "name": "ios info",
+      "format": "strings",
+      "base": "ios/WatchGuru/Resources/en.lproj/InfoPlist.strings",
+      "translations": {
+        "de": "ios/WatchGuru/Resources/de.lproj/InfoPlist.strings",
+        "es": "ios/WatchGuru/Resources/es.lproj/InfoPlist.strings",
+        "fr": "ios/WatchGuru/Resources/fr.lproj/InfoPlist.strings",
+        "pt-BR": "ios/WatchGuru/Resources/pt-BR.lproj/InfoPlist.strings"
+      }
+    }
+  ]
+}

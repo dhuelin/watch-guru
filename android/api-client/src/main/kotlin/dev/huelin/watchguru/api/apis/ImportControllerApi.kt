@@ -27,6 +27,19 @@ interface ImportControllerApi {
     suspend fun commitImport(@Body commitImport: CommitImport): Response<ImportResultResponse>
 
     /**
+     * POST api/v1/me/imports/preview/{continuation}
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param continuation 
+     * @return [ImportPreviewResponse]
+     */
+    @POST("api/v1/me/imports/preview/{continuation}")
+    suspend fun continueImportPreview(@Path("continuation") continuation: kotlin.String): Response<ImportPreviewResponse>
+
+    /**
      * POST api/v1/me/imports/preview
      * 
      * 

@@ -1,0 +1,44 @@
+[
+  {
+    "id": {
+      "tvdb": 111647,
+      "imdb": "tt0163025"
+    },
+    "uuid": "ffc9cb1e-7054-4aac-9c87-813b15c8fe3d",
+    "created_at": "2021-09-25T12:27:15Z",
+    "title": "Jurassic Park III",
+    "year": 2001,
+    "watched_at": "2021-09-25T12:27:15Z",
+    "is_watched": true,
+    "is_favorite": false,
+    "rewatch_count": 0
+  },
+  {
+    "id": {
+      "tvdb": 3929,
+      "imdb": "tt0322802"
+    },
+    "uuid": "ff6f5004-d6df-4f17-a884-64554e9e3846",
+    "created_at": "2021-09-25T17:42:45Z",
+    "title": "Jackass: The Movie",
+    "year": 2002,
+    "watched_at": "2021-09-25T17:42:45Z",
+    "is_watched": true,
+    "is_favorite": false,
+    "rewatch_count": 0
+  },
+  {
+    "id": {
+      "tvdb": 353646,
+      "imdb": "tt29623480"
+    },
+    "uuid": "fc6f2a04-6c9d-4616-a4ea-aede878f75f5",
+    "created_at": "2024-12-13T19:59:46Z",
+    "title": "The Wild Robot",
+    "year": 2024,
+    "watched_at": null,
+    "is_watched": false,
+    "is_favorite": false,
+    "rewatch_count": 0
+  }
+]

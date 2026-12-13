@@ -94,6 +94,11 @@ public final class Requests {
             @NotBlank @Size(max = 128) String state) {
     }
 
+    /** Turns two-way Watchlist sync with a provider on or off (#305). */
+    public record SetWatchlistSync(
+            @NotNull @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Boolean enabled) {
+    }
+
     /**
      * Asks whether a Plex sign-in has been approved yet, and finishes it if so.
      *
@@ -237,8 +242,21 @@ public final class Requests {
      * a preview that is not stored server-side has nothing to stream.
      */
     public record PreviewImport(
-            @NotBlank @Size(max = 5_000_000) String content
+            // Ten million: a TV Time series export is around seven megabytes.
+            // Either this or contentBase64.
+            @Size(max = 10_000_000) String content,
+            // True from a client that will ask for the next batch itself:
+            // rows then come only with the last one. See ImportService#start.
+            Boolean stepwise,
+            // What the picked file was called. Letterboxd's watchlist.csv has
+            // the columns of its watched.csv; the name tells them apart.
+            @Size(max = 255) String fileName,
+            // A ZIP (Letterboxd's export), base64-encoded, instead of content.
+            @Size(max = 10_000_000) String contentBase64
     ) {
+        public PreviewImport(String content) {
+            this(content, null, null, null);
+        }
     }
 
     /**
@@ -350,7 +368,10 @@ public final class Requests {
             @NotNull com.dhuelin.dev.watchguru.social.Visibility visibility,
             Integer acceptedGuidelinesVersion,
             @Schema(description = "Share what you watch with your followers. Left out, the setting stays as it is.")
-            Boolean shareWatching
+            Boolean shareWatching,
+            @Schema(description = "Show the profile on a public web page (#258). Left out, the setting stays as it is;"
+                    + " a profile seen only by its owner never has one.")
+            Boolean webProfile
     ) {
     }
 
@@ -465,5 +486,71 @@ public final class Requests {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
             @NotNull @Size(max = 4) List<@NotNull @Positive Long> titleIds
     ) {
+    }
+
+    /** A new custom list (#256). */
+    public record CreateList(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            @NotBlank @Size(max = 100) String name,
+            @Size(max = 500) String description
+    ) {
+    }
+
+    /**
+     * Partial update of a list; a null field is left as it is. An empty
+     * description clears it. {@code shared} true makes a link anybody with it
+     * can open; false takes it back, and the old link stops working.
+     */
+    public record UpdateList(
+            @Size(max = 100) String name,
+            @Size(max = 500) String description,
+            Boolean shared
+    ) {
+        @JsonIgnore
+        @AssertTrue(message = "name must not be blank")
+        public boolean isNameValid() {
+            return name == null || !name.isBlank();
+        }
+    }
+
+    /**
+     * A title to put at the end of a list: by its id, or, straight from a
+     * search result, by its type and provider id. Adding a title that is on
+     * the list already changes nothing.
+     */
+    public record AddListItem(
+            @Positive Long titleId,
+            TitleType titleType,
+            @Positive Long providerId,
+            @Size(max = 500) String note
+    ) {
+        @JsonIgnore
+        @AssertTrue(message = "give either titleId, or titleType and providerId")
+        public boolean isTitleGiven() {
+            return titleId != null ? titleType == null && providerId == null
+                    : titleType != null && providerId != null;
+        }
+    }
+
+    /** The note on one title of a list; empty or null clears it. */
+    public record UpdateListItem(
+            @Size(max = 500) String note
+    ) {
+    }
+
+    /** Every title on the list, once each, in the new order. */
+    public record ReorderList(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            @NotNull @Size(max = ListLimits.MAX_ITEMS) List<@NotNull @Positive Long> titleIds
+    ) {
+    }
+
+    /** Generous, so nobody meets them, but finite. */
+    public static final class ListLimits {
+        public static final int MAX_LISTS = 1000;
+        public static final int MAX_ITEMS = 5000;
+
+        private ListLimits() {
+        }
     }
 }

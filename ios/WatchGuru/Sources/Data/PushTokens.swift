@@ -33,7 +33,36 @@ final class PushTokens {
     /// more than a switch that silently does nothing.
     private(set) var failure: String?
 
+    /// Called with each token APNs issues, so a token that arrives after the
+    /// permission prompt reaches the server at once rather than on the next
+    /// launch. Session sets it to register the device.
+    @ObservationIgnored var onNewToken: (@MainActor (String) async -> Void)?
+
     private init() {}
+
+    /// What iOS says about notifications for this app, in the three answers
+    /// that change what a screen should do.
+    enum Permission: Sendable {
+        /// Allowed (provisional and ephemeral count: they deliver).
+        case allowed
+        /// Never asked: asking shows the system prompt.
+        case notAsked
+        /// Refused, or turned off in Settings: only the Settings app can change it.
+        case denied
+    }
+
+    func permission() async -> Permission {
+        await withCheckedContinuation { continuation in
+            UNUserNotificationCenter.current().getNotificationSettings { settings in
+                let answer: Permission = switch settings.authorizationStatus {
+                case .notDetermined: .notAsked
+                case .denied: .denied
+                default: .allowed
+                }
+                continuation.resume(returning: answer)
+            }
+        }
+    }
 
     /// Whether the user has agreed to be notified at all.
     ///
@@ -41,17 +70,9 @@ final class PushTokens {
     /// Settings app can revoke it while Watch Guru is in the background, and a
     /// cached answer would have this screen confidently contradict the system.
     func authorized() async -> Bool {
-        // A continuation around the callback form rather than the `async`
-        // property, so the only thing that crosses back here is a Bool.
-        // `UNNotificationSettings` is a reference type from a framework that
-        // predates concurrency, and whether it is Sendable depends on the SDK;
-        // deciding the answer where the object already is sidesteps the
-        // question entirely.
-        await withCheckedContinuation { continuation in
-            UNUserNotificationCenter.current().getNotificationSettings { settings in
-                continuation.resume(returning: settings.authorizationStatus == .authorized)
-            }
-        }
+        // The same answer as the bell's, so a phone the bell calls allowed
+        // also gets a token (provisional permission delivers too).
+        await permission() == .allowed
     }
 
     /// Asks, once, and registers with APNs if the answer is yes.
@@ -74,8 +95,10 @@ final class PushTokens {
     }
 
     fileprivate func received(_ token: String) {
+        let isNew = token != self.token
         self.token = token
         self.failure = nil
+        if isNew, let onNewToken { Task { await onNewToken(token) } }
     }
 
     fileprivate func failed(_ message: String) {
@@ -87,9 +110,39 @@ final class PushTokens {
 /// The only reason this app has an app delegate.
 ///
 /// A device token cannot be awaited: UIKit hands it back through these two
-/// methods and nowhere else, so SwiftUI needs an adaptor to receive it. Nothing
-/// else belongs in here.
-final class PushDelegate: NSObject, UIApplicationDelegate {
+/// methods and nowhere else, so SwiftUI needs an adaptor to receive it. It is
+/// also the notification centre's delegate, which has to be set before launch
+/// finishes for a tap that launched the app to be delivered (#225).
+final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    /// A notification that arrives while the app is open still shows, as a
+    /// banner: a new episode is news whichever screen is up.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+
+    /// A tapped notification opens what it is about. The server puts a
+    /// `watchguru://titles/{id}/episodes/{id}` link under "deepLink"
+    /// (PushMessage on the backend).
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let link = response.notification.request.content.userInfo["deepLink"] as? String
+        guard let link, let url = URL(string: link) else { return }
+        await MainActor.run { _ = DeepLinks.shared.open(url) }
+    }
 
     func application(
         _ application: UIApplication,

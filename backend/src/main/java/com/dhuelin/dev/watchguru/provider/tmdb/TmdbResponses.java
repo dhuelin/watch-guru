@@ -18,6 +18,16 @@ final class TmdbResponses {
     private TmdbResponses() {
     }
 
+    /** {@code /find/{external_id}}: only the id of each hit is used. */
+    record FindResults(
+            @JsonProperty("movie_results") List<FindHit> movieResults,
+            @JsonProperty("tv_results") List<FindHit> tvResults
+    ) {
+    }
+
+    record FindHit(Long id) {
+    }
+
     record MultiSearch(
             int page,
             List<MultiSearchResult> results,

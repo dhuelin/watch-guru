@@ -3,6 +3,8 @@ package dev.huelin.watchguru.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,6 +42,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.util.Consumer
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -49,6 +52,7 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import dev.huelin.watchguru.BuildConfig
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.ads.AdBanner
 import dev.huelin.watchguru.ads.AdsViewModel
@@ -74,6 +78,7 @@ import dev.huelin.watchguru.ui.taste.TasteViewModel
 fun WatchGuruApp() {
     val signIn: SignInViewModel = hiltViewModel()
     val authState by signIn.state.collectAsStateWithLifecycle()
+    val appleSigningIn by signIn.appleSigningIn.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     when (val state = authState) {
@@ -94,6 +99,12 @@ fun WatchGuruApp() {
             // Credential Manager presents a bottom sheet, so it needs the
             // Activity rather than the application context.
             onSignIn = { signIn.signInWithGoogle(context.findActivity()) },
+            onSignInWithApple = if (BuildConfig.APPLE_SIGN_IN) {
+                { signIn.signInWithApple(context.findActivity()) }
+            } else {
+                null
+            },
+            appleSigningIn = appleSigningIn,
         )
     }
 }
@@ -151,6 +162,22 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     LaunchedEffect(Unit) { taste.checkOnboarding() }
 
     val navController = rememberNavController()
+    // MainActivity is singleTop: a watchguru:// link (a shared list, #295)
+    // arriving while the app runs comes here instead of starting a second copy.
+    DisposableEffect(navController, context) {
+        val activity = context.findActivity() as? ComponentActivity
+        // NEW_TASK and CLEAR_TASK together (widgets send NEW_TASK, #281):
+        // Navigation then rebuilds the stack in place as Home and the link's
+        // screen, so Back returns to Home. NEW_TASK alone restarts the
+        // activity, a visible flash.
+        val listener = Consumer<Intent> { intent ->
+            navController.handleDeepLink(
+                Intent(intent).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) },
+            )
+        }
+        activity?.addOnNewIntentListener(listener)
+        onDispose { activity?.removeOnNewIntentListener(listener) }
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 

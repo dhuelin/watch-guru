@@ -22,6 +22,10 @@ struct RecommendationsView: View {
     /// What to say once the report sheet has gone: an alert raised while it
     /// is still up would never appear.
     @State private var afterReport: String?
+    /// Recommendations whose title is being added, and those added here:
+    /// the list from the server is not read again just for this.
+    @State private var adding: Set<Int64> = []
+    @State private var added: Set<Int64> = []
 
     var body: some View {
         Group {
@@ -44,7 +48,9 @@ struct RecommendationsView: View {
                             openTitle: { openTitle = item.titleId },
                             openPerson: { openUser = item.handle },
                             dismiss: { Task { await dismiss(item) } },
-                            report: { reporting = item }
+                            report: { reporting = item },
+                            library: libraryState(of: item),
+                            add: { Task { await addToWatchlist(item) } }
                         )
                         .swipeActions {
                             Button("Dismiss", role: .destructive) { Task { await dismiss(item) } }
@@ -53,6 +59,11 @@ struct RecommendationsView: View {
                                 .tint(Color.cautionFill)
                         }
                         .contextMenu {
+                            if case .canAdd = libraryState(of: item) {
+                                Button("Add to watchlist", systemImage: "plus") {
+                                    Task { await addToWatchlist(item) }
+                                }
+                            }
                             Button("Dismiss", systemImage: "xmark") { Task { await dismiss(item) } }
                             Button("Report", systemImage: "exclamationmark.bubble", role: .destructive) {
                                 reporting = item
@@ -120,6 +131,34 @@ struct RecommendationsView: View {
         state = .content(current + page.filter { new in !shown.contains { $0.id == new.id } })
     }
 
+    private func libraryState(of item: RecommendationResponse) -> RecommendationRow.Library {
+        if item.inLibrary == true || added.contains(item.id) { return .inLibrary }
+        if adding.contains(item.id) { return .adding }
+        // An older server sends neither field: offer nothing rather than guess.
+        guard item.inLibrary == false, item.providerId != nil else { return .unknown }
+        return .canAdd
+    }
+
+    /// Onto the watchlist, through the offline queue like every other add.
+    /// The recommendation stays: adding it is not dismissing it.
+    private func addToWatchlist(_ item: RecommendationResponse) async {
+        guard let providerId = item.providerId, !adding.contains(item.id) else { return }
+        adding.insert(item.id)
+        defer { adding.remove(item.id) }
+        let written = await session.offline.addToLibrary(AddToWatchlist(
+            providerId: providerId,
+            titleType: AddToWatchlist.TitleType(rawValue: item.titleType.rawValue) ?? .movie
+        ))
+        if case .failed(let failure) = written {
+            notice = failure.socialMessage
+            return
+        }
+        // Every recommendation of the same title is now in the library.
+        let same = (state.value ?? []).filter { $0.titleId == item.titleId }.map(\.id)
+        added.formUnion(same + [item.id])
+        session.watchRevision += 1
+    }
+
     /// Removed at once; put back if the server says no.
     private func dismiss(_ item: RecommendationResponse) async {
         remove(item)
@@ -158,6 +197,10 @@ private struct RecommendationRow: View {
     let openPerson: () -> Void
     let dismiss: () -> Void
     let report: () -> Void
+    var library: Library = .unknown
+    var add: () -> Void = {}
+
+    enum Library { case unknown, canAdd, adding, inLibrary }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -168,25 +211,28 @@ private struct RecommendationRow: View {
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(Text("Open \(item.name)'s profile"))
-            Button(action: openTitle) {
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(item.name) recommends \(titleText)").lineLimit(2)
-                        if let note = item.note {
-                            Text(verbatim: "“\(note)”").font(.callout).lineLimit(4)
+            VStack(alignment: .leading, spacing: 0) {
+                Button(action: openTitle) {
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(item.name) recommends \(titleText)").lineLimit(2)
+                            if let note = item.note {
+                                Text(verbatim: "“\(note)”").font(.callout).lineLimit(4)
+                            }
+                            Text(verbatim: item.createdAt.formatted(.relative(presentation: .named)))
+                                .font(.footnote).foregroundStyle(.secondary)
                         }
-                        Text(verbatim: item.createdAt.formatted(.relative(presentation: .named)))
-                            .font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
+                            .frame(width: 40)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
-                        .frame(width: 40)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .contentShape(Rectangle())
+                    .accessibilityElement(children: .combine)
                 }
-                .contentShape(Rectangle())
-                .accessibilityElement(children: .combine)
+                .buttonStyle(.plain)
+                libraryControl
             }
-            .buttonStyle(.plain)
             Menu {
                 Button("Dismiss", systemImage: "xmark", action: dismiss)
                 Button("Report", systemImage: "exclamationmark.bubble", role: .destructive, action: report)
@@ -197,6 +243,29 @@ private struct RecommendationRow: View {
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(Text("More options"))
+        }
+    }
+
+    /// Under the title, outside its button, so adding never opens the title.
+    @ViewBuilder
+    private var libraryControl: some View {
+        switch library {
+        case .unknown:
+            EmptyView()
+        case .canAdd:
+            Button(action: add) {
+                Label("Add to watchlist", systemImage: "plus")
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(Text("Add \(item.title) to your watchlist"))
+        case .adding:
+            ProgressView().frame(minHeight: 44)
+        case .inLibrary:
+            Label("In your library", systemImage: "checkmark")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 

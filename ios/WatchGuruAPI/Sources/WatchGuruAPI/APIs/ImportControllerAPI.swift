@@ -48,6 +48,46 @@ open class ImportControllerAPI {
 
     /**
 
+     - parameter continuation: (path)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: ImportPreviewResponse
+     */
+    open class func continueImportPreview(continuation: String, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> ImportPreviewResponse {
+        return try await continueImportPreviewWithRequestBuilder(continuation: continuation, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - POST /api/v1/me/imports/preview/{continuation}
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter continuation: (path)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<ImportPreviewResponse> 
+     */
+    open class func continueImportPreviewWithRequestBuilder(continuation: String, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<ImportPreviewResponse> {
+        var localVariablePath = "/api/v1/me/imports/preview/{continuation}"
+        let continuationPreEscape = "\(APIHelper.mapValueToPathItem(continuation))"
+        let continuationPostEscape = continuationPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{continuation}", with: continuationPostEscape, options: .literal, range: nil)
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<ImportPreviewResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
      - parameter previewImport: (body)  
      - parameter apiConfiguration: The configuration for the http request.
      - returns: ImportPreviewResponse

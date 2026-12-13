@@ -39,3 +39,11 @@
 "As of %@" = "As of %@";
 "Mark %@ of %@ watched" = "Mark %@ of %@ watched";
 "%lld of %lld episodes watched" = "%lld of %lld episodes watched";
+
+/* MARK: Coming up (#281) */
+"Coming Up" = "Coming Up";
+"New episodes of the series you follow, by day." = "New episodes of the series you follow, by day.";
+"Today" = "Today";
+"Tomorrow" = "Tomorrow";
+"Nothing coming up" = "Nothing coming up";
+"Open Watch Guru to update" = "Open Watch Guru to update";

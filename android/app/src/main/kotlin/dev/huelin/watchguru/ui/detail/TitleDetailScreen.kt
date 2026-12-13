@@ -65,6 +65,7 @@ import dev.huelin.watchguru.ui.components.Backdrop
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.lists.AddToListAction
 import dev.huelin.watchguru.ui.social.RecommendAction
 import dev.huelin.watchguru.ui.social.FriendsWatched
 import dev.huelin.watchguru.ui.social.TitleQuizzes
@@ -91,7 +92,7 @@ fun TitleDetailScreen(
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val marking by viewModel.marking.collectAsStateWithLifecycle()
     val seasons by viewModel.seasons.collectAsStateWithLifecycle()
-    val expandedSeason by viewModel.expandedSeason.collectAsStateWithLifecycle()
+    val selectedSeason by viewModel.selectedSeason.collectAsStateWithLifecycle()
     val filmLog by viewModel.filmLog.collectAsStateWithLifecycle()
     val notifyNewEpisodes by viewModel.notifyNewEpisodes.collectAsStateWithLifecycle()
     val myServices by viewModel.myServices.collectAsStateWithLifecycle()
@@ -139,7 +140,11 @@ fun TitleDetailScreen(
                     }
                 },
                 actions = {
-                    (title as? UiState.Content)?.value?.let { RecommendAction(titleName = it.primaryTitle, snackbar = snackbar) }
+                    (title as? UiState.Content)?.value?.let {
+                        // Custom lists (#256), beside Recommend.
+                        AddToListAction()
+                        RecommendAction(titleName = it.primaryTitle, snackbar = snackbar)
+                    }
                 },
             )
         },
@@ -162,7 +167,7 @@ fun TitleDetailScreen(
                 progress = progress,
                 marking = marking,
                 seasons = seasons,
-                expandedSeason = expandedSeason,
+                selectedSeason = selectedSeason,
                 filmLog = filmLog,
                 onLogFilm = viewModel::logFilmWatched,
                 onDismissFilmLog = viewModel::clearFilmLog,
@@ -171,7 +176,7 @@ fun TitleDetailScreen(
                 onRating = viewModel::setRating,
                 onRemoveFromLibrary = viewModel::removeFromLibrary,
                 onMarkNext = viewModel::markNextEpisodeWatched,
-                onToggleSeason = viewModel::toggleSeason,
+                onSelectSeason = viewModel::selectSeason,
                 onToggleEpisode = { episode ->
                     viewModel.toggleEpisode(episode.id, episode.watched)
                 },
@@ -226,6 +231,7 @@ fun TitleDetailScreen(
             onSaveReview = viewModel::saveReview,
             onMarkNext = viewModel::markNextEpisodeWatched,
             onDismiss = viewModel::dismissLoggedEpisode,
+            posterUrl = openTitle?.posterUrl,
         )
     }
 }
@@ -236,7 +242,7 @@ private fun TitleDetailContent(
     progress: TitleProgress?,
     marking: Boolean,
     seasons: SeasonsResponse?,
-    expandedSeason: Int?,
+    selectedSeason: Int?,
     filmLog: TitleDetailViewModel.FilmLog?,
     onLogFilm: (LocalDate) -> Unit,
     onDismissFilmLog: () -> Unit,
@@ -245,7 +251,7 @@ private fun TitleDetailContent(
     onRating: (Long, Int?) -> Unit,
     onRemoveFromLibrary: (Long) -> Unit,
     onMarkNext: () -> Unit,
-    onToggleSeason: (Int) -> Unit,
+    onSelectSeason: (Int) -> Unit,
     onToggleEpisode: (EpisodeResponse) -> Unit,
     onMarkUpTo: (EpisodeResponse) -> Unit,
     onMarkSeason: (Int) -> Unit,
@@ -380,18 +386,18 @@ private fun TitleDetailContent(
                         .padding(top = 24.dp, bottom = 4.dp)
                         .semantics { heading() },
                 )
-                list.forEach { season ->
-                    SeasonSection(
-                        season = season,
-                        expanded = expandedSeason == season.seasonNumber,
-                        marking = marking,
-                        onToggle = { onToggleSeason(season.seasonNumber) },
-                        onToggleEpisode = onToggleEpisode,
-                        onMarkUpTo = onMarkUpTo,
-                        onMarkSeason = { onMarkSeason(season.seasonNumber) },
-                        onOpenEpisode = onOpenEpisode,
-                    )
-                }
+                SeasonEpisodes(
+                    seasons = list,
+                    selected = selectedSeason,
+                    nextEpisodeId = progress?.nextEpisodeId,
+                    fallbackStillUrl = title.backdropUrl ?: title.posterUrl,
+                    marking = marking,
+                    onSelect = onSelectSeason,
+                    onToggleEpisode = onToggleEpisode,
+                    onMarkUpTo = onMarkUpTo,
+                    onMarkSeason = onMarkSeason,
+                    onOpenEpisode = onOpenEpisode,
+                )
             }
 
             // Required by TMDB's terms of use wherever their data is shown.

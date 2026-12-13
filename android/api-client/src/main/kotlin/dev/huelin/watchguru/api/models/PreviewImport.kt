@@ -32,13 +32,25 @@ import kotlinx.serialization.Contextual
  * 
  *
  * @param content 
+ * @param contentBase64 
+ * @param fileName 
+ * @param stepwise 
  */
 @Serializable
 
 data class PreviewImport (
 
     @SerialName(value = "content")
-    val content: kotlin.String
+    val content: kotlin.String? = null,
+
+    @SerialName(value = "contentBase64")
+    val contentBase64: kotlin.String? = null,
+
+    @SerialName(value = "fileName")
+    val fileName: kotlin.String? = null,
+
+    @SerialName(value = "stepwise")
+    val stepwise: kotlin.Boolean? = null
 
 ) {
 

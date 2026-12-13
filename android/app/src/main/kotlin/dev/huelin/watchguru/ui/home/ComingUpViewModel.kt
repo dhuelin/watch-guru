@@ -124,6 +124,9 @@ class ComingUpViewModel @Inject constructor(
 data class ComingUpGroup(val episodes: List<ComingUpResponse>) {
     val first: ComingUpResponse get() = episodes.first()
 
+    /** Every episode on the row is in the watch history; false when the server is too old to say. */
+    val watched: Boolean get() = episodes.all { it.watched == true }
+
     /** The one badge: a premiere before a finale, since a dropped season holds both and the start is the news. */
     val kind: ComingUpResponse.Kind
         get() = listOf(

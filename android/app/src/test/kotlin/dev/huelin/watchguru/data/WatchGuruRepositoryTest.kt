@@ -131,6 +131,9 @@ class WatchGuruRepositoryTest {
             ) = fail()
             override suspend fun disconnectTrakt() = fail()
             override suspend fun getTraktStatus() = fail()
+            override suspend fun setTraktWatchlistSync(
+                setWatchlistSync: dev.huelin.watchguru.api.models.SetWatchlistSync,
+            ) = fail()
             override suspend fun syncTrakt() = fail()
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
@@ -142,6 +145,7 @@ class WatchGuruRepositoryTest {
             override suspend fun disconnectPlexAccount() = fail()
             override suspend fun getPlexAccountStatus() = fail()
             override suspend fun syncPlexAccount() = fail()
+            override suspend fun fullSyncPlexAccount() = fail()
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
         imports = object : dev.huelin.watchguru.api.apis.ImportControllerApi {
@@ -151,6 +155,7 @@ class WatchGuruRepositoryTest {
             override suspend fun commitImport(
                 commitImport: dev.huelin.watchguru.api.models.CommitImport,
             ) = fail()
+            override suspend fun continueImportPreview(continuation: String) = fail()
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
         notifications = object : dev.huelin.watchguru.api.apis.NotificationControllerApi {

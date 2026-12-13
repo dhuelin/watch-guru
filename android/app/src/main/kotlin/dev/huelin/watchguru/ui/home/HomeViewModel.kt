@@ -8,6 +8,7 @@ import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.data.retryingFirstLoad
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import kotlinx.coroutines.Job
@@ -90,7 +91,8 @@ class HomeViewModel @Inject constructor(
             // still in flight, so overlapping reloads never flash the skeleton.
             val previous = _upNext.value.contentOrNull()
             _upNext.value = previous?.let { UiState.Refreshing(it) } ?: UiState.Loading
-            _upNext.value = when (val result = repository.upNext()) {
+            val result = if (previous == null) retryingFirstLoad { repository.upNext() } else repository.upNext()
+            _upNext.value = when (result) {
                 is ApiResult.Success ->
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
                 // A failed refresh keeps the cards on screen: this also runs

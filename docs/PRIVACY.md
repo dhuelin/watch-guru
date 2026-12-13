@@ -215,7 +215,28 @@ turned it on is shared, even if it reaches the service later (as a first Trakt
 sync brings in your past history), nor anything brought in by a file import,
 nor adult titles. Turning it off stops it at once. Your library, ratings,
 notes and the rest of your history are never shown to other users. Someone you block
-sees nothing of you, and a person you report is not told who reported them.
+sees nothing of you in the app, and a person you report is not told who reported them.
+
+**Your web page, only if you turn on "Show my profile on the web"** (off
+unless you switch it on; not possible with "only me"). Anyone with the link,
+search engines included, can then see a page with your Friends name and
+@handle, your favourite four (never adult titles), and your totals: hours
+watched in the past 12 months, films, episodes and your current streak. What
+you watched recently appears there too only if "Share what I watch" is on and
+your profile lets anyone follow you, under the same rules as above, with the
+day but not the time. Your account name, email and the rest of your history
+are never on it. Like anyone, people you blocked can open it. Turning it off,
+choosing "only me", leaving Friends or a moderator hiding your profile takes
+the page down at once; copies a browser or our page server already holds can
+stay for up to five minutes, and copies search engines or web archives made
+before then are theirs to remove.
+
+**A list you share**, only while you share it: its name, description, titles
+and your notes on them, and, if you have a Friends profile, your Friends name
+and @handle, are seen by anyone signed in to Watch Guru who has its link.
+Lists are private until you share one. Stopping sharing makes the old link
+stop working for good; sharing again makes a new one. Someone you block, or
+who blocked you, cannot open it.
 
 **Google (AdMob)**, for the ads, as described under Advertising above. It
 receives what its ads software collects on your device, never anything from
@@ -241,7 +262,7 @@ account exists. Delete your account and it goes with it.
 ## Deleting your account and your data
 
 In the app: **Profile → Delete account**. This removes your account record,
-your watchlist, your entire viewing history, your ratings, your taste answers and preferences, your notification
+your watchlist, your entire viewing history, your ratings, your lists, your taste answers and preferences, your notification
 tokens, and any connection you had set up. Third-party tokens are revoked with
 the provider before they are deleted here, so disconnecting at Trakt or Plex
 does not depend on you remembering to do it separately.

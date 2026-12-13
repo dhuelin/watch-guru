@@ -12,4 +12,11 @@ package dev.huelin.watchguru.data
  */
 interface LocalDataCleaner {
     suspend fun clear()
+
+    /**
+     * What must go when a session ends without a sign-out (it expired), while
+     * the local library stays for the same user signing in again: only what
+     * could show one account's state to another (#184).
+     */
+    fun forgetSession() {}
 }

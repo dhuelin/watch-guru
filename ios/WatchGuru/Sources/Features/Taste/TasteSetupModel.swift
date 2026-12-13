@@ -190,10 +190,16 @@ final class TasteSetupModel {
         }
     }
 
+    /// Waits until every swipe so far has reached the server (or given up).
+    func drain() async {
+        await queue?.value
+    }
+
     /// Done or skipped: waits for the last swipes, then says so to the server.
+    /// Retried, or the first-run setup would come back on the next launch.
     func finish() async {
         await queue?.value
-        try? await client.finishTasteSetup()
+        _ = await Self.retrying { [client] in try await client.finishTasteSetup() }
         await refreshProfile()
     }
 

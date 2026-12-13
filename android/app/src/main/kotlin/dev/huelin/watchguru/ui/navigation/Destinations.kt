@@ -59,6 +59,19 @@ object Routes {
     const val MY_SERVICES = "my-services"
     const val SETTINGS = "settings"
 
+    /** Custom lists (#256), under Library. */
+    const val LISTS = "library/lists"
+    const val LIST_DETAIL = "library/lists/{listId}"
+    /** A list somebody shared (#295); opened from watchguru://lists/shared/{token}. */
+    const val SHARED_LIST = "library/lists/shared/{token}"
+    const val SHARED_LIST_DEEP_LINK = "watchguru://lists/shared/{token}"
+    /** A series, from a widget (#226, #281); opens under Home. */
+    const val TITLE_DEEP_LINK = "watchguru://titles/{titleId}"
+    /** Coming up on Home, from its widget (#281). MainActivity picks the half. */
+    const val COMING_UP_DEEP_LINK = "watchguru://coming-up"
+
+    fun listDetail(listId: Long) = "library/lists/$listId"
+
     /**
      * Title detail, once per tab that can open it.
      *
@@ -123,4 +136,6 @@ object Routes {
     const val ARG_SERVICE = "service"
     const val ARG_HANDLE = "handle"
     const val ARG_LIST = "list"
+    const val ARG_LIST_ID = "listId"
+    const val ARG_SHARE_TOKEN = "token"
 }

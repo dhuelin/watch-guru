@@ -104,11 +104,21 @@ public class SecurityConfig {
                         // the user who started the flow; without a valid one
                         // the callback connects nothing.
                         .requestMatchers(HttpMethod.GET, "/api/v1/streaming/trakt/callback").permitAll()
+                        // Public web profiles (#258): read-only, for anyone.
+                        // Only a profile whose owner turned its page on is
+                        // answered; every other handle is a 404, decided in
+                        // SocialService.publicProfile. One segment, no more.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/profiles/*").permitAll()
                         // Where plex.tv sends the browser after a sign-in. It
                         // takes no parameters and changes nothing: it only
                         // hands the browser back to the app, which finishes
                         // with its own session.
                         .requestMatchers(HttpMethod.GET, "/api/v1/streaming/plex/callback").permitAll()
+                        // Where Apple's web sign-in posts back for the Android
+                        // app (#208). It only hands the form on to the app,
+                        // whose token is useless without the nonce the app
+                        // alone holds; /auth/session is where it is checked.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/apple/callback").permitAll()
                         // Rewrites the shared streaming-service table and spends
                         // TMDB calls; with no roles, "authenticated" would mean
                         // anybody who has ever signed in. Neither app calls it,

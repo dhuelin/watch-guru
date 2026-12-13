@@ -1,8 +1,10 @@
 name: Backend
 
+# Not on pushes to main: main only takes release PRs from dev, which already
+# ran this on the same tree, and Deploy backend tests again before it ships.
 on:
   push:
-    branches: [main, dev]
+    branches: [dev]
     paths:
       - 'backend/**'
       - '.github/workflows/backend.yml'
@@ -13,10 +15,12 @@ on:
       - '.github/workflows/backend.yml'
       - '.github/scripts/smoke-image.sh'
 
-# A second push to the same branch makes the first run irrelevant.
+# A second push to the same branch makes the first run irrelevant, except on
+# a release PR into main: that one always finishes, so the release PR shows a
+# complete build.
 concurrency:
   group: backend-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.base_ref != 'main' }}
 
 defaults:
   run:

@@ -81,6 +81,8 @@ actor WatchGuruClient {
 
         guard let renewed = try? await task.value else {
             tokens.clear()
+            // Whoever signs in next must not inherit this user's Friends status.
+            forgetSocialStatus()
             onSessionLost?()
             return nil
         }
@@ -220,6 +222,81 @@ actor WatchGuruClient {
         try await run {
             try await FavouritesControllerAPI.setFavourites(
                 setFavourites: SetFavourites(titleIds: titleIds), apiConfiguration: $0)
+        }
+    }
+
+    // MARK: Custom lists (#256)
+
+    /// The user's lists, most recently changed first. With a title, each says
+    /// whether that title is on it.
+    func lists(containing titleId: Int64? = nil) async throws(APIFailure) -> [ListSummaryResponse] {
+        try await run { try await ListsControllerAPI.getLists(titleId: titleId, apiConfiguration: $0) }
+    }
+
+    func list(_ id: Int64) async throws(APIFailure) -> ListDetailResponse {
+        try await run { try await ListsControllerAPI.getList(listId: id, apiConfiguration: $0) }
+    }
+
+    func createList(name: String, description: String?) async throws(APIFailure) -> ListDetailResponse {
+        try await run {
+            try await ListsControllerAPI.createList(
+                createList: CreateList(description: description, name: name), apiConfiguration: $0)
+        }
+    }
+
+    /// Name and description; an empty description clears it.
+    func updateList(_ id: Int64, name: String, description: String) async throws(APIFailure) -> ListDetailResponse {
+        try await run {
+            try await ListsControllerAPI.updateList(
+                listId: id, updateList: UpdateList(description: description, name: name), apiConfiguration: $0)
+        }
+    }
+
+    /// Shares the list by link, or takes the link back for good (#295).
+    func setListShared(_ id: Int64, shared: Bool) async throws(APIFailure) -> ListDetailResponse {
+        try await run {
+            try await ListsControllerAPI.updateList(
+                listId: id, updateList: UpdateList(shared: shared), apiConfiguration: $0)
+        }
+    }
+
+    /// Somebody's list, opened from the link they shared.
+    func sharedList(token: String) async throws(APIFailure) -> SharedListResponse {
+        try await run { try await ListsControllerAPI.getSharedList(token: token, apiConfiguration: $0) }
+    }
+
+    func deleteList(_ id: Int64) async throws(APIFailure) {
+        try await runVoid { try await ListsControllerAPI.deleteList(listId: id, apiConfiguration: $0) }
+    }
+
+    /// Puts a title at the end of a list; a title already on it stays put.
+    func addToList(_ listId: Int64, titleId: Int64) async throws(APIFailure) -> ListItemResponse {
+        try await run {
+            try await ListsControllerAPI.addListItem(
+                listId: listId, addListItem: AddListItem(titleId: titleId), apiConfiguration: $0)
+        }
+    }
+
+    func removeFromList(_ listId: Int64, titleId: Int64) async throws(APIFailure) {
+        try await runVoid {
+            try await ListsControllerAPI.removeListItem(listId: listId, titleId: titleId, apiConfiguration: $0)
+        }
+    }
+
+    /// The note on one title of a list; empty clears it.
+    func setListNote(_ listId: Int64, titleId: Int64, note: String) async throws(APIFailure) -> ListItemResponse {
+        try await run {
+            try await ListsControllerAPI.updateListItem(
+                listId: listId, titleId: titleId, updateListItem: UpdateListItem(note: note), apiConfiguration: $0)
+        }
+    }
+
+    /// Every title on the list once, in the new order. Fails with 409 when
+    /// another device changed the list meanwhile.
+    func reorderList(_ listId: Int64, titleIds: [Int64]) async throws(APIFailure) -> ListDetailResponse {
+        try await run {
+            try await ListsControllerAPI.reorderList(
+                listId: listId, reorderList: ReorderList(titleIds: titleIds), apiConfiguration: $0)
         }
     }
 
@@ -535,6 +612,16 @@ actor WatchGuruClient {
         try await run { try await TraktControllerAPI.syncTrakt(apiConfiguration: $0) }
     }
 
+    /// Turns two-way Watchlist sync with Trakt on or off (#305). Turning it
+    /// on starts the first sync on the server in the background; the status
+    /// that comes back says it is running.
+    func setTraktWatchlistSync(enabled: Bool) async throws(APIFailure) -> TraktStatusResponse {
+        try await run {
+            try await TraktControllerAPI.setTraktWatchlistSync(
+                setWatchlistSync: SetWatchlistSync(enabled: enabled), apiConfiguration: $0)
+        }
+    }
+
     func disconnectTrakt() async throws(APIFailure) {
         try await runVoid { try await TraktControllerAPI.disconnectTrakt(apiConfiguration: $0) }
     }
@@ -567,6 +654,11 @@ actor WatchGuruClient {
         try await run { try await PlexAccountControllerAPI.syncPlexAccount(apiConfiguration: $0) }
     }
 
+    /// Reads the whole Plex history again, in the background (#187).
+    func fullSyncPlexAccount() async throws(APIFailure) -> SyncResultResponse {
+        try await run { try await PlexAccountControllerAPI.fullSyncPlexAccount(apiConfiguration: $0) }
+    }
+
     func disconnectPlexAccount() async throws(APIFailure) {
         try await runVoid { try await PlexAccountControllerAPI.disconnectPlexAccount(apiConfiguration: $0) }
     }
@@ -578,10 +670,30 @@ actor WatchGuruClient {
     /// The whole file travels as text rather than as an upload: it is a CSV of
     /// a few hundred kilobytes, and a multipart body would buy nothing but a
     /// second content type to get wrong.
-    func previewImport(content: String) async throws(APIFailure) -> ImportPreviewResponse {
+    ///
+    /// With `stepwise`, a file too big for one request comes back with a
+    /// `continuation` and no rows; `continueImportPreview` fetches the rest.
+    ///
+    /// The file's name goes along: Letterboxd's watchlist.csv has the columns
+    /// of its watched.csv, and only the name tells them apart.
+    func previewImport(file: ImportFile.Contents, fileName: String?, stepwise: Bool = false)
+        async throws(APIFailure) -> ImportPreviewResponse {
+        let request: PreviewImport
+        switch file {
+        case .text(let text):
+            request = PreviewImport(content: text, fileName: fileName, stepwise: stepwise)
+        case .zip(let data):
+            request = PreviewImport(contentBase64: data.base64EncodedString(), fileName: fileName, stepwise: stepwise)
+        }
+        return try await run {
+            try await ImportControllerAPI.previewImport(previewImport: request, apiConfiguration: $0)
+        }
+    }
+
+    /// Matches the next batch of a file the server is holding from a preview.
+    func continueImportPreview(continuation: String) async throws(APIFailure) -> ImportPreviewResponse {
         try await run {
-            try await ImportControllerAPI.previewImport(
-                previewImport: PreviewImport(content: content), apiConfiguration: $0)
+            try await ImportControllerAPI.continueImportPreview(continuation: continuation, apiConfiguration: $0)
         }
     }
 
@@ -663,8 +775,50 @@ actor WatchGuruClient {
 
     // MARK: - Friends (#90)
 
+    /// The last answer of GET /social/me and when it came, for screens that
+    /// only need to know whether the caller is in Friends (#184).
+    private var socialStatusMemo: (status: SocialStatusResponse, at: ContinuousClock.Instant)?
+
+    /// Moves on every forget. The actor is re-entrant, so a read that was
+    /// already on its way when the profile changed or the user signed out
+    /// must not put its older answer back.
+    private var socialStatusEpoch = 0
+
+    /// Asks the server, always. Every answer refreshes the remembered one.
     func socialStatus() async throws(APIFailure) -> SocialStatusResponse {
-        try await run { try await SocialControllerAPI.getSocialStatus(apiConfiguration: $0) }
+        let epoch = socialStatusEpoch
+        let status = try await run { try await SocialControllerAPI.getSocialStatus(apiConfiguration: $0) }
+        if epoch == socialStatusEpoch {
+            socialStatusMemo = (status, ContinuousClock.now)
+        }
+        return status
+    }
+
+    /// The remembered status while it is younger than `maxAge`, else a fresh
+    /// one. For the title screen and the like, which open often and only need
+    /// the caller's own handle and visibility; the Friends tab and the badge
+    /// keep asking every time. `ContinuousClock` counts time asleep too.
+    func recentSocialStatus(maxAge: Duration = .seconds(300)) async throws(APIFailure) -> SocialStatusResponse {
+        if let memo = socialStatusMemo, ContinuousClock.now - memo.at < maxAge {
+            return memo.status
+        }
+        return try await socialStatus()
+    }
+
+    /// Drops the remembered status: after a change to the profile, a refused
+    /// Friends action, and when the session ends.
+    func forgetSocialStatus() {
+        socialStatusMemo = nil
+        socialStatusEpoch += 1
+    }
+
+    /// A refused Friends action may mean the remembered status is out of
+    /// date (banned, Friends switched off, profile hidden elsewhere), so the
+    /// next title screen asks again. Not for a dropped connection.
+    private func forgetIfRefused(_ failure: APIFailure) {
+        if case .unexpected(let status, _) = failure, let status, (400..<500).contains(status) {
+            forgetSocialStatus()
+        }
     }
 
     func saveSocialProfile(
@@ -672,21 +826,26 @@ actor WatchGuruClient {
         name: String,
         visibility: WatchGuruAPI.Visibility,
         acceptedGuidelinesVersion: Int?,
-        shareWatching: Bool
+        shareWatching: Bool,
+        webProfile: Bool
     ) async throws(APIFailure) -> OwnSocialProfileResponse {
         let request = SaveSocialProfile(
             acceptedGuidelinesVersion: acceptedGuidelinesVersion,
             handle: handle,
             name: name,
             shareWatching: shareWatching,
-            visibility: visibility
+            visibility: visibility,
+            webProfile: webProfile
         )
+        defer { forgetSocialStatus() }
         return try await run {
             try await SocialControllerAPI.saveSocialProfile(saveSocialProfile: request, apiConfiguration: $0)
         }
     }
 
     func leaveSocial() async throws(APIFailure) {
+        // Also when it fails: whether it got through is not known.
+        defer { forgetSocialStatus() }
         try await runVoid { try await SocialControllerAPI.deleteSocialProfile(apiConfiguration: $0) }
     }
 
@@ -703,15 +862,17 @@ actor WatchGuruClient {
         try await run { try await SocialControllerAPI.getSocialProfile(handle: handle, apiConfiguration: $0) }
     }
 
-    func followers(handle: String, page: Int) async throws(APIFailure) -> [SocialUserResponse] {
+    /// `query` narrows the list as people search matches; nil for all of it.
+    func followers(handle: String, page: Int, query: String? = nil) async throws(APIFailure) -> [SocialUserResponse] {
         try await run {
-            try await SocialControllerAPI.listSocialFollowers(handle: handle, page: page, apiConfiguration: $0)
+            try await SocialControllerAPI.listSocialFollowers(handle: handle, page: page, q: query, apiConfiguration: $0)
         }
     }
 
-    func following(handle: String, page: Int) async throws(APIFailure) -> [SocialUserResponse] {
+    /// `query` narrows the list as people search matches; nil for all of it.
+    func following(handle: String, page: Int, query: String? = nil) async throws(APIFailure) -> [SocialUserResponse] {
         try await run {
-            try await SocialControllerAPI.listSocialFollowing(handle: handle, page: page, apiConfiguration: $0)
+            try await SocialControllerAPI.listSocialFollowing(handle: handle, page: page, q: query, apiConfiguration: $0)
         }
     }
 
@@ -785,7 +946,12 @@ actor WatchGuruClient {
     func recommend(to handles: [String], titleId: Int64, note: String?) async throws(APIFailure) {
         let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
         let request = Recommend(note: trimmed?.isEmpty == false ? trimmed : nil, titleId: titleId, to: handles)
-        try await runVoid { try await SocialControllerAPI.recommendTitle(recommend: request, apiConfiguration: $0) }
+        do throws(APIFailure) {
+            try await runVoid { try await SocialControllerAPI.recommendTitle(recommend: request, apiConfiguration: $0) }
+        } catch {
+            forgetIfRefused(error)
+            throw error
+        }
         UsageAnalytics.log(.recommendationSent)
     }
 
@@ -856,8 +1022,14 @@ actor WatchGuruClient {
             difficulty: CreateQuiz.Difficulty(rawValue: difficulty.rawValue),
             questions: questions, titleId: titleId, upToSeason: upToSeason
         )
-        let quiz = try await run {
-            try await QuizControllerAPI.createQuiz(createQuiz: request, apiConfiguration: $0)
+        let quiz: QuizResponse
+        do throws(APIFailure) {
+            quiz = try await run {
+                try await QuizControllerAPI.createQuiz(createQuiz: request, apiConfiguration: $0)
+            }
+        } catch {
+            forgetIfRefused(error)
+            throw error
         }
         UsageAnalytics.log(.quizPublished)
         return quiz

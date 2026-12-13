@@ -12,8 +12,9 @@ final class TitleDetailModel {
     private(set) var isMarking = false
     /// Nil for films, which have no seasons.
     private(set) var seasons: SeasonsResponse?
-    /// Which season is open. Defaults to the one holding the next episode.
-    var expandedSeason: Int?
+    /// Which season's episodes are shown. Defaults to the one holding the
+    /// next episode.
+    var selectedSeason: Int?
     /// What happened to the last film viewing logged here, if any.
     private(set) var filmLog: FilmLog?
     /// The episode just marked with the big button, for the sheet that
@@ -39,11 +40,28 @@ final class TitleDetailModel {
     /// row, so it can only ever undo what is done here.
     private(set) var notifyNewEpisodes: Bool?
 
+    /// What iOS allows, read with the setting (#225). The bell shows on only
+    /// when both say yes: a series set to notify on a phone that refuses
+    /// notifications notifies nobody, and a lit bell there was a promise the
+    /// app could not keep.
+    private(set) var systemNotifications: PushTokens.Permission?
+
+    /// What the bell shows, or nil for no bell.
+    var bellOn: Bool? {
+        notifyNewEpisodes.map { $0 && systemNotifications == .allowed }
+    }
+
+    /// Set when the bell was turned on but iOS refuses notifications, for the
+    /// alert that sends the user to Settings.
+    var showNotificationsOffInSettings = false
+
     private let client: WatchGuruClient
     private let offline: OfflineClient
     private let titleId: Int64
     /// Called after a mark the server accepted, so other screens can catch up.
     var onWatched: (() -> Void)?
+    /// Where a mark offers its undo (#224). Nil in previews.
+    var undo: UndoCenter?
 
     init(client: WatchGuruClient, offline: OfflineClient, titleId: Int64) {
         self.client = client
@@ -69,6 +87,12 @@ final class TitleDetailModel {
         await refreshNotification()
     }
 
+    /// Re-reads what iOS allows, on coming back from the Settings app.
+    func refreshSystemNotifications() async {
+        guard notifyNewEpisodes != nil else { return }
+        systemNotifications = await PushTokens.shared.permission()
+    }
+
     /// Reads this series' notification setting.
     ///
     /// One extra request, and only for a series: a film has no next episode
@@ -77,6 +101,7 @@ final class TitleDetailModel {
     /// add a per-user field to an otherwise shared, cacheable resource.
     private func refreshNotification() async {
         guard state.value?.titleType == .tvSeries else { return }
+        systemNotifications = await PushTokens.shared.permission()
         do {
             let settings = try await client.notificationSettings()
             // Absent means un-muted, which is the default: the server keeps
@@ -85,6 +110,39 @@ final class TitleDetailModel {
         } catch {
             notifyNewEpisodes = nil
         }
+    }
+
+    /// The bell (#225): asks iOS first when turning on, in context, the
+    /// moment the user has said they want to hear about this series.
+    ///
+    /// Never asked yet: the system prompt, and the series is set to notify
+    /// only if the user allows. Refused before: only Settings can change that,
+    /// so the alert offers to go there rather than appearing to do nothing.
+    func setBell(_ on: Bool) async {
+        guard on else { await setNotifyNewEpisodes(false); return }
+        switch await PushTokens.shared.permission() {
+        case .notAsked:
+            let granted = await PushTokens.shared.requestAuthorization()
+            systemNotifications = granted ? .allowed : .denied
+            guard granted else { return }
+        case .denied:
+            systemNotifications = .denied
+            showNotificationsOffInSettings = true
+            return
+        case .allowed:
+            systemNotifications = .allowed
+        }
+        if notifyNewEpisodes != true { await setNotifyNewEpisodes(true) }
+    }
+
+    /// Asks iOS once a series joins the library, the moment notifications
+    /// about it start to mean something (HIG: ask in context). Does nothing
+    /// if iOS has asked before, so it is at most one prompt per install.
+    private func askForNotificationsIfNeverAsked() async {
+        guard state.value?.titleType == .tvSeries,
+              await PushTokens.shared.permission() == .notAsked else { return }
+        let granted = await PushTokens.shared.requestAuthorization()
+        systemNotifications = granted ? .allowed : .denied
     }
 
     /// Mutes or un-mutes new-episode notifications for this series.
@@ -135,8 +193,9 @@ final class TitleDetailModel {
             let earlier = Self.earlierUnwatched(before: episode, in: seasons?.seasons ?? [])
             let written = await offline.markEpisodeWatched(episodeId: episode.id, titleId: titleId)
             succeeded = written == .sent
-            if case .failed = written {} else if earlier > 0 {
-                offer = CatchUpOffer(episode: episode, earlier: earlier)
+            if case .failed = written {} else {
+                offerUndo(UndoMessages.marked(episode.code, of: titleName), unmarking: [episode.id])
+                if earlier > 0 { offer = CatchUpOffer(episode: episode, earlier: earlier) }
             }
         }
 
@@ -162,7 +221,13 @@ final class TitleDetailModel {
         isMarking = true
         defer { isMarking = false }
 
-        if await offline.markWatchedUpTo(episodeId: episode.id) == .sent {
+        // What this will tick, read before the write, so an undo unticks
+        // exactly these and leaves what was watched before alone.
+        let ticking = Self.unwatchedUpTo(episode, in: seasons?.seasons ?? [])
+        let written = await offline.markWatchedUpTo(episodeId: episode.id)
+        if case .failed = written { return }
+        offerUndo(UndoMessages.marked(count: ticking.count, of: titleName), unmarking: ticking)
+        if written == .sent {
             onWatched?()
             await refreshProgress()
             await refreshSeasons()
@@ -184,7 +249,11 @@ final class TitleDetailModel {
 
         let first = season.episodes.filter(\.aired).min { $0.episodeNumber < $1.episodeNumber }
         let earlier = first.map { Self.earlierUnwatched(before: $0, in: seasons?.seasons ?? []) } ?? 0
+        let ticking = season.episodes.filter { $0.aired && !$0.watched }.map(\.id)
         let written = await offline.markSeasonWatched(titleId: titleId, seasonNumber: season.seasonNumber)
+        if case .failed = written {} else {
+            offerUndo(UndoMessages.marked(count: ticking.count, of: titleName), unmarking: ticking)
+        }
         if written == .sent {
             onWatched?()
             await refreshProgress()
@@ -193,6 +262,37 @@ final class TitleDetailModel {
         if case .failed = written {} else if let first, earlier > 0 {
             catchUpOffer = CatchUpOffer(episode: first, earlier: earlier)
         }
+    }
+
+    /// The series' name for an undo message, empty until it has loaded.
+    private var titleName: String { state.value?.primaryTitle ?? "" }
+
+    /// Offers to untick episodes just ticked (#224).
+    ///
+    /// - Parameter then: runs once the undo has gone through, on this model.
+    private func offerUndo(
+        _ message: String,
+        unmarking ids: [Int64],
+        then: (@MainActor () -> Void)? = nil
+    ) {
+        guard !ids.isEmpty, let undo else { return }
+        let offline = offline
+        undo.offer(message) {
+            let worked = await offline.unmark(ids)
+            if worked { then?() }
+            return worked
+        }
+    }
+
+    /// The aired, unwatched episodes of the main run up to and including one
+    /// episode: what "mark all up to here" ticks. Specials (season 0) are
+    /// left out, as the server leaves them out.
+    nonisolated static func unwatchedUpTo(_ target: EpisodeResponse, in seasons: [SeasonResponse]) -> [Int64] {
+        seasons.flatMap(\.episodes).filter { episode in
+            episode.seasonNumber > 0 && episode.aired && !episode.watched
+                && (episode.seasonNumber < target.seasonNumber
+                    || (episode.seasonNumber == target.seasonNumber && episode.episodeNumber <= target.episodeNumber))
+        }.map(\.id)
     }
 
     /// One episode as the latest season list has it, or nil.
@@ -282,6 +382,7 @@ final class TitleDetailModel {
         )
         if case .failed = await offline.addToLibrary(request) { return }
         await load()
+        await askForNotificationsIfNeverAsked()
     }
 
     func setStatus(itemId: Int64, status: UpdateWatchlistItem.Status) async {
@@ -347,11 +448,11 @@ final class TitleDetailModel {
     private func refreshSeasons() async {
         seasons = try? await client.seasons(titleId: titleId)
 
-        if expandedSeason == nil, let seasons {
+        if selectedSeason == nil, let seasons {
             // Open the season holding the next episode, so the thing the user
             // came to do is already on screen.
             let next = progress?.nextEpisodeId
-            expandedSeason = seasons.seasons
+            selectedSeason = seasons.seasons
                 .first { season in season.episodes.contains { $0.id == next } }?.seasonNumber
                 ?? seasons.seasons.first { $0.seasonNumber > 0 }?.seasonNumber
         }
@@ -378,6 +479,13 @@ final class TitleDetailModel {
         // The rating on the sheet has its own busy state, so it answers
         // throughout.
         if case .failed = outcome { isMarking = false; return }
+        if let code {
+            // Undoing closes the log sheet for this episode: a rating or note
+            // saved afterwards would describe a viewing that no longer exists.
+            offerUndo(UndoMessages.marked(code, of: state.value?.primaryTitle ?? ""), unmarking: [next]) { [weak self] in
+                if self?.loggedEpisode?.episodeId == next { self?.loggedEpisode = nil }
+            }
+        }
 
         // The sheet opens as soon as the mark is in, and holds its own copy
         // of the title's name and rating: the screen behind it reloads after

@@ -20,6 +20,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
@@ -78,10 +80,23 @@ public class RateLimitFilter extends OncePerRequestFilter {
             // swipe imports a title, so neither may ride on the catch-all.
             new Rule("taste-deck", HttpMethod.GET, "/api/v1/me/taste/deck", 30),
             new Rule("taste-swipe", HttpMethod.POST, "/api/v1/me/taste/swipes", 120),
+            // Public web profiles (#258): the page's Worker caches each one,
+            // so a visitor rarely reaches this at all; a script walking
+            // handles does. Keyed by the visitor the Worker vouches for (see
+            // callerKey), since all of its requests share Cloudflare's
+            // addresses.
+            new Rule("public-profile", HttpMethod.GET, "/api/v1/public/", 60),
             new Rule("api", null, "/api/", 600));
+
+    /** Sent by the web page's Worker, which fronts the public endpoints. */
+    static final String WEB_KEY_HEADER = "X-Watch-Guru-Web-Key";
+    /** The visitor's address as Cloudflare saw it, believed only with the key. */
+    static final String WEB_CLIENT_HEADER = "X-Watch-Guru-Web-Client";
+    private static final String PUBLIC_PREFIX = "/api/v1/public/";
 
     private final Clock clock;
     private final boolean enabled;
+    private final byte[] webKey;
     private final Cache<String, AtomicInteger> counters = Caffeine.newBuilder()
             .expireAfterWrite(WINDOW.multipliedBy(2))
             .maximumSize(100_000)
@@ -89,15 +104,23 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     @Autowired
     public RateLimitFilter(ObjectProvider<Clock> clock,
-                           @Value("${watch-guru.rate-limit.enabled:true}") boolean enabled) {
+                           @Value("${watch-guru.rate-limit.enabled:true}") boolean enabled,
+                           @Value("${watch-guru.web.key:}") String webKey) {
         // Optional because web-layer test slices load filters without the
         // application's configuration classes.
-        this(clock.getIfAvailable(Clock::systemUTC), enabled);
+        this(clock.getIfAvailable(Clock::systemUTC), enabled, webKey);
     }
 
     RateLimitFilter(Clock clock, boolean enabled) {
+        this(clock, enabled, "");
+    }
+
+    RateLimitFilter(Clock clock, boolean enabled, String webKey) {
         this.clock = clock;
         this.enabled = enabled;
+        // Shorter than 32 characters counts as unset: a guessable key would
+        // let anyone pick their own budget.
+        this.webKey = webKey == null || webKey.length() < 32 ? null : webKey.getBytes(StandardCharsets.UTF_8);
     }
 
     @Override
@@ -147,13 +170,59 @@ public class RateLimitFilter extends OncePerRequestFilter {
      * otherwise. The address is the forwarded one: Fly's proxy sets it, and
      * {@code server.forward-headers-strategy} makes the container believe it
      * only from Fly's own private addresses.
+     *
+     * <p>The public web pages are fetched by their Worker, so every visitor
+     * arrives from Cloudflare's addresses. When the request carries the
+     * Worker's key, the visitor address it names is used instead; without the
+     * key that header is ignored, so nobody else can choose their own budget.
      */
-    private static String callerKey(HttpServletRequest request) {
+    private String callerKey(HttpServletRequest request) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth instanceof JwtAuthenticationToken jwt && auth.isAuthenticated()) {
             return "u:" + CurrentUserService.namespacedSubject(jwt.getToken());
         }
+        if (webKey != null && request.getRequestURI().startsWith(PUBLIC_PREFIX)) {
+            String key = request.getHeader(WEB_KEY_HEADER);
+            String client = request.getHeader(WEB_CLIENT_HEADER);
+            if (key != null && client != null && !client.isBlank() && client.length() <= 64
+                    && MessageDigest.isEqual(webKey, key.getBytes(StandardCharsets.UTF_8))) {
+                String visitor = visitorKey(client.strip());
+                if (visitor != null) {
+                    return "web:" + visitor;
+                }
+            }
+        }
         return "ip:" + request.getRemoteAddr();
+    }
+
+    /** A dotted quad, or anything with a colon (Java parses those as IPv6 and never resolves them). */
+    private static final java.util.regex.Pattern IP_LITERAL =
+            java.util.regex.Pattern.compile("(\\d{1,3}\\.){3}\\d{1,3}|[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*");
+
+    /**
+     * An IPv4 address as is; an IPv6 one by its /64, the block one household
+     * or server usually gets, so walking its addresses buys no extra budget.
+     * Null for anything that is not an address literal (checked first, so the
+     * parse never looks a name up).
+     */
+    static String visitorKey(String client) {
+        if (!IP_LITERAL.matcher(client).matches()) {
+            return null;
+        }
+        try {
+            java.net.InetAddress address = java.net.InetAddress.getByName(client);
+            byte[] bytes = address.getAddress();
+            if (bytes.length == 16) {
+                StringBuilder prefix = new StringBuilder("v6:");
+                for (int i = 0; i < 8; i++) {
+                    prefix.append(String.format("%02x", bytes[i]));
+                }
+                return prefix.toString();
+            }
+            return address.getHostAddress();
+        } catch (java.net.UnknownHostException e) {
+            return null;
+        }
     }
 
     record Rule(String name, HttpMethod method, String pathPrefix, int perMinute) {

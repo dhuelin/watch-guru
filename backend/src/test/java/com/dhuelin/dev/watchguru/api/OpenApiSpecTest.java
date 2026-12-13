@@ -20,6 +20,7 @@ import com.dhuelin.dev.watchguru.streaming.plex.PlexConnectionService;
 import com.dhuelin.dev.watchguru.streaming.plex.PlexSyncService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktSyncService;
+import com.dhuelin.dev.watchguru.streaming.trakt.TraktWatchlistSync;
 import com.dhuelin.dev.watchguru.streaming.repository.LinkedStreamingAccountRepository;
 import com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository;
 import com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository;
@@ -91,6 +92,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         PlexAccountController.class,
         TasteController.class,
         FavouritesController.class,
+        ListsController.class,
+        PublicProfileController.class,
         CastController.class,
         AuthController.class})
 @Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class,
@@ -135,7 +138,7 @@ class OpenApiSpecTest {
         /** Also a record. The value is irrelevant here; the document is not. */
         @Bean
         ImportProperties importProperties() {
-            return new ImportProperties(50);
+            return new ImportProperties(50, java.time.Duration.ofSeconds(20));
         }
 
         /** Also a record. */
@@ -170,8 +173,10 @@ class OpenApiSpecTest {
     @MockitoBean private MediaServers mediaServers;
     @MockitoBean private TraktConnectionService traktConnectionService;
     @MockitoBean private TraktSyncService traktSyncService;
+    @MockitoBean private TraktWatchlistSync traktWatchlistSync;
     @MockitoBean private PlexConnectionService plexConnectionService;
     @MockitoBean private PlexSyncService plexSyncService;
+    @MockitoBean private com.dhuelin.dev.watchguru.streaming.plex.PlexActivitySync plexActivitySync;
     @MockitoBean private SyncRunRepository syncRunRepository;
     @MockitoBean private ImportService importService;
     @MockitoBean private ContentLanguage contentLanguage;
@@ -182,6 +187,7 @@ class OpenApiSpecTest {
     @MockitoBean private com.dhuelin.dev.watchguru.social.QuizService quizService;
     @MockitoBean private com.dhuelin.dev.watchguru.taste.TasteService tasteService;
     @MockitoBean private com.dhuelin.dev.watchguru.tracking.favourites.FavouriteStore favouriteStore;
+    @MockitoBean private com.dhuelin.dev.watchguru.tracking.lists.ListStore listStore;
     @MockitoBean private com.dhuelin.dev.watchguru.api.dto.ImageUrls imageUrls;
 
     /**

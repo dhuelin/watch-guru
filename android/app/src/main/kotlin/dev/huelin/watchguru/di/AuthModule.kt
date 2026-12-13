@@ -1,7 +1,6 @@
 package dev.huelin.watchguru.di
 
 import android.content.Context
-import androidx.glance.appwidget.updateAll
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -15,12 +14,13 @@ import dev.huelin.watchguru.data.LocalDataCleaner
 import dev.huelin.watchguru.data.MyServices
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.SessionEvents
+import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.offline.AndroidFileStore
 import dev.huelin.watchguru.data.offline.FileStore
 import dev.huelin.watchguru.data.offline.MutationQueue
 import dev.huelin.watchguru.data.offline.SnapshotCache
-import dev.huelin.watchguru.widget.UpNextWidget
+import dev.huelin.watchguru.widget.updateAllWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,10 +47,18 @@ object AuthModule {
         @ApplicationContext context: Context,
         offline: OfflineRepository,
         myServices: MyServices,
+        social: SocialRepository,
     ): LocalDataCleaner = object : LocalDataCleaner {
         private val images = CoilDataCleaner(context)
 
+        override fun forgetSession() {
+            // Whether they are in Friends, which the title screen remembers.
+            social.forgetStatus()
+        }
+
         override suspend fun clear() {
+            // First: it cannot fail, the others can.
+            forgetSession()
             // All three. The cached library is the previous user's watch
             // history in all but name, the queue may still hold changes that
             // would otherwise be replayed against whoever signs in next --
@@ -93,7 +101,7 @@ object AuthModule {
         // redraw cancelled by their own navigation is the widget going stale
         // for no reason. Failures are swallowed -- the launcher may have no
         // widget placed at all, and that is not an error.
-        widgetScope.launch { runCatching { UpNextWidget().updateAll(context) } }
+        widgetScope.launch { runCatching { updateAllWidgets(context) } }
     }
 
     /**

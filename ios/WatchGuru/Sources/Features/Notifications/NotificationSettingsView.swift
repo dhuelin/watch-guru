@@ -43,7 +43,7 @@ struct NotificationSettingsView: View {
             // background.
             await model?.load()
         }
-        .alert("That did not work", isPresented: Binding(
+        .alert("Couldn't save notification settings", isPresented: Binding(
             get: { model?.failureMessage != nil },
             set: { if !$0 { model?.failureMessage = nil } }
         )) {

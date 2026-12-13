@@ -5,10 +5,12 @@ import com.dhuelin.dev.watchguru.api.dto.Responses;
 import com.dhuelin.dev.watchguru.config.ImportProperties;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
+import com.dhuelin.dev.watchguru.imports.service.ImportParser;
 import com.dhuelin.dev.watchguru.imports.service.ImportService;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -41,19 +43,59 @@ public class ImportController {
         this.properties = properties;
     }
 
-    /** Reads a file and says what it would do. Writes nothing. */
+    /**
+     * Reads a file and says what it would do. Writes nothing.
+     *
+     * <p>A big file is matched a batch at a time: the answer then carries a
+     * {@code continuation} and the client asks {@link #resume} for the rest.
+     */
     @PostMapping("/preview")
     @Operation(operationId = "previewImport")
     public Responses.ImportPreviewResponse preview(@Valid @RequestBody Requests.PreviewImport request) {
-        ImportService.Preview preview = imports.preview(
-                currentUser.require(), request.content(), properties.providerLookupsPerImport());
+        return toResponse(imports.start(currentUser.require(), read(request),
+                properties.providerLookupsPerImport(), properties.lookupTimePerRequest(),
+                Boolean.TRUE.equals(request.stepwise())));
+    }
 
+    /** Text as text; a ZIP arrives base64-encoded, since the body is JSON. */
+    private static ImportParser.Parsed read(Requests.PreviewImport request) {
+        if (request.contentBase64() != null && !request.contentBase64().isBlank()) {
+            byte[] zip;
+            try {
+                // Strict: a MIME decoder skips what it does not understand,
+                // so junk would read as an empty archive rather than a 400.
+                zip = java.util.Base64.getDecoder().decode(request.contentBase64().replaceAll("\\s", ""));
+            } catch (IllegalArgumentException e) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST, "contentBase64 is not base64");
+            }
+            return ImportParser.parseZip(zip);
+        }
+        if (request.content() == null || request.content().isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "content or contentBase64 is required");
+        }
+        return ImportParser.parse(request.content(), request.fileName());
+    }
+
+    /** Matches the next batch of a file a preview started. 404 once it has expired. */
+    @PostMapping("/preview/{continuation}")
+    @Operation(operationId = "continueImportPreview")
+    public Responses.ImportPreviewResponse resume(@PathVariable String continuation) {
+        return toResponse(imports.resume(currentUser.require(), continuation,
+                properties.providerLookupsPerImport(), properties.lookupTimePerRequest()));
+    }
+
+    private static Responses.ImportPreviewResponse toResponse(ImportService.Preview preview) {
         return new Responses.ImportPreviewResponse(
                 preview.source(),
                 preview.rows().stream().map(ImportController::toRow).toList(),
                 preview.problems(),
                 preview.warnings(),
-                preview.alreadyImported());
+                preview.alreadyImported(),
+                preview.pendingRows(),
+                preview.totalRows(),
+                preview.continuation());
     }
 
     /** Writes the rows the user accepted. */

@@ -61,6 +61,66 @@ several runs instead of holding one connection open for minutes.
   once with the metadata provider, and if it still cannot be placed it is named
   on the connection rather than dropped.
 
+## Syncing the Watchlist both ways
+
+**Profile → Connect Trakt → Sync Watchlist** keeps the Watchlist here and the
+Trakt watchlist the same, in both directions (#305). It is off until you turn
+it on, because it writes to your Trakt account. Turning it on starts the first
+sync in the background; the screen shows it running until it is done. After
+that it runs with every Trakt sync
+(the schedule and *Sync now*), after the history, so anything watched on Trakt
+is already Watching or Watched here when the lists are compared.
+
+- **Turning it on adds and never removes.** Whatever is on one list and not the
+  other is added to the other side.
+- **After that, changes travel both ways.** Each run compares both lists with
+  the titles both sides agreed on last time (the snapshot), which is what tells
+  an addition on one side from a removal on the other.
+- **Add beats remove.** A title removed on one side and added again on the
+  other since the last sync stays on both.
+- **Never downgrades.** A title you are watching, have watched, put on hold or
+  dropped is never put back on the Watchlist. Starting or finishing a title
+  takes it off the Trakt watchlist, as Trakt does itself for what it sees
+  watched.
+- **Mass-removal guard**, judged for films and series apart (Trakt sends them
+  separately). When Trakt's list comes back empty (with two or more titles
+  agreed), or with most of ten or more agreed titles of a kind gone, nothing is
+  removed here that run and the screen says so. If a run at least ten minutes
+  later sees the same, the removals go through, so a list cleared on purpose
+  is still followed.
+- **Titles already watched here stay on Trakt.** A title that is Watching or
+  Watched here and sits on the Trakt watchlist was never agreed on, so the sync
+  leaves it there; only titles that leave the Watchlist here are taken off
+  Trakt.
+- **Full Trakt watchlist.** Free Trakt accounts have a capped watchlist. When
+  Trakt refuses (HTTP 420), the screen says so and the Watchlist here stays as
+  it is. Removals are sent before additions, so they make room first.
+- **Trakt's write limit.** Trakt allows one write a second; the sync waits
+  between writes, and on a 429 waits as long as Trakt asks and tries once more.
+- **One run at a time.** A Trakt sync (history, then Watchlist) never runs
+  twice at once for the same connection, whoever asks: the schedule, *Sync
+  now* or the switch. Turning the switch on, or tapping *Sync now*, while a
+  run is going queues one more run right after it, with a fresh token, so
+  edits made after that run read the Watchlist are sent too. *Sync now* then
+  answers `running: true` with empty counts, and the apps follow the run
+  through the status (switch on or off) until it ends. A run that finds the switch
+  turned off (or Trakt disconnected) while it worked writes nothing more to
+  Trakt and drops its result. The status says `running` while a run is going,
+  which is what the apps' "Syncing" shows. The lock is per process, which is
+  enough while the API runs on one machine.
+- **Confirming a held-back removal** needs a run at least ten minutes after
+  the one that held it back, so a bad read repeated seconds later does not
+  count.
+- **Re-adds on Trakt within five minutes of a sync** are not told apart from
+  titles the sync itself pushed (a margin for Trakt's clock), so removing such
+  a title here also removes it there.
+- Matched by TMDB id, which Trakt carries; seasons and episodes on a Trakt
+  watchlist are left alone. Up to 25 titles new to the catalogue are added per
+  run, the rest with the next ones.
+- Disconnecting Trakt turns the switch off and forgets the snapshot, so a
+  reconnect (possibly to another Trakt account) writes nothing until it is
+  turned on again.
+
 ## When it stops working
 
 **Profile → Connect Trakt** shows when the last sync ran and what it did.

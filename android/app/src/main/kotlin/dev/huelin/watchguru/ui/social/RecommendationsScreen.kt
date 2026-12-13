@@ -4,8 +4,10 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -14,6 +16,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Recommend
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,6 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +68,7 @@ fun RecommendationsScreen(
     val items by viewModel.items.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     val reported by viewModel.reported.collectAsStateWithLifecycle()
+    val wanted by viewModel.wanted.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var reporting by rememberSaveable { mutableStateOf<Long?>(null) }
 
@@ -110,6 +115,9 @@ fun RecommendationsScreen(
                         onOpenPerson = { onOpenUser(item.handle) },
                         onDismiss = { viewModel.dismiss(item) },
                         onReport = { reporting = item.id },
+                        want = libraryState(item, wanted[item.titleId]),
+                        canAdd = canAdd(item),
+                        onAdd = { viewModel.addToWatchlist(item) },
                     )
                 }
             }
@@ -142,6 +150,9 @@ private fun RecommendationRow(
     onOpenPerson: () -> Unit,
     onDismiss: () -> Unit,
     onReport: () -> Unit,
+    want: WantState? = null,
+    canAdd: Boolean = false,
+    onAdd: () -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
     val profileLabel = stringResource(R.string.social_feed_open_profile, item.name)
@@ -167,6 +178,20 @@ private fun RecommendationRow(
                     )
                 }
                 Text(time, maxLines = 1)
+                // Its own control, so adding never opens the title.
+                when (want) {
+                    WantState.ADDED -> DoneLine(stringResource(R.string.social_feed_want_added))
+                    WantState.ALREADY_IN_LIBRARY -> DoneLine(stringResource(R.string.social_feed_want_already))
+                    WantState.ADDING -> Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    }
+                    null -> if (canAdd) {
+                        TextButton(onClick = onAdd, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                            Icon(Icons.Outlined.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(stringResource(R.string.social_feed_want), modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
             }
         },
         leadingContent = {

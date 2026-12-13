@@ -397,6 +397,7 @@ private fun UpNextHeroCard(
     modifier: Modifier = Modifier,
 ) {
     val markLabel = stringResource(R.string.cd_mark_next_episode, entry.nextEpisodeCode, entry.primaryTitle)
+    val episodeName = entry.nextEpisodeName
     RowCard(
         onClick = onOpen,
         modifier = modifier.markAction(enabled = !busy, label = markLabel, onAction = onMarkWatched),
@@ -420,8 +421,9 @@ private fun UpNextHeroCard(
                 color = Color.White,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    // Said once, in the episode line, not twice.
-                    .clearAndSetSemantics {}
+                    // Said once, in the episode name line, not twice. With no
+                    // name there is no such line, so the badge says it.
+                    .then(if (episodeName != null) Modifier.clearAndSetSemantics {} else Modifier)
                     .padding(12.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(Color.Black.copy(alpha = 0.55f))
@@ -440,13 +442,19 @@ private fun UpNextHeroCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = queueEpisodeLine(entry),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.85f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // The code is on the badge in the corner, so this line only
+                // names the episode; TalkBack still hears code and name.
+                if (episodeName != null) {
+                    val episodeLine = queueEpisodeLine(entry)
+                    Text(
+                        text = episodeName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { contentDescription = episodeLine },
+                    )
+                }
             }
             CheckCircleButton(
                 filled = true,

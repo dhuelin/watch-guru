@@ -1,0 +1,210 @@
+[
+  {
+    "uuid": "fcb60b56-0510-4478-a669-f95196950e97",
+    "id": {
+      "tvdb": 332353,
+      "imdb": null
+    },
+    "created_at": "2021-09-22T13:48:27Z",
+    "title": "Final Space",
+    "status": "up_to_date",
+    "is_favorite": true,
+    "_noEpisodeData": false,
+    "seasons": [
+      {
+        "number": 0,
+        "is_specials": true,
+        "episodes": [
+          {
+            "id": {
+              "tvdb": 6492985,
+              "imdb": null
+            },
+            "number": 1,
+            "name": "Final Space [Cartoon Short]",
+            "special": true,
+            "is_watched": true,
+            "watched_at": "2021-09-23T10:00:00Z",
+            "rewatch_count": 0,
+            "watched_count": 1
+          },
+          {
+            "id": {
+              "tvdb": 6580221,
+              "imdb": null
+            },
+            "number": 2,
+            "name": "Chapter One Sneak Peek",
+            "special": true,
+            "is_watched": false,
+            "watched_at": null,
+            "rewatch_count": 0,
+            "watched_count": 0
+          }
+        ]
+      },
+      {
+        "number": 1,
+        "is_specials": false,
+        "episodes": [
+          {
+            "id": {
+              "tvdb": 6218771,
+              "imdb": null
+            },
+            "number": 1,
+            "name": "Chapter One",
+            "special": false,
+            "is_watched": true,
+            "watched_at": "2021-09-22T13:48:27Z",
+            "rewatch_count": 1,
+            "watched_count": 2
+          },
+          {
+            "id": {
+              "tvdb": 6537947,
+              "imdb": null
+            },
+            "number": 2,
+            "name": "Chapter Two",
+            "special": false,
+            "is_watched": true,
+            "watched_at": "2021-09-22T13:48:27Z",
+            "rewatch_count": 1,
+            "watched_count": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "uuid": "56239009-3ef0-46d0-87af-4e9b944960fa",
+    "id": {
+      "tvdb": 264663,
+      "imdb": null
+    },
+    "created_at": "2023-12-01T22:34:33.78557Z",
+    "title": "Date A Live",
+    "status": "watch_later",
+    "is_favorite": false,
+    "_noEpisodeData": false,
+    "seasons": [
+      {
+        "number": 0,
+        "is_specials": true,
+        "episodes": [
+          {
+            "id": {
+              "tvdb": 4946508,
+              "imdb": null
+            },
+            "number": 3,
+            "name": "Date A Live Movie: Mayuri Judgment",
+            "special": true,
+            "is_watched": false,
+            "watched_at": null,
+            "rewatch_count": 0,
+            "watched_count": 0
+          }
+        ]
+      },
+      {
+        "number": 1,
+        "is_specials": false,
+        "episodes": [
+          {
+            "id": {
+              "tvdb": 4449511,
+              "imdb": null
+            },
+            "number": 1,
+            "name": "April 10",
+            "special": false,
+            "is_watched": false,
+            "watched_at": null,
+            "rewatch_count": 0,
+            "watched_count": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "uuid": "dccedb9f-551d-4c06-a7d6-bede876e66cf",
+    "id": {
+      "tvdb": 352408,
+      "imdb": null
+    },
+    "created_at": "2024-03-01T13:41:53.804901Z",
+    "title": "That Time I Got Reincarnated as a Slime",
+    "status": "continuing",
+    "is_favorite": false,
+    "_noEpisodeData": false,
+    "seasons": [
+      {
+        "number": 0,
+        "is_specials": true,
+        "episodes": [
+          {
+            "id": {
+              "tvdb": 10655050,
+              "imdb": null
+            },
+            "number": 14,
+            "name": "Digression: Luminus Memories",
+            "special": true,
+            "is_watched": false,
+            "watched_at": null,
+            "rewatch_count": 0,
+            "watched_count": 0
+          }
+        ]
+      },
+      {
+        "number": 1,
+        "is_specials": false,
+        "episodes": [
+          {
+            "id": {
+              "tvdb": 6814223,
+              "imdb": null
+            },
+            "number": 1,
+            "name": "The Storm Dragon, Veldora",
+            "special": false,
+            "is_watched": true,
+            "watched_at": "2024-03-01T13:41:53Z",
+            "rewatch_count": 0,
+            "watched_count": 1
+          },
+          {
+            "id": {
+              "tvdb": 6843176,
+              "imdb": null
+            },
+            "number": 2,
+            "name": "Meeting the Goblins",
+            "special": false,
+            "is_watched": true,
+            "watched_at": "2024-03-01T13:41:53Z",
+            "rewatch_count": 0,
+            "watched_count": 1
+          },
+          {
+            "id": {
+              "tvdb": 6843178,
+              "imdb": null
+            },
+            "number": 3,
+            "name": "Battle at the Goblin Village",
+            "special": false,
+            "is_watched": false,
+            "watched_at": null,
+            "rewatch_count": 0,
+            "watched_count": 1
+          }
+        ]
+      }
+    ]
+  }
+]

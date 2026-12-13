@@ -28,7 +28,7 @@ public class SocialStore {
      * and is set when a moderator has hidden the user.
      */
     public record Profile(long userId, String handle, String name, Visibility visibility,
-                          int guidelinesVersion, Instant hiddenAt, boolean shareWatching) {
+                          int guidelinesVersion, Instant hiddenAt, boolean shareWatching, boolean webProfile) {
 
         public boolean hidden() {
             return hiddenAt != null;
@@ -41,7 +41,8 @@ public class SocialStore {
     }
 
     private static final String PROFILE_COLUMNS =
-            "p.user_id, p.handle, p.name, p.visibility, p.guidelines_version, s.hidden_at, p.share_watching";
+            "p.user_id, p.handle, p.name, p.visibility, p.guidelines_version, s.hidden_at, p.share_watching,"
+                    + " p.web_profile";
 
     /** Joined wherever a profile is read, so a sanction travels with it. */
     private static final String SANCTION = " LEFT JOIN social_sanction s ON s.user_id = p.user_id ";
@@ -50,7 +51,7 @@ public class SocialStore {
         Timestamp hidden = rs.getTimestamp(6);
         return new Profile(rs.getLong(1), rs.getString(2), rs.getString(3),
                 Visibility.valueOf(rs.getString(4)), rs.getInt(5), hidden == null ? null : hidden.toInstant(),
-                rs.getBoolean(7));
+                rs.getBoolean(7), rs.getBoolean(8));
     };
 
     /**
@@ -105,12 +106,12 @@ public class SocialStore {
      * the only check that cannot race.
      */
     public void saveProfile(long userId, String handle, String name, Visibility visibility,
-                            int guidelinesVersion, boolean shareWatching, Instant now) {
+                            int guidelinesVersion, boolean shareWatching, boolean webProfile, Instant now) {
         jdbc.update("""
                         INSERT INTO social_profile (user_id, handle, name, visibility, guidelines_version,
                                                     guidelines_accepted_at, created_at, updated_at,
-                                                    share_watching, share_watching_since)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN CAST(? AS timestamptz) END)
+                                                    share_watching, share_watching_since, web_profile)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN CAST(? AS timestamptz) END, ?)
                         ON CONFLICT (user_id) DO UPDATE SET
                             handle = EXCLUDED.handle,
                             name = EXCLUDED.name,
@@ -122,6 +123,7 @@ public class SocialStore {
                                 WHEN social_profile.share_watching THEN social_profile.share_watching_since
                                 ELSE EXCLUDED.share_watching_since END,
                             share_watching = EXCLUDED.share_watching,
+                            web_profile = EXCLUDED.web_profile,
                             guidelines_accepted_at = CASE
                                 WHEN social_profile.guidelines_version = EXCLUDED.guidelines_version
                                 THEN social_profile.guidelines_accepted_at
@@ -130,7 +132,7 @@ public class SocialStore {
                             updated_at = EXCLUDED.updated_at""",
                 userId, handle, name, visibility.name(), guidelinesVersion,
                 Timestamp.from(now), Timestamp.from(now), Timestamp.from(now),
-                shareWatching, shareWatching, Timestamp.from(now));
+                shareWatching, shareWatching, Timestamp.from(now), webProfile);
     }
 
     /**
@@ -160,23 +162,14 @@ public class SocialStore {
      * handle puts that person at the top.
      */
     public List<Profile> search(long viewerId, String prefix, int limit) {
-        // A handle holds [a-z0-9_] only: anything else typed cannot start one.
-        String handle = prefix.toLowerCase(java.util.Locale.ROOT);
-        boolean handleLike = HANDLE_CHARS.matcher(handle).matches();
-        // Every word typed must start a word of the name: "jo smi" finds
-        // "John Smith". Letters and digits only, so the query is well formed
-        // whatever was typed; Postgres lower-cases them its own way.
-        String words = WORD.matcher(java.text.Normalizer.normalize(prefix, java.text.Normalizer.Form.NFC)).results()
-                .map(m -> m.group() + ":*")
-                .reduce((a, b) -> a + " & " + b)
-                .orElse(null);
-        if (!handleLike && words == null) {
+        Match match = Match.of(prefix);
+        if (match == null) {
             return List.of();
         }
+        List<Object> args = new java.util.ArrayList<>(match.args());
+        args.addAll(List.of(viewerId, viewerId, viewerId, match.handle(), match.handle(), match.handle() + "{", limit));
         return jdbc.query("SELECT " + PROFILE_COLUMNS + " FROM social_profile p" + SANCTION
-                        + " WHERE ((CAST(? AS boolean) AND p.handle COLLATE \"C\" >= ? AND p.handle COLLATE \"C\" < ?)"
-                        + "     OR (CAST(? AS text) IS NOT NULL"
-                        + "         AND to_tsvector('simple', p.name) @@ to_tsquery('simple', CAST(? AS text))))"
+                        + " WHERE " + Match.SQL
                         + " AND p.user_id <> ?"
                         + " AND s.hidden_at IS NULL"
                         + " AND p.visibility <> 'ONLY_ME'"
@@ -184,14 +177,60 @@ public class SocialStore {
                         + " ORDER BY (p.handle = ?) DESC, (p.handle COLLATE \"C\" >= ? AND p.handle COLLATE \"C\" < ?) DESC,"
                         + " length(p.handle), p.handle"
                         + " LIMIT ?",
-                PROFILE, handleLike, handle, handle + "{", words, words, viewerId, viewerId, viewerId,
-                handle, handle, handle + "{", limit);
+                PROFILE, args.toArray());
+    }
+
+    /**
+     * What somebody typed to find a person, as SQL over {@code p}: a handle
+     * that starts with it, or a name in which every typed word starts a word
+     * ("jo smi" finds "John Smith"). People search and the follower and
+     * following lists match the same way.
+     */
+    record Match(boolean handleLike, String handle, String words) {
+
+        static final String SQL = "((CAST(? AS boolean) AND p.handle COLLATE \"C\" >= ? AND p.handle COLLATE \"C\" < ?)"
+                + " OR (CAST(? AS text) IS NOT NULL"
+                + "     AND to_tsvector('simple', p.name) @@ to_tsquery('simple', CAST(? AS text))))";
+
+        /** Null when nothing typed could match anybody. */
+        static Match of(String prefix) {
+            // A handle holds [a-z0-9_] only: anything else typed cannot start one.
+            String handle = prefix.toLowerCase(java.util.Locale.ROOT);
+            boolean handleLike = HANDLE_CHARS.matcher(handle).matches();
+            // Letters and digits only, so the query is well formed whatever
+            // was typed; Postgres lower-cases them its own way.
+            String words = WORD.matcher(java.text.Normalizer.normalize(prefix, java.text.Normalizer.Form.NFC)).results()
+                    .map(m -> m.group() + ":*")
+                    .reduce((a, b) -> a + " & " + b)
+                    .orElse(null);
+            return handleLike || words != null ? new Match(handleLike, handle, words) : null;
+        }
+
+        List<Object> args() {
+            return java.util.Arrays.asList(handleLike, handle, handle + "{", words, words);
+        }
     }
 
     private static final java.util.regex.Pattern HANDLE_CHARS = java.util.regex.Pattern.compile("[a-z0-9_]+");
     // Marks too: Indic vowel signs, Arabic shadda and decomposed accents are
     // inside a word for Postgres, so they must not split one here.
     private static final java.util.regex.Pattern WORD = java.util.regex.Pattern.compile("[\\p{L}\\p{M}\\p{N}]+");
+
+    /** Which of {@code titleIds} are in {@code userId}'s library, whatever the status. */
+    public java.util.Set<Long> inLibrary(long userId, java.util.Collection<Long> titleIds) {
+        if (titleIds.isEmpty()) {
+            return java.util.Set.of();
+        }
+        java.util.Set<Long> out = new java.util.HashSet<>();
+        jdbc.query(con -> {
+            var statement = con.prepareStatement(
+                    "SELECT title_id FROM watchlist_item WHERE user_id = ? AND title_id = ANY (?)");
+            statement.setLong(1, userId);
+            statement.setArray(2, con.createArrayOf("bigint", titleIds.toArray()));
+            return statement;
+        }, (org.springframework.jdbc.core.RowCallbackHandler) rs -> out.add(rs.getLong("title_id")));
+        return out;
+    }
 
     // ---- follows ----------------------------------------------------------
 
@@ -243,24 +282,36 @@ public class SocialStore {
      * who are themselves discoverable, so being in somebody's follower list
      * does not expose a profile its owner set to only me.
      */
-    public List<Profile> followers(long userId, long viewerId, int limit, int offset) {
-        return connections("f.follower_id", "f.followee_id", userId, viewerId, limit, offset);
+    public List<Profile> followers(long userId, long viewerId, String query, int limit, int offset) {
+        return connections("f.follower_id", "f.followee_id", userId, viewerId, query, limit, offset);
     }
 
     /** Whom {@code userId} follows, with the same rules as {@link #followers}. */
-    public List<Profile> following(long userId, long viewerId, int limit, int offset) {
-        return connections("f.followee_id", "f.follower_id", userId, viewerId, limit, offset);
+    public List<Profile> following(long userId, long viewerId, String query, int limit, int offset) {
+        return connections("f.followee_id", "f.follower_id", userId, viewerId, query, limit, offset);
     }
 
-    private List<Profile> connections(String other, String owner, long userId, long viewerId, int limit, int offset) {
+    /** {@code query} null for everybody; otherwise only those it matches, as {@link Match}. */
+    private List<Profile> connections(String other, String owner, long userId, long viewerId, String query,
+                                      int limit, int offset) {
+        Match match = query == null ? null : Match.of(query);
+        if (query != null && match == null) {
+            return List.of();
+        }
+        List<Object> args = new java.util.ArrayList<>(List.of(userId, userId == viewerId, viewerId, viewerId, viewerId));
+        if (match != null) {
+            args.addAll(match.args());
+        }
+        args.addAll(List.of(limit, offset));
         return jdbc.query("SELECT " + PROFILE_COLUMNS
                         + " FROM follow f JOIN social_profile p ON p.user_id = " + other + SANCTION
                         + " WHERE " + owner + " = ? AND f.status = 'ACCEPTED'"
                         + " AND s.hidden_at IS NULL"
                         + " AND (? OR p.visibility <> 'ONLY_ME' OR p.user_id = ?)"
                         + " AND " + NOT_BLOCKED
+                        + (match != null ? " AND " + Match.SQL : "")
                         + " ORDER BY f.accepted_at DESC, p.handle LIMIT ? OFFSET ?",
-                PROFILE, userId, userId == viewerId, viewerId, viewerId, viewerId, limit, offset);
+                PROFILE, args.toArray());
     }
 
     /** How many entries {@link #followers} and {@link #following} would list in all. */
@@ -356,7 +407,7 @@ public class SocialStore {
         return jdbc.query("""
                         SELECT b.blocked_id, COALESCE(p.handle, b.blocked_handle), COALESCE(p.name, b.blocked_name),
                                COALESCE(p.visibility, 'ONLY_ME'), COALESCE(p.guidelines_version, 0), s.hidden_at,
-                               COALESCE(p.share_watching, false)
+                               COALESCE(p.share_watching, false), COALESCE(p.web_profile, false)
                         FROM user_block b
                         LEFT JOIN social_profile p ON p.user_id = b.blocked_id
                         LEFT JOIN social_sanction s ON s.user_id = b.blocked_id
@@ -562,6 +613,25 @@ public class SocialStore {
     }
 
     /**
+     * The newest viewings a public web page may show (#258): what the owner
+     * shares with followers, under the same {@link #SHAREABLE} rules, and only
+     * while anybody may follow them, since a page anyone can open goes no
+     * further than a follow anyone could make. Nothing older than
+     * {@code since}, nothing in the future.
+     */
+    public List<Long> publicViewings(long userId, Instant since, Instant now, int limit) {
+        String sql = """
+                SELECT e.id FROM watch_event e
+                JOIN social_profile p ON p.user_id = e.user_id
+                LEFT JOIN social_sanction s ON s.user_id = p.user_id
+                JOIN title t ON t.id = e.title_id
+                WHERE e.user_id = ? AND e.watched_at >= ? AND e.watched_at <= ?
+                  AND p.visibility = 'EVERYONE' AND p.web_profile AND
+                """ + SHAREABLE + " ORDER BY e.watched_at DESC, e.id DESC LIMIT ?";
+        return jdbc.queryForList(sql, Long.class, userId, Timestamp.from(since), Timestamp.from(now), limit);
+    }
+
+    /**
      * Shared viewings the viewer may see, newest first: from people they
      * follow (accepted), or from {@code onlyUserId} alone when given, which
      * may be the viewer themselves.
@@ -658,9 +728,10 @@ public class SocialStore {
     }
 
     private static final RowMapper<Recommendation> RECOMMENDATION = (rs, row) -> {
-        Timestamp seen = rs.getTimestamp(12);
-        return new Recommendation(rs.getLong(8), PROFILE.mapRow(rs, row), rs.getLong(9), rs.getString(10),
-                rs.getTimestamp(11).toInstant(), seen != null);
+        // After the eight profile columns.
+        Timestamp seen = rs.getTimestamp(13);
+        return new Recommendation(rs.getLong(9), PROFILE.mapRow(rs, row), rs.getLong(10), rs.getString(11),
+                rs.getTimestamp(12).toInstant(), seen != null);
     };
 
     /**

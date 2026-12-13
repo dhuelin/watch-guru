@@ -388,7 +388,7 @@ private val LikeRed = Color(0xFFE5395B)
 
 
 @Composable
-private fun DoneLine(text: String) {
+internal fun DoneLine(text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
         Icon(
             Icons.Filled.Check,

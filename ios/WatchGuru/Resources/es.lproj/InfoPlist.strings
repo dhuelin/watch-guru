@@ -1,0 +1,2 @@
+/* Apple's tracking prompt (App Tracking Transparency), shown once after Google's consent step. */
+"NSUserTrackingUsageDescription" = "Si lo permites, los anuncios que mantienen Watch Guru gratis se ajustarán mejor a ti. Verás la misma cantidad de anuncios en cualquier caso.";
