@@ -78,5 +78,7 @@ class SnapshotCache(
         /** Cache keys. Namespaced per user is unnecessary: sign-out clears them. */
         const val LIBRARY = "cache-library.json"
         const val UP_NEXT = "cache-up-next.json"
+        /** The next two weeks of the calendar, for the Coming up widget (#281). */
+        const val COMING_UP = "cache-coming-up.json"
     }
 }

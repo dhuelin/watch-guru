@@ -71,6 +71,10 @@ struct RootView: View {
         .onChange(of: DeepLinks.shared.pendingTitleId, initial: true) { _, id in
             if id != nil { tab = .home }
         }
+        // The Coming up widget's header (#281): Home, on its Coming up half.
+        .onChange(of: DeepLinks.shared.pendingComingUp, initial: true) { _, pending in
+            if pending { tab = .home }
+        }
         // A list somebody shared (#295) opens in Library, where lists live:
         // pushed rather than a sheet, so it never collides with one already up.
         .onChange(of: DeepLinks.shared.pendingSharedList, initial: true) { _, link in

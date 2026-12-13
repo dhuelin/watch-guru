@@ -357,8 +357,6 @@
     <string name="notifications_no_series">Vous n\'avez rien mis en sourdine. Toutes les séries de votre bibliothèque peuvent vous prévenir.</string>
     <string name="detail_notify_new_episodes">Me prévenir des nouveaux épisodes</string>
     <string name="notifications_unavailable">Impossible de charger les réglages de notifications.</string>
-
-    <string name="widget_label">Watch Guru</string>
     <string name="widget_description">Quoi regarder ensuite, à marquer sans ouvrir l\'app.</string>
     <string name="widget_up_next">À suivre</string>
     <string name="widget_mark_watched">Vu</string>
@@ -367,6 +365,11 @@
     <string name="widget_offline">Pas de connexion. Mieux vaut ne rien afficher qu\'afficher quelque chose de faux.</string>
     <string name="widget_unavailable">Impossible de charger pour le moment.</string>
     <string name="widget_episode_named">%1$s · %2$s</string>
+    <!-- Coming up widget and the round Watched button (#281). -->
+    <string name="widget_coming_up">À venir</string>
+    <string name="widget_coming_up_description">Les nouveaux épisodes des séries que vous suivez, jour par jour.</string>
+    <string name="widget_nothing_coming_up">Rien à venir.</string>
+    <string name="widget_cd_mark_watched">Marquer %1$s de %2$s comme vu</string>
 
     <!-- Season and episode listing. The progress line exists twice rather
          than once with a clause appended: a language that orders the clause

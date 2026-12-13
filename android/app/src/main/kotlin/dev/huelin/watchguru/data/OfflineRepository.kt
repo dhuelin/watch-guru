@@ -2,6 +2,7 @@ package dev.huelin.watchguru.data
 
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.models.AddToWatchlist
+import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.api.models.LogEpisodeWatched
 import dev.huelin.watchguru.api.models.LogMovieWatched
 import dev.huelin.watchguru.api.models.UpNextResponse
@@ -13,6 +14,7 @@ import dev.huelin.watchguru.data.offline.SnapshotCache
 import dev.huelin.watchguru.data.offline.SyncEngine
 import kotlinx.serialization.builtins.ListSerializer
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 
 /**
@@ -94,6 +96,26 @@ class OfflineRepository(
         }
         if (result is ApiResult.Failure.Offline) {
             cached(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()))
+                ?.let { return ApiResult.Success(it) }
+        }
+        return result
+    }
+
+    /**
+     * The release calendar between two days, for the Coming up widget (#281).
+     *
+     * Network first and the last answer when offline, like [upNext], so a
+     * phone without signal still shows the week ahead; the widget drops the
+     * days that have passed.
+     */
+    suspend fun comingUp(from: LocalDate, to: LocalDate): ApiResult<List<ComingUpResponse>> {
+        val result = network.comingUp(from, to)
+        if (result is ApiResult.Success) {
+            cache.put(SnapshotCache.COMING_UP, ListSerializer(ComingUpResponse.serializer()), result.value)
+            return result
+        }
+        if (result is ApiResult.Failure.Offline) {
+            cached(SnapshotCache.COMING_UP, ListSerializer(ComingUpResponse.serializer()))
                 ?.let { return ApiResult.Success(it) }
         }
         return result
@@ -222,6 +244,7 @@ class OfflineRepository(
     fun clearLocalData() {
         cache.evict(SnapshotCache.LIBRARY)
         cache.evict(SnapshotCache.UP_NEXT)
+        cache.evict(SnapshotCache.COMING_UP)
         queue.clear()
     }
 

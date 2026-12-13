@@ -86,6 +86,21 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- The widgets (#281): a series, and Coming up on Home. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:scheme="watchguru"
+                    android:host="titles" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:scheme="watchguru"
+                    android:host="coming-up" />
+            </intent-filter>
             <!-- A list somebody shared (#295), from the watchguru.huelin.dev/l/ page. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -153,13 +168,25 @@
         <receiver
             android:name=".widget.UpNextWidgetReceiver"
             android:exported="true"
-            android:label="@string/widget_label">
+            android:label="@string/widget_up_next">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/up_next_widget_info" />
+        </receiver>
+        <!-- Coming up (#281): new episodes of the series in the library, by day. -->
+        <receiver
+            android:name=".widget.ComingUpWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_coming_up">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/coming_up_widget_info" />
         </receiver>
         <!-- Share cards (#257): the PNG in the cache, handed to the app picked in the share sheet. -->
         <provider

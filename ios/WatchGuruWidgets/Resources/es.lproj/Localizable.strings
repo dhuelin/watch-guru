@@ -39,3 +39,11 @@
 "As of %@" = "Actualizado el %@";
 "Mark %@ of %@ watched" = "Marcar %@ de %@ como visto";
 "%lld of %lld episodes watched" = "%lld de %lld episodios vistos";
+
+/* MARK: Coming up (#281) */
+"Coming Up" = "Próximamente";
+"New episodes of the series you follow, by day." = "Nuevos episodios de las series que sigues, por día.";
+"Today" = "Hoy";
+"Tomorrow" = "Mañana";
+"Nothing coming up" = "Nada próximamente";
+"Open Watch Guru to update" = "Abre Watch Guru para actualizar";

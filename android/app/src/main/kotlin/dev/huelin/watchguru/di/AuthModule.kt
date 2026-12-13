@@ -1,7 +1,6 @@
 package dev.huelin.watchguru.di
 
 import android.content.Context
-import androidx.glance.appwidget.updateAll
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -21,7 +20,7 @@ import dev.huelin.watchguru.data.offline.AndroidFileStore
 import dev.huelin.watchguru.data.offline.FileStore
 import dev.huelin.watchguru.data.offline.MutationQueue
 import dev.huelin.watchguru.data.offline.SnapshotCache
-import dev.huelin.watchguru.widget.UpNextWidget
+import dev.huelin.watchguru.widget.updateAllWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -102,7 +101,7 @@ object AuthModule {
         // redraw cancelled by their own navigation is the widget going stale
         // for no reason. Failures are swallowed -- the launcher may have no
         // widget placed at all, and that is not an error.
-        widgetScope.launch { runCatching { UpNextWidget().updateAll(context) } }
+        widgetScope.launch { runCatching { updateAllWidgets(context) } }
     }
 
     /**

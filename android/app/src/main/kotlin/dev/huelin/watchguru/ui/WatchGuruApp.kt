@@ -166,7 +166,15 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     // arriving while the app runs comes here instead of starting a second copy.
     DisposableEffect(navController, context) {
         val activity = context.findActivity() as? ComponentActivity
-        val listener = Consumer<Intent> { intent -> navController.handleDeepLink(intent) }
+        // NEW_TASK and CLEAR_TASK together (widgets send NEW_TASK, #281):
+        // Navigation then rebuilds the stack in place as Home and the link's
+        // screen, so Back returns to Home. NEW_TASK alone restarts the
+        // activity, a visible flash.
+        val listener = Consumer<Intent> { intent ->
+            navController.handleDeepLink(
+                Intent(intent).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) },
+            )
+        }
         activity?.addOnNewIntentListener(listener)
         onDispose { activity?.removeOnNewIntentListener(listener) }
     }

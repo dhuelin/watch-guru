@@ -79,6 +79,16 @@ struct WidgetFeed: Codable, Equatable, Sendable {
         let episodeName: String?
         let watchedEpisodes: Int
         let airedEpisodes: Int
+        /// The series poster and the episode still in the artwork folder
+        /// (``WidgetArtwork``), once downloaded. Optional so a feed written
+        /// before #281 still reads.
+        var poster: String? = nil
+        var still: String? = nil
+
+        /// Watched share of the aired episodes, 0 to 1.
+        var progress: Double {
+            airedEpisodes > 0 ? min(1, Double(watchedEpisodes) / Double(airedEpisodes)) : 0
+        }
 
         /// `S2E4 · Woe's Hollow`, or just the code when the name is unknown.
         ///
