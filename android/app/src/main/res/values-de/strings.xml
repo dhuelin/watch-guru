@@ -1001,4 +1001,13 @@
     <string name="trakt_watchlist_notice_unmatched">Einige Titel auf deiner Trakt-Watchlist wurden nicht gefunden und ausgelassen.</string>
     <string name="trakt_watchlist_notice_failed">Die letzte Synchronisierung der Merkliste mit Trakt hat nicht geklappt. Die nächste versucht es erneut.</string>
     <string name="trakt_watchlist_sync_failed">„Merkliste synchronisieren“ konnte nicht geändert werden. Versuch es noch einmal.</string>
+
+    <!-- Plex: two-way Watchlist sync (#307) -->
+    <string name="plex_watchlist_sync_explainer">Hält deine Merkliste und deine Watchlist auf Plex in beide Richtungen gleich. Beim Einschalten wird auf jeder Seite ergänzt, was fehlt, und nichts entfernt. Titel, die du gerade schaust oder gesehen hast, kommen nie zurück auf die Merkliste.</string>
+    <string name="plex_watchlist_added_there">Zu Plex hinzugefügt: %1$d</string>
+    <string name="plex_watchlist_removed_there">Von Plex entfernt: %1$d</string>
+    <string name="plex_watchlist_notice_held_back">Der größte Teil deiner Plex-Watchlist war auf einmal weg, deshalb wurde noch nichts von deiner Merkliste entfernt. Fehlt er bei einer späteren Synchronisierung immer noch, wird er entfernt.</string>
+    <string name="plex_watchlist_notice_full">Deine Plex-Watchlist ist voll, deshalb konnten einige Titel dort nicht hinzugefügt werden. Von deiner Merkliste hier wurde nichts entfernt.</string>
+    <string name="plex_watchlist_notice_unmatched">Einige Titel konnten zwischen Plex und Watch Guru nicht zugeordnet werden und wurden ausgelassen.</string>
+    <string name="plex_watchlist_notice_failed">Die letzte Synchronisierung der Merkliste mit Plex hat nicht geklappt. Die nächste versucht es erneut.</string>
 </resources>

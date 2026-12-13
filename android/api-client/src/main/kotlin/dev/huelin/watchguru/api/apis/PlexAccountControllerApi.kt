@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import dev.huelin.watchguru.api.models.CompletePlex
 import dev.huelin.watchguru.api.models.PlexAccountStatusResponse
 import dev.huelin.watchguru.api.models.PlexAuthorizationResponse
+import dev.huelin.watchguru.api.models.SetWatchlistSync
 import dev.huelin.watchguru.api.models.SyncResultResponse
 
 interface PlexAccountControllerApi {
@@ -73,6 +74,19 @@ interface PlexAccountControllerApi {
      */
     @GET("api/v1/me/streaming-accounts/plex-account")
     suspend fun getPlexAccountStatus(): Response<PlexAccountStatusResponse>
+
+    /**
+     * PUT api/v1/me/streaming-accounts/plex-account/watchlist-sync
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param setWatchlistSync 
+     * @return [PlexAccountStatusResponse]
+     */
+    @PUT("api/v1/me/streaming-accounts/plex-account/watchlist-sync")
+    suspend fun setPlexWatchlistSync(@Body setWatchlistSync: SetWatchlistSync): Response<PlexAccountStatusResponse>
 
     /**
      * POST api/v1/me/streaming-accounts/plex-account/sync

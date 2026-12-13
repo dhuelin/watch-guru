@@ -10,7 +10,6 @@ import com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktSyncService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktWatchlistSync;
-import com.dhuelin.dev.watchguru.streaming.watchlist.WatchlistSyncNotice;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -147,21 +146,9 @@ public class TraktController {
 
     private Responses.WatchlistSyncResponse watchlistSyncOf(LinkedStreamingAccount account) {
         if (account == null) {
-            return new Responses.WatchlistSyncResponse(false, false, null, 0, 0, 0, 0, null);
+            return Responses.WatchlistSyncResponse.OFF;
         }
-        WatchlistSync state = watchlistSync.stateOf(account);
-        WatchlistSyncNotice notice = null;
-        if (state.getNote() != null) {
-            try {
-                notice = WatchlistSyncNotice.valueOf(state.getNote());
-            } catch (IllegalArgumentException ignored) {
-                // A code from a newer version: say nothing rather than fail.
-            }
-        }
-        return new Responses.WatchlistSyncResponse(state.isEnabled(), sync.isRunning(account.getId()),
-                state.getSyncedAt(),
-                state.getAddedHere(), state.getRemovedHere(),
-                state.getAddedThere(), state.getRemovedThere(), notice);
+        return Responses.WatchlistSyncResponse.of(watchlistSync.stateOf(account), sync.isRunning(account.getId()));
     }
 
     /**

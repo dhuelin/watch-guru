@@ -7,6 +7,7 @@ import com.dhuelin.dev.watchguru.security.credentials.EncryptedCredentialStore;
 import com.dhuelin.dev.watchguru.security.credentials.StoredCredentialRepository;
 import com.dhuelin.dev.watchguru.security.oauth.OAuthStateService;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
+import com.dhuelin.dev.watchguru.streaming.watchlist.WatchlistSyncEngine;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
 import com.dhuelin.dev.watchguru.streaming.domain.StreamingService;
 import com.dhuelin.dev.watchguru.streaming.repository.LinkedStreamingAccountRepository;
@@ -58,6 +59,7 @@ public class PlexConnectionService {
     private final PublicUrlProperties urls;
     private final Clock clock;
     private final StoredCredentialRepository storedCredentials;
+    private final WatchlistSyncEngine watchlistSync;
 
     public PlexConnectionService(LinkedStreamingAccountRepository accounts,
                                  StreamingServiceRepository services,
@@ -67,7 +69,8 @@ public class PlexConnectionService {
                                  PlexProperties properties,
                                  PublicUrlProperties urls,
                                  Clock clock,
-                                 StoredCredentialRepository storedCredentials) {
+                                 StoredCredentialRepository storedCredentials,
+                                 WatchlistSyncEngine watchlistSync) {
         this.accounts = accounts;
         this.services = services;
         this.oauthStates = oauthStates;
@@ -77,6 +80,7 @@ public class PlexConnectionService {
         this.urls = urls;
         this.clock = clock;
         this.storedCredentials = storedCredentials;
+        this.watchlistSync = watchlistSync;
     }
 
     /** Raised when a sign-in cannot start or cannot finish as asked. */
@@ -210,6 +214,9 @@ public class PlexConnectionService {
             account.setSyncEnabled(false);
             account.setStatus(LinkStatus.DISCONNECTED);
             accounts.save(account);
+            // Off, and the snapshot forgotten: a later sign-in starts with the
+            // switch off and, once on, with a union (#307).
+            watchlistSync.setEnabled(account, false);
         });
     }
 

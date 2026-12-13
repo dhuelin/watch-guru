@@ -327,6 +327,10 @@ class WatchGuruRepository(
     suspend fun setTraktWatchlistSync(enabled: Boolean): ApiResult<TraktStatusResponse> =
         call { trakt.setTraktWatchlistSync(SetWatchlistSync(enabled = enabled)) }
 
+    /** Turns two-way Watchlist sync with the Plex account's Watchlist on or off (#307). */
+    suspend fun setPlexWatchlistSync(enabled: Boolean): ApiResult<PlexAccountStatusResponse> =
+        call { plex.setPlexWatchlistSync(SetWatchlistSync(enabled = enabled)) }
+
     /** Whether a Plex account is signed in, and what its last few syncs did. */
     suspend fun plexAccountStatus(): ApiResult<PlexAccountStatusResponse> =
         call { plex.getPlexAccountStatus() }

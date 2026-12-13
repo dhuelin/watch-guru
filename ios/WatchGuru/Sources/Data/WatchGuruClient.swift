@@ -654,6 +654,16 @@ actor WatchGuruClient {
         try await run { try await PlexAccountControllerAPI.syncPlexAccount(apiConfiguration: $0) }
     }
 
+    /// Turns two-way Watchlist sync with the Plex account's Watchlist on or
+    /// off (#307). Turning it on starts the first sync on the server in the
+    /// background; the status that comes back says it is running.
+    func setPlexWatchlistSync(enabled: Bool) async throws(APIFailure) -> PlexAccountStatusResponse {
+        try await run {
+            try await PlexAccountControllerAPI.setPlexWatchlistSync(
+                setWatchlistSync: SetWatchlistSync(enabled: enabled), apiConfiguration: $0)
+        }
+    }
+
     /// Reads the whole Plex history again, in the background (#187).
     func fullSyncPlexAccount() async throws(APIFailure) -> SyncResultResponse {
         try await run { try await PlexAccountControllerAPI.fullSyncPlexAccount(apiConfiguration: $0) }

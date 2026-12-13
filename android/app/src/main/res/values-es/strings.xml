@@ -1086,4 +1086,13 @@
     <string name="trakt_watchlist_notice_unmatched">Algunos títulos de tu watchlist de Trakt no se encontraron y se omitieron.</string>
     <string name="trakt_watchlist_notice_failed">La última sincronización de Pendientes con Trakt no funcionó. La próxima lo volverá a intentar.</string>
     <string name="trakt_watchlist_sync_failed">No se pudo cambiar «Sincronizar Pendientes». Inténtalo de nuevo.</string>
+
+    <!-- Plex: two-way Watchlist sync (#307) -->
+    <string name="plex_watchlist_sync_explainer">Mantiene iguales tus Pendientes y tu watchlist de Plex, en ambos sentidos. Al activarlo se añade lo que falta en cada lado y no se quita nada. Los títulos que estás viendo o ya viste nunca vuelven a Pendientes.</string>
+    <string name="plex_watchlist_added_there">Añadidos a Plex: %1$d</string>
+    <string name="plex_watchlist_removed_there">Quitados de Plex: %1$d</string>
+    <string name="plex_watchlist_notice_held_back">Desapareció de golpe la mayor parte de tu watchlist de Plex, así que todavía no se quitó nada de Pendientes. Si sigue faltando en una sincronización posterior, se quitará.</string>
+    <string name="plex_watchlist_notice_full">Tu watchlist de Plex está llena, así que algunos títulos no se pudieron añadir allí. No se quitó nada de tus Pendientes aquí.</string>
+    <string name="plex_watchlist_notice_unmatched">Algunos títulos no se pudieron emparejar entre Plex y Watch Guru y se omitieron.</string>
+    <string name="plex_watchlist_notice_failed">La última sincronización de Pendientes con Plex no funcionó. La próxima lo volverá a intentar.</string>
 </resources>

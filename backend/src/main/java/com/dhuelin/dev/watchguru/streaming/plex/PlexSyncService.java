@@ -83,11 +83,14 @@ public class PlexSyncService {
     private final PlexProperties properties;
     private final JsonMapper json;
     private final Clock clock;
+    private final PlexWatchlistSync watchlistSync;
 
     /** Accounts with a run under way in this process. */
     private final Set<Long> running = ConcurrentHashMap.newKeySet();
     /** Accounts whose full sync was asked for while another run was going. */
     private final Set<Long> fullWanted = ConcurrentHashMap.newKeySet();
+    /** Accounts with one more ordinary run asked for while another was going. */
+    private final Set<Long> wanted = ConcurrentHashMap.newKeySet();
 
     public PlexSyncService(LinkedStreamingAccountRepository accounts,
                            SyncRunRepository syncRuns,
@@ -97,7 +100,8 @@ public class PlexSyncService {
                            StreamingWatchWriter writer,
                            PlexProperties properties,
                            JsonMapper json,
-                           Clock clock) {
+                           Clock clock,
+                           PlexWatchlistSync watchlistSync) {
         this.accounts = accounts;
         this.syncRuns = syncRuns;
         this.connections = connections;
@@ -107,6 +111,7 @@ public class PlexSyncService {
         this.properties = properties;
         this.json = json;
         this.clock = clock;
+        this.watchlistSync = watchlistSync;
     }
 
     /**
@@ -169,15 +174,48 @@ public class PlexSyncService {
     }
 
 
-    /** Starts the full sync asked for while another run was going, if one was. */
+    /**
+     * A sync in the background now, or, when one is going, one more right
+     * after it: Sync now and the Watchlist switch need a run that starts
+     * after the request, since the one going may have read the Watchlist
+     * already (#307). Two requests during one run make one more run.
+     */
+    public void syncSoonOrAfter(Long accountId) {
+        if (syncSoon(accountId)) {
+            return;
+        }
+        if (!running.contains(accountId)) {
+            // Not syncable (the reason is on the link), not a busy one.
+            return;
+        }
+        wanted.add(accountId);
+        // The run may have ended between the two looks; it checks after it
+        // lets go and this checks after asking, so one of the two starts it.
+        if (!running.contains(accountId)) {
+            startWantedFullSync(accountId);
+        }
+    }
+
+    /** Whether a sync is running for the link right now (in this process). */
+    public boolean isRunning(Long accountId) {
+        return running.contains(accountId);
+    }
+
+    /** Starts the run asked for while another was going, if one was: a full one first. */
     private void startWantedFullSync(Long accountId) {
-        if (!fullWanted.remove(accountId)) {
+        boolean full = fullWanted.remove(accountId);
+        if (full) {
+            // A full run is an ordinary one and more.
+            wanted.remove(accountId);
+        } else if (!wanted.remove(accountId)) {
             return;
         }
         try {
-            syncSoon(accountId, true);
+            // False only when another run started first, after the request:
+            // that one serves it.
+            syncSoon(accountId, full);
         } catch (RuntimeException e) {
-            log.warn("Could not start the queued full Plex sync for link {}: {}", accountId, e.toString());
+            log.warn("Could not start the queued Plex sync for link {}: {}", accountId, e.toString());
         }
     }
 
@@ -245,6 +283,7 @@ public class PlexSyncService {
         String token = connections.tokenFor(account).orElse(null);
         if (token == null) {
             markBroken(account, EXPIRED, started);
+            watchlistSync.noteFailure(account);
             return Optional.empty();
         }
 
@@ -256,11 +295,14 @@ public class PlexSyncService {
         } catch (PlexException e) {
             markBroken(account, e.isAuthFailure() ? EXPIRED
                     : "plex.tv could not be reached. The next sync will try again.", started);
+            watchlistSync.noteFailure(account);
             log.warn("Plex sync could not list servers for link {}: {}", account.getId(), e.toString());
             return Optional.empty();
         }
         if (servers.isEmpty()) {
             markBroken(account, NO_SERVER, started);
+            // No history to read, but the Watchlist is the account's, not a server's.
+            watchlistSync.sync(account, token);
             return Optional.empty();
         }
 
@@ -273,11 +315,16 @@ public class PlexSyncService {
         Map<String, Long> cursors = full ? new LinkedHashMap<>() : stored;
         try {
             List<String> unreachable = readAll(account, servers, token, cursors, tally);
-            return Optional.of(finish(account, servers, cursors, tally, unreachable));
+            Result result = finish(account, servers, cursors, tally, unreachable);
+            // After the history, so whatever was watched on Plex is already
+            // Watching or Watched here when the watchlists are compared (#307).
+            watchlistSync.sync(account, token);
+            return Optional.of(result);
         } catch (RuntimeException e) {
             // Whatever went wrong, the run does not stay "in progress", and
             // what was read so far is not read again.
             log.warn("Plex sync stopped for link {}: {}", account.getId(), e.toString());
+            watchlistSync.noteFailure(account);
             try {
                 SyncRun stopped = tally.run;
                 stopped.setItemsImported(tally.imported);
