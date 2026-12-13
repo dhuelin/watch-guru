@@ -203,7 +203,9 @@ public class TraktConnectionService {
             accounts.save(account);
             // A reconnect starts with the watchlist switch off (#305): it may
             // be a different Trakt account, which must not be written to unasked.
-            watchlistSync.forget(account);
+            // Turned off rather than deleted, so the row's version keeps rising
+            // and a run still going cannot write its result over a new one.
+            watchlistSync.setEnabled(account, false);
         });
     }
 

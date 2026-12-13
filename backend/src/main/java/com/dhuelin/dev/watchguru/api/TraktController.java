@@ -125,8 +125,9 @@ public class TraktController {
      * Turns two-way Watchlist sync on or off (#305).
      *
      * <p>Off until the person turns it on, because it writes to their Trakt
-     * account. Turning it on syncs at once, starting with a union that
-     * removes nothing on either side.
+     * account. Turning it on starts the first sync in the background (a union
+     * that removes nothing on either side) and answers at once; the status
+     * shows it running until {@code watchlistSync.lastSyncAt} is set.
      */
     @PutMapping("/watchlist-sync")
     @Operation(operationId = "setTraktWatchlistSync")
@@ -136,9 +137,9 @@ public class TraktController {
                 .orElseThrow(() -> new TraktConnectionService.NotAvailableException(
                         "Trakt is not connected."));
 
-        watchlistSync.setEnabled(account, request.enabled());
-        if (request.enabled()) {
-            sync.sync(account);
+        WatchlistSync state = watchlistSync.setEnabled(account, request.enabled());
+        if (state.isEnabled() && state.getSyncedAt() == null) {
+            sync.syncInBackground(account.getId());
         }
         return status();
     }

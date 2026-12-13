@@ -88,6 +88,23 @@ public class TraktSyncService {
     }
 
     /**
+     * {@link #sync} in the background, for a request that should answer at
+     * once: turning Watchlist sync on starts a first merge that can take
+     * longer than an app waits for a response (#305). The link is read again
+     * on that thread with what the sync needs, since the request's own copy
+     * cannot load anything once the request has ended.
+     */
+    public void syncInBackground(Long accountId) {
+        Thread.ofVirtual().name("trakt-sync-" + accountId).start(() -> {
+            try {
+                accounts.findWithUserAndServiceById(accountId).ifPresent(this::sync);
+            } catch (RuntimeException e) {
+                log.warn("Background Trakt sync failed for link {}: {}", accountId, e.toString());
+            }
+        });
+    }
+
+    /**
      * Reads everything watched since this connection's cursor.
      *
      * @return what the run did, or empty when the account cannot be synced --

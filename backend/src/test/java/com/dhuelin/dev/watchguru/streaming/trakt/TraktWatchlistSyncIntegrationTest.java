@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -38,6 +39,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -254,7 +256,95 @@ class TraktWatchlistSyncIntegrationTest {
 
         connections.disconnect(user);
 
-        assertThat(syncStates.findById(account.getId())).isEmpty();
+        WatchlistSync state = syncStates.findById(account.getId()).orElseThrow();
+        assertThat(state.isEnabled()).isFalse();
+        assertThat(state.getSnapshot()).isNull();
+    }
+
+    @Test
+    @DisplayName("turned off while writing to Trakt: the run's result is dropped and it stays off")
+    void switchedOffWhileWriting() {
+        LinkedStreamingAccount account = connect();
+        onWatchlistHere(film);
+        givenTraktWatchlist();
+        watchlistSync.setEnabled(account, true);
+        when(trakt.addToWatchlist(any(), any())).thenAnswer(invocation -> {
+            watchlistSync.setEnabled(reload(account), false);
+            return new TraktResponses.WatchlistChangeResult(null);
+        });
+
+        sync.sync(account);
+
+        WatchlistSync state = syncStates.findById(account.getId()).orElseThrow();
+        assertThat(state.isEnabled()).isFalse();
+        assertThat(state.getSnapshot()).isNull();
+    }
+
+    @Test
+    @DisplayName("disconnected, reconnected and turned on mid-run: the old run cannot write over the new state")
+    void reconnectMidRunKeepsTheNewState() {
+        LinkedStreamingAccount account = connect();
+        onWatchlistHere(film);
+        givenTraktWatchlist();
+        watchlistSync.setEnabled(account, true);
+        when(trakt.addToWatchlist(any(), any())).thenAnswer(invocation -> {
+            connections.disconnect(user);
+            LinkedStreamingAccount again = connect();
+            watchlistSync.setEnabled(again, true);
+            return new TraktResponses.WatchlistChangeResult(null);
+        });
+
+        sync.sync(account);
+
+        WatchlistSync state = syncStates.findById(account.getId()).orElseThrow();
+        assertThat(state.isEnabled()).isTrue();
+        assertThat(state.getSnapshot()).isNull();
+        assertThat(state.getSyncedAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("turning it on twice does not start over with a union")
+    void turningOnAgainChangesNothing() {
+        LinkedStreamingAccount account = connect();
+        givenTraktWatchlist(movie(film, "2026-11-01T10:00:00Z"));
+        watchlistSync.setEnabled(account, true);
+        sync.sync(account);
+        String snapshot = syncStates.findById(account.getId()).orElseThrow().getSnapshot();
+
+        watchlistSync.setEnabled(reload(account), true);
+
+        assertThat(syncStates.findById(account.getId()).orElseThrow().getSnapshot()).isEqualTo(snapshot);
+    }
+
+    @Test
+    @DisplayName("removals go to Trakt before additions, and titles Trakt cannot place are reported")
+    void removesBeforeAddingAndReportsNotFound() {
+        LinkedStreamingAccount account = connect();
+        onWatchlistHere(film);
+        onWatchlistHere(series);
+        givenTraktWatchlist(movie(film, "2026-11-01T10:00:00Z"), show(series, "2026-11-01T10:00:00Z"));
+        watchlistSync.setEnabled(account, true);
+        sync.sync(account);
+
+        // The film is started here; a new title is put on the Watchlist here
+        // that Trakt does not know.
+        WatchlistItem item = items.findByUserIdAndTitleId(user.getId(), film.getId()).orElseThrow();
+        item.transitionTo(WatchStatus.WATCHING);
+        items.save(item);
+        onWatchlistHere(watched);
+        when(trakt.addToWatchlist(any(), any())).thenReturn(new TraktResponses.WatchlistChangeResult(
+                new TraktResponses.NotFound(List.of(new TraktResponses.IdsHolder(
+                        new TraktResponses.Ids(null, null, null, watched.getTmdbId()))), List.of())));
+        clearInvocations(trakt);
+
+        sync.sync(reload(account));
+
+        InOrder order = inOrder(trakt);
+        order.verify(trakt).removeFromWatchlist(any(), any());
+        order.verify(trakt).addToWatchlist(any(), any());
+        WatchlistSync state = syncStates.findById(account.getId()).orElseThrow();
+        assertThat(state.getAddedThere()).isZero();
+        assertThat(state.getNote()).isEqualTo(WatchlistSyncNotice.SOME_UNMATCHED.name());
     }
 
     /** As the job and the controller do: each sync gets the link as it is now. */

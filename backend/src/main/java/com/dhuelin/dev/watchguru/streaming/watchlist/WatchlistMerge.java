@@ -1,5 +1,7 @@
 package com.dhuelin.dev.watchguru.streaming.watchlist;
 
+import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
@@ -26,7 +28,7 @@ import java.util.Set;
  *   <li><b>Leaving the Watchlist here leaves it there.</b> Starting or
  *       finishing a title takes it off the provider's watchlist, as Trakt does
  *       for what it sees watched.</li>
- *   <li><b>Mass-removal guard.</b> When the provider's list comes back empty
+ *   <li><b>Mass-removal guard</b>, judged for films and series apart. When the provider's list comes back empty
  *       (with two or more titles agreed) or with most of ten or more agreed
  *       titles gone, nothing is removed here that run and the titles stay in
  *       the snapshot: an outage or a half-read list must not empty somebody's
@@ -169,15 +171,36 @@ public final class WatchlistMerge {
             }
         }
 
+        // Per type: films and series are read from the provider separately,
+        // so one of the two can come back empty on its own.
         Set<WatchlistKey> heldBack = new HashSet<>();
-        if (!removeHere.isEmpty() && !confirmed && suspicious(there, snapshot)) {
-            heldBack.addAll(removeHere);
-            removeHere.clear();
+        if (!removeHere.isEmpty() && !confirmed) {
+            boolean allGone = suspicious(there, snapshot);
+            for (TitleType type : TitleType.values()) {
+                if (allGone || suspicious(ofType(there, type), ofType(snapshot, type))) {
+                    for (WatchlistKey key : removeHere) {
+                        if (key.type() == type) {
+                            heldBack.add(key);
+                        }
+                    }
+                }
+            }
+            removeHere.removeAll(heldBack);
         }
         return new Plan(addHere, removeHere, addThere, removeThere, heldBack);
     }
 
-    /** The provider's list looks emptied rather than edited. */
+    private static Set<WatchlistKey> ofType(Set<WatchlistKey> keys, TitleType type) {
+        Set<WatchlistKey> result = new HashSet<>();
+        for (WatchlistKey key : keys) {
+            if (key.type() == type) {
+                result.add(key);
+            }
+        }
+        return result;
+    }
+
+    /** The provider's list (of one type) looks emptied rather than edited. */
     static boolean suspicious(Set<WatchlistKey> there, Set<WatchlistKey> snapshot) {
         if (there.isEmpty()) {
             return snapshot.size() >= 2;

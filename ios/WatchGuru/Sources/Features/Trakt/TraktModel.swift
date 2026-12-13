@@ -141,8 +141,9 @@ final class TraktModel {
         }
     }
 
-    /// Turns two-way Watchlist sync on or off (#305). The server syncs at
-    /// once when it is turned on, so the library may have changed.
+    /// Turns two-way Watchlist sync on or off (#305). Turning it on starts
+    /// the first sync on the server in the background; this follows it until
+    /// it has run, then lets the library reload.
     func setWatchlistSync(_ enabled: Bool) async {
         guard !isBusy else { return }
         isBusy = true
@@ -152,11 +153,30 @@ final class TraktModel {
             // Hoisted for the region based isolation checker; see syncNow.
             let status = try await client.setTraktWatchlistSync(enabled: enabled)
             state = .content(status)
-            if enabled {
-                onSyncFinished?()
-            }
         } catch {
+            // The server may have changed it anyway (a timeout after the
+            // fact), so show what it holds now rather than guess.
             failureMessage = String(localized: "Couldn't change Sync Watchlist. Try again.")
+            await load()
+            return
+        }
+        if enabled {
+            // Not awaited: the switch is usable again while the first sync runs.
+            Task { await self.followFirstWatchlistSync() }
+        }
+    }
+
+    /// Polls every two seconds, for up to a minute, until the first
+    /// Watchlist sync has run.
+    private func followFirstWatchlistSync() async {
+        for _ in 0..<30 {
+            guard let sync = state.value?.watchlistSync, sync.enabled, sync.lastSyncAt == nil else { break }
+            try? await Task.sleep(for: .seconds(2))
+            if Task.isCancelled { return }
+            await load()
+        }
+        if state.value?.watchlistSync.lastSyncAt != nil {
+            onSyncFinished?()
         }
     }
 

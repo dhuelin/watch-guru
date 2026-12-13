@@ -256,7 +256,7 @@ private struct WatchlistSyncSection: View {
             )) {
                 HStack {
                     Text("Sync Watchlist")
-                    if pending != nil {
+                    if pending == true || (sync.enabled && sync.lastSyncAt == nil) {
                         ProgressView()
                             .accessibilityLabel(Text("Syncing"))
                     }

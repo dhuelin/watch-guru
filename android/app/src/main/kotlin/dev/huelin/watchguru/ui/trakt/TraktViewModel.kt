@@ -12,7 +12,9 @@ import dev.huelin.watchguru.data.TraktCallback
 import dev.huelin.watchguru.data.TraktCallbacks
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.contentOrNull
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -156,23 +158,46 @@ class TraktViewModel @Inject constructor(
     val watchlistSyncPending: StateFlow<Boolean?> = _watchlistSyncPending.asStateFlow()
 
     /**
-     * Turns two-way Watchlist sync on or off (#305). Turning it on runs the
-     * first sync on the server, so the library may have changed.
+     * Turns two-way Watchlist sync on or off (#305). Turning it on starts the
+     * first sync on the server in the background; this follows it until it
+     * has run, then lets the library reload.
      */
     fun setWatchlistSync(enabled: Boolean) {
         if (_busy.value) return
         viewModelScope.launch {
             _busy.value = true
             _watchlistSyncPending.value = enabled
-            when (val result = repository.setTraktWatchlistSync(enabled)) {
-                is ApiResult.Success -> {
-                    _status.value = UiState.Content(result.value)
-                    if (enabled) profileEvents.watchesChanged()
-                }
-                is ApiResult.Failure -> _error.value = R.string.trakt_watchlist_sync_failed
-            }
+            val result = repository.setTraktWatchlistSync(enabled)
             _watchlistSyncPending.value = null
             _busy.value = false
+            when (result) {
+                is ApiResult.Success -> {
+                    _status.value = UiState.Content(result.value)
+                    if (enabled) followFirstWatchlistSync()
+                }
+                is ApiResult.Failure -> {
+                    // The server may have changed it anyway (a timeout after
+                    // the fact), so show what it holds now rather than guess.
+                    _error.value = R.string.trakt_watchlist_sync_failed
+                    load()
+                }
+            }
+        }
+    }
+
+    /** Polls every two seconds, for up to a minute, until the first Watchlist sync has run. */
+    private suspend fun followFirstWatchlistSync() {
+        for (attempt in 0 until 30) {
+            val sync = _status.value.contentOrNull()?.watchlistSync
+            if (sync == null || !sync.enabled || sync.lastSyncAt != null) break
+            delay(2_000)
+            when (val result = repository.traktStatus()) {
+                is ApiResult.Success -> _status.value = UiState.Content(result.value)
+                is ApiResult.Failure -> return
+            }
+        }
+        if (_status.value.contentOrNull()?.watchlistSync?.lastSyncAt != null) {
+            profileEvents.watchesChanged()
         }
     }
 

@@ -206,6 +206,28 @@ class WatchlistMergeTest {
     }
 
     @Test
+    @DisplayName("series emptied on the provider are held back even when the films are all there")
+    void guardsEachTypeApart() {
+        Set<WatchlistKey> snapshot = new HashSet<>();
+        for (int i = 0; i < 30; i++) {
+            WatchlistKey film = new WatchlistKey(TitleType.MOVIE, 200 + i);
+            snapshot.add(film);
+            onWatchlistHere(film, BEFORE);
+            there.put(film, BEFORE);
+        }
+        for (int i = 0; i < 8; i++) {
+            WatchlistKey show = new WatchlistKey(TitleType.TV_SERIES, 300 + i);
+            snapshot.add(show);
+            onWatchlistHere(show, BEFORE);
+        }
+
+        WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, snapshot, LAST, false);
+
+        assertThat(plan.removeHere()).isEmpty();
+        assertThat(plan.heldBack()).hasSize(8);
+    }
+
+    @Test
     @DisplayName("nothing changed on either side means nothing to do")
     void steadyState() {
         there.put(A, BEFORE);

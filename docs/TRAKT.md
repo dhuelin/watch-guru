@@ -65,7 +65,9 @@ several runs instead of holding one connection open for minutes.
 
 **Profile → Connect Trakt → Sync Watchlist** keeps the Watchlist here and the
 Trakt watchlist the same, in both directions (#305). It is off until you turn
-it on, because it writes to your Trakt account. It runs with every Trakt sync
+it on, because it writes to your Trakt account. Turning it on starts the first
+sync in the background; the screen shows it running until it is done. After
+that it runs with every Trakt sync
 (the schedule and *Sync now*), after the history, so anything watched on Trakt
 is already Watching or Watched here when the lists are compared.
 
@@ -80,8 +82,9 @@ is already Watching or Watched here when the lists are compared.
   dropped is never put back on the Watchlist. Starting or finishing a title
   takes it off the Trakt watchlist, as Trakt does itself for what it sees
   watched.
-- **Mass-removal guard.** When Trakt's list comes back empty (with two or more
-  titles agreed), or with most of ten or more agreed titles gone, nothing is
+- **Mass-removal guard**, judged for films and series apart (Trakt sends them
+  separately). When Trakt's list comes back empty (with two or more titles
+  agreed), or with most of ten or more agreed titles of a kind gone, nothing is
   removed here that run and the screen says so. If the next run sees the same,
   the removals go through, so a list cleared on purpose is still followed.
 - **Titles already watched here stay on Trakt.** A title that is Watching or
@@ -94,9 +97,14 @@ is already Watching or Watched here when the lists are compared.
 - **Trakt's write limit.** Trakt allows one write a second; the sync waits
   between writes, and on a 429 waits as long as Trakt asks and tries once more.
 - **One run at a time.** The schedule, *Sync now* and the switch never run the
-  watchlist sync for the same connection twice at once, and a run that finds
-  the switch turned off (or Trakt disconnected) while it worked drops its
-  result.
+  watchlist sync for the same connection twice at once (a request that arrives
+  meanwhile runs right after), and a run that finds the switch turned off (or
+  Trakt disconnected) while it worked writes nothing more to Trakt and drops
+  its result. The lock is per process, which is enough while the API runs on
+  one machine.
+- **Re-adds on Trakt within five minutes of a sync** are not told apart from
+  titles the sync itself pushed (a margin for Trakt's clock), so removing such
+  a title here also removes it there.
 - Matched by TMDB id, which Trakt carries; seasons and episodes on a Trakt
   watchlist are left alone. Up to 25 titles new to the catalogue are added per
   run, the rest with the next ones.
