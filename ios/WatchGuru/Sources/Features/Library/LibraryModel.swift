@@ -57,6 +57,8 @@ final class LibraryModel {
             if Task.isCancelled {
                 if case .refreshing(let current) = state {
                     state = .content(current)
+                } else if case .refreshing(let current) = before {
+                    state = .content(current)
                 } else {
                     state = before
                 }

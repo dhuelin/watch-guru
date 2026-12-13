@@ -339,7 +339,13 @@ private fun ProfileAndSearch(
     BackHandler(enabled = query.isNotEmpty()) { onQuery("") }
     // The profile comes back above the field, so show it rather than leave it
     // scrolled off the top.
-    LaunchedEffect(searching) { if (!searching) listState.scrollToItem(0) }
+    // Only when a search ends: not on first showing, nor on coming back to
+    // the feed, where the saved position must stay.
+    var wasSearching by rememberSaveable { mutableStateOf(searching) }
+    LaunchedEffect(searching) {
+        if (wasSearching && !searching) listState.scrollToItem(0)
+        wasSearching = searching
+    }
     LazyColumn(modifier = modifier, state = listState) {
         if (!searching) profileItems(
             own = own,
