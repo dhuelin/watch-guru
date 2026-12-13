@@ -127,7 +127,7 @@ public class TraktController {
      * <p>Off until the person turns it on, because it writes to their Trakt
      * account. Turning it on starts the first sync in the background (a union
      * that removes nothing on either side) and answers at once; the status
-     * shows it running until {@code watchlistSync.lastSyncAt} is set.
+     * says {@code watchlistSync.running} until it ends.
      */
     @PutMapping("/watchlist-sync")
     @Operation(operationId = "setTraktWatchlistSync")
@@ -138,7 +138,7 @@ public class TraktController {
                         "Trakt is not connected."));
 
         WatchlistSync state = watchlistSync.setEnabled(account, request.enabled());
-        if (state.isEnabled() && state.getSyncedAt() == null) {
+        if (state.isEnabled() && state.getSyncedAt() == null && !sync.isRunning(account.getId())) {
             sync.syncInBackground(account.getId());
         }
         return status();
@@ -146,7 +146,7 @@ public class TraktController {
 
     private Responses.WatchlistSyncResponse watchlistSyncOf(LinkedStreamingAccount account) {
         if (account == null) {
-            return new Responses.WatchlistSyncResponse(false, null, 0, 0, 0, 0, null);
+            return new Responses.WatchlistSyncResponse(false, false, null, 0, 0, 0, 0, null);
         }
         WatchlistSync state = watchlistSync.stateOf(account);
         WatchlistSyncNotice notice = null;
@@ -157,7 +157,8 @@ public class TraktController {
                 // A code from a newer version: say nothing rather than fail.
             }
         }
-        return new Responses.WatchlistSyncResponse(state.isEnabled(), state.getSyncedAt(),
+        return new Responses.WatchlistSyncResponse(state.isEnabled(), sync.isRunning(account.getId()),
+                state.getSyncedAt(),
                 state.getAddedHere(), state.getRemovedHere(),
                 state.getAddedThere(), state.getRemovedThere(), notice);
     }

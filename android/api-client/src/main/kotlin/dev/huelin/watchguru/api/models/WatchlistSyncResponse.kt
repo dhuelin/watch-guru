@@ -36,6 +36,7 @@ import kotlinx.serialization.Contextual
  * @param enabled 
  * @param removedHere 
  * @param removedThere 
+ * @param running 
  * @param lastSyncAt 
  * @param notice 
  */
@@ -57,6 +58,9 @@ data class WatchlistSyncResponse (
 
     @SerialName(value = "removedThere")
     val removedThere: kotlin.Int,
+
+    @SerialName(value = "running")
+    val running: kotlin.Boolean,
 
     @Contextual @SerialName(value = "lastSyncAt")
     val lastSyncAt: java.time.OffsetDateTime? = null,

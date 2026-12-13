@@ -996,7 +996,7 @@
 "Nothing to change" = "Nothing to change";
 "Syncing" = "Syncing";
 "Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at the next sync, it will be." = "Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at the next sync, it will be.";
-"Your Trakt watchlist is full, so some titles could not be added there. Your Watchlist here is unchanged." = "Your Trakt watchlist is full, so some titles could not be added there. Your Watchlist here is unchanged.";
+"Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here.";
 "Some titles on your Trakt watchlist could not be found and were left out." = "Some titles on your Trakt watchlist could not be found and were left out.";
 "The last Watchlist sync with Trakt did not work. The next sync tries again." = "The last Watchlist sync with Trakt did not work. The next sync tries again.";
 "Couldn't change Sync Watchlist. Try again." = "Couldn't change Sync Watchlist. Try again.";

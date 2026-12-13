@@ -996,7 +996,7 @@
 "Nothing to change" = "Rien à changer";
 "Syncing" = "Synchronisation";
 "Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at the next sync, it will be." = "La plus grande partie de ta watchlist Trakt a disparu d'un coup, donc rien n'a encore été retiré de « À voir ». Si elle manque toujours à la prochaine synchronisation, ce sera fait.";
-"Your Trakt watchlist is full, so some titles could not be added there. Your Watchlist here is unchanged." = "Ta watchlist Trakt est pleine, donc certains titres n'ont pas pu y être ajoutés. Ta liste « À voir » ici ne change pas.";
+"Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Ta watchlist Trakt est pleine, donc certains titres n'ont pas pu y être ajoutés. Rien n'a été retiré de ta liste « À voir » ici.";
 "Some titles on your Trakt watchlist could not be found and were left out." = "Certains titres de ta watchlist Trakt sont introuvables et ont été ignorés.";
 "The last Watchlist sync with Trakt did not work. The next sync tries again." = "La dernière synchronisation de « À voir » avec Trakt n'a pas fonctionné. La prochaine réessaiera.";
 "Couldn't change Sync Watchlist. Try again." = "Impossible de modifier « Synchroniser À voir ». Réessaie.";

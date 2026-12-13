@@ -243,6 +243,20 @@ class TraktWatchlistSyncIntegrationTest {
                 .isEqualTo(WatchlistSyncNotice.REMOVALS_HELD_BACK.name());
         verify(trakt, never()).addToWatchlist(any(), any());
 
+        // A run seconds later does not confirm it: a bad read can repeat that fast.
+        sync.sync(reload(account));
+        assertThat(statusHere(film)).contains(WatchStatus.WATCHLIST);
+
+        // A later look that sees the same does. (Both entries are backdated
+        // too, or they would count as re-added here since that sync.)
+        for (Title title : List.of(film, watched)) {
+            WatchlistItem entry = items.findByUserIdAndTitleId(user.getId(), title.getId()).orElseThrow();
+            entry.setAddedAt(Instant.now().minus(Duration.ofHours(2)));
+            items.save(entry);
+        }
+        WatchlistSync held = syncStates.findById(account.getId()).orElseThrow();
+        held.setSyncedAt(Instant.now().minus(Duration.ofHours(1)));
+        syncStates.save(held);
         sync.sync(reload(account));
         assertThat(statusHere(film)).isEmpty();
         assertThat(statusHere(watched)).isEmpty();

@@ -58,6 +58,7 @@ struct TraktView: View {
         } message: {
             Text(model?.failureMessage ?? "")
         }
+        .onDisappear { model?.stopFollowing() }
         .screenView(.trakt)
     }
 
@@ -256,7 +257,7 @@ private struct WatchlistSyncSection: View {
             )) {
                 HStack {
                     Text("Sync Watchlist")
-                    if pending == true || (sync.enabled && sync.lastSyncAt == nil) {
+                    if pending == true || (sync.enabled && sync.running) {
                         ProgressView()
                             .accessibilityLabel(Text("Syncing"))
                     }
@@ -318,7 +319,7 @@ private struct WatchlistSyncSection: View {
         case .removalsHeldBack:
             String(localized: "Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at the next sync, it will be.")
         case .providerListFull:
-            String(localized: "Your Trakt watchlist is full, so some titles could not be added there. Your Watchlist here is unchanged.")
+            String(localized: "Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here.")
         case .someUnmatched:
             String(localized: "Some titles on your Trakt watchlist could not be found and were left out.")
         case .failed:

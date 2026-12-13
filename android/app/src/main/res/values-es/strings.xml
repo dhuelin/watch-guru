@@ -1082,7 +1082,7 @@
     <string name="trakt_watchlist_no_changes">Nada que cambiar</string>
     <string name="trakt_watchlist_syncing">Sincronizando</string>
     <string name="trakt_watchlist_notice_held_back">Desapareció de golpe la mayor parte de tu watchlist de Trakt, así que todavía no se quitó nada de Pendientes. Si sigue faltando en la próxima sincronización, se quitará.</string>
-    <string name="trakt_watchlist_notice_full">Tu watchlist de Trakt está llena, así que algunos títulos no se pudieron añadir allí. Tus Pendientes aquí no cambian.</string>
+    <string name="trakt_watchlist_notice_full">Tu watchlist de Trakt está llena, así que algunos títulos no se pudieron añadir allí. No se quitó nada de tus Pendientes aquí.</string>
     <string name="trakt_watchlist_notice_unmatched">Algunos títulos de tu watchlist de Trakt no se encontraron y se omitieron.</string>
     <string name="trakt_watchlist_notice_failed">La última sincronización de Pendientes con Trakt no funcionó. La próxima lo volverá a intentar.</string>
     <string name="trakt_watchlist_sync_failed">No se pudo cambiar «Sincronizar Pendientes». Inténtalo de nuevo.</string>

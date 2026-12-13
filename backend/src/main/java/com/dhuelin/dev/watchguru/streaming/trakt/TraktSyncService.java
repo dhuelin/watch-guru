@@ -22,6 +22,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Reads what somebody watched from Trakt and records it here.
@@ -63,6 +65,12 @@ public class TraktSyncService {
     private final Clock clock;
     private final TraktWatchlistSync watchlistSync;
 
+    /** Links being synced in this process; see {@link #sync}. */
+    private final Set<Long> running = ConcurrentHashMap.newKeySet();
+
+    /** Links whose background sync was asked for while one was running. */
+    private final Set<Long> wanted = ConcurrentHashMap.newKeySet();
+
     public TraktSyncService(LinkedStreamingAccountRepository accounts,
                             SyncRunRepository syncRuns,
                             TraktConnectionService connections,
@@ -90,28 +98,70 @@ public class TraktSyncService {
     /**
      * {@link #sync} in the background, for a request that should answer at
      * once: turning Watchlist sync on starts a first merge that can take
-     * longer than an app waits for a response (#305). The link is read again
-     * on that thread with what the sync needs, since the request's own copy
-     * cannot load anything once the request has ended.
+     * longer than an app waits for a response (#305). If a run is going for
+     * the link, this one follows it rather than being lost. The link is read
+     * again on that thread with what the sync needs, since the request's own
+     * copy cannot load anything once the request has ended.
      */
     public void syncInBackground(Long accountId) {
+        wanted.add(accountId);
+        startWanted(accountId);
+    }
+
+    /** Whether a sync is running for the link right now (in this process). */
+    public boolean isRunning(Long accountId) {
+        return running.contains(accountId);
+    }
+
+    /**
+     * Starts the background run asked for, unless one is going; the one
+     * going calls this again when it ends. Both sides check after their own
+     * change, so a request made while a run finishes is never lost.
+     */
+    private void startWanted(Long accountId) {
+        if (!wanted.contains(accountId) || !running.add(accountId)) {
+            return;
+        }
+        wanted.remove(accountId);
         Thread.ofVirtual().name("trakt-sync-" + accountId).start(() -> {
             try {
-                accounts.findWithUserAndServiceById(accountId).ifPresent(this::sync);
+                accounts.findWithUserAndServiceById(accountId).ifPresent(this::syncAlone);
             } catch (RuntimeException e) {
                 log.warn("Background Trakt sync failed for link {}: {}", accountId, e.toString());
+            } finally {
+                running.remove(accountId);
+                startWanted(accountId);
             }
         });
     }
 
     /**
-     * Reads everything watched since this connection's cursor.
+     * Reads everything watched since this connection's cursor, then syncs
+     * the Watchlist if that is switched on.
+     *
+     * <p>One run per link at a time, whoever asks (the schedule, Sync now,
+     * the Watchlist switch): two runs of one link would write the same
+     * viewings and the same Watchlist changes twice. A call that finds one
+     * running returns empty and leaves it to that one.
      *
      * @return what the run did, or empty when the account cannot be synced --
-     *         disconnected, or holding a token this deployment can no longer
-     *         open
+     *         disconnected, holding a token this deployment can no longer
+     *         open, or already being synced
      */
     public Optional<Result> sync(LinkedStreamingAccount account) {
+        Long accountId = account.getId();
+        if (!running.add(accountId)) {
+            return Optional.empty();
+        }
+        try {
+            return syncAlone(account);
+        } finally {
+            running.remove(accountId);
+            startWanted(accountId);
+        }
+    }
+
+    private Optional<Result> syncAlone(LinkedStreamingAccount account) {
         if (!account.isSyncable()) {
             return Optional.empty();
         }
@@ -121,6 +171,7 @@ public class TraktSyncService {
             // deployment no longer holds. All of them mean the same to the
             // user: authorise again.
             markBroken(account, "Trakt access has expired. Connect Trakt again to resume syncing.");
+            watchlistSync.noteFailure(account);
             return Optional.empty();
         }
 
@@ -131,6 +182,7 @@ public class TraktSyncService {
             syncRuns.save(run);
             // After the history, so whatever was watched on Trakt is already
             // Watching or Watched here when the watchlists are compared (#305).
+            // With this run's own token: a reconnect in between gets its own run.
             watchlistSync.sync(account, token);
             return Optional.of(result);
         } catch (TraktException e) {
@@ -139,7 +191,16 @@ public class TraktSyncService {
             markBroken(account, e.isAuthFailure()
                     ? "Trakt access has expired. Connect Trakt again to resume syncing."
                     : "Trakt could not be reached. The next sync will try again.");
+            watchlistSync.noteFailure(account);
             log.warn("Trakt sync failed for link {}: {}", account.getId(), e.toString());
+            return Optional.empty();
+        } catch (RuntimeException e) {
+            // Say, the link changed under this run (disconnected meanwhile).
+            // The run is closed rather than left showing as running for good.
+            run.fail("Sync stopped: " + e.getClass().getSimpleName());
+            syncRuns.save(run);
+            watchlistSync.noteFailure(account);
+            log.warn("Trakt sync stopped for link {}: {}", account.getId(), e.toString());
             return Optional.empty();
         }
     }

@@ -987,7 +987,7 @@
 "Nothing to change" = "Nichts zu ändern";
 "Syncing" = "Wird synchronisiert";
 "Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at the next sync, it will be." = "Der größte Teil deiner Trakt-Watchlist war auf einmal weg, deshalb wurde noch nichts von deiner Merkliste entfernt. Fehlt er bei der nächsten Synchronisierung immer noch, wird er entfernt.";
-"Your Trakt watchlist is full, so some titles could not be added there. Your Watchlist here is unchanged." = "Deine Trakt-Watchlist ist voll, deshalb konnten einige Titel dort nicht hinzugefügt werden. Deine Merkliste hier bleibt unverändert.";
+"Your Trakt watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Deine Trakt-Watchlist ist voll, deshalb konnten einige Titel dort nicht hinzugefügt werden. Von deiner Merkliste hier wurde nichts entfernt.";
 "Some titles on your Trakt watchlist could not be found and were left out." = "Einige Titel auf deiner Trakt-Watchlist wurden nicht gefunden und ausgelassen.";
 "The last Watchlist sync with Trakt did not work. The next sync tries again." = "Die letzte Synchronisierung der Merkliste mit Trakt hat nicht geklappt. Die nächste versucht es erneut.";
 "Couldn't change Sync Watchlist. Try again." = "„Merkliste synchronisieren“ konnte nicht geändert werden. Versuch es noch einmal.";

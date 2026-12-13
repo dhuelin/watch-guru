@@ -5974,9 +5974,12 @@
           "removedThere" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "running" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "addedHere", "addedThere", "enabled", "removedHere", "removedThere" ]
+        "required" : [ "addedHere", "addedThere", "enabled", "removedHere", "removedThere", "running" ]
       }
     },
     "securitySchemes" : {

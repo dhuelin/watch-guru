@@ -96,12 +96,17 @@ is already Watching or Watched here when the lists are compared.
   it is. Removals are sent before additions, so they make room first.
 - **Trakt's write limit.** Trakt allows one write a second; the sync waits
   between writes, and on a 429 waits as long as Trakt asks and tries once more.
-- **One run at a time.** The schedule, *Sync now* and the switch never run the
-  watchlist sync for the same connection twice at once (a request that arrives
-  meanwhile runs right after), and a run that finds the switch turned off (or
-  Trakt disconnected) while it worked writes nothing more to Trakt and drops
-  its result. The lock is per process, which is enough while the API runs on
-  one machine.
+- **One run at a time.** A Trakt sync (history, then Watchlist) never runs
+  twice at once for the same connection, whoever asks: the schedule, *Sync
+  now* or the switch. Turning the switch on while a run is going queues one
+  more run right after it, with a fresh token. A run that finds the switch
+  turned off (or Trakt disconnected) while it worked writes nothing more to
+  Trakt and drops its result. The status says `running` while a run is going,
+  which is what the apps' "Syncing" shows. The lock is per process, which is
+  enough while the API runs on one machine.
+- **Confirming a held-back removal** needs a run at least ten minutes after
+  the one that held it back, so a bad read repeated seconds later does not
+  count.
 - **Re-adds on Trakt within five minutes of a sync** are not told apart from
   titles the sync itself pushed (a margin for Trakt's clock), so removing such
   a title here also removes it there.

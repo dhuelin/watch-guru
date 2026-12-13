@@ -22,8 +22,9 @@ public struct WatchlistSyncResponse: Sendable, Codable, Hashable {
     public var notice: Notice?
     public var removedHere: Int
     public var removedThere: Int
+    public var running: Bool
 
-    public init(addedHere: Int, addedThere: Int, enabled: Bool, lastSyncAt: Date? = nil, notice: Notice? = nil, removedHere: Int, removedThere: Int) {
+    public init(addedHere: Int, addedThere: Int, enabled: Bool, lastSyncAt: Date? = nil, notice: Notice? = nil, removedHere: Int, removedThere: Int, running: Bool) {
         self.addedHere = addedHere
         self.addedThere = addedThere
         self.enabled = enabled
@@ -31,6 +32,7 @@ public struct WatchlistSyncResponse: Sendable, Codable, Hashable {
         self.notice = notice
         self.removedHere = removedHere
         self.removedThere = removedThere
+        self.running = running
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
@@ -41,6 +43,7 @@ public struct WatchlistSyncResponse: Sendable, Codable, Hashable {
         case notice
         case removedHere
         case removedThere
+        case running
     }
 
     // Encodable protocol methods
@@ -54,6 +57,7 @@ public struct WatchlistSyncResponse: Sendable, Codable, Hashable {
         try container.encodeIfPresent(notice, forKey: .notice)
         try container.encode(removedHere, forKey: .removedHere)
         try container.encode(removedThere, forKey: .removedThere)
+        try container.encode(running, forKey: .running)
     }
 }
 

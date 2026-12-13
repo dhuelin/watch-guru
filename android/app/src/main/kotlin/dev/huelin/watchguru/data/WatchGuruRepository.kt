@@ -321,7 +321,8 @@ class WatchGuruRepository(
 
     /**
      * Turns two-way Watchlist sync with Trakt on or off (#305). Turning it on
-     * syncs at once, so the status that comes back already shows the first merge.
+     * starts the first sync on the server in the background; the status that
+     * comes back says it is running.
      */
     suspend fun setTraktWatchlistSync(enabled: Boolean): ApiResult<TraktStatusResponse> =
         call { trakt.setTraktWatchlistSync(SetWatchlistSync(enabled = enabled)) }

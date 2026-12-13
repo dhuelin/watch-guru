@@ -31,7 +31,6 @@ import java.util.Optional;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Keeps the Watchlist here and the Trakt watchlist in step, both ways (#305).
@@ -60,6 +59,9 @@ public class TraktWatchlistSync {
 
     static final String ORIGIN_REF = "trakt:watchlist";
 
+    /** How long after holding removals back a run may confirm them. */
+    static final Duration CONFIRM_AFTER = Duration.ofMinutes(10);
+
     private final WatchlistSyncRepository states;
     private final WatchlistItemRepository items;
     private final WatchlistService watchlist;
@@ -68,14 +70,10 @@ public class TraktWatchlistSync {
     private final Clock clock;
 
     /**
-     * Runs in progress, by link; see {@link #sync}. In this process only,
-     * which is enough while the API runs on one machine; more machines would
-     * need a database lock instead.
+     * When each link last wrote to Trakt, so one run's first write is paced
+     * against the previous run's last; see {@link Pacer}.
      */
-    private final Map<Long, ReentrantLock> running = new ConcurrentHashMap<>();
-
-    /** Links whose sync was asked for while one was running. */
-    private final Set<Long> rerun = ConcurrentHashMap.newKeySet();
+    private final Map<Long, Long> lastWrite = new ConcurrentHashMap<>();
 
     /** One write a second, Trakt's limit; shorter in tests. */
     private Duration writeInterval = Duration.ofMillis(1100);
@@ -109,6 +107,16 @@ public class TraktWatchlistSync {
      * that changed while it was off.
      */
     public WatchlistSync setEnabled(LinkedStreamingAccount account, boolean enabled) {
+        try {
+            return applyEnabled(account, enabled);
+        } catch (ObjectOptimisticLockingFailureException e) {
+            // A run saved its result between the read and the write: the
+            // person's choice still wins, on the row as it is now.
+            return applyEnabled(account, enabled);
+        }
+    }
+
+    private WatchlistSync applyEnabled(LinkedStreamingAccount account, boolean enabled) {
         WatchlistSync state = stateOf(account);
         if (state.getVersion() == null && !enabled) {
             return state;
@@ -126,30 +134,11 @@ public class TraktWatchlistSync {
 
     /**
      * One sync, if the switch is on. Never throws: a watchlist that cannot
-     * be synced must not cost anybody their history sync.
-     *
-     * <p>One run per link at a time: the schedule, Sync now and turning the
-     * switch on can all ask at once, and two runs reading the same snapshot
-     * would apply the same plan twice. A run that finds one already going
-     * leaves it to that one.
+     * be synced must not cost anybody their history sync. Called only from
+     * {@link TraktSyncService#sync}, which runs one sync per link at a time.
      */
     public void sync(LinkedStreamingAccount account, String accessToken) {
-        ReentrantLock lock = running.computeIfAbsent(account.getId(), id -> new ReentrantLock());
-        if (!lock.tryLock()) {
-            // Asked for while a run is going (the switch just turned on, say):
-            // the running one goes round once more when it is done, so the
-            // request is not lost if its own result is dropped.
-            rerun.add(account.getId());
-            return;
-        }
-        try {
-            do {
-                rerun.remove(account.getId());
-                syncOnce(account, accessToken);
-            } while (rerun.remove(account.getId()));
-        } finally {
-            lock.unlock();
-        }
+        syncOnce(account, accessToken);
     }
 
     private void syncOnce(LinkedStreamingAccount account, String accessToken) {
@@ -170,7 +159,8 @@ public class TraktWatchlistSync {
         }
     }
 
-    private void noteFailure(LinkedStreamingAccount account) {
+    /** Puts FAILED on the screen, if the switch is on, for a run that never got this far. */
+    public void noteFailure(LinkedStreamingAccount account) {
         try {
             states.findById(account.getId()).filter(WatchlistSync::isEnabled).ifPresent(fresh -> {
                 fresh.setNote(WatchlistSyncNotice.FAILED.name());
@@ -207,7 +197,11 @@ public class TraktWatchlistSync {
 
         Set<WatchlistKey> snapshot = state.getSnapshot() == null
                 ? null : WatchlistKey.decodeAll(state.getSnapshot());
-        boolean confirmed = WatchlistSyncNotice.REMOVALS_HELD_BACK.name().equals(state.getNote());
+        // Confirmed only by a later look, not by a run seconds after the one
+        // that held back: a transient empty read can repeat that quickly.
+        boolean confirmed = WatchlistSyncNotice.REMOVALS_HELD_BACK.name().equals(state.getNote())
+                && state.getSyncedAt() != null
+                && state.getSyncedAt().isBefore(clock.instant().minus(CONFIRM_AFTER));
         WatchlistMerge.Plan plan = WatchlistMerge.plan(there, library, snapshot, state.getSyncedAt(), confirmed);
 
         // The switch may have been turned off while Trakt was being read.
@@ -246,7 +240,7 @@ public class TraktWatchlistSync {
         }
 
         // Removals before additions: on a capped free list they make room.
-        Pacer pacer = new Pacer(writeInterval);
+        Pacer pacer = new Pacer(writeInterval, lastWrite, account.getId());
         Change removed = change(token, plan.removeThere(), false, pacer, state);
         Change added = change(token, plan.addThere(), true, pacer, state);
         unmatched += added.notFound();
@@ -363,14 +357,18 @@ public class TraktWatchlistSync {
     private static final class Pacer {
 
         private final Duration interval;
-        private long lastWrite;
+        private final Map<Long, Long> lastWrites;
+        private final Long linkId;
 
-        Pacer(Duration interval) {
+        Pacer(Duration interval, Map<Long, Long> lastWrites, Long linkId) {
             this.interval = interval;
+            this.lastWrites = lastWrites;
+            this.linkId = linkId;
         }
 
         void pace() {
-            long wait = lastWrite == 0 ? 0 : interval.toNanos() - (System.nanoTime() - lastWrite);
+            Long last = lastWrites.get(linkId);
+            long wait = last == null ? 0 : interval.toNanos() - (System.nanoTime() - last);
             if (wait > 0) {
                 try {
                     Thread.sleep(Duration.ofNanos(wait));
@@ -382,7 +380,7 @@ public class TraktWatchlistSync {
 
         /** From when a write finished, including any retry the client made. */
         void wrote() {
-            lastWrite = System.nanoTime();
+            lastWrites.put(linkId, System.nanoTime());
         }
     }
 

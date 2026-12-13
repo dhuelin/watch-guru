@@ -162,22 +162,34 @@ final class TraktModel {
         }
         if enabled {
             // Not awaited: the switch is usable again while the first sync runs.
-            Task { await self.followFirstWatchlistSync() }
+            followTask?.cancel()
+            followTask = Task { await self.followWatchlistSync() }
         }
     }
 
-    /// Polls every two seconds, for up to a minute, until the first
-    /// Watchlist sync has run.
-    private func followFirstWatchlistSync() async {
-        for _ in 0..<30 {
-            guard let sync = state.value?.watchlistSync, sync.enabled, sync.lastSyncAt == nil else { break }
+    /// Follows a running sync, set off by the switch.
+    private var followTask: Task<Void, Never>?
+
+    /// Stops following, for a screen that has gone.
+    func stopFollowing() {
+        followTask?.cancel()
+        followTask = nil
+    }
+
+    /// Looks every two seconds, for up to five minutes, until the server says
+    /// no sync is running, then lets the library reload. A failed look is
+    /// skipped rather than shown: the screen already says what it knows.
+    private func followWatchlistSync() async {
+        for _ in 0..<150 {
+            guard let sync = state.value?.watchlistSync, sync.enabled, sync.running else { break }
             try? await Task.sleep(for: .seconds(2))
             if Task.isCancelled { return }
-            await load()
+            if let status = try? await client.traktStatus() {
+                state = .content(status)
+            }
         }
-        if state.value?.watchlistSync.lastSyncAt != nil {
-            onSyncFinished?()
-        }
+        if Task.isCancelled { return }
+        onSyncFinished?()
     }
 
     func disconnect() async {

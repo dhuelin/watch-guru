@@ -613,8 +613,8 @@ actor WatchGuruClient {
     }
 
     /// Turns two-way Watchlist sync with Trakt on or off (#305). Turning it
-    /// on syncs at once, so the status that comes back already shows the
-    /// first merge.
+    /// on starts the first sync on the server in the background; the status
+    /// that comes back says it is running.
     func setTraktWatchlistSync(enabled: Bool) async throws(APIFailure) -> TraktStatusResponse {
         try await run {
             try await TraktControllerAPI.setTraktWatchlistSync(

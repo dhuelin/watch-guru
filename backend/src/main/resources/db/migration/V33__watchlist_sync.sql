@@ -7,8 +7,9 @@
 -- as space-separated keys ("m:603 t:1399", TMDB ids): comparing each side
 -- with it is what tells an addition on one side from a removal on the other.
 -- NULL means never synced, so the next run is a union that removes nothing.
--- Disconnecting the provider deletes the row with the link's state reset;
--- deleting the account takes it along through the link.
+-- Disconnecting the provider turns the switch off and forgets the snapshot
+-- (the row stays, so its version keeps rising); deleting the account takes
+-- it along through the link.
 
 CREATE TABLE watchlist_sync
 (

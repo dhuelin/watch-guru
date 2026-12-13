@@ -345,7 +345,7 @@ private fun WatchlistSyncSection(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f),
             )
-            if (pending == true || (sync.enabled && sync.lastSyncAt == null)) {
+            if (pending == true || (sync.enabled && sync.running)) {
                 val syncing = stringResource(R.string.trakt_watchlist_syncing)
                 CircularProgressIndicator(
                     modifier = Modifier

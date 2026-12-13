@@ -592,9 +592,12 @@ public final class Responses {
      * @param addedThere   titles the last run added to the provider's watchlist
      * @param removedThere titles the last run took off the provider's watchlist
      * @param notice       something to tell the person about the last run, or null
+     * @param running      a sync of this connection is going right now; the
+     *                     apps show it as syncing and look again until it ends
      */
     public record WatchlistSyncResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean enabled,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean running,
             Instant lastSyncAt,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int addedHere,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int removedHere,

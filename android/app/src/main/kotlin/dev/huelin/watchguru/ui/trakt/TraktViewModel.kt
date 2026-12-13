@@ -173,7 +173,7 @@ class TraktViewModel @Inject constructor(
             when (result) {
                 is ApiResult.Success -> {
                     _status.value = UiState.Content(result.value)
-                    if (enabled) followFirstWatchlistSync()
+                    if (enabled) followWatchlistSync()
                 }
                 is ApiResult.Failure -> {
                     // The server may have changed it anyway (a timeout after
@@ -185,20 +185,21 @@ class TraktViewModel @Inject constructor(
         }
     }
 
-    /** Polls every two seconds, for up to a minute, until the first Watchlist sync has run. */
-    private suspend fun followFirstWatchlistSync() {
-        for (attempt in 0 until 30) {
+    /**
+     * Looks every two seconds, for up to five minutes, until the server says
+     * no sync is running, then lets the library reload. A failed look is
+     * skipped: the screen already says what it knows. Ends with the screen,
+     * since it runs in [viewModelScope].
+     */
+    private suspend fun followWatchlistSync() {
+        for (attempt in 0 until 150) {
             val sync = _status.value.contentOrNull()?.watchlistSync
-            if (sync == null || !sync.enabled || sync.lastSyncAt != null) break
+            if (sync == null || !sync.enabled || !sync.running) break
             delay(2_000)
-            when (val result = repository.traktStatus()) {
-                is ApiResult.Success -> _status.value = UiState.Content(result.value)
-                is ApiResult.Failure -> return
-            }
+            val result = repository.traktStatus()
+            if (result is ApiResult.Success) _status.value = UiState.Content(result.value)
         }
-        if (_status.value.contentOrNull()?.watchlistSync?.lastSyncAt != null) {
-            profileEvents.watchesChanged()
-        }
+        profileEvents.watchesChanged()
     }
 
     fun disconnect() {
