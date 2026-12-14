@@ -130,7 +130,7 @@ struct FriendsView: View {
             }
         } description: {
             if banned {
-                Text("A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev.")
+                Text("A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@moonwiselabs.com.")
             } else {
                 Text("Make a profile to find friends and follow each other. What you watch stays private unless you choose to share it with your followers.")
             }

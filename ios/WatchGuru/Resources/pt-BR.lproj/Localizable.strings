@@ -843,7 +843,7 @@
 "Hidden" = "Oculto";
 "This quiz goes up to season %lld, and you haven't watched that far yet." = "Este quiz vai até a temporada %lld, e você ainda não chegou lá.";
 "Friends is not available" = "Amigos não está disponível";
-"A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "Um moderador removeu esta conta de Amigos por violar as diretrizes da comunidade. Todo o resto do Watch Guru funciona como antes. Se você acha que é um engano, escreva para support@huelin.dev.";
+"A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@moonwiselabs.com." = "Um moderador removeu esta conta de Amigos por violar as diretrizes da comunidade. Todo o resto do Watch Guru funciona como antes. Se você acha que é um engano, escreva para support@moonwiselabs.com.";
 
 /* Library row: episodes still to watch. */
 "%lld left" = "Faltam %lld";

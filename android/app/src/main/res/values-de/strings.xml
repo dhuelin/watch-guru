@@ -384,7 +384,7 @@
     <!-- Friends: profiles, following, blocking and reporting (#90). -->
     <string name="tab_friends">Freunde</string>
     <string name="social_banned_title">Freunde ist nicht verfügbar</string>
-    <string name="social_banned_body">Ein Moderator hat dieses Konto wegen Verstößen gegen die Community-Richtlinien von Freunde ausgeschlossen. Alles andere in Watch Guru funktioniert wie bisher. Falls das ein Irrtum ist, schreib an support@huelin.dev.</string>
+    <string name="social_banned_body">Ein Moderator hat dieses Konto wegen Verstößen gegen die Community-Richtlinien von Freunde ausgeschlossen. Alles andere in Watch Guru funktioniert wie bisher. Falls das ein Irrtum ist, schreib an support@moonwiselabs.com.</string>
     <string name="social_follow_back">Zurückfolgen</string>
     <string name="social_asked_to_follow">%1$s möchte dir folgen.</string>
     <string name="social_discard_title">Änderungen verwerfen?</string>

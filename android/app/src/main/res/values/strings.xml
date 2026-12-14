@@ -431,7 +431,7 @@
     <!-- Friends: profiles, following, blocking and reporting (#90). -->
     <string name="tab_friends">Friends</string>
     <string name="social_banned_title">Friends is not available</string>
-    <string name="social_banned_body">A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev.</string>
+    <string name="social_banned_body">A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@moonwiselabs.com.</string>
     <string name="social_follow_back">Follow back</string>
     <string name="social_asked_to_follow">%1$s asked to follow you.</string>
     <string name="social_discard_title">Discard your changes?</string>

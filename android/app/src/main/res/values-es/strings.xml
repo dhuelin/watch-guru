@@ -443,7 +443,7 @@
     <!-- Friends: profiles, following, blocking and reporting (#90). -->
     <string name="tab_friends">Amigos</string>
     <string name="social_banned_title">Amigos no está disponible</string>
-    <string name="social_banned_body">Un moderador ha retirado esta cuenta de Amigos por incumplir las normas de la comunidad. Todo lo demás en Watch Guru funciona como antes. Si crees que es un error, escribe a support@huelin.dev.</string>
+    <string name="social_banned_body">Un moderador ha retirado esta cuenta de Amigos por incumplir las normas de la comunidad. Todo lo demás en Watch Guru funciona como antes. Si crees que es un error, escribe a support@moonwiselabs.com.</string>
     <string name="social_follow_back">Seguir también</string>
     <string name="social_asked_to_follow">%1$s ha pedido seguirte.</string>
     <string name="social_discard_title">¿Descartar tus cambios?</string>
