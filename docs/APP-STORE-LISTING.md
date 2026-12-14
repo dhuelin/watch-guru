@@ -302,7 +302,7 @@ links. Any profile can be reported or blocked from its menu (the ... button),
 any recommendation reported or dismissed from its own menu, and any quiz
 reported from its menu. Reports are reviewed within 24 hours;
 offending profiles are hidden and repeat offenders removed. Contact:
-support@huelin.dev.
+support@moonwiselabs.com.
 ```
 
-Contact: the account holder's name, phone and `support@huelin.dev`.
+Contact: the account holder's name, phone and `support@moonwiselabs.com`.

@@ -19,7 +19,7 @@ that means for your data: what is collected, why, who else sees it, and how to
 get rid of it.
 
 The service is operated by **Huelin.dev** (Denis Huelin), in Switzerland.
-Contact: **support@huelin.dev**.
+Contact: **support@moonwiselabs.com**.
 
 ## The short version
 
@@ -285,7 +285,7 @@ same ID does not lift the ban. It is a pseudonymised identifier: it does not
 contain your ID, but it lets us recognise that same sign-in when it comes back.
 It counts until the ban is lifted, and at most two years after the ban, and is
 deleted soon after that; to
-appeal, write to **support@huelin.dev**. Your Friends handle is held for 14 days
+appeal, write to **support@moonwiselabs.com**. Your Friends handle is held for 14 days
 (together with the internal number of the deleted account), so nobody else can
 take it and pass for you; then it is released and deleted soon after.
 Reports are kept without the
@@ -298,7 +298,7 @@ It is immediate and it cannot be undone. There is no grace period and no
 archived copy; backups age out on the hosting provider's own schedule.
 
 If you cannot reach the app — you have lost the device, or you cannot sign in —
-write to **support@huelin.dev** from the email address on the account and ask for it
+write to **support@moonwiselabs.com** from the email address on the account and ask for it
 to be deleted.
 
 ## Children
@@ -310,7 +310,7 @@ from a child under 13 (or the equivalent age in your country).
 
 Depending on where you live, you may have the right to see a copy of your data,
 correct it, have it deleted, or object to how it is handled. Deletion is built
-into the app. For anything else, write to **support@huelin.dev**.
+into the app. For anything else, write to **support@moonwiselabs.com**.
 
 If you are in the EU or the UK: the lawful basis for handling your account and
 viewing history is performance of the contract between you and the service —
