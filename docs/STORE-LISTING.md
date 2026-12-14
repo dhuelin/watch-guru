@@ -500,10 +500,10 @@ dependencies are not obvious until they bite — both are flagged below.
 ### 1. The address, before anything else
 
 `support@huelin.dev` (the Play account's Google account) has to actually
-receive mail. Any host, or a forwarder; Google sends a verification code there and the account cannot be created
-without it. It is also the public support address on the listing and the one
-the privacy policy gives, It was also the public support address until December 2026; that is now
-`support@moonwiselabs.com`, and the Google account stays here.
+receive mail. Any host, or a forwarder; Google sends a verification code there
+and the account cannot be created without it. It was also the public support
+address on the listing and in the privacy policy until December 2026; that is
+now `support@moonwiselabs.com`, and the Google account stays here.
 
 ### 2. The Google account
 
