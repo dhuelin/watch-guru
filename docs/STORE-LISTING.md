@@ -374,7 +374,7 @@ match something else and it is easier to check against one list.
 |---|---|
 | Privacy policy | `https://dhuelin.github.io/watch-guru/PRIVACY.html` — GitHub Pages serving `docs/`, which needs **Settings → Pages → Deploy from a branch → `main` → `/docs`** turned on once, and `docs/PRIVACY.md` merged to `main` first. |
 | Account deletion | The same page's **Deleting your account and your data** section. Play accepts an anchor on the privacy policy when deletion is also available in-app, which it is. |
-| Support email | `support@moonwiselabs.com` — shown publicly on the listing, and the same address the privacy policy gives. Since December 2026 the studio address; the Play account itself stays on `support@huelin.dev`. |
+| Support email | `support@moonwiselabs.com` — shown publicly on the listing, and the same address the privacy policy gives. The Moonwise Labs address since December 2026; the Play account itself stays on `support@huelin.dev`. |
 
 ## Data safety — answers for the form
 
@@ -499,11 +499,11 @@ dependencies are not obvious until they bite — both are flagged below.
 
 ### 1. The address, before anything else
 
-`support@huelin.dev` (the Play account's Google account) has to actually receive mail. Any host, or a forwarder;
-Google sends a verification code there and the account cannot be created
+`support@huelin.dev` (the Play account's Google account) has to actually
+receive mail. Any host, or a forwarder; Google sends a verification code there and the account cannot be created
 without it. It is also the public support address on the listing and the one
-the privacy policy gives, so it was the address, not an address. Since December 2026 the public
-support address is `support@moonwiselabs.com`; the Google account stays.
+the privacy policy gives, It was also the public support address until December 2026; that is now
+`support@moonwiselabs.com`, and the Google account stays here.
 
 ### 2. The Google account
 
@@ -581,7 +581,8 @@ what users install — but it is a support request, not an afternoon.
 In a project under the **same** Google account that owns the Play account:
 
 - **OAuth consent screen** — external, app name `Watch Guru`, support email
-  `support@huelin.dev` (the consent screen only accepts the account's own address), the privacy policy URL from step 4, developer contact
+  `support@huelin.dev` (the consent screen only accepts the account's own
+  address), the privacy policy URL from step 4, developer contact
   `support@moonwiselabs.com`. The scopes are the basic profile ones, so this needs
   no Google review.
 - **A Web client.** Its id is `GOOGLE_WEB_CLIENT_ID`, and the same value goes
