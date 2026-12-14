@@ -1057,4 +1057,13 @@
     <string name="trakt_watchlist_notice_unmatched">Some titles on your Trakt watchlist could not be found and were left out.</string>
     <string name="trakt_watchlist_notice_failed">The last Watchlist sync with Trakt did not work. The next sync tries again.</string>
     <string name="trakt_watchlist_sync_failed">Couldn\'t change Sync Watchlist. Try again.</string>
+
+    <!-- Plex: two-way Watchlist sync (#307) -->
+    <string name="plex_watchlist_sync_explainer">Keeps your Watchlist and your Plex Watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist.</string>
+    <string name="plex_watchlist_added_there">Added to Plex: %1$d</string>
+    <string name="plex_watchlist_removed_there">Taken off Plex: %1$d</string>
+    <string name="plex_watchlist_notice_held_back">Most of your Plex Watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be.</string>
+    <string name="plex_watchlist_notice_full">Your Plex Watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here.</string>
+    <string name="plex_watchlist_notice_unmatched">Some titles could not be matched between Plex and Watch Guru and were left out.</string>
+    <string name="plex_watchlist_notice_failed">The last Watchlist sync with Plex did not work. The next sync tries again.</string>
 </resources>

@@ -565,7 +565,11 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean connected,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean signInExpired,
             LinkedAccountResponse account,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SyncRunResponse> recentRuns
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SyncRunResponse> recentRuns,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "The two-way Watchlist switch and what its last run did (#307); "
+                            + "off until the person turns it on")
+            WatchlistSyncResponse watchlistSync
     ) {
     }
 
@@ -605,6 +609,26 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int removedThere,
             WatchlistSyncNotice notice
     ) {
+
+        /** Off and never run, for a link that is not there. */
+        public static final WatchlistSyncResponse OFF =
+                new WatchlistSyncResponse(false, false, null, 0, 0, 0, 0, null);
+
+        /** What a link's switch and last run say, and whether a sync is going now. */
+        public static WatchlistSyncResponse of(com.dhuelin.dev.watchguru.streaming.domain.WatchlistSync state,
+                                               boolean running) {
+            WatchlistSyncNotice notice = null;
+            if (state.getNote() != null) {
+                try {
+                    notice = WatchlistSyncNotice.valueOf(state.getNote());
+                } catch (IllegalArgumentException ignored) {
+                    // A code from a newer version: say nothing rather than fail.
+                }
+            }
+            return new WatchlistSyncResponse(state.isEnabled(), running, state.getSyncedAt(),
+                    state.getAddedHere(), state.getRemovedHere(),
+                    state.getAddedThere(), state.getRemovedThere(), notice);
+        }
     }
 
     /**

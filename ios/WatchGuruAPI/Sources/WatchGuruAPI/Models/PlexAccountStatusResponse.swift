@@ -13,12 +13,15 @@ public struct PlexAccountStatusResponse: Sendable, Codable, Hashable {
     public var connected: Bool
     public var recentRuns: [SyncRunResponse]
     public var signInExpired: Bool
+    /** The two-way Watchlist switch and what its last run did (#307); off until the person turns it on */
+    public var watchlistSync: WatchlistSyncResponse
 
-    public init(account: LinkedAccountResponse? = nil, connected: Bool, recentRuns: [SyncRunResponse], signInExpired: Bool) {
+    public init(account: LinkedAccountResponse? = nil, connected: Bool, recentRuns: [SyncRunResponse], signInExpired: Bool, watchlistSync: WatchlistSyncResponse) {
         self.account = account
         self.connected = connected
         self.recentRuns = recentRuns
         self.signInExpired = signInExpired
+        self.watchlistSync = watchlistSync
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
@@ -26,6 +29,7 @@ public struct PlexAccountStatusResponse: Sendable, Codable, Hashable {
         case connected
         case recentRuns
         case signInExpired
+        case watchlistSync
     }
 
     // Encodable protocol methods
@@ -36,6 +40,7 @@ public struct PlexAccountStatusResponse: Sendable, Codable, Hashable {
         try container.encode(connected, forKey: .connected)
         try container.encode(recentRuns, forKey: .recentRuns)
         try container.encode(signInExpired, forKey: .signInExpired)
+        try container.encode(watchlistSync, forKey: .watchlistSync)
     }
 }
 

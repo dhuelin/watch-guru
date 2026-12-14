@@ -188,6 +188,43 @@ open class PlexAccountControllerAPI {
 
     /**
 
+     - parameter setWatchlistSync: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: PlexAccountStatusResponse
+     */
+    open class func setPlexWatchlistSync(setWatchlistSync: SetWatchlistSync, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> PlexAccountStatusResponse {
+        return try await setPlexWatchlistSyncWithRequestBuilder(setWatchlistSync: setWatchlistSync, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - PUT /api/v1/me/streaming-accounts/plex-account/watchlist-sync
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter setWatchlistSync: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<PlexAccountStatusResponse> 
+     */
+    open class func setPlexWatchlistSyncWithRequestBuilder(setWatchlistSync: SetWatchlistSync, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<PlexAccountStatusResponse> {
+        let localVariablePath = "/api/v1/me/streaming-accounts/plex-account/watchlist-sync"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: setWatchlistSync, codableHelper: apiConfiguration.codableHelper)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<PlexAccountStatusResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "PUT", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
      - parameter apiConfiguration: The configuration for the http request.
      - returns: SyncResultResponse
      */

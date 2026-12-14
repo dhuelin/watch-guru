@@ -44,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -56,6 +58,8 @@ import dev.huelin.watchguru.api.models.SyncRunResponse
 import dev.huelin.watchguru.data.ConnectionActivity
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.WatchlistSyncProvider
+import dev.huelin.watchguru.ui.components.WatchlistSyncSection
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.words
 
@@ -78,6 +82,7 @@ fun PlexAccountScreen(
     val authorizeUrl by viewModel.authorizeUrl.collectAsStateWithLifecycle()
     val lastSync by viewModel.lastSync.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val watchlistSyncPending by viewModel.watchlistSyncPending.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -141,6 +146,8 @@ fun PlexAccountScreen(
                 status = current.contentOrNull(),
                 lastSync = lastSync,
                 busy = busy,
+                watchlistSyncPending = watchlistSyncPending,
+                onWatchlistSync = viewModel::setWatchlistSync,
                 onSignIn = viewModel::signIn,
                 onSync = { viewModel.syncNow() },
                 onFullSync = { viewModel.syncNow(full = true) },
@@ -157,6 +164,8 @@ private fun PlexContent(
     status: PlexAccountStatusResponse?,
     lastSync: SyncResultResponse?,
     busy: Boolean,
+    watchlistSyncPending: Boolean?,
+    onWatchlistSync: (Boolean) -> Unit,
     onSignIn: () -> Unit,
     onSync: () -> Unit,
     onFullSync: () -> Unit,
@@ -186,6 +195,10 @@ private fun PlexContent(
         }
 
         val running = status?.syncInProgress()
+        // The history run shows its progress; the Watchlist sync after it
+        // has only the spinner by Sync now.
+        val watchlistRunning = running == null && status?.watchlistSync?.running == true
+        val syncing = running != null || watchlistRunning
         if (running != null) {
             SyncProgress(run = running, modifier = Modifier.padding(top = 12.dp))
         }
@@ -199,7 +212,7 @@ private fun PlexContent(
             modifier = Modifier.padding(top = 16.dp),
         ) {
             if (usable) {
-                Button(onClick = onSync, enabled = !busy && running == null) {
+                Button(onClick = onSync, enabled = !busy && !syncing) {
                     Text(stringResource(R.string.action_trakt_sync))
                 }
             } else {
@@ -207,18 +220,26 @@ private fun PlexContent(
                     Text(stringResource(R.string.action_plex_sign_in))
                 }
             }
-            if (busy) {
+            if (busy || watchlistRunning) {
+                val syncingLabel = stringResource(R.string.trakt_watchlist_syncing)
                 CircularProgressIndicator(
                     modifier = Modifier
                         .padding(start = 12.dp)
-                        .size(20.dp),
+                        .size(20.dp)
+                        .then(
+                            if (watchlistRunning) {
+                                Modifier.semantics { contentDescription = syncingLabel }
+                            } else {
+                                Modifier
+                            },
+                        ),
                 )
             }
         }
         if (usable) {
             OutlinedButton(
                 onClick = { confirmingFullSync = true },
-                enabled = !busy && running == null,
+                enabled = !busy && !syncing,
                 modifier = Modifier.padding(top = 8.dp),
             ) {
                 Text(stringResource(R.string.action_plex_full_sync))
@@ -258,6 +279,17 @@ private fun PlexContent(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+        }
+
+        if (usable && status != null) {
+            HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+            WatchlistSyncSection(
+                sync = status.watchlistSync,
+                provider = WatchlistSyncProvider.PLEX,
+                pending = watchlistSyncPending,
+                busy = busy,
+                onChange = onWatchlistSync,
+            )
         }
 
         val runs = status?.recentRuns.orEmpty()

@@ -1000,3 +1000,12 @@
 "Some titles on your Trakt watchlist could not be found and were left out." = "Algunos títulos de tu watchlist de Trakt no se encontraron y se omitieron.";
 "The last Watchlist sync with Trakt did not work. The next sync tries again." = "La última sincronización de Pendientes con Trakt no funcionó. La próxima lo volverá a intentar.";
 "Couldn't change Sync Watchlist. Try again." = "No se pudo cambiar «Sincronizar Pendientes». Inténtalo de nuevo.";
+
+/* Plex: two-way Watchlist sync (#307) */
+"Keeps your Watchlist and your Plex Watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist." = "Mantiene iguales tus Pendientes y tu watchlist de Plex, en ambos sentidos. Al activarlo se añade lo que falta en cada lado y no se quita nada. Los títulos que estás viendo o ya viste nunca vuelven a Pendientes.";
+"Added to Plex: %lld" = "Añadidos a Plex: %lld";
+"Taken off Plex: %lld" = "Quitados de Plex: %lld";
+"Most of your Plex Watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be." = "Desapareció de golpe la mayor parte de tu watchlist de Plex, así que todavía no se quitó nada de Pendientes. Si sigue faltando en una sincronización posterior, se quitará.";
+"Your Plex Watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Tu watchlist de Plex está llena, así que algunos títulos no se pudieron añadir allí. No se quitó nada de tus Pendientes aquí.";
+"Some titles could not be matched between Plex and Watch Guru and were left out." = "Algunos títulos no se pudieron emparejar entre Plex y Watch Guru y se omitieron.";
+"The last Watchlist sync with Plex did not work. The next sync tries again." = "La última sincronización de Pendientes con Plex no funcionó. La próxima lo volverá a intentar.";

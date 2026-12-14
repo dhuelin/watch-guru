@@ -144,6 +144,9 @@ class WatchGuruRepositoryTest {
             ) = fail()
             override suspend fun disconnectPlexAccount() = fail()
             override suspend fun getPlexAccountStatus() = fail()
+            override suspend fun setPlexWatchlistSync(
+                setWatchlistSync: dev.huelin.watchguru.api.models.SetWatchlistSync,
+            ) = fail()
             override suspend fun syncPlexAccount() = fail()
             override suspend fun fullSyncPlexAccount() = fail()
             private fun fail(): Nothing = throw UnsupportedOperationException()

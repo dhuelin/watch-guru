@@ -20,6 +20,8 @@ final class PlexAccountModel {
     }
     /// The run last seen running, until a status shows it ended.
     private var runningId: Int64?
+    /// Whether the Watchlist sync was last seen running (#307).
+    private var watchlistRunning = false
     var lastSync: SyncResultResponse?
     var isBusy = false
     /// From starting a sign-in until the server has answered for it.
@@ -62,11 +64,17 @@ final class PlexAccountModel {
         return run
     }
 
+    /// Whether anything is syncing: the history run, or the Watchlist sync
+    /// that follows it (#307), which the recent runs do not show.
+    var isSyncing: Bool {
+        running != nil || state.value?.watchlistSync.running == true
+    }
+
     /// While a sync is running, asks how far it has got every couple of
     /// seconds so the progress bar moves. Returns once the run has ended; the
     /// view runs it in a task tied to the screen, so leaving stops it.
     func followRunningSync() async {
-        while running != nil, !Task.isCancelled {
+        while isSyncing, !Task.isCancelled {
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
             if let status = try? await client.plexAccountStatus() {
@@ -81,8 +89,12 @@ final class PlexAccountModel {
     private func noticeFinishedSync() {
         guard case .content(let status) = state else { return }
         let nowRunning = status.recentRuns.first.flatMap { $0.status == .running ? $0.id : nil }
-        if runningId != nil, nowRunning != runningId { onSyncFinished?() }
+        let nowWatchlist = status.watchlistSync.running
+        if (runningId != nil && nowRunning != runningId) || (watchlistRunning && !nowWatchlist) {
+            onSyncFinished?()
+        }
         runningId = nowRunning
+        watchlistRunning = nowWatchlist
     }
 
     /// - Returns: where to send the user to sign in, or nil if it could not start.
@@ -169,6 +181,25 @@ final class PlexAccountModel {
             if result.running != true { onSyncFinished?() }
         } catch {
             failureMessage = String(localized: "That sync did not work. Try again.")
+        }
+    }
+
+    /// Turns two-way Watchlist sync on or off (#307). Turning it on starts
+    /// the first sync on the server, which the screen then follows.
+    func setWatchlistSync(_ enabled: Bool) async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+
+        do {
+            // Hoisted for the region based isolation checker; see TraktModel.
+            let status = try await client.setPlexWatchlistSync(enabled: enabled)
+            state = .content(status)
+        } catch {
+            // The server may have changed it anyway (a timeout after the
+            // fact), so show what it holds now rather than guess.
+            failureMessage = String(localized: "Couldn't change Sync Watchlist. Try again.")
+            await load()
         }
     }
 
