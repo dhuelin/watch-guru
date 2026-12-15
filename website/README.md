@@ -4,7 +4,7 @@ A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99
 
 | Path | What |
 |---|---|
-| `/` | Landing page (`public/index.html`) |
+| `/` | Redirects (301) to the app's page on the studio site, https://moonwiselabs.com/watch-guru |
 | `/u/<handle>` | Public profile, rendered by `src/worker.js` from `GET /api/v1/public/profiles/{handle}`; the 404 page unless its owner turned on "Show my profile on the web" |
 | `/l/<token>` | A shared list's link (#295): hands over to the app (`watchguru://lists/shared/<token>`) or the store. Shows nothing of the list, since reading one needs sign-in. `noindex`. |
 | everything else | Files in `public/`, `public/404.html` when missing |

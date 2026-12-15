@@ -5,6 +5,8 @@ import { renderListInvite, renderProfile } from "./render.js";
 const PROFILE = /^\/u\/([A-Za-z0-9_]{3,30})\/?$/;
 // Share tokens are 128 random bits in URL-safe Base64 (22 characters).
 const SHARED_LIST = /^\/l\/([A-Za-z0-9_-]{16,64})\/?$/;
+// The app's page lives on the studio site; this host keeps profiles and lists.
+const STUDIO_PAGE = "https://moonwiselabs.com/watch-guru";
 
 // Switching the page off must show within 5 minutes (docs/PRIVACY.md): the
 // edge keeps a page 4 minutes and a browser 1 more (private, so no shared
@@ -87,6 +89,7 @@ export async function profile(request, env, handle, cache, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === "/" || url.pathname === "/index.html") return Response.redirect(STUDIO_PAGE, 301);
     const match = PROFILE.exec(url.pathname);
     const list = match ? null : SHARED_LIST.exec(url.pathname);
     if (!match && !list) {

@@ -10,8 +10,9 @@ routes = [{ pattern = "watchguru.huelin.dev", custom_domain = true }]
 directory = "./public"
 binding = "ASSETS"
 not_found_handling = "404-page"
-# Profile and shared-list pages go to the Worker; everything else is a static file.
-run_worker_first = ["/u/*", "/l/*"]
+# Profile and shared-list pages go to the Worker, and so does "/", which
+# redirects to the app's page on moonwiselabs.com; everything else is a static file.
+run_worker_first = ["/", "/index.html", "/u/*", "/l/*"]
 
 [vars]
 API_BASE = "https://watch-guru-api.fly.dev"
