@@ -96,3 +96,11 @@ test("a shared list link hands over to the app without calling the API", async (
   const bad = await worker.fetch(get("/l/short"), env);
   assert.equal(bad.status, 404);
 });
+
+test("the landing page moves to the studio site", async () => {
+  for (const path of ["/", "/index.html"]) {
+    const res = await worker.fetch(get(path), env, {});
+    assert.equal(res.status, 301);
+    assert.equal(res.headers.get("Location"), "https://moonwiselabs.com/watch-guru");
+  }
+});
