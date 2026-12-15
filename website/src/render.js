@@ -146,7 +146,7 @@ export function renderProfile(profile, env, origin) {
     <div class="stores">${stores(env)}</div>
   </aside>
 </main>
-<footer><a href="/">Watch Guru</a> · <a href="https://huelin.dev">huelin.dev</a></footer>
+<footer><a href="https://moonwiselabs.com/watch-guru">Watch Guru</a> · <a href="https://moonwiselabs.com">Moonwise Labs</a></footer>
 </body>
 </html>`;
 }
