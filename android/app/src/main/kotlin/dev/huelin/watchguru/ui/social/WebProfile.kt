@@ -9,7 +9,7 @@ import android.net.Uri
  * the web" (#258), served by website/ in this repository. iOS has the same
  * base in Features/Friends/WebProfile.swift; change both with website/.
  */
-internal const val WEB_PROFILE_BASE = "https://watchguru.huelin.dev/u/"
+internal const val WEB_PROFILE_BASE = "https://watchguru.moonwiselabs.com/u/"
 
 internal fun webProfileUrl(handle: String): String = WEB_PROFILE_BASE + Uri.encode(handle)
 

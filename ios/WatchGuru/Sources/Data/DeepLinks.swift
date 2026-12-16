@@ -62,7 +62,7 @@ final class DeepLinks {
 
     /// The web address that hands a shared list over to the app (website/).
     nonisolated static func sharedListURL(token: String) -> URL? {
-        URL(string: "https://watchguru.huelin.dev/l/" + token)
+        URL(string: "https://watchguru.moonwiselabs.com/l/" + token)
     }
 
     /// Whether a URL is `watchguru://coming-up`.

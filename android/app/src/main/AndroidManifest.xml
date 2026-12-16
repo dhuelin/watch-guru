@@ -101,7 +101,7 @@
                     android:scheme="watchguru"
                     android:host="coming-up" />
             </intent-filter>
-            <!-- A list somebody shared (#295), from the watchguru.huelin.dev/l/ page. -->
+            <!-- A list somebody shared (#295), from the watchguru.moonwiselabs.com/l/ page. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

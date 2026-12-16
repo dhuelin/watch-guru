@@ -226,7 +226,7 @@ decides correctly and sends nothing.
 
 ## Website
 
-`watchguru.huelin.dev` (public profile pages, #258) is a Cloudflare Worker in
+`watchguru.moonwiselabs.com` (public profile pages, #258; `watchguru.huelin.dev` still answers for links from earlier builds) is a Cloudflare Worker in
 [`website/`](../website/README.md), deployed by the **Website** workflow from
 `main`. The owner's one-time steps (Cloudflare secrets, `WATCH_GURU_WEB_KEY` /
 `WEB_KEY`, uptime check) are in that README.
