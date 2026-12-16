@@ -21,7 +21,7 @@ function api(status, json, headers = {}) {
   };
 }
 function get(path, headers = {}) {
-  return new Request(`https://watchguru.huelin.dev${path}`, { headers });
+  return new Request(`https://watchguru.moonwiselabs.com${path}`, { headers });
 }
 
 beforeEach(() => { calls = []; delete globalThis.caches; });
@@ -78,7 +78,7 @@ test("the edge keeps a page 4 minutes, keyed by the lower-case handle", async ()
   } };
   api(200, body);
   await worker.fetch(get("/u/FAN"), env);
-  const stored = store.get("https://watchguru.huelin.dev/u/fan");
+  const stored = store.get("https://watchguru.moonwiselabs.com/u/fan");
   assert.equal(stored.headers.get("Cache-Control"), "public, max-age=240");
   const hit = await worker.fetch(get("/u/fan"), env);
   assert.equal(calls.length, 1);

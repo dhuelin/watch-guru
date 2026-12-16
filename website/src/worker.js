@@ -1,4 +1,4 @@
-// watchguru.huelin.dev: static pages from public/, and /u/<handle> rendered
+// watchguru.moonwiselabs.com: static pages from public/, and /u/<handle> rendered
 // from the backend's public profile endpoint (#258). See website/README.md.
 import { renderListInvite, renderProfile } from "./render.js";
 

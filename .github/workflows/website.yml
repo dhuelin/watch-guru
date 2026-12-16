@@ -1,6 +1,6 @@
 name: Website
 
-# watchguru.huelin.dev (website/, #258): tests on pull requests, deploys from
+# watchguru.moonwiselabs.com (website/, #258): tests on pull requests, deploys from
 # main. Skips the deploy with a notice until the Cloudflare secrets exist
 # (website/README.md), so a missing secret sends no failure mail.
 # Standalone rather than an app-ci caller: no other app has a Worker yet.
@@ -54,7 +54,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: website
-      url: https://watchguru.huelin.dev
+      url: https://watchguru.moonwiselabs.com
     defaults:
       run:
         working-directory: website
