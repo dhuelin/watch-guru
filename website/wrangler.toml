@@ -1,10 +1,14 @@
-# watchguru.huelin.dev (#258, pattern from #99 and Schüssele).
+# watchguru.moonwiselabs.com (#258, pattern from #99 and Schüssele).
 # Deployed by .github/workflows/website.yml; owner's steps in README.md.
 name = "watch-guru-web"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
-routes = [{ pattern = "watchguru.huelin.dev", custom_domain = true }]
+routes = [
+  { pattern = "watchguru.moonwiselabs.com", custom_domain = true },
+  # Kept for links shared from TestFlight and earlier builds.
+  { pattern = "watchguru.huelin.dev", custom_domain = true },
+]
 
 [assets]
 directory = "./public"
