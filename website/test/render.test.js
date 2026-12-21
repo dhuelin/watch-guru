@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { count, day, escape, initial, poster, renderProfile } from "../src/render.js";
 
 const env = { PLAY_URL: "https://play.google.com/store/apps/details?id=dev.huelin.watchguru", APP_STORE_URL: "" };
-const origin = "https://watchguru.huelin.dev";
+const origin = "https://watchguru.moonwiselabs.com";
 
 const profile = {
   handle: "film_fan",
@@ -52,8 +52,8 @@ test("dates are calendar days, not shifted by time zones", () => {
 test("shows stats, favourites, recent viewings, OG tags and store links", () => {
   const html = renderProfile(profile, env, origin);
   assert.match(html, /<title>Film &lt;Fan&gt; \(@film_fan\) on Watch Guru<\/title>/);
-  assert.ok(html.includes('<link rel="canonical" href="https://watchguru.huelin.dev/u/film_fan">'));
-  assert.ok(html.includes('content="https://watchguru.huelin.dev/og.png"'));
+  assert.ok(html.includes('<link rel="canonical" href="https://watchguru.moonwiselabs.com/u/film_fan">'));
+  assert.ok(html.includes('content="https://watchguru.moonwiselabs.com/og.png"'));
   assert.ok(html.includes("1 film, 2 episodes. Favourites: Heat"));
   assert.ok(html.includes("3 episodes"));
   assert.ok(html.includes("S02E03 · Who Is Alive?"));

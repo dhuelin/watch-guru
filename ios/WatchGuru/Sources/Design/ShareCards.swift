@@ -131,7 +131,7 @@ struct ShareCardLink<Label: View>: View {
 
     /// The landing page with the store buttons (website/), so one link works
     /// for whoever sees the card, on any phone.
-    static var appLink: String { "https://watchguru.huelin.dev" }
+    static var appLink: String { "https://watchguru.moonwiselabs.com" }
 
     var body: some View {
         ShareLink(
