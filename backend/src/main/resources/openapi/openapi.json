@@ -997,6 +997,34 @@
         "tags" : [ "plex-account-controller" ]
       }
     },
+    "/api/v1/me/streaming-accounts/plex-account/watchlist-sync" : {
+      "put" : {
+        "operationId" : "setPlexWatchlistSync",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SetWatchlistSync"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlexAccountStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "plex-account-controller" ]
+      }
+    },
     "/api/v1/me/streaming-accounts/servers/{service}" : {
       "delete" : {
         "operationId" : "disconnectMediaServer",
@@ -4156,9 +4184,13 @@
           },
           "signInExpired" : {
             "type" : "boolean"
+          },
+          "watchlistSync" : {
+            "$ref" : "#/components/schemas/WatchlistSyncResponse",
+            "description" : "The two-way Watchlist switch and what its last run did (#307); off until the person turns it on"
           }
         },
-        "required" : [ "connected", "recentRuns", "signInExpired" ]
+        "required" : [ "connected", "recentRuns", "signInExpired", "watchlistSync" ]
       },
       "PlexAuthorizationResponse" : {
         "type" : "object",

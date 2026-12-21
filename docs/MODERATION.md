@@ -13,7 +13,7 @@ user-generated content policy asks for the same.
 | Report | Profile menu → Report, a recommendation's menu → Report, or a quiz's menu → Report. Rows in `user_report` (`subject` PROFILE, RECOMMENDATION or QUIZ); one open report per person, per profile, per kind |
 | Block | Profile menu → Block, also on a follower or requester who set only me. Rows in `user_block`; hides both people from each other and ends every follow. Block counts are part of the daily check below |
 | Act on reports within 24 hours | A `WARN` log line per report (below), and this runbook. **Somebody has to actually do it** |
-| Contact | support@huelin.dev, in the guidelines |
+| Contact | support@moonwiselabs.com, in the guidelines |
 
 ## Being told about a report
 

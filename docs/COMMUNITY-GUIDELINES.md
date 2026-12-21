@@ -83,4 +83,4 @@ they are saved, and some words are refused outright.
 
 ## Contact
 
-Questions, appeals, or something urgent: **support@huelin.dev**.
+Questions, appeals, or something urgent: **support@moonwiselabs.com**.

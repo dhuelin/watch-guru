@@ -431,7 +431,7 @@
     <!-- Friends: profiles, following, blocking and reporting (#90). -->
     <string name="tab_friends">Friends</string>
     <string name="social_banned_title">Friends is not available</string>
-    <string name="social_banned_body">A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev.</string>
+    <string name="social_banned_body">A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@moonwiselabs.com.</string>
     <string name="social_follow_back">Follow back</string>
     <string name="social_asked_to_follow">%1$s asked to follow you.</string>
     <string name="social_discard_title">Discard your changes?</string>
@@ -497,7 +497,7 @@
     <string name="social_share_watching_detail">The people who follow you see the films and episodes you watch from now on, for 30 days. If anyone can follow you, anyone can see them. Imports and adult titles are never shared.</string>
     <string name="social_web_label">On the web</string>
     <string name="social_web_profile">Show my profile on the web</string>
-    <string name="social_web_profile_detail">Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it.</string>
+    <string name="social_web_profile_detail">Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.moonwiselabs.com. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it.</string>
     <string name="social_web_profile_unavailable">Not available with “Only me”. Choose who can follow you above.</string>
     <string name="social_share_profile">Share profile</string>
     <string name="social_feed_title">From people you follow</string>
@@ -1057,4 +1057,13 @@
     <string name="trakt_watchlist_notice_unmatched">Some titles on your Trakt watchlist could not be found and were left out.</string>
     <string name="trakt_watchlist_notice_failed">The last Watchlist sync with Trakt did not work. The next sync tries again.</string>
     <string name="trakt_watchlist_sync_failed">Couldn\'t change Sync Watchlist. Try again.</string>
+
+    <!-- Plex: two-way Watchlist sync (#307) -->
+    <string name="plex_watchlist_sync_explainer">Keeps your Watchlist and your Plex Watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist.</string>
+    <string name="plex_watchlist_added_there">Added to Plex: %1$d</string>
+    <string name="plex_watchlist_removed_there">Taken off Plex: %1$d</string>
+    <string name="plex_watchlist_notice_held_back">Most of your Plex Watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be.</string>
+    <string name="plex_watchlist_notice_full">Your Plex Watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here.</string>
+    <string name="plex_watchlist_notice_unmatched">Some titles could not be matched between Plex and Watch Guru and were left out.</string>
+    <string name="plex_watchlist_notice_failed">The last Watchlist sync with Plex did not work. The next sync tries again.</string>
 </resources>

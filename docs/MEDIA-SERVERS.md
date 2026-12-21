@@ -75,6 +75,42 @@ This is the opposite direction, and the trade is stated plainly in the app:
   sign-in you started yourself, and check the app shows your own Plex account
   under *Signed in as*.
 
+#### Syncing the Plex Watchlist both ways
+
+**Profile → Connect Plex → Sync Watchlist** keeps the Watchlist here and the
+Plex account's own Watchlist (plex.tv's, not a server library) the same, in
+both directions (#307). It follows exactly the rules of the Trakt switch, see
+[TRAKT.md](TRAKT.md#syncing-the-watchlist-both-ways): off until you turn it
+on, first run a union that removes nothing, then additions and removals
+travel both ways, nothing watched ever goes back to the Watchlist, and a
+mass removal on Plex is held back once. It runs after the history sync (app
+open, nightly, *Sync now*), and also for an account that owns no server.
+
+Plex-specific:
+
+- Plex has no documented API for this. Watch Guru uses the one Plex's own
+  apps use (`discover.provider.plex.tv`, as Overseerr, Jellyseerr and
+  PlexTraktSync do): `library/sections/watchlist/all` to read, `actions/
+  addToWatchlist` and `removeFromWatchlist` to write. If Plex changes it, the
+  screen says the last sync did not work and nothing is removed.
+- Plex names titles by its own id. Each one is looked up once
+  (`library/metadata/<id>`, for its `tmdb://` id) and kept for everybody in
+  `plex_discover_title`, so later syncs need no lookups. A title Plex knows
+  no TMDB id for is reported and left out; it is never read as a removal.
+- Adding a title to Plex searches Plex by name and takes the result whose
+  metadata carries the same TMDB id (same year first); nothing is added by
+  name alone. Up to 25 searches a run; the rest follow with later runs. A
+  title Plex has no match for is remembered (`plex_discover_miss`) and not
+  searched for again for two weeks.
+- The whole list is read before anything is compared, and it must hold as
+  many titles as Plex says it has; a list that cannot be read in full skips
+  the run. Calls are paced a few a second.
+- If Plex stops answering part way through writing, what was done is kept
+  and the screen says the sync did not work; the next run carries on.
+- *Sync now*, or turning the switch on, during a run queues one more run
+  after it, so edits made meanwhile are sent too.
+- Signing out of Plex turns the switch off and forgets the snapshot.
+
 ### Jellyfin and Emby need your username
 
 Their webhook is configured once for the whole server by whoever administers

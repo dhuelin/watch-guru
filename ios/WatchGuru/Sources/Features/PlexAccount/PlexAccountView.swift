@@ -43,8 +43,8 @@ struct PlexAccountView: View {
                 await created.load()
             }
         }
-        // Restarted whenever a run starts, and ends with it or with the screen.
-        .task(id: model?.running?.id) {
+        // Restarted whenever a sync starts, and ends with it or with the screen.
+        .task(id: model?.isSyncing) {
             await model?.followRunningSync()
         }
         .onChange(of: scenePhase) { _, phase in
@@ -120,14 +120,25 @@ struct PlexAccountView: View {
 
             Section {
                 if status.connected && !status.signInExpired {
-                    Button("Sync now") {
+                    Button {
                         Task { await model.syncNow() }
+                    } label: {
+                        HStack {
+                            Text("Sync now")
+                            // The history run shows its own progress above;
+                            // the Watchlist sync after it has only this.
+                            if model.running == nil && status.watchlistSync.running {
+                                Spacer()
+                                ProgressView()
+                                    .accessibilityLabel(Text("Syncing"))
+                            }
+                        }
                     }
-                    .disabled(model.isBusy || model.running != nil)
+                    .disabled(model.isBusy || model.isSyncing)
                     Button("Full sync") {
                         confirmingFullSync = true
                     }
-                    .disabled(model.isBusy || model.running != nil)
+                    .disabled(model.isBusy || model.isSyncing)
                     .confirmationDialog(
                         "Read your whole Plex history again?",
                         isPresented: $confirmingFullSync,
@@ -159,6 +170,12 @@ struct PlexAccountView: View {
                 Text(status.connected
                     ? "Syncs by itself when you open the app and once a night. Nothing you have watched is ever unmarked by a sync."
                     : "Remote Access must be on in your Plex server's settings, so Watch Guru can reach it.")
+            }
+
+            if status.connected && !status.signInExpired {
+                WatchlistSyncSection(sync: status.watchlistSync, provider: .plex, isBusy: model.isBusy) { enabled in
+                    await model.setWatchlistSync(enabled)
+                }
             }
 
             if !status.recentRuns.isEmpty {

@@ -176,6 +176,7 @@ class OpenApiSpecTest {
     @MockitoBean private TraktWatchlistSync traktWatchlistSync;
     @MockitoBean private PlexConnectionService plexConnectionService;
     @MockitoBean private PlexSyncService plexSyncService;
+    @MockitoBean private com.dhuelin.dev.watchguru.streaming.plex.PlexWatchlistSync plexWatchlistSync;
     @MockitoBean private com.dhuelin.dev.watchguru.streaming.plex.PlexActivitySync plexActivitySync;
     @MockitoBean private SyncRunRepository syncRunRepository;
     @MockitoBean private ImportService importService;

@@ -21,7 +21,7 @@ function api(status, json, headers = {}) {
   };
 }
 function get(path, headers = {}) {
-  return new Request(`https://watchguru.huelin.dev${path}`, { headers });
+  return new Request(`https://watchguru.moonwiselabs.com${path}`, { headers });
 }
 
 beforeEach(() => { calls = []; delete globalThis.caches; });
@@ -78,7 +78,7 @@ test("the edge keeps a page 4 minutes, keyed by the lower-case handle", async ()
   } };
   api(200, body);
   await worker.fetch(get("/u/FAN"), env);
-  const stored = store.get("https://watchguru.huelin.dev/u/fan");
+  const stored = store.get("https://watchguru.moonwiselabs.com/u/fan");
   assert.equal(stored.headers.get("Cache-Control"), "public, max-age=240");
   const hit = await worker.fetch(get("/u/fan"), env);
   assert.equal(calls.length, 1);
@@ -95,4 +95,19 @@ test("a shared list link hands over to the app without calling the API", async (
   assert.equal(calls.length, 0);
   const bad = await worker.fetch(get("/l/short"), env);
   assert.equal(bad.status, 404);
+});
+
+test("the landing page moves to the studio site", async () => {
+  for (const path of ["/", "/index.html"]) {
+    const res = await worker.fetch(get(path), env, {});
+    assert.equal(res.status, 301);
+    assert.equal(res.headers.get("Location"), "https://moonwiselabs.com/watch-guru");
+  }
+});
+
+test("the old host moves every link to the new one, keeping path and query", async () => {
+  const res = await worker.fetch(new Request("https://watchguru.huelin.dev/u/fan?x=1"), env);
+  assert.equal(res.status, 301);
+  assert.equal(res.headers.get("Location"), "https://watchguru.moonwiselabs.com/u/fan?x=1");
+  assert.equal(calls.length, 0);
 });

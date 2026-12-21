@@ -197,7 +197,7 @@ struct EditSocialProfileView: View {
                 if visibility == .onlyMe {
                     Text("Not available with “Only me”. Choose who can follow you above.")
                 } else {
-                    Text("Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it.")
+                    Text("Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.moonwiselabs.com. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it.")
                 }
             }
 

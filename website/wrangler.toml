@@ -1,17 +1,22 @@
-# watchguru.huelin.dev (#258, pattern from #99 and Schüssele).
+# watchguru.moonwiselabs.com (#258, pattern from #99 and Schüssele).
 # Deployed by .github/workflows/website.yml; owner's steps in README.md.
 name = "watch-guru-web"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
-routes = [{ pattern = "watchguru.huelin.dev", custom_domain = true }]
+routes = [
+  { pattern = "watchguru.moonwiselabs.com", custom_domain = true },
+  # Redirects to the new host (worker.js), for links from earlier builds.
+  { pattern = "watchguru.huelin.dev", custom_domain = true },
+]
 
 [assets]
 directory = "./public"
 binding = "ASSETS"
 not_found_handling = "404-page"
-# Profile and shared-list pages go to the Worker; everything else is a static file.
-run_worker_first = ["/u/*", "/l/*"]
+# Profile and shared-list pages go to the Worker, and so does "/", which
+# redirects to the app's page on moonwiselabs.com; everything else is a static file.
+run_worker_first = ["/", "/index.html", "/u/*", "/l/*"]
 
 [vars]
 API_BASE = "https://watch-guru-api.fly.dev"

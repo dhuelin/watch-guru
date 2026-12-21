@@ -1,10 +1,10 @@
-# watchguru.huelin.dev
+# watchguru.moonwiselabs.com
 
 A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99).
 
 | Path | What |
 |---|---|
-| `/` | Landing page (`public/index.html`) |
+| `/` | Redirects (301) to the app's page on the studio site, https://moonwiselabs.com/watch-guru |
 | `/u/<handle>` | Public profile, rendered by `src/worker.js` from `GET /api/v1/public/profiles/{handle}`; the 404 page unless its owner turned on "Show my profile on the web" |
 | `/l/<token>` | A shared list's link (#295): hands over to the app (`watchguru://lists/shared/<token>`) or the store. Shows nothing of the list, since reading one needs sign-in. `noindex`. |
 | everything else | Files in `public/`, `public/404.html` when missing |
@@ -24,9 +24,9 @@ cd website && npm test
 
 ## Going live (owner, once)
 
-1. Cloudflare: create an API token with **Workers Scripts: Edit** (account) and **Workers Routes: Edit** (zone `huelin.dev`). Add the GitHub repository secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (or on the `website` environment).
+1. Cloudflare: create an API token with **Workers Scripts: Edit** (account) and **Workers Routes: Edit** (zones `moonwiselabs.com` and `huelin.dev`). Add the GitHub repository secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (or on the `website` environment).
 2. Deploy the backend from `main` (the public endpoint and the key handling ship with it).
-3. Run **Website** from the Actions tab on `main` (or merge a change under `website/` into `main`). `custom_domain = true` creates the DNS record and certificate for `watchguru.huelin.dev`.
+3. Run **Website** from the Actions tab on `main` (or merge a change under `website/` into `main`). `custom_domain = true` creates the DNS record and certificate for `watchguru.moonwiselabs.com` (and the old `watchguru.huelin.dev`, which redirects there so links from earlier builds keep working).
 4. Generate the shared key: `openssl rand -base64 36`. Set it on both sides (after the first deploy, so the Worker exists; no redeploy needed):
    - `fly secrets set WATCH_GURU_WEB_KEY='<key>' -a watch-guru-api`
    - `cd website && npx --yes wrangler@4.173.1 secret put WEB_KEY` (paste the same key)

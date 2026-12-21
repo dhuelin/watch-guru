@@ -25,6 +25,7 @@ package dev.huelin.watchguru.api.models
 
 import dev.huelin.watchguru.api.models.LinkedAccountResponse
 import dev.huelin.watchguru.api.models.SyncRunResponse
+import dev.huelin.watchguru.api.models.WatchlistSyncResponse
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -36,6 +37,7 @@ import kotlinx.serialization.Contextual
  * @param connected 
  * @param recentRuns 
  * @param signInExpired 
+ * @param watchlistSync The two-way Watchlist switch and what its last run did (#307); off until the person turns it on
  * @param account 
  */
 @Serializable
@@ -50,6 +52,10 @@ data class PlexAccountStatusResponse (
 
     @SerialName(value = "signInExpired")
     val signInExpired: kotlin.Boolean,
+
+    /* The two-way Watchlist switch and what its last run did (#307); off until the person turns it on */
+    @SerialName(value = "watchlistSync")
+    val watchlistSync: WatchlistSyncResponse,
 
     @SerialName(value = "account")
     val account: LinkedAccountResponse? = null

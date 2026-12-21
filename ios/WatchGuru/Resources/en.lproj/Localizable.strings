@@ -843,7 +843,7 @@
 "Hidden" = "Hidden";
 "This quiz goes up to season %lld, and you haven't watched that far yet." = "This quiz goes up to season %lld, and you haven't watched that far yet.";
 "Friends is not available" = "Friends is not available";
-"A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev.";
+"A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@moonwiselabs.com." = "A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@moonwiselabs.com.";
 
 /* Library row: episodes still to watch. */
 "%lld left" = "%lld left";
@@ -967,7 +967,7 @@
 "Show my profile on the web" = "Show my profile on the web";
 "On the web" = "On the web";
 "Not available with “Only me”. Choose who can follow you above." = "Not available with “Only me”. Choose who can follow you above.";
-"Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it." = "Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it.";
+"Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.moonwiselabs.com. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it." = "Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.moonwiselabs.com. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it.";
 "Share profile" = "Share profile";
 
 /* Sharing a list (#295) */
@@ -1000,3 +1000,12 @@
 "Some titles on your Trakt watchlist could not be found and were left out." = "Some titles on your Trakt watchlist could not be found and were left out.";
 "The last Watchlist sync with Trakt did not work. The next sync tries again." = "The last Watchlist sync with Trakt did not work. The next sync tries again.";
 "Couldn't change Sync Watchlist. Try again." = "Couldn't change Sync Watchlist. Try again.";
+
+/* Plex: two-way Watchlist sync (#307) */
+"Keeps your Watchlist and your Plex Watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist." = "Keeps your Watchlist and your Plex Watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist.";
+"Added to Plex: %lld" = "Added to Plex: %lld";
+"Taken off Plex: %lld" = "Taken off Plex: %lld";
+"Most of your Plex Watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be." = "Most of your Plex Watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be.";
+"Your Plex Watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Your Plex Watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here.";
+"Some titles could not be matched between Plex and Watch Guru and were left out." = "Some titles could not be matched between Plex and Watch Guru and were left out.";
+"The last Watchlist sync with Plex did not work. The next sync tries again." = "The last Watchlist sync with Plex did not work. The next sync tries again.";

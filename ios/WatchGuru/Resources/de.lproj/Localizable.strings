@@ -834,7 +834,7 @@
 "Hidden" = "Ausgeblendet";
 "This quiz goes up to season %lld, and you haven't watched that far yet." = "Dieses Quiz reicht bis Staffel %lld, und so weit hast du noch nicht geschaut.";
 "Friends is not available" = "Freunde ist nicht verfügbar";
-"A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@huelin.dev." = "Ein Moderator hat dieses Konto wegen Verstößen gegen die Community-Richtlinien von Freunde ausgeschlossen. Alles andere in Watch Guru funktioniert wie bisher. Falls das ein Irrtum ist, schreib an support@huelin.dev.";
+"A moderator has removed this account from Friends for breaking the community guidelines. Everything else in Watch Guru works as before. If you think this is a mistake, write to support@moonwiselabs.com." = "Ein Moderator hat dieses Konto wegen Verstößen gegen die Community-Richtlinien von Freunde ausgeschlossen. Alles andere in Watch Guru funktioniert wie bisher. Falls das ein Irrtum ist, schreib an support@moonwiselabs.com.";
 
 /* Library row: episodes still to watch. */
 "%lld left" = "%lld offen";
@@ -958,7 +958,7 @@
 "Show my profile on the web" = "Mein Profil im Web zeigen";
 "On the web" = "Im Web";
 "Not available with “Only me”. Choose who can follow you above." = "Nicht verfügbar mit „Nur ich“. Wähle oben, wer dir folgen kann.";
-"Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.huelin.dev. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it." = "Alle mit dem Link sehen eine Seite mit deinem Namen, Benutzernamen, deinen Top 4 und deinen Zahlen auf watchguru.huelin.dev. Wenn dir alle folgen können und du teilst, was du schaust, zeigt die Seite auch das. Suchmaschinen können sie aufnehmen.";
+"Anyone with the link can see a page with your name, handle, favourite four and totals on watchguru.moonwiselabs.com. If anyone can follow you and you share what you watch, the page shows that too. Search engines may list it." = "Alle mit dem Link sehen eine Seite mit deinem Namen, Benutzernamen, deinen Top 4 und deinen Zahlen auf watchguru.moonwiselabs.com. Wenn dir alle folgen können und du teilst, was du schaust, zeigt die Seite auch das. Suchmaschinen können sie aufnehmen.";
 "Share profile" = "Profil teilen";
 
 /* Sharing a list (#295) */
@@ -991,3 +991,12 @@
 "Some titles on your Trakt watchlist could not be found and were left out." = "Einige Titel auf deiner Trakt-Watchlist wurden nicht gefunden und ausgelassen.";
 "The last Watchlist sync with Trakt did not work. The next sync tries again." = "Die letzte Synchronisierung der Merkliste mit Trakt hat nicht geklappt. Die nächste versucht es erneut.";
 "Couldn't change Sync Watchlist. Try again." = "„Merkliste synchronisieren“ konnte nicht geändert werden. Versuch es noch einmal.";
+
+/* Plex: two-way Watchlist sync (#307) */
+"Keeps your Watchlist and your Plex Watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist." = "Hält deine Merkliste und deine Watchlist auf Plex in beide Richtungen gleich. Beim Einschalten wird auf jeder Seite ergänzt, was fehlt, und nichts entfernt. Titel, die du gerade schaust oder gesehen hast, kommen nie zurück auf die Merkliste.";
+"Added to Plex: %lld" = "Zu Plex hinzugefügt: %lld";
+"Taken off Plex: %lld" = "Von Plex entfernt: %lld";
+"Most of your Plex Watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be." = "Der größte Teil deiner Plex-Watchlist war auf einmal weg, deshalb wurde noch nichts von deiner Merkliste entfernt. Fehlt er bei einer späteren Synchronisierung immer noch, wird er entfernt.";
+"Your Plex Watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Deine Plex-Watchlist ist voll, deshalb konnten einige Titel dort nicht hinzugefügt werden. Von deiner Merkliste hier wurde nichts entfernt.";
+"Some titles could not be matched between Plex and Watch Guru and were left out." = "Einige Titel konnten zwischen Plex und Watch Guru nicht zugeordnet werden und wurden ausgelassen.";
+"The last Watchlist sync with Plex did not work. The next sync tries again." = "Die letzte Synchronisierung der Merkliste mit Plex hat nicht geklappt. Die nächste versucht es erneut.";

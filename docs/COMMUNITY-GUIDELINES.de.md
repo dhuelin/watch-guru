@@ -80,6 +80,6 @@ außerdem automatisch geprüft, und manche Wörter werden direkt abgelehnt.
 
 ## Kontakt
 
-Fragen, Einsprüche oder etwas Dringendes: **support@huelin.dev**.
+Fragen, Einsprüche oder etwas Dringendes: **support@moonwiselabs.com**.
 
 *Bei Abweichungen gilt die [englische Fassung](COMMUNITY-GUIDELINES.html).*

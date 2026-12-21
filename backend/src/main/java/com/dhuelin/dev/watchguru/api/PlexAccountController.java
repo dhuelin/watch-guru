@@ -7,6 +7,8 @@ import com.dhuelin.dev.watchguru.security.CurrentUserService;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
 import com.dhuelin.dev.watchguru.streaming.plex.PlexConnectionService;
 import com.dhuelin.dev.watchguru.streaming.plex.PlexSyncService;
+import com.dhuelin.dev.watchguru.streaming.plex.PlexWatchlistSync;
+import com.dhuelin.dev.watchguru.streaming.domain.WatchlistSync;
 import com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -15,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -46,17 +49,20 @@ public class PlexAccountController {
     private final SyncRunRepository syncRuns;
     private final CurrentUserService currentUser;
     private final ApiMapper mapper;
+    private final PlexWatchlistSync watchlistSync;
 
     public PlexAccountController(PlexConnectionService connections,
                                  PlexSyncService sync,
                                  SyncRunRepository syncRuns,
                                  CurrentUserService currentUser,
-                                 ApiMapper mapper) {
+                                 ApiMapper mapper,
+                                 PlexWatchlistSync watchlistSync) {
         this.connections = connections;
         this.sync = sync;
         this.syncRuns = syncRuns;
         this.currentUser = currentUser;
         this.mapper = mapper;
+        this.watchlistSync = watchlistSync;
     }
 
     @PostMapping("/authorize")
@@ -109,7 +115,35 @@ public class PlexAccountController {
                 account.map(a -> a.getCredentialRef() != null).orElse(false),
                 account.map(PlexSyncService::signInExpired).orElse(false),
                 account.map(mapper::toLinkedAccount).orElse(null),
-                runs);
+                runs,
+                account.map(a -> Responses.WatchlistSyncResponse.of(watchlistSync.stateOf(a), sync.isRunning(a.getId())))
+                        .orElse(Responses.WatchlistSyncResponse.OFF));
+    }
+
+    /**
+     * Turns two-way Watchlist sync with the Plex account's Watchlist on or
+     * off (#307).
+     *
+     * <p>Off until the person turns it on, because it writes to their Plex
+     * account. Turning it on starts the first sync in the background (a union
+     * that removes nothing on either side) and answers at once; the status
+     * says {@code watchlistSync.running} until it ends.
+     */
+    @PutMapping("/watchlist-sync")
+    @Operation(operationId = "setPlexWatchlistSync")
+    public Responses.PlexAccountStatusResponse setWatchlistSync(
+            @Valid @RequestBody Requests.SetWatchlistSync request) {
+        LinkedStreamingAccount account = connections.find(currentUser.require())
+                .filter(a -> a.getCredentialRef() != null)
+                .orElseThrow(() -> new PlexConnectionService.NotAvailableException(
+                        "Plex is not signed in."));
+
+        WatchlistSync state = watchlistSync.setEnabled(account, request.enabled());
+        // Safe to ask for twice: a run already going is followed by one more.
+        if (state.isEnabled() && state.getSyncedAt() == null) {
+            sync.syncSoonOrAfter(account.getId());
+        }
+        return status();
     }
 
     /**
@@ -127,7 +161,13 @@ public class PlexAccountController {
                 .filter(LinkedStreamingAccount::isSyncable)
                 .orElseThrow(() -> new PlexConnectionService.NotAvailableException(
                         "Plex is not signed in."));
-        sync.syncSoon(account.getId());
+        if (watchlistSync.isEnabled(account)) {
+            // The run going may have read the Watchlist before the edits the
+            // person wants sent: one more follows it (#307).
+            sync.syncSoonOrAfter(account.getId());
+        } else {
+            sync.syncSoon(account.getId());
+        }
         return new Responses.SyncResultResponse(0, 0, 0, List.of(), true);
     }
 

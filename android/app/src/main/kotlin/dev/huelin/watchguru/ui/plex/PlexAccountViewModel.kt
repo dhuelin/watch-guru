@@ -91,11 +91,16 @@ class PlexAccountViewModel @Inject constructor(
         // a finished sync: Up Next and the library reload on it.
         viewModelScope.launch {
             var runningId: Long? = null
+            var watchlistRunning = false
             _status.collect { state ->
                 val status = (state as? UiState.Content)?.value ?: return@collect
                 val now = status.syncInProgress()?.id
-                if (runningId != null && now != runningId) profileEvents.watchesChanged()
+                val nowWatchlist = status.watchlistSync.running
+                if ((runningId != null && now != runningId) || (watchlistRunning && !nowWatchlist)) {
+                    profileEvents.watchesChanged()
+                }
                 runningId = now
+                watchlistRunning = nowWatchlist
             }
         }
         load()
@@ -132,7 +137,7 @@ class PlexAccountViewModel @Inject constructor(
      */
     private fun followRunningSync() {
         if (following?.isActive == true) return
-        (_status.value as? UiState.Content)?.value?.syncInProgress() ?: return
+        if ((_status.value as? UiState.Content)?.value?.isSyncing() != true) return
         following = viewModelScope.launch {
             var failures = 0
             while (failures < MAX_PROGRESS_FAILURES) {
@@ -141,7 +146,7 @@ class PlexAccountViewModel @Inject constructor(
                     is ApiResult.Success -> {
                         failures = 0
                         _status.value = UiState.Content(result.value)
-                        if (result.value.syncInProgress() == null) break
+                        if (!result.value.isSyncing()) break
                     }
                     is ApiResult.Failure -> failures++
                 }
@@ -249,6 +254,37 @@ class PlexAccountViewModel @Inject constructor(
         }
     }
 
+    private val _watchlistSyncPending = MutableStateFlow<Boolean?>(null)
+    /** The Watchlist switch position just chosen, shown until the server answers. */
+    val watchlistSyncPending: StateFlow<Boolean?> = _watchlistSyncPending.asStateFlow()
+
+    /**
+     * Turns two-way Watchlist sync on or off (#307). Turning it on starts the
+     * first sync on the server, which the screen then follows.
+     */
+    fun setWatchlistSync(enabled: Boolean) {
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            _watchlistSyncPending.value = enabled
+            val result = repository.setPlexWatchlistSync(enabled)
+            _watchlistSyncPending.value = null
+            _busy.value = false
+            when (result) {
+                is ApiResult.Success -> {
+                    _status.value = UiState.Content(result.value)
+                    followRunningSync()
+                }
+                is ApiResult.Failure -> {
+                    // The server may have changed it anyway (a timeout after
+                    // the fact), so show what it holds now rather than guess.
+                    _error.value = R.string.trakt_watchlist_sync_failed
+                    load()
+                }
+            }
+        }
+    }
+
     fun disconnect() {
         if (_busy.value) return
         viewModelScope.launch {
@@ -285,6 +321,13 @@ class PlexAccountViewModel @Inject constructor(
 /** The sync under way, if the newest run is still running. */
 internal fun PlexAccountStatusResponse.syncInProgress(): SyncRunResponse? =
     recentRuns.firstOrNull()?.takeIf { it.status == SyncRunResponse.Status.RUNNING }
+
+/**
+ * Whether anything is syncing: the history run, or the Watchlist sync that
+ * follows it (#307), which the recent runs do not show.
+ */
+internal fun PlexAccountStatusResponse.isSyncing(): Boolean =
+    syncInProgress() != null || watchlistSync.running
 
 /** How far a running sync has got, 0 to 1, or null while it cannot say. */
 internal fun SyncRunResponse.progressFraction(): Float? {
