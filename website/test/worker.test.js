@@ -104,3 +104,10 @@ test("the landing page moves to the studio site", async () => {
     assert.equal(res.headers.get("Location"), "https://moonwiselabs.com/watch-guru");
   }
 });
+
+test("the old host moves every link to the new one, keeping path and query", async () => {
+  const res = await worker.fetch(new Request("https://watchguru.huelin.dev/u/fan?x=1"), env);
+  assert.equal(res.status, 301);
+  assert.equal(res.headers.get("Location"), "https://watchguru.moonwiselabs.com/u/fan?x=1");
+  assert.equal(calls.length, 0);
+});

@@ -226,9 +226,10 @@ decides correctly and sends nothing.
 
 ## Website
 
-`watchguru.moonwiselabs.com` (public profile pages, #258; `watchguru.huelin.dev` still answers for links from earlier builds) is a Cloudflare Worker in
-[`website/`](../website/README.md), deployed by the **Website** workflow from
-`main`. The owner's one-time steps (Cloudflare secrets, `WATCH_GURU_WEB_KEY` /
+`watchguru.moonwiselabs.com` (public profile pages, #258) is a Cloudflare
+Worker in [`website/`](../website/README.md), deployed by the **Website**
+workflow from `main`. `watchguru.huelin.dev` redirects there (301), so links
+from earlier builds keep working. The owner's one-time steps (Cloudflare secrets, `WATCH_GURU_WEB_KEY` /
 `WEB_KEY`, uptime check) are in that README.
 
 ## Android signing

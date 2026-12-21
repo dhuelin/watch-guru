@@ -6,7 +6,7 @@ compatibility_date = "2026-12-01"
 workers_dev = false
 routes = [
   { pattern = "watchguru.moonwiselabs.com", custom_domain = true },
-  # Kept for links shared from TestFlight and earlier builds.
+  # Redirects to the new host (worker.js), for links from earlier builds.
   { pattern = "watchguru.huelin.dev", custom_domain = true },
 ]
 
