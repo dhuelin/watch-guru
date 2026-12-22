@@ -131,9 +131,9 @@ private struct LikeRow: View {
         }
     }
 
-    /// "S01E04 · Name", the newest episode of what was liked; nil for a film.
+    /// "S1 E4 · Name", the newest episode of what was liked; nil for a film.
     private var episode: String? {
-        guard let code = item.episodeCode else { return nil }
+        guard let code = item.episodeCode.map(EpisodePlace.short) else { return nil }
         return [code, item.episodeName].compactMap { $0 }.joined(separator: " · ")
     }
 }

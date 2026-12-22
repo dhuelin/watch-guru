@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.home
 
+import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,8 +36,10 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.selected
 import dev.huelin.watchguru.data.ComingUpLayout
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.data.HomeSection
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -155,7 +158,7 @@ fun HomeScreen(
     }
 
     val markedText = lastMarked?.let {
-        stringResource(R.string.snackbar_marked_watched, it.episodeCode, it.title)
+        stringResource(R.string.snackbar_marked_watched, EpisodePlace.short(it.episodeCode, LocalResources.current), it.title)
     }
     val undoLabel = stringResource(R.string.action_undo)
     LaunchedEffect(lastMarked) {
@@ -438,7 +441,7 @@ private fun UpNextHeroCard(
     onMarkWatched: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val markLabel = stringResource(R.string.cd_mark_next_episode, entry.nextEpisodeCode, entry.primaryTitle)
+    val markLabel = stringResource(R.string.cd_mark_next_episode, EpisodePlace.spoken(entry.nextEpisodeCode, LocalResources.current), entry.primaryTitle)
     val episodeName = entry.nextEpisodeName
     RowCard(
         onClick = onOpen,
@@ -457,7 +460,7 @@ private fun UpNextHeroCard(
                     ),
             )
             Text(
-                text = entry.nextEpisodeCode,
+                text = EpisodePlace.short(entry.nextEpisodeCode, LocalResources.current),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -487,7 +490,7 @@ private fun UpNextHeroCard(
                 // The code is on the badge in the corner, so this line only
                 // names the episode; TalkBack still hears code and name.
                 if (episodeName != null) {
-                    val episodeLine = queueEpisodeLine(entry)
+                    val episodeLine = queueEpisodeLine(entry, LocalResources.current)
                     Text(
                         text = episodeName,
                         style = MaterialTheme.typography.bodyMedium,
@@ -538,7 +541,7 @@ private fun UpNextQueueRow(
     onMarkWatched: () -> Unit,
     onSwiped: () -> Unit,
 ) {
-    val markLabel = stringResource(R.string.cd_mark_next_episode, entry.nextEpisodeCode, entry.primaryTitle)
+    val markLabel = stringResource(R.string.cd_mark_next_episode, EpisodePlace.spoken(entry.nextEpisodeCode, LocalResources.current), entry.primaryTitle)
     val corner = 18.dp
     val shape = RoundedCornerShape(
         topStart = if (first) corner else 0.dp,
@@ -578,7 +581,7 @@ private fun UpNextQueueRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = queueEpisodeLine(entry),
+                        text = queueEpisodeLine(entry, LocalResources.current),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -620,7 +623,7 @@ private fun UpNextQueueRow(
     }
 }
 
-private fun queueEpisodeLine(entry: UpNextResponse): String = buildString {
-    append(entry.nextEpisodeCode)
+private fun queueEpisodeLine(entry: UpNextResponse, resources: Resources): String = buildString {
+    append(EpisodePlace.short(entry.nextEpisodeCode, resources))
     entry.nextEpisodeName?.let { append(" · $it") }
 }

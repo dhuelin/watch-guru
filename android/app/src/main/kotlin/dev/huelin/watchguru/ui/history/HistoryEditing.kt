@@ -27,11 +27,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.WatchEventResponse
+import dev.huelin.watchguru.data.EpisodePlace
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -238,7 +240,7 @@ fun EditEventSheet(
             Text(text = event.primaryTitle, style = MaterialTheme.typography.titleMedium)
             event.episodeCode?.let {
                 Text(
-                    text = listOfNotNull(it, event.episodeName).joinToString(" · "),
+                    text = listOfNotNull(EpisodePlace.short(it, LocalResources.current), event.episodeName).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

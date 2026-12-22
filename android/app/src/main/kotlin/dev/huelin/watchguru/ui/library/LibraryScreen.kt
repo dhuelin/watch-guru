@@ -540,7 +540,7 @@ private fun SeriesProgress.nextPosition(): NextPosition? {
     val season = nextSeasonNumber ?: return null
     val episode = nextEpisodeNumber ?: return null
     return NextPosition(
-        short = stringResource(R.string.library_next_episode, season, episode),
+        short = stringResource(R.string.episode_place, season, episode),
         spoken = stringResource(R.string.library_next_episode_spoken, season, episode),
     )
 }

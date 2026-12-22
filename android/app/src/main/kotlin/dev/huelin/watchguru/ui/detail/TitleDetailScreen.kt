@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +61,7 @@ import dev.huelin.watchguru.api.models.SeasonsResponse
 import dev.huelin.watchguru.api.models.TitleProgress
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.UpdateWatchlistItem
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.Backdrop
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.GestureTipCard
@@ -118,7 +120,7 @@ fun TitleDetailScreen(
     // episode replaces the question rather than queueing a second one.
     val markWatchedLabel = stringResource(R.string.action_mark)
     val catchUpMessage = catchUpOffer?.let {
-        pluralStringResource(R.plurals.catch_up_offer, it.earlier, it.earlier, it.code)
+        pluralStringResource(R.plurals.catch_up_offer, it.earlier, it.earlier, EpisodePlace.short(it.code, LocalResources.current))
     }
     LaunchedEffect(catchUpOffer) {
         val offer = catchUpOffer ?: return@LaunchedEffect
@@ -567,7 +569,7 @@ private fun EpisodeProgress(
                     // A check, as on Up Next: this records a viewing, it does not play one.
                     Icon(Icons.Filled.Check, contentDescription = null)
                     Text(
-                        text = stringResource(R.string.cd_mark_episode_watched, nextCode),
+                        text = stringResource(R.string.cd_mark_episode_watched, EpisodePlace.short(nextCode, LocalResources.current)),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(start = 8.dp),
                     )

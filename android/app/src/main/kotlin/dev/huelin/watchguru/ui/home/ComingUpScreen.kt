@@ -47,6 +47,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -545,9 +546,11 @@ private fun EpisodeCard(entries: List<ComingUpGroup>, showDate: Boolean, onOpen:
 @Composable
 private fun ComingUpRow(group: ComingUpGroup, showDate: Boolean, onOpen: () -> Unit) {
     val entry = group.first
-    val episodeLine = group.codeRange?.let { range ->
+    val resources = LocalResources.current
+    val place = group.firstPlace(resources)
+    val episodeLine = group.placeRange(resources)?.let { range ->
         "$range · " + pluralStringResource(R.plurals.coming_up_episode_count, group.episodes.size, group.episodes.size)
-    } ?: (entry.episodeName?.let { "${entry.code} · $it" } ?: entry.code)
+    } ?: (entry.episodeName?.let { "$place · $it" } ?: place)
     // At large font scales the lines wrap instead of being cut.
     val maxLines = if (LocalDensity.current.fontScale > 1.3f) 3 else 1
     Row(

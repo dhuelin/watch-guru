@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.FeedItemResponse
 import dev.huelin.watchguru.api.models.RecommendationResponse
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.theme.card
 
@@ -81,7 +83,7 @@ fun FeedRow(
     val what = when {
         item.episodeCount > 1 -> pluralStringResource(R.plurals.social_feed_episodes, item.episodeCount,
             item.episodeCount, item.title)
-        item.episodeCount == 1 -> stringResource(R.string.social_feed_episode, item.title, item.episodeCode.orEmpty())
+        item.episodeCount == 1 -> stringResource(R.string.social_feed_episode, item.title, EpisodePlace.short(item.episodeCode.orEmpty(), LocalResources.current))
         else -> item.title
     }
     val headline = if (showPerson) stringResource(R.string.social_feed_watched, item.name, what) else what
@@ -235,7 +237,7 @@ fun FeedCard(
     val episode = when {
         item.episodeCount > 1 -> pluralStringResource(R.plurals.social_feed_card_episodes, item.episodeCount, item.episodeCount)
         item.episodeCount == 1 && item.episodeCode != null ->
-            listOfNotNull(item.episodeCode, item.episodeName).joinToString(" · ")
+            listOfNotNull(EpisodePlace.short(item.episodeCode, LocalResources.current), item.episodeName).joinToString(" · ")
         else -> null
     }
     Card(

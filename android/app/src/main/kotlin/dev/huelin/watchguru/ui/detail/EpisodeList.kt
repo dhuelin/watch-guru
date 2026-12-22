@@ -47,6 +47,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.EpisodeResponse
 import dev.huelin.watchguru.api.models.SeasonResponse
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.Still
 import dev.huelin.watchguru.ui.components.SwipeToMark
 
@@ -273,10 +275,11 @@ private fun EpisodeRow(
     // Hoisted: stringResource is composable and the semantics lambda is not.
     val openLabel = stringResource(R.string.action_episode_details)
     val markUpToLabel = stringResource(R.string.action_mark_up_to_here)
+    val place = EpisodePlace(episode.seasonNumber, episode.episodeNumber)
     val toggleLabel = if (episode.watched) {
-        stringResource(R.string.cd_mark_episode_unwatched, episode.code)
+        stringResource(R.string.cd_mark_episode_unwatched, place.spoken(LocalResources.current))
     } else {
-        stringResource(R.string.cd_mark_episode_watched, episode.code)
+        stringResource(R.string.cd_mark_episode_watched, place.spoken(LocalResources.current))
     }
     val rowShape = RoundedCornerShape(14.dp)
 
@@ -339,7 +342,7 @@ private fun EpisodeRow(
                     Still(
                         url = episode.stillUrl,
                         fallbackUrl = fallbackStillUrl,
-                        title = episode.name ?: episode.code,
+                        title = episode.name ?: place.short(LocalResources.current),
                         modifier = Modifier.alpha(if (episode.watched) 0.55f else 1f),
                     )
                     if (isNext) {
@@ -364,7 +367,7 @@ private fun EpisodeRow(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = listOfNotNull(
-                            episode.code,
+                            place.short(LocalResources.current),
                             episode.runtimeMinutes?.takeIf { it > 0 }
                                 ?.let { stringResource(R.string.detail_runtime_minutes, it) },
                         ).joinToString(" · "),
@@ -373,7 +376,7 @@ private fun EpisodeRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = episode.name ?: episode.code,
+                        text = episode.name ?: place.short(LocalResources.current),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,

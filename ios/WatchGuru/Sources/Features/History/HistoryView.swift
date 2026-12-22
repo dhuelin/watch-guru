@@ -338,7 +338,7 @@ private struct EditEventView: View {
     }
 
     private var episodeLine: String? {
-        let parts = [event.episodeCode, event.episodeName].compactMap { $0 }
+        let parts = [event.episodeCode.map(EpisodePlace.short), event.episodeName].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
@@ -360,7 +360,7 @@ private struct HistoryRow: View {
 
     private var subtitle: String {
         var parts: [String] = []
-        if let code = event.episodeCode { parts.append(code) }
+        if let code = event.episodeCode { parts.append(EpisodePlace.short(code)) }
         if let name = event.episodeName { parts.append(name) }
         // A rewatch is marked as such: this is a record of viewings, not of
         // first viewings. Looked up, because a literal joined into this

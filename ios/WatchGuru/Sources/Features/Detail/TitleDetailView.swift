@@ -579,7 +579,7 @@ private struct EpisodeProgressView: View {
                         // A check, not a play symbol: this records the
                         // episode, it does not play it, and play is the
                         // WATCHING status's.
-                        Label("Mark \(code) watched", systemImage: "checkmark.circle")
+                        Label("Mark \(EpisodePlace.short(code)) watched", systemImage: "checkmark.circle")
                             .font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 34)
                     }

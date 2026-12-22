@@ -425,7 +425,7 @@ private struct UpNextRow: View {
                 .disabled(busy)
                 // Names the episode and the series, so VoiceOver says which one
                 // is about to be marked rather than just "button".
-                .accessibilityLabel("Mark \(entry.nextEpisodeCode) of \(entry.primaryTitle) watched")
+                .accessibilityLabel("Mark \(EpisodePlace.spoken(entry.nextEpisodeCode)) of \(entry.primaryTitle) watched")
                 .sensoryFeedback(.success, trigger: entry.watchedEpisodes)
             }
         }
@@ -467,9 +467,9 @@ private struct UpNextRow: View {
 
     private var episodeLabel: String {
         if let name = entry.nextEpisodeName {
-            "\(entry.nextEpisodeCode) · \(name)"
+            "\(EpisodePlace.short(entry.nextEpisodeCode)) · \(name)"
         } else {
-            entry.nextEpisodeCode
+            EpisodePlace.short(entry.nextEpisodeCode)
         }
     }
 }
@@ -609,7 +609,7 @@ private struct UpNextHeroCard: View {
                         }
                     }
                     .overlay(alignment: .topLeading) {
-                        Text(entry.nextEpisodeCode)
+                        Text(EpisodePlace.short(entry.nextEpisodeCode))
                             .font(.caption.weight(.bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 8)
@@ -628,7 +628,7 @@ private struct UpNextHeroCard: View {
                 CheckCircleButton(
                     style: .filled,
                     busy: busy,
-                    accessibilityLabel: Text("Mark \(entry.nextEpisodeCode) of \(entry.primaryTitle) watched")
+                    accessibilityLabel: Text("Mark \(EpisodePlace.spoken(entry.nextEpisodeCode)) of \(entry.primaryTitle) watched")
                 ) {
                     markWatched()
                 }
@@ -666,9 +666,10 @@ private struct UpNextHeroCard: View {
         }
     }
 
-    /// Code and name together, for VoiceOver, which skips the badge.
+    /// Place and name together, for VoiceOver, which skips the badge.
     private var episodeLine: String {
-        entry.nextEpisodeName.map { "\(entry.nextEpisodeCode) · \($0)" } ?? entry.nextEpisodeCode
+        let place = EpisodePlace.spoken(entry.nextEpisodeCode)
+        return entry.nextEpisodeName.map { "\(place) · \($0)" } ?? place
     }
 
     private var accessibilityText: Text {
@@ -701,7 +702,7 @@ private struct UpNextQueueRow: View {
                         Text(entry.primaryTitle)
                             .font(.headline)
                             .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                        Text(entry.nextEpisodeName.map { "\(entry.nextEpisodeCode) · \($0)" } ?? entry.nextEpisodeCode)
+                        Text(entry.nextEpisodeName.map { "\(EpisodePlace.short(entry.nextEpisodeCode)) · \($0)" } ?? EpisodePlace.short(entry.nextEpisodeCode))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
@@ -726,7 +727,7 @@ private struct UpNextQueueRow: View {
             CheckCircleButton(
                 style: .outlined,
                 busy: busy,
-                accessibilityLabel: Text("Mark \(entry.nextEpisodeCode) of \(entry.primaryTitle) watched")
+                accessibilityLabel: Text("Mark \(EpisodePlace.spoken(entry.nextEpisodeCode)) of \(entry.primaryTitle) watched")
             ) {
                 markWatched()
             }
@@ -746,7 +747,7 @@ private extension View {
             Button {
                 Task { await model.markWatched(entry) }
             } label: {
-                Label("Mark \(entry.nextEpisodeCode) watched", systemImage: "checkmark.circle")
+                Label("Mark \(EpisodePlace.short(entry.nextEpisodeCode)) watched", systemImage: "checkmark.circle")
             }
             .disabled(model.marking.contains(entry.titleId))
         }

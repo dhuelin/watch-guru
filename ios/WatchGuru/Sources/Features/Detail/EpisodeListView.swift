@@ -199,7 +199,7 @@ private struct EpisodeRow: View {
                         Text(verbatim: caption)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
-                        Text(verbatim: episode.name ?? episode.code)
+                        Text(verbatim: episode.name ?? episode.place.short)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(2)
                             .foregroundStyle(episode.watched || !episode.aired ? .secondary : .primary)
@@ -296,7 +296,7 @@ private struct EpisodeRow: View {
         StillView(
             url: episode.stillUrl.flatMap(URL.init(string:)),
             fallbackURL: fallbackStillURL,
-            title: episode.name ?? episode.code
+            title: episode.name ?? episode.place.short
         )
         .frame(width: min(stillWidth, 160))
         .opacity(episode.watched ? 0.55 : 1)
@@ -354,15 +354,15 @@ private struct EpisodeRow: View {
         .opacity(episode.aired ? 1 : 0.4)
         .accessibilityLabel(
             episode.watched
-                ? Text("Mark \(episode.code) unwatched")
-                : Text("Mark \(episode.code) watched")
+                ? Text("Mark \(episode.place.spoken) unwatched")
+                : Text("Mark \(episode.place.spoken) watched")
         )
     }
 
-    /// "S02E03 · 47 min".
+    /// "S2 E3 · 47 min".
     private var caption: String {
-        guard let minutes = episode.runtimeMinutes, minutes > 0 else { return episode.code }
-        return [episode.code, String(localized: "\(minutes) min")].joined(separator: " · ")
+        guard let minutes = episode.runtimeMinutes, minutes > 0 else { return episode.place.short }
+        return [episode.place.short, String(localized: "\(minutes) min")].joined(separator: " · ")
     }
 
     /// When it airs, or how often it was watched; nil when there is nothing
@@ -447,6 +447,6 @@ struct CatchUpBanner: View {
     }
 
     private var message: String {
-        String(localized: "Also mark the \(offer.earlier) episodes before \(offer.episode.code)?")
+        String(localized: "Also mark the \(offer.earlier) episodes before \(offer.episode.place.short)?")
     }
 }

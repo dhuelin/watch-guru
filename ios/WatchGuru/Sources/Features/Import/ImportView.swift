@@ -353,7 +353,7 @@ private struct MatchedRow: View {
         if let list = ImportModel.listName(of: row.sourceRef) {
             parts.append(String(localized: "Goes to your list “\(list)”"))
         }
-        if let code = row.episodeCode { parts.append(code) }
+        if let code = row.episodeCode { parts.append(EpisodePlace.short(code)) }
         if let watchedAt = row.watchedAt {
             parts.append(watchedAt.formatted(date: .abbreviated, time: .omitted))
         }

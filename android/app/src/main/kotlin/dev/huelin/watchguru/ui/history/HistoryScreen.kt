@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -53,6 +54,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.WatchEventResponse
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.data.HistoryDays
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
@@ -311,7 +313,8 @@ private fun HistoryRow(
                 )
                 // Hoisted: stringResource is composable, details() is not.
                 val rewatch = stringResource(R.string.history_rewatch)
-                val details = HistoryDays.details(event, rewatch)
+                val resources = LocalResources.current
+                val details = HistoryDays.details(event, rewatch) { EpisodePlace.short(it, resources) }
                 if (details.isNotEmpty()) {
                     Text(
                         text = details,

@@ -171,7 +171,7 @@ struct FeedRow: View {
         if item.episodeCount > 1 {
             String(localized: "\(item.episodeCount) episodes of \(item.title)")
         } else if item.episodeCount == 1, let code = item.episodeCode {
-            "\(item.title), \(code)"
+            "\(item.title), \(EpisodePlace.short(code))"
         } else {
             item.title
         }

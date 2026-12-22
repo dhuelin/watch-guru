@@ -125,7 +125,7 @@ struct LogSheetView: View {
     }
 
     private var shareMessage: String {
-        let watched = logged.code.map { "\(logged.titleName) \($0)" } ?? logged.titleName
+        let watched = logged.code.map { "\(logged.titleName) \(EpisodePlace.short($0))" } ?? logged.titleName
         return String(localized: "Just watched \(watched), tracked with Watch Guru.")
     }
 
@@ -133,7 +133,7 @@ struct LogSheetView: View {
         VStack(alignment: .leading, spacing: 6) {
             Label {
                 if let code = logged.code {
-                    Text("Watched · \(code)")
+                    Text("Watched · \(EpisodePlace.short(code))")
                 } else {
                     Text("Watched")
                 }
@@ -196,9 +196,9 @@ struct LogSheetView: View {
             Button(action: markNext) {
                 Group {
                     if let name = next.name {
-                        Text("Next: \(next.code) \(name)")
+                        Text("Next: \(EpisodePlace.short(next.code)) \(name)")
                     } else {
-                        Text("Mark \(next.code) watched")
+                        Text("Mark \(EpisodePlace.short(next.code)) watched")
                     }
                 }
                 .lineLimit(1)
@@ -254,7 +254,7 @@ private struct LogShareCard: View {
                     .padding(.bottom, 8)
                 Group {
                     if let code = content.code {
-                        Text("Watched · \(code)")
+                        Text("Watched · \(EpisodePlace.short(code))")
                     } else {
                         Text("Watched")
                     }
