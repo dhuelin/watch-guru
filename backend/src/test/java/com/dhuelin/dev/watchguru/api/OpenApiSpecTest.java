@@ -161,6 +161,11 @@ class OpenApiSpecTest {
             return new com.dhuelin.dev.watchguru.config.AdsProperties(false);
         }
 
+        @Bean
+        com.dhuelin.dev.watchguru.mail.MailProperties mailProperties() {
+            return new com.dhuelin.dev.watchguru.mail.MailProperties("", "", false);
+        }
+
         /** Also a record. */
         @Bean
         PublicUrlProperties publicUrlProperties() {

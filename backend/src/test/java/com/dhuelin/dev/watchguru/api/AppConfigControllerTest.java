@@ -37,7 +37,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AppConfigControllerTest {
 
     @TestConfiguration(proxyBeanMethods = false)
-    @EnableConfigurationProperties({AppVersionProperties.class, AdsProperties.class})
+    @EnableConfigurationProperties({AppVersionProperties.class, AdsProperties.class,
+            com.dhuelin.dev.watchguru.mail.MailProperties.class})
     static class Config {
         @Bean
         AuthProperties authProperties() {
@@ -58,7 +59,9 @@ class AppConfigControllerTest {
                 .andExpect(jsonPath("$.ios.recommendedVersion").value("1.3"))
                 .andExpect(jsonPath("$.ios.storeUrl").value("https://apps.apple.com/app/id123"))
                 // Off unless switched on (#214).
-                .andExpect(jsonPath("$.ads").value(false));
+                .andExpect(jsonPath("$.ads").value(false))
+                // No mail key in tests, so email sign-in stays hidden (#213).
+                .andExpect(jsonPath("$.emailSignIn").value(false));
     }
 
     @Test

@@ -19,6 +19,8 @@ import SwiftUI
 struct SignInView: View {
 
     let model: SignInModel
+    /// Whether the backend offers email sign-in yet (#213, from app-config).
+    var emailSignIn = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -26,7 +28,7 @@ struct SignInView: View {
     @State private var provider = Provider.apple
 
     /// The email and password sheet, while open (#213).
-    @State private var emailSignIn: EmailSignInModel?
+    @State private var emailFlow: EmailSignInModel?
 
     private enum Provider { case apple, google }
 
@@ -74,7 +76,7 @@ struct SignInView: View {
                 .background { Color.screenBackground.ignoresSafeArea(edges: .bottom) }
         }
         .background { WelcomeBackground().ignoresSafeArea() }
-        .sheet(item: $emailSignIn) { flow in
+        .sheet(item: $emailFlow) { flow in
             EmailSignInView(model: flow)
         }
         .environment(\.colorScheme, .dark)
@@ -164,17 +166,19 @@ struct SignInView: View {
 
             // For people without Apple or Google, or who would rather not
             // use them (#213). Quieter than the two above: a text button.
-            Button {
-                emailSignIn = model.emailSignIn()
-            } label: {
-                Text("Continue with email")
-                    .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44)
+            if emailSignIn {
+                Button {
+                    emailFlow = model.emailSignIn()
+                } label: {
+                    Text("Continue with email")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.white)
+                .disabled(model.state == .signingIn)
+                .padding(.top, 8)
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(.white)
-            .disabled(model.state == .signingIn)
-            .padding(.top, 8)
 
             #if DEBUG && targetEnvironment(simulator)
             // Sign in with Apple cannot work in the simulator (#206). Debug

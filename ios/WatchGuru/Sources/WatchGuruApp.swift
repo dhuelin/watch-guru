@@ -54,7 +54,7 @@ struct WatchGuruApp: App {
                     case .checking:
                         ProgressView()
                     case .signedOut, .signingIn, .failed:
-                        SignInView(model: session.signIn)
+                        SignInView(model: session.signIn, emailSignIn: session.update.emailSignIn)
                     }
                 }
             }

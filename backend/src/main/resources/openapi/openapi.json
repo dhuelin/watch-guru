@@ -3468,6 +3468,10 @@
           "android" : {
             "$ref" : "#/components/schemas/AppVersionResponse"
           },
+          "emailSignIn" : {
+            "type" : "boolean",
+            "description" : "Whether sign-in with email and password works (#213): true once the backend can mail its codes. Absent from older backends, which apps read as false and so hide the option."
+          },
           "ios" : {
             "$ref" : "#/components/schemas/AppVersionResponse"
           }

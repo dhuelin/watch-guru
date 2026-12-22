@@ -1,5 +1,7 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.mail.MailProperties;
+
 import com.dhuelin.dev.watchguru.api.dto.Responses;
 import com.dhuelin.dev.watchguru.config.AdsProperties;
 import com.dhuelin.dev.watchguru.config.AppVersionProperties;
@@ -32,10 +34,12 @@ public class AppConfigController {
 
     private final AppVersionProperties versions;
     private final AdsProperties ads;
+    private final MailProperties mail;
 
-    public AppConfigController(AppVersionProperties versions, AdsProperties ads) {
+    public AppConfigController(AppVersionProperties versions, AdsProperties ads, MailProperties mail) {
         this.versions = versions;
         this.ads = ads;
+        this.mail = mail;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -45,7 +49,9 @@ public class AppConfigController {
     @ApiResponse(responseCode = "200", description = "The versions; a missing value means any version is fine")
     public ResponseEntity<Responses.AppConfigResponse> config() {
         Responses.AppConfigResponse body = new Responses.AppConfigResponse(
-                platform(versions.ios()), platform(versions.android()), ads.enabled());
+                platform(versions.ios()), platform(versions.android()), ads.enabled(),
+                // Email sign-in only once its codes can be mailed (#213).
+                mail.configured() || mail.logCodes());
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(CACHE).cachePublic()).body(body);
     }
 

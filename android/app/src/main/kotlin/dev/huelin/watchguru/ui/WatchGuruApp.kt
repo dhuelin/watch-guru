@@ -81,6 +81,7 @@ fun WatchGuruApp() {
     val authState by signIn.state.collectAsStateWithLifecycle()
     val appleSigningIn by signIn.appleSigningIn.collectAsStateWithLifecycle()
     val emailSignIn by signIn.emailSignIn.collectAsStateWithLifecycle()
+    val emailSignInAvailable by signIn.emailSignInAvailable.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     when (val state = authState) {
@@ -107,7 +108,8 @@ fun WatchGuruApp() {
                 null
             },
             appleSigningIn = appleSigningIn,
-            onSignInWithEmail = signIn::openEmailSignIn,
+            // Only once the backend can mail the codes (#213).
+            onSignInWithEmail = if (emailSignInAvailable) signIn::openEmailSignIn else null,
         )
     }
 

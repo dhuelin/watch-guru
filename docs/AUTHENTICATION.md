@@ -138,6 +138,12 @@ Why it is built this way:
   `Mailer` interface, so changing provider is one class. Texts in the five app
   languages, picked from `Accept-Language`, in `CodeMails`.
 
+The apps show "Continue with email" only once `GET /api/v1/app-config`
+says `emailSignIn: true`, which the backend does once it has a Resend key
+(or logs codes locally). A backend without the key, or one older than this
+feature, keeps the option hidden, so nobody waits for a code that never
+comes.
+
 ### Setting up the mail, once
 
 1. Create a Resend account, add the domain `moonwiselabs.com`, and add the
