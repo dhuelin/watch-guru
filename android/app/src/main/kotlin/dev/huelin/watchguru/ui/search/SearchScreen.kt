@@ -1,8 +1,8 @@
 package dev.huelin.watchguru.ui.search
 
-import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +50,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
@@ -72,9 +78,9 @@ import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SelectionMark
 import dev.huelin.watchguru.ui.components.SelectionTopBar
-import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
+import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
@@ -99,6 +105,27 @@ fun SearchScreen(
     // Ticked results while selecting (#159), else null.
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // The keyboard goes once the results are in use: on the search key, on a
+    // scroll, and when selecting starts, so the whole list and the selection
+    // bar show. The query stays.
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun hideKeyboard() {
+        keyboard?.hide()
+        focusManager.clearFocus()
+    }
+    val hideKeyboardOnScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f) hideKeyboard()
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(selection != null) {
+        if (selection != null) hideKeyboard()
+    }
 
     // Back leaves selection before it leaves the screen.
     BackHandler(enabled = selection != null) { viewModel.clearSelection() }
@@ -165,7 +192,7 @@ fun SearchScreen(
                             SearchBarDefaults.InputField(
                                 query = query,
                                 onQueryChange = viewModel::onQueryChanged,
-                                onSearch = {},
+                                onSearch = { hideKeyboard() },
                                 expanded = false,
                                 onExpandedChange = {},
                                 placeholder = { Text(stringResource(R.string.search_hint)) },
@@ -204,7 +231,7 @@ fun SearchScreen(
             when {
                 content != null && layout == CollectionLayout.GRID -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 96.dp),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().nestedScroll(hideKeyboardOnScroll),
                     contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -233,7 +260,8 @@ fun SearchScreen(
 
                 content != null -> LazyColumn(
                     // A readable width on a tablet, centred.
-                    modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
+                    modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp)
+                        .nestedScroll(hideKeyboardOnScroll),
                     contentPadding = RowCardList.contentPadding,
                     verticalArrangement = RowCardList.spacing,
                 ) {

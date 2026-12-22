@@ -102,6 +102,9 @@ struct SearchView: View {
                 .contentMargins(.horizontal, sizeClass == .regular ? ListWidth.regularMargin : 0, for: .scrollContent)
             }
         }
+        // A scroll through the results puts the keyboard away, as in Music
+        // and Mail; the query and the scope bar stay.
+        .scrollDismissesKeyboard(.immediately)
         .searchable(text: $model.query, isPresented: $searchPresented, prompt: "Search films and series")
         // The scope bar hides with the search; a scope left on would narrow
         // trending with nothing on screen saying why.
@@ -159,6 +162,13 @@ struct SearchView: View {
                     apply(status, to: Array(selection.values), model: model)
                 }
             }
+        }
+        // Selecting is done with the results, not the keyboard: it goes,
+        // so the action bar and the whole list show, as in Photos. The
+        // search itself stays, so the selection can still grow from another
+        // query with a tap in the box.
+        .onChange(of: selecting) { _, isSelecting in
+            if isSelecting { dismissKeyboard() }
         }
         .animation(.snappy(duration: 0.2), value: selecting)
         .sensoryFeedback(.success, trigger: statusChanges)
@@ -444,6 +454,12 @@ struct SearchView: View {
         } else {
             selection[hit.providerTitle] = hit
         }
+    }
+
+    /// Ends editing in the search field without cancelling the search.
+    /// `searchFocused` would do it, but needs iOS 18.
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private func endSelecting() {
