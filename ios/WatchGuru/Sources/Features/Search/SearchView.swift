@@ -155,12 +155,18 @@ struct SearchView: View {
             }
         }
         // The selection's actions take the tab bar's place, as in Photos.
-        .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
+        // Not during a search: on iOS 26 the search box lives in the tab bar
+        // and the navigation bar (with Done) hides, so hiding the tab bar
+        // too left no way to change the query or stop selecting (#355).
+        .toolbar(selecting && !searchPresented ? .hidden : .automatic, for: .tabBar)
         .safeAreaInset(edge: .bottom) {
             if selecting {
-                SelectionActionBar(count: selection.count) { status in
-                    apply(status, to: Array(selection.values), model: model)
-                }
+                SelectionActionBar(
+                    count: selection.count,
+                    set: { status in apply(status, to: Array(selection.values), model: model) },
+                    // Done in reach while the navigation bar is hidden.
+                    done: searchPresented ? { endSelecting() } : nil
+                )
             }
         }
         // Selecting is done with the results, not the keyboard: it goes,
