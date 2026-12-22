@@ -232,6 +232,11 @@ watch-guru:
     # characters. With it, the Worker's requests are budgeted per visitor
     # rather than all together. Unset: per address, as for anyone else.
     key: ${WATCH_GURU_WEB_KEY:}
+  admin:
+    # Owner-only usage totals at GET /api/v1/admin/stats (#322), sent in the
+    # X-Watch-Guru-Admin-Key header by tools/stats.sh. At least 32 characters;
+    # unset, the endpoint is a 404 for everyone.
+    stats-key: ${WATCH_GURU_ADMIN_STATS_KEY:}
   app-versions:
     # Update prompt (#327). Below minimum an app shows only "Update Watch
     # Guru"; below recommended it suggests updating once per version. Blank:

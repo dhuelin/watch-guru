@@ -216,6 +216,7 @@ one step in place of the `Roll out` step:
 | `WATCH_GURU_CREDENTIALS_KEY_ID` / `_RETIRED_KEYS` | Which key the secret above is (default `primary`), and older keys kept only to open rows during a rotation, as `id:base64` pairs separated by commas. A malformed entry stops startup, rather than quietly disconnecting everyone whose token it sealed. |
 | `WATCH_GURU_PUBLIC_BASE_URL` | Where this service is reachable from outside, e.g. `https://api.watch-guru.dev`. The media-server webhook URLs and the Trakt OAuth redirect are built from it. Unset, it is derived from the incoming request, which is right in development and wrong behind a proxy that does not forward the original host — and a webhook URL that is wrong in that way fails silently, because Plex reports nothing for a URL that resolves to nothing. |
 | `WATCH_GURU_WEB_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). The same value as the website Worker's `WEB_KEY` secret; with it, public profile pages are rate-limited per visitor instead of all of Cloudflare together. See [`website/README.md`](../website/README.md). |
+| `WATCH_GURU_ADMIN_STATS_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). Opens the owner-only usage totals at `/api/v1/admin/stats`, read with `tools/stats.sh`; unset, that endpoint is a 404. See [`ANALYTICS.md`](ANALYTICS.md#reading-the-numbers-322). |
 
 ### Retiring old app versions
 
