@@ -215,11 +215,14 @@ public class ApiMapper {
                 progress);
     }
 
-    public Responses.SeriesProgress toSeriesProgress(SeriesProgressCounts counts) {
+    /** @param next the episode to watch next, or null for none */
+    public Responses.SeriesProgress toSeriesProgress(SeriesProgressCounts counts, Episode next) {
         return new Responses.SeriesProgress(
                 (int) counts.watchedEpisodes(),
                 (int) counts.airedEpisodes(),
-                counts.percentComplete());
+                counts.percentComplete(),
+                next == null ? null : next.getSeasonNumber(),
+                next == null ? null : next.getEpisodeNumber());
     }
 
     public Responses.EpisodeResponse toEpisode(Episode episode, boolean watched, int watchCount) {

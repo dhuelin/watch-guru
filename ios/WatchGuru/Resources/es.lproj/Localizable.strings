@@ -1009,3 +1009,5 @@
 "Your Plex Watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Tu watchlist de Plex está llena, así que algunos títulos no se pudieron añadir allí. No se quitó nada de tus Pendientes aquí.";
 "Some titles could not be matched between Plex and Watch Guru and were left out." = "Algunos títulos no se pudieron emparejar entre Plex y Watch Guru y se omitieron.";
 "The last Watchlist sync with Plex did not work. The next sync tries again." = "La última sincronización de Pendientes con Plex no funcionó. La próxima lo volverá a intentar.";
+"S%lld E%lld" = "T%1$lld E%2$lld";
+"Next: season %lld, episode %lld" = "Siguiente: temporada %1$lld, episodio %2$lld";

@@ -74,6 +74,8 @@ class WatchlistControllerSecurityTest {
     @MockitoBean
     private EpisodeRepository episodes;
     @MockitoBean
+    private com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository episodeWatches;
+    @MockitoBean
     private CurrentUserService currentUser;
     @MockitoBean
     private ApiMapper mapper;

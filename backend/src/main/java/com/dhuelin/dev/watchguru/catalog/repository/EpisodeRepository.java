@@ -31,6 +31,20 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
             """)
     List<Episode> findAiredByTitleId(@Param("titleId") Long titleId);
 
+    /**
+     * {@link #findAiredByTitleId} for several series in one query, grouped by
+     * series and in broadcast order within each. Backs the library rows' next
+     * episode (#289), which would otherwise cost a query per row.
+     */
+    @Query("""
+            select e from Episode e
+            where e.title.id in :titleIds
+              and e.airDate is not null
+              and e.airDate <= current_date
+            order by e.title.id asc, e.seasonNumber asc, e.episodeNumber asc
+            """)
+    List<Episode> findAiredByTitleIds(@Param("titleIds") Collection<Long> titleIds);
+
     @Query("""
             select count(e) from Episode e
             where e.title.id = :titleId

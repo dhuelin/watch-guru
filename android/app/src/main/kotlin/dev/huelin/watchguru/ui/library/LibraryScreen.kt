@@ -57,6 +57,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
+import dev.huelin.watchguru.api.models.SeriesProgress
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.CollectionLayout
@@ -299,13 +300,20 @@ private fun LibraryPosterCell(
             )
         }
 
-        // Null for films, which have no episode progress.
+        // Null for films, which have no episode progress. Where they are, if
+        // a series is under way (the strip on the poster shows how far);
+        // otherwise the count.
         item.progress?.takeIf { !completed }?.let { progress ->
+            val next = progress.nextPosition()
             Text(
-                text = stringResource(R.string.library_progress_short, progress.watchedEpisodes, progress.airedEpisodes),
+                text = next?.short
+                    ?: stringResource(R.string.library_progress_short, progress.watchedEpisodes, progress.airedEpisodes),
                 style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (next != null) FontWeight.SemiBold else null,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 1.dp),
+                modifier = Modifier
+                    .padding(top = 1.dp)
+                    .then(if (next != null) Modifier.semantics { contentDescription = next.spoken } else Modifier),
             )
         }
     }
@@ -364,6 +372,18 @@ private fun LibraryRow(
 
                 if (progress != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        progress.nextPosition()?.let { next ->
+                            Text(
+                                text = next.short,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .clearAndSetSemantics { contentDescription = next.spoken },
+                            )
+                        }
                         LinearProgressIndicator(
                             progress = { progress.watchedEpisodes.toFloat() / progress.airedEpisodes },
                             modifier = Modifier
@@ -446,4 +466,21 @@ private fun labelFor(status: WatchlistControllerApi.StatusListWatchlist): Int = 
     WatchlistControllerApi.StatusListWatchlist.COMPLETED -> R.string.status_completed
     WatchlistControllerApi.StatusListWatchlist.ON_HOLD -> R.string.status_on_hold
     WatchlistControllerApi.StatusListWatchlist.DROPPED -> R.string.status_dropped
+}
+
+/** Where somebody is in a series: "S2 E5" to read, and in full to hear. */
+private class NextPosition(val short: String, val spoken: String)
+
+/**
+ * The episode Up Next offers, as season and episode (#289). Null when the
+ * server sent none: not being watched, caught up, or an older server.
+ */
+@Composable
+private fun SeriesProgress.nextPosition(): NextPosition? {
+    val season = nextSeasonNumber ?: return null
+    val episode = nextEpisodeNumber ?: return null
+    return NextPosition(
+        short = stringResource(R.string.library_next_episode, season, episode),
+        spoken = stringResource(R.string.library_next_episode_spoken, season, episode),
+    )
 }

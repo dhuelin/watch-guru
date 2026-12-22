@@ -10,17 +10,23 @@ import Foundation
 public struct SeriesProgress: Sendable, Codable, Hashable {
 
     public var airedEpisodes: Int
+    public var nextEpisodeNumber: Int?
+    public var nextSeasonNumber: Int?
     public var percentComplete: Int
     public var watchedEpisodes: Int
 
-    public init(airedEpisodes: Int, percentComplete: Int, watchedEpisodes: Int) {
+    public init(airedEpisodes: Int, nextEpisodeNumber: Int? = nil, nextSeasonNumber: Int? = nil, percentComplete: Int, watchedEpisodes: Int) {
         self.airedEpisodes = airedEpisodes
+        self.nextEpisodeNumber = nextEpisodeNumber
+        self.nextSeasonNumber = nextSeasonNumber
         self.percentComplete = percentComplete
         self.watchedEpisodes = watchedEpisodes
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case airedEpisodes
+        case nextEpisodeNumber
+        case nextSeasonNumber
         case percentComplete
         case watchedEpisodes
     }
@@ -30,6 +36,8 @@ public struct SeriesProgress: Sendable, Codable, Hashable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(airedEpisodes, forKey: .airedEpisodes)
+        try container.encodeIfPresent(nextEpisodeNumber, forKey: .nextEpisodeNumber)
+        try container.encodeIfPresent(nextSeasonNumber, forKey: .nextSeasonNumber)
         try container.encode(percentComplete, forKey: .percentComplete)
         try container.encode(watchedEpisodes, forKey: .watchedEpisodes)
     }

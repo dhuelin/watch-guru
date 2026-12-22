@@ -205,11 +205,20 @@ public final class Responses {
     ) {
     }
 
-    /** The counts a library row needs, and nothing more. */
+    /**
+     * The counts a library row needs, and where the person is (#289).
+     *
+     * <p>The next episode is the one Up Next offers ({@code NextEpisode}),
+     * and only for a series being watched: a finished one says "Watched", and
+     * one not started yet has no place to show. Optional, both numbers, so an
+     * older app's offline snapshot still decodes.
+     */
     public record SeriesProgress(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int watchedEpisodes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int airedEpisodes,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int percentComplete
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int percentComplete,
+            Integer nextSeasonNumber,
+            Integer nextEpisodeNumber
     ) {
     }
 

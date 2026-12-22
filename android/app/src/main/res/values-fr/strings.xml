@@ -790,6 +790,8 @@
     <!-- Library row: episodes still to watch. -->
     <string name="library_episodes_left">Encore %1$d</string>
     <string name="library_progress_short">%1$d sur %2$d vus</string>
+    <string name="library_next_episode">S%1$d É%2$d</string>
+    <string name="library_next_episode_spoken">Suivant : saison %1$d, épisode %2$d</string>
     <string name="region_suggested">Suggestions</string>
     <string name="region_all">Tous les pays</string>
     <string name="region_no_match">Aucun pays ne correspond à « %1$s »</string>
