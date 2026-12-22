@@ -38,6 +38,9 @@ class LikesViewModel @Inject constructor(
     private var exhausted = false
     private var loadingMore = false
 
+    /** Bumped by each [load], so a page asked for before a refresh is dropped. */
+    private var generation = 0
+
     init {
         load()
     }
@@ -45,6 +48,8 @@ class LikesViewModel @Inject constructor(
     fun load() {
         nextPage = 0
         exhausted = false
+        generation++
+        loadingMore = false
         val current = _items.value.contentOrNull()
         _items.value = if (current != null) UiState.Refreshing(current) else UiState.Loading
         viewModelScope.launch {
@@ -69,8 +74,10 @@ class LikesViewModel @Inject constructor(
         val shown = (_items.value as? UiState.Content)?.value ?: return
         if (exhausted || loadingMore) return
         loadingMore = true
+        val asked = generation
         viewModelScope.launch {
             val result = social.likes(nextPage)
+            if (asked != generation) return@launch
             if (result is ApiResult.Success) {
                 nextPage++
                 exhausted = result.value.size < LIKES_PAGE_SIZE
