@@ -23,6 +23,7 @@ docs/CreateQuiz.md
 docs/DayBucket.md
 docs/EpisodeResponse.md
 docs/ExchangeToken.md
+docs/ExportControllerApi.md
 docs/FavouriteTitleResponse.md
 docs/FavouritesControllerApi.md
 docs/FeedItemResponse.md
@@ -145,6 +146,7 @@ settings.gradle
 src/main/kotlin/dev/huelin/watchguru/api/apis/AppConfigControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/AuthenticationApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/CastControllerApi.kt
+src/main/kotlin/dev/huelin/watchguru/api/apis/ExportControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/FavouritesControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/ImportControllerApi.kt
 src/main/kotlin/dev/huelin/watchguru/api/apis/ListsControllerApi.kt
@@ -297,6 +299,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/WrapTitleResponse.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/AppConfigControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/AuthenticationApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/CastControllerApiTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/apis/ExportControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/FavouritesControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/ImportControllerApiTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/apis/ListsControllerApiTest.kt

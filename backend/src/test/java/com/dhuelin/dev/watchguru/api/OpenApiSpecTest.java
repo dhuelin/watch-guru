@@ -96,7 +96,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         PublicProfileController.class,
         CastController.class,
         AuthController.class,
-        AppConfigController.class})
+        AppConfigController.class,
+        ExportController.class})
 @Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class,
         OpenApiConfig.class, OpenApiSpecTest.SpecTestConfig.class})
 // @WebMvcTest applies only a fixed list of auto-configurations, and springdoc
@@ -142,6 +143,12 @@ class OpenApiSpecTest {
             return new ImportProperties(50, java.time.Duration.ofSeconds(20));
         }
 
+        /** ExportController's clock. */
+        @Bean
+        java.time.Clock clock() {
+            return java.time.Clock.systemUTC();
+        }
+
         /** A record, so it is supplied rather than mocked. */
         @Bean
         com.dhuelin.dev.watchguru.config.AppVersionProperties appVersionProperties() {
@@ -170,6 +177,7 @@ class OpenApiSpecTest {
     @MockitoBean private TitleRepository titleRepository;
     @MockitoBean private WatchlistItemRepository watchlistItemRepository;
     @MockitoBean private ApiMapper apiMapper;
+    @MockitoBean private com.dhuelin.dev.watchguru.tracking.export.DataExport dataExport;
     @MockitoBean private WatchlistService watchlistService;
     @MockitoBean private CurrentUserService currentUserService;
     @MockitoBean private StatsService statsService;
