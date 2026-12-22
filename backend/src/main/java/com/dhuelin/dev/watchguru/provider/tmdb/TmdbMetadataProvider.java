@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.provider.tmdb;
 
+import com.dhuelin.dev.watchguru.catalog.domain.Anime;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.config.TmdbProperties;
 import com.dhuelin.dev.watchguru.provider.MetadataProvider;
@@ -364,6 +365,31 @@ public class TmdbMetadataProvider implements MetadataProvider {
         }
         List<ProviderTitleSummary> summaries = response.results().stream()
                 .map(result -> toSummary(result, titleType))
+                .filter(Objects::nonNull)
+                .toList();
+        return new ProviderSearchPage(summaries, response.page(), response.totalPages(), response.totalResults());
+    }
+
+    @Override
+    public ProviderSearchPage popularAnime(int page, String language) {
+        requireToken();
+        TmdbResponses.MultiSearch response = get(uriBuilder -> uriBuilder
+                        .path("/discover/{type}")
+                        .queryParam("page", Math.max(page, 1))
+                        .queryParam("language", language(language))
+                        .queryParam("include_adult", false)
+                        .queryParam("sort_by", "popularity.desc")
+                        .queryParam("vote_count.gte", 100)
+                        .queryParam("with_genres", Anime.ANIMATION_GENRE)
+                        .queryParam("with_original_language", Anime.LANGUAGE)
+                        .build(TitleType.TV_SERIES.tmdbPath()),
+                TmdbResponses.MultiSearch.class,
+                "anime");
+        if (response == null || response.results() == null) {
+            return new ProviderSearchPage(List.of(), page, 0, 0);
+        }
+        List<ProviderTitleSummary> summaries = response.results().stream()
+                .map(result -> toSummary(result, TitleType.TV_SERIES))
                 .filter(Objects::nonNull)
                 .toList();
         return new ProviderSearchPage(summaries, response.page(), response.totalPages(), response.totalResults());

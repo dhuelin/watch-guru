@@ -114,6 +114,7 @@ Class | Method | HTTP request | Description
 *TasteControllerAPI* | [**recordTasteSwipe**](docs/TasteControllerAPI.md#recordtasteswipe) | **POST** /api/v1/me/taste/swipes | 
 *TasteControllerAPI* | [**undoTasteSwipe**](docs/TasteControllerAPI.md#undotasteswipe) | **DELETE** /api/v1/me/taste/swipes/{titleType}/{providerId} | 
 *TasteControllerAPI* | [**updateTastePreferences**](docs/TasteControllerAPI.md#updatetastepreferences) | **PUT** /api/v1/me/taste/preferences | 
+*TitleControllerAPI* | [**getPopularAnime**](docs/TitleControllerAPI.md#getpopularanime) | **GET** /api/v1/titles/anime | 
 *TitleControllerAPI* | [**getSeasons**](docs/TitleControllerAPI.md#getseasons) | **GET** /api/v1/titles/{titleId}/seasons | 
 *TitleControllerAPI* | [**getTitle**](docs/TitleControllerAPI.md#gettitle) | **GET** /api/v1/titles/{titleId} | 
 *TitleControllerAPI* | [**getTrending**](docs/TitleControllerAPI.md#gettrending) | **GET** /api/v1/titles/trending | 

@@ -2860,6 +2860,43 @@
         "tags" : [ "streaming-controller" ]
       }
     },
+    "/api/v1/titles/anime" : {
+      "get" : {
+        "operationId" : "getPopularAnime",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1,
+            "maximum" : 500,
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "language",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "title-controller" ]
+      }
+    },
     "/api/v1/titles/import" : {
       "post" : {
         "operationId" : "importTitle",

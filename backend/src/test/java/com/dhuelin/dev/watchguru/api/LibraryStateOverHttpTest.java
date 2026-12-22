@@ -150,4 +150,18 @@ class LibraryStateOverHttpTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results[0].library.itemId").value(item.getId()));
     }
+
+    @Test
+    @DisplayName("popular anime is a search page, each hit flagged as anime (#263)")
+    void popularAnime() throws Exception {
+        ProviderTitleSummary frieren = new ProviderTitleSummary(209867L, TitleType.TV_SERIES, "Frieren", null, null,
+                null, null, null, "ja", null, null, null, false, List.of(16L, 10765L));
+        when(catalog.popularAnime(anyInt(), any())).thenReturn(new ProviderSearchPage(
+                List.of(frieren, hit(1L, TitleType.TV_SERIES)), 1, 1, 2));
+
+        mvc.perform(get("/api/v1/titles/anime").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[0].anime").value(true))
+                .andExpect(jsonPath("$.results[1].anime").value(false));
+    }
 }

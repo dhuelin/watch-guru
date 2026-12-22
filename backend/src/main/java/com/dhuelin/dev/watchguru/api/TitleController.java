@@ -101,6 +101,17 @@ public class TitleController {
         return withLibrary(catalog.trending(page, providerLanguage(language)));
     }
 
+    /**
+     * Popular anime series (#263): what Search's Anime filter shows before
+     * anything is typed, as trending is without it.
+     */
+    @GetMapping("/anime")
+    @Operation(operationId = "getPopularAnime")
+    public Responses.SearchResponse popularAnime(@RequestParam(defaultValue = "1") @Min(1) @Max(MAX_PAGE) int page,
+                                                 @RequestParam(required = false) @LanguageTag String language) {
+        return withLibrary(catalog.popularAnime(page, providerLanguage(language)));
+    }
+
     /** Live search against the metadata provider; nothing is persisted. */
     @GetMapping("/search")
     @Operation(operationId = "searchTitles")
