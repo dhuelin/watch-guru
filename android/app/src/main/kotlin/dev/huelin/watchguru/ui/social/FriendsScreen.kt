@@ -412,7 +412,6 @@ private fun ProfileAndSearch(
                     likes = likes,
                     onToggleLike = onToggleLike,
                     onOpenRecommendations = onOpenRecommendations,
-                    onOpenLikes = onOpenLikes,
                     onOpenTitle = onOpenTitle,
                     onOpenUser = onOpenUser,
                     onEditProfile = onEditProfile,
