@@ -60,18 +60,34 @@ class RecommendationsViewModel @Inject constructor(
         load()
     }
 
+    /** A pull to refresh in flight, with the rows still on screen (#343). */
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
+    /** Answers from a load or page that a newer load replaced are dropped. */
+    private var generation = 0
+
+    /**
+     * The first page again. Rows already on screen stay while it loads (a
+     * pull to refresh), and stay if it fails; a first load shows the error.
+     */
     fun load() {
+        val gen = ++generation
         nextPage = 0
         exhausted = false
-        _items.value = UiState.Loading
+        loadingMore = false
+        if (_items.value is UiState.Content) _refreshing.value = true else _items.value = UiState.Loading
         viewModelScope.launch {
-            _items.value = when (val result = social.recommendations(0)) {
+            val result = social.recommendations(0)
+            if (gen != generation) return@launch
+            _refreshing.value = false
+            when (result) {
                 is ApiResult.Success -> {
                     nextPage = 1
                     exhausted = result.value.size < PAGE_SIZE
-                    if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
+                    _items.value = if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
                 }
-                is ApiResult.Failure -> UiState.Error(result)
+                is ApiResult.Failure -> if (_items.value !is UiState.Content) _items.value = UiState.Error(result)
             }
             // Finished even if the screen is left at once, so the badge the
             // Friends tab reads on coming back is already cleared.
@@ -85,8 +101,10 @@ class RecommendationsViewModel @Inject constructor(
         val shown = (_items.value as? UiState.Content)?.value ?: return
         if (exhausted || loadingMore) return
         loadingMore = true
+        val gen = generation
         viewModelScope.launch {
             val result = social.recommendations(nextPage)
+            if (gen != generation) return@launch
             if (result is ApiResult.Success) {
                 nextPage++
                 exhausted = result.value.size < PAGE_SIZE

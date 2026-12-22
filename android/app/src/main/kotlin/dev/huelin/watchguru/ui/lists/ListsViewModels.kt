@@ -264,8 +264,12 @@ class SharedListViewModel @Inject constructor(
         refresh()
     }
 
+    private var loading: Job? = null
+
+    /** The newest request wins, so two quick pulls cannot answer out of order. */
     fun refresh() {
-        viewModelScope.launch {
+        loading?.cancel()
+        loading = viewModelScope.launch {
             val current = _list.value.contentOrNull()
             if (current != null) _list.value = UiState.Refreshing(current)
             _list.value = when (val result = repository.shared(token)) {

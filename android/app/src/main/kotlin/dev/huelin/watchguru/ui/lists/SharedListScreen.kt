@@ -37,6 +37,8 @@ import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.PullScrollable
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SkeletonList
@@ -78,23 +80,27 @@ fun SharedListScreen(
             )
         },
     ) { padding ->
-        when (val s = state) {
-            is UiState.Loading -> SkeletonList(modifier = Modifier.padding(padding))
-            // Taken back or deleted: trying again cannot help.
-            is UiState.Error -> if (s.failure is ApiResult.Failure.NotFound) {
-                FullScreenMessage(
-                    icon = Icons.Outlined.LinkOff,
-                    message = stringResource(R.string.lists_no_longer_shared) + "\n" +
-                        stringResource(R.string.lists_no_longer_shared_detail),
-                    modifier = Modifier.padding(padding),
-                )
-            } else {
-                ErrorView(s.failure, Modifier.padding(padding), onRetry = viewModel::refresh)
-            }
-            is UiState.Empty -> Unit
-            is UiState.Content, is UiState.Refreshing -> {
-                val current = list ?: return@Scaffold
-                SharedItems(current, Modifier.padding(padding), onOpenTitle)
+        PullToRefresh(state = state, onRefresh = viewModel::refresh, modifier = Modifier.padding(padding)) {
+            when (val s = state) {
+                is UiState.Loading -> SkeletonList()
+                // Taken back or deleted: trying again cannot help, though a
+                // pull may still find it shared again.
+                is UiState.Error -> PullScrollable {
+                    if (s.failure is ApiResult.Failure.NotFound) {
+                        FullScreenMessage(
+                            icon = Icons.Outlined.LinkOff,
+                            message = stringResource(R.string.lists_no_longer_shared) + "\n" +
+                                stringResource(R.string.lists_no_longer_shared_detail),
+                        )
+                    } else {
+                        ErrorView(s.failure, onRetry = viewModel::refresh)
+                    }
+                }
+                is UiState.Empty -> Unit
+                is UiState.Content, is UiState.Refreshing -> {
+                    val current = list ?: return@PullToRefresh
+                    SharedItems(current, Modifier, onOpenTitle)
+                }
             }
         }
     }

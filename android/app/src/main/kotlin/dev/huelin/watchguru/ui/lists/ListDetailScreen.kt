@@ -75,6 +75,8 @@ import dev.huelin.watchguru.api.models.ListItemResponse
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.PullScrollable
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SkeletonList
@@ -203,26 +205,31 @@ fun ListDetailScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        when (val s = state) {
-            is UiState.Loading -> SkeletonList(modifier = Modifier.padding(padding))
-            is UiState.Error -> ErrorView(s.failure, Modifier.padding(padding), onRetry = viewModel::refresh)
-            is UiState.Empty -> Unit
-            is UiState.Content, is UiState.Refreshing -> {
-                val current = list ?: return@Scaffold
-                if (current.items.isEmpty()) {
-                    FullScreenMessage(
-                        icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
-                        message = stringResource(R.string.lists_no_titles),
-                        modifier = Modifier.padding(padding),
-                    )
-                } else {
-                    ListItems(
-                        list = current,
-                        modifier = Modifier.padding(padding),
-                        onOpenTitle = onOpenTitle,
-                        onNote = { noteForId = it.titleId },
-                        viewModel = viewModel,
-                    )
+        // Pulled like the other lists (#343); a pull while reordering does
+        // nothing, as the drag holds the gesture.
+        PullToRefresh(state = state, onRefresh = viewModel::refresh, modifier = Modifier.padding(padding)) {
+            when (val s = state) {
+                is UiState.Loading -> SkeletonList()
+                is UiState.Error -> PullScrollable { ErrorView(s.failure, onRetry = viewModel::refresh) }
+                is UiState.Empty -> Unit
+                is UiState.Content, is UiState.Refreshing -> {
+                    val current = list ?: return@PullToRefresh
+                    if (current.items.isEmpty()) {
+                        PullScrollable {
+                            FullScreenMessage(
+                                icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
+                                message = stringResource(R.string.lists_no_titles),
+                            )
+                        }
+                    } else {
+                        ListItems(
+                            list = current,
+                            modifier = Modifier,
+                            onOpenTitle = onOpenTitle,
+                            onNote = { noteForId = it.titleId },
+                            viewModel = viewModel,
+                        )
+                    }
                 }
             }
         }

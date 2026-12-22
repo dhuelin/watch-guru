@@ -53,6 +53,26 @@ colour-blind users, and because a coloured dot with no legend is a puzzle.
 | `ON_HOLD` | `pause.circle` | `pause_circle` |
 | `DROPPED` | `xmark.circle` | `cancel` |
 
+**Actions** use the outlined form of their state's icon (the filled form says
+the state is on), so "Mark watched" and a watched title share one shape. Each
+action keeps its icon everywhere it appears: buttons, swipe actions, long-press
+menus and the selection bar (#337).
+
+| Action | SF Symbol (iOS) | Material icon (Android) |
+|---|---|---|
+| Mark watched | `checkmark.circle` | `Outlined.CheckCircle` |
+| Mark all up to here | `checkmark.circle.badge.checkmark` | menu text only |
+| Mark unwatched | `circle` | an empty circle |
+| Add to watchlist | `bookmark` | `Outlined.BookmarkAdd` (`BookmarkBorder` in the selection bar) |
+| Not interested (taste setup) | `xmark` | `Outlined.Close` |
+| Add to list | `text.badge.plus` | `AutoMirrored.Outlined.PlaylistAdd` |
+| Recommend | `paperplane` | `AutoMirrored.Outlined.Send` |
+| Share | `square.and.arrow.up` | `Outlined.Share` |
+| Remove / Delete | `trash` | `Outlined.Delete` |
+
+A tick inside a list or a fixed round button (a ticked episode, a chosen
+season, "In your library") is the plain `checkmark` / `Check`, not an action.
+
 ## Colour
 
 Roles, not values. Each platform resolves them its own way, and both must work
@@ -328,8 +348,8 @@ screen is not a loading state; it is the absence of one.
   only for a short action inside a button or a sheet.
 - **Refresh** — the main lists can be pulled to refresh on both platforms,
   including their empty and error states: Up Next, Coming up, Library,
-  Lists, History and the Friends feed. iOS also has it on list details,
-  shared lists and recommendations; Android follows in #343. The indicator
+  Lists, History and the Friends feed, and also list details, shared lists,
+  recommendations, quizzes and people lists (Android since #343). The indicator
   shows only for a pull; quiet refreshes (return to the tab, after a sync)
   never show one.
 - **Error** — says what failed and what still works. Distinguish "we couldn't

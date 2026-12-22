@@ -61,6 +61,9 @@ class LibraryViewModel @Inject constructor(
 
     private var loading: Job? = null
 
+    /** The filter the titles on screen were loaded for (#345). */
+    private var shownFilter: WatchlistControllerApi.StatusListWatchlist? = null
+
     fun refresh() {
         // The newest request wins: a sync, a filter change and a return to
         // the tab can all ask at once, and the slower answer must not land
@@ -81,10 +84,11 @@ class LibraryViewModel @Inject constructor(
                 repository.library(status = filter)
             }
             _items.value = when (result) {
-                is ApiResult.Success ->
+                is ApiResult.Success -> {
+                    shownFilter = filter
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
-                // A failed refresh keeps the shelf that is on screen.
-                is ApiResult.Failure -> previous?.let { UiState.Content(it) } ?: UiState.Error(result)
+                }
+                is ApiResult.Failure -> afterFailure(previous, sameFilter = shownFilter == filter, result)
             }
         }
     }
@@ -173,5 +177,15 @@ class LibraryViewModel @Inject constructor(
             }
             if (refused) refresh()
         }
+    }
+
+    internal companion object {
+        /**
+         * What a failed load leaves on screen. A quiet reload of the same
+         * filter keeps the titles already shown; a new filter must not show
+         * the previous filter's titles under its chip, so it shows the error.
+         */
+        fun <T> afterFailure(previous: T?, sameFilter: Boolean, failure: ApiResult.Failure): UiState<T> =
+            if (previous != null && sameFilter) UiState.Content(previous) else UiState.Error(failure)
     }
 }

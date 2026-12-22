@@ -52,6 +52,10 @@ class QuizListViewModel @Inject constructor(
     private var loadingMore = false
     private var generation = 0
 
+    /** A pull to refresh in flight, with the rows still on screen (#343). */
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
     init {
         load()
     }
@@ -80,9 +84,11 @@ class QuizListViewModel @Inject constructor(
         exhausted = false
         loadingMore = false
         if (_items.value is UiState.Error) _items.value = UiState.Loading
+        _refreshing.value = _items.value is UiState.Content
         viewModelScope.launch {
             val result = social.quizzes(titleId, 0, sortParam, _level.value)
             if (gen != generation) return@launch
+            _refreshing.value = false
             when (result) {
                 is ApiResult.Success -> {
                     nextPage = 1
