@@ -2,6 +2,8 @@ package com.dhuelin.dev.watchguru.api;
 
 import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
+import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
+import com.dhuelin.dev.watchguru.security.password.PasswordAuthService;
 import com.dhuelin.dev.watchguru.security.session.SessionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,9 +31,79 @@ import java.time.Instant;
 public class AuthController {
 
     private final SessionService sessions;
+    private final PasswordAuthService passwords;
+    private final ContentLanguage language;
 
-    public AuthController(SessionService sessions) {
+    public AuthController(SessionService sessions, PasswordAuthService passwords, ContentLanguage language) {
         this.sessions = sessions;
+        this.passwords = passwords;
+        this.language = language;
+    }
+
+    /**
+     * Starts signing up with an email address and a password (#213).
+     *
+     * <p>Only mails a six-digit code; the account exists once the code comes
+     * back to {@code /password/verify}. Always 202, whether or not the
+     * address has an account: that is the owner's to learn, by mail.
+     */
+    @PostMapping("/password/sign-up")
+    @Operation(operationId = "signUpWithPassword",
+            summary = "Mail a code to finish signing up with email and password",
+            description = "Checks the password (8 or more characters) and mails a six-digit code to the "
+                    + "address, in the language of Accept-Language. Answers 202 whether or not the "
+                    + "address already has an account.")
+    public ResponseEntity<Void> signUp(@Valid @RequestBody Requests.PasswordCredentials request) {
+        passwords.signUp(request.email(), request.password(), mailLanguage());
+        return ResponseEntity.accepted().build();
+    }
+
+    /** Finishes signing up with the mailed code, and signs in. */
+    @PostMapping("/password/verify")
+    @Operation(operationId = "verifyEmail",
+            summary = "Finish signing up with the mailed code",
+            description = "Creates the account, or adds the password to an existing account with the "
+                    + "same address, and returns a session. The code works for 15 minutes and 5 tries.")
+    public ResponseEntity<Responses.SessionResponse> verify(@Valid @RequestBody Requests.VerifyEmail request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(toResponse(passwords.verify(request.email(), request.code())));
+    }
+
+    /** Signs in with an email address and a password. */
+    @PostMapping("/password/session")
+    @Operation(operationId = "signInWithPassword",
+            summary = "Sign in with email and password",
+            description = "Returns a session. A wrong password and an unknown address are the same 401 "
+                    + "(code invalid_credentials); 10 failures for one address pause it for 15 minutes.")
+    public ResponseEntity<Responses.SessionResponse> signIn(
+            @Valid @RequestBody Requests.PasswordCredentials request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(toResponse(passwords.signIn(request.email(), request.password())));
+    }
+
+    /** Mails a code to set a new password. Always 202. */
+    @PostMapping("/password/reset")
+    @Operation(operationId = "requestPasswordReset",
+            summary = "Mail a code to set a new password",
+            description = "Mails a six-digit code if the address has an account. Answers 202 either way.")
+    public ResponseEntity<Void> requestReset(@Valid @RequestBody Requests.PasswordResetRequest request) {
+        passwords.requestReset(request.email(), mailLanguage());
+        return ResponseEntity.accepted().build();
+    }
+
+    /** Sets a new password with the mailed code, ends every other session, and signs in. */
+    @PostMapping("/password/reset/confirm")
+    @Operation(operationId = "resetPassword",
+            summary = "Set a new password with the mailed code",
+            description = "Sets the password, signs out every other session of the account, and "
+                    + "returns a new session. Also how an Apple or Google account adds a password.")
+    public ResponseEntity<Responses.SessionResponse> reset(@Valid @RequestBody Requests.PasswordReset request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(toResponse(passwords.reset(request.email(), request.code(), request.password())));
+    }
+
+    private String mailLanguage() {
+        return language.ofCurrentRequest().orElse("en");
     }
 
     /**

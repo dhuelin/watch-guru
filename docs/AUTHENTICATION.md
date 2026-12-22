@@ -87,6 +87,64 @@ Where linking is not permitted, the sign-in returns **409** rather than silently
 creating a second account — to the user, a duplicate account is
 indistinguishable from having lost everything they ever tracked.
 
+## Email and password (#213)
+
+For people without Apple or Google, or who would rather not use them. The
+endpoints sit under `/api/v1/auth/password/` and return the same session as
+provider sign-in.
+
+| Step | Endpoint | Answer |
+|---|---|---|
+| Sign up | `POST sign-up {email, password}` | Always 202. Mails a six-digit code, or, if the address already has a password, a note saying so to the owner. No account yet. |
+| Finish signing up | `POST verify {email, code}` | 201 session. Makes the account, or adds the password to the Apple or Google account with that address. |
+| Sign in | `POST session {email, password}` | 201 session, or 401 `invalid_credentials` for a wrong password and an unknown address alike. |
+| Forgot password | `POST reset {email}` | Always 202. Mails a code if the address has an account. |
+| New password | `POST reset/confirm {email, code, password}` | 201 session; every other session of the account ends. |
+
+Errors are problem details with a `code` the apps map to their own words:
+`invalid_email`, `weak_password`, `invalid_code`, `invalid_credentials`,
+`too_many_attempts`, `account_conflict`, `mail_unavailable`.
+
+Why it is built this way:
+
+- **Nothing happens until the address is proven.** A password never lands on
+  an address its owner has not confirmed, so nobody can plant one on somebody
+  else's address and wait for them to arrive with Apple or Google. That also
+  keeps the linking rule above sound: every account's address is verified,
+  however it was made, so Apple or Google sign-in with the same address joins
+  it.
+- **An account whose address was never verified is not handed over** (409
+  `account_conflict`), the same rule as provider linking.
+- **Answers never say whether an address has an account.** Sign-up and reset
+  are always 202, and an unknown address costs the same bcrypt work as a wrong
+  password.
+- **Passwords**: at least 8 characters, at most 72 bytes (bcrypt reads no
+  more, and would cut silently), hashed with bcrypt cost 12, in
+  `password_credential`, one per account. No other rules: length matters,
+  composition rules do not (NIST SP 800-63B).
+- **Codes**: six digits from `SecureRandom`, stored as a salted SHA-256 hash
+  in `email_code`, 15 minutes, 5 tries, one use, and a new one replaces the
+  old. An address gets at most 5 mails an hour. Spent and old codes are
+  deleted nightly.
+- **Guessing**: 10 wrong passwords for one address pause it for 15 minutes
+  (in memory, per machine); the rate limit on `/api/v1/auth/` (20 a minute per
+  address) applies on top.
+- **Mail** goes through [Resend](https://resend.com) behind the small
+  `Mailer` interface, so changing provider is one class. Texts in the five app
+  languages, picked from `Accept-Language`, in `CodeMails`.
+
+### Setting up the mail, once
+
+1. Create a Resend account, add the domain `moonwiselabs.com`, and add the
+   DNS records it shows (SPF, DKIM, and the MX for bounces) in Cloudflare.
+2. Create an API key with sending access only, for that domain.
+3. `fly secrets set WATCH_GURU_MAIL_RESEND_API_KEY=... -a watch-guru-api`.
+4. Sign up in the app with a real address and check that the code arrives,
+   also in the spam folder.
+
+For local development, `WATCH_GURU_MAIL_LOG_CODES=true` logs the codes
+instead of mailing them.
+
 ## Two provider quirks that will bite
 
 **Apple returns the user's name only once.** It appears in the initial

@@ -132,6 +132,12 @@ public class SessionService {
         return issue(user, UUID.randomUUID(), now, false);
     }
 
+    /** As {@link #start}, for the sign-in that made the account (docs/ANALYTICS.md, sign_up). */
+    @Transactional
+    public Session startNew(AppUser user, Instant now) {
+        return issue(user, UUID.randomUUID(), now, true);
+    }
+
     /**
      * Rotates a refresh token.
      *

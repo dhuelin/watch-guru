@@ -53,7 +53,14 @@ Contact: **support@moonwiselabs.com**.
 **Account details, from your sign-in provider.** When you sign in with Google
 or Apple, Watch Guru receives your email address, your display name, and an
 identifier for your account with that provider. It never receives your
-password. Watch Guru has no password of its own.
+password for Google or Apple.
+
+**Your email address and password, if you sign up with them.** Watch Guru
+stores your email address and a one-way hash of your password (bcrypt), never
+the password itself, so nobody at Watch Guru can read it. To check that the
+address is yours, and when you ask to reset your password, the service mails
+you a six-digit code; the code is kept only as a hash and is deleted once
+used, or within about an hour and a quarter.
 
 **Your settings.** Your country (two letters, used to work out which streaming
 services carry a title where you are), your language, and your time zone.
@@ -285,6 +292,10 @@ your Watch Guru account.
 **Google (Firebase)**, for the usage statistics and crash reports described above, as a
 processor working on our behalf. It never receives anything from your Watch
 Guru account.
+
+**Resend**, which delivers the sign-up and password-reset mails, as a
+processor working on our behalf. It receives your email address and the
+mail itself (the code), and nothing else from your account.
 
 **Your hosting and infrastructure providers**, in the ordinary way any online
 service's provider handles data passing through it.

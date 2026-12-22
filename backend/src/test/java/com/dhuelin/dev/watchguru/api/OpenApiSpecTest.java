@@ -173,6 +173,7 @@ class OpenApiSpecTest {
 
     @MockitoBean private CatalogService catalogService;
     @MockitoBean private SessionService sessionService;
+    @MockitoBean private com.dhuelin.dev.watchguru.security.password.PasswordAuthService passwordAuthService;
     @MockitoBean private EpisodeListService episodeListService;
     @MockitoBean private UpNextService upNextService;
     @MockitoBean private com.dhuelin.dev.watchguru.tracking.service.ComingUpService comingUpService;

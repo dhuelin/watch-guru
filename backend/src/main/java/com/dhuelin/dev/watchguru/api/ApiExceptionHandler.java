@@ -163,6 +163,14 @@ public class ApiExceptionHandler {
         return problem;
     }
 
+    /** A refused email sign-in step (#213), with a code the apps map to their own words. */
+    @ExceptionHandler(com.dhuelin.dev.watchguru.security.password.PasswordAuthException.class)
+    ProblemDetail onPasswordAuth(com.dhuelin.dev.watchguru.security.password.PasswordAuthException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(e.status(), e.getMessage());
+        problem.setProperty("code", e.code());
+        return problem;
+    }
+
     @ExceptionHandler(AccountConflictException.class)
     ProblemDetail onAccountConflict(AccountConflictException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());

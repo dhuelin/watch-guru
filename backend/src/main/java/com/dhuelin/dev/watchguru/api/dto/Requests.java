@@ -59,6 +59,29 @@ public final class Requests {
      *                      hex, and put that in the token; the value itself is
      *                      sent only here. See {@code SessionService#exchange}
      */
+    /** Sign up or sign in with an email address and a password (#213). */
+    public record PasswordCredentials(
+            @NotBlank @Size(max = 320) String email,
+            @NotBlank @Size(max = 256) String password) {
+    }
+
+    /** The six-digit code mailed to finish signing up (#213). */
+    public record VerifyEmail(
+            @NotBlank @Size(max = 320) String email,
+            @NotBlank @Size(max = 16) String code) {
+    }
+
+    /** An address that forgot its password (#213). */
+    public record PasswordResetRequest(@NotBlank @Size(max = 320) String email) {
+    }
+
+    /** The mailed code and the new password (#213). */
+    public record PasswordReset(
+            @NotBlank @Size(max = 320) String email,
+            @NotBlank @Size(max = 16) String code,
+            @NotBlank @Size(max = 256) String password) {
+    }
+
     public record ExchangeToken(
             @NotBlank @Size(max = 4096) String providerToken,
             @NotBlank @Size(min = 16, max = 128) String nonce) {
