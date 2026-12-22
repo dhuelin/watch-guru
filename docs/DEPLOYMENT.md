@@ -253,6 +253,23 @@ Done on 2026-12-21:
 - Not yet: `APP_STORE_URL` in `website/wrangler.toml`, empty until the App
   Store listing is live.
 
+### When an uptime alert comes
+
+huelin-ops (ops.huelin.dev) probes every 5 minutes and sends a Telegram push
+after 2 failures in a row, and another when the check passes again.
+
+- **`watchguru-api`** (Fly health): `flyctl status -a watch-guru-api` and
+  `flyctl logs -a watch-guru-api`. A machine that stopped: `flyctl machine
+  start <id> -a watch-guru-api`. A failed release: redeploy the last good image
+  (`flyctl releases -a watch-guru-api`, then `flyctl deploy -a watch-guru-api
+  --image <previous image>`). Startup takes up to about 6 minutes, so wait one
+  more round before acting twice.
+- **`watchguru-web`** alone (API fine): the Worker. `cd website && npx wrangler
+  tail` shows its errors; rerun **Website** from `main` to redeploy. A 502 page
+  with a healthy API points at the `WEB_KEY` / rate limit or the API URL.
+- **`watchguru-old-host`**: the `watchguru.huelin.dev` custom domain on the
+  Worker (Cloudflare dashboard → Workers → watch-guru-web → Domains).
+
 ## Android signing
 
 `release-android.yml` reads the keystore from an `android-release` GitHub
