@@ -31,6 +31,7 @@ struct WatchGuruApp: App {
         // and once more when this launch's consent step settles (AdsConsent).
         // Debug builds never start Firebase at all.
         UsageAnalytics.configure(storedConsent: AdsConsent.storedAnalyticsStatus())
+        GestureTips.configure()
     }
 
     var body: some Scene {

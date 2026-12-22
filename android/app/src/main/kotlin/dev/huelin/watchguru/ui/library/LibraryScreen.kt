@@ -1,7 +1,7 @@
 package dev.huelin.watchguru.ui.library
 
-import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -60,8 +60,10 @@ import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.CollectionLayout
+import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.GestureTipCard
 import dev.huelin.watchguru.ui.components.LayoutToggle
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
@@ -75,6 +77,7 @@ import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
+import dev.huelin.watchguru.ui.components.rememberGestureTip
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.style
 
@@ -99,7 +102,13 @@ fun LibraryScreen(
     fun tapOn(item: WatchlistItemResponse) {
         if (selection != null) viewModel.toggleSelection(item.id) else onOpenTitle(TitleId(item.title.id))
     }
+    // Shown once someone has a library to hold a title in (#336).
+    val tip = rememberGestureTip(
+        UsageEvent.Tip.LIBRARY,
+        ready = !items.contentOrNull().isNullOrEmpty() && selection == null,
+    )
     fun longPressOn(item: WatchlistItemResponse) {
+        tip.used()
         if (selection != null) viewModel.toggleSelection(item.id) else viewModel.startSelection(item.id)
     }
 
@@ -147,6 +156,13 @@ fun LibraryScreen(
                     )
                 }
             }
+
+            GestureTipCard(
+                state = tip,
+                title = stringResource(R.string.tip_library_title),
+                message = stringResource(R.string.tip_library_message),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
 
             PullToRefresh(
                 state = items,

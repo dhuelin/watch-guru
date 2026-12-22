@@ -74,6 +74,7 @@ struct UsageEventTests {
             "taste_setup_started", "taste_setup_finished", "taste_setup_skipped", "taste_swipe",
             "quiz_completed", "quiz_published", "recommendation_sent", "recommendation_opened",
             "user_followed", "share", "share_card", "notification_opened", "settings_changed", "error_shown",
+            "tip_shown", "tip_closed",
         ]
         #expect(UsageAnalytics.Event.names == documented)
     }
@@ -87,6 +88,8 @@ struct UsageEventTests {
         #expect(UsageAnalytics.Event.importFinished(.imdb, items: 12).parameters
             == ["source": "imdb", "item_count": "11-50"])
         #expect(UsageAnalytics.Event.tasteSwipe(.notInterested).parameters == ["verdict": "no"])
+        #expect(UsageAnalytics.Event.tipClosed(.episodes, .closed).parameters
+            == ["tip": "episodes", "reason": "closed"])
         #expect(UsageAnalytics.Event.searchResultOpened(.tv, position: 1).parameters["position"] == "1")
         #expect(UsageAnalytics.Event.searchResultOpened(.tv, position: 14).parameters["position"] == "10+")
     }
@@ -101,7 +104,7 @@ struct UsageEventTests {
             .tasteSetupStarted, .tasteSetupFinished, .tasteSetupSkipped, .tasteSwipe(.seen),
             .quizCompleted, .quizPublished, .recommendationSent, .recommendationOpened(.friend), .userFollowed,
             .share(.list), .shareCard(.stats), .notificationOpened(.newEpisode), .settingsChanged(.region),
-            .errorShown(.sync),
+            .errorShown(.sync), .tipShown(.library), .tipClosed(.episodes, .used),
         ]
         #expect(Set(events.map(\.name)).isSubset(of: UsageAnalytics.Event.names))
     }

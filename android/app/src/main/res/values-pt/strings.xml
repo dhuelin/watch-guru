@@ -1098,4 +1098,11 @@
     <string name="plex_watchlist_notice_full">Sua watchlist do Plex está cheia, então alguns títulos não puderam ser adicionados lá. Nada foi removido da sua lista Quero ver aqui.</string>
     <string name="plex_watchlist_notice_unmatched">Alguns títulos não puderam ser associados entre o Plex e o Watch Guru e ficaram de fora.</string>
     <string name="plex_watchlist_notice_failed">A última sincronização da sua lista Quero ver com o Plex não deu certo. A próxima tenta de novo.</string>
+
+    <!-- One-time tips for hidden gestures (#336) -->
+    <string name="tip_episodes_title">Marque episódios mais rápido</string>
+    <string name="tip_episodes_message">Deslize um episódio para marcá-lo como assistido, ou toque e segure para marcar tudo até aqui.</string>
+    <string name="tip_library_title">Altere vários de uma vez</string>
+    <string name="tip_library_message">Toque e segure um título para selecioná-lo, toque em outros e altere todos juntos.</string>
+    <string name="cd_close_tip">Fechar dica</string>
 </resources>

@@ -1,5 +1,6 @@
 import StoreKit
 import SwiftUI
+import TipKit
 import WatchGuruAPI
 
 struct TitleDetailView: View {
@@ -21,6 +22,10 @@ struct TitleDetailView: View {
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
+    /// The one-time tip about swiping and holding an episode (#336).
+    @State private var showsEpisodeTip = false
+    /// Whether this opening of the screen has counted towards that tip.
+    @State private var countedEpisodeVisit = false
     /// The caller's Friends handle when they may recommend; nil hides the action.
     @State private var ownHandle: String?
     /// The title's name while the Recommend sheet is up; kept here so a
@@ -257,7 +262,20 @@ struct TitleDetailView: View {
             seenWatchRevision = session.watchRevision
             await model.refreshWatched()
         }
+        // A visit towards the episode tip, once this series has an episode
+        // the gestures work on.
+        .task(id: hasAiredEpisodes) {
+            guard hasAiredEpisodes, !countedEpisodeVisit else { return }
+            countedEpisodeVisit = true
+            await EpisodeGesturesTip.visited.donate()
+        }
+        .gestureTip(EpisodeGesturesTip(), name: .episodes, isShown: $showsEpisodeTip)
         .screenView(.title)
+    }
+
+    /// Whether the series has an episode to swipe, for its tip.
+    private var hasAiredEpisodes: Bool {
+        model?.seasons?.seasons.contains { $0.episodes.contains(where: \.aired) } == true
     }
 
     private func detail(title: TitleResponse, model: TitleDetailModel) -> some View {
@@ -383,7 +401,8 @@ struct TitleDetailView: View {
                         },
                         openEpisode: { episode in
                             openEpisode = EpisodeRoute(snapshot: episode)
-                        }
+                        },
+                        showsTip: showsEpisodeTip
                     )
                 }
 

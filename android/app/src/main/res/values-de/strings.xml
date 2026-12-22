@@ -1013,4 +1013,11 @@
     <string name="plex_watchlist_notice_full">Deine Plex-Watchlist ist voll, deshalb konnten einige Titel dort nicht hinzugefügt werden. Von deiner Merkliste hier wurde nichts entfernt.</string>
     <string name="plex_watchlist_notice_unmatched">Einige Titel konnten zwischen Plex und Watch Guru nicht zugeordnet werden und wurden ausgelassen.</string>
     <string name="plex_watchlist_notice_failed">Die letzte Synchronisierung der Merkliste mit Plex hat nicht geklappt. Die nächste versucht es erneut.</string>
+
+    <!-- One-time tips for hidden gestures (#336) -->
+    <string name="tip_episodes_title">Folgen schneller markieren</string>
+    <string name="tip_episodes_message">Wische über eine Folge, um sie als gesehen zu markieren, oder halte sie gedrückt, um alle bis hierhin zu markieren.</string>
+    <string name="tip_library_title">Mehrere auf einmal ändern</string>
+    <string name="tip_library_message">Halte einen Titel gedrückt, um ihn auszuwählen. Tippe dann weitere an und ändere sie gemeinsam.</string>
+    <string name="cd_close_tip">Tipp schließen</string>
 </resources>

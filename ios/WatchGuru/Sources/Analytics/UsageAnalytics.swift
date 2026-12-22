@@ -156,6 +156,16 @@ enum UsageAnalytics {
             Event("share_card", ["card_type": kind.rawValue])
         }
 
+        /// A one-time tip on screen for the first time (#336).
+        static func tipShown(_ tip: TipName) -> Event {
+            Event("tip_shown", ["tip": tip.rawValue])
+        }
+
+        /// A tip that had been shown, gone for good.
+        static func tipClosed(_ tip: TipName, _ outcome: TipOutcome) -> Event {
+            Event("tip_closed", ["tip": tip.rawValue, "reason": outcome.rawValue])
+        }
+
         /// Every event name the app sends, for the test that holds both apps
         /// to the list in docs/ANALYTICS.md. Firebase's own `screen_view`,
         /// `login` and `sign_up` are sent beside these.
@@ -168,6 +178,7 @@ enum UsageAnalytics {
             "taste_setup_started", "taste_setup_finished", "taste_setup_skipped", "taste_swipe",
             "quiz_completed", "quiz_published", "recommendation_sent", "recommendation_opened",
             "user_followed", "share", "share_card", "notification_opened", "settings_changed", "error_shown",
+            "tip_shown", "tip_closed",
         ]
     }
 
@@ -238,6 +249,12 @@ enum UsageAnalytics {
     enum Setting: String, Sendable {
         case region, streamingServices = "streaming_services", notifications
     }
+
+    /// The one-time tips for hidden gestures (#336).
+    enum TipName: String, Sendable { case episodes, library }
+
+    /// How a tip went away: closed by the person, or its gesture was used.
+    enum TipOutcome: String, Sendable { case closed, used }
 
     enum ErrorArea: String, Sendable { case signIn = "sign_in", sync, `import`, network }
 

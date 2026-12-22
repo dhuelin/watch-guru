@@ -331,6 +331,21 @@ screen is not a loading state; it is the absence of one.
   reach the catalogue" from "you're offline".
 - **Populated.**
 
+### Tips for hidden gestures
+
+Swipes and long presses are never the only way to do something, but nothing
+on screen shows them, so each gets one tip (#336): iOS TipKit's `TipView`,
+Android an inline card with the same words (`GestureTipCard`). Rules, the same
+on both: a tip waits for the third visit to its screen with something to use
+it on; it stays until closed or until its gesture is used; a gesture found
+first means the tip never shows; and a second tip waits a day after the
+first. Inline, above what it explains, never over it.
+
+| Tip | Where | Gone when |
+|---|---|---|
+| Mark episodes faster | Title screen of a series, above the episodes | An episode is swiped or held |
+| iOS: Touch and hold for more · Android: Change several at once | Library, under the chips | A long-press action is used (iOS) / a title is held (Android) |
+
 ## Motion
 
 Motion communicates change; it does not decorate. Marking an episode watched

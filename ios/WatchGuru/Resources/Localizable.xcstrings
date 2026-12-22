@@ -13791,6 +13791,41 @@
         }
       }
     },
+    "Mark episodes faster" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark episodes faster"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folgen schneller markieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marca episodios más rápido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marquez les épisodes plus vite"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marque episódios mais rápido"
+          }
+        }
+      }
+    },
     "Mark season watched" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25021,6 +25056,41 @@
         }
       }
     },
+    "Swipe an episode to mark it watched, or touch and hold it to mark all up to here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe an episode to mark it watched, or touch and hold it to mark all up to here."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wische über eine Folge, um sie als gesehen zu markieren, oder halte sie gedrückt, um alle bis hierhin zu markieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza un episodio para marcarlo como visto, o mantenlo pulsado para marcar todo hasta aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balayez un épisode pour le marquer comme vu, ou maintenez-le appuyé pour tout marquer jusqu'ici."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslize um episódio para marcá-lo como assistido, ou toque e segure para marcar tudo até aqui."
+          }
+        }
+      }
+    },
     "Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28004,6 +28074,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mais bem avaliados"
+          }
+        }
+      }
+    },
+    "Touch and hold a title to change its status, add it to a list or select several at once." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch and hold a title to change its status, add it to a list or select several at once."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte einen Titel gedrückt, um seinen Status zu ändern, ihn zu einer Liste hinzuzufügen oder mehrere auf einmal auszuwählen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado un título para cambiar su estado, añadirlo a una lista o seleccionar varios a la vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez un titre appuyé pour changer son statut, l'ajouter à une liste ou en sélectionner plusieurs à la fois."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque e segure um título para mudar o status, adicioná-lo a uma lista ou selecionar vários de uma vez."
+          }
+        }
+      }
+    },
+    "Touch and hold for more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch and hold for more"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gedrückt halten für mehr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado para ver más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez appuyé pour plus d'options"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque e segure para mais opções"
           }
         }
       }

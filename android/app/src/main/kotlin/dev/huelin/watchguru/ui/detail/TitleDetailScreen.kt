@@ -63,8 +63,10 @@ import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.ui.components.Backdrop
 import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.GestureTipCard
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.rememberGestureTip
 import dev.huelin.watchguru.ui.lists.AddToListAction
 import dev.huelin.watchguru.ui.social.RecommendAction
 import dev.huelin.watchguru.ui.social.FriendsWatched
@@ -76,6 +78,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import dev.huelin.watchguru.data.UsageEvent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,6 +100,11 @@ fun TitleDetailScreen(
     val notifyNewEpisodes by viewModel.notifyNewEpisodes.collectAsStateWithLifecycle()
     val myServices by viewModel.myServices.collectAsStateWithLifecycle()
     val loggedEpisode by viewModel.loggedEpisode.collectAsStateWithLifecycle()
+    // Shown on a series with an episode to swipe (#336).
+    val episodeTip = rememberGestureTip(
+        UsageEvent.Tip.EPISODES,
+        ready = seasons?.seasons.orEmpty().any { season -> season.episodes.any { it.aired } },
+    )
 
     val catchUpOffer by viewModel.catchUpOffer.collectAsStateWithLifecycle()
     // By id, so the sheet reads the current state from the list and a mark
@@ -183,6 +191,15 @@ fun TitleDetailScreen(
                 onMarkUpTo = { episode -> viewModel.markUpTo(episode.id) },
                 onMarkSeason = viewModel::markSeason,
                 onOpenEpisode = { episode -> openEpisodeId = episode.id },
+                onEpisodeGesture = episodeTip::used,
+                episodeTip = {
+                    GestureTipCard(
+                        state = episodeTip,
+                        title = stringResource(R.string.tip_episodes_title),
+                        message = stringResource(R.string.tip_episodes_message),
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                },
                 notifyNewEpisodes = notifyNewEpisodes,
                 onNotifyNewEpisodes = viewModel::setNotifyNewEpisodes,
                 myServices = myServices,
@@ -256,6 +273,8 @@ private fun TitleDetailContent(
     onMarkUpTo: (EpisodeResponse) -> Unit,
     onMarkSeason: (Int) -> Unit,
     onOpenEpisode: (EpisodeResponse) -> Unit,
+    onEpisodeGesture: () -> Unit,
+    episodeTip: @Composable () -> Unit,
     notifyNewEpisodes: Boolean?,
     onNotifyNewEpisodes: (Boolean) -> Unit,
     myServices: Set<Long>,
@@ -397,6 +416,8 @@ private fun TitleDetailContent(
                     onMarkUpTo = onMarkUpTo,
                     onMarkSeason = onMarkSeason,
                     onOpenEpisode = onOpenEpisode,
+                    onEpisodeGesture = onEpisodeGesture,
+                    tip = episodeTip,
                 )
             }
 

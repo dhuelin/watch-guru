@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 import WatchGuruAPI
 
 /// The episode list of a series: a row of season chips, the chosen season's
@@ -23,6 +24,9 @@ struct SeasonEpisodes: View {
     let markUpTo: (EpisodeResponse) -> Void
     let markSeason: (SeasonResponse) -> Void
     let openEpisode: (EpisodeResponse) -> Void
+    /// Whether the one-time tip about swiping and holding an episode shows
+    /// above the episodes (#336).
+    var showsTip = false
 
     @State private var centredChips = false
 
@@ -66,6 +70,11 @@ struct SeasonEpisodes: View {
             if let season {
                 SeasonSummary(season: season, isMarking: isMarking) { markSeason(season) }
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+
+                if showsTip {
+                    TipView(EpisodeGesturesTip())
+                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                }
 
                 ForEach(season.episodes, id: \.id) { episode in
                     EpisodeRow(
@@ -226,7 +235,10 @@ private struct EpisodeRow: View {
         // back, before a row's actions ever see it.
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             if episode.aired && !isMarking {
-                Button(action: markWatched) {
+                Button {
+                    Self.gestureUsed()
+                    markWatched()
+                } label: {
                     if episode.watched {
                         Label("Mark unwatched", systemImage: "circle")
                     } else {
@@ -235,7 +247,10 @@ private struct EpisodeRow: View {
                 }
                 .tint(episode.watched ? .gray : .accentColor)
 
-                Button(action: markUpTo) {
+                Button {
+                    Self.gestureUsed()
+                    markUpTo()
+                } label: {
                     Label("Mark all up to here", systemImage: "checkmark.circle.badge.checkmark")
                 }
                 // Grey rather than another violet: beside "Mark watched" the
@@ -247,7 +262,10 @@ private struct EpisodeRow: View {
         // only by someone who was shown them.
         .contextMenu {
             if episode.aired {
-                Button(action: markWatched) {
+                Button {
+                    Self.gestureUsed()
+                    markWatched()
+                } label: {
                     if episode.watched {
                         Label("Mark unwatched", systemImage: "circle")
                     } else {
@@ -255,12 +273,21 @@ private struct EpisodeRow: View {
                     }
                 }
                 .disabled(isMarking)
-                Button(action: markUpTo) {
+                Button {
+                    Self.gestureUsed()
+                    markUpTo()
+                } label: {
                     Label("Mark all up to here", systemImage: "checkmark.circle.badge.checkmark")
                 }
                 .disabled(isMarking)
             }
         }
+    }
+
+    /// A swipe or long-press action used: the tip about them is no longer
+    /// needed, here or on any other series (#336).
+    private static func gestureUsed() {
+        EpisodeGesturesTip().invalidate(reason: .actionPerformed)
     }
 
     private var still: some View {
