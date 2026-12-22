@@ -247,7 +247,7 @@ Done on 2026-12-21:
   a new value on both sides; until both match, profile pages fall back to the
   per-address rate limit and nothing breaks.
 - Uptime: `watchguru-api`, `watchguru-web` and `watchguru-old-host` in
-  `dhuelin/huelin-ops` `src/checks.ts` (dhuelin/huelin-ops#4).
+  `dhuelin/huelin-ops` `src/checks.ts` (dhuelin/huelin-ops#4, PR dhuelin/huelin-ops#5).
 - Not yet: `APP_STORE_URL` in `website/wrangler.toml`, empty until the App
   Store listing is live.
 
