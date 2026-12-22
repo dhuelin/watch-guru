@@ -52,6 +52,7 @@ import kotlin.math.abs
  *   icon so the background says what is about to happen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
+@Suppress("DEPRECATION") // rememberSwipeToDismissBoxState, see below
 @Composable
 fun SwipeToMark(
     enabled: Boolean,
@@ -68,6 +69,11 @@ fun SwipeToMark(
     val currentOnSwipe = rememberUpdatedState(onSwipe)
     var width by remember { mutableIntStateOf(0) }
     lateinit var state: SwipeToDismissBoxState
+    // The deprecated confirmValueChange overload, on purpose. Its replacement
+    // has no veto: the row would have to settle fully across before onDismiss
+    // fires and then be animated back, and a flick could fire it from
+    // anywhere. Here the row never leaves, and only a drag past FIRE_FRACTION
+    // counts. Revisit with anchoredDraggable directly if the overload goes.
     state = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             // Only a drag that really crossed the row counts. The default

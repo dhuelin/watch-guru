@@ -432,7 +432,6 @@ internal fun AppearanceSection(
     )
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         ListItem(
-            headlineContent = { Text(stringResource(R.string.appearance_wallpaper_colours)) },
             supportingContent = { Text(stringResource(R.string.appearance_wallpaper_colours_detail)) },
             trailingContent = {
                 // The row toggles, so the switch itself takes no clicks:
@@ -444,6 +443,7 @@ internal fun AppearanceSection(
                 role = Role.Switch,
                 onValueChange = onWallpaperColours,
             ),
+            content = { Text(stringResource(R.string.appearance_wallpaper_colours)) },
         )
     }
 }
@@ -487,7 +487,6 @@ internal fun NavRow(
     tint: Color = TileColors.violet,
 ) {
     ListItem(
-        headlineContent = { Text(title) },
         supportingContent = supporting?.let { { Text(it) } },
         // A coloured tile rather than a bare outline icon, as in the system's
         // own Settings: the colour lets the eye find a row before reading it.
@@ -496,6 +495,7 @@ internal fun NavRow(
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
         },
         modifier = Modifier.clickable(onClick = onClick),
+        content = { Text(title) },
     )
 }
 

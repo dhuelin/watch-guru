@@ -102,7 +102,6 @@ fun FeedRow(
         else -> null
     }
     ListItem(
-        headlineContent = { Text(headline, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingContent = if (showPerson && onOpenPerson != null) {
             {
@@ -123,6 +122,7 @@ fun FeedRow(
             onClickLabel = stringResource(R.string.social_feed_open_title),
             role = Role.Button,
         ) { onOpenTitle(item.titleId) },
+        content = { Text(headline, maxLines = 2, overflow = TextOverflow.Ellipsis) },
     )
 }
 

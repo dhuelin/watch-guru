@@ -202,13 +202,6 @@ internal fun QuizRow(item: QuizSummaryResponse, showTitle: Boolean, onClick: () 
         item.averagePercent?.let { add(stringResource(R.string.social_quiz_average, it)) }
     }.joinToString(" · ")
     ListItem(
-        headlineContent = {
-            Text(
-                text = if (showTitle) item.year?.let { "${item.title} ($it)" } ?: item.title else by,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
         supportingContent = {
             Column {
                 Text(if (showTitle) "$by · $details" else details, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -234,6 +227,13 @@ internal fun QuizRow(item: QuizSummaryResponse, showTitle: Boolean, onClick: () 
             role = Role.Button,
             onClick = onClick,
         ),
+        content = {
+            Text(
+                text = if (showTitle) item.year?.let { "${item.title} ($it)" } ?: item.title else by,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
     )
 }
 

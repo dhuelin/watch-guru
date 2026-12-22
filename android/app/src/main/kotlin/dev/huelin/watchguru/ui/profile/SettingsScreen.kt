@@ -168,7 +168,6 @@ fun SettingsScreen(
                 // app shows, so its value is the supporting line: the row says
                 // which country it is set to without being opened.
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.region_label)) },
                     supportingContent = {
                         Text(
                             stringResource(
@@ -186,6 +185,7 @@ fun SettingsScreen(
                         }
                     },
                     modifier = Modifier.clickable(enabled = !savingRegion) { choosingRegion = true },
+                    content = { Text(stringResource(R.string.region_label)) },
                 )
                 NavRow(
                     icon = Icons.Outlined.Subscriptions,
@@ -292,19 +292,13 @@ fun SettingsScreen(
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.action_sign_out)) },
                     leadingContent = {
                         Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null)
                     },
                     modifier = Modifier.clickable(onClick = signIn::signOut),
+                    content = { Text(stringResource(R.string.action_sign_out)) },
                 )
                 ListItem(
-                    headlineContent = {
-                        Text(
-                            text = stringResource(R.string.action_delete_account),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    },
                     supportingContent = { Text(stringResource(R.string.delete_account_footer)) },
                     leadingContent = {
                         Icon(
@@ -314,6 +308,12 @@ fun SettingsScreen(
                         )
                     },
                     modifier = Modifier.clickable { confirmingDelete = true },
+                    content = {
+                        Text(
+                            text = stringResource(R.string.action_delete_account),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    },
                 )
 
                 Text(

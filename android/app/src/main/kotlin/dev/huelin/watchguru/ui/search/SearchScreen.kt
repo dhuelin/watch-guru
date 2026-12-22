@@ -155,6 +155,11 @@ fun SearchScreen(
                 // In a box that takes the space, so the toggle stays at the
                 // trailing edge on a tablet, where the bar stops growing.
                 Box(modifier = Modifier.weight(1f)) {
+                    // The expanded/onExpandedChange overloads, deprecated for
+                    // SearchBarState and a TextFieldState query. Kept: the bar
+                    // never expands, and moving would turn the view model's
+                    // query string into a TextFieldState for no visible change.
+                    @Suppress("DEPRECATION")
                     SearchBar(
                         inputField = {
                             SearchBarDefaults.InputField(

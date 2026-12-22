@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
@@ -237,14 +238,13 @@ private fun HistoryRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val dismissState = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            if (value == SwipeToDismissBoxValue.EndToStart) onDelete()
-            // The row leaves the list as soon as onDelete runs, so it never
-            // needs to settle in the dismissed position itself.
-            value == SwipeToDismissBoxValue.EndToStart
-        },
-    )
+    val dismissState = rememberSwipeToDismissBoxState()
+    // Remembered, so a recomposition while the row is still dismissed does not
+    // hand SwipeToDismissBox a new callback, which it would run again.
+    val currentOnDelete by rememberUpdatedState(onDelete)
+    val onDismiss = remember {
+        { value: SwipeToDismissBoxValue -> if (value == SwipeToDismissBoxValue.EndToStart) currentOnDelete() }
+    }
     var menuOpen by remember { mutableStateOf(false) }
     val deleteLabel = stringResource(R.string.cd_delete_entry, event.primaryTitle)
 
@@ -253,6 +253,9 @@ private fun HistoryRow(
         // One direction only: a swipe either way that deletes is too easy to
         // set off while scrolling.
         enableDismissFromStartToEnd = false,
+        // The row leaves the list as soon as onDelete runs, so it never needs
+        // to come back from the dismissed position itself.
+        onDismiss = onDismiss,
         backgroundContent = {
             Box(
                 modifier = Modifier

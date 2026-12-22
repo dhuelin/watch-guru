@@ -124,7 +124,6 @@ private fun ServiceRow(
     // somebody scans this list for anyway, and several seeded services carry
     // no logo at all.
     ListItem(
-        headlineContent = { Text(service.name) },
         trailingContent = {
             Switch(
                 checked = checked,
@@ -132,5 +131,6 @@ private fun ServiceRow(
                 modifier = Modifier.semantics { contentDescription = service.name },
             )
         },
+        content = { Text(service.name) },
     )
 }

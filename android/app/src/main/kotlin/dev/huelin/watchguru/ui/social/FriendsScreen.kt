@@ -457,7 +457,6 @@ private fun LazyListScope.profileItems(
     if (own.pendingRequests > 0 || own.visibility == Visibility.APPROVED) {
         item(key = "requests") {
             ListItem(
-                headlineContent = { Text(stringResource(R.string.social_requests)) },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (own.pendingRequests > 0) {
@@ -468,6 +467,7 @@ private fun LazyListScope.profileItems(
                     }
                 },
                 modifier = Modifier.clickable(onClick = onOpenRequests),
+                content = { Text(stringResource(R.string.social_requests)) },
             )
         }
     }
@@ -482,7 +482,6 @@ private fun LazyListScope.profileItems(
                 null
             }
             ListItem(
-                headlineContent = { Text(stringResource(R.string.social_recommendations)) },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (unseen > 0) {
@@ -499,12 +498,12 @@ private fun LazyListScope.profileItems(
                         onClick = onOpenRecommendations,
                     )
                     .semantics { if (unseenText != null) stateDescription = unseenText },
+                content = { Text(stringResource(R.string.social_recommendations)) },
             )
         }
     }
     item(key = "quizzes") {
         ListItem(
-            headlineContent = { Text(stringResource(R.string.social_quizzes)) },
             supportingContent = { Text(stringResource(R.string.social_quizzes_subtitle)) },
             leadingContent = { Icon(Icons.Outlined.Quiz, contentDescription = null) },
             trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
@@ -513,6 +512,7 @@ private fun LazyListScope.profileItems(
                 role = Role.Button,
                 onClick = onOpenQuizzes,
             ),
+            content = { Text(stringResource(R.string.social_quizzes)) },
         )
     }
 }

@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -203,7 +204,7 @@ private fun ComingUpWeek(
     onOpen: (ComingUpGroup) -> Unit,
     modifier: Modifier,
 ) {
-    val firstDay = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    val firstDay = WeekFields.of(LocalLocale.current.platformLocale).firstDayOfWeek
     var weekStart by rememberSaveable { mutableStateOf(today.with(TemporalAdjusters.previousOrSame(firstDay))) }
     var selected by rememberSaveable { mutableStateOf(today) }
     val days = (0L until 7L).map { weekStart.plusDays(it) }
@@ -255,7 +256,7 @@ private fun ComingUpWeek(
                 days.forEach { day ->
                     DayCell(
                         day = day,
-                        weekday = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                        weekday = day.dayOfWeek.getDisplayName(TextStyle.SHORT, LocalLocale.current.platformLocale),
                         hasEpisodes = !byDay[day].isNullOrEmpty(),
                         isSelected = day == selected,
                         isToday = day == today,
@@ -284,7 +285,7 @@ private fun ComingUpMonth(
 ) {
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today)) }
     var selected by rememberSaveable { mutableStateOf(today) }
-    val firstDay = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    val firstDay = WeekFields.of(LocalLocale.current.platformLocale).firstDayOfWeek
     val todayLabel = stringResource(R.string.coming_up_today)
     val tomorrowLabel = stringResource(R.string.coming_up_tomorrow)
 
@@ -319,7 +320,7 @@ private fun ComingUpMonth(
             Row {
                 (0L until 7L).map { firstDay.plus(it) }.forEach { weekday ->
                     Text(
-                        text = weekday.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                        text = weekday.getDisplayName(TextStyle.NARROW, LocalLocale.current.platformLocale),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -483,7 +484,7 @@ private fun DayCell(
         else -> MaterialTheme.colorScheme.onSurface
     }
     val shape = RoundedCornerShape(12.dp)
-    val description = day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault()))
+    val description = day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(LocalLocale.current.platformLocale))
     val newEpisodes = stringResource(R.string.cd_new_episodes)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -580,7 +581,7 @@ private fun ComingUpRow(group: ComingUpGroup, showDate: Boolean, onOpen: () -> U
             )
             badgeText(group.kind)?.let { badge ->
                 Text(
-                    text = badge.uppercase(Locale.getDefault()),
+                    text = badge.uppercase(LocalLocale.current.platformLocale),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,

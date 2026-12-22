@@ -163,9 +163,6 @@ private fun RecommendationRow(
         DateUtils.MINUTE_IN_MILLIS,
     ).toString()
     ListItem(
-        headlineContent = {
-            Text(stringResource(R.string.social_recommended_by, item.name, title), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        },
         supportingContent = {
             Column {
                 item.note?.let {
@@ -215,6 +212,9 @@ private fun RecommendationRow(
             role = Role.Button,
             onClick = onOpenTitle,
         ),
+        content = {
+            Text(stringResource(R.string.social_recommended_by, item.name, title), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        },
     )
 }
 
