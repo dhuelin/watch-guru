@@ -229,8 +229,27 @@ decides correctly and sends nothing.
 `watchguru.moonwiselabs.com` (public profile pages, #258) is a Cloudflare
 Worker in [`website/`](../website/README.md), deployed by the **Website**
 workflow from `main`. `watchguru.huelin.dev` redirects there (301), so links
-from earlier builds keep working. The owner's one-time steps (Cloudflare secrets, `WATCH_GURU_WEB_KEY` /
-`WEB_KEY`, uptime check) are in that README.
+from earlier builds keep working. The owner's one-time steps (Cloudflare secrets,
+`WATCH_GURU_WEB_KEY` / `WEB_KEY`, uptime check) are in that README.
+
+Done on 2026-12-21:
+
+- Cloudflare API token "watch-guru website deploy (GitHub Actions)": Workers
+  Scripts: Edit on the account, Workers Routes: Edit on the zones
+  `moonwiselabs.com` and `huelin.dev`. Stored as the repository secrets
+  `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. To rotate it, create a
+  new token with the same permissions, `gh secret set CLOUDFLARE_API_TOKEN`,
+  then delete the old one in the dashboard.
+- First deploy from `main` created both custom domains with their DNS records
+  and certificates.
+- Shared key: one `openssl rand -base64 36` value set as `WATCH_GURU_WEB_KEY` on
+  Fly (`watch-guru-api`) and as the Worker secret `WEB_KEY`. To rotate it, set
+  a new value on both sides; until both match, profile pages fall back to the
+  per-address rate limit and nothing breaks.
+- Uptime: `watchguru-api`, `watchguru-web` and `watchguru-old-host` in
+  `dhuelin/huelin-ops` `src/checks.ts` (dhuelin/huelin-ops#4).
+- Not yet: `APP_STORE_URL` in `website/wrangler.toml`, empty until the App
+  Store listing is live.
 
 ## Android signing
 
