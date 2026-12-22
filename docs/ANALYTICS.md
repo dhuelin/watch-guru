@@ -169,17 +169,22 @@ is not linked to the user and not tracking.
 Firebase Crashlytics in both apps (#326), same Firebase project, release builds
 only (debug builds have no Firebase config, as above).
 
-- **On by default, with a way out.** A report holds the stack trace, app
-  version, device model, OS and the Firebase installation id, never an
-  account, title or anything typed, so it does not wait for the ad consent
-  form. Settings → **Share crash reports** turns it off and deletes unsent
+- **On by default, with a way out** (decided 2026-12, #326). A report holds
+  the stack trace, app version, device model, OS and the Firebase installation
+  id, never an account, title or anything typed, so it does not wait for the ad
+  consent form. Legal basis: legitimate interest (GDPR Art. 6(1)(f)). Known
+  residual risk: a strict reading of ePrivacy Art. 5(3) / §25 TDDDG may not
+  count the installation id as strictly necessary; revisit if an authority or
+  a user objects. When Analytics consent is given, Crashlytics also attaches
+  Analytics breadcrumbs (screen and event names, which here carry no titles). Settings → **Share crash reports** turns it off and deletes unsent
   reports (`CrashReporting` on both platforms; the switch is stored on the
   device). Collection starts off in the Info.plist / manifest and is switched
   on from the stored choice at launch, so a person who said no never sends one.
 - **Non-fatal reports** for answers that should never happen: a 5xx from the
   backend other than 502/503 (`api.server`, with the status) and a response the
-  app could not decode (`api.decoding`). Nothing from the request or response
-  body is attached.
+  app could not decode (`api.decoding`, status 0 on both platforms). Custom
+  keys `api_kind` and `api_status`; one issue per kind. Nothing from the
+  request or response body is attached.
 - **Readable stack traces.** Android: the Crashlytics Gradle plugin uploads the
   R8 mapping file of every release build. iOS: `tools/upload-ios-dsyms.sh`
   uploads the archive's dSYMs after the archive (Release iOS workflow,

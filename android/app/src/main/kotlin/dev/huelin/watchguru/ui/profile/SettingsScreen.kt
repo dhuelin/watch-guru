@@ -275,6 +275,7 @@ fun SettingsScreen(
                     onWallpaperColours = viewModel::setWallpaperColours,
                 )
 
+                GroupHeader(stringResource(R.string.profile_group_privacy))
                 CrashReportsRow()
 
                 // Only where the law gives the user a say over ad consent

@@ -180,11 +180,13 @@ app sends a report through **Firebase Crashlytics** so the fault can be found
 and fixed. A report holds where in the app's code it went wrong, the app
 version, the device model, operating system, free memory and disk, whether the
 app was in the foreground, and a random identifier for this installation of
-the app. It does **not** hold your account id, email, name, anything you typed,
-or which titles you watch.
+the app; Google receives the IP address the report comes from. If you allowed
+usage statistics, it also lists the screens you opened just before the crash.
+It does **not** hold your account id, email, name, anything you typed, or
+which titles you watch.
 
-Crash reports are on by default because they contain nothing about you and
-are needed to keep the app working; you can turn them off at any time in
+Crash reports are on by default because they hold nothing that identifies you
+directly and are needed to keep the app working; you can turn them off at any time in
 **Settings → Share crash reports**, which also deletes any report not yet sent.
 Google processes them on our behalf and keeps them for 90 days, as described
 in [Firebase privacy and security](https://firebase.google.com/support/privacy).
@@ -261,7 +263,7 @@ who blocked you, cannot open it.
 receives what its ads software collects on your device, never anything from
 your Watch Guru account.
 
-**Google (Firebase)**, for the usage statistics described above, as a
+**Google (Firebase)**, for the usage statistics and crash reports described above, as a
 processor working on our behalf. It never receives anything from your Watch
 Guru account.
 
@@ -276,7 +278,9 @@ only what its own software collects for the banner.
 ## Where it is kept, and for how long
 
 Data is held in the service's own PostgreSQL database for as long as your
-account exists. Delete your account and it goes with it.
+account exists. Delete your account and it goes with it. What Google keeps for
+the usage statistics (2 months) and crash reports (90 days) is described in
+those sections.
 
 ## Deleting your account and your data
 
@@ -341,7 +345,9 @@ you may object to by writing to support. For
 personalised ads, and for usage statistics in the EEA, the UK and Switzerland,
 it is your consent, which you can withdraw in **Profile → Ad privacy
 settings**. (Outside the EEA, the UK and Switzerland, usage statistics rest
-on legitimate interest in improving the app.) You may complain to your national data protection
+on legitimate interest in improving the app.) For crash reports, it is
+legitimate interest in keeping the app working, which you can object to by
+turning off **Settings → Share crash reports**. You may complain to your national data protection
 authority.
 
 ## Changes

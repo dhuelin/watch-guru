@@ -1,6 +1,8 @@
 package dev.huelin.watchguru.ui.profile
 
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -15,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.analytics.CrashReporting
+import dev.huelin.watchguru.ui.components.IconTile
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 
@@ -36,6 +39,7 @@ internal fun CrashReportsRow(viewModel: CrashReportsViewModel = hiltViewModel())
     val enabled by viewModel.enabled.collectAsStateWithLifecycle()
     ListItem(
         headlineContent = { Text(stringResource(R.string.crash_reports_title)) },
+        leadingContent = { IconTile(icon = Icons.Outlined.BugReport, tint = TileColors.grey) },
         supportingContent = { Text(stringResource(R.string.crash_reports_detail)) },
         trailingContent = {
             // The row toggles, so the switch itself takes no clicks: two

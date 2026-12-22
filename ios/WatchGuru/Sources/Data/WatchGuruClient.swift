@@ -1140,7 +1140,7 @@ actor WatchGuruClient {
         switch error {
         case .error(let status, _, _, let underlying):
             if underlying is DecodingError {
-                CrashReporting.recordNonFatal("api.decoding", code: status)
+                CrashReporting.recordNonFatal("api.decoding", code: 0)
             } else if status >= 500, status != 502, status != 503 {
                 CrashReporting.recordNonFatal("api.server", code: status)
             }

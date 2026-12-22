@@ -1010,4 +1010,4 @@
 "Some titles could not be matched between Plex and Watch Guru and were left out." = "Alguns títulos não puderam ser associados entre o Plex e o Watch Guru e ficaram de fora.";
 "The last Watchlist sync with Plex did not work. The next sync tries again." = "A última sincronização da sua lista Quero ver com o Plex não deu certo. A próxima tenta de novo.";
 "Share crash reports" = "Compartilhar relatórios de falhas";
-"When Watch Guru crashes, a report helps fix it. It never includes your account or what you watch." = "Se o Watch Guru falhar, um relatório ajuda a corrigir. Ele nunca inclui sua conta nem o que você assiste.";
+"When Watch Guru crashes or something goes wrong, a report helps fix it. It never includes your account or what you watch." = "Se o Watch Guru travar ou algo der errado, um relatório ajuda a corrigir o problema. Ele nunca inclui sua conta nem o que você assiste.";

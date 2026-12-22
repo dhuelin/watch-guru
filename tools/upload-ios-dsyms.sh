@@ -18,10 +18,11 @@ if [ -z "$archive" ] || [ ! -d "$archive/dSYMs" ]; then
 fi
 
 # The tool ships inside the Firebase package that Xcode checked out for the
-# build, wherever its DerivedData is.
+# build, wherever its DerivedData is. On a Mac with several checkouts, the most
+# recently built one is the one this archive used.
 tool="$(find "$HOME/Library/Developer/Xcode/DerivedData" "${RUNNER_TEMP:-/nonexistent}" \
   -path '*/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols' \
-  -type f 2>/dev/null | head -n 1)"
+  -type f -exec ls -t {} + 2>/dev/null | head -n 1)"
 if [ -z "$tool" ]; then
   echo "::warning::upload-ios-dsyms: Crashlytics upload-symbols not found; skipped"
   exit 0

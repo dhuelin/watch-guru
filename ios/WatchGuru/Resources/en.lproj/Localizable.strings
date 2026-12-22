@@ -1010,4 +1010,4 @@
 "Some titles could not be matched between Plex and Watch Guru and were left out." = "Some titles could not be matched between Plex and Watch Guru and were left out.";
 "The last Watchlist sync with Plex did not work. The next sync tries again." = "The last Watchlist sync with Plex did not work. The next sync tries again.";
 "Share crash reports" = "Share crash reports";
-"When Watch Guru crashes, a report helps fix it. It never includes your account or what you watch." = "When Watch Guru crashes, a report helps fix it. It never includes your account or what you watch.";
+"When Watch Guru crashes or something goes wrong, a report helps fix it. It never includes your account or what you watch." = "When Watch Guru crashes or something goes wrong, a report helps fix it. It never includes your account or what you watch.";

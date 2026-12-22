@@ -57,10 +57,20 @@ class CrashReporting @Inject constructor(
      */
     fun recordNonFatal(kind: String, status: Int) {
         if (!_enabled.value) return
-        crashlytics?.recordException(UnexpectedApiResponse(kind, status))
+        val crashlytics = crashlytics ?: return
+        crashlytics.setCustomKey("api_kind", kind)
+        crashlytics.setCustomKey("api_status", status)
+        // One class per kind: Crashlytics groups Android reports by stack, so
+        // a shared class would put every kind into one issue.
+        val error = when (kind) {
+            "api.decoding" -> UnreadableApiResponse(status)
+            else -> ApiServerError(status)
+        }
+        crashlytics.recordException(error)
     }
 
-    private class UnexpectedApiResponse(kind: String, status: Int) : Exception("$kind $status")
+    private class ApiServerError(status: Int) : Exception("api.server $status")
+    private class UnreadableApiResponse(status: Int) : Exception("api.decoding $status")
 
     private companion object {
         const val KEY = "enabled"

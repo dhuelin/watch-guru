@@ -162,7 +162,7 @@ struct SettingsView: View {
                 }
                 .onChange(of: crashReportsEnabled) { CrashReporting.apply() }
             } footer: {
-                Text("When Watch Guru crashes, a report helps fix it. It never includes your account or what you watch.")
+                Text("When Watch Guru crashes or something goes wrong, a report helps fix it. It never includes your account or what you watch.")
             }
             // Only where the law gives the user a say over ad consent
             // after the first answer (EEA, UK, Switzerland): Google's
