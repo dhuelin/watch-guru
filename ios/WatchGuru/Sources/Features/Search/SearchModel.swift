@@ -19,6 +19,10 @@ final class SearchModel {
     /// Quick statuses set from this screen (#159), by title, so a row
     /// says "Watched" at once rather than after the next search.
     private(set) var statuses: [ProviderTitle: QuickStatus] = [:]
+    /// An add or quick status the server refused (#367). The list stays on
+    /// screen and the row goes back, so this is what tells the user to try
+    /// again; Android shows the same line in a snackbar.
+    var actionFailure: APIFailure?
 
     /// What people are watching this week, shown while the box is empty.
     ///
@@ -166,7 +170,10 @@ final class SearchModel {
         )
         // Queued counts as added: it is stored and it will be sent. Only a
         // refusal from the server leaves the row untouched.
-        if case .failed = await offline.addToLibrary(request, source: .search) { return }
+        if case .failed(let failure) = await offline.addToLibrary(request, source: .search) {
+            actionFailure = failure
+            return
+        }
         added.insert(hit.providerTitle)
     }
 
@@ -222,9 +229,11 @@ final class SearchModel {
                     titleType: AddToWatchlist.TitleType(rawValue: hit.titleType.rawValue) ?? .movie
                 ), forceStatus: true, source: .search)
             }
-            if case .failed = written {
+            if case .failed(let failure) = written {
                 // Back to what the row showed before, for this one only.
                 statuses[hit.providerTitle] = previous[hit.providerTitle] ?? nil
+                // One message for the lot, not one per title.
+                if !refused { actionFailure = failure }
                 refused = true
             } else {
                 added.insert(hit.providerTitle)
