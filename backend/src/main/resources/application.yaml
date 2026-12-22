@@ -237,6 +237,10 @@ watch-guru:
     # X-Watch-Guru-Admin-Key header by tools/stats.sh. At least 32 characters;
     # unset, the endpoint is a 404 for everyone.
     stats-key: ${WATCH_GURU_ADMIN_STATS_KEY:}
+  ads:
+    # The ad banner (#214): off until 100 monthly active accounts, then on by
+    # hand (docs/ADS.md). The apps read it at launch, no release needed.
+    enabled: ${WATCH_GURU_ADS_ENABLED:false}
   app-versions:
     # Update prompt (#327). Below minimum an app shows only "Update Watch
     # Guru"; below recommended it suggests updating once per version. Blank:

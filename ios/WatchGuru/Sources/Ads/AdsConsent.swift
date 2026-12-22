@@ -10,6 +10,10 @@ import SwiftUI
 /// the SDK. The SDK may preload as it starts, and in a consent region (EEA, UK,
 /// Switzerland) nothing may be requested before the user has answered.
 ///
+/// Nothing of the ads part runs until the backend switches ads on (#214):
+/// no SDK, no tracking prompt, no request. The consent form still does,
+/// because analytics reads its answer.
+///
 /// Every failure ends in "no ads this launch" rather than a retry: an ad
 /// blocker, no network and a misconfigured AdMob message all look the same
 /// from here, and none of them is the user's problem.
@@ -25,6 +29,8 @@ final class AdsConsent {
     /// call, true in consent regions. Profile shows its row only then.
     private(set) var privacyOptionsRequired = false
 
+    /// The backend's switch (#214), from ``AppUpdate/adsEnabled``.
+    @ObservationIgnored private var enabled = false
     @ObservationIgnored private var gathered = false
     @ObservationIgnored private var sdkStarted = false
     @ObservationIgnored private var prepared = false
@@ -52,7 +58,7 @@ final class AdsConsent {
 
         // A returning user who answered last time can have ads while this
         // launch's update is in flight.
-        if ConsentInformation.shared.canRequestAds { startSDK() }
+        if enabled, ConsentInformation.shared.canRequestAds { startSDK() }
 
         do {
             try await ConsentInformation.shared.requestConsentInfoUpdate(with: parameters)
@@ -80,6 +86,19 @@ final class AdsConsent {
         await settle()
     }
 
+    /// Follows the backend's switch (#214). Off hides the banner at once;
+    /// on, once consent has been asked this launch, goes on to the
+    /// tracking prompt and the SDK, so it needs no new launch either.
+    func setEnabled(_ on: Bool) async {
+        guard on != enabled else { return }
+        enabled = on
+        if !on {
+            canShowAds = false
+        } else if gathered {
+            await settle()
+        }
+    }
+
     /// Reopens the consent form, for the row in Profile.
     func showPrivacyOptions() async {
         do {
@@ -96,9 +115,9 @@ final class AdsConsent {
         // The same answer decides analytics (docs/ANALYTICS.md), on every
         // path here: first launch, a failed update, and a change from Profile.
         UsageAnalytics.applyConsent(Self.analyticsStatus(ConsentInformation.shared.consentStatus))
-        guard ConsentInformation.shared.canRequestAds else {
-            // Consent withdrawn from the privacy options: the banner goes
-            // now, not at the next launch.
+        guard enabled, ConsentInformation.shared.canRequestAds else {
+            // Ads switched off (#214), or consent withdrawn from the privacy
+            // options: the banner goes now, not at the next launch.
             canShowAds = false
             return
         }

@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.config.AdsProperties;
 import com.dhuelin.dev.watchguru.config.AppVersionProperties;
 import com.dhuelin.dev.watchguru.config.AuthProperties;
 import com.dhuelin.dev.watchguru.security.SecurityConfig;
@@ -36,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AppConfigControllerTest {
 
     @TestConfiguration(proxyBeanMethods = false)
-    @EnableConfigurationProperties(AppVersionProperties.class)
+    @EnableConfigurationProperties({AppVersionProperties.class, AdsProperties.class})
     static class Config {
         @Bean
         AuthProperties authProperties() {
@@ -55,7 +56,9 @@ class AppConfigControllerTest {
                 .andExpect(header().string("Cache-Control", "max-age=300, public"))
                 .andExpect(jsonPath("$.ios.minimumVersion").value("1.2.0"))
                 .andExpect(jsonPath("$.ios.recommendedVersion").value("1.3"))
-                .andExpect(jsonPath("$.ios.storeUrl").value("https://apps.apple.com/app/id123"));
+                .andExpect(jsonPath("$.ios.storeUrl").value("https://apps.apple.com/app/id123"))
+                // Off unless switched on (#214).
+                .andExpect(jsonPath("$.ads").value(false));
     }
 
     @Test

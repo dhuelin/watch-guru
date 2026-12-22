@@ -32,6 +32,12 @@ final class AppUpdate {
         if case .recommended(_, let storeURL) = need { storeURL } else { nil }
     }
 
+    /// Whether the backend has switched ads on (#214): off until Watch Guru
+    /// has 100 monthly active accounts. Kept from the last answer, so a
+    /// launch without network keeps the previous state; off before any.
+    private(set) var adsEnabled = UserDefaults.standard.bool(forKey: adsKey)
+    static let adsKey = "adsEnabled"
+
     /// The recommended version the user said "Not now" to.
     static let dismissedKey = "updateDismissedVersion"
     private static let interval: TimeInterval = 60 * 60
@@ -61,6 +67,8 @@ final class AppUpdate {
         guard let config = await sessions.appConfig() else { return }
         lastCheck = .now
         storeURL = config.ios.storeUrl.flatMap(URL.init(string:))
+        adsEnabled = config.ads ?? false
+        UserDefaults.standard.set(adsEnabled, forKey: Self.adsKey)
         need = Self.need(
             for: config.ios,
             current: currentVersion,

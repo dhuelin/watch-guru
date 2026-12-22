@@ -33,7 +33,7 @@
           }
         },
         "security" : [ ],
-        "summary" : "Oldest and recommended app version per platform; public",
+        "summary" : "Oldest and recommended app version per platform, and whether ads are on; public",
         "tags" : [ "app-config-controller" ]
       }
     },
@@ -3325,6 +3325,10 @@
       "AppConfigResponse" : {
         "type" : "object",
         "properties" : {
+          "ads" : {
+            "type" : "boolean",
+            "description" : "Whether the apps may show ads (#214); false starts no ad SDK and no tracking prompt. Absent from older backends, which apps read as false."
+          },
           "android" : {
             "$ref" : "#/components/schemas/AppVersionResponse"
           },

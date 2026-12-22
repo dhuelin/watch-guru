@@ -1198,7 +1198,10 @@ public final class Responses {
     /** The app versions the backend still serves (#327), for each platform. */
     public record AppConfigResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AppVersionResponse ios,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AppVersionResponse android
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AppVersionResponse android,
+            @Schema(description = "Whether the apps may show ads (#214); false starts no ad SDK and no "
+                    + "tracking prompt. Absent from older backends, which apps read as false.")
+            Boolean ads
     ) {
     }
 

@@ -34,6 +34,7 @@ import kotlinx.serialization.Contextual
  *
  * @param android 
  * @param ios 
+ * @param ads Whether the apps may show ads (#214); false starts no ad SDK and no tracking prompt. Absent from older backends, which apps read as false.
  */
 @Serializable
 
@@ -43,7 +44,11 @@ data class AppConfigResponse (
     val android: AppVersionResponse,
 
     @SerialName(value = "ios")
-    val ios: AppVersionResponse
+    val ios: AppVersionResponse,
+
+    /* Whether the apps may show ads (#214); false starts no ad SDK and no tracking prompt. Absent from older backends, which apps read as false. */
+    @SerialName(value = "ads")
+    val ads: kotlin.Boolean? = null
 
 ) {
 

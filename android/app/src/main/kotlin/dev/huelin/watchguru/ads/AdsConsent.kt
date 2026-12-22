@@ -48,6 +48,10 @@ data class AdsState(
  * ad blocker, no network or a misconfigured AdMob message all look the same
  * here, and none of them is the user's problem.
  *
+ * Nothing of the ads part runs until the backend switches ads on ([AdsSwitch],
+ * #214): no SDK, no request. The consent form still does, because analytics
+ * reads its answer.
+ *
  * A singleton because consent is per app install, not per screen; the banner
  * and Profile read the same [state].
  */
@@ -55,6 +59,7 @@ data class AdsState(
 class AdsConsent @Inject constructor(
     @ApplicationContext private val context: Context,
     private val analytics: Analytics,
+    private val adsSwitch: AdsSwitch,
 ) {
     private val consent: ConsentInformation = UserMessagingPlatform.getConsentInformation(context)
     private val gathering = AtomicBoolean(false)
@@ -63,6 +68,21 @@ class AdsConsent @Inject constructor(
 
     private val _state = MutableStateFlow(AdsState())
     val state: StateFlow<AdsState> = _state.asStateFlow()
+    private val gathered = AtomicBoolean(false)
+
+    init {
+        // Switched on mid-launch: on to the SDK once consent is settled, no
+        // new launch needed. Switched off: the banner goes at once.
+        scope.launch {
+            adsSwitch.enabled.collect { on ->
+                if (!on) {
+                    _state.update { it.copy(canShowAds = false) }
+                } else if (gathered.get() && consent.canRequestAds()) {
+                    startSdk()
+                }
+            }
+        }
+    }
 
     /**
      * Asks UMP for this launch's consent status and shows its form if the user
@@ -106,7 +126,7 @@ class AdsConsent @Inject constructor(
 
         // Google's recommendation: a returning user who answered last time can
         // have ads while this launch's update is still in flight.
-        if (consent.canRequestAds()) startSdk()
+        if (adsSwitch.enabled.value && consent.canRequestAds()) startSdk()
     }
 
     /** Reopens the consent form, for the row in Profile. */
@@ -125,18 +145,19 @@ class AdsConsent @Inject constructor(
         // The same answer decides analytics (docs/ANALYTICS.md), on every
         // path here: first launch, a failed update, and a change from Profile.
         analytics.applyConsent(consent)
-        if (consent.canRequestAds()) {
+        gathered.set(true)
+        if (adsSwitch.enabled.value && consent.canRequestAds()) {
             startSdk()
         } else {
-            // Consent withdrawn from the privacy options: the banner goes now,
-            // not at the next launch.
+            // Ads switched off (#214), or consent withdrawn from the privacy
+            // options: the banner goes now, not at the next launch.
             _state.update { it.copy(canShowAds = false) }
         }
     }
 
     private fun startSdk() {
         if (sdkStarted.get()) {
-            _state.update { it.copy(canShowAds = true) }
+            _state.update { it.copy(canShowAds = adsSwitch.enabled.value) }
             return
         }
         if (!sdkStarted.compareAndSet(false, true)) return
@@ -148,7 +169,7 @@ class AdsConsent @Inject constructor(
                 context,
                 InitializationConfig.Builder(BuildConfig.ADMOB_APP_ID).build(),
             ) {
-                _state.update { it.copy(canShowAds = consent.canRequestAds()) }
+                _state.update { it.copy(canShowAds = adsSwitch.enabled.value && consent.canRequestAds()) }
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.dhuelin.dev.watchguru.api;
 
 import com.dhuelin.dev.watchguru.api.dto.Responses;
+import com.dhuelin.dev.watchguru.config.AdsProperties;
 import com.dhuelin.dev.watchguru.config.AppVersionProperties;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -30,19 +31,21 @@ public class AppConfigController {
     private static final Pattern VERSION = Pattern.compile("\\d{1,4}(\\.\\d{1,4}){0,2}");
 
     private final AppVersionProperties versions;
+    private final AdsProperties ads;
 
-    public AppConfigController(AppVersionProperties versions) {
+    public AppConfigController(AppVersionProperties versions, AdsProperties ads) {
         this.versions = versions;
+        this.ads = ads;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(operationId = "getAppConfig",
-            summary = "Oldest and recommended app version per platform; public")
+            summary = "Oldest and recommended app version per platform, and whether ads are on; public")
     @SecurityRequirements
     @ApiResponse(responseCode = "200", description = "The versions; a missing value means any version is fine")
     public ResponseEntity<Responses.AppConfigResponse> config() {
         Responses.AppConfigResponse body = new Responses.AppConfigResponse(
-                platform(versions.ios()), platform(versions.android()));
+                platform(versions.ios()), platform(versions.android()), ads.enabled());
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(CACHE).cachePublic()).body(body);
     }
 
