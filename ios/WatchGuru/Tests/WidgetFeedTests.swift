@@ -79,6 +79,7 @@ struct WidgetFeedTests {
         // Not "S2E4 · " with a dangling separator, which is what string
         // concatenation gives you when the optional is empty.
         #expect(episode(name: nil).subtitle == "S2\u{00A0}E4")
+        #expect(episode().spokenSubtitle == "season 2, episode 4 · Woe's Hollow")
     }
 
     @Test("marking advances past that episode and leaves the others")

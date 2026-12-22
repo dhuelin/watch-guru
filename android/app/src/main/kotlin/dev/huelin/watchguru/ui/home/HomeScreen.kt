@@ -580,8 +580,11 @@ private fun UpNextQueueRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    // Read short, heard in full (#381).
+                    val heard = queueEpisodeLine(entry, LocalResources.current, spoken = true)
                     Text(
                         text = queueEpisodeLine(entry, LocalResources.current),
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

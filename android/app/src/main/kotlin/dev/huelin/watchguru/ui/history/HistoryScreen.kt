@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -315,9 +316,12 @@ private fun HistoryRow(
                 val rewatch = stringResource(R.string.history_rewatch)
                 val resources = LocalResources.current
                 val details = HistoryDays.details(event, rewatch) { EpisodePlace.short(it, resources) }
+                // Read short, heard in full (#381).
+                val heard = HistoryDays.details(event, rewatch) { EpisodePlace.spoken(it, resources) }
                 if (details.isNotEmpty()) {
                     Text(
                         text = details,
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

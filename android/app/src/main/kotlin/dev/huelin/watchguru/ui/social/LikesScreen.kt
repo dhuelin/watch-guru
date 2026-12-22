@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -115,10 +116,19 @@ private fun LikeRow(item: LikeActivityResponse, onOpenTitle: () -> Unit, onOpenP
         DateUtils.MINUTE_IN_MILLIS,
     ).toString()
     val episode = item.episodeCode?.let { code -> listOfNotNull(EpisodePlace.short(code, LocalResources.current), item.episodeName).joinToString(" · ") }
+    // Read short, heard in full (#381).
+    val heard = item.episodeCode?.let { code -> listOfNotNull(EpisodePlace.spoken(code, LocalResources.current), item.episodeName).joinToString(" · ") }
     ListItem(
         supportingContent = {
             Column {
-                episode?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                episode?.let {
+                    Text(
+                        it,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = heard ?: it },
+                    )
+                }
                 Text(time, maxLines = 1)
             }
         },
