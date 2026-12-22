@@ -80,6 +80,7 @@ import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
+import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.ShelfTitle
@@ -202,7 +203,11 @@ fun HomeScreen(
         },
     ) { padding ->
         if (section == HomeSection.COMING_UP) {
-            PullToRefresh(state = comingUp, onRefresh = comingUpViewModel::refresh, modifier = Modifier.fillMaxSize().padding(padding)) {
+            PullToRefresh(
+                state = comingUp,
+                onRefresh = comingUpViewModel::refresh,
+                modifier = Modifier.fillMaxSize().padding(padding),
+            ) {
                 val days = comingUp.contentOrNull()
                 when {
                     days != null -> ComingUpContent(
@@ -212,16 +217,22 @@ fun HomeScreen(
                         onOpen = { onOpenTitle(TitleId(it.first.titleId)) },
                         modifier = Modifier.fillMaxSize(),
                     )
-                    comingUp is UiState.Error -> ErrorView(
-                        failure = (comingUp as UiState.Error).failure,
-                        onRetry = comingUpViewModel::refresh,
-                    )
+                    comingUp is UiState.Error -> PullScrollable {
+                        ErrorView(
+                            failure = (comingUp as UiState.Error).failure,
+                            onRetry = comingUpViewModel::refresh,
+                        )
+                    }
                     else -> SkeletonList(posterWidth = 42.dp)
                 }
             }
             return@Scaffold
         }
-        PullToRefresh(state = upNext, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize().padding(padding)) {
+        PullToRefresh(
+            state = upNext,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
             val content = upNext.contentOrNull()
             when {
                 content != null -> UpNextShelves(
@@ -234,15 +245,19 @@ fun HomeScreen(
 
                 upNext is UiState.Loading -> SkeletonList(posterWidth = 64.dp)
 
-                upNext is UiState.Error -> ErrorView(
-                    failure = (upNext as UiState.Error).failure,
-                    onRetry = viewModel::refresh,
-                )
+                upNext is UiState.Error -> PullScrollable {
+                    ErrorView(
+                        failure = (upNext as UiState.Error).failure,
+                        onRetry = viewModel::refresh,
+                    )
+                }
 
-                else -> FullScreenMessage(
-                    icon = Icons.Outlined.PlayCircle,
-                    message = stringResource(R.string.empty_up_next),
-                )
+                else -> PullScrollable {
+                    FullScreenMessage(
+                        icon = Icons.Outlined.PlayCircle,
+                        message = stringResource(R.string.empty_up_next),
+                    )
+                }
             }
         }
     }

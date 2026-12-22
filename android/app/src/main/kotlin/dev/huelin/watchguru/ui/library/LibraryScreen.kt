@@ -65,6 +65,7 @@ import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.LayoutToggle
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
+import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
@@ -147,7 +148,15 @@ fun LibraryScreen(
                 }
             }
 
-            PullToRefresh(state = items, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize()) {
+            PullToRefresh(
+
+                state = items,
+
+                onRefresh = viewModel::refresh,
+
+                modifier = Modifier.fillMaxSize(),
+
+            ) {
                 val content = items.contentOrNull()
                 when {
                     content != null && layout == CollectionLayout.LIST -> LazyColumn(
@@ -188,15 +197,19 @@ fun LibraryScreen(
 
                     items is UiState.Loading -> SkeletonList()
 
-                    items is UiState.Error -> ErrorView(
-                        failure = (items as UiState.Error).failure,
-                        onRetry = viewModel::refresh,
-                    )
+                    items is UiState.Error -> PullScrollable {
+                        ErrorView(
+                            failure = (items as UiState.Error).failure,
+                            onRetry = viewModel::refresh,
+                        )
+                    }
 
-                    else -> FullScreenMessage(
-                        icon = Icons.Outlined.VideoLibrary,
-                        message = stringResource(R.string.empty_library),
-                    )
+                    else -> PullScrollable {
+                        FullScreenMessage(
+                            icon = Icons.Outlined.VideoLibrary,
+                            message = stringResource(R.string.empty_library),
+                        )
+                    }
                 }
             }
         }

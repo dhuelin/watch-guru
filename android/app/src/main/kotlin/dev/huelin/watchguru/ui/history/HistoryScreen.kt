@@ -55,6 +55,7 @@ import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.HistoryDays
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
@@ -135,7 +136,11 @@ fun HistoryScreen(
             )
         },
     ) { padding ->
-        PullToRefresh(state = events, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize().padding(padding)) {
+        PullToRefresh(
+            state = events,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
             val content = events.contentOrNull()
             when {
                 content != null -> {
@@ -194,15 +199,19 @@ fun HistoryScreen(
                     posterWidth = null,
                 )
 
-                events is UiState.Error -> ErrorView(
-                    failure = (events as UiState.Error).failure,
-                    onRetry = viewModel::refresh,
-                )
+                events is UiState.Error -> PullScrollable {
+                    ErrorView(
+                        failure = (events as UiState.Error).failure,
+                        onRetry = viewModel::refresh,
+                    )
+                }
 
-                else -> FullScreenMessage(
-                    icon = Icons.Outlined.History,
-                    message = stringResource(R.string.empty_history),
-                )
+                else -> PullScrollable {
+                    FullScreenMessage(
+                        icon = Icons.Outlined.History,
+                        message = stringResource(R.string.empty_history),
+                    )
+                }
             }
         }
     }

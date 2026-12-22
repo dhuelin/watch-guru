@@ -113,6 +113,7 @@ fun FriendsScreen(
 ) {
     val status by viewModel.status.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val loadsInFlight by viewModel.loadsInFlight.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val feed by viewModel.feed.collectAsStateWithLifecycle()
     val feedMore by viewModel.feedMore.collectAsStateWithLifecycle()
@@ -211,7 +212,12 @@ fun FriendsScreen(
                 own == null -> Intro(current, onCreate = onEditProfile, onOpenQuizzes = onOpenQuizzes, modifier = modifier)
                 // Pull to refresh over the profile and feed only (#334): the other
                 // states are short and have their own way forward.
-                else -> PullToRefresh(state = status, onRefresh = viewModel::load, modifier = modifier) {
+                else -> PullToRefresh(
+                    busy = loadsInFlight > 0,
+                    // While searching, a pull asks the search again, as on iOS.
+                    onRefresh = { if (query.isNotBlank()) viewModel.retrySearch() else viewModel.load() },
+                    modifier = modifier,
+                ) {
                     ProfileAndSearch(
                         own = own,
                         query = query,
