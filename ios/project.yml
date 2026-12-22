@@ -37,13 +37,12 @@ packages:
     exactVersion: "3.1.0"
   # Google Analytics for Firebase (docs/ANALYTICS.md). Only the
   # FirebaseAnalytics product; exact for the same reason as the ads SDK.
-  # Still the 12 line: Firebase 13 needed Xcode 26.2, which CI lacked until
-  # it moved to Xcode 27 (#250). Moving to 13 is #252.
+  # The 13 line needs Xcode 26.2 or later (CI is on Xcode 27, #250, #252).
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
-    exactVersion: "12.19.3"
+    exactVersion: "13.3.0"
   # Sign in with Google (#208). Exact, like the rest. 10.x shares
-  # GoogleUtilities 8 and app-check 11 with Firebase 12, so the graph resolves
+  # GoogleUtilities 8 and app-check 12 with Firebase 13, so the graph resolves
   # to one copy of each.
   GoogleSignIn:
     url: https://github.com/google/GoogleSignIn-iOS
@@ -228,6 +227,11 @@ targets:
           ADMOB_BANNER_ID: ca-app-pub-1722344576753068/2722310649
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.huelin.watchguru
+        # String Catalogs (#270): Localizable.xcstrings and InfoPlist.xcstrings
+        # hold every language and plural form. Xcode adds a new literal to the
+        # catalogue as it builds; tools/check-ios-strings.py checks the same.
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
         # The Apple team that signs. In here, not picked in Xcode, because the
         # project is regenerated on every CI build and a team chosen
         # in the UI would not survive. Not a secret.
@@ -273,7 +277,7 @@ targets:
     type: app-extension
     platform: iOS
     sources:
-      # Includes Resources/en.lproj: its own catalogue, not the app's, because
+      # Includes Resources/Localizable.xcstrings: its own catalogue, not the app's, because
       # a literal is looked up in the bundle it was compiled into and an
       # extension is a separate bundle.
       - path: WatchGuruWidgets
@@ -311,6 +315,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.huelin.watchguru.widgets
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
         # The app's violet rather than system blue, from the widget's own copy
         # of the two colours (an extension cannot read the app's catalogue, #281).
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

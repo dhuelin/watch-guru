@@ -92,7 +92,8 @@ Security key, and a pure function pinned to the main actor.
 ```
 WatchGuru/Resources/
 ├── Assets.xcassets/   App icon and accent colour
-└── en.lproj/          Localizable.strings: all user-facing copy
+├── Localizable.xcstrings   String Catalog: all user-facing copy, every language
+└── InfoPlist.xcstrings     The Info.plist prompts, every language
 WatchGuru/Sources/
 ├── Data/         API client wrapper, Keychain token store, failure mapping
 ├── Design/       Status styles, poster placeholder, shared state views
@@ -188,7 +189,8 @@ design and none at all about this code.
 ## Copy and localisation
 
 Every user-facing string lives in
-`WatchGuru/Resources/en.lproj/Localizable.strings`, keyed by its English text.
+`WatchGuru/Resources/Localizable.xcstrings`, a String Catalog keyed by its
+English text, with every language and plural form in the one file (#270).
 SwiftUI localises a literal passed to `Text`, `Button`, `Label` and friends by
 treating the literal itself as the key, so extracting the copy changed no call
 site and cannot change what renders -- a key with no entry falls back to the
@@ -202,9 +204,10 @@ locally and in CI before the build:
 python3 tools/check-ios-strings.py
 ```
 
-It fails when a literal on a screen has no entry, and when the file has the
-same key twice. To add a language, copy `en.lproj/Localizable.strings` to
-`<code>.lproj/` and translate the values, leaving the keys alone.
+It fails when a literal on a screen has no entry, and when the catalogue has
+the same key twice. Xcode also adds new literals to the catalogue as it builds
+(`SWIFT_EMIT_LOC_STRINGS`), with no translation yet, which the shared
+Translations check then reports. Adding a language: docs/LOCALISATION.md.
 
 A sentence a model produces cannot be a literal in a view, so it asks for its
 key explicitly with `String(localized:)` -- which the check reads too.
@@ -235,7 +238,7 @@ decision rather than an accident.
 
 ### Its copy is a second catalogue
 
-`WatchGuruWidgets/Resources/en.lproj/Localizable.strings`, not the app's. A
+`WatchGuruWidgets/Resources/Localizable.xcstrings`, not the app's. A
 literal is looked up in the bundle it was compiled into, and an extension is its
 own bundle — pointing it at the app's catalogue is not possible.
 `tools/check-ios-strings.py` checks both, and reports which bundle a missing key

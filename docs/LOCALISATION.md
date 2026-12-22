@@ -12,8 +12,8 @@ obvious. `l10n.json` lists the languages and catalogues.
 | Bundle | Base | Translations |
 |---|---|---|
 | Android app | `android/app/src/main/res/values/strings.xml` | `values-de`, `values-es`, `values-fr`, `values-pt` |
-| iOS app | `ios/WatchGuru/Resources/en.lproj/Localizable.strings` | `de.lproj`, `es.lproj`, `fr.lproj`, `pt-BR.lproj` |
-| iOS widget | `ios/WatchGuruWidgets/Resources/en.lproj/Localizable.strings` | the same four |
+| iOS app | `ios/WatchGuru/Resources/Localizable.xcstrings` (and `InfoPlist.xcstrings`) | every language in the same String Catalog |
+| iOS widget | `ios/WatchGuruWidgets/Resources/Localizable.xcstrings` | the same |
 
 Three catalogues, not two, and the third is not an oversight: a widget
 extension is its own bundle, a literal is looked up in the bundle it was
@@ -257,8 +257,9 @@ new string uses them, never a synonym.
 
 1. Copy `values/strings.xml` to `values-<code>/strings.xml` and translate the
    values, leaving every `name` alone.
-2. Copy both `en.lproj` directories to `<code>.lproj` and translate the right
-   hand side of each entry, leaving every key byte-identical.
+2. Add the language to the three String Catalogs (in Xcode: the catalogue's
+   "+" button, or a `localizations.<code>` entry for every key) and translate
+   every entry and plural form, leaving every key byte-identical.
 3. Add the language to `l10n.json` (`languages` and each catalogue's
    `translations`), and to `res/xml/locales_config.xml` so Android offers it
    in the per-app language picker.
@@ -272,19 +273,18 @@ new string uses them, never a synonym.
 6. Run the shared check (see "The checkers"); the Translations workflow runs
    it on the pull request.
 7. Run `xcodegen generate` in `ios/` and commit the regenerated project, so
-   `knownRegions` and the variant groups list the new `.lproj` folders.
+   `knownRegions` lists the new language.
 
 Plural classes are the one thing that is not mechanical. German uses the same
 `one`/`other` pair as English; French, Italian, Spanish and Portuguese add
 `many` (counts of a million and more take "de": "1 000 000 de episodios"), and
 in French and Portuguese `one` also covers 0. Polish, Russian and Czech need
 `few` and `many` too. On Android the shared check names every missing
-category. On iOS a counted string is one key in `Localizable.strings` (its
-"other" form, for the checks) and the same key in `Localizable.stringsdict`
-with whole-sentence forms and numbered arguments (#244); code never picks a
-"1 …" string itself. A new language copies `en.lproj/Localizable.stringsdict`
-and adds every category its language needs. The shared check does not read
-`.stringsdict` yet; moving iOS to String Catalogs, which it does read, is #270.
+category. On iOS a counted string is one key in `Localizable.xcstrings` with
+plural variations (#270, before that a `.stringsdict`, #244): whole-sentence
+forms when the count is its only argument, a substitution (`%#@count@`) when
+there are others; code never picks a "1 …" string itself. The shared check
+reads the catalogues and names every missing category there too.
 
 ## Formatted by the platform
 

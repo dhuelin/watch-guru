@@ -15,7 +15,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -58,7 +58,7 @@ fun MonthlyChart(
     val barColour = MaterialTheme.colorScheme.primary
     val gridColour = MaterialTheme.colorScheme.outlineVariant
     val busiest = MonthlyBreakdown.busiest(filled)
-    val resources = LocalContext.current.resources
+    val resources = LocalResources.current
     val spokenWords = MonthlyBreakdown.SpokenWords(
         empty = stringResource(R.string.stats_chart_spoken_empty),
         prefix = stringResource(R.string.stats_chart_spoken_prefix),
