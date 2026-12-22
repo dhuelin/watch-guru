@@ -12,10 +12,6 @@ import TipKit
 /// (GestureTips.kt).
 enum GestureTips {
 
-    /// The day of use a tip first shows on. The rules repeat it as a literal,
-    /// which is all the #Rule macro accepts.
-    static let visitsBeforeShowing = 3
-
     /// Once per launch, before any screen can show a tip.
     static func configure() {
         try? Tips.configure([.displayFrequency(.daily)])
@@ -60,7 +56,7 @@ enum GestureTips {
 
 /// On a title screen of a series, above its episodes.
 struct EpisodeGesturesTip: Tip {
-    /// A series' episodes shown, once per opening of its title screen.
+    /// A day a title screen showed aired episodes (`GestureTips.countVisit`).
     static let visited = Tips.Event(id: "episodesVisited")
 
     var title: Text { Text("Mark episodes faster") }
@@ -71,14 +67,14 @@ struct EpisodeGesturesTip: Tip {
 
     var rules: [Rule] {
         // A literal: the #Rule macro only accepts a count compared with a
-        // constant it can read. Keep it equal to visitsBeforeShowing.
+        // constant it can read. The third day of use, as on Android (GestureTips.VISITS).
         #Rule(Self.visited) { $0.donations.count >= 3 }
     }
 }
 
 /// In Library, above the titles.
 struct LibraryHoldTip: Tip {
-    /// Library shown with at least one title in it.
+    /// A day Library showed at least one title (`GestureTips.countVisit`).
     static let visited = Tips.Event(id: "libraryVisited")
 
     var title: Text { Text("Touch and hold for more") }
@@ -89,7 +85,7 @@ struct LibraryHoldTip: Tip {
 
     var rules: [Rule] {
         // A literal: the #Rule macro only accepts a count compared with a
-        // constant it can read. Keep it equal to visitsBeforeShowing.
+        // constant it can read. The third day of use, as on Android (GestureTips.VISITS).
         #Rule(Self.visited) { $0.donations.count >= 3 }
     }
 }
