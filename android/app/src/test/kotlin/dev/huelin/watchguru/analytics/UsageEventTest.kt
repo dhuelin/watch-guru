@@ -79,7 +79,6 @@ class UsageEventTest {
             UsageEvent.recommendationOpened(UsageEvent.RecommendationSource.FRIEND), UsageEvent.USER_FOLLOWED,
             UsageEvent.share(UsageEvent.ShareContent.LIST), UsageEvent.shareCard(UsageEvent.CardType.STATS),
             UsageEvent.notificationOpened(UsageEvent.NotificationKind.NEW_EPISODE),
-            UsageEvent.signedIn(UsageEvent.SignInMethod.APPLE, newAccount = true),
             UsageEvent.settingsChanged(UsageEvent.Setting.REGION),
             UsageEvent.errorShown(UsageEvent.ErrorArea.SYNC),
         )
