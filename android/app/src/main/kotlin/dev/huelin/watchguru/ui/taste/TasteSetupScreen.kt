@@ -88,6 +88,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -1114,6 +1115,6 @@ private fun CountTile(count: Int, label: String, tint: Color, modifier: Modifier
 /** "crime, sci-fi and comedy", in the app's language. */
 @Composable
 private fun andList(names: List<String>): String {
-    val locale = LocalContext.current.resources.configuration.locales[0]
+    val locale = LocalConfiguration.current.locales[0]
     return android.icu.text.ListFormatter.getInstance(locale).format(names)
 }
