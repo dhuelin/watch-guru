@@ -216,9 +216,11 @@ extension LibrarySort {
     /// What the screen shows of the loaded items: matching the search box,
     /// in this order (#228). Local: the library is already on the phone, so
     /// searching it costs no request and works offline.
-    func arranged(_ items: [WatchlistItemResponse], query: String) -> [WatchlistItemResponse] {
+    /// - Parameter animeOnly: the Anime chip (#263), on top of the status one.
+    func arranged(_ items: [WatchlistItemResponse], query: String, animeOnly: Bool = false) -> [WatchlistItemResponse] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matching = needle.isEmpty ? items : items.filter { item in
+        let scoped = animeOnly ? items.filter { $0.title.anime == true } : items
+        let matching = needle.isEmpty ? scoped : scoped.filter { item in
             item.title.primaryTitle.localizedStandardContains(needle)
                 || (item.title.originalTitle?.localizedStandardContains(needle) ?? false)
         }

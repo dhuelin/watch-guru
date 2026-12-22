@@ -88,6 +88,10 @@ struct StatsView: View {
 
                     Breakdown(heading: String(localized: "Most watched"), buckets: stats.topTitles)
                     Breakdown(heading: String(localized: "By genre"), buckets: stats.byGenre)
+                    // Only for those who watch any (#263); nil from an older server.
+                    if let anime = stats.anime, anime.viewings > 0 {
+                        AnimeTiles(anime: anime, totalMinutes: stats.totalMinutes)
+                    }
                     Breakdown(heading: String(localized: "By service"), buckets: stats.byService)
                 }
             }
@@ -321,6 +325,28 @@ private struct ActivityGrid: View {
 }
 
 /// A number is the chart, where there is only one number.
+/// Anime on its own (#263): its hours, and its share of the period's watching.
+private struct AnimeTiles: View {
+    let anime: Bucket
+    let totalMinutes: Int64
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeading(String(localized: "Anime"))
+            HStack(spacing: 12) {
+                StatTile(value: String(localized: "\(anime.minutes / 60) h"),
+                         label: String(localized: "\(anime.viewings) viewings"))
+                StatTile(value: (Double(share) / 100).formatted(.percent.precision(.fractionLength(0))),
+                         label: String(localized: "Of your watch time"))
+            }
+        }
+    }
+
+    private var share: Int64 {
+        totalMinutes > 0 ? anime.minutes * 100 / totalMinutes : 0
+    }
+}
+
 private struct StatTile: View {
     let value: String
     let label: String

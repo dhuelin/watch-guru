@@ -67,7 +67,7 @@ struct SearchView: View {
             } else {
                 List {
                     if showsShelfTitle(model) {
-                        ShelfTitle("Trending this week")
+                        ShelfTitle(model.scope == .anime ? "Popular anime" : "Trending this week")
                             .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
@@ -206,7 +206,7 @@ struct SearchView: View {
     private func grid(_ model: SearchModel) -> some View {
         ScrollView {
             if showsShelfTitle(model) {
-                ShelfTitle("Trending this week")
+                ShelfTitle(model.scope == .anime ? "Popular anime" : "Trending this week")
                     .padding(.horizontal)
             }
             if let hits = model.visible.value {

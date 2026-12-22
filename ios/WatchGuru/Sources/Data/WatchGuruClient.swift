@@ -134,6 +134,11 @@ actor WatchGuruClient {
         try await run { try await TitleControllerAPI.getTrending(page: page, apiConfiguration: $0) }
     }
 
+    /// Popular anime series (#263): the empty box under Search's Anime scope.
+    func popularAnime(page: Int = 1) async throws(APIFailure) -> SearchResponse {
+        try await run { try await TitleControllerAPI.getPopularAnime(page: page, apiConfiguration: $0) }
+    }
+
     func title(_ id: Int64) async throws(APIFailure) -> TitleResponse {
         try await run { try await TitleControllerAPI.getTitle(titleId: id, apiConfiguration: $0) }
     }

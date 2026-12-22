@@ -1019,8 +1019,8 @@
     <string name="empty_library_anime">Hier noch keine Anime.</string>
     <string name="stats_anime">Anime</string>
     <plurals name="stats_anime_viewings">
-        <item quantity="one">%d Mal geschaut</item>
-        <item quantity="other">%d Mal geschaut</item>
+        <item quantity="one">%d Sichtung</item>
+        <item quantity="other">%d Sichtungen</item>
     </plurals>
     <string name="stats_anime_share_value">%1$d %%</string>
     <string name="stats_anime_share">Deiner gesamten Schauzeit</string>
