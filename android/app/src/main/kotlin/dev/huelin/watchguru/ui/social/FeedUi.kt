@@ -241,6 +241,13 @@ fun FeedCard(
         }
         else -> null
     }
+    // Read short, heard in full (#381).
+    val heardEpisode = when {
+        item.episodeCount == 1 -> item.episodeCode?.let { code ->
+            listOfNotNull(EpisodePlace.spoken(code, LocalResources.current), item.episodeName).joinToString(" · ")
+        }
+        else -> episode
+    }
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -297,6 +304,7 @@ fun FeedCard(
                     if (episode != null) {
                         Text(
                             episode,
+                            modifier = Modifier.semantics { contentDescription = heardEpisode ?: episode },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,

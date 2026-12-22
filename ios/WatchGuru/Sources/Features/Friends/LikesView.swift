@@ -111,9 +111,10 @@ private struct LikeRow: View {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(item.person.name) liked \(item.title)").lineLimit(2)
-                        if let episode {
+                        if let episode = episode(), let heard = episode(EpisodePlace.spoken) {
                             Text(verbatim: episode)
                                 .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                                .accessibilityLabel(heard)
                         }
                         Text(verbatim: item.likedAt.formatted(.relative(presentation: .named)))
                             .font(.footnote).foregroundStyle(.secondary)
@@ -132,8 +133,9 @@ private struct LikeRow: View {
     }
 
     /// "S1 E4 · Name", the newest episode of what was liked; nil for a film.
-    private var episode: String? {
-        guard let code = item.episodeCode.map(EpisodePlace.short) else { return nil }
+    /// Heard in full with EpisodePlace.spoken (#381).
+    private func episode(_ place: (String) -> String = EpisodePlace.short) -> String? {
+        guard let code = item.episodeCode.map(place) else { return nil }
         return [code, item.episodeName].compactMap { $0 }.joined(separator: " · ")
     }
 }

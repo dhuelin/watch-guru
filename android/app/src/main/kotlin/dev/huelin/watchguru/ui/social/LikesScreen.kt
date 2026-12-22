@@ -115,10 +115,19 @@ private fun LikeRow(item: LikeActivityResponse, onOpenTitle: () -> Unit, onOpenP
         DateUtils.MINUTE_IN_MILLIS,
     ).toString()
     val episode = item.episodeCode?.let { code -> listOfNotNull(EpisodePlace.short(code, LocalResources.current), item.episodeName).joinToString(" · ") }
+    // Read short, heard in full (#381).
+    val heard = item.episodeCode?.let { code -> listOfNotNull(EpisodePlace.spoken(code, LocalResources.current), item.episodeName).joinToString(" · ") }
     ListItem(
         supportingContent = {
             Column {
-                episode?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                episode?.let {
+                    Text(
+                        it,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { contentDescription = heard ?: it },
+                    )
+                }
                 Text(time, maxLines = 1)
             }
         },

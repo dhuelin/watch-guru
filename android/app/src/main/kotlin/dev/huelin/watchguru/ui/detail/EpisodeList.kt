@@ -365,12 +365,13 @@ private fun EpisodeRow(
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
+                    // Read short, heard in full (#381).
+                    val runtime = episode.runtimeMinutes?.takeIf { it > 0 }
+                        ?.let { stringResource(R.string.detail_runtime_minutes, it) }
+                    val heard = listOfNotNull(place.spoken(LocalResources.current), runtime).joinToString(" · ")
                     Text(
-                        text = listOfNotNull(
-                            place.short(LocalResources.current),
-                            episode.runtimeMinutes?.takeIf { it > 0 }
-                                ?.let { stringResource(R.string.detail_runtime_minutes, it) },
-                        ).joinToString(" · "),
+                        text = listOfNotNull(place.short(LocalResources.current), runtime).joinToString(" · "),
+                        modifier = Modifier.semantics { contentDescription = heard },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

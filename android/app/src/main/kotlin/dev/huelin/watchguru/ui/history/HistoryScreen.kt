@@ -315,9 +315,12 @@ private fun HistoryRow(
                 val rewatch = stringResource(R.string.history_rewatch)
                 val resources = LocalResources.current
                 val details = HistoryDays.details(event, rewatch) { EpisodePlace.short(it, resources) }
+                // Read short, heard in full (#381).
+                val heard = HistoryDays.details(event, rewatch) { EpisodePlace.spoken(it, resources) }
                 if (details.isNotEmpty()) {
                     Text(
                         text = details,
+                        modifier = Modifier.semantics { contentDescription = heard },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
