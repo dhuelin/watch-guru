@@ -55,9 +55,10 @@ final class LetterboxdZip {
         String watched = files.get("watched.csv");
         String ratings = files.get("ratings.csv");
         String watchlist = files.get("watchlist.csv");
-        if (diary == null && watched == null && watchlist == null) {
+        boolean anyList = files.keySet().stream().anyMatch(path -> path.startsWith(LISTS));
+        if (diary == null && watched == null && watchlist == null && !anyList) {
             return new ImportParser.Parsed(ImportSource.UNKNOWN, List.of(), List.of(
-                    "That ZIP holds no diary.csv, watched.csv or watchlist.csv. "
+                    "That ZIP holds no diary.csv, watched.csv, watchlist.csv or lists/ folder. "
                             + "Use the export from Letterboxd's Settings → Import & Export."));
         }
 
@@ -112,6 +113,7 @@ final class LetterboxdZip {
             notes.add(wanted + " film(s) from your Letterboxd watchlist go to your Watchlist.");
         }
         int listed = 0;
+        int listsRead = 0;
         java.util.TreeMap<String, String> lists = new java.util.TreeMap<>();
         for (var file : files.entrySet()) {
             if (file.getKey().startsWith(LISTS)) {
@@ -126,10 +128,11 @@ final class LetterboxdZip {
             ImportParser.Parsed parsed = LetterboxdList.parse(list.getValue(), ImportParser.listName(name));
             rows.addAll(parsed.rows());
             listed += parsed.rows().size();
+            listsRead++;
             parsed.problems().forEach(problems::add);
         }
-        if (!lists.isEmpty()) {
-            notes.add(listed + " film(s) from " + lists.size() + " Letterboxd list(s) go to lists of the same names.");
+        if (listsRead > 0) {
+            notes.add(listed + " film(s) from " + listsRead + " Letterboxd list(s) go to lists of the same names.");
         }
         notes.add("Reviews and likes are not imported.");
         return new ImportParser.Parsed(ImportSource.LETTERBOXD, rows, problems, notes);
@@ -185,7 +188,8 @@ final class LetterboxdZip {
      */
     private static Map<String, String> exportRoot(Map<String, String> all) {
         String prefix = "";
-        if (KNOWN.stream().noneMatch(all::containsKey)) {
+        // A ZIP of the lists/ folder alone reads too (#256).
+        if (KNOWN.stream().noneMatch(all::containsKey) && all.keySet().stream().noneMatch(p -> p.startsWith(LISTS))) {
             java.util.Set<String> folders = new java.util.HashSet<>();
             for (String path : all.keySet()) {
                 int slash = path.indexOf('/');

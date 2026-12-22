@@ -166,7 +166,9 @@ public class ImportWriter {
      */
     private boolean addToList(AppUser user, String listName, Title title) {
         Instant now = clock.instant();
-        String name = listName.length() > 100 ? listName.substring(0, 100).strip() : listName;
+        // Capped to the app's 100 characters when the row was read, so the
+        // preview showed this very name.
+        String name = listName;
         Long listId = lists.idByName(user.getId(), name).orElse(null);
         if (listId == null) {
             if (lists.count(user.getId()) >= Requests.ListLimits.MAX_LISTS) {

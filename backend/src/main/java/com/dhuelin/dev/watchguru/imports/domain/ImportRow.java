@@ -105,9 +105,18 @@ public record ImportRow(
 
     /** The same title as an entry on the list called {@code listName}: no date, no rating, no episode. */
     public ImportRow asListEntry(String listName) {
-        String encoded = URLEncoder.encode(listName, StandardCharsets.UTF_8).replace("+", "%20");
+        String encoded = URLEncoder.encode(capped(listName.strip()), StandardCharsets.UTF_8).replace("+", "%20");
         return new ImportRow(LIST_REF_PREFIX + encoded + ":" + sourceRef, titleText, year,
                 imdbId, titleType, null, null, null, null, null, tmdbId, tvdbId);
+    }
+
+    /** The longest list name, as lists made in the app allow. */
+    public static final int LIST_NAME_MAX = 100;
+
+    /** At most {@link #LIST_NAME_MAX} code points, never half a surrogate pair. */
+    private static String capped(String name) {
+        return name.codePointCount(0, name.length()) <= LIST_NAME_MAX ? name
+                : name.substring(0, name.offsetByCodePoints(0, LIST_NAME_MAX)).strip();
     }
 
     /** Whether this row puts the title on a list and records no viewing. */

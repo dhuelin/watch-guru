@@ -138,7 +138,7 @@ public final class ImportParser {
                         + "and none is marked watched.")
                 : imdbList != null
                 ? List.of("Read as an IMDb list: its titles go to your list \"" + imdbList
-                        + "\" and none is marked watched.")
+                        + "\" (named after the file) and none is marked watched.")
                 : List.of();
         return new Parsed(source, rows, problems, notes);
     }
@@ -174,7 +174,9 @@ public final class ImportParser {
         if (lower.startsWith("watchlist") || lower.startsWith("check") || lower.startsWith("ratings")) {
             return null;
         }
-        return listName(fileName);
+        String name = listName(fileName);
+        // A download named by IMDb's list id or a random id says nothing.
+        return name.matches("(?i)ls\\d+|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}") ? "IMDb list" : name;
     }
 
     /** "Best of 2026" from "Best of 2026.csv" or "lists/best-of-2026.csv"; never blank. */

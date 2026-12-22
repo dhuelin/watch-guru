@@ -291,7 +291,9 @@ public final class Requests {
      *                   user in the preview
      */
     public record ImportSelection(
-            @NotBlank @Size(max = 255) String sourceRef,
+            // Longer than origin_ref's 255: a list row's ref carries its
+            // list's name, percent-encoded (#256), and is never stored.
+            @NotBlank @Size(max = 1024) String sourceRef,
             @NotNull Long titleId,
             Long episodeId,
             @Size(max = 512) String titleText,

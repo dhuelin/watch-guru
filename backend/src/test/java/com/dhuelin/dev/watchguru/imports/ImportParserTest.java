@@ -592,6 +592,7 @@ class ImportParserTest {
         assertThat(ImportParser.parse(csv, "WATCHLIST.csv").rows().getFirst().isWatchlistOnly()).isTrue();
         assertThat(ImportParser.parse(csv, "CHECKINS.csv").rows().getFirst().recordsNoViewing()).isFalse();
         assertThat(ImportParser.parse(csv, null).rows().getFirst().recordsNoViewing()).isFalse();
+        assertThat(ImportParser.parse(csv, "ls012345678.csv").rows().getFirst().listName()).isEqualTo("IMDb list");
     }
 
     @Test
@@ -602,7 +603,19 @@ class ImportParserTest {
         assertThat(row.sourceRef()).startsWith("list:Best%20of%3A%202024%20%2B%20more:imdb:tt1");
         assertThat(row.listName()).isEqualTo("Best of: 2024 + more");
         assertThat(row.watchedAt()).isNull();
+        String longName = "Die schönsten Filme über Weihnachten 🎄 ".repeat(5);
+        ImportRow capped = row.asListEntry(longName);
+        assertThat(capped.listName().codePointCount(0, capped.listName().length())).isLessThanOrEqualTo(100);
+        assertThat(capped.sourceRef().length()).isLessThanOrEqualTo(1024);
         assertThat(new ImportRow("list:broken", "x", null, null, null, null, null, null, null, null).listName())
                 .isNull();
+    }
+
+    @Test
+    @DisplayName("a ZIP of the lists folder alone reads (#256)")
+    void letterboxdListsOnly() throws Exception {
+        ImportParser.Parsed parsed = ImportParser.parseZip(zip(java.util.Map.of("lists/best.csv", LETTERBOXD_LIST)));
+        assertThat(parsed.source()).isEqualTo(ImportSource.LETTERBOXD);
+        assertThat(parsed.rows()).hasSize(2).allSatisfy(row -> assertThat(row.listName()).isEqualTo("Best of 2024"));
     }
 }
