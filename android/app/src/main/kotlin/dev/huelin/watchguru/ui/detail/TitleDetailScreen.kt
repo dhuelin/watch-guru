@@ -29,7 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,6 +63,7 @@ import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.ui.components.Backdrop
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.TitleDetailSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.lists.AddToListAction
 import dev.huelin.watchguru.ui.social.RecommendAction
@@ -150,11 +150,7 @@ fun TitleDetailScreen(
         },
     ) { padding ->
         when (val state = title) {
-            is UiState.Loading, is UiState.Refreshing -> Column(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) { CircularProgressIndicator() }
+            is UiState.Loading, is UiState.Refreshing -> TitleDetailSkeleton(Modifier.padding(padding))
 
             is UiState.Error -> ErrorView(
                 failure = state.failure,

@@ -608,6 +608,46 @@ open class SocialControllerAPI {
 
      - parameter page: (query)  (optional, default to 0)
      - parameter apiConfiguration: The configuration for the http request.
+     - returns: [LikeActivityResponse]
+     */
+    open class func listLikes(page: Int? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [LikeActivityResponse] {
+        return try await listLikesWithRequestBuilder(page: page, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - GET /api/v1/social/likes
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter page: (query)  (optional, default to 0)
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<[LikeActivityResponse]> 
+     */
+    open class func listLikesWithRequestBuilder(page: Int? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[LikeActivityResponse]> {
+        let localVariablePath = "/api/v1/social/likes"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "page": (wrappedValue: page?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+        ])
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<[LikeActivityResponse]>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
+     - parameter page: (query)  (optional, default to 0)
+     - parameter apiConfiguration: The configuration for the http request.
      - returns: [RecommendationResponse]
      */
     open class func listRecommendations(page: Int? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [RecommendationResponse] {
@@ -738,6 +778,86 @@ open class SocialControllerAPI {
         let localVariableRequestBuilder: RequestBuilder<[SocialUserResponse]>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
 
         return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
+     - parameter viewingId: (path)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: [SocialUserResponse]
+     */
+    open class func listViewingLikers(viewingId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [SocialUserResponse] {
+        return try await listViewingLikersWithRequestBuilder(viewingId: viewingId, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - GET /api/v1/social/viewings/{viewingId}/likers
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter viewingId: (path)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<[SocialUserResponse]> 
+     */
+    open class func listViewingLikersWithRequestBuilder(viewingId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[SocialUserResponse]> {
+        var localVariablePath = "/api/v1/social/viewings/{viewingId}/likers"
+        let viewingIdPreEscape = "\(APIHelper.mapValueToPathItem(viewingId))"
+        let viewingIdPostEscape = viewingIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{viewingId}", with: viewingIdPostEscape, options: .literal, range: nil)
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<[SocialUserResponse]>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
+     - parameter through: (query)  (optional)
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: Void
+     */
+    open class func markLikesSeen(through: Date? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) {
+        return try await markLikesSeenWithRequestBuilder(through: through, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - POST /api/v1/social/likes/seen
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter through: (query)  (optional)
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<Void> 
+     */
+    open class func markLikesSeenWithRequestBuilder(through: Date? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<Void> {
+        let localVariablePath = "/api/v1/social/likes/seen"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "through": (wrappedValue: through?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+        ])
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<Void>.Type = apiConfiguration.requestBuilderFactory.getNonDecodableBuilder()
+
+        return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
     }
 
     /**

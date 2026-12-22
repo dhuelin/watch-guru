@@ -1962,6 +1962,57 @@
         "tags" : [ "social-controller" ]
       }
     },
+    "/api/v1/social/likes" : {
+      "get" : {
+        "operationId" : "listLikes",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/LikeActivityResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/likes/seen" : {
+      "post" : {
+        "operationId" : "markLikesSeen",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "through",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
     "/api/v1/social/me" : {
       "delete" : {
         "operationId" : "deleteSocialProfile",
@@ -2821,6 +2872,36 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/LikesResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/viewings/{viewingId}/likers" : {
+      "get" : {
+        "operationId" : "listViewingLikers",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "viewingId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SocialUserResponse"
+                  }
                 }
               }
             },
@@ -3833,6 +3914,43 @@
         },
         "required" : [ "itemId", "status" ]
       },
+      "LikeActivityResponse" : {
+        "type" : "object",
+        "properties" : {
+          "episodeCode" : {
+            "type" : "string"
+          },
+          "episodeName" : {
+            "type" : "string"
+          },
+          "likedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "person" : {
+            "$ref" : "#/components/schemas/SocialUserResponse"
+          },
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "titleType" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV_SERIES" ]
+          },
+          "viewingId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "likedAt", "person", "title", "titleId", "titleType", "viewingId" ]
+      },
       "LikesResponse" : {
         "type" : "object",
         "properties" : {
@@ -4206,6 +4324,11 @@
           },
           "shareWatching" : {
             "type" : "boolean"
+          },
+          "unseenLikes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Likes on the user's viewings since they last opened the list (#186), for a badge."
           },
           "unseenRecommendations" : {
             "type" : "integer",
@@ -4967,6 +5090,14 @@
         "type" : "object",
         "properties" : {
           "airedEpisodes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nextEpisodeNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nextSeasonNumber" : {
             "type" : "integer",
             "format" : "int32"
           },

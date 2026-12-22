@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import dev.huelin.watchguru.api.models.FeedPageResponse
 import dev.huelin.watchguru.api.models.FollowResponse
 import dev.huelin.watchguru.api.models.HandleCheckResponse
+import dev.huelin.watchguru.api.models.LikeActivityResponse
 import dev.huelin.watchguru.api.models.LikesResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
 import dev.huelin.watchguru.api.models.Recommend
@@ -217,6 +218,19 @@ interface SocialControllerApi {
     suspend fun listFollowRequests(@Query("page") page: kotlin.Int? = 0): Response<kotlin.collections.List<SocialUserResponse>>
 
     /**
+     * GET api/v1/social/likes
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param page  (optional, default to 0)
+     * @return [kotlin.collections.List<LikeActivityResponse>]
+     */
+    @GET("api/v1/social/likes")
+    suspend fun listLikes(@Query("page") page: kotlin.Int? = 0): Response<kotlin.collections.List<LikeActivityResponse>>
+
+    /**
      * GET api/v1/social/recommendations
      * 
      * 
@@ -258,6 +272,32 @@ interface SocialControllerApi {
      */
     @GET("api/v1/social/users/{handle}/following")
     suspend fun listSocialFollowing(@Path("handle") handle: kotlin.String, @Query("page") page: kotlin.Int? = 0, @Query("q") q: kotlin.String? = null): Response<kotlin.collections.List<SocialUserResponse>>
+
+    /**
+     * GET api/v1/social/viewings/{viewingId}/likers
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param viewingId 
+     * @return [kotlin.collections.List<SocialUserResponse>]
+     */
+    @GET("api/v1/social/viewings/{viewingId}/likers")
+    suspend fun listViewingLikers(@Path("viewingId") viewingId: kotlin.Long): Response<kotlin.collections.List<SocialUserResponse>>
+
+    /**
+     * POST api/v1/social/likes/seen
+     * 
+     * 
+     * Responses:
+     *  - 204: No Content
+     *
+     * @param through  (optional)
+     * @return [Unit]
+     */
+    @POST("api/v1/social/likes/seen")
+    suspend fun markLikesSeen(@Query("through") through: java.time.OffsetDateTime? = null): Response<Unit>
 
     /**
      * POST api/v1/social/recommendations/seen

@@ -977,6 +977,21 @@ actor WatchGuruClient {
         }
     }
 
+    /// Likes on the caller's own viewings, newest first, 20 a page (#186).
+    func likes(page: Int) async throws(APIFailure) -> [LikeActivityResponse] {
+        try await run { try await SocialControllerAPI.listLikes(page: page, apiConfiguration: $0) }
+    }
+
+    /// Clears the likes badge up to `through`, the newest like shown.
+    func likesSeen(through: Date) async throws(APIFailure) {
+        try await runVoid { try await SocialControllerAPI.markLikesSeen(through: through, apiConfiguration: $0) }
+    }
+
+    /// Who likes one of the caller's own viewings, the whole binge.
+    func likers(viewingId: Int64) async throws(APIFailure) -> [SocialUserResponse] {
+        try await run { try await SocialControllerAPI.listViewingLikers(viewingId: viewingId, apiConfiguration: $0) }
+    }
+
     func followRequests(page: Int) async throws(APIFailure) -> [SocialUserResponse] {
         try await run { try await SocialControllerAPI.listFollowRequests(page: page, apiConfiguration: $0) }
     }
