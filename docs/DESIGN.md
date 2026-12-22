@@ -297,7 +297,7 @@ contradicting itself.
 | Share the web profile | Share profile | Profil teilen | Compartir perfil | Partager le profil | Compartilhar perfil |
 | Share a list by link (#295) | Share list | Liste teilen | Compartir lista | Partager la liste | Compartilhar lista |
 | Take a list's link back | Stop sharing | Nicht mehr teilen | Dejar de compartir | Ne plus partager | Parar de compartilhar |
-| Japanese animation (#263): TMDB Animation genre, Japanese original language | Anime | Anime | Anime | Anime | Anime |
+| Japanese animation (#263): TMDB Animation genre, Japanese original language (Chinese and Korean animation deliberately not) | Anime | Anime | Anime | Anime | Anime |
 | Mark up to here | Mark all up to here |
 | Empty library | Nothing tracked yet. Search for a film or series to get started. |
 | Empty search | No results for "{query}". |

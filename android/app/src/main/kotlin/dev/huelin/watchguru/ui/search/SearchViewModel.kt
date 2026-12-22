@@ -79,8 +79,13 @@ class SearchViewModel @Inject constructor(
     private var animeLoaded = false
 
     fun setAnimeOnly(on: Boolean) {
+        if (_animeOnly.value == on) return
         _animeOnly.value = on
         if (on && !animeLoaded) loadAnime()
+        // A typed query is asked again: the server finds anime past the
+        // first page of a mixed search, which narrowing what is shown cannot.
+        val text = _query.value.trim()
+        if (text.length >= MIN_QUERY_LENGTH) viewModelScope.launch { runSearch(text) }
     }
 
     /** Whether the box holds enough to have searched for anything. */
@@ -276,7 +281,7 @@ class SearchViewModel @Inject constructor(
         }
 
         openedResults.clear()
-        _results.value = when (val result = repository.search(text)) {
+        _results.value = when (val result = repository.search(text, anime = _animeOnly.value)) {
             is ApiResult.Success -> {
                 analytics.log(UsageEvent.search(result.value.results.size))
                 result.value.results.let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }

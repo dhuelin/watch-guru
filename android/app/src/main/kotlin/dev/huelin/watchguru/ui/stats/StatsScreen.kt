@@ -43,6 +43,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import java.text.NumberFormat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -410,12 +412,17 @@ private fun ActivityGrid(byDay: List<DayBucket>, modifier: Modifier = Modifier) 
     }
 }
 
-/** A number is the chart, where there is only one number. */
 /** Anime on its own (#263): its hours, and its share of all the period's watching. */
 @Composable
 private fun AnimeTiles(anime: Bucket, totalMinutes: Long) {
     SectionHeading(stringResource(R.string.stats_anime), Modifier.padding(top = 32.dp))
-    val share = if (totalMinutes > 0) (anime.minutes * 100 / totalMinutes).toInt() else 0
+    val fraction = if (totalMinutes > 0) anime.minutes.toDouble() / totalMinutes else 0.0
+    // In the locale's own form ("34 %", "34%"); a sliver still shows as one.
+    val share = if (fraction > 0 && fraction < 0.01) {
+        stringResource(R.string.stats_anime_share_sliver, NumberFormat.getPercentInstance().format(0.01))
+    } else {
+        NumberFormat.getPercentInstance().format(fraction)
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
         StatTile(
             value = stringResource(R.string.stats_hours, anime.minutes / 60),
@@ -423,13 +430,14 @@ private fun AnimeTiles(anime: Bucket, totalMinutes: Long) {
             modifier = Modifier.weight(1f),
         )
         StatTile(
-            value = stringResource(R.string.stats_anime_share_value, share),
+            value = share,
             label = stringResource(R.string.stats_anime_share),
             modifier = Modifier.weight(1f),
         )
     }
 }
 
+/** A number is the chart, where there is only one number. */
 @Composable
 private fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
     Surface(
@@ -437,7 +445,8 @@ private fun StatTile(value: String, label: String, modifier: Modifier = Modifier
         shape = MaterialTheme.shapes.medium,
         modifier = modifier,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        // One stop for TalkBack: "34 %, of your watch time", not two.
+        Column(modifier = Modifier.padding(16.dp).semantics(mergeDescendants = true) {}) {
             Text(text = value, style = MaterialTheme.typography.headlineMedium)
             Text(
                 text = label,

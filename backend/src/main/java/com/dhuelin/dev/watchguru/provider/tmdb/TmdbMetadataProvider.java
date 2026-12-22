@@ -373,6 +373,19 @@ public class TmdbMetadataProvider implements MetadataProvider {
     @Override
     public ProviderSearchPage popularAnime(int page, String language) {
         requireToken();
+        // Series and films together, as anime trackers show them: the rule
+        // the filter uses counts Ghibli films too.
+        ProviderSearchPage series = discoverAnime(TitleType.TV_SERIES, page, language);
+        ProviderSearchPage films = discoverAnime(TitleType.MOVIE, page, language);
+        List<ProviderTitleSummary> merged = new java.util.ArrayList<>(series.results());
+        merged.addAll(films.results());
+        merged.sort(java.util.Comparator.comparing(ProviderTitleSummary::popularity,
+                java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())));
+        return new ProviderSearchPage(merged, page, Math.max(series.totalPages(), films.totalPages()),
+                series.totalResults() + films.totalResults());
+    }
+
+    private ProviderSearchPage discoverAnime(TitleType type, int page, String language) {
         TmdbResponses.MultiSearch response = get(uriBuilder -> uriBuilder
                         .path("/discover/{type}")
                         .queryParam("page", Math.max(page, 1))
@@ -382,14 +395,14 @@ public class TmdbMetadataProvider implements MetadataProvider {
                         .queryParam("vote_count.gte", 100)
                         .queryParam("with_genres", Anime.ANIMATION_GENRE)
                         .queryParam("with_original_language", Anime.LANGUAGE)
-                        .build(TitleType.TV_SERIES.tmdbPath()),
+                        .build(type.tmdbPath()),
                 TmdbResponses.MultiSearch.class,
                 "anime");
         if (response == null || response.results() == null) {
             return new ProviderSearchPage(List.of(), page, 0, 0);
         }
         List<ProviderTitleSummary> summaries = response.results().stream()
-                .map(result -> toSummary(result, TitleType.TV_SERIES))
+                .map(result -> toSummary(result, type))
                 .filter(Objects::nonNull)
                 .toList();
         return new ProviderSearchPage(summaries, response.page(), response.totalPages(), response.totalResults());

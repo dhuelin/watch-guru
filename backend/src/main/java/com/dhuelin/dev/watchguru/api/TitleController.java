@@ -4,6 +4,7 @@ import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
 import com.dhuelin.dev.watchguru.api.validation.CountryCode;
 import com.dhuelin.dev.watchguru.api.validation.LanguageTag;
+import com.dhuelin.dev.watchguru.catalog.domain.Anime;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
@@ -117,9 +118,33 @@ public class TitleController {
     @Operation(operationId = "searchTitles")
     public Responses.SearchResponse search(@RequestParam @NotBlank @Size(max = 200) String query,
                                            @RequestParam(defaultValue = "1") @Min(1) @Max(MAX_PAGE) int page,
-                                           @RequestParam(required = false) @LanguageTag String language) {
-        return withLibrary(catalog.search(query, page, providerLanguage(language)));
+                                           @RequestParam(required = false) @LanguageTag String language,
+                                           @RequestParam(required = false) Boolean anime) {
+        String providerLanguage = providerLanguage(language);
+        if (!Boolean.TRUE.equals(anime)) {
+            return withLibrary(catalog.search(query, page, providerLanguage));
+        }
+        // Search's Anime filter (#263). Anime is rare in a mixed search, so
+        // one provider page narrowed to it often leaves nothing ("Monster"):
+        // a few pages are read and only their anime kept, as one page.
+        List<ProviderTitleSummary> kept = new java.util.ArrayList<>();
+        int read = 0;
+        for (int p = 1; p <= ANIME_SEARCH_PAGES && kept.size() < ANIME_SEARCH_TARGET; p++) {
+            ProviderSearchPage provider = catalog.search(query, p, providerLanguage);
+            provider.results().stream()
+                    .filter(s -> Anime.is(s.genreProviderIds(), s.originalLanguage()))
+                    .forEach(kept::add);
+            read = p;
+            if (p >= provider.totalPages()) {
+                break;
+            }
+        }
+        return withLibrary(new ProviderSearchPage(kept, 1, read == 0 ? 0 : 1, kept.size()));
     }
+
+    /** Provider pages an anime search reads at most, and the hits it stops at. */
+    private static final int ANIME_SEARCH_PAGES = 3;
+    private static final int ANIME_SEARCH_TARGET = 20;
 
     /**
      * A page of provider results, each marked with the caller's entry if they

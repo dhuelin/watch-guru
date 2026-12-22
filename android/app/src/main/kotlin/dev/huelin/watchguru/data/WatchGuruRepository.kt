@@ -103,8 +103,9 @@ class WatchGuruRepository(
      * matching rule -- but it debounces anyway, because a request per keystroke
      * is wasteful even when it is cheap.
      */
-    suspend fun search(query: String, page: Int = 1): ApiResult<SearchResponse> =
-        call { titles.searchTitles(query = query, page = page, language = null) }
+    /** @param anime only anime (#263); the server reads a few pages to find them. */
+    suspend fun search(query: String, page: Int = 1, anime: Boolean = false): ApiResult<SearchResponse> =
+        call { titles.searchTitles(query = query, page = page, language = null, anime = anime.takeIf { it }) }
 
     /**
      * Turns a search result into a title this backend knows, and returns it.

@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FeaturedPlayList
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -211,10 +212,20 @@ fun LibraryScreen(
                     }
 
                     else -> PullScrollable {
-                        FullScreenMessage(
-                            icon = Icons.Outlined.VideoLibrary,
-                            message = stringResource(if (animeOnly) R.string.empty_library_anime else R.string.empty_library),
-                        )
+                        if (animeOnly) {
+                            // The library has titles, just no anime among them.
+                            FullScreenMessage(
+                                icon = Icons.Outlined.FilterAlt,
+                                message = stringResource(R.string.empty_library_anime),
+                                actionLabel = stringResource(R.string.action_show_all),
+                                onAction = { viewModel.setAnimeOnly(false) },
+                            )
+                        } else {
+                            FullScreenMessage(
+                                icon = Icons.Outlined.VideoLibrary,
+                                message = stringResource(R.string.empty_library),
+                            )
+                        }
                     }
                 }
             }

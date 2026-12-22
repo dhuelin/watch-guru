@@ -324,7 +324,6 @@ private struct ActivityGrid: View {
     }
 }
 
-/// A number is the chart, where there is only one number.
 /// Anime on its own (#263): its hours, and its share of the period's watching.
 private struct AnimeTiles: View {
     let anime: Bucket
@@ -336,17 +335,23 @@ private struct AnimeTiles: View {
             HStack(spacing: 12) {
                 StatTile(value: String(localized: "\(anime.minutes / 60) h"),
                          label: String(localized: "\(anime.viewings) viewings"))
-                StatTile(value: (Double(share) / 100).formatted(.percent.precision(.fractionLength(0))),
-                         label: String(localized: "Of your watch time"))
+                StatTile(value: shareText, label: String(localized: "Of your watch time"))
             }
         }
     }
 
-    private var share: Int64 {
-        totalMinutes > 0 ? anime.minutes * 100 / totalMinutes : 0
+    /// In the locale's own form; a sliver still shows as "< 1 %", not "0 %".
+    private var shareText: String {
+        let fraction = totalMinutes > 0 ? Double(anime.minutes) / Double(totalMinutes) : 0
+        let percent = FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0))
+        if fraction > 0, fraction < 0.01 {
+            return String(localized: "< \(0.01.formatted(percent))")
+        }
+        return fraction.formatted(percent)
     }
 }
 
+/// A number is the chart, where there is only one number.
 private struct StatTile: View {
     let value: String
     let label: String

@@ -1108,6 +1108,7 @@
         <item quantity="many">%d de visionados</item>
         <item quantity="other">%d visionados</item>
     </plurals>
-    <string name="stats_anime_share_value">%1$d %%</string>
     <string name="stats_anime_share">De tu tiempo viendo</string>
+    <string name="action_show_all">Mostrar todo</string>
+    <string name="stats_anime_share_sliver">&lt; %1$s</string>
 </resources>

@@ -1022,6 +1022,7 @@
         <item quantity="one">%d Sichtung</item>
         <item quantity="other">%d Sichtungen</item>
     </plurals>
-    <string name="stats_anime_share_value">%1$d %%</string>
     <string name="stats_anime_share">Deiner gesamten Schauzeit</string>
+    <string name="action_show_all">Alle anzeigen</string>
+    <string name="stats_anime_share_sliver">&lt; %1$s</string>
 </resources>

@@ -550,9 +550,14 @@ private fun AddControl(
 private fun libraryStatus(entry: LibraryEntry): WatchlistItemResponse.Status? =
     WatchlistItemResponse.Status.entries.firstOrNull { it.value == entry.status.value }
 
-/** Only the anime among loaded results (#263); none left reads as nothing found. */
+/**
+ * Only the anime among the results (#263). The server already sends only
+ * anime for an anime search; this covers the results of the search before
+ * the filter was turned on, while it is asked again.
+ */
 private fun UiState<List<SearchHit>>.onlyAnime(): UiState<List<SearchHit>> = when (this) {
     is UiState.Content -> value.filter { it.anime == true }.let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
-    is UiState.Refreshing -> UiState.Refreshing(stale.filter { it.anime == true })
+    // Still loading: no flash of an empty list.
+    is UiState.Refreshing -> stale.filter { it.anime == true }.let { if (it.isEmpty()) UiState.Loading else UiState.Refreshing(it) }
     else -> this
 }

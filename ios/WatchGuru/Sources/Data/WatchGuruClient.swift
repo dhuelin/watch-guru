@@ -122,8 +122,11 @@ actor WatchGuruClient {
     /// page rather than an error, so the UI needs no matching rule — but it
     /// debounces anyway, because a request per keystroke is wasteful even when
     /// it is cheap.
-    func search(_ query: String, page: Int = 1) async throws(APIFailure) -> SearchResponse {
-        try await run { try await TitleControllerAPI.searchTitles(query: query, page: page, apiConfiguration: $0) }
+    /// - Parameter anime: only anime (#263); the server reads a few pages to find them.
+    func search(_ query: String, page: Int = 1, anime: Bool = false) async throws(APIFailure) -> SearchResponse {
+        try await run {
+            try await TitleControllerAPI.searchTitles(query: query, page: page, anime: anime ? true : nil, apiConfiguration: $0)
+        }
     }
 
     /// What people are watching this week.

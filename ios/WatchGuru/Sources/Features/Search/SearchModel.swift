@@ -62,7 +62,12 @@ final class SearchModel {
     /// All, Films or Series, under the search box as in Music and TV.
     /// Narrows what is shown, not what is asked: one request covers all three.
     var scope = SearchScope.all {
-        didSet { if scope == .anime, !animeLoaded { Task { await loadAnime() } } }
+        didSet {
+            if scope == .anime, !animeLoaded { Task { await loadAnime() } }
+            // Into or out of Anime, a typed query is asked again: the server
+            // finds anime past the first page of a mixed search.
+            if isSearching, (scope == .anime) != (oldValue == .anime) { scheduleSearch() }
+        }
     }
 
     /// Popular anime series, loaded the first time the Anime scope is chosen.
@@ -164,7 +169,7 @@ final class SearchModel {
         }
 
         do {
-            let page = try await client.search(text)
+            let page = try await client.search(text, anime: scope == .anime)
             guard !Task.isCancelled else { return }
             state = page.results.isEmpty ? .empty : .content(page.results)
             UsageAnalytics.log(.search(results: page.results.count))

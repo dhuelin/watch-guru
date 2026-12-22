@@ -239,11 +239,12 @@ open class TitleControllerAPI {
      - parameter query: (query)  
      - parameter page: (query)  (optional, default to 1)
      - parameter language: (query)  (optional)
+     - parameter anime: (query)  (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: SearchResponse
      */
-    open class func searchTitles(query: String, page: Int? = nil, language: String? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> SearchResponse {
-        return try await searchTitlesWithRequestBuilder(query: query, page: page, language: language, apiConfiguration: apiConfiguration).execute().body
+    open class func searchTitles(query: String, page: Int? = nil, language: String? = nil, anime: Bool? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> SearchResponse {
+        return try await searchTitlesWithRequestBuilder(query: query, page: page, language: language, anime: anime, apiConfiguration: apiConfiguration).execute().body
     }
 
     /**
@@ -254,10 +255,11 @@ open class TitleControllerAPI {
      - parameter query: (query)  
      - parameter page: (query)  (optional, default to 1)
      - parameter language: (query)  (optional)
+     - parameter anime: (query)  (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<SearchResponse> 
      */
-    open class func searchTitlesWithRequestBuilder(query: String, page: Int? = nil, language: String? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<SearchResponse> {
+    open class func searchTitlesWithRequestBuilder(query: String, page: Int? = nil, language: String? = nil, anime: Bool? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<SearchResponse> {
         let localVariablePath = "/api/v1/titles/search"
         let localVariableURLString = apiConfiguration.basePath + localVariablePath
         let localVariableParameters: [String: any Sendable]? = nil
@@ -267,6 +269,7 @@ open class TitleControllerAPI {
             "query": (wrappedValue: query.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
             "page": (wrappedValue: page?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
             "language": (wrappedValue: language?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "anime": (wrappedValue: anime?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
         ])
 
         let localVariableNillableHeaders: [String: (any Sendable)?] = [

@@ -1075,6 +1075,7 @@
         <item quantity="one">%d viewing</item>
         <item quantity="other">%d viewings</item>
     </plurals>
-    <string name="stats_anime_share_value">%1$d%%</string>
     <string name="stats_anime_share">Of your watch time</string>
+    <string name="action_show_all">Show all</string>
+    <string name="stats_anime_share_sliver">&lt; %1$s</string>
 </resources>

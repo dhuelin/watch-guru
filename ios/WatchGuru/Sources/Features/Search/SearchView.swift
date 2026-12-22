@@ -252,6 +252,11 @@ struct SearchView: View {
                     "Search for something to watch",
                     systemImage: "magnifyingglass"
                 )
+            case .empty where model.scope == .anime:
+                ContentUnavailableView(
+                    "No anime for “\(model.query)”",
+                    systemImage: "magnifyingglass"
+                )
             case .empty:
                 ContentUnavailableView.search(text: model.query)
             default:

@@ -74,7 +74,7 @@ public interface MetadataProvider {
     }
 
     /**
-     * Popular anime series (#263), what Search shows under its Anime filter
+     * Popular anime, series and films (#263), what Search shows under its Anime filter
      * before anything is typed. Empty for a provider without discover.
      */
     default ProviderSearchPage popularAnime(int page, String language) {

@@ -1108,6 +1108,7 @@
         <item quantity="many">%d de exibições</item>
         <item quantity="other">%d exibições</item>
     </plurals>
-    <string name="stats_anime_share_value">%1$d%%</string>
     <string name="stats_anime_share">Do seu tempo assistindo</string>
+    <string name="action_show_all">Mostrar tudo</string>
+    <string name="stats_anime_share_sliver">&lt; %1$s</string>
 </resources>
