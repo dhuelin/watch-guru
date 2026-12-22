@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
  * the {@code WATCH_GURU_ADMIN_STATS_KEY} secret. The key goes in its own
  * header, not {@code Authorization}, which the sign-in filter would try to
  * read as a session. Without a key of at least 32 characters configured, or
- * with a wrong one, it is a plain 404, so it does not show that it exists.
+ * with a wrong one, it answers 404, the same either way.
  */
 @Hidden
 @RestController
@@ -35,15 +35,24 @@ public class AdminStatsController {
 
     public AdminStatsController(UsageStats stats, @Value("${watch-guru.admin.stats-key:}") String key) {
         this.stats = stats;
-        this.key = key == null || key.length() < MIN_KEY_LENGTH ? null : key.getBytes(StandardCharsets.UTF_8);
+        this.key = key == null || key.length() < MIN_KEY_LENGTH ? null : sha256(key);
     }
 
     @GetMapping(path = "/api/v1/admin/stats", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<UsageStats.Snapshot> stats(@RequestHeader(name = KEY_HEADER, required = false) String given) {
         if (key == null || given == null
-                || !MessageDigest.isEqual(key, given.getBytes(StandardCharsets.UTF_8))) {
+                // Digests, so the comparison does not reveal the key's length.
+                || !MessageDigest.isEqual(key, sha256(given))) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(stats.snapshot());
+    }
+
+    private static byte[] sha256(String value) {
+        try {
+            return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is part of every JDK", e);
+        }
     }
 }

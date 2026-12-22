@@ -10,6 +10,7 @@
 # The key is the Fly secret WATCH_GURU_ADMIN_STATS_KEY. The script takes it
 # from $WATCH_GURU_ADMIN_STATS_KEY, or on a Mac from the Keychain entry
 # "watch-guru-admin-stats" (docs/ANALYTICS.md "Reading the numbers").
+# Needs curl and python3 (on a Mac, from the Xcode Command Line Tools).
 set -euo pipefail
 
 api=${WATCH_GURU_API_URL:-https://watch-guru-api.fly.dev}

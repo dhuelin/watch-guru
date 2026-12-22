@@ -227,7 +227,7 @@ Three sources, each answering something the others can't:
   see how many install but never sign in.
 - **Active accounts, 7 and 30 days** (backend): the real audience. 7 ÷ 30 is
   how sticky the app is; under about 20 % means people try it and leave.
-- **Titles marked watched per week, by how** (backend): manual marks are the
+- **Episodes and films marked watched per week, by how** (backend): manual marks are the
   core habit; imports and syncs show which switcher paths work.
 - **New-user funnel** (GA4: `sign_up` → `taste_setup_finished` →
   `episode_watched` or `film_watched`): where new people drop out.
