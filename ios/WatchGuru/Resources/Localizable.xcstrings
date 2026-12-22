@@ -25080,7 +25080,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Balayez un épisode pour le marquer comme vu, ou maintenez-le appuyé pour tout marquer jusqu'ici."
+            "value" : "Balayez un épisode pour le marquer comme vu, ou touchez-le de manière prolongée pour tout marquer jusqu'ici."
           }
         },
         "pt-BR" : {
@@ -28102,7 +28102,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maintenez un titre appuyé pour changer son statut, l'ajouter à une liste ou en sélectionner plusieurs à la fois."
+            "value" : "Touchez un titre de manière prolongée pour changer son statut, l'ajouter à une liste ou en sélectionner plusieurs à la fois."
           }
         },
         "pt-BR" : {
@@ -28125,7 +28125,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gedrückt halten für mehr"
+            "value" : "Für mehr gedrückt halten"
           }
         },
         "es" : {
@@ -28137,7 +28137,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maintenez appuyé pour plus d'options"
+            "value" : "Touchez de manière prolongée pour plus d'options"
           }
         },
         "pt-BR" : {

@@ -157,12 +157,15 @@ fun LibraryScreen(
                 }
             }
 
-            GestureTipCard(
-                state = tip,
-                title = stringResource(R.string.tip_library_title),
-                message = stringResource(R.string.tip_library_message),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
+            // Only over titles to hold: not over a filter with none.
+            if (!items.contentOrNull().isNullOrEmpty()) {
+                GestureTipCard(
+                    state = tip,
+                    title = stringResource(R.string.tip_library_title),
+                    message = stringResource(R.string.tip_library_message),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
 
             PullToRefresh(
                 state = items,

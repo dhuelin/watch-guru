@@ -71,9 +71,11 @@ struct SeasonEpisodes: View {
                 SeasonSummary(season: season, isMarking: isMarking) { markSeason(season) }
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
 
-                if showsTip {
+                // Only above a season with an episode the gestures work on.
+                if showsTip && season.episodes.contains(where: \.aired) {
                     TipView(EpisodeGesturesTip())
                         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                        .onAppear { GestureTips.shown(.episodes) }
                 }
 
                 ForEach(season.episodes, id: \.id) { episode in

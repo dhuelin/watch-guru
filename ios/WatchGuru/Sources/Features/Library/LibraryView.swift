@@ -35,10 +35,8 @@ struct LibraryView: View {
     @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.recentlyAdded
     /// The title whose "Add to list" sheet is open (#256).
     @State private var addingToList: AddToListTarget?
-    /// The one-time tip about touching and holding a title (#336), and
-    /// whether this visit to the tab has counted towards it.
+    /// The one-time tip about touching and holding a title (#336).
     @State private var holdTipAvailable = false
-    @State private var countedVisit = false
 
     var body: some View {
         Group {
@@ -69,14 +67,10 @@ struct LibraryView: View {
             seenWatchRevision = session.watchRevision
             await model.load()
         }
-        // A visit towards the tip, once there is a title to hold. The task
-        // runs again each time the tab comes back.
+        // A visit towards the tip, once there is a title to hold.
         .task(id: hasTitles) {
-            guard hasTitles, !countedVisit else { return }
-            countedVisit = true
-            await LibraryHoldTip.visited.donate()
+            if hasTitles { await GestureTips.countVisit(.library) }
         }
-        .onDisappear { countedVisit = false }
         .gestureTip(LibraryHoldTip(), name: .library, isShown: $holdTipAvailable)
         .screenView(.library)
     }
@@ -85,9 +79,10 @@ struct LibraryView: View {
         model?.state.value?.isEmpty == false
     }
 
-    /// Not while selecting, which is what part of it teaches.
+    /// Not while selecting, which is what part of it teaches, and not over
+    /// a search with nothing to hold.
     private var showsHoldTip: Bool {
-        holdTipAvailable && !selecting
+        holdTipAvailable && !selecting && hasTitles && query.isEmpty
     }
 
     @ViewBuilder
@@ -121,6 +116,7 @@ struct LibraryView: View {
                             TipView(LibraryHoldTip())
                                 .padding(.horizontal)
                                 .padding(.bottom, 8)
+                                .onAppear { GestureTips.shown(.library) }
                         }
                         if let items = model.state.value {
                             let shown = sort.arranged(items, query: query)
@@ -367,9 +363,12 @@ struct LibraryView: View {
                 .listRowSeparator(.hidden)
                 .listSectionSeparator(.hidden)
             if showsHoldTip {
+                // Like the chips: the section inset lines it up with the cards.
                 TipView(LibraryHoldTip())
                     .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
+                    .onAppear { GestureTips.shown(.library) }
             }
             ForEach(items, id: \.id) { item in
                 CardRow {

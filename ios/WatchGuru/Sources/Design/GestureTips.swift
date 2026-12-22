@@ -4,19 +4,57 @@ import TipKit
 /// One-time tips for gestures nothing on screen shows (#336): swiping or
 /// touching and holding an episode, touching and holding a title in Library.
 ///
-/// TipKit, as in Apple's own apps. A tip waits until its screen has been
-/// opened `visitsBeforeShowing` times, so a first look is never covered by
-/// advice; it stays until closed or until its gesture is used, and the daily
-/// display frequency (`Tips.configure` in WatchGuruApp) keeps a second tip
-/// for another day. Android has the same tips and rules (GestureTips.kt).
+/// TipKit, as in Apple's own apps. A tip waits until its screen has been used
+/// on three different days, so a first look, or a first afternoon, is never
+/// covered by advice; it stays until closed or until its gesture is used, and
+/// the daily display frequency (`Tips.configure` in WatchGuruApp) keeps a
+/// second tip for another day. Android has the same tips and rules
+/// (GestureTips.kt).
 enum GestureTips {
 
-    /// The visit a tip first shows on.
+    /// The day of use a tip first shows on. The rules repeat it as a literal,
+    /// which is all the #Rule macro accepts.
     static let visitsBeforeShowing = 3
 
     /// Once per launch, before any screen can show a tip.
     static func configure() {
         try? Tips.configure([.displayFrequency(.daily)])
+    }
+
+    /// A visit to `tip`'s screen with something to use the gesture on.
+    /// Counted at most once a day, so going into a title and back, or
+    /// switching tabs, is not a visit of its own.
+    static func countVisit(_ tip: UsageAnalytics.TipName) async {
+        let key = "gestureTipVisitDay.\(tip.rawValue)"
+        let today = Calendar.current.startOfDay(for: .now).timeIntervalSince1970
+        guard UserDefaults.standard.double(forKey: key) != today else { return }
+        UserDefaults.standard.set(today, forKey: key)
+        switch tip {
+        case .episodes: await EpisodeGesturesTip.visited.donate()
+        case .library: await LibraryHoldTip.visited.donate()
+        }
+    }
+
+    /// The tip's view appeared: `tip_shown`, once per tip and device.
+    static func shown(_ tip: UsageAnalytics.TipName) {
+        let key = shownKey(tip)
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        UsageAnalytics.log(.tipShown(tip))
+    }
+
+    /// The tip is gone for good: `tip_closed`, once, and only for a tip that
+    /// was on screen. A gesture found first has no outcome worth counting.
+    fileprivate static func closed(_ tip: UsageAnalytics.TipName, _ outcome: UsageAnalytics.TipOutcome) {
+        let key = "gestureTipClosed.\(tip.rawValue)"
+        guard UserDefaults.standard.bool(forKey: shownKey(tip)),
+              !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        UsageAnalytics.log(.tipClosed(tip, outcome))
+    }
+
+    private static func shownKey(_ tip: UsageAnalytics.TipName) -> String {
+        "gestureTipShown.\(tip.rawValue)"
     }
 }
 
@@ -59,26 +97,19 @@ struct LibraryHoldTip: Tip {
 extension View {
 
     /// Follows `tip` for this screen: `isShown` says whether to put its
-    /// `TipView` on screen, and the analytics hear when it first shows and how
-    /// it went away (docs/ANALYTICS.md). The screen keeps the `TipView` out of
-    /// its layout until then, so a List gets no empty row for it.
+    /// `TipView` on screen, and the analytics hear how it went away
+    /// (docs/ANALYTICS.md). The screen keeps the `TipView` out of its layout
+    /// until then, so a List gets no empty row for it, and calls
+    /// `GestureTips.shown` when the view really appears.
     func gestureTip<T: Tip>(_ tip: T, name: UsageAnalytics.TipName, isShown: Binding<Bool>) -> some View {
         task {
-            var seen = false
             for await status in tip.statusUpdates {
                 switch status {
                 case .available:
                     isShown.wrappedValue = true
-                    if !seen {
-                        seen = true
-                        GestureTipLog.shown(name)
-                    }
                 case .invalidated(let reason):
                     isShown.wrappedValue = false
-                    // Only a tip that was on screen has an outcome worth counting.
-                    if seen {
-                        UsageAnalytics.log(.tipClosed(name, reason == .actionPerformed ? .used : .closed))
-                    }
+                    GestureTips.closed(name, reason == .actionPerformed ? .used : .closed)
                     return
                 case .pending:
                     isShown.wrappedValue = false
@@ -87,16 +118,5 @@ extension View {
                 }
             }
         }
-    }
-}
-
-/// `tip_shown` once per tip and device, however often the tip appears again
-/// before it is closed.
-private enum GestureTipLog {
-    static func shown(_ name: UsageAnalytics.TipName) {
-        let key = "gestureTipShown.\(name.rawValue)"
-        guard !UserDefaults.standard.bool(forKey: key) else { return }
-        UserDefaults.standard.set(true, forKey: key)
-        UsageAnalytics.log(.tipShown(name))
     }
 }

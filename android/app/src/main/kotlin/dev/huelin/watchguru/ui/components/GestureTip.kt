@@ -2,7 +2,8 @@ package dev.huelin.watchguru.ui.components
 
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
@@ -29,9 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -93,6 +91,9 @@ class GestureTipState internal constructor(
         visible = tips.visit(tip)
     }
 
+    /** The card is on screen, for the analytics. */
+    internal fun shown() = tips.shown(tip)
+
     /** The card's close button. */
     fun close() {
         visible = false
@@ -135,18 +136,19 @@ fun GestureTipCard(
     AnimatedVisibility(
         visible = state.visible,
         modifier = modifier,
-        // Shown at once with the screen; only leaving is animated, so the
-        // rows below close up rather than jump.
-        enter = EnterTransition.None,
+        // It arrives once the screen has loaded, so it opens and closes
+        // smoothly rather than shoving the rows below.
+        enter = expandVertically() + fadeIn(),
         exit = shrinkVertically() + fadeOut(),
     ) {
+        LaunchedEffect(state) { state.shown() }
         Surface(
             color = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { liveRegion = LiveRegionMode.Polite },
+            // No live region: TalkBack reads it in order, and does the same
+            // things through each row's actions rather than these gestures.
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
                 modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),

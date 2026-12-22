@@ -24,8 +24,6 @@ struct TitleDetailView: View {
     @State private var seenWatchRevision = 0
     /// The one-time tip about swiping and holding an episode (#336).
     @State private var showsEpisodeTip = false
-    /// Whether this opening of the screen has counted towards that tip.
-    @State private var countedEpisodeVisit = false
     /// The caller's Friends handle when they may recommend; nil hides the action.
     @State private var ownHandle: String?
     /// The title's name while the Recommend sheet is up; kept here so a
@@ -265,9 +263,7 @@ struct TitleDetailView: View {
         // A visit towards the episode tip, once this series has an episode
         // the gestures work on.
         .task(id: hasAiredEpisodes) {
-            guard hasAiredEpisodes, !countedEpisodeVisit else { return }
-            countedEpisodeVisit = true
-            await EpisodeGesturesTip.visited.donate()
+            if hasAiredEpisodes { await GestureTips.countVisit(.episodes) }
         }
         .gestureTip(EpisodeGesturesTip(), name: .episodes, isShown: $showsEpisodeTip)
         .screenView(.title)

@@ -336,8 +336,8 @@ screen is not a loading state; it is the absence of one.
 Swipes and long presses are never the only way to do something, but nothing
 on screen shows them, so each gets one tip (#336): iOS TipKit's `TipView`,
 Android an inline card with the same words (`GestureTipCard`). Rules, the same
-on both: a tip waits for the third visit to its screen with something to use
-it on; it stays until closed or until its gesture is used; a gesture found
+on both: a tip waits for the third day its screen is used with something to
+use it on (a day counts once, however often the screen opens); it stays until closed or until its gesture is used; a gesture found
 first means the tip never shows; and a second tip waits a day after the
 first. Inline, above what it explains, never over it.
 

@@ -100,7 +100,8 @@ fun SeasonEpisodes(
 
         SeasonSummary(season = season, marking = marking, onMarkSeason = { onMarkSeason(season.seasonNumber) })
 
-        tip()
+        // Only above a season with an episode the gestures work on.
+        if (season.episodes.any { it.aired }) tip()
 
         season.episodes.forEach { episode ->
             EpisodeRow(

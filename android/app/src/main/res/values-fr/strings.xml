@@ -1101,8 +1101,8 @@
 
     <!-- One-time tips for hidden gestures (#336) -->
     <string name="tip_episodes_title">Marquez les épisodes plus vite</string>
-    <string name="tip_episodes_message">Balayez un épisode pour le marquer comme vu, ou maintenez-le appuyé pour tout marquer jusqu\'ici.</string>
+    <string name="tip_episodes_message">Balayez un épisode pour le marquer comme vu, ou appuyez de manière prolongée dessus pour tout marquer jusqu\'ici.</string>
     <string name="tip_library_title">Modifiez-en plusieurs à la fois</string>
-    <string name="tip_library_message">Maintenez un titre appuyé pour le sélectionner, touchez-en d\'autres et modifiez-les ensemble.</string>
+    <string name="tip_library_message">Appuyez de manière prolongée sur un titre pour le sélectionner, touchez-en d\'autres et modifiez-les ensemble.</string>
     <string name="cd_close_tip">Fermer l\'astuce</string>
 </resources>
