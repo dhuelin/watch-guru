@@ -71,7 +71,6 @@ class RecommendationsViewModel @Inject constructor(
         load()
     }
 
-
     /**
      * The first page again. Rows already on screen stay while it loads (a
      * pull to refresh), and stay if it fails; a first load shows the error.

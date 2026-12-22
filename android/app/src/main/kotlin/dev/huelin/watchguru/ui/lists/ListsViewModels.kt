@@ -267,11 +267,12 @@ class SharedListViewModel @Inject constructor(
     private val _list = MutableStateFlow<UiState<SharedListResponse>>(UiState.Loading)
     val list: StateFlow<UiState<SharedListResponse>> = _list.asStateFlow()
 
+    // Before init, whose refresh sets it.
+    private var loading: Job? = null
+
     init {
         refresh()
     }
-
-    private var loading: Job? = null
 
     /** The newest request wins, so two quick pulls cannot answer out of order. */
     fun refresh() {

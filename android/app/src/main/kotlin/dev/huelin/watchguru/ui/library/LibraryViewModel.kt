@@ -42,6 +42,13 @@ class LibraryViewModel @Inject constructor(
     private val _items = MutableStateFlow<UiState<List<WatchlistItemResponse>>>(UiState.Loading)
     val items: StateFlow<UiState<List<WatchlistItemResponse>>> = _items.asStateFlow()
 
+    // Before init, whose first refresh sets them: declared below it, their
+    // initialisers would run afterwards and forget the first load's job.
+    private var loading: Job? = null
+
+    /** The filter the titles on screen were loaded for (#345). */
+    private var shownFilter: WatchlistControllerApi.StatusListWatchlist? = null
+
     init {
         refresh()
         // The taste setup (and region changes) can add to the library from
@@ -58,11 +65,6 @@ class LibraryViewModel @Inject constructor(
         _selection.value = null
         refresh()
     }
-
-    private var loading: Job? = null
-
-    /** The filter the titles on screen were loaded for (#345). */
-    private var shownFilter: WatchlistControllerApi.StatusListWatchlist? = null
 
     fun refresh() {
         // The newest request wins: a sync, a filter change and a return to

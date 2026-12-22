@@ -87,7 +87,6 @@ class PeopleListViewModel @Inject constructor(
         viewModelScope.launch { social.peopleChanges.drop(1).collect { load() } }
     }
 
-
     /**
      * The first page again. Rows already on screen stay while it loads (a
      * pull, or someone blocked elsewhere), and stay if it fails.

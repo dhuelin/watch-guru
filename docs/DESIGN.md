@@ -63,7 +63,7 @@ menus and the selection bar (#337).
 | Mark watched | `checkmark.circle` | `Outlined.CheckCircle` |
 | Mark all up to here | `checkmark.circle.badge.checkmark` | menu text only |
 | Mark unwatched | `circle` | `Outlined.Circle` |
-| Add to watchlist | `bookmark` | `Outlined.BookmarkAdd` (`BookmarkBorder` in the selection bar) |
+| Add to watchlist | `bookmark` | `Outlined.BookmarkAdd` (`BookmarkBorder` in the selection bar and taste setup) |
 | Not interested (taste setup) | `xmark` | `Outlined.Close` |
 | Add to list | `text.badge.plus` | `AutoMirrored.Outlined.PlaylistAdd` |
 | Recommend | `paperplane` | `AutoMirrored.Outlined.Send` |
