@@ -200,7 +200,8 @@ Nothing is sent unless you send the mail yourself.
 
 **Settings → Diagnostics** (in test builds, or after tapping the version seven
 times) shows how the app is set up on this device: versions, language and
-time zone, whether the server answers, your account number, which
+time zone, whether the server answers, your account number, region and
+time zone, which
 permissions and privacy choices are on, the state of your connections and the
 last 50 requests the app made (method, path and answer, with other people's
 names and any secret in a path masked). It stays on your device. Only if you
