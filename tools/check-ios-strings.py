@@ -128,6 +128,8 @@ def entries_in(catalogue: Path) -> tuple[Counter[str], list[str]]:
 
     The catalogue is a String Catalog (#270): JSON, so a key declared twice
     would silently keep the last copy; the pairs hook counts every one.
+    Entries are "manual", so Xcode never marks one stale when its literal
+    goes; the "no literal uses it" note below is what finds those.
     """
     keys: Counter[str] = Counter()
     problems: list[str] = []

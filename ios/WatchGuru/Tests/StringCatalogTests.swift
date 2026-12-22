@@ -32,5 +32,16 @@ struct StringCatalogTests {
     @Test func aSubstitutionCountsItsOwnArgument() throws {
         let english = try bundle("en")
         #expect(String(localized: "Rated \("4.5") of 5 by \(1) players", bundle: english) == "Rated 4.5 of 5 by 1 player")
+        #expect(String(localized: "\("Anna") and \(1) others watched this", bundle: english) == "Anna and 1 other watched this")
+    }
+
+    @Test func aWholeSentenceVariesWhereItsWordsAgree() throws {
+        // Spanish, French and Portuguese agree the participle with the count,
+        // so the whole sentence, other argument included, is the plural.
+        let french = try bundle("fr")
+        #expect(String(localized: "Marked \(1) episodes of \("Dark") watched", bundle: french)
+            == "1 épisode de Dark marqué comme vu")
+        #expect(String(localized: "Marked \(3) episodes of \("Dark") watched", bundle: french)
+            == "3 épisodes de Dark marqués comme vus")
     }
 }

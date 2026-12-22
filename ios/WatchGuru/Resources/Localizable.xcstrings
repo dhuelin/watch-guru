@@ -42,34 +42,163 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ and %2$lld others watched this"
+            "value" : "%1$@ and %2$#@count@ watched this"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg other"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg others"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ und %2$lld weitere haben das gesehen"
+            "value" : "%1$@ und %2$#@count@ haben das gesehen"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg weitere"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg weitere"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ y %2$lld más lo vieron"
+            "value" : "%1$@ y %2$#@count@ lo vieron"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg más"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg más"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg más"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ et %2$lld autres l'ont vu"
+            "value" : "%1$@ et %2$#@count@ l'ont vu"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg autre"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg autres"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg autres"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ e mais %2$lld assistiram"
+            "value" : "%1$@ e mais %2$#@count@ assistiram"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
-      }
+      },
+      "comment" : "The count is the second argument; its noun agrees with it."
     },
     "%@ approves new followers." : {
       "extractionState" : "manual",
@@ -567,34 +696,163 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$lld hours"
+            "value" : "%1$@, %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hour"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hours"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$lld Stunden"
+            "value" : "%1$@, %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Stunde"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Stunden"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$lld horas"
+            "value" : "%1$@, %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hora"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg horas"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg de horas"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$lld heures"
+            "value" : "%1$@, %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg heure"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg heures"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg d'heures"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$lld horas"
+            "value" : "%1$@, %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hora"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg horas"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg de horas"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
-      }
+      },
+      "comment" : "The count is the second argument; its noun agrees with it."
     },
     "%@, %lld minutes" : {
       "extractionState" : "manual",
@@ -602,34 +860,163 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, %lld minutes"
+            "value" : "%1$@, %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minute"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minutes"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, %lld Minuten"
+            "value" : "%1$@, %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Minute"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Minuten"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, %lld minutos"
+            "value" : "%1$@, %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minuto"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minutos"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg de minutos"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, %lld minutes"
+            "value" : "%1$@, %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minute"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minutes"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg de minutes"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, %lld minutos"
+            "value" : "%1$@, %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minuto"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg minutos"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg de minutos"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
-      }
+      },
+      "comment" : "The count is the second argument; its noun agrees with it."
     },
     "%@, watched in the last day" : {
       "extractionState" : "manual",
@@ -1264,34 +1651,163 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld episodes of %@"
+            "value" : "%1$#@count@ of %2$@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episode"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episodes"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld Folgen von %@"
+            "value" : "%1$#@count@ von %2$@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Folge"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Folgen"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld episodios de %@"
+            "value" : "%1$#@count@ de %2$@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episodio"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episodios"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg de episodios"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld épisodes de %@"
+            "value" : "%1$#@count@ de %2$@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg épisode"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg épisodes"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg d'épisodes"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld episódios de %@"
+            "value" : "%1$#@count@ de %2$@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episódio"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episódios"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg de episódios"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
-      }
+      },
+      "comment" : "The count is the first argument; its noun agrees with it."
     },
     "%lld h" : {
       "extractionState" : "manual",
@@ -1553,34 +2069,163 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld of %2$lld episodes"
+            "value" : "%1$lld of %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episode"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episodes"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld von %2$lld Folgen"
+            "value" : "%1$lld von %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Folge"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Folgen"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld episodios"
+            "value" : "%1$lld de %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episodio"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episodios"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg de episodios"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld sur %2$lld épisodes"
+            "value" : "%1$lld sur %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg épisode"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg épisodes"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg d'épisodes"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld episódios"
+            "value" : "%1$lld de %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episódio"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episódios"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg de episódios"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
-      }
+      },
+      "comment" : "The count is the second argument; its noun agrees with it."
     },
     "%lld of %lld episodes watched" : {
       "extractionState" : "manual",
@@ -1588,34 +2233,163 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld of %2$lld episodes watched"
+            "value" : "%1$lld of %2$#@count@ watched"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episode"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episodes"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld von %2$lld Folgen gesehen"
+            "value" : "%1$lld von %2$#@count@ gesehen"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Folge"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Folgen"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld episodios vistos"
+            "value" : "%1$lld de %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episodio visto"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episodios vistos"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg de episodios vistos"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld sur %2$lld épisodes vus"
+            "value" : "%1$lld sur %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg épisode vu"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg épisodes vus"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg d'épisodes vus"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld episódios assistidos"
+            "value" : "%1$lld de %2$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episódio assistido"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg episódios assistidos"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg de episódios assistidos"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
-      }
+      },
+      "comment" : "The count is the second argument; its noun agrees with it."
     },
     "%lld of %lld right" : {
       "extractionState" : "manual",
@@ -1868,7 +2642,8 @@
             }
           }
         }
-      }
+      },
+      "comment" : "People who took a quiz (German: Teilnahmen, not Spieler)."
     },
     "%lld questions" : {
       "extractionState" : "manual",
@@ -2754,7 +3529,8 @@
             }
           }
         }
-      }
+      },
+      "comment" : "Times something was watched, counted as entries in the history."
     },
     "%lld-day streak" : {
       "extractionState" : "manual",
@@ -3607,7 +4383,6 @@
       }
     },
     "Add" : {
-      "comment" : "MARK: Search",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -3890,7 +4665,6 @@
       }
     },
     "Add to library" : {
-      "comment" : "MARK: Detail",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -4312,7 +5086,6 @@
       }
     },
     "All" : {
-      "comment" : "MARK: Library",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -4453,7 +5226,6 @@
       }
     },
     "Allow notifications" : {
-      "comment" : "MARK: Notifications",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -4594,7 +5366,6 @@
       }
     },
     "Always know which episode you're on." : {
-      "comment" : "MARK: SignIn",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -4770,7 +5541,6 @@
       }
     },
     "Any service" : {
-      "comment" : "MARK: History",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -5471,7 +6241,6 @@
       }
     },
     "Bring in what you have already watched. Nothing is added to your library until you have seen what the file contains and said yes." : {
-      "comment" : "MARK: Import",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -6034,7 +6803,6 @@
       }
     },
     "Check the username and try again." : {
-      "comment" : "MARK: Server",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -6210,7 +6978,6 @@
       }
     },
     "Choose a series" : {
-      "comment" : "MARK: Home",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -6246,7 +7013,6 @@
       }
     },
     "Choose your region" : {
-      "comment" : "MARK: Profile",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -6494,7 +7260,6 @@
       }
     },
     "Coming from TV Time, Trakt or Letterboxd?" : {
-      "comment" : "MARK: Bring your history (#254)",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -6705,7 +7470,6 @@
       }
     },
     "Connect Trakt" : {
-      "comment" : "MARK: Trakt",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -6882,7 +7646,6 @@
       }
     },
     "Continue watching" : {
-      "comment" : "MARK: Poster-first redesign (Dec 2026) Up Next's shelves.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -10179,7 +10942,6 @@
       }
     },
     "Friends" : {
-      "comment" : "MARK: Friends (#90)",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -11022,7 +11784,6 @@
       }
     },
     "Home" : {
-      "comment" : "MARK: Navigation",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13066,7 +13827,6 @@
       }
     },
     "Mark something watched and this fills in." : {
-      "comment" : "MARK: Stats",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14325,7 +15085,6 @@
       }
     },
     "My services" : {
-      "comment" : "MARK: My services (#18) Ordering only, never a filter: hiding titles the user cannot stream today would hide the thing they were looking for the week before it arrives on their service. Wording shared with the Android catalogue.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -17060,7 +17819,6 @@
       }
     },
     "Offline — changes will sync when you reconnect." : {
-      "comment" : "MARK: Copy a model produces These reach a view as a String rather than a literal, so nothing localises them automatically and none of them were in this file until the check that finds them existed. See docs/LOCALISATION.md.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -17972,7 +18730,6 @@
       }
     },
     "Plex" : {
-      "comment" : "MARK: Plex sign-in",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -18078,7 +18835,6 @@
       }
     },
     "Poster for %@" : {
-      "comment" : "MARK: Copy that reached a screen without an entry Found by the stricter check in tools/check-ios-strings.py (any literal that looks like copy, not only one already in a localising position). Several were shown through Text(String), a ternary or a `+`, which SwiftUI shows verbatim, so the call sites changed as well as this file.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -18871,7 +19627,8 @@
             }
           }
         }
-      }
+      },
+      "comment" : "A quiz's average rating and how many people rated it."
     },
     "Read %lld of %lld viewings, %lld recorded so far" : {
       "extractionState" : "manual",
