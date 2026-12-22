@@ -128,6 +128,7 @@ Class | Method | HTTP request | Description
 *WatchHistoryControllerAPI* | [**deleteWatchEvent**](docs/WatchHistoryControllerAPI.md#deletewatchevent) | **DELETE** /api/v1/me/watch-events/{eventId} | 
 *WatchHistoryControllerAPI* | [**getComingUp**](docs/WatchHistoryControllerAPI.md#getcomingup) | **GET** /api/v1/me/coming-up | 
 *WatchHistoryControllerAPI* | [**getHistory**](docs/WatchHistoryControllerAPI.md#gethistory) | **GET** /api/v1/me/history | 
+*WatchHistoryControllerAPI* | [**getMonthlyWrap**](docs/WatchHistoryControllerAPI.md#getmonthlywrap) | **GET** /api/v1/me/stats/wrap | 
 *WatchHistoryControllerAPI* | [**getStats**](docs/WatchHistoryControllerAPI.md#getstats) | **GET** /api/v1/me/stats | 
 *WatchHistoryControllerAPI* | [**getUpNext**](docs/WatchHistoryControllerAPI.md#getupnext) | **GET** /api/v1/me/up-next | 
 *WatchHistoryControllerAPI* | [**logEpisodeWatched**](docs/WatchHistoryControllerAPI.md#logepisodewatched) | **POST** /api/v1/me/watch-events/episode | 
@@ -189,6 +190,7 @@ Class | Method | HTTP request | Description
  - [MediaServerConnectionResponse](docs/MediaServerConnectionResponse.md)
  - [MediaServerStatusResponse](docs/MediaServerStatusResponse.md)
  - [MonthBucket](docs/MonthBucket.md)
+ - [MonthlyWrapResponse](docs/MonthlyWrapResponse.md)
  - [NotificationSettingsResponse](docs/NotificationSettingsResponse.md)
  - [OwnSocialProfileResponse](docs/OwnSocialProfileResponse.md)
  - [PlexAccountStatusResponse](docs/PlexAccountStatusResponse.md)
@@ -257,6 +259,7 @@ Class | Method | HTTP request | Description
  - [WatchStats](docs/WatchStats.md)
  - [WatchlistItemResponse](docs/WatchlistItemResponse.md)
  - [WatchlistSyncResponse](docs/WatchlistSyncResponse.md)
+ - [WrapTitleResponse](docs/WrapTitleResponse.md)
 
 
 <a id="documentation-for-authorization"></a>

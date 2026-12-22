@@ -89,6 +89,16 @@ public class ApiMapper {
         return new Responses.SearchResponse(hits, page.page(), page.totalPages(), page.totalResults());
     }
 
+    /** Last month in one card (#257). */
+    public Responses.MonthlyWrapResponse toMonthlyWrap(com.dhuelin.dev.watchguru.tracking.service.MonthlyWrap wrap) {
+        return new Responses.MonthlyWrapResponse(wrap.year(), wrap.month(), wrap.minutes(), wrap.films(),
+                wrap.episodes(), wrap.titles(),
+                wrap.topTitles().stream()
+                        .map(t -> new Responses.WrapTitleResponse(t.titleId(), t.name(), images.poster(t.posterPath()),
+                                t.minutes()))
+                        .toList());
+    }
+
     /** One card of the taste deck. */
     public Responses.TasteCard toTasteCard(com.dhuelin.dev.watchguru.taste.TasteService.Card card) {
         var s = card.summary();

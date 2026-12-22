@@ -182,6 +182,31 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
     List<Object[]> topTitles(@Param("userId") Long userId, @Param("from") Instant from, Pageable pageable);
 
     /**
+     * One row of {@code [minutes, films, episodes, titles]} for {@code [from, to)}:
+     * the monthly wrap (#257), which is a closed month rather than "since".
+     */
+    @Query("""
+            select coalesce(sum(e.minutesWatched), 0),
+                   coalesce(sum(case when e.episode is null then 1 else 0 end), 0),
+                   coalesce(sum(case when e.episode is not null then 1 else 0 end), 0),
+                   count(distinct e.title.id)
+            from WatchEvent e
+            where e.user.id = :userId and e.watchedAt >= :from and e.watchedAt < :to
+            """)
+    List<Object[]> totalsBetween(@Param("userId") Long userId, @Param("from") Instant from, @Param("to") Instant to);
+
+    /** Rows of {@code [titleId, primaryTitle, posterPath, minutes]} for {@code [from, to)}, heaviest first. */
+    @Query("""
+            select t.id, t.primaryTitle, t.posterPath, coalesce(sum(e.minutesWatched), 0)
+            from WatchEvent e join e.title t
+            where e.user.id = :userId and e.watchedAt >= :from and e.watchedAt < :to
+            group by t.id, t.primaryTitle, t.posterPath
+            order by coalesce(sum(e.minutesWatched), 0) desc, t.id
+            """)
+    List<Object[]> topTitlesBetween(@Param("userId") Long userId, @Param("from") Instant from,
+                                    @Param("to") Instant to, Pageable pageable);
+
+    /**
      * Distinct local dates on which the user watched something, newest first.
      *
      * <p>Never scoped to a period: a streak is a fact about the whole history,

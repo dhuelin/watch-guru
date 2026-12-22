@@ -90,6 +90,28 @@ public final class Responses {
     ) {
     }
 
+    /**
+     * Last month in one card (#257). Required fields throughout: it is never
+     * cached offline, so no older snapshot has to decode it.
+     */
+    public record MonthlyWrapResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int year,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int month,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long minutes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long films,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long episodes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long titles,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<WrapTitleResponse> topTitles) {
+    }
+
+    /** One of a month's most watched titles. */
+    public record WrapTitleResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            String posterUrl,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long minutes) {
+    }
+
     public record SearchResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SearchHit> results,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int page,

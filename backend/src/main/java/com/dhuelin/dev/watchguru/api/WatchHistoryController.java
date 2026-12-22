@@ -276,6 +276,13 @@ public class WatchHistoryController {
      *
      * @param months how far back the monthly time series should reach
      */
+    /** Last calendar month in one card (#257), for Up Next early in a month. */
+    @GetMapping("/stats/wrap")
+    @Operation(operationId = "getMonthlyWrap")
+    public Responses.MonthlyWrapResponse monthlyWrap() {
+        return mapper.toMonthlyWrap(stats.lastMonth(currentUser.require().getId()));
+    }
+
     @GetMapping("/stats")
     @Operation(operationId = "getStats")
     public WatchStats stats(@RequestParam(defaultValue = "12") int months,
