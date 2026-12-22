@@ -70,6 +70,7 @@ class WatchGuruRepositoryTest {
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
         history = object : WatchHistoryControllerApi {
+            override suspend fun getMonthlyWrap() = fail()
             override suspend fun getHistory(
                 page: Int?,
                 size: Int?,

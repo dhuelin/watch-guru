@@ -867,6 +867,24 @@
         "tags" : [ "watch-history-controller" ]
       }
     },
+    "/api/v1/me/stats/wrap" : {
+      "get" : {
+        "operationId" : "getMonthlyWrap",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MonthlyWrapResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "watch-history-controller" ]
+      }
+    },
     "/api/v1/me/streaming-accounts" : {
       "get" : {
         "operationId" : "listLinkedAccounts",
@@ -4266,6 +4284,42 @@
         },
         "required" : [ "minutes", "month", "viewings", "year" ]
       },
+      "MonthlyWrapResponse" : {
+        "type" : "object",
+        "properties" : {
+          "episodes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "films" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "month" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "titles" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "topTitles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WrapTitleResponse"
+            }
+          },
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "episodes", "films", "minutes", "month", "titles", "topTitles", "year" ]
+      },
       "NotificationSettingsResponse" : {
         "type" : "object",
         "properties" : {
@@ -6199,6 +6253,26 @@
           }
         },
         "required" : [ "addedHere", "addedThere", "enabled", "removedHere", "removedThere", "running" ]
+      },
+      "WrapTitleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "minutes", "title", "titleId" ]
       }
     },
     "securitySchemes" : {

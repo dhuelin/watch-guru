@@ -1133,6 +1133,10 @@
     <string name="crash_reports_title">Partager les rapports de plantage</string>
     <string name="crash_reports_detail">Si Watch Guru plante ou si quelque chose ne va pas, un rapport aide à corriger le problème. Il n\'inclut jamais votre compte ni ce que vous regardez.</string>
     <string name="profile_group_privacy">Confidentialité</string>
+    <string name="wrap_title">Votre %1$s</string>
+    <string name="wrap_hide">Masquer</string>
+    <string name="wrap_share_heading">Mon %1$s</string>
+    <string name="wrap_share_message">Mon %1$s sur Watch Guru.</string>
 
     <!-- One-time tips for hidden gestures (#336) -->
     <string name="tip_episodes_title">Marquez les épisodes plus vite</string>

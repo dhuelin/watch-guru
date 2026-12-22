@@ -13,6 +13,7 @@ import dev.huelin.watchguru.api.models.LogEpisodeWatched
 import dev.huelin.watchguru.api.models.LogMovieWatched
 import dev.huelin.watchguru.api.models.MarkSeasonWatched
 import dev.huelin.watchguru.api.models.MarkWatchedUpTo
+import dev.huelin.watchguru.api.models.MonthlyWrapResponse
 import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.api.models.UpdateWatchEvent
@@ -75,6 +76,18 @@ interface WatchHistoryControllerApi {
      */
     @GET("api/v1/me/history")
     suspend fun getHistory(@Query("page") page: kotlin.Int? = 0, @Query("size") size: kotlin.Int? = 50, @Query("from") from: java.time.LocalDate? = null, @Query("to") to: java.time.LocalDate? = null, @Query("type") type: TypeGetHistory? = null, @Query("serviceId") serviceId: kotlin.Long? = null, @Query("query") query: kotlin.String? = null): Response<kotlin.collections.List<WatchEventResponse>>
+
+    /**
+     * GET api/v1/me/stats/wrap
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [MonthlyWrapResponse]
+     */
+    @GET("api/v1/me/stats/wrap")
+    suspend fun getMonthlyWrap(): Response<MonthlyWrapResponse>
 
 
     /**
