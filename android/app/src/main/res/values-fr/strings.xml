@@ -1082,10 +1082,26 @@
     <string name="trakt_watchlist_sync">Synchroniser « À voir »</string>
     <string name="trakt_watchlist_synced">« À voir » synchronisé %1$s</string>
     <string name="trakt_watchlist_sync_explainer">Garde ta liste « À voir » et ta watchlist Trakt identiques, dans les deux sens. À l\'activation, ce qui manque de chaque côté est ajouté et rien n\'est retiré. Les titres que tu regardes ou as vus ne reviennent jamais dans « À voir ».</string>
-    <string name="trakt_watchlist_added_here">Ajoutés à « À voir » : %1$d</string>
-    <string name="trakt_watchlist_removed_here">Retirés de « À voir » : %1$d</string>
-    <string name="trakt_watchlist_added_there">Ajoutés à Trakt : %1$d</string>
-    <string name="trakt_watchlist_removed_there">Retirés de Trakt : %1$d</string>
+    <plurals name="trakt_watchlist_added_here">
+        <item quantity="one">%1$d titre ajouté à « À voir »</item>
+        <item quantity="many">%1$d titres ajoutés à « À voir »</item>
+        <item quantity="other">%1$d titres ajoutés à « À voir »</item>
+    </plurals>
+    <plurals name="trakt_watchlist_removed_here">
+        <item quantity="one">%1$d titre retiré de « À voir »</item>
+        <item quantity="many">%1$d titres retirés de « À voir »</item>
+        <item quantity="other">%1$d titres retirés de « À voir »</item>
+    </plurals>
+    <plurals name="trakt_watchlist_added_there">
+        <item quantity="one">%1$d titre ajouté à Trakt</item>
+        <item quantity="many">%1$d titres ajoutés à Trakt</item>
+        <item quantity="other">%1$d titres ajoutés à Trakt</item>
+    </plurals>
+    <plurals name="trakt_watchlist_removed_there">
+        <item quantity="one">%1$d titre retiré de Trakt</item>
+        <item quantity="many">%1$d titres retirés de Trakt</item>
+        <item quantity="other">%1$d titres retirés de Trakt</item>
+    </plurals>
     <string name="trakt_watchlist_no_changes">Rien à changer</string>
     <string name="trakt_watchlist_syncing">Synchronisation</string>
     <string name="trakt_watchlist_notice_held_back">La plus grande partie de ta watchlist Trakt a disparu d\'un coup, donc rien n\'a encore été retiré de « À voir ». Si elle manque toujours lors d\'une synchronisation ultérieure, ce sera fait.</string>
@@ -1096,8 +1112,16 @@
 
     <!-- Plex: two-way Watchlist sync (#307) -->
     <string name="plex_watchlist_sync_explainer">Garde ta liste « À voir » et ta watchlist Plex identiques, dans les deux sens. À l\'activation, ce qui manque de chaque côté est ajouté et rien n\'est retiré. Les titres que tu regardes ou as vus ne reviennent jamais dans « À voir ».</string>
-    <string name="plex_watchlist_added_there">Ajoutés à Plex : %1$d</string>
-    <string name="plex_watchlist_removed_there">Retirés de Plex : %1$d</string>
+    <plurals name="plex_watchlist_added_there">
+        <item quantity="one">%1$d titre ajouté à Plex</item>
+        <item quantity="many">%1$d titres ajoutés à Plex</item>
+        <item quantity="other">%1$d titres ajoutés à Plex</item>
+    </plurals>
+    <plurals name="plex_watchlist_removed_there">
+        <item quantity="one">%1$d titre retiré de Plex</item>
+        <item quantity="many">%1$d titres retirés de Plex</item>
+        <item quantity="other">%1$d titres retirés de Plex</item>
+    </plurals>
     <string name="plex_watchlist_notice_held_back">La plus grande partie de ta watchlist Plex a disparu d\'un coup, donc rien n\'a encore été retiré de « À voir ». Si elle manque toujours lors d\'une synchronisation ultérieure, ce sera fait.</string>
     <string name="plex_watchlist_notice_full">Ta watchlist Plex est pleine, donc certains titres n\'ont pas pu y être ajoutés. Rien n\'a été retiré de ta liste « À voir » ici.</string>
     <string name="plex_watchlist_notice_unmatched">Certains titres n\'ont pas pu être associés entre Plex et Watch Guru et ont été ignorés.</string>

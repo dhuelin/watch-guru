@@ -1051,10 +1051,22 @@
     <string name="trakt_watchlist_sync">Sync Watchlist</string>
     <string name="trakt_watchlist_synced">Watchlist synced %1$s</string>
     <string name="trakt_watchlist_sync_explainer">Keeps your Watchlist and your Trakt watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist.</string>
-    <string name="trakt_watchlist_added_here">Added to your Watchlist: %1$d</string>
-    <string name="trakt_watchlist_removed_here">Taken off your Watchlist: %1$d</string>
-    <string name="trakt_watchlist_added_there">Added to Trakt: %1$d</string>
-    <string name="trakt_watchlist_removed_there">Taken off Trakt: %1$d</string>
+    <plurals name="trakt_watchlist_added_here">
+        <item quantity="one">Added %1$d title to your Watchlist</item>
+        <item quantity="other">Added %1$d titles to your Watchlist</item>
+    </plurals>
+    <plurals name="trakt_watchlist_removed_here">
+        <item quantity="one">Took %1$d title off your Watchlist</item>
+        <item quantity="other">Took %1$d titles off your Watchlist</item>
+    </plurals>
+    <plurals name="trakt_watchlist_added_there">
+        <item quantity="one">Added %1$d title to Trakt</item>
+        <item quantity="other">Added %1$d titles to Trakt</item>
+    </plurals>
+    <plurals name="trakt_watchlist_removed_there">
+        <item quantity="one">Took %1$d title off Trakt</item>
+        <item quantity="other">Took %1$d titles off Trakt</item>
+    </plurals>
     <string name="trakt_watchlist_no_changes">Nothing to change</string>
     <string name="trakt_watchlist_syncing">Syncing</string>
     <string name="trakt_watchlist_notice_held_back">Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be.</string>
@@ -1065,8 +1077,14 @@
 
     <!-- Plex: two-way Watchlist sync (#307) -->
     <string name="plex_watchlist_sync_explainer">Keeps your Watchlist and your Plex Watchlist the same, both ways. Turning it on adds what is missing on each side and removes nothing. Titles you are watching or have watched never go back to your Watchlist.</string>
-    <string name="plex_watchlist_added_there">Added to Plex: %1$d</string>
-    <string name="plex_watchlist_removed_there">Taken off Plex: %1$d</string>
+    <plurals name="plex_watchlist_added_there">
+        <item quantity="one">Added %1$d title to Plex</item>
+        <item quantity="other">Added %1$d titles to Plex</item>
+    </plurals>
+    <plurals name="plex_watchlist_removed_there">
+        <item quantity="one">Took %1$d title off Plex</item>
+        <item quantity="other">Took %1$d titles off Plex</item>
+    </plurals>
     <string name="plex_watchlist_notice_held_back">Most of your Plex Watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be.</string>
     <string name="plex_watchlist_notice_full">Your Plex Watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here.</string>
     <string name="plex_watchlist_notice_unmatched">Some titles could not be matched between Plex and Watch Guru and were left out.</string>

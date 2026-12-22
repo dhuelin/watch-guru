@@ -447,8 +447,6 @@ struct CatchUpBanner: View {
     }
 
     private var message: String {
-        offer.earlier == 1
-            ? String(localized: "Also mark the episode before \(offer.episode.code)?")
-            : String(localized: "Also mark the \(offer.earlier) episodes before \(offer.episode.code)?")
+        String(localized: "Also mark the \(offer.earlier) episodes before \(offer.episode.code)?")
     }
 }
