@@ -1001,4 +1001,4 @@
 "Some titles could not be matched between Plex and Watch Guru and were left out." = "Einige Titel konnten zwischen Plex und Watch Guru nicht zugeordnet werden und wurden ausgelassen.";
 "The last Watchlist sync with Plex did not work. The next sync tries again." = "Die letzte Synchronisierung der Merkliste mit Plex hat nicht geklappt. Die nächste versucht es erneut.";
 "S%lld E%lld" = "S%1$lld F%2$lld";
-"Next: season %lld, episode %lld" = "Als Nächstes: Staffel %1$lld, Folge %2$lld";
+"Up Next: season %lld, episode %lld" = "Als Nächstes: Staffel %1$lld, Folge %2$lld";

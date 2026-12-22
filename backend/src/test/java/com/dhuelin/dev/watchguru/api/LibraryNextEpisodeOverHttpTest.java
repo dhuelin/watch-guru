@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -63,6 +64,9 @@ class LibraryNextEpisodeOverHttpTest {
     @Autowired
     private WatchlistService watchlist;
 
+    /** TMDB ids for the made-up series, distinct across this run. */
+    private static final AtomicLong IDS = new AtomicLong(9_600_000L + System.nanoTime() % 100_000 * 10);
+
     private AppUser user;
     private String bearer;
 
@@ -73,9 +77,12 @@ class LibraryNextEpisodeOverHttpTest {
         bearer = "Bearer " + tokens.issue(user, Instant.now()).token();
     }
 
-    /** A series with two seasons of three aired episodes each, plus one not aired. */
+    /**
+     * A series with two seasons of three aired episodes each, plus a special
+     * (returned last) and one episode not aired yet.
+     */
     private List<Episode> series(String name, WatchStatus status) {
-        Title title = titles.save(new Title(9_600_000L + System.nanoTime() % 100_000, TitleType.TV_SERIES, name));
+        Title title = titles.save(new Title(IDS.incrementAndGet(), TitleType.TV_SERIES, name));
         List<Episode> aired = new ArrayList<>();
         for (int s = 1; s <= 2; s++) {
             Season season = seasons.save(new Season(title, s));
@@ -85,10 +92,13 @@ class LibraryNextEpisodeOverHttpTest {
                 aired.add(episodes.save(episode));
             }
         }
+        Episode special = new Episode(seasons.save(new Season(title, 0)), 1);
+        special.setAirDate(LocalDate.now().minusDays(50));
         Episode upcoming = new Episode(seasons.save(new Season(title, 3)), 1);
         upcoming.setAirDate(LocalDate.now().plusDays(7));
         episodes.save(upcoming);
         items.save(new WatchlistItem(user, title, status));
+        aired.add(episodes.save(special));
         return aired;
     }
 
@@ -104,6 +114,32 @@ class LibraryNextEpisodeOverHttpTest {
                 .andExpect(jsonPath("$[0].progress.watchedEpisodes").value(1))
                 .andExpect(jsonPath("$[0].progress.nextSeasonNumber").value(2))
                 .andExpect(jsonPath("$[0].progress.nextEpisodeNumber").value(2));
+    }
+
+    @Test
+    @DisplayName("each series on a page gets its own place; a caught-up one and specials give none")
+    void eachSeriesItsOwn() throws Exception {
+        String first = "First " + System.nanoTime();
+        String second = "Second " + System.nanoTime();
+        String caughtUp = "Caught up " + System.nanoTime();
+        List<Episode> a = series(first, WatchStatus.WATCHING);
+        List<Episode> b = series(second, WatchStatus.WATCHING);
+        List<Episode> c = series(caughtUp, WatchStatus.WATCHING);
+        Instant now = Instant.now();
+        watchlist.logEpisodeWatched(user.getId(), a.get(0).getId(), now.minusSeconds(60), null);
+        watchlist.logEpisodeWatched(user.getId(), b.get(4).getId(), now.minusSeconds(50), null);
+        // The special watched last is not where somebody is.
+        watchlist.logEpisodeWatched(user.getId(), b.get(6).getId(), now.minusSeconds(40), null);
+        // The latest aired episode watched: caught up, whatever came before.
+        watchlist.logEpisodeWatched(user.getId(), c.get(5).getId(), now.minusSeconds(30), null);
+
+        mvc.perform(get("/api/v1/me/watchlist").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.title.primaryTitle == '" + first + "')].progress.nextSeasonNumber").value(1))
+                .andExpect(jsonPath("$[?(@.title.primaryTitle == '" + first + "')].progress.nextEpisodeNumber").value(2))
+                .andExpect(jsonPath("$[?(@.title.primaryTitle == '" + second + "')].progress.nextSeasonNumber").value(2))
+                .andExpect(jsonPath("$[?(@.title.primaryTitle == '" + second + "')].progress.nextEpisodeNumber").value(3))
+                .andExpect(jsonPath("$[?(@.title.primaryTitle == '" + caughtUp + "')].progress.nextSeasonNumber").isEmpty());
     }
 
     @Test

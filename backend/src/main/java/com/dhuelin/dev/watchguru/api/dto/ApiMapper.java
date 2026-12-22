@@ -1,6 +1,7 @@
 package com.dhuelin.dev.watchguru.api.dto;
 
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
+import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.tracking.service.EpisodeListService;
 import com.dhuelin.dev.watchguru.tracking.service.SeriesProgressCounts;
@@ -216,13 +217,14 @@ public class ApiMapper {
     }
 
     /** @param next the episode to watch next, or null for none */
-    public Responses.SeriesProgress toSeriesProgress(SeriesProgressCounts counts, Episode next) {
+    public Responses.SeriesProgress toSeriesProgress(SeriesProgressCounts counts,
+                                                     EpisodeRepository.AiredEpisode next) {
         return new Responses.SeriesProgress(
                 (int) counts.watchedEpisodes(),
                 (int) counts.airedEpisodes(),
                 counts.percentComplete(),
-                next == null ? null : next.getSeasonNumber(),
-                next == null ? null : next.getEpisodeNumber());
+                next == null ? null : next.seasonNumber(),
+                next == null ? null : next.episodeNumber());
     }
 
     public Responses.EpisodeResponse toEpisode(Episode episode, boolean watched, int watchCount) {

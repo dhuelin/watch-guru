@@ -642,6 +642,9 @@ private struct LibraryRow: View {
                         .accessibilityLabel(next.spoken)
                 }
                 ProgressView(value: Double(progress.watchedEpisodes), total: Double(progress.airedEpisodes))
+                    // Room for the bar beside the place and the count at the
+                    // largest text sizes.
+                    .frame(minWidth: 24)
                     // The count beside it says the same in words.
                     .accessibilityHidden(true)
                 Text(verbatim: "\(progress.watchedEpisodes)/\(progress.airedEpisodes)")
@@ -765,13 +768,13 @@ private struct CompactLabelStyle: LabelStyle {
 
 extension SeriesProgress {
     /// Where somebody is in a series, as the episode Up Next offers (#289):
-    /// "S2 E5" to read, "Next: season 2, episode 5" to hear. Nil when the
+    /// "S2 E5" to read, "Up Next: season 2, episode 5" to hear. Nil when the
     /// server sent none (not being watched, caught up, or an older server).
     var nextPosition: (short: String, spoken: String)? {
         guard let season = nextSeasonNumber, let episode = nextEpisodeNumber else { return nil }
         return (
             String(localized: "S\(season) E\(episode)"),
-            String(localized: "Next: season \(season), episode \(episode)")
+            String(localized: "Up Next: season \(season), episode \(episode)")
         )
     }
 }

@@ -289,6 +289,7 @@ contradicting itself.
 | Mark watched | Mark watched | Als gesehen markieren | Marcar como visto | Marquer comme vu | Marcar como assistido |
 | Save for later | Add to watchlist | Auf die Merkliste | Añadir a pendientes | Ajouter aux « À voir » | Adicionar a Quero ver |
 | Up Next | Up Next | Als Nächstes | A continuación | À suivre | A seguir |
+| Place in a series (#289) | S2 E5 | S2 F5 | T2 E5 | S2 É5 | T2 E5 |
 | Streak | Day streak | Strähne | Racha | Jours d'affilée (never "série", which is a TV series) | Sequência |
 | Friends | Friends | Freunde | Amigos | Amis | Amigos |
 | Custom list (#256) | List | Liste | Lista | Liste | Lista |

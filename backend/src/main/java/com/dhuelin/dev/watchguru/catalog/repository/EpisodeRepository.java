@@ -34,16 +34,23 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
     /**
      * {@link #findAiredByTitleId} for several series in one query, grouped by
      * series and in broadcast order within each. Backs the library rows' next
-     * episode (#289), which would otherwise cost a query per row.
+     * episode (#289), which would otherwise cost a query per row. Only the
+     * columns the rule needs: a page of long series is thousands of episodes.
      */
     @Query("""
-            select e from Episode e
+            select new com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository$AiredEpisode(
+                       e.id, e.title.id, e.seasonNumber, e.episodeNumber)
+            from Episode e
             where e.title.id in :titleIds
               and e.airDate is not null
               and e.airDate <= current_date
             order by e.title.id asc, e.seasonNumber asc, e.episodeNumber asc
             """)
-    List<Episode> findAiredByTitleIds(@Param("titleIds") Collection<Long> titleIds);
+    List<AiredEpisode> findAiredByTitleIds(@Param("titleIds") Collection<Long> titleIds);
+
+    /** An aired episode's place in its series, for {@link #findAiredByTitleIds}. */
+    record AiredEpisode(Long id, Long titleId, Integer seasonNumber, Integer episodeNumber) {
+    }
 
     @Query("""
             select count(e) from Episode e

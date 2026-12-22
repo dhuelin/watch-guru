@@ -5,9 +5,8 @@ import com.dhuelin.dev.watchguru.catalog.translation.TranslationService;
 import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.tracking.service.SeriesProgressCounts;
 import com.dhuelin.dev.watchguru.tracking.service.NextEpisode;
-import com.dhuelin.dev.watchguru.tracking.domain.EpisodeWatch;
 import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
-import com.dhuelin.dev.watchguru.catalog.domain.Episode;
+import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository.AiredEpisode;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -35,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -124,7 +124,7 @@ public class WatchlistController {
             return Map.of();
         }
 
-        Map<Long, Episode> next = nextEpisodes(userId, items.stream()
+        Map<Long, AiredEpisode> next = nextEpisodes(userId, items.stream()
                 .filter(item -> item.getStatus() == WatchStatus.WATCHING)
                 .map(WatchlistItem::getTitle)
                 .filter(title -> title.getTitleType() == TitleType.TV_SERIES)
@@ -144,21 +144,23 @@ public class WatchlistController {
      * left out: a finished one shows "Watched", and one not started yet has
      * no place to show.
      */
-    private Map<Long, Episode> nextEpisodes(Long userId, List<Long> watchingIds) {
+    private Map<Long, AiredEpisode> nextEpisodes(Long userId, List<Long> watchingIds) {
         if (watchingIds.isEmpty()) {
             return Map.of();
         }
-        Map<Long, List<Episode>> aired = new HashMap<>();
-        for (Episode episode : episodes.findAiredByTitleIds(watchingIds)) {
-            aired.computeIfAbsent(episode.getTitle().getId(), id -> new ArrayList<>()).add(episode);
+        Map<Long, List<AiredEpisode>> aired = new HashMap<>();
+        for (AiredEpisode episode : episodes.findAiredByTitleIds(watchingIds)) {
+            aired.computeIfAbsent(episode.titleId(), id -> new ArrayList<>()).add(episode);
         }
-        Map<Long, List<EpisodeWatch>> watches = new HashMap<>();
-        for (EpisodeWatch watch : episodeWatches.findByUserIdAndTitleIdIn(userId, watchingIds)) {
-            watches.computeIfAbsent(watch.getTitle().getId(), id -> new ArrayList<>()).add(watch);
+        Map<Long, Map<Long, Instant>> watchedAt = new HashMap<>();
+        for (Object[] row : episodeWatches.findWatchTimes(userId, watchingIds)) {
+            NextEpisode.noteWatch(watchedAt.computeIfAbsent((Long) row[0], id -> new HashMap<>()),
+                    (Long) row[1], (Instant) row[2]);
         }
-        Map<Long, Episode> next = new HashMap<>();
+        Map<Long, AiredEpisode> next = new HashMap<>();
         for (Long id : watchingIds) {
-            Episode episode = NextEpisode.of(aired.getOrDefault(id, List.of()), watches.getOrDefault(id, List.of()));
+            AiredEpisode episode = NextEpisode.of(aired.getOrDefault(id, List.of()),
+                    AiredEpisode::id, AiredEpisode::seasonNumber, watchedAt.getOrDefault(id, Map.of()));
             if (episode != null) {
                 next.put(id, episode);
             }

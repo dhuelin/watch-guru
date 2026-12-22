@@ -791,7 +791,7 @@
     <string name="library_episodes_left">Faltam %1$d</string>
     <string name="library_progress_short">%1$d de %2$d assistidos</string>
     <string name="library_next_episode">T%1$d E%2$d</string>
-    <string name="library_next_episode_spoken">Próximo: temporada %1$d, episódio %2$d</string>
+    <string name="library_next_episode_spoken">A seguir: temporada %1$d, episódio %2$d</string>
     <string name="region_suggested">Sugeridos</string>
     <string name="region_all">Todos os países</string>
     <string name="region_no_match">Nenhum país corresponde a “%1$s”</string>

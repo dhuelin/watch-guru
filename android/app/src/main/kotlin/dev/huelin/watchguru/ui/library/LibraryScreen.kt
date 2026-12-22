@@ -313,7 +313,7 @@ private fun LibraryPosterCell(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .padding(top = 1.dp)
-                    .then(if (next != null) Modifier.semantics { contentDescription = next.spoken } else Modifier),
+                    .then(if (next != null) Modifier.clearAndSetSemantics { contentDescription = next.spoken } else Modifier),
             )
         }
     }
@@ -388,6 +388,9 @@ private fun LibraryRow(
                             progress = { progress.watchedEpisodes.toFloat() / progress.airedEpisodes },
                             modifier = Modifier
                                 .weight(1f)
+                                // Room for the bar beside the place and the
+                                // count at the largest font sizes.
+                                .widthIn(min = 24.dp)
                                 // The count beside it says the same; a
                                 // percentage on top of it is noise for TalkBack.
                                 .clearAndSetSemantics {},
