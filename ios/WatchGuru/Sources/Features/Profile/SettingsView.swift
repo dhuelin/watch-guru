@@ -182,6 +182,7 @@ struct SettingsView: View {
                     Text("Change what you agreed to for ads.")
                 }
             }
+            HelpSection(user: user)
             Section {
                 Button("Sign out") { session.signIn.signOut() }
                 Button("Delete account", role: .destructive) {

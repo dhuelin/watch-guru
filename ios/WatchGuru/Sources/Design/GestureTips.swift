@@ -14,6 +14,12 @@ enum GestureTips {
 
     /// Once per launch, before any screen can show a tip.
     static func configure() {
+        // Diagnostics' "Show tips and prompts again" (#323): TipKit can only
+        // clear its store before it is configured.
+        if UserDefaults.standard.bool(forKey: Diagnostics.resetTipsKey) {
+            UserDefaults.standard.removeObject(forKey: Diagnostics.resetTipsKey)
+            try? Tips.resetDatastore()
+        }
         try? Tips.configure([.displayFrequency(.daily)])
     }
 

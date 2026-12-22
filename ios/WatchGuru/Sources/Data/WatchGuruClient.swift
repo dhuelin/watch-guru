@@ -40,6 +40,8 @@ actor WatchGuruClient {
         // Set once: iOS relaunches the app when its language is changed, so
         // there is no running client for a switch to go stale in.
         self.configuration.customHeaders[ContentLanguage.header] = ContentLanguage.current()
+        // Method, path, status and time of the last calls, for Diagnostics (#323).
+        self.configuration.interceptor = APILogInterceptor(log: .shared)
     }
 
     func setOnSessionLost(_ handler: @escaping @Sendable () -> Void) {

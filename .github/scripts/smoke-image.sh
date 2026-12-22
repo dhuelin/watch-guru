@@ -17,6 +17,7 @@ docker run -d --name api --network host \
   -e WATCH_GURU_AUTH_AUDIENCES='smoke-test-client' \
   -e WATCH_GURU_AUTH_SESSION_SECRET="$(openssl rand -base64 48)" \
   -e WATCH_GURU_CREDENTIALS_SECRET="$(openssl rand -base64 32)" \
+  -e JDK_JAVA_OPTIONS='-XX:AOTMode=on' \
   "$image" > /dev/null
 
 status=1
@@ -27,7 +28,7 @@ for i in $(seq 1 60); do
     break
   fi
   if [ "$(docker inspect -f '{{.State.Running}}' api)" != "true" ]; then
-    echo "::error::The container exited before becoming healthy."
+    echo "::error::The container exited before becoming healthy (or could not use its AOT cache)."
     break
   fi
   sleep 3

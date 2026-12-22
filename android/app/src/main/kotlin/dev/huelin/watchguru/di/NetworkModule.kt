@@ -30,6 +30,8 @@ import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.infrastructure.Serializer
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.data.ApiLog
+import dev.huelin.watchguru.data.ApiLogInterceptor
 import dev.huelin.watchguru.data.AuthInterceptor
 import dev.huelin.watchguru.data.ContentLanguageInterceptor
 import dev.huelin.watchguru.data.DeviceRegionInterceptor
@@ -190,8 +192,11 @@ object NetworkModule {
         tokens: TokenStore,
         sessions: SessionRepository,
         events: SessionEvents,
+        apiLog: ApiLog,
     ): OkHttpClient =
         OkHttpClient.Builder()
+            // First, so it times the whole call, a renewal included (#323).
+            .addInterceptor(ApiLogInterceptor(apiLog))
             .addInterceptor(AuthInterceptor(tokens))
             .addInterceptor(DeviceRegionInterceptor())
             .addInterceptor(ContentLanguageInterceptor { context.getString(R.string.content_language) })
