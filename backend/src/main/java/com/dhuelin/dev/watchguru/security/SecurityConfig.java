@@ -114,6 +114,10 @@ public class SecurityConfig {
                         // Which app versions are still served (#327). Read at
                         // launch, before sign-in; the same for everyone.
                         .requestMatchers(HttpMethod.GET, "/api/v1/app-config").permitAll()
+                        // Usage totals for the owner (#322). No app account
+                        // may read them; AdminStatsController checks its own
+                        // key header and answers 404 to everything else.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/stats").permitAll()
                         // Where plex.tv sends the browser after a sign-in. It
                         // takes no parameters and changes nothing: it only
                         // hands the browser back to the app, which finishes
