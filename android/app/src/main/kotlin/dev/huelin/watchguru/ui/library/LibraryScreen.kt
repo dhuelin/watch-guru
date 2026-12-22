@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FeaturedPlayList
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -91,6 +92,7 @@ fun LibraryScreen(
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val animeOnly by viewModel.animeOnly.collectAsStateWithLifecycle()
     // Posters unless rows were chosen: the shelf is the library's own look.
     val layout = viewModel.layout.collectAsStateWithLifecycle().value ?: CollectionLayout.GRID
     // Ticked items while selecting (#159), else null.
@@ -156,6 +158,13 @@ fun LibraryScreen(
                         label = { Text(stringResource(labelFor(status))) },
                     )
                 }
+                // Not one of the statuses but alongside them (#263): anime
+                // within whichever status is chosen.
+                FilterChip(
+                    selected = animeOnly,
+                    onClick = { viewModel.setAnimeOnly(!animeOnly) },
+                    label = { Text(stringResource(R.string.filter_anime)) },
+                )
             }
 
             // Only over titles to hold: not over a filter with none.
@@ -174,6 +183,8 @@ fun LibraryScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 val content = items.contentOrNull()
+                    ?.let { all -> if (animeOnly) all.filter { it.title.anime == true } else all }
+                    ?.takeUnless { animeOnly && it.isEmpty() }
                 when {
                     content != null && layout == CollectionLayout.LIST -> LazyColumn(
                         // A readable width on a tablet, centred, rather than rows
@@ -221,10 +232,20 @@ fun LibraryScreen(
                     }
 
                     else -> PullScrollable {
-                        FullScreenMessage(
-                            icon = Icons.Outlined.VideoLibrary,
-                            message = stringResource(R.string.empty_library),
-                        )
+                        if (animeOnly) {
+                            // The library has titles, just no anime among them.
+                            FullScreenMessage(
+                                icon = Icons.Outlined.FilterAlt,
+                                message = stringResource(R.string.empty_library_anime),
+                                actionLabel = stringResource(R.string.action_show_all),
+                                onAction = { viewModel.setAnimeOnly(false) },
+                            )
+                        } else {
+                            FullScreenMessage(
+                                icon = Icons.Outlined.VideoLibrary,
+                                message = stringResource(R.string.empty_library),
+                            )
+                        }
                     }
                 }
             }

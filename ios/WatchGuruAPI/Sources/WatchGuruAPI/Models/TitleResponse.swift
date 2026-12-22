@@ -13,6 +13,7 @@ public struct TitleResponse: Sendable, Codable, Hashable {
         case movie = "MOVIE"
         case tvSeries = "TV_SERIES"
     }
+    public var anime: Bool?
     public var availability: [AvailabilityResponse]
     public var availabilityCheckedAt: Date?
     public var backdropUrl: String?
@@ -38,7 +39,8 @@ public struct TitleResponse: Sendable, Codable, Hashable {
     public var tagline: String?
     public var titleType: TitleType
 
-    public init(availability: [AvailabilityResponse], availabilityCheckedAt: Date? = nil, backdropUrl: String? = nil, genres: [GenreResponse], id: Int64, imdbId: String? = nil, imdbRating: Double? = nil, imdbUrl: String? = nil, lastAirDate: Date? = nil, library: LibraryEntry? = nil, numberOfEpisodes: Int? = nil, numberOfSeasons: Int? = nil, originalTitle: String? = nil, overview: String? = nil, posterUrl: String? = nil, primaryTitle: String, productionStatus: String? = nil, providerId: Int64, providerRating: Double? = nil, providerVoteCount: Int? = nil, releaseDate: Date? = nil, runtimeMinutes: Int? = nil, tagline: String? = nil, titleType: TitleType) {
+    public init(anime: Bool? = nil, availability: [AvailabilityResponse], availabilityCheckedAt: Date? = nil, backdropUrl: String? = nil, genres: [GenreResponse], id: Int64, imdbId: String? = nil, imdbRating: Double? = nil, imdbUrl: String? = nil, lastAirDate: Date? = nil, library: LibraryEntry? = nil, numberOfEpisodes: Int? = nil, numberOfSeasons: Int? = nil, originalTitle: String? = nil, overview: String? = nil, posterUrl: String? = nil, primaryTitle: String, productionStatus: String? = nil, providerId: Int64, providerRating: Double? = nil, providerVoteCount: Int? = nil, releaseDate: Date? = nil, runtimeMinutes: Int? = nil, tagline: String? = nil, titleType: TitleType) {
+        self.anime = anime
         self.availability = availability
         self.availabilityCheckedAt = availabilityCheckedAt
         self.backdropUrl = backdropUrl
@@ -66,6 +68,7 @@ public struct TitleResponse: Sendable, Codable, Hashable {
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
+        case anime
         case availability
         case availabilityCheckedAt
         case backdropUrl
@@ -96,6 +99,7 @@ public struct TitleResponse: Sendable, Codable, Hashable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(anime, forKey: .anime)
         try container.encode(availability, forKey: .availability)
         try container.encodeIfPresent(availabilityCheckedAt, forKey: .availabilityCheckedAt)
         try container.encodeIfPresent(backdropUrl, forKey: .backdropUrl)

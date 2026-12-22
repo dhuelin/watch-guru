@@ -19,6 +19,9 @@ import java.util.Map;
  *                          whatever the period: the activity grid always shows
  *                          the same half year. Optional in the schema so a client
  *                          built against a server without it still decodes
+ * @param anime             what of the period was anime (#263), label "anime":
+ *                          viewings and minutes; the apps show it only when
+ *                          there is some. Optional in the schema, as above
  */
 public record WatchStats(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long totalMinutes,
@@ -36,7 +39,8 @@ public record WatchStats(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Bucket> byService,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Bucket> topTitles,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<MonthBucket> byMonth,
-        @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) List<DayBucket> byDay
+        @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) List<DayBucket> byDay,
+        @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) Bucket anime
 ) {
     /** A named slice of the history. */
     public record Bucket(
