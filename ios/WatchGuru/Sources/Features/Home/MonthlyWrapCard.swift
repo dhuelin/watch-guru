@@ -11,25 +11,25 @@ struct MonthlyWrapCard: View {
     /// The days of a month the card shows on: long enough to be seen by
     /// somebody who opens the app weekly, short enough to stay about "last
     /// month".
-    static let shownDays = 1...7
+    nonisolated static let shownDays = 1...7
 
-    static func isShown(on date: Date, calendar: Calendar = .current) -> Bool {
+    nonisolated static func isShown(on date: Date, calendar: Calendar = .current) -> Bool {
         shownDays.contains(calendar.component(.day, from: date))
     }
 
     /// What a dismissal is remembered under: one month's card, not all.
-    static func key(_ wrap: MonthlyWrapResponse) -> String {
+    nonisolated static func key(_ wrap: MonthlyWrapResponse) -> String {
         key(year: wrap.year, month: wrap.month)
     }
 
     /// The month before `date` on this phone's calendar, as `key` writes it.
-    static func previousMonthKey(_ date: Date, calendar: Calendar = .current) -> String {
+    nonisolated static func previousMonthKey(_ date: Date, calendar: Calendar = .current) -> String {
         let previous = calendar.date(byAdding: .month, value: -1, to: date) ?? date
         let parts = calendar.dateComponents([.year, .month], from: previous)
         return key(year: parts.year ?? 0, month: parts.month ?? 0)
     }
 
-    private static func key(year: Int, month: Int) -> String {
+    private nonisolated static func key(year: Int, month: Int) -> String {
         String(format: "%04ld-%02ld", locale: Locale(identifier: "en_US_POSIX"), year, month)
     }
 

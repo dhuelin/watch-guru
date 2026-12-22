@@ -149,7 +149,8 @@ struct HomeView: View {
                     seenWatchRevision = session.watchRevision
                 }
                 model = created
-                async let wrap: Void = created.loadWrap(dismissed: { wrapDismissed })
+                let dismissed: @MainActor () -> String = { wrapDismissed }
+                async let wrap: Void = created.loadWrap(dismissed: dismissed)
                 await created.load()
                 await wrap
             } else if let model, case .loading = model.state {

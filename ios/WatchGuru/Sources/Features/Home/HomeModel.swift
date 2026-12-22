@@ -83,7 +83,7 @@ final class HomeModel {
     /// card is a bonus, not the screen.
     /// - Parameter dismissed: read after the fetch, so a card hidden while
     ///   it was on the way stays hidden.
-    func loadWrap(dismissed: () -> String, today: Date = .now, calendar: Calendar = .current) async {
+    func loadWrap(dismissed: @MainActor () -> String, today: Date = .now, calendar: Calendar = .current) async {
         guard MonthlyWrapCard.isShown(on: today, calendar: calendar) else {
             wrap = nil
             return
