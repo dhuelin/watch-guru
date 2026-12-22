@@ -61,7 +61,7 @@ struct FriendsView: View {
             case .failed(let failure):
                 FailureView(failure: failure) { Task { await load() } }
             case .loading:
-                ProgressView()
+                ProfileSkeleton()
             case .empty:
                 EmptyView()
             }

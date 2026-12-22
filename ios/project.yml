@@ -67,6 +67,12 @@ targets:
         product: GoogleUserMessagingPlatform
       - package: Firebase
         product: FirebaseAnalytics
+      # Crash reports (#326, docs/ANALYTICS.md "Crash reports"). Same package,
+      # so it moves with Analytics. dSYMs are uploaded after the archive by
+      # tools/upload-ios-dsyms.sh, not by a build phase, so script
+      # sandboxing stays on.
+      - package: Firebase
+        product: FirebaseCrashlytics
       - package: GoogleSignIn
         product: GoogleSignIn
       # Embeds the extension in the app bundle. Without this the widget builds
@@ -185,6 +191,10 @@ targets:
         GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS: false
         GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED: false
         FirebaseAutomaticScreenReportingEnabled: false
+        # Crash reports (#326): off until CrashReporting.apply() turns them on
+        # from the Settings switch, so a person who turned them off never
+        # sends one, not even from a crash before that code runs.
+        FirebaseCrashlyticsCollectionEnabled: false
         # Firebase swaps the app delegate's methods by default. PushDelegate
         # handles the APNs token itself and Analytics needs none of it.
         FirebaseAppDelegateProxyEnabled: false

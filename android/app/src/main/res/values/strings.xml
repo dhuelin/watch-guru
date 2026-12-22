@@ -1066,6 +1066,9 @@
     <string name="plex_watchlist_notice_full">Your Plex Watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here.</string>
     <string name="plex_watchlist_notice_unmatched">Some titles could not be matched between Plex and Watch Guru and were left out.</string>
     <string name="plex_watchlist_notice_failed">The last Watchlist sync with Plex did not work. The next sync tries again.</string>
+    <string name="crash_reports_title">Share crash reports</string>
+    <string name="crash_reports_detail">When Watch Guru crashes or something goes wrong, a report helps fix it. It never includes your account or what you watch.</string>
+    <string name="profile_group_privacy">Privacy</string>
 
     <!-- One-time tips for hidden gestures (#336) -->
     <string name="tip_episodes_title">Mark episodes faster</string>

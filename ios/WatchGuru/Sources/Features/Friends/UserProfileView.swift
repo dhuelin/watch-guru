@@ -45,7 +45,7 @@ struct UserProfileView: View {
             case .failed(let failure):
                 SocialFailureView(failure: failure) { Task { await load() } }
             case .loading, .empty:
-                ProgressView()
+                ProfileSkeleton()
             }
         }
         .navigationTitle("@\(handle)")

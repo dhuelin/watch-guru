@@ -199,7 +199,7 @@ the two differences explained below the table.
 | Location → Coarse Location | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK and Google Analytics for Firebase, estimated from the IP address) |
 | Usage Data → Product Interaction | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK: app launches, taps on ads; Google Analytics for Firebase: screens opened and a few counted actions) |
 | Usage Data → Advertising Data | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK: which ads were seen) |
-| Diagnostics → Crash Data | No | No | Third-Party Advertising, Analytics (Google's ads SDK) |
+| Diagnostics → Crash Data | No | No | Third-Party Advertising, Analytics (Google's ads SDK); **App Functionality** (Firebase Crashlytics, #326: crash reports the user can turn off in Settings) |
 | Diagnostics → Performance Data | No | No | Third-Party Advertising, Analytics (Google's ads SDK: load times, hang rate, energy use) |
 
 The ad rows follow Google's disclosure for the Mobile Ads SDK

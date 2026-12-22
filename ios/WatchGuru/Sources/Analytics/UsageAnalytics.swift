@@ -303,6 +303,7 @@ enum UsageAnalytics {
         else { return }
         FirebaseApp.configure()
         configured = true
+        CrashReporting.apply()
         applyConsent(storedConsent)
         set(.appLanguage, ContentLanguage.current())
         #endif

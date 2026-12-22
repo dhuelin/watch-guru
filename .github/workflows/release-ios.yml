@@ -51,4 +51,5 @@ jobs:
       scheme: WatchGuru
       build-number-offset: 100
       checks: python3 tools/check-version.py ${TAG:+--tag "$TAG"}
-      verify-archive: python3 tools/check-ios-entitlements.py
+      # Then the dSYMs go to Crashlytics (#326); that step never fails.
+      verify-archive: python3 tools/check-ios-entitlements.py && sh tools/upload-ios-dsyms.sh

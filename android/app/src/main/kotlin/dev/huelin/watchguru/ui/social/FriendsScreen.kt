@@ -87,6 +87,7 @@ import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.api.models.Visibility
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.ProfileSkeleton
 import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
@@ -202,7 +203,7 @@ fun FriendsScreen(
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding)
         when (val state = status) {
-            is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            is UiState.Loading -> ProfileSkeleton(modifier)
             is UiState.Error -> ErrorView(failure = state.failure, onRetry = viewModel::load, modifier = modifier)
             else -> when {
                 current == null -> Unit
