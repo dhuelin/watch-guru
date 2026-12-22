@@ -245,9 +245,11 @@ Done on 2026-12-21:
 - Shared key: one `openssl rand -base64 36` value set as `WATCH_GURU_WEB_KEY` on
   Fly (`watch-guru-api`) and as the Worker secret `WEB_KEY`. To rotate it, set
   a new value on both sides; until both match, profile pages fall back to the
-  per-address rate limit and nothing breaks.
-- Uptime: `watchguru-api`, `watchguru-web` and `watchguru-old-host` in
-  `dhuelin/huelin-ops` `src/checks.ts` (dhuelin/huelin-ops#4, PR dhuelin/huelin-ops#5).
+  per-address rate limit (one shared budget for Cloudflare's addresses), so
+  pages get throttled sooner but nothing breaks.
+- Uptime: `watchguru-api`, `watchguru-web` (the 404 page for the reserved
+  handle `huelin_ops_check`, which goes through the API) and
+  `watchguru-old-host` in `dhuelin/huelin-ops` `src/checks.ts` (dhuelin/huelin-ops#4, PR dhuelin/huelin-ops#5).
 - Not yet: `APP_STORE_URL` in `website/wrangler.toml`, empty until the App
   Store listing is live.
 
