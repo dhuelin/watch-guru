@@ -14,7 +14,7 @@
 set -eu
 export RCLONE_CONFIG="${RCLONE_CONFIG:-/dev/null}"
 
-[ $# -eq 3 ] || { sed -n '2,14p' "$0"; exit 2; }
+[ $# -eq 3 ] || { sed -n '2,13p' "$0"; exit 2; }
 src="$1"; identity="$2"; target="$3"
 
 # The decrypted dump is every account's data: remove it on any exit.

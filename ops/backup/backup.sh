@@ -18,6 +18,7 @@ export RCLONE_CONFIG="${RCLONE_CONFIG:-/dev/null}"
 # Never hang on an unreachable database or behind a migration's lock.
 export PGCONNECT_TIMEOUT="${PGCONNECT_TIMEOUT:-30}"
 
+HEARTBEAT_URL="${HEARTBEAT_URL%/}"
 reason="unexpected error"
 work=""
 
@@ -41,6 +42,8 @@ on_exit() {
   fi
 }
 trap on_exit EXIT
+# Rarely fires on Fly (the shell waits for pg_dump before running it, and the
+# machine is killed soon after); a missed heartbeat covers that case.
 trap 'reason="interrupted"; exit 1' INT TERM HUP
 
 fail() { reason="$*"; exit 1; }
@@ -67,7 +70,6 @@ fi
 prefix="${BACKUP_PREFIX:-watch-guru}"
 stamp="$(date -u +%Y-%m-%dT%H%M%SZ)"
 month="$(date -u +%Y-%m)"
-day="$(date -u +%d)"
 name="watch-guru-$stamp.dump.age"
 work="$(mktemp -d)"
 
@@ -91,9 +93,9 @@ echo "uploading $size bytes to $prefix/$month/$name"
 # rclone checks size and MD5 of the upload itself.
 rclone copyto "$work/$name" "$target" || fail "upload failed"
 
-# On the 1st, keep a second copy under monthly/ (a longer lifecycle rule
-# applies there), for damage that is only noticed weeks later.
-if [ "$day" = "01" ]; then
+# The first good backup of each month is also kept under monthly/ (a longer
+# lifecycle rule applies there), for damage that is only noticed weeks later.
+if ! rclone lsf "$RCLONE_REMOTE/$prefix/monthly/" 2>/dev/null | grep -q "^watch-guru-$month-"; then
   rclone copyto "$work/$name" "$RCLONE_REMOTE/$prefix/monthly/$name" \
     || fail "monthly copy failed"
 fi

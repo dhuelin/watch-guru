@@ -21,7 +21,7 @@ Why this shape:
 - **Read-only database role.** The job logs in as `backup`, which can read
   everything and change nothing.
 - **Retention in R2**, by lifecycle rules, not by the script: daily copies for
-  30 days, and the copy taken on the 1st of each month (under `monthly/`) for
+  30 days, and the first good backup of each month (under `monthly/`) for
   a year, for damage that is only noticed weeks later.
 
 | File | What |
@@ -31,7 +31,7 @@ Why this shape:
 | `restore.sh` | download/decrypt → restore into an **empty** database in one transaction → row counts |
 
 Files land at `watch-guru/<YYYY-MM>/watch-guru-<UTC timestamp>.dump.age`, plus
-`watch-guru/monthly/…` on the 1st.
+`watch-guru/monthly/…` for the first one of each month.
 
 ## Setup, once (owner, on the Mac)
 
@@ -54,8 +54,9 @@ can read every account.
 - Create bucket `watch-guru-backups`, location hint *Western Europe*.
 - Bucket → Settings → **Object lifecycle rules**, two rules:
   - prefix `watch-guru/monthly/`: delete objects 365 days after upload;
-  - prefix `watch-guru/20`: delete objects 30 days after upload (this matches
-    the daily folders like `watch-guru/2026-12/` but not `monthly/`).
+  - prefix `watch-guru/20`: delete objects 30 days after upload. Not just
+    `watch-guru/`, which would also delete the monthly copies after 30 days;
+    `watch-guru/20` matches the daily folders like `watch-guru/2026-12/` only.
 - Bucket → Settings → **Bucket lock rules** → add rule `keep-14d`, whole
   bucket, retention 14 days. Locked objects can't be deleted or overwritten,
   not even with a valid token; the lock wins over the lifecycle rules.
@@ -87,12 +88,10 @@ works with the same URL scheme, or leave both unset and the job skips the ping.
 
 **5. The backup app.**
 
-Secrets go in through a heredoc so they don't land in the shell history
-(`fly secrets import` reads `NAME=value` lines):
+Put these lines together in a password-manager note (never at the shell
+prompt, where they would land in `~/.zsh_history`):
 
-```bash
-fly apps create watch-guru-backup
-fly secrets import --stage -a watch-guru-backup <<'SECRETS'
+```
 DATABASE_URL=postgres://backup:<hex password>@watch-guru-db.internal:5432/<db name>
 BACKUP_AGE_RECIPIENT=age1…
 R2_ACCOUNT_ID=…
@@ -100,7 +99,13 @@ R2_ACCESS_KEY_ID=…
 R2_SECRET_ACCESS_KEY=…
 R2_BUCKET=watch-guru-backups
 HEARTBEAT_URL=…
-SECRETS
+```
+
+Copy the note, then:
+
+```bash
+fly apps create watch-guru-backup
+pbpaste | fly secrets import --stage -a watch-guru-backup
 cd ops/backup
 fly machine run . -a watch-guru-backup --region fra --name nightly \
   --schedule daily --vm-memory 512
@@ -161,7 +166,9 @@ date of the drill in the table below.
 If the production database is lost:
 
 1. Stop the API so nothing writes meanwhile:
-   `fly scale count 0 -a watch-guru-api`.
+   `fly scale count 0 -a watch-guru-api`. This destroys the API machines
+   (they come back from the latest release, with current secrets, in step 5);
+   note the count from `fly scale show -a watch-guru-api` first.
 2. Create a fresh Postgres with the **same major version** as the backup
    (`SHOW server_version` from the drill table, or 17):
    `fly postgres create --name watch-guru-db2 --region fra --vm-size shared-cpu-1x --volume-size 10 --initial-cluster-size 1 --image-ref flyio/postgres-flex:17`.
@@ -183,7 +190,8 @@ If the production database is lost:
    ```
    `restore.sh` refuses a database that already has tables, and runs in one
    transaction, so a failed attempt leaves it empty for another try.
-5. `fly scale count 1 -a watch-guru-api`, then check sign-in and a library.
+5. `fly scale count <count from step 1> -a watch-guru-api`, then check
+   sign-in and a library.
 6. Create the `backup` role on the new database (step 3 of the setup) and
    point `DATABASE_URL` of `watch-guru-backup` at `watch-guru-db2.internal`.
 
