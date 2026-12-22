@@ -164,7 +164,7 @@ struct LikersView: View {
         .navigationTitle("Liked by")
         .navigationBarTitleDisplayMode(.inline)
         .task { if case .loading = state { await load() } }
-        .screenView(.friendsLikes)
+        .screenView(.friendsLikers)
     }
 
     private func load() async {

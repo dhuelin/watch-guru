@@ -71,6 +71,8 @@ fun UserProfileScreen(
     onOpenFollowers: (String) -> Unit,
     onOpenFollowing: (String) -> Unit,
     onOpenTitle: (Long) -> Unit,
+    /** Who liked one of the caller's own viewings (#186); only on their own profile. */
+    onOpenLikers: ((Long) -> Unit)? = null,
     viewModel: UserProfileViewModel = hiltViewModel(),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -193,6 +195,7 @@ fun UserProfileScreen(
                 onOpenFollowing = { onOpenFollowing(state.value.handle) },
                 watching = watching,
                 onOpenTitle = onOpenTitle,
+                onOpenLikers = onOpenLikers,
                 modifier = modifier,
             )
             else -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -278,6 +281,7 @@ private fun Profile(
     onOpenFollowing: () -> Unit,
     watching: List<FeedItemResponse>?,
     onOpenTitle: (Long) -> Unit,
+    onOpenLikers: ((Long) -> Unit)?,
     modifier: Modifier,
 ) {
     Column(
@@ -412,7 +416,10 @@ private fun Profile(
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-                watching.forEach { FeedRow(it, showPerson = false, onOpenTitle = onOpenTitle) }
+                watching.forEach {
+                    FeedRow(it, showPerson = false, onOpenTitle = onOpenTitle,
+                        onOpenLikers = onOpenLikers?.takeIf { user.isYou })
+                }
             }
         }
     }

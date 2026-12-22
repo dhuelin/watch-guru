@@ -12,7 +12,8 @@ platforms: Android derives them from its route patterns (`ScreenNames.kt`),
 iOS lists them in `ScreenName` (`UsageAnalytics.swift`), and both apps' unit
 tests check them against this list: `home`, `search`, `library`, `friends`,
 `profile`, `title`, `quizzes`, `quiz`, `quiz/new`, `friends/user`,
-`friends/people`, `friends/edit`, `friends/recommendations`, `history`,
+`friends/people`, `friends/edit`, `friends/recommendations`, `friends/likes`,
+`friends/likers`, `history`,
 `stats`, `server`, `trakt`, `plex-account`, `import`, `notifications`,
 `my-services`. Never an id, a handle or a title.
 

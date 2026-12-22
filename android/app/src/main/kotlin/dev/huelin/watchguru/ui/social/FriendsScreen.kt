@@ -110,6 +110,7 @@ fun FriendsScreen(
     onOpenBlocked: () -> Unit,
     onOpenTitle: (Long) -> Unit,
     onOpenRecommendations: () -> Unit,
+    onOpenLikes: () -> Unit,
     onOpenQuizzes: () -> Unit,
     viewModel: FriendsViewModel = hiltViewModel(),
 ) {
@@ -242,6 +243,7 @@ fun FriendsScreen(
                         onOpenFollowing = { onOpenFollowing(own.handle) },
                         onOpenRequests = onOpenRequests,
                         onOpenRecommendations = onOpenRecommendations,
+                        onOpenLikes = onOpenLikes,
                         onOpenQuizzes = onOpenQuizzes,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -341,6 +343,7 @@ private fun ProfileAndSearch(
     onOpenFollowing: () -> Unit,
     onOpenRequests: () -> Unit,
     onOpenRecommendations: () -> Unit,
+    onOpenLikes: () -> Unit,
     onOpenQuizzes: () -> Unit,
     modifier: Modifier,
 ) {
@@ -367,6 +370,7 @@ private fun ProfileAndSearch(
             onOpenFollowing = onOpenFollowing,
             onOpenRequests = onOpenRequests,
             onOpenRecommendations = onOpenRecommendations,
+            onOpenLikes = onOpenLikes,
             onOpenQuizzes = onOpenQuizzes,
         )
         item(key = "search") {
@@ -408,6 +412,7 @@ private fun ProfileAndSearch(
                     likes = likes,
                     onToggleLike = onToggleLike,
                     onOpenRecommendations = onOpenRecommendations,
+                    onOpenLikes = onOpenLikes,
                     onOpenTitle = onOpenTitle,
                     onOpenUser = onOpenUser,
                     onEditProfile = onEditProfile,
@@ -448,6 +453,7 @@ private fun LazyListScope.profileItems(
     onOpenFollowing: () -> Unit,
     onOpenRequests: () -> Unit,
     onOpenRecommendations: () -> Unit,
+    onOpenLikes: () -> Unit,
     onOpenQuizzes: () -> Unit,
 ) {
     item(key = "header") {
@@ -513,6 +519,32 @@ private fun LazyListScope.profileItems(
                     if (unseenText != null) stateDescription = unseenText
                 },
                 content = { Text(stringResource(R.string.social_recommendations)) },
+            )
+        }
+    }
+    // Who liked what you watched (#186).
+    if (own.guidelinesAccepted) {
+        item(key = "likes") {
+            val unseen = own.unseenLikes ?: 0
+            val unseenText = if (unseen > 0) pluralStringResource(R.plurals.social_likes_unseen, unseen, unseen) else null
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.social_likes)) },
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (unseen > 0) {
+                            Badge { Text(unseen.toString()) }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                    }
+                },
+                modifier = Modifier
+                    .clickable(
+                        onClickLabel = stringResource(R.string.social_likes_open),
+                        role = Role.Button,
+                        onClick = onOpenLikes,
+                    )
+                    .semantics { if (unseenText != null) stateDescription = unseenText },
             )
         }
     }
