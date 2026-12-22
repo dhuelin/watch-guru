@@ -1251,4 +1251,8 @@
     <string name="diagnostics_not_allowed">Não permitido</string>
     <string name="diagnostics_unknown">Desconhecido</string>
     <string name="diagnostics_none">Nenhuma</string>
+
+    <!-- Countdown on a series' title screen (#384); %s is "today", "tomorrow", "in 3 days" -->
+    <string name="next_airing_episode">Próximo episódio %1$s</string>
+    <string name="next_airing_season">A temporada %1$d começa %2$s</string>
 </resources>
