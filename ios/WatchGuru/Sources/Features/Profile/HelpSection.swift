@@ -84,9 +84,10 @@ struct HelpSection: View {
 
     /// The App Store page with `action=write-review`, which opens the review sheet.
     static func writeReview(_ store: URL) -> URL? {
-        var components = URLComponents(url: store, resolvingAgainstBaseURL: false)
-        components?.queryItems = (components?.queryItems ?? []) + [URLQueryItem(name: "action", value: "write-review")] // not copy
-        return components?.url
+        guard var components = URLComponents(url: store, resolvingAgainstBaseURL: false) else { return nil }
+        let items = components.queryItems ?? []
+        components.queryItems = items + [URLQueryItem(name: "action", value: "write-review")] // not copy
+        return components.url
     }
 
     /// Seven taps on the version, as Android's developer options.
