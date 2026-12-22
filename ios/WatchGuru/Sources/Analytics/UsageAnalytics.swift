@@ -285,6 +285,11 @@ enum UsageAnalytics {
     /// What the last `applyConsent` decided. Written and read on the main
     /// actor only, like `waiting`.
     nonisolated(unsafe) private static var allowed = false
+
+    /// Whether usage statistics are being collected right now, for the
+    /// Diagnostics screen (#323).
+    @MainActor
+    static var isCollecting: Bool { allowed }
     /// Events from before this launch's consent step has answered, sent once
     /// it allows them and dropped if it does not (`logOnceConsented`).
     nonisolated(unsafe) private static var waiting: [Event] = []

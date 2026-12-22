@@ -185,6 +185,7 @@ struct SettingsView: View {
             } footer: {
                 Text("Deleting your account removes your library, progress and history permanently.")
             }
+            HelpSection(user: user)
             Section {
                 Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
                     .font(.caption2)
