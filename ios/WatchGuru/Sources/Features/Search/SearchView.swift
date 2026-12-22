@@ -186,6 +186,7 @@ struct SearchView: View {
             if isSelecting { dismissKeyboard() }
         }
         .animation(.snappy(duration: 0.2), value: selecting)
+        .animation(.snappy(duration: 0.2), value: keyboardShown)
         .sensoryFeedback(.success, trigger: statusChanges)
         // A provider title, never a bare number: a hit's id is TMDB's, and the
         // detail screen takes ours. ProviderTitleView turns one into the other.

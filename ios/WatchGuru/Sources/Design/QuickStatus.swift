@@ -206,7 +206,9 @@ struct SelectionActionBar: View {
     var body: some View {
         // Side by side when the words fit; stacked full width when they do
         // not (accessibility text sizes, a narrow phone, German).
-        HStack(spacing: 10) {
+        // Top-aligned, so the close button sits by the first row when the
+        // actions stack.
+        HStack(alignment: .top, spacing: 10) {
             if let done {
                 // Never disabled: leaving works with nothing ticked.
                 Button(action: done) {
