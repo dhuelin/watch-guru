@@ -72,7 +72,7 @@ class SessionRepositoryTest {
         assertEquals("google-id-token", sent)
         assertEquals("the-raw-nonce-value", sentNonce)
         assertTrue(result is ApiResult.Success)
-        val tokens = (result as ApiResult.Success).value
+        val tokens = (result as ApiResult.Success).value.tokens
         assertEquals("access-1", tokens.accessToken)
         assertEquals("refresh-1", tokens.refreshToken)
         assertEquals(now.plusSeconds(900), tokens.accessTokenExpiresAt)

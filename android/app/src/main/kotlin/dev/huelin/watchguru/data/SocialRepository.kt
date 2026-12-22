@@ -52,6 +52,8 @@ class SocialRepository(
     private val io: CoroutineDispatcher,
     /** Told about what is worth counting, once it has succeeded (docs/ANALYTICS.md). */
     private val onUsage: (UsageEvent) -> Unit = {},
+    /** Told how many people the user follows, for the `friends` user property. */
+    private val onFollowing: (Int) -> Unit = {},
     /**
      * Milliseconds on a clock that only goes forward and counts time asleep
      * (SystemClock.elapsedRealtime in the app), for how old the remembered
@@ -97,6 +99,7 @@ class SocialRepository(
                     if (epoch.get() == asked) remembered = Remembered(result.value, now())
                 }
                 _badge.value = badgeCount(result.value)
+                onFollowing(result.value.profile?.following ?: 0)
             }
         }
     }

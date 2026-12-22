@@ -3,6 +3,8 @@ package dev.huelin.watchguru.ui.social
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import dev.huelin.watchguru.data.UsageEvent
+import dev.huelin.watchguru.ui.share.countedShareChooser
 
 /**
  * The public web page of a profile whose owner turned on "Show my profile on
@@ -23,5 +25,5 @@ internal fun shareWebProfile(context: Context, handle: String) {
         putExtra(Intent.EXTRA_TEXT, webProfileUrl(handle))
         putExtra(Intent.EXTRA_TITLE, "@$handle")
     }
-    context.startActivity(Intent.createChooser(send, null))
+    context.startActivity(countedShareChooser(context, send, UsageEvent.ShareContent.PROFILE))
 }

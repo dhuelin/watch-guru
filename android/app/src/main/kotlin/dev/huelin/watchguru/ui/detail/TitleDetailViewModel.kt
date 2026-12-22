@@ -18,6 +18,7 @@ import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.CastRepository
 import dev.huelin.watchguru.data.MyServices
 import dev.huelin.watchguru.data.OfflineRepository
+import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.valueOrNull
@@ -202,7 +203,7 @@ class TitleDetailViewModel @Inject constructor(
             _catchUpOffer.value = null
             var offer: CatchUpOffer? = null
             val result = if (currentlyWatched) {
-                offline.unmarkEpisode(episodeId)
+                offline.unmarkEpisode(episodeId, counted = true)
             } else {
                 // Counted before the write, from the list on screen: a queued
                 // mark has no fresh list to count from afterwards.
@@ -210,7 +211,7 @@ class TitleDetailViewModel @Inject constructor(
                     .flatMap { it.episodes }
                     .firstOrNull { it.id == episodeId }
                 val earlier = episode?.let { earlierUnwatched(it, _seasons.value?.seasons.orEmpty()) } ?: 0
-                offline.markEpisodeWatched(episodeId, titleId).also { written ->
+                offline.markEpisodeWatched(episodeId, titleId, UsageEvent.EpisodeSource.DETAILS).also { written ->
                     offer = if (written !is OfflineRepository.Written.Failed && episode != null && earlier > 0) {
                         CatchUpOffer(episodeId = episode.id, code = episode.code, earlier = earlier)
                     } else {
@@ -340,7 +341,7 @@ class TitleDetailViewModel @Inject constructor(
                 providerId = title.providerId,
                 titleType = AddToWatchlist.TitleType.valueOf(title.titleType.value),
             )
-            if (offline.addToLibrary(request) !is OfflineRepository.Written.Failed) load()
+            if (offline.addToLibrary(request, UsageEvent.AddSource.DETAILS) !is OfflineRepository.Written.Failed) load()
             _marking.value = false
         }
     }
@@ -366,7 +367,13 @@ class TitleDetailViewModel @Inject constructor(
         if (_marking.value) return
         viewModelScope.launch {
             _marking.value = true
-            if (offline.removeFromLibrary(itemId) !is OfflineRepository.Written.Failed) load()
+            val shown = (_title.value as? UiState.Content)?.value
+            val written = offline.removeFromLibrary(
+                itemId,
+                UsageEvent.MediaType.of(shown?.titleType?.value),
+                wasOnWatchlist = shown?.library?.status?.value == "WATCHLIST",
+            )
+            if (written !is OfflineRepository.Written.Failed) load()
             _marking.value = false
         }
     }
@@ -375,7 +382,9 @@ class TitleDetailViewModel @Inject constructor(
         if (_marking.value) return
         viewModelScope.launch {
             _marking.value = true
-            if (offline.updateLibraryItem(itemId, update) !is OfflineRepository.Written.Failed) load()
+            val type = (_title.value as? UiState.Content)?.value?.let { UsageEvent.MediaType.of(it.titleType.value) }
+            val written = offline.updateLibraryItem(itemId, update, type, UsageEvent.AddSource.DETAILS)
+            if (written !is OfflineRepository.Written.Failed) load()
             _marking.value = false
         }
     }
@@ -422,7 +431,7 @@ class TitleDetailViewModel @Inject constructor(
             // after this one.
             val code = progress.nextEpisodeCode
             val name = progress.nextEpisodeName
-            val written = offline.markEpisodeWatched(next, titleId)
+            val written = offline.markEpisodeWatched(next, titleId, UsageEvent.EpisodeSource.DETAILS)
             // Busy until progress has moved on: before that the big button
             // still names the episode just logged, and a second tap would log
             // it twice. The rating on the sheet has its own busy state, so it

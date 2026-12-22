@@ -32,9 +32,21 @@ class SessionRepository(
      *
      * @param nonce the raw nonce whose hash the token carries; see [SignInNonce].
      */
-    suspend fun exchange(providerToken: String, nonce: String): ApiResult<Tokens> = withContext(io) {
-        callForTokens { auth.createSession(ExchangeToken(nonce = nonce, providerToken = providerToken)) }
+    suspend fun exchange(providerToken: String, nonce: String): ApiResult<SignedIn> = withContext(io) {
+        var newAccount = false
+        callForTokens {
+            auth.createSession(ExchangeToken(nonce = nonce, providerToken = providerToken)).also {
+                newAccount = it.body()?.newAccount == true
+            }
+        }.map { SignedIn(it, newAccount) }
     }
+
+    /**
+     * A new session, and whether this sign-in created the account: analytics
+     * counts a sign-up then (docs/ANALYTICS.md). A backend that predates the
+     * flag reports no new account.
+     */
+    data class SignedIn(val tokens: Tokens, val newAccount: Boolean)
 
     /**
      * Rotates a refresh token.

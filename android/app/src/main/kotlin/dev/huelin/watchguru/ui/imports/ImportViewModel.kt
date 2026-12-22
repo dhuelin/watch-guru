@@ -15,6 +15,8 @@ import dev.huelin.watchguru.api.models.ImportSelection
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.ImportFile
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.analytics.Analytics
+import dev.huelin.watchguru.data.UsageEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -89,6 +91,7 @@ fun importSummary(rows: List<ImportRowResponse>, chosen: Map<String, Long>): Imp
 class ImportViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
     @ApplicationContext private val context: Context,
+    private val analytics: Analytics,
 ) : ViewModel() {
 
     private val _stage = MutableStateFlow<ImportStage>(ImportStage.Choosing)
@@ -136,6 +139,7 @@ class ImportViewModel @Inject constructor(
                     // Usually a server restart, which loses the kept file.
                     _error.value = ImportError.MATCHING_STOPPED
                     _stage.value = ImportStage.Choosing
+                    analytics.log(UsageEvent.errorShown(UsageEvent.ErrorArea.IMPORT))
                     return@launch
                 }
             }
@@ -145,10 +149,12 @@ class ImportViewModel @Inject constructor(
                         .filter { it.status == ImportRowResponse.Status.MATCHED && it.titleId != null }
                         .associate { it.sourceRef to it.titleId!! }
                     _stage.value = ImportStage.Previewing(result.value)
+                    analytics.log(UsageEvent.importStarted(UsageEvent.ImportSource.of(result.value.source.value)))
                 }
                 is ApiResult.Failure -> {
                     _error.value = ImportError.PREVIEW_FAILED
                     _stage.value = ImportStage.Choosing
+                    analytics.log(UsageEvent.errorShown(UsageEvent.ErrorArea.IMPORT))
                 }
             }
         }
@@ -189,6 +195,7 @@ class ImportViewModel @Inject constructor(
             )
         }
         if (selections.isEmpty()) return
+        val source = UsageEvent.ImportSource.of(previewing.preview.source.value)
 
         viewModelScope.launch {
             _stage.value = ImportStage.Committing(previewing.preview)
@@ -221,6 +228,7 @@ class ImportViewModel @Inject constructor(
                                 ImportResultResponse(failed = failed, imported = imported, problems = problems, skipped = skipped),
                             )
                         }
+                        analytics.log(UsageEvent.importFailed(source))
                         return@launch
                     }
                 }
@@ -228,6 +236,7 @@ class ImportViewModel @Inject constructor(
             _stage.value = ImportStage.Finished(
                 ImportResultResponse(failed = failed, imported = imported, problems = problems, skipped = skipped),
             )
+            analytics.log(UsageEvent.importFinished(source, imported))
         }
     }
 

@@ -9,6 +9,8 @@ import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.analytics.Analytics
+import dev.huelin.watchguru.data.UsageEvent
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -62,6 +64,7 @@ enum class HistoryType(val api: WatchHistoryControllerApi.TypeGetHistory?) {
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
+    private val analytics: Analytics,
 ) : ViewModel() {
 
     private val _events = MutableStateFlow<UiState<List<WatchEventResponse>>>(UiState.Loading)
@@ -216,7 +219,10 @@ class HistoryViewModel @Inject constructor(
         viewModelScope.launch {
             val result = withContext(NonCancellable) { repository.deleteWatchEvent(event.id) }
             when (result) {
-                is ApiResult.Success -> refresh()
+                is ApiResult.Success -> {
+                    analytics.log(if (event.episodeId == null) UsageEvent.FILM_UNWATCHED else UsageEvent.EPISODE_UNWATCHED)
+                    refresh()
+                }
                 is ApiResult.Failure -> {
                     _deleteFailure.value = result
                     refresh()
