@@ -178,7 +178,7 @@ tracker,episódios,temporadas,assistir,progresso,streaming,histórico,widget,tv,
 | Primary category | Entertainment |
 | Secondary category | Utilities |
 | Content rights | Answer **yes**, the app shows third-party content (TMDB catalogue data and artwork), and that you have the rights to use it under TMDB's API terms. |
-| Privacy policy URL | `https://dhuelin.github.io/watch-guru/PRIVACY.html` |
+| Privacy policy URL | `https://watchguru.moonwiselabs.com/privacy` (#99; the old GitHub Pages URL forwards there) |
 | Support URL | `https://huelin.dev` — must be a page that shows a way to get in touch; a bare `mailto:` is not accepted |
 | Copyright | `2026 Huelin.dev` |
 
@@ -293,7 +293,7 @@ reviewer's own server or account; nothing else depends on them.
 
 Friends (user profiles and following) is opt-in from the Friends tab, and
 needs agreement to our community guidelines first:
-https://dhuelin.github.io/watch-guru/COMMUNITY-GUIDELINES.html
+https://watchguru.moonwiselabs.com/community-guidelines
 Users can recommend a title to their own followers with a short note, and
 write multiple-choice quizzes about a title that others in Friends take.
 Watch Guru's own quizzes (Friends > Take a quiz) need no profile.

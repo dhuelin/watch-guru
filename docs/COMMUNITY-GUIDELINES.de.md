@@ -8,7 +8,8 @@ title: Watch Guru — Community-Richtlinien
 
 <!--
 German translation of COMMUNITY-GUIDELINES.md, published at
-https://dhuelin.github.io/watch-guru/COMMUNITY-GUIDELINES.de.html. The backend
+https://watchguru.moonwiselabs.com/community-guidelines.de (website/, #99;
+regenerate with `cd website && node tools/build-pages.js`). The backend
 hands this URL to apps whose language is German. The English version is the
 one that counts; keep both in step whenever either changes.
 -->
@@ -82,4 +83,4 @@ außerdem automatisch geprüft, und manche Wörter werden direkt abgelehnt.
 
 Fragen, Einsprüche oder etwas Dringendes: **support@moonwiselabs.com**.
 
-*Bei Abweichungen gilt die [englische Fassung](COMMUNITY-GUIDELINES.html).*
+*Bei Abweichungen gilt die [englische Fassung](https://watchguru.moonwiselabs.com/community-guidelines).*

@@ -109,8 +109,7 @@ the existing `https://huelin.dev/app-ads.txt` already covers Watch Guru.
 3. Repeat 1 and 2 for **iOS**.
 4. **Privacy & messaging → European regulations (GDPR)**: create a message (or
    add the two Watch Guru apps to an existing one), privacy policy
-   `https://dhuelin.github.io/watch-guru/PRIVACY.html` (or its huelin.dev URL
-   once #99 moves it), languages English and German, and **publish** it.
+   `https://watchguru.moonwiselabs.com/privacy` (#99), languages English and German, and **publish** it.
    Without a published message UMP answers "no form(s) configured" and the app
    shows no ads at all in consent regions.
 5. **Privacy & messaging → US state regulations**: recommended. Under

@@ -1,10 +1,15 @@
-# GitHub Pages serves this folder, so that the privacy policy has a public
-# URL Google Play can be given. It is not a website: the only page anyone is
-# meant to arrive at is PRIVACY.html, and everything else here is repository
-# documentation that happens to be served alongside it.
+# GitHub Pages serves this folder. The privacy policy and the community
+# guidelines used to be published from here; they now live on Watch Guru's own
+# site (website/, #99). PRIVACY.html and COMMUNITY-GUIDELINES*.html are plain
+# forwarding pages for the links in earlier builds and store forms, and the
+# Markdown sources are left out of the site. Turn Pages off once no shipped
+# build or store form uses the old URLs.
 #
-# A theme because an unstyled policy is a wall of black text on white, and the
-# people who open this link are deciding whether to trust the app.
+# A theme because an unstyled page is a wall of black text on white.
 title: Watch Guru
 description: A guide to what you have watched and where you left off.
 theme: jekyll-theme-primer
+exclude:
+  - PRIVACY.md
+  - COMMUNITY-GUIDELINES.md
+  - COMMUNITY-GUIDELINES.de.md

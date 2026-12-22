@@ -7,11 +7,12 @@ title: Watch Guru — Privacy Policy
 **Last updated: 22 December 2026**
 
 <!--
-Published at https://dhuelin.github.io/watch-guru/PRIVACY.html, which is the
-URL given to Google Play, to the Play Data safety form, to App Store Connect
-and to the OAuth consent screen. The front matter above is what makes GitHub
-Pages render this as a page rather than serve the Markdown source. This note
-is a comment so that it stays out of the published policy.
+Published at https://watchguru.moonwiselabs.com/privacy (website/, #99;
+regenerate with `cd website && node tools/build-pages.js`), which is the URL
+for Google Play, the Play Data safety form, App Store Connect and the OAuth
+consent screen. The old https://dhuelin.github.io/watch-guru/PRIVACY.html
+forwards there (docs/PRIVACY.html), so earlier builds and forms keep working.
+This note is a comment so that it stays out of the published policy.
 -->
 
 Watch Guru keeps a record of what you have watched. This policy describes what

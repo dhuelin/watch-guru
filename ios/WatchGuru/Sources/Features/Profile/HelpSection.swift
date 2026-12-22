@@ -14,7 +14,7 @@ struct HelpSection: View {
     @State private var justUnlocked = false
     @State private var noMailApp = false
 
-    static let privacyPolicy = URL(string: "https://dhuelin.github.io/watch-guru/PRIVACY.html")!
+    static let privacyPolicy = URL(string: "https://watchguru.moonwiselabs.com/privacy")!
     static let website = URL(string: "https://watchguru.moonwiselabs.com")!
 
     private var showsDiagnostics: Bool {

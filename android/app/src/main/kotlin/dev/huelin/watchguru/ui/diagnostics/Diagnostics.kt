@@ -19,7 +19,7 @@ object Diagnostics {
 
     const val SUPPORT_ADDRESS = "support@moonwiselabs.com"
     const val TAPS_TO_UNLOCK = 7
-    const val PRIVACY_POLICY = "https://dhuelin.github.io/watch-guru/PRIVACY.html"
+    const val PRIVACY_POLICY = "https://watchguru.moonwiselabs.com/privacy"
     const val WEBSITE = "https://watchguru.moonwiselabs.com"
 
     /** Debug builds always show Diagnostics; release builds once unlocked. */

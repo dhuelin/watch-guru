@@ -9,11 +9,17 @@ on:
   pull_request:
     paths:
       - 'website/**'
+      # The policy and guidelines pages are generated from these (#99).
+      - 'docs/PRIVACY.md'
+      - 'docs/COMMUNITY-GUIDELINES*.md'
       - '.github/workflows/website.yml'
   push:
     branches: [main]
     paths:
       - 'website/**'
+      # The policy and guidelines pages are generated from these (#99).
+      - 'docs/PRIVACY.md'
+      - 'docs/COMMUNITY-GUIDELINES*.md'
       - '.github/workflows/website.yml'
   workflow_dispatch:
 
