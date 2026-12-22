@@ -83,7 +83,7 @@ data class UsageEvent private constructor(val eventName: String, val params: Map
     /** What a tapped notification was about. */
     enum class NotificationKind(val value: String) { NEW_EPISODE("new_episode"), OTHER("other") }
 
-    enum class SignInMethod(val value: String) { GOOGLE("google"), APPLE("apple") }
+    enum class SignInMethod(val value: String) { GOOGLE("google"), APPLE("apple"), EMAIL("email") }
 
     /** The app language is the system's setting, so it is a user property. */
     enum class Setting(val value: String) {

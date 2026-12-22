@@ -385,7 +385,7 @@ enum UsageAnalytics {
         ))
     }
 
-    enum SignInMethod: String, Sendable { case google, apple }
+    enum SignInMethod: String, Sendable { case google, apple, email }
 
     /// The user properties (docs/ANALYTICS.md), each a bucket or a fixed
     /// word. Set whenever the app learns them; Firebase keeps the last value

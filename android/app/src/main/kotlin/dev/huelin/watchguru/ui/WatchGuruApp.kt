@@ -61,6 +61,7 @@ import dev.huelin.watchguru.ui.navigation.TopLevelDestination
 import dev.huelin.watchguru.ui.navigation.WatchGuruNavHost
 import dev.huelin.watchguru.ui.signin.AuthState
 import dev.huelin.watchguru.ui.social.FriendsBadgeViewModel
+import dev.huelin.watchguru.ui.signin.EmailSignInDialog
 import dev.huelin.watchguru.ui.signin.SignInScreen
 import dev.huelin.watchguru.ui.signin.SignInViewModel
 import dev.huelin.watchguru.ui.sync.SyncViewModel
@@ -79,6 +80,7 @@ fun WatchGuruApp() {
     val signIn: SignInViewModel = hiltViewModel()
     val authState by signIn.state.collectAsStateWithLifecycle()
     val appleSigningIn by signIn.appleSigningIn.collectAsStateWithLifecycle()
+    val emailSignIn by signIn.emailSignIn.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     when (val state = authState) {
@@ -105,7 +107,15 @@ fun WatchGuruApp() {
                 null
             },
             appleSigningIn = appleSigningIn,
+            onSignInWithEmail = signIn::openEmailSignIn,
         )
+    }
+
+    // Over the welcome, until it signs in or is closed (#213).
+    emailSignIn?.let { flow ->
+        if (authState != AuthState.SignedIn) {
+            EmailSignInDialog(flow = flow, onClose = signIn::closeEmailSignIn)
+        }
     }
 }
 

@@ -1211,4 +1211,37 @@
     <string name="diagnostics_not_allowed">Not allowed</string>
     <string name="diagnostics_unknown">Unknown</string>
     <string name="diagnostics_none">None</string>
+
+    <!-- Email and password sign-in (#213) -->
+    <string name="action_continue_with_email">Continue with email</string>
+    <string name="email_signin_email">Email</string>
+    <string name="email_signin_code">6-digit code</string>
+    <string name="email_signin_password">Password</string>
+    <string name="email_signin_new_password">New password</string>
+    <string name="email_signin_password_hint">At least 8 characters.</string>
+    <string name="email_signin_forgot">Forgot password?</string>
+    <string name="email_signin_to_sign_up">New here? Create an account</string>
+    <string name="email_signin_to_sign_in">Already have an account? Sign in</string>
+    <string name="email_signin_resend">Send a new code</string>
+    <string name="email_signin_back">Back to sign in</string>
+    <string name="email_signin_title">Sign in with email</string>
+    <string name="email_signin_create">Create account</string>
+    <string name="email_signin_check_title">Check your email</string>
+    <string name="email_signin_reset_title">Reset password</string>
+    <string name="email_signin_sign_in">Sign in</string>
+    <string name="email_signin_confirm">Confirm</string>
+    <string name="email_signin_send_code">Send code</string>
+    <string name="email_signin_set_password">Set password and sign in</string>
+    <string name="email_signin_verify_explanation">We sent an email to %1$s. Enter the 6-digit code from it within 15 minutes.</string>
+    <string name="email_signin_forgot_explanation">Enter your email and we\'ll send you a code to set a new password.</string>
+    <string name="email_signin_reset_explanation">If %1$s has an account, we sent it a 6-digit code.</string>
+    <string name="email_signin_code_resent">We sent a new code.</string>
+    <string name="email_signin_error_invalid_email">That doesn\'t look like an email address.</string>
+    <string name="email_signin_error_weak_password">Use a password of 8 to 64 characters.</string>
+    <string name="email_signin_error_invalid_code">That code isn\'t right or has expired.</string>
+    <string name="email_signin_error_invalid_credentials">That email and password don\'t match.</string>
+    <string name="email_signin_error_too_many_attempts">Too many tries. Wait a few minutes, or ask for a new code.</string>
+    <string name="email_signin_error_account_conflict">This email already has an account. Sign in with Apple or Google, the way you first did.</string>
+    <string name="email_signin_error_mail_unavailable">The email couldn\'t be sent. Try again in a few minutes.</string>
+    <string name="email_signin_error_generic">Couldn\'t sign in. Please try again.</string>
 </resources>

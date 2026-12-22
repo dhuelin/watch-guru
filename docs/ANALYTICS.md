@@ -25,7 +25,7 @@ rating: never a title, an id, a search term or a handle. Buckets: results
 
 | Event | When | Parameters |
 |---|---|---|
-| `sign_up` (Google's standard) | The sign-in that created the account (the server says so in `newAccount`) | `method` = `google` / `apple` |
+| `sign_up` (Google's standard) | The sign-in that created the account (the server says so in `newAccount`) | `method` = `google` / `apple` / `email` |
 | `login` (Google's standard) | Any other sign-in that reached the backend | `method` |
 | `title_added` | A title added to the library, sent or queued offline | `media_type` = `tv` / `movie` |
 | `watchlist_added` | A title put on the Watchlist: a plain add, a quick "Watchlist", or a status change to it | `media_type`, `source` = `search` / `details` / `library` / `recommendation` / `friend` |

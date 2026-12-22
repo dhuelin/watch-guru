@@ -1,0 +1,161 @@
+import SwiftUI
+
+/// The email and password sheet over the welcome screen (#213).
+///
+/// One sheet, five steps, so Back is never needed and Cancel always leaves.
+/// The fields carry their content types so Passwords and iCloud Keychain can
+/// fill them, suggest a strong password when signing up, offer to save it,
+/// and fill the mailed code from Mail.
+struct EmailSignInView: View {
+
+    @State var model: EmailSignInModel
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focus: Field?
+
+    private enum Field { case email, password, code }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Email", text: $model.email)
+                        .textContentType(.username)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.next)
+                        .focused($focus, equals: .email)
+                        // Once a code is on its way, the address it went to
+                        // stays put; Cancel starts again.
+                        .disabled(model.step == .verify || model.step == .reset)
+
+                    if model.step == .verify || model.step == .reset {
+                        TextField("6-digit code", text: $model.code)
+                            .textContentType(.oneTimeCode)
+                            .keyboardType(.numberPad)
+                            .focused($focus, equals: .code)
+                    }
+
+                    if model.step == .signIn {
+                        SecureField("Password", text: $model.password)
+                            .textContentType(.password)
+                            .submitLabel(.go)
+                            .focused($focus, equals: .password)
+                    } else if model.step == .signUp || model.step == .reset {
+                        SecureField(model.step == .reset ? "New password" : "Password", text: $model.password)
+                            .textContentType(.newPassword)
+                            .submitLabel(.go)
+                            .focused($focus, equals: .password)
+                    }
+                } header: {
+                    if let header {
+                        Text(header)
+                    }
+                } footer: {
+                    if model.step == .signUp || model.step == .reset {
+                        Text("At least 8 characters.")
+                    }
+                }
+
+                Section {
+                    Button {
+                        Task { await model.submit() }
+                    } label: {
+                        HStack {
+                            Text(primaryLabel)
+                            Spacer()
+                            if model.busy {
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(!model.canSubmit)
+                } footer: {
+                    if let error = model.error {
+                        Text(error).foregroundStyle(Color.negative)
+                    } else if let notice = model.notice {
+                        Text(notice)
+                    }
+                }
+
+                Section {
+                    links
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+            .onSubmit {
+                if focus == .email, model.step != .forgot {
+                    focus = model.step == .signIn || model.step == .signUp ? .password : .code
+                } else {
+                    Task { await model.submit() }
+                }
+            }
+            .onChange(of: model.step, initial: true) { _, step in
+                focus = switch step {
+                case .verify, .reset: .code
+                default: model.trimmedEmail.isEmpty ? .email : .password
+                }
+            }
+            .onChange(of: model.error) { _, error in
+                if let error {
+                    AccessibilityNotification.Announcement(error).post()
+                }
+            }
+            .interactiveDismissDisabled(model.busy)
+        }
+    }
+
+    @ViewBuilder
+    private var links: some View {
+        switch model.step {
+        case .signIn:
+            Button("Forgot password?") { model.show(.forgot) }
+            Button("New here? Create an account") { model.show(.signUp) }
+        case .signUp:
+            Button("Already have an account? Sign in") { model.show(.signIn) }
+        case .verify, .reset:
+            Button("Send a new code") { Task { await model.resendCode() } }
+                .disabled(model.busy)
+        case .forgot:
+            Button("Back to sign in") { model.show(.signIn) }
+        }
+    }
+
+    private var title: LocalizedStringKey {
+        switch model.step {
+        case .signIn: "Sign in with email"
+        case .signUp: "Create account"
+        case .verify: "Check your email"
+        case .forgot, .reset: "Reset password"
+        }
+    }
+
+    private var primaryLabel: LocalizedStringKey {
+        switch model.step {
+        case .signIn: "Sign in"
+        case .signUp: "Create account"
+        case .verify: "Confirm"
+        case .forgot: "Send code"
+        case .reset: "Set password and sign in"
+        }
+    }
+
+    private var header: String? {
+        switch model.step {
+        case .verify:
+            String(localized: "We sent an email to \(model.trimmedEmail). Enter the 6-digit code from it within 15 minutes.")
+        case .forgot:
+            String(localized: "Enter your email and we'll send you a code to set a new password.")
+        case .reset:
+            String(localized: "If \(model.trimmedEmail) has an account, we sent it a 6-digit code.")
+        default:
+            nil
+        }
+    }
+}

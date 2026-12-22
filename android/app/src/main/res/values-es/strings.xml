@@ -1251,4 +1251,37 @@
     <string name="diagnostics_not_allowed">No permitido</string>
     <string name="diagnostics_unknown">Desconocido</string>
     <string name="diagnostics_none">Ninguna</string>
+
+    <!-- Email and password sign-in (#213) -->
+    <string name="action_continue_with_email">Continuar con correo</string>
+    <string name="email_signin_email">Correo electrónico</string>
+    <string name="email_signin_code">Código de 6 dígitos</string>
+    <string name="email_signin_password">Contraseña</string>
+    <string name="email_signin_new_password">Nueva contraseña</string>
+    <string name="email_signin_password_hint">Al menos 8 caracteres.</string>
+    <string name="email_signin_forgot">¿Olvidaste la contraseña?</string>
+    <string name="email_signin_to_sign_up">¿Eres nuevo? Crea una cuenta</string>
+    <string name="email_signin_to_sign_in">¿Ya tienes cuenta? Inicia sesión</string>
+    <string name="email_signin_resend">Enviar un código nuevo</string>
+    <string name="email_signin_back">Volver a iniciar sesión</string>
+    <string name="email_signin_title">Iniciar sesión con correo</string>
+    <string name="email_signin_create">Crear cuenta</string>
+    <string name="email_signin_check_title">Revisa tu correo</string>
+    <string name="email_signin_reset_title">Restablecer contraseña</string>
+    <string name="email_signin_sign_in">Iniciar sesión</string>
+    <string name="email_signin_confirm">Confirmar</string>
+    <string name="email_signin_send_code">Enviar código</string>
+    <string name="email_signin_set_password">Guardar contraseña e iniciar sesión</string>
+    <string name="email_signin_verify_explanation">Enviamos un correo a %1$s. Introduce el código de 6 dígitos en los próximos 15 minutos.</string>
+    <string name="email_signin_forgot_explanation">Introduce tu correo y te enviaremos un código para crear una contraseña nueva.</string>
+    <string name="email_signin_reset_explanation">Si %1$s tiene una cuenta, le enviamos un código de 6 dígitos.</string>
+    <string name="email_signin_code_resent">Enviamos un código nuevo.</string>
+    <string name="email_signin_error_invalid_email">Eso no parece una dirección de correo.</string>
+    <string name="email_signin_error_weak_password">Usa una contraseña de 8 a 64 caracteres.</string>
+    <string name="email_signin_error_invalid_code">Ese código no es correcto o ha caducado.</string>
+    <string name="email_signin_error_invalid_credentials">El correo y la contraseña no coinciden.</string>
+    <string name="email_signin_error_too_many_attempts">Demasiados intentos. Espera unos minutos o pide un código nuevo.</string>
+    <string name="email_signin_error_account_conflict">Este correo ya tiene una cuenta. Inicia sesión con Apple o Google, como la primera vez.</string>
+    <string name="email_signin_error_mail_unavailable">No se pudo enviar el correo. Inténtalo de nuevo en unos minutos.</string>
+    <string name="email_signin_error_generic">No se pudo iniciar sesión. Inténtalo de nuevo.</string>
 </resources>

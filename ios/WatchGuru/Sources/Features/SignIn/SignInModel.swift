@@ -174,6 +174,21 @@ final class SignInModel {
         await onSignedIn?()
     }
 
+    /// The email and password flow (#213), for the sheet that runs it. It
+    /// talks to the same session endpoints and ends in ``completeEmailSignIn``.
+    func emailSignIn() -> EmailSignInModel {
+        EmailSignInModel(sessions: sessions) { [weak self] tokens, newAccount in
+            await self?.completeEmailSignIn(tokens, newAccount: newAccount)
+        }
+    }
+
+    private func completeEmailSignIn(_ session: Tokens, newAccount: Bool) async {
+        tokens.save(session)
+        UsageAnalytics.signedIn(method: .email, newAccount: newAccount)
+        state = .signedIn
+        await onSignedIn?()
+    }
+
     #if DEBUG && targetEnvironment(simulator)
     /// The exchange half of ``DevSignIn``: same endpoint, same nonce rules as
     /// an Apple token, but no name to capture and no analytics.

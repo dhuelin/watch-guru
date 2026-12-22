@@ -1,0 +1,252 @@
+package dev.huelin.watchguru.ui.signin
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.huelin.watchguru.R
+import dev.huelin.watchguru.ui.signin.EmailSignIn.Step
+
+/**
+ * Sign up, sign in and reset a password with an email address (#213), as a
+ * full-screen dialog over the welcome.
+ *
+ * One dialog, five steps, so Close always leaves. The fields carry autofill
+ * content types, so Google Password Manager (or another autofill service)
+ * fills them, suggests a strong password when signing up, offers to save it,
+ * and fills the mailed code.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EmailSignInDialog(flow: EmailSignIn, onClose: () -> Unit) {
+    val state by flow.state.collectAsStateWithLifecycle()
+    Dialog(
+        onDismissRequest = { if (!state.busy) onClose() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            // Back walks to sign in from the side steps, then closes.
+            BackHandler(enabled = state.step == Step.SIGN_UP || state.step == Step.FORGOT) {
+                flow.show(Step.SIGN_IN)
+            }
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = { Text(stringResource(title(state.step))) },
+                        navigationIcon = {
+                            IconButton(onClick = onClose, enabled = !state.busy) {
+                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.taste_close))
+                            }
+                        },
+                    )
+                },
+            ) { padding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .imePadding(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Form(state, flow)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Form(state: EmailSignIn.State, flow: EmailSignIn) {
+    val first = remember { FocusRequester() }
+    val codeStep = state.step == Step.VERIFY || state.step == Step.RESET
+    LaunchedEffect(state.step) { runCatching { first.requestFocus() } }
+
+    Column(
+        modifier = Modifier
+            .widthIn(max = 520.dp)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        explanation(state)?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        OutlinedTextField(
+            value = state.email,
+            onValueChange = flow::onEmail,
+            label = { Text(stringResource(R.string.email_signin_email)) },
+            singleLine = true,
+            // Once a code is on its way, the address it went to stays put.
+            enabled = !codeStep,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Email,
+                imeAction = if (state.step == Step.FORGOT) ImeAction.Go else ImeAction.Next,
+            ),
+            keyboardActions = KeyboardActions(onGo = { flow.submit() }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { contentType = ContentType.EmailAddress + ContentType.Username }
+                .then(if (codeStep) Modifier else Modifier.focusRequester(first)),
+        )
+
+        if (codeStep) {
+            OutlinedTextField(
+                value = state.code,
+                onValueChange = flow::onCode,
+                label = { Text(stringResource(R.string.email_signin_code)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.NumberPassword,
+                    imeAction = if (state.step == Step.VERIFY) ImeAction.Go else ImeAction.Next,
+                ),
+                keyboardActions = KeyboardActions(onGo = { flow.submit() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(first)
+                    .semantics { contentType = ContentType.SmsOtpCode },
+            )
+        }
+
+        if (state.step == Step.SIGN_IN || state.step == Step.SIGN_UP || state.step == Step.RESET) {
+            val newPassword = state.step != Step.SIGN_IN
+            OutlinedTextField(
+                value = state.password,
+                onValueChange = flow::onPassword,
+                label = {
+                    Text(stringResource(if (state.step == Step.RESET) R.string.email_signin_new_password else R.string.email_signin_password))
+                },
+                supportingText = if (newPassword) {
+                    { Text(stringResource(R.string.email_signin_password_hint)) }
+                } else {
+                    null
+                },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { flow.submit() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentType = if (newPassword) ContentType.NewPassword else ContentType.Password },
+            )
+        }
+
+        state.error?.let {
+            Text(
+                text = stringResource(it),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                // Announced when it appears, as on the welcome screen.
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+            )
+        }
+        state.notice?.let {
+            Text(
+                text = stringResource(it),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+
+        Button(
+            onClick = flow::submit,
+            enabled = state.canSubmit,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+        ) {
+            if (state.busy) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Text(stringResource(primary(state.step)))
+            }
+        }
+
+        when (state.step) {
+            Step.SIGN_IN -> {
+                Link(R.string.email_signin_forgot) { flow.show(Step.FORGOT) }
+                Link(R.string.email_signin_to_sign_up) { flow.show(Step.SIGN_UP) }
+            }
+            Step.SIGN_UP -> Link(R.string.email_signin_to_sign_in) { flow.show(Step.SIGN_IN) }
+            Step.VERIFY, Step.RESET -> Link(R.string.email_signin_resend, enabled = !state.busy) { flow.resendCode() }
+            Step.FORGOT -> Link(R.string.email_signin_back) { flow.show(Step.SIGN_IN) }
+        }
+    }
+}
+
+@Composable
+private fun Link(label: Int, enabled: Boolean = true, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(label))
+    }
+}
+
+@Composable
+private fun explanation(state: EmailSignIn.State): String? = when (state.step) {
+    Step.VERIFY -> stringResource(R.string.email_signin_verify_explanation, state.trimmedEmail)
+    Step.FORGOT -> stringResource(R.string.email_signin_forgot_explanation)
+    Step.RESET -> stringResource(R.string.email_signin_reset_explanation, state.trimmedEmail)
+    else -> null
+}
+
+private fun title(step: Step): Int = when (step) {
+    Step.SIGN_IN -> R.string.email_signin_title
+    Step.SIGN_UP -> R.string.email_signin_create
+    Step.VERIFY -> R.string.email_signin_check_title
+    Step.FORGOT, Step.RESET -> R.string.email_signin_reset_title
+}
+
+private fun primary(step: Step): Int = when (step) {
+    Step.SIGN_IN -> R.string.email_signin_sign_in
+    Step.SIGN_UP -> R.string.email_signin_create
+    Step.VERIFY -> R.string.email_signin_confirm
+    Step.FORGOT -> R.string.email_signin_send_code
+    Step.RESET -> R.string.email_signin_set_password
+}

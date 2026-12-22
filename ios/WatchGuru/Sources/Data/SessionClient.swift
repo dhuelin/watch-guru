@@ -38,6 +38,85 @@ actor SessionClient {
         return (tokens, newAccount)
     }
 
+    // MARK: Email and password (#213)
+
+    /// Starts signing up: the server mails a code, and nothing else happens
+    /// until it comes back through ``verifyEmail(email:code:)``.
+    func signUp(email: String, password: String) async throws(APIFailure) {
+        try await call {
+            try await AuthenticationAPI.signUpWithPassword(
+                passwordCredentials: PasswordCredentials(email: email, password: password),
+                apiConfiguration: $0
+            )
+        }
+    }
+
+    /// Finishes signing up with the mailed code.
+    func verifyEmail(email: String, code: String) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+        try await session {
+            try await AuthenticationAPI.verifyEmail(
+                verifyEmail: VerifyEmail(code: code, email: email),
+                apiConfiguration: $0
+            )
+        }
+    }
+
+    func signIn(email: String, password: String) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+        try await session {
+            try await AuthenticationAPI.signInWithPassword(
+                passwordCredentials: PasswordCredentials(email: email, password: password),
+                apiConfiguration: $0
+            )
+        }
+    }
+
+    /// Mails a code to set a new password, if the address has an account. The
+    /// answer is the same either way.
+    func requestPasswordReset(email: String) async throws(APIFailure) {
+        try await call {
+            try await AuthenticationAPI.requestPasswordReset(
+                passwordResetRequest: PasswordResetRequest(email: email),
+                apiConfiguration: $0
+            )
+        }
+    }
+
+    /// Sets a new password with the mailed code; every other session ends.
+    func resetPassword(email: String, code: String, password: String) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+        try await session {
+            try await AuthenticationAPI.resetPassword(
+                passwordReset: PasswordReset(code: code, email: email, password: password),
+                apiConfiguration: $0
+            )
+        }
+    }
+
+    private func session(
+        _ operation: (WatchGuruAPIAPIConfiguration) async throws -> SessionResponse
+    ) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+        var newAccount = false
+        let tokens = try await run {
+            let response = try await operation($0)
+            newAccount = response.newAccount ?? false
+            return response
+        }
+        return (tokens, newAccount)
+    }
+
+    private func call(
+        _ operation: (WatchGuruAPIAPIConfiguration) async throws -> Void
+    ) async throws(APIFailure) {
+        do {
+            try await operation(configuration)
+        } catch let error as ErrorResponse {
+            throw WatchGuruClient.failure(for: error)
+        } catch let error as URLError {
+            throw WatchGuruClient.failure(for: error)
+        } catch {
+            throw .unexpected(status: nil, message: error.localizedDescription)
+        }
+    }
+
     /// Rotates a refresh token.
     ///
     /// The presented token stops working the moment this succeeds, so the

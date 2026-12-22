@@ -315,6 +315,25 @@ class SignInViewModel @Inject constructor(
         }
     }
 
+    /** The email and password flow while its dialog is open (#213). */
+    private val _emailSignIn = MutableStateFlow<EmailSignIn?>(null)
+    val emailSignIn: StateFlow<EmailSignIn?> = _emailSignIn.asStateFlow()
+
+    fun openEmailSignIn() {
+        if (_state.value == AuthState.SigningIn) return
+        _emailSignIn.value = EmailSignIn(sessions, viewModelScope) { signedIn ->
+            tokens.save(signedIn.tokens)
+            registerDevice()
+            analytics.signedIn(method = UsageEvent.SignInMethod.EMAIL, newAccount = signedIn.newAccount)
+            _emailSignIn.value = null
+            _state.value = AuthState.SignedIn
+        }
+    }
+
+    fun closeEmailSignIn() {
+        _emailSignIn.value = null
+    }
+
     /** Dismisses a sign-in error and returns to the sign-in screen. */
     fun dismissError() {
         if (_state.value is AuthState.Failed) _state.value = AuthState.SignedOut
