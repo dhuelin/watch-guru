@@ -65,6 +65,9 @@ object Routes {
     /** A list somebody shared (#295); opened from watchguru://lists/shared/{token}. */
     const val SHARED_LIST = "library/lists/shared/{token}"
     const val SHARED_LIST_DEEP_LINK = "watchguru://lists/shared/{token}"
+
+    /** The same list by its web address, an App Link (#256). */
+    const val SHARED_LIST_WEB_LINK = "https://watchguru.moonwiselabs.com/l/{token}"
     /** A series, from a widget (#226, #281); opens under Home. */
     const val TITLE_DEEP_LINK = "watchguru://titles/{titleId}"
     /** Coming up on Home, from its widget (#281). MainActivity picks the half. */

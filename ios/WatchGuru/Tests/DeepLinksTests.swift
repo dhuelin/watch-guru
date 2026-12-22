@@ -40,4 +40,17 @@ struct DeepLinksTests {
         #expect(!DeepLinks.isComingUp(URL(string: "https://coming-up")!))
         #expect(id("watchguru://coming-up") == nil)
     }
+
+    @Test func sharedListPageOpensTheApp() {
+        let page = URL(string: "https://watchguru.moonwiselabs.com/l/AbC-def_123456789012")!
+        #expect(DeepLinks.isOurs(page))
+        #expect(DeepLinks.sharedListToken(in: page) == "AbC-def_123456789012")
+        #expect(DeepLinks.sharedListToken(in: URL(string: "watchguru://lists/shared/AbC-def_123456789012")!)
+            == "AbC-def_123456789012")
+        // Profiles, other hosts and bad tokens stay with the browser or go nowhere.
+        #expect(!DeepLinks.isOurs(URL(string: "https://watchguru.moonwiselabs.com/u/fan")!))
+        #expect(!DeepLinks.isOurs(URL(string: "https://example.com/l/AbC-def_123456789012")!))
+        #expect(DeepLinks.sharedListToken(in: URL(string: "https://watchguru.moonwiselabs.com/l/short")!) == nil)
+        #expect(id("https://watchguru.moonwiselabs.com/l/AbC-def_123456789012") == nil)
+    }
 }

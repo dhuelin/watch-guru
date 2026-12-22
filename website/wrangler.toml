@@ -16,12 +16,17 @@ binding = "ASSETS"
 not_found_handling = "404-page"
 # Profile and shared-list pages go to the Worker, and so does "/", which
 # redirects to the app's page on moonwiselabs.com; everything else is a static file.
-run_worker_first = ["/", "/index.html", "/u/*", "/l/*"]
+run_worker_first = ["/", "/index.html", "/u/*", "/l/*", "/.well-known/*"]
 
 [vars]
 API_BASE = "https://watch-guru-api.fly.dev"
 PLAY_URL = "https://play.google.com/store/apps/details?id=dev.huelin.watchguru"
 # Empty until the App Store listing is live; the button is hidden while empty.
 APP_STORE_URL = ""
+# SHA-256 fingerprints of the Android signing keys, comma-separated: Play's
+# app signing key (Play Console → Test and release → App integrity), then the
+# upload key. /.well-known/assetlinks.json is served only once this is set,
+# and Android opens /l/ links in the app only after that (#256).
+ANDROID_CERT_SHA256 = ""
 # Secret, set once with `npx wrangler secret put WEB_KEY`: the same value as
 # the backend's WATCH_GURU_WEB_KEY.

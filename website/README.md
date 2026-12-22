@@ -7,6 +7,8 @@ A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99
 | `/` | Redirects (301) to the app's page on the studio site, https://moonwiselabs.com/watch-guru |
 | `/u/<handle>` | Public profile, rendered by `src/worker.js` from `GET /api/v1/public/profiles/{handle}`; the 404 page unless its owner turned on "Show my profile on the web" |
 | `/l/<token>` | A shared list's link (#295): hands over to the app (`watchguru://lists/shared/<token>`) or the store. Shows nothing of the list, since reading one needs sign-in. `noindex`. |
+| `/.well-known/apple-app-site-association` | iOS Universal Links (#256): `/l/*` opens the app for `P46W22T3X8.dev.huelin.watchguru` |
+| `/.well-known/assetlinks.json` | Android App Links (#256) for the fingerprints in `ANDROID_CERT_SHA256` (`wrangler.toml`); the 404 page while that is empty |
 | everything else | Files in `public/`, `public/404.html` when missing |
 
 ## How it behaves
@@ -32,3 +34,9 @@ cd website && npm test
    - `cd website && npx --yes wrangler@4.173.1 secret put WEB_KEY` (paste the same key)
 5. Uptime checks in `dhuelin/huelin-ops` `src/checks.ts`: `watchguru-web` asks for `/u/huelin_ops_check` (a reserved handle) and expects the Worker's 404 page, which needs a working API (502 otherwise); `watchguru-old-host` expects the 301 from `watchguru.huelin.dev`. `/` only redirects to moonwiselabs.com, so it proves little.
 6. When the App Store listing is live, set `APP_STORE_URL` in `wrangler.toml`.
+
+## Shared-list links open the app (#256, owner, once)
+
+1. Play Console → Test and release → **App integrity** → App signing: copy the **SHA-256** of the app signing key (and of the upload key). Put them, comma-separated, in `ANDROID_CERT_SHA256` in `wrangler.toml`, then deploy the website from `main`. Check with Google's tester: `https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://watchguru.moonwiselabs.com&relation=delegate_permission/common.handle_all_urls`.
+2. iOS needs nothing by hand: automatic signing turns on Associated Domains for the App ID, and iOS reads the file through Apple's CDN within a day of the first install.
+3. Links open the app only in builds that carry this change. Until then, and on a device that has not verified the site, `/l/` opens the page, which hands over as before.

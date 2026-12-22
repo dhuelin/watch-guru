@@ -130,7 +130,10 @@ fun WatchGuruNavHost(
             composable(
                 route = Routes.SHARED_LIST,
                 arguments = listOf(navArgument(Routes.ARG_SHARE_TOKEN) { type = NavType.StringType }),
-                deepLinks = listOf(navDeepLink { uriPattern = Routes.SHARED_LIST_DEEP_LINK }),
+                deepLinks = listOf(
+                    navDeepLink { uriPattern = Routes.SHARED_LIST_DEEP_LINK },
+                    navDeepLink { uriPattern = Routes.SHARED_LIST_WEB_LINK },
+                ),
             ) {
                 SharedListScreen(
                     onBack = { navController.popBackStack() },
