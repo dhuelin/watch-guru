@@ -28,14 +28,22 @@ final class LibraryModel {
     /// newer one for another filter and show the wrong titles under the chip.
     private var loadGeneration = 0
 
+    /// The filter the titles on screen were loaded for (#369). Titles are
+    /// only kept on screen while their own filter reloads: under a new chip
+    /// they would be the wrong ones.
+    private var shownFilter: WatchlistControllerAPI.Status_listWatchlist?
+
     func load() async {
         loadGeneration += 1
         let generation = loadGeneration
+        let filter = filter
+        let sameFilter = shownFilter == filter
         let before = state
         // Keep showing what is already on screen while the refresh runs.
         // Replacing a populated library with a spinner every time the user
-        // returns to the tab is worse than briefly stale rows.
-        if let current = state.value {
+        // returns to the tab is worse than briefly stale rows. A new filter
+        // starts from the placeholder instead (#369).
+        if let current = state.value, sameFilter {
             state = .refreshing(current)
         } else {
             state = .loading
@@ -43,19 +51,23 @@ final class LibraryModel {
 
         do {
             let offline = offline
-            let filter = filter
             let items = state.value == nil
                 ? try await FirstLoad.retrying { () async throws(APIFailure) in
                     try await offline.library(status: filter)
                 }
                 : try await offline.library(status: filter)
             guard generation == loadGeneration else { return }
+            shownFilter = filter
             state = items.isEmpty ? .empty : .content(items)
         } catch {
             guard generation == loadGeneration else { return }
             // Cut short, not failed (#298): see HomeModel.load.
             if Task.isCancelled {
-                if case .refreshing(let current) = state {
+                if !sameFilter {
+                    // Left as loading, so the tab tries again on return
+                    // rather than showing another filter's titles.
+                    state = .loading
+                } else if case .refreshing(let current) = state {
                     state = .content(current)
                 } else if case .refreshing(let current) = before {
                     state = .content(current)
