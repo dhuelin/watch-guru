@@ -102,7 +102,29 @@ class ExportOverHttpTest {
         assertThat(history[1]).contains(",'=cmd,");
 
         assertThat(files.get("library.csv")).contains(",completed,8.5,");
+        assertThat(files).containsKeys("recommendations_sent.csv", "quizzes.csv");
         assertThat(files.get("account.csv")).contains(user.getEmail()).doesNotContain(other.getEmail());
+    }
+
+    @Test
+    @DisplayName("leaves out followers the app hides: hidden by a moderator, or blocked")
+    void leavesOutHiddenFollowers() throws Exception {
+        long seed = System.nanoTime() % 1_000_000;
+        AppUser hidden = users.save(new AppUser("export-hidden-" + seed + "@example.com", "Hidden"));
+        AppUser friend = users.save(new AppUser("export-friend-" + seed + "@example.com", "Friend"));
+        for (AppUser u : new AppUser[] {hidden, friend}) {
+            jdbc.update("INSERT INTO social_profile (user_id, handle, name, visibility, guidelines_version, guidelines_accepted_at, created_at, updated_at) VALUES (?, ?, ?, 'EVERYONE', 1, now(), now(), now())",
+                    u.getId(), "h" + u.getId(), "N" + u.getId());
+            jdbc.update("INSERT INTO follow (follower_id, followee_id, status, created_at) VALUES (?, ?, 'ACCEPTED', now())",
+                    u.getId(), user.getId());
+        }
+        jdbc.update("INSERT INTO social_sanction (user_id, hidden_at, created_at) VALUES (?, now(), now())", hidden.getId());
+
+        byte[] body = mvc.perform(get("/api/v1/me/export").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        String followers = unzip(body).get("followers.csv");
+        assertThat(followers).contains("h" + friend.getId()).doesNotContain("h" + hidden.getId());
     }
 
     @Test

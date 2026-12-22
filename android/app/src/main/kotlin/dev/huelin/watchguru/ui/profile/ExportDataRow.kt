@@ -6,7 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItem
@@ -31,6 +31,7 @@ import dev.huelin.watchguru.api.apis.ExportControllerApi
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.apiCall
 import dev.huelin.watchguru.ui.components.IconTile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,7 +59,9 @@ class ExportDataViewModel @Inject constructor(
         data object Idle : State
         data object Working : State
         data class Ready(val file: Uri) : State
-        data class Failed(val tooSoon: Boolean) : State
+        data class Failed(val reason: Reason) : State
+
+        enum class Reason { TOO_SOON, OFFLINE, OTHER }
     }
 
     private val _state = MutableStateFlow<State>(State.Idle)
@@ -69,9 +72,20 @@ class ExportDataViewModel @Inject constructor(
         _state.value = State.Working
         viewModelScope.launch {
             _state.value = when (val result = apiCall { api.exportMyData() }) {
-                is ApiResult.Success -> State.Ready(save(result.value))
+                // A full disk or a cleared cache must not crash the app.
+                is ApiResult.Success -> try {
+                    State.Ready(save(result.value))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    State.Failed(State.Reason.OTHER)
+                }
                 is ApiResult.Failure -> State.Failed(
-                    tooSoon = result is ApiResult.Failure.Unexpected && result.status == 429,
+                    when {
+                        result is ApiResult.Failure.Unexpected && result.status == 429 -> State.Reason.TOO_SOON
+                        result is ApiResult.Failure.Offline -> State.Reason.OFFLINE
+                        else -> State.Reason.OTHER
+                    },
                 )
             }
         }
@@ -86,7 +100,7 @@ class ExportDataViewModel @Inject constructor(
         val directory = File(context.cacheDir, "exports").apply { mkdirs() }
         directory.listFiles()?.forEach { it.delete() }
         val file = File(directory, "watch-guru-export-${LocalDate.now()}.zip")
-        // Read here, off the main thread: the body is still streaming.
+        // Written off the main thread.
         body.use { response -> file.outputStream().use { response.byteStream().copyTo(it) } }
         FileProvider.getUriForFile(context, "${context.packageName}.sharecards", file)
     }
@@ -108,7 +122,7 @@ internal fun ExportDataRow(viewModel: ExportDataViewModel = hiltViewModel()) {
         onClick = viewModel::export,
         content = { Text(title) },
         supportingContent = { Text(stringResource(R.string.export_data_detail)) },
-        leadingContent = { IconTile(icon = Icons.Outlined.Download, tint = TileColors.blue) },
+        leadingContent = { IconTile(icon = Icons.Outlined.Share, tint = TileColors.blue) },
         trailingContent = {
             if (state == ExportDataViewModel.State.Working) {
                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -123,7 +137,11 @@ internal fun ExportDataRow(viewModel: ExportDataViewModel = hiltViewModel()) {
             text = {
                 Text(
                     stringResource(
-                        if (failed.tooSoon) R.string.export_data_too_soon else R.string.export_data_offline,
+                        when (failed.reason) {
+                            ExportDataViewModel.State.Reason.TOO_SOON -> R.string.export_data_too_soon
+                            ExportDataViewModel.State.Reason.OFFLINE -> R.string.export_data_offline
+                            ExportDataViewModel.State.Reason.OTHER -> R.string.social_action_failed
+                        },
                     ),
                 )
             },

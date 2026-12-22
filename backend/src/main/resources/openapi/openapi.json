@@ -293,14 +293,6 @@
             "description" : "OK"
           },
           "429" : {
-            "content" : {
-              "application/zip" : {
-                "schema" : {
-                  "type" : "string",
-                  "format" : "byte"
-                }
-              }
-            },
             "description" : "An export was made less than five minutes ago"
           }
         },

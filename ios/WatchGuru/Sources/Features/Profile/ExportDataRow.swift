@@ -9,6 +9,9 @@ struct ExportDataRow: View {
     @State private var exporting = false
     @State private var file: ShareItem?
     @State private var failure: APIFailure?
+    /// The saved ZIP, kept apart from `file`, which the sheet clears before
+    /// its onDismiss runs.
+    @State private var lastFile: URL?
 
     var body: some View {
         Button {
@@ -22,7 +25,8 @@ struct ExportDataRow: View {
         }
         .tint(.primary)
         .disabled(exporting)
-        .sheet(item: $file) { item in
+        // The generated client saved the ZIP in Caches; it goes once shared.
+        .sheet(item: $file, onDismiss: removeFiles) { item in
             ActivitySheet(items: [item.url])
                 .presentationDetents([.medium, .large])
                 .ignoresSafeArea()
@@ -33,19 +37,31 @@ struct ExportDataRow: View {
         )) {
             Button("OK", role: .cancel) {}
         } message: {
-            if case .unexpected(status: 429, _) = failure {
+            switch failure {
+            case .unexpected(status: 429, _)?:
                 Text("You just exported your data. Please try again in a few minutes.")
-            } else {
+            case .offline?:
                 Text("Check your connection and try again.")
+            default:
+                Text("That didn't work. Please try again.")
             }
         }
+    }
+
+    private func removeFiles() {
+        if let url = file?.url ?? lastFile {
+            try? FileManager.default.removeItem(at: url)
+        }
+        lastFile = nil
     }
 
     private func export() async {
         exporting = true
         defer { exporting = false }
         do {
-            file = ShareItem(url: try await session.client.exportMyData())
+            let url = try await session.client.exportMyData()
+            lastFile = url
+            file = ShareItem(url: url)
         } catch {
             failure = error
         }

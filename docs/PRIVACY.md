@@ -335,7 +335,8 @@ Depending on where you live, you may have the right to see a copy of your data,
 correct it, have it deleted, or object to how it is handled. Deletion is built
 into the app, and so is a copy: **Settings → Export my data** makes a ZIP file
 with your account details, viewing history, episodes, library, lists,
-favourites, taste answers and the handles you follow or that follow you, as
+favourites, taste answers, the titles you recommended, the quizzes you wrote
+and the handles you follow or that follow you, as
 CSV files that Watch Guru and other apps can import. For anything else, write
 to **support@moonwiselabs.com**.
 

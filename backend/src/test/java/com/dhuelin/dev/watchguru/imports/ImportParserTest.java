@@ -538,4 +538,18 @@ class ImportParserTest {
         assertThat(parsed.source()).isEqualTo(ImportSource.LETTERBOXD);
         assertThat(parsed.rows()).hasSize(1);
     }
+
+    @Test
+    @DisplayName("our own export reads back: a title guarded against spreadsheet formulas loses the guard")
+    void ownExportReadsBack() {
+        String csv = "\uFEFFtitle,year,type,imdb_id,season,episode,watched_at,rating,tmdb_id\r\n"
+                + "'+1,2013,movie,,,,2024-01-15,7,1\r\n";
+
+        ImportParser.Parsed parsed = ImportParser.parse(csv);
+
+        assertThat(parsed.source()).isEqualTo(ImportSource.WATCH_GURU);
+        ImportRow row = parsed.rows().getFirst();
+        assertThat(row.titleText()).isEqualTo("+1");
+        assertThat(row.watchedAt()).isEqualTo(LocalDate.of(2024, 1, 15));
+    }
 }

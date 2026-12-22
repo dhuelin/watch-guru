@@ -107,7 +107,7 @@ struct SettingsView: View {
             } header: {
                 Text("Data")
             } footer: {
-                Text("Export my data makes a ZIP file with your history, library, lists and ratings as spreadsheets, which Watch Guru and other apps can import.")
+                Text("Export my data: a ZIP file with your history, library, lists and ratings, which Watch Guru and other apps can import.")
             }
             Section {
                 // Its own screen rather than a switch here: there is a

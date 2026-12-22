@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * "Export my data" (#329): the signed-in user's data as a ZIP of CSV files.
@@ -53,20 +54,35 @@ public class ExportController {
     @Operation(operationId = "exportMyData", responses = {
             @ApiResponse(responseCode = "200", content = @Content(mediaType = "application/zip",
                     schema = @Schema(type = "string", format = "binary"))),
-            @ApiResponse(responseCode = "429", description = "An export was made less than five minutes ago")
+            @ApiResponse(responseCode = "429", description = "An export was made less than five minutes ago",
+                    content = @Content())
     })
     public ResponseEntity<byte[]> export() {
         AppUser user = currentUser.require();
         Instant now = Instant.now(clock);
-        Instant previous = lastExport.get(user.getId());
-        if (previous != null && previous.plus(INTERVAL).isAfter(now)) {
-            long wait = Duration.between(now, previous.plus(INTERVAL)).toSeconds() + 1;
+        // The slot is taken before the export runs, atomically, so two
+        // requests at once cannot both get through; a failed export frees it.
+        var granted = new AtomicBoolean();
+        Instant held = lastExport.compute(user.getId(), (id, previous) -> {
+            if (previous != null && previous.plus(INTERVAL).isAfter(now)) {
+                return previous;
+            }
+            granted.set(true);
+            return now;
+        });
+        if (!granted.get()) {
+            long wait = Duration.between(now, held.plus(INTERVAL)).toSeconds() + 1;
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .header(HttpHeaders.RETRY_AFTER, String.valueOf(wait))
                     .build();
         }
-        byte[] zip = export.export(user);
-        lastExport.put(user.getId(), now);
+        byte[] zip;
+        try {
+            zip = export.export(user);
+        } catch (RuntimeException e) {
+            lastExport.remove(user.getId(), now);
+            throw e;
+        }
         String name = "watch-guru-export-" + now.atOffset(ZoneOffset.UTC).toLocalDate() + ".zip";
         return ResponseEntity.ok()
                 .contentType(ZIP)

@@ -10419,38 +10419,38 @@
         }
       }
     },
-    "Export my data makes a ZIP file with your history, library, lists and ratings as spreadsheets, which Watch Guru and other apps can import." : {
+    "Export my data: a ZIP file with your history, library, lists and ratings, which Watch Guru and other apps can import." : {
       "comment" : "Settings: Export my data (#329)",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Export my data makes a ZIP file with your history, library, lists and ratings as spreadsheets, which Watch Guru and other apps can import."
+            "value" : "Export my data: a ZIP file with your history, library, lists and ratings, which Watch Guru and other apps can import."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Meine Daten exportieren“ erstellt eine ZIP-Datei mit deinem Verlauf, deiner Bibliothek, deinen Listen und Bewertungen als Tabellen, die Watch Guru und andere Apps importieren können."
+            "value" : "„Meine Daten exportieren“: eine ZIP-Datei mit deinem Verlauf, deiner Bibliothek, deinen Listen und Bewertungen, die Watch Guru und andere Apps importieren können."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exportar mis datos crea un archivo ZIP con tu historial, biblioteca, listas y valoraciones en hojas de cálculo, que Watch Guru y otras apps pueden importar."
+            "value" : "Exportar mis datos: un archivo ZIP con tu historial, biblioteca, listas y valoraciones, que Watch Guru y otras apps pueden importar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exporter mes données crée un fichier ZIP avec votre historique, votre bibliothèque, vos listes et vos notes sous forme de tableaux, que Watch Guru et d'autres apps peuvent importer."
+            "value" : "Exporter mes données : un fichier ZIP avec votre historique, votre bibliothèque, vos listes et vos notes, que Watch Guru et d'autres apps peuvent importer."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exportar meus dados cria um arquivo ZIP com seu histórico, biblioteca, listas e avaliações em planilhas, que o Watch Guru e outros apps podem importar."
+            "value" : "Exportar meus dados: um arquivo ZIP com seu histórico, biblioteca, listas e notas, que o Watch Guru e outros apps podem importar."
           }
         }
       }

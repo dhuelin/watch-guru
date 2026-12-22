@@ -60,6 +60,8 @@ public class DataExport {
             add(zip, "taste.csv", taste(id));
             add(zip, "following.csv", follows(id, true));
             add(zip, "followers.csv", follows(id, false));
+            add(zip, "recommendations_sent.csv", recommendations(id));
+            add(zip, "quizzes.csv", quizzes(id));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -186,6 +188,17 @@ public class DataExport {
                 id);
     }
 
+    /**
+     * The other person's handle, as the app itself would show it: not for an
+     * account a moderator hid, and not across a block in either direction
+     * (SocialStore's rules), so the export reveals nobody the app hides.
+     */
+    private static final String VISIBLE_OTHER = """
+            NOT EXISTS (SELECT 1 FROM social_sanction s WHERE s.user_id = p.user_id AND s.hidden_at IS NOT NULL)
+            AND NOT EXISTS (SELECT 1 FROM user_block b
+                            WHERE (b.blocker_id = ? AND b.blocked_id = p.user_id)
+                               OR (b.blocker_id = p.user_id AND b.blocked_id = ?))""";
+
     /** Whom this user follows, or who follows them: public handles only. */
     private String follows(long id, boolean following) {
         String mine = following ? "follower_id" : "followee_id";
@@ -194,9 +207,48 @@ public class DataExport {
                 """
                 SELECT p.handle, f.status, COALESCE(f.accepted_at, f.created_at) AS since
                 FROM follow f JOIN social_profile p ON p.user_id = f.%s
-                WHERE f.%s = ?
-                ORDER BY since""".formatted(other, mine),
+                WHERE f.%s = ? AND %s
+                ORDER BY since""".formatted(other, mine, VISIBLE_OTHER),
                 rs -> List.of(rs.getString("handle"), lower(rs.getString("status")), instant(rs, "since")),
+                id, id, id);
+    }
+
+    /** Titles this user recommended to others, with their note. */
+    private String recommendations(long id) {
+        return csv(List.of("to", "title", "year", "type", "imdb_id", "tmdb_id", "note", "sent_at"),
+                """
+                SELECT COALESCE(p.handle, '') AS handle, %s, r.note, r.created_at
+                FROM recommendation r
+                JOIN title t ON t.id = r.title_id
+                LEFT JOIN social_profile p ON p.user_id = r.recipient_id AND %s
+                WHERE r.sender_id = ?
+                ORDER BY r.created_at""".formatted(TITLE_COLUMNS, VISIBLE_OTHER),
+                rs -> List.of(rs.getString("handle"), rs.getString("title"), intOrBlank(rs, "year"),
+                        type(rs.getString("title_type")), nz(rs.getString("imdb_id")), str(rs.getLong("tmdb_id")),
+                        nz(rs.getString("note")), instant(rs, "created_at")),
+                id, id, id);
+    }
+
+    /** Quizzes this user wrote, one row per question, the right answer marked. */
+    private String quizzes(long id) {
+        return csv(List.of("quiz", "title", "type", "tmdb_id", "language", "created_at", "removed_at", "question_no",
+                        "question", "option_1", "option_2", "option_3", "option_4", "correct_option"),
+                """
+                SELECT q.id, q.title_name, q.title_type, q.tmdb_id, q.language, q.created_at, q.removed_at,
+                       qq.position, qq.text, qq.options, qq.correct
+                FROM quiz q JOIN quiz_question qq ON qq.quiz_id = q.id
+                WHERE q.author_id = ?
+                ORDER BY q.created_at, q.id, qq.position""",
+                rs -> {
+                    String[] options = (String[]) rs.getArray("options").getArray();
+                    var row = new ArrayList<>(List.of(str(rs.getLong("id")), rs.getString("title_name"),
+                            type(rs.getString("title_type")), str(rs.getLong("tmdb_id")), rs.getString("language"),
+                            instant(rs, "created_at"), instant(rs, "removed_at"),
+                            str(rs.getInt("position") + 1), rs.getString("text")));
+                    for (int i = 0; i < 4; i++) row.add(i < options.length ? options[i] : "");
+                    row.add(str(rs.getInt("correct") + 1));
+                    return row;
+                },
                 id);
     }
 
@@ -215,6 +267,8 @@ public class DataExport {
                 taste.csv       Your answers in the taste setup.
                 following.csv   The accounts you follow (their handles).
                 followers.csv   The accounts that follow you (their handles).
+                recommendations_sent.csv  Titles you recommended, with your note.
+                quizzes.csv     The quizzes you wrote, one row per question.
                 account.csv     Your account: email, name, region, language, time zone.
 
                 Dates in watched_at are in your time zone (%s); every other time
@@ -247,8 +301,9 @@ public class DataExport {
         for (int i = 0; i < fields.size(); i++) {
             if (i > 0) out.append(',');
             String field = fields.get(i) == null ? "" : fields.get(i);
-            // A leading = + - @ would run as a formula in a spreadsheet.
-            if (!field.isEmpty() && "=+-@".indexOf(field.charAt(0)) >= 0 && !field.matches("-?\\d+(\\.\\d+)?")) {
+            // A leading = + - @ (or tab, return) would run as a formula in a
+            // spreadsheet (OWASP CSV injection). The importer strips the quote.
+            if (!field.isEmpty() && "=+-@\t\r".indexOf(field.charAt(0)) >= 0 && !field.matches("-?\\d+(\\.\\d+)?")) {
                 field = "'" + field;
             }
             if (field.contains(",") || field.contains("\"") || field.contains("\n") || field.contains("\r")) {
