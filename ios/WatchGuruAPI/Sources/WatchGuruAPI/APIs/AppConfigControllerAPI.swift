@@ -10,7 +10,7 @@ import Foundation
 open class AppConfigControllerAPI {
 
     /**
-     Oldest and recommended app version per platform; public
+     Oldest and recommended app version per platform, and whether ads are on; public
      
      - parameter apiConfiguration: The configuration for the http request.
      - returns: AppConfigResponse
@@ -20,7 +20,7 @@ open class AppConfigControllerAPI {
     }
 
     /**
-     Oldest and recommended app version per platform; public
+     Oldest and recommended app version per platform, and whether ads are on; public
      - GET /api/v1/app-config
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<AppConfigResponse> 

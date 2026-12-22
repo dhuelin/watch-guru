@@ -9,15 +9,19 @@ import Foundation
 
 public struct AppConfigResponse: Sendable, Codable, Hashable {
 
+    /** Whether the apps may show ads (#214); false starts no ad SDK and no tracking prompt. Absent from older backends, which apps read as false. */
+    public var ads: Bool?
     public var android: AppVersionResponse
     public var ios: AppVersionResponse
 
-    public init(android: AppVersionResponse, ios: AppVersionResponse) {
+    public init(ads: Bool? = nil, android: AppVersionResponse, ios: AppVersionResponse) {
+        self.ads = ads
         self.android = android
         self.ios = ios
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
+        case ads
         case android
         case ios
     }
@@ -26,6 +30,7 @@ public struct AppConfigResponse: Sendable, Codable, Hashable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(ads, forKey: .ads)
         try container.encode(android, forKey: .android)
         try container.encode(ios, forKey: .ios)
     }

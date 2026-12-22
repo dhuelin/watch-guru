@@ -16,8 +16,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
@@ -48,6 +50,10 @@ data class AdsState(
  * ad blocker, no network or a misconfigured AdMob message all look the same
  * here, and none of them is the user's problem.
  *
+ * Nothing of the ads part runs until the backend switches ads on ([AdsSwitch],
+ * #214): no SDK, no request. The consent form still does, because analytics
+ * reads its answer.
+ *
  * A singleton because consent is per app install, not per screen; the banner
  * and Profile read the same [state].
  */
@@ -55,6 +61,7 @@ data class AdsState(
 class AdsConsent @Inject constructor(
     @ApplicationContext private val context: Context,
     private val analytics: Analytics,
+    private val adsSwitch: AdsSwitch,
 ) {
     private val consent: ConsentInformation = UserMessagingPlatform.getConsentInformation(context)
     private val gathering = AtomicBoolean(false)
@@ -62,7 +69,26 @@ class AdsConsent @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _state = MutableStateFlow(AdsState())
-    val state: StateFlow<AdsState> = _state.asStateFlow()
+
+    /**
+     * What the banner and Profile read. The switch is applied here, last, so
+     * no ordering of the SDK's callback and a switch-off can bring the
+     * banner back (#214).
+     */
+    val state: StateFlow<AdsState> = combine(_state, adsSwitch.enabled) { state, on ->
+        state.copy(canShowAds = state.canShowAds && on)
+    }.stateIn(scope, SharingStarted.Eagerly, AdsState())
+    private val gathered = AtomicBoolean(false)
+
+    init {
+        // Switched on mid-launch: on to the SDK once consent is settled, no
+        // new launch needed.
+        scope.launch {
+            adsSwitch.enabled.collect { on ->
+                if (shouldStartAds(on, consent.canRequestAds(), gathered.get())) startSdk()
+            }
+        }
+    }
 
     /**
      * Asks UMP for this launch's consent status and shows its form if the user
@@ -106,7 +132,7 @@ class AdsConsent @Inject constructor(
 
         // Google's recommendation: a returning user who answered last time can
         // have ads while this launch's update is still in flight.
-        if (consent.canRequestAds()) startSdk()
+        if (adsSwitch.enabled.value && consent.canRequestAds()) startSdk()
     }
 
     /** Reopens the consent form, for the row in Profile. */
@@ -125,11 +151,12 @@ class AdsConsent @Inject constructor(
         // The same answer decides analytics (docs/ANALYTICS.md), on every
         // path here: first launch, a failed update, and a change from Profile.
         analytics.applyConsent(consent)
-        if (consent.canRequestAds()) {
+        gathered.set(true)
+        if (shouldStartAds(adsSwitch.enabled.value, consent.canRequestAds(), consentSettled = true)) {
             startSdk()
         } else {
-            // Consent withdrawn from the privacy options: the banner goes now,
-            // not at the next launch.
+            // Ads switched off (#214), or consent withdrawn from the privacy
+            // options: the banner goes now, not at the next launch.
             _state.update { it.copy(canShowAds = false) }
         }
     }
@@ -153,7 +180,11 @@ class AdsConsent @Inject constructor(
         }
     }
 
-    private companion object {
-        const val TAG = "AdsConsent"
+    companion object {
+        private const val TAG = "AdsConsent"
+
+        /** The decision, apart from the SDKs, so it can be tested (#214). */
+        fun shouldStartAds(enabled: Boolean, canRequestAds: Boolean, consentSettled: Boolean): Boolean =
+            enabled && canRequestAds && consentSettled
     }
 }

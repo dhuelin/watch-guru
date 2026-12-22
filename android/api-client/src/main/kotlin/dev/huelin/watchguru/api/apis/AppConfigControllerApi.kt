@@ -12,7 +12,7 @@ import dev.huelin.watchguru.api.models.AppConfigResponse
 interface AppConfigControllerApi {
     /**
      * GET api/v1/app-config
-     * Oldest and recommended app version per platform; public
+     * Oldest and recommended app version per platform, and whether ads are on; public
      * 
      * Responses:
      *  - 200: The versions; a missing value means any version is fine

@@ -30,7 +30,7 @@ All URIs are relative to *http://localhost*
 
 Class | Method | HTTP request | Description
 ------------ | ------------- | ------------- | -------------
-*AppConfigControllerAPI* | [**getAppConfig**](docs/AppConfigControllerAPI.md#getappconfig) | **GET** /api/v1/app-config | Oldest and recommended app version per platform; public
+*AppConfigControllerAPI* | [**getAppConfig**](docs/AppConfigControllerAPI.md#getappconfig) | **GET** /api/v1/app-config | Oldest and recommended app version per platform, and whether ads are on; public
 *AuthenticationAPI* | [**createSession**](docs/AuthenticationAPI.md#createsession) | **POST** /api/v1/auth/session | Exchange a provider ID token for a session
 *AuthenticationAPI* | [**endSession**](docs/AuthenticationAPI.md#endsession) | **POST** /api/v1/auth/logout | Revoke a session
 *AuthenticationAPI* | [**refreshSession**](docs/AuthenticationAPI.md#refreshsession) | **POST** /api/v1/auth/refresh | Exchange a refresh token for a new session

@@ -1214,6 +1214,7 @@
     <string name="diagnostics_session_renews">La sesión se renueva</string>
     <string name="diagnostics_notifications">Notificaciones</string>
     <string name="diagnostics_push_token">Token push</string>
+    <string name="diagnostics_ads_switch">Anuncios activados</string>
     <string name="diagnostics_ads_allowed">Anuncios permitidos</string>
     <string name="diagnostics_usage_statistics">Estadísticas de uso</string>
     <string name="diagnostics_crash_reports">Informes de fallos</string>

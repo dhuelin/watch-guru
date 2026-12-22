@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.huelin.watchguru.BuildConfig
+import dev.huelin.watchguru.ads.AdsSwitch
 import dev.huelin.watchguru.api.apis.AppConfigControllerApi
 import dev.huelin.watchguru.api.models.AppVersionResponse
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,7 @@ sealed interface UpdateNeed {
 class AppUpdate @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: AppConfigControllerApi,
+    private val ads: AdsSwitch,
 ) {
     private val prefs = context.getSharedPreferences("app_update", Context.MODE_PRIVATE)
     private val _need = MutableStateFlow<UpdateNeed>(UpdateNeed.None)
@@ -46,7 +48,11 @@ class AppUpdate @Inject constructor(
         if (!checking.compareAndSet(false, true)) return
         val versions = try {
             when (val result = apiCall { api.getAppConfig() }) {
-                is ApiResult.Success -> result.value.android
+                is ApiResult.Success -> {
+                    // Ads only once the backend says so (#214).
+                    ads.set(result.value.ads)
+                    result.value.android
+                }
                 else -> return
             }
         } finally {

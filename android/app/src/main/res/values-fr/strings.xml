@@ -1214,6 +1214,7 @@
     <string name="diagnostics_session_renews">Renouvellement de la session</string>
     <string name="diagnostics_notifications">Notifications</string>
     <string name="diagnostics_push_token">Jeton push</string>
+    <string name="diagnostics_ads_switch">Publicités activées</string>
     <string name="diagnostics_ads_allowed">Publicités autorisées</string>
     <string name="diagnostics_usage_statistics">Statistiques d\'utilisation</string>
     <string name="diagnostics_crash_reports">Rapports de plantage</string>

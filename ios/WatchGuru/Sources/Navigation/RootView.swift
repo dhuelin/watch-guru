@@ -54,6 +54,11 @@ struct RootView: View {
                 await ads.gather()
             }
         }
+        // Ads only once the backend says so (#214); the cached answer at
+        // launch, then each new one.
+        .onChange(of: session.update.adsEnabled, initial: true) { _, on in
+            Task { await ads.setEnabled(on) }
+        }
         // Shake, three-finger swipe and ⌘Z undo a mark (#224).
         .onAppear { session.undo.undoManager = undoManager }
         // Signed out or expired: the tabs go, and so do their undos, so the

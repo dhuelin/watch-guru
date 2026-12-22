@@ -1126,6 +1126,7 @@
     <string name="diagnostics_session_renews">Sitzung wird erneuert</string>
     <string name="diagnostics_notifications">Benachrichtigungen</string>
     <string name="diagnostics_push_token">Push-Token</string>
+    <string name="diagnostics_ads_switch">Werbung eingeschaltet</string>
     <string name="diagnostics_ads_allowed">Werbung erlaubt</string>
     <string name="diagnostics_usage_statistics">Nutzungsstatistik</string>
     <string name="diagnostics_crash_reports">Absturzberichte</string>
