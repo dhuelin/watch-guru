@@ -38,5 +38,5 @@ dependencies {
     api(libs.okhttp.logging)
     api(libs.kotlinx.serialization.json)
     api(libs.kotlinx.coroutines)
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
