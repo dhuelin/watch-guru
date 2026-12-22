@@ -29,6 +29,9 @@ struct SearchView: View {
     @AppStorage(RecentSearches.key) private var recentStore = ""
     /// Whether the search field is active, so cancelling it can reset the scope.
     @State private var searchPresented = false
+    /// Whether the keyboard is up. The action bar steps aside while it is,
+    /// or it shows through the glass search box above the keyboard (#355).
+    @State private var keyboardShown = false
 
     var body: some View {
         Group {
@@ -160,7 +163,7 @@ struct SearchView: View {
         // too left no way to change the query or stop selecting (#355).
         .toolbar(selecting && !searchPresented ? .hidden : .automatic, for: .tabBar)
         .safeAreaInset(edge: .bottom) {
-            if selecting {
+            if selecting && !keyboardShown {
                 SelectionActionBar(
                     count: selection.count,
                     set: { status in apply(status, to: Array(selection.values), model: model) },
@@ -173,6 +176,12 @@ struct SearchView: View {
         // so the action bar and the whole list show, as in Photos. The
         // search itself stays, so the selection can still grow from another
         // query with a tap in the box.
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardShown = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardShown = false
+        }
         .onChange(of: selecting) { _, isSelecting in
             if isSelecting { dismissKeyboard() }
         }
