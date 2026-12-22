@@ -85,7 +85,10 @@ struct LikesView: View {
         nextPage += 1
         exhausted = page.count < Self.pageSize
         guard let current = state.value else { return }
-        state = .content(current + page)
+        // Pages are by offset: a like arriving in between pushes the last
+        // row onto the next page too.
+        var seenKeys = Set(current.map { "\($0.viewingId)/\($0.person.handle)" })
+        state = .content(current + page.filter { seenKeys.insert("\($0.viewingId)/\($0.person.handle)").inserted })
     }
 }
 

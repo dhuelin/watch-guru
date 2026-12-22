@@ -1114,4 +1114,5 @@
         <item quantity="other">Curtido por %d pessoas</item>
     </plurals>
     <string name="social_liked_by_open">Ver quem curtiu</string>
+    <string name="social_likers_empty">Nenhuma curtida ainda</string>
 </resources>

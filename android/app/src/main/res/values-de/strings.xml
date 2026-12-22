@@ -1013,18 +1013,19 @@
     <string name="plex_watchlist_notice_full">Deine Plex-Watchlist ist voll, deshalb konnten einige Titel dort nicht hinzugefügt werden. Von deiner Merkliste hier wurde nichts entfernt.</string>
     <string name="plex_watchlist_notice_unmatched">Einige Titel konnten zwischen Plex und Watch Guru nicht zugeordnet werden und wurden ausgelassen.</string>
     <string name="plex_watchlist_notice_failed">Die letzte Synchronisierung der Merkliste mit Plex hat nicht geklappt. Die nächste versucht es erneut.</string>
-    <string name="social_likes">Likes</string>
-    <string name="social_likes_open">Likes öffnen</string>
+    <string name="social_likes">„Gefällt mir“-Angaben</string>
+    <string name="social_likes_open">„Gefällt mir“-Angaben öffnen</string>
     <plurals name="social_likes_unseen">
-        <item quantity="one">%d neues</item>
+        <item quantity="one">%d neue</item>
         <item quantity="other">%d neue</item>
     </plurals>
-    <string name="social_likes_empty">Noch keine Likes. Wenn Leute, die dir folgen, etwas liken, das du geschaut hast, erscheint es hier.</string>
-    <string name="social_liked">%1$s gefällt %2$s</string>
-    <string name="social_liked_by">Gefällt</string>
+    <string name="social_likes_empty">Noch keine „Gefällt mir“-Angaben. Wenn Leuten, die dir folgen, etwas gefällt, das du geschaut hast, erscheint es hier.</string>
+    <string name="social_liked">%2$s gefällt %1$s</string>
+    <string name="social_liked_by">Gefällt diesen Leuten</string>
     <plurals name="social_liked_by_count">
         <item quantity="one">Gefällt %d Person</item>
         <item quantity="other">Gefällt %d Personen</item>
     </plurals>
     <string name="social_liked_by_open">Zeigen, wem es gefällt</string>
+    <string name="social_likers_empty">Noch keine „Gefällt mir“-Angaben</string>
 </resources>

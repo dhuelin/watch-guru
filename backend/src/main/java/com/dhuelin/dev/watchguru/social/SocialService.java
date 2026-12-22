@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -872,7 +873,11 @@ public class SocialService {
     @Transactional
     public void likesSeen(AppUser user, Instant through) {
         Instant now = clock.instant();
-        store.markLikesSeen(participant(user).userId(), through == null || through.isAfter(now) ? now : through);
+        // Apps send millisecond times (iOS's generated client cuts them),
+        // while likes are stored to the microsecond: without rounding up, the
+        // newest like shown would stay "new" and keep the badge at 1.
+        Instant mark = through == null ? now : through.truncatedTo(ChronoUnit.MILLIS).plusMillis(1);
+        store.markLikesSeen(participant(user).userId(), mark.isAfter(now) ? now : mark);
     }
 
     /**

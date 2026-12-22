@@ -9,6 +9,7 @@ import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.navigation.Routes
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,7 +45,8 @@ class LikesViewModel @Inject constructor(
     fun load() {
         nextPage = 0
         exhausted = false
-        _items.value = UiState.Loading
+        val current = _items.value.contentOrNull()
+        _items.value = if (current != null) UiState.Refreshing(current) else UiState.Loading
         viewModelScope.launch {
             _items.value = when (val result = social.likes(0)) {
                 is ApiResult.Success -> {
@@ -52,7 +54,8 @@ class LikesViewModel @Inject constructor(
                     exhausted = result.value.size < LIKES_PAGE_SIZE
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
                 }
-                is ApiResult.Failure -> UiState.Error(result)
+                // A failed pull keeps what is on screen.
+                is ApiResult.Failure -> if (current != null) UiState.Content(current) else UiState.Error(result)
             }
             // Finished even if the screen is left at once, so the badge the
             // Friends tab reads on coming back is already cleared.
@@ -71,7 +74,10 @@ class LikesViewModel @Inject constructor(
             if (result is ApiResult.Success) {
                 nextPage++
                 exhausted = result.value.size < LIKES_PAGE_SIZE
-                _items.value = UiState.Content(shown + result.value)
+                // Pages are by offset: a like arriving in between pushes the
+                // last row onto the next page too, and a repeated key crashes
+                // the list.
+                _items.value = UiState.Content((shown + result.value).distinctBy { it.viewingId to it.person.handle })
             }
             loadingMore = false
         }

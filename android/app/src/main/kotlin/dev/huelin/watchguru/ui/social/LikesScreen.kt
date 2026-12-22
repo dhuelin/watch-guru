@@ -41,7 +41,10 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.LikeActivityResponse
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.PullScrollable
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.contentOrNull
 
 /** Who liked what the caller watched, newest first (#186). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,26 +69,36 @@ fun LikesScreen(
         },
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding)
-        when (val state = items) {
-            is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            is UiState.Error -> SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
-            is UiState.Content -> LazyColumn(modifier) {
-                itemsIndexed(state.value, key = { _, item -> "${item.viewingId}/${item.person.handle}" }) { index, item ->
-                    if (index >= state.value.size - 5) {
-                        LaunchedEffect(state.value.size) { viewModel.loadMore() }
+        PullToRefresh(state = items, onRefresh = viewModel::load, modifier = modifier) {
+            val shown = items.contentOrNull()
+            when {
+                shown != null -> LazyColumn(Modifier.fillMaxSize()) {
+                    itemsIndexed(shown, key = { _, item -> "${item.viewingId}/${item.person.handle}" }) { index, item ->
+                        if (index >= shown.size - 5) {
+                            LaunchedEffect(shown.size) { viewModel.loadMore() }
+                        }
+                        LikeRow(
+                            item = item,
+                            onOpenTitle = { onOpenTitle(item.titleId) },
+                            onOpenPerson = { onOpenUser(item.person.handle) },
+                        )
                     }
-                    LikeRow(
-                        item = item,
-                        onOpenTitle = { onOpenTitle(item.titleId) },
-                        onOpenPerson = { onOpenUser(item.person.handle) },
-                    )
+                }
+                items is UiState.Loading ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                else -> PullScrollable {
+                    val state = items
+                    if (state is UiState.Error) {
+                        SocialErrorView(state.failure, onRetry = viewModel::load, modifier = Modifier.fillMaxSize())
+                    } else {
+                        FullScreenMessage(
+                            icon = Icons.Outlined.FavoriteBorder,
+                            message = stringResource(R.string.social_likes_empty),
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
-            else -> FullScreenMessage(
-                icon = Icons.Outlined.FavoriteBorder,
-                message = stringResource(R.string.social_likes_empty),
-                modifier = modifier,
-            )
         }
     }
 }
@@ -161,7 +174,7 @@ fun LikersScreen(
             }
             else -> FullScreenMessage(
                 icon = Icons.Outlined.FavoriteBorder,
-                message = stringResource(R.string.social_likes_empty),
+                message = stringResource(R.string.social_likers_empty),
                 modifier = modifier,
             )
         }

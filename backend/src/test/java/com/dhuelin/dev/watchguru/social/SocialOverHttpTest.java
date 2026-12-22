@@ -826,7 +826,9 @@ class SocialOverHttpTest {
         as(bob, get("/api/v1/social/likes")).andExpect(jsonPath("$", hasSize(0)));
 
         // Seen up to the newest the app showed.
-        as(alice, post("/api/v1/social/likes/seen").param("through", newest)).andExpect(status().isNoContent());
+        // As an app sends it: cut to milliseconds, which still covers the like.
+        String newestMillis = Instant.parse(newest).truncatedTo(java.time.temporal.ChronoUnit.MILLIS).toString();
+        as(alice, post("/api/v1/social/likes/seen").param("through", newestMillis)).andExpect(status().isNoContent());
         as(alice, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.unseenLikes").value(0));
 
         // A block either way, or a moderator hiding the liker, hides their like.

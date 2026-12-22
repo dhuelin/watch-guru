@@ -1106,12 +1106,13 @@
         <item quantity="other">%d nuevos</item>
     </plurals>
     <string name="social_likes_empty">Todavía no hay me gusta. Cuando a quienes te siguen les guste algo que viste, aparecerá aquí.</string>
-    <string name="social_liked">A %1$s le gusta %2$s</string>
-    <string name="social_liked_by">Les gusta a</string>
+    <string name="social_liked">A %1$s le gustó %2$s</string>
+    <string name="social_liked_by">A quién le gusta</string>
     <plurals name="social_liked_by_count">
         <item quantity="one">Le gusta a %d persona</item>
-        <item quantity="many">Les gusta a %d personas</item>
+        <item quantity="many">Les gusta a %d de personas</item>
         <item quantity="other">Les gusta a %d personas</item>
     </plurals>
     <string name="social_liked_by_open">Ver a quién le gusta</string>
+    <string name="social_likers_empty">Todavía no hay me gusta</string>
 </resources>

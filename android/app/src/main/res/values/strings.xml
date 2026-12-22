@@ -1080,4 +1080,5 @@
         <item quantity="other">Liked by %d people</item>
     </plurals>
     <string name="social_liked_by_open">See who liked it</string>
+    <string name="social_likers_empty">No likes yet</string>
 </resources>
