@@ -173,9 +173,6 @@ fun DiagnosticsScreen(
             dismissButton = {
                 TextButton(onClick = { confirmingCrash = false }) { Text(stringResource(R.string.action_cancel)) }
             },
-                        content = {
-                            Text(stringResource(R.string.diagnostics_test_crash), color = MaterialTheme.colorScheme.error)
-                        },
         )
     }
 }
