@@ -101,7 +101,7 @@ the icon alone says which part of the app you are in (#337).
 | Statistics | `chart.bar` | `Outlined.BarChart` |
 | Viewing history, recent searches | `clock.arrow.circlepath` | `Outlined.History` |
 | Sync (Trakt) | `arrow.triangle.2.circlepath` | `Outlined.Sync` |
-| Media server (Plex, Jellyfin, Emby; each its own tint) | `server.rack` | `Outlined.Dns` |
+| Media server (Plex, Jellyfin, Emby) | `server.rack` | `Outlined.Dns` |
 | Import | `square.and.arrow.down` | `Outlined.FileDownload` |
 | Export | `square.and.arrow.up` | `Outlined.FileUpload` |
 | App language | `character.bubble` | `Outlined.Translate` |
@@ -114,8 +114,8 @@ the icon alone says which part of the app you are in (#337).
 
 Layout switches are not concepts: `list.bullet` / `AutoMirrored.Outlined.ViewList`
 means "show as a list", never Lists; `square.grid.2x2` / `Outlined.GridView` a
-grid; `calendar` / `Outlined.CalendarMonth` a month and
-`Outlined.CalendarViewWeek` a week in Coming up. Filled forms appear on iOS
+grid; `calendar` / `Outlined.CalendarMonth` a month or a span of dates, and
+`calendar.day.timeline.left` / `Outlined.CalendarViewWeek` a week in Coming up. Filled forms appear on iOS
 settings tiles, where a white glyph sits on a coloured square as in Settings
 itself, and in the welcome screen's highlights.
 
