@@ -133,6 +133,7 @@ class LibraryViewModel @Inject constructor(
             )
             if (written is OfflineRepository.Written.Failed) {
                 _items.value = UiState.Content(before)
+                _actionFailure.value = written.failure
             }
         }
     }
@@ -142,6 +143,17 @@ class LibraryViewModel @Inject constructor(
      * selecting. Held here rather than in the screen so a rotation keeps it.
      */
     private val _selection = MutableStateFlow<Set<Long>?>(null)
+
+    /**
+     * A removal or status change the server refused (#367). The rows go
+     * back, so this is what tells the user to try again; once per batch.
+     */
+    private val _actionFailure = MutableStateFlow<ApiResult.Failure?>(null)
+    val actionFailure: StateFlow<ApiResult.Failure?> = _actionFailure.asStateFlow()
+
+    fun dismissActionFailure() {
+        _actionFailure.value = null
+    }
     val selection: StateFlow<Set<Long>?> = _selection.asStateFlow()
 
     /** A long press: start selecting, with that title ticked. */
@@ -191,7 +203,10 @@ class LibraryViewModel @Inject constructor(
                 val written = repository.updateLibraryItem(
                     item.id, update, UsageEvent.MediaType.of(item.title.titleType.value), UsageEvent.AddSource.LIBRARY,
                 )
-                if (written is OfflineRepository.Written.Failed) refused = true
+                if (written is OfflineRepository.Written.Failed) {
+                    if (!refused) _actionFailure.value = written.failure
+                    refused = true
+                }
             }
             if (refused) refresh()
         }

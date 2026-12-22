@@ -202,6 +202,14 @@ struct LibraryView: View {
         .animation(.snappy(duration: 0.2), value: selecting)
         .sensoryFeedback(.selection, trigger: model.filter)
         .sensoryFeedback(.success, trigger: statusChanges)
+        // A refused bulk change (#367): the rows have gone back, and this
+        // says why, so the user knows to try again.
+        .alert(
+            Text(verbatim: model.actionFailure?.message ?? ""),
+            isPresented: Binding(get: { model.actionFailure != nil }, set: { if !$0 { model.actionFailure = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        }
         // A filter change hides ticked titles; acting on what cannot be seen
         // surprises, so a new filter starts a new selection, as in Photos.
         .onChange(of: model.filter) { selection = [] }

@@ -8,6 +8,9 @@ import WatchGuruAPI
 final class LibraryModel {
 
     private(set) var state: ViewState<[WatchlistItemResponse]> = .loading
+    /// A status change or removal the server refused (#367): the rows go
+    /// back, and this says why, once per batch.
+    var actionFailure: APIFailure?
     var filter: WatchlistControllerAPI.Status_listWatchlist? {
         didSet {
             guard filter != oldValue else { return }
@@ -126,7 +129,10 @@ final class LibraryModel {
             let written = await offline.updateLibraryItem(
                 itemId: item.id, UpdateWatchlistItem(status: status.updateStatus),
                 mediaType: UsageAnalytics.MediaType(raw: item.title.titleType.rawValue), source: .library)
-            if case .failed = written { refused = true }
+            if case .failed(let failure) = written {
+                if !refused { actionFailure = failure }
+                refused = true
+            }
         }
         if refused { await load() }
         return !refused
@@ -145,7 +151,10 @@ final class LibraryModel {
                 mediaType: UsageAnalytics.MediaType(raw: item.title.titleType.rawValue),
                 wasOnWatchlist: item.status == .watchlist
             )
-            if case .failed = written { refused = true }
+            if case .failed(let failure) = written {
+                if !refused { actionFailure = failure }
+                refused = true
+            }
         }
         if refused { await load() }
     }

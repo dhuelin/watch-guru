@@ -188,6 +188,14 @@ struct SearchView: View {
         .animation(.snappy(duration: 0.2), value: selecting)
         .animation(.snappy(duration: 0.2), value: keyboardShown)
         .sensoryFeedback(.success, trigger: statusChanges)
+        // A refused add or quick status (#367): the row has gone back, and
+        // this says why, so the user knows to try again.
+        .alert(
+            Text(verbatim: model.actionFailure?.message ?? ""),
+            isPresented: Binding(get: { model.actionFailure != nil }, set: { if !$0 { model.actionFailure = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        }
         // A provider title, never a bare number: a hit's id is TMDB's, and the
         // detail screen takes ours. ProviderTitleView turns one into the other.
         // A tap slides the title in, so it can be swiped back from anywhere
