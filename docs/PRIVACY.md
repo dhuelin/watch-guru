@@ -191,6 +191,23 @@ directly and are needed to keep the app working; you can turn them off at any ti
 Google processes them on our behalf and keeps them for 90 days, as described
 in [Firebase privacy and security](https://firebase.google.com/support/privacy).
 
+## Support mails and diagnostics
+
+**Settings → Help & feedback** opens your own mail app with a message to
+support@moonwiselabs.com. Below your text it adds the app version, the
+operating system and the device model; you can delete them before sending.
+Nothing is sent unless you send the mail yourself.
+
+**Settings → Diagnostics** (in test builds, or after tapping the version seven
+times) shows how the app is set up on this device: versions, language and
+time zone, whether the server answers, your account number, which
+permissions and privacy choices are on, the state of your connections and the
+last 50 requests the app made (method, path and answer, with other people's
+names and any secret in a path masked). It stays on your device. Only if you
+choose **Send to support** does it go into a mail you send yourself, and we
+use it only to answer you. It never holds your sign-in, your email, the titles
+you watch or the names of your media servers.
+
 ## What is not collected
 
 No location beyond the approximate one Google's software estimates from your

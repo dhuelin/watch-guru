@@ -224,12 +224,13 @@ extension Diagnostics {
         return ((response as? HTTPURLResponse)?.statusCode == 200, milliseconds)
     }
 
-    /// "success 2026-12-22T10:00:00Z", with the error when there was one.
+    /// "partial 2026-12-22T10:00:00Z, 12/0/3": the last sync's outcome and
+    /// its imported, skipped and failed counts. Never its error message,
+    /// which names titles and servers.
     static func lastRun(_ runs: [WatchGuruAPI.SyncRunResponse]) -> String {
         guard let run = runs.max(by: { $0.startedAt < $1.startedAt }) else { return English.noSyncYet }
-        var line = "\(run.status.rawValue.lowercased()) \(timestamp(run.finishedAt ?? run.startedAt))"
-        if let error = run.errorMessage, !error.isEmpty { line += " (\(error))" }
-        return line
+        let counts = "\(run.itemsImported)/\(run.itemsSkipped)/\(run.itemsFailed)"
+        return "\(run.status.rawValue.lowercased()) \(timestamp(run.finishedAt ?? run.startedAt)), \(counts)"
     }
 
     /// Tips, the rating prompt and dismissed notices start over, as on a new

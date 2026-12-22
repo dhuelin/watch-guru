@@ -42,6 +42,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.data.ApiLog
+import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.profile.GroupHeader
 import kotlinx.coroutines.launch
 
@@ -91,6 +92,10 @@ fun DiagnosticsScreen(
         },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+            // A first load: rows shaped like the facts, not a spinner (#333).
+            if (state.groups.isEmpty()) {
+                item { SkeletonList(rows = 6, posterWidth = null) }
+            }
             for (group in state.groups) {
                 item(key = "header-${group.title}") { GroupHeader(stringResource(group.title)) }
                 items(group.rows) { row ->
@@ -210,6 +215,10 @@ private fun Footer(text: String) {
 internal fun sendMail(context: Context, subject: String, body: String): Boolean = try {
     context.startActivity(
         Intent(Intent.ACTION_SENDTO, Diagnostics.mail(subject, body))
+            // Some mail apps read only the extras, others only the mailto: query.
+            .putExtra(Intent.EXTRA_EMAIL, arrayOf(Diagnostics.SUPPORT_ADDRESS))
+            .putExtra(Intent.EXTRA_SUBJECT, subject)
+            .putExtra(Intent.EXTRA_TEXT, body)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
     true

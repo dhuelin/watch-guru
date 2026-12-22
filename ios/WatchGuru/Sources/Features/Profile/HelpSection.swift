@@ -7,6 +7,7 @@ struct HelpSection: View {
 
     let user: UserResponse
 
+    @Environment(Session.self) private var session
     @Environment(\.openURL) private var openURL
     @AppStorage(Diagnostics.unlockedKey) private var diagnosticsUnlocked = false
     @State private var versionTaps = 0
@@ -36,6 +37,13 @@ struct HelpSection: View {
                 mail(subject: String(localized: "Idea for Watch Guru"))
             } label: {
                 SettingsLabel("Suggest a feature", systemImage: "lightbulb.fill", tint: .indigo)
+            }
+            // Apple's write-review page, as Apple asks, rather than the
+            // rating prompt, which may not appear when a button is tapped.
+            if let review = session.update.storeURL.flatMap(Self.writeReview) {
+                Link(destination: review) {
+                    SettingsLabel("Rate Watch Guru", systemImage: "star.fill", tint: .pink)
+                }
             }
             Link(destination: Self.privacyPolicy) {
                 SettingsLabel("Privacy policy", systemImage: "hand.raised.fill", tint: .gray)
@@ -72,6 +80,13 @@ struct HelpSection: View {
         } message: {
             Text("The address has been copied. Write to support@moonwiselabs.com from any mail app.")
         }
+    }
+
+    /// The App Store page with `action=write-review`, which opens the review sheet.
+    static func writeReview(_ store: URL) -> URL? {
+        var components = URLComponents(url: store, resolvingAgainstBaseURL: false)
+        components?.queryItems = (components?.queryItems ?? []) + [URLQueryItem(name: "action", value: "write-review")] // not copy
+        return components?.url
     }
 
     /// Seven taps on the version, as Android's developer options.

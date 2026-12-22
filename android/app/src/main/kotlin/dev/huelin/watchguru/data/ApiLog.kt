@@ -42,23 +42,34 @@ class ApiLog @Inject constructor() {
     companion object {
         const val CAPACITY = 50
         private const val MASK = "•••"
-        private val MASK_AFTER = setOf("hooks", "webhooks", "webhook", "shared")
+        /** Segments after which everything is a secret: a webhook's, a shared list's token. */
+        private val SECRET_AFTER = setOf("hooks", "webhooks", "webhook", "shared")
 
         /**
-         * [path] with every segment that looks like a secret replaced: anything
-         * of 16 or more characters that is not a plain word, and everything
-         * after `hooks` or `shared`.
+         * Segments followed by one that names someone else (a handle) or
+         * holds a push token: that one is masked, the rest stays readable.
+         */
+        private val PERSON_AFTER = setOf("users", "handles", "blocks", "followers", "following", "requests", "profiles", "devices")
+
+        /**
+         * [path] with every segment that could be a secret or another person's
+         * handle replaced: everything after `hooks` or `shared`, the one
+         * segment after `users`, `blocks` and the like, and anything of 16 or
+         * more characters that is not a plain word.
          */
         fun safePath(path: String): String {
-            var masking = false
+            var maskRest = false
+            var maskNext = false
             return path.split("/").joinToString("/") { part ->
+                if (part.isEmpty()) return@joinToString part
                 val masked = when {
-                    part.isEmpty() -> part
-                    masking -> MASK
+                    maskRest || maskNext -> MASK
                     part.length >= 16 && !part.all { it.isLetter() || it == '-' || it == '_' } -> MASK
                     else -> part
                 }
-                if (part.lowercase() in MASK_AFTER) masking = true
+                val lower = part.lowercase()
+                maskNext = if (maskNext) false else lower in PERSON_AFTER
+                if (lower in SECRET_AFTER) maskRest = true
                 masked
             }
         }

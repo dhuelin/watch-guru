@@ -22,11 +22,19 @@ struct DiagnosticsView: View {
 
     var body: some View {
         List {
+            // A first load: rows shaped like the facts, not a spinner (#333).
             if groups.isEmpty {
                 Section {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
+                    ForEach(0..<6, id: \.self) { _ in
+                        LabeledContent {
+                            Text(verbatim: Diagnostics.versionAndBuild)
+                        } label: {
+                            Text("Version")
+                        }
+                    }
                 }
+                .redacted(reason: .placeholder)
+                .skeletonPulse()
             }
             ForEach(groups) { group in
                 Section {

@@ -21402,6 +21402,42 @@
         }
       }
     },
+    "Rate Watch Guru" : {
+      "comment" : "Settings: Help & feedback (#328)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate Watch Guru"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru bewerten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valorar Watch Guru"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noter Watch Guru"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avaliar o Watch Guru"
+          }
+        }
+      }
+    },
     "Rate this episode" : {
       "comment" : "Log sheet review",
       "extractionState" : "manual",

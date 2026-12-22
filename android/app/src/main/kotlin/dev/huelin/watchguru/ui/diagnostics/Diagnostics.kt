@@ -87,11 +87,15 @@ object Diagnostics {
     fun time(at: Instant): String =
         DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneOffset.UTC).format(at)
 
-    /** "success 2026-12-22T10:00:00Z", with the error when there was one. */
+    /**
+     * "partial 2026-12-22T10:00:00Z, 12/0/3": the last sync's outcome and its
+     * imported, skipped and failed counts. Never its error message, which
+     * names titles and servers.
+     */
     fun lastRun(runs: List<SyncRunResponse>): String {
         val run = runs.maxByOrNull { it.startedAt } ?: return "no sync yet"
-        val line = "${run.status.value.lowercase()} ${timestamp((run.finishedAt ?: run.startedAt).toInstant())}"
-        return if (run.errorMessage.isNullOrBlank()) line else "$line (${run.errorMessage})"
+        val at = timestamp((run.finishedAt ?: run.startedAt).toInstant())
+        return "${run.status.value.lowercase()} $at, ${run.itemsImported}/${run.itemsSkipped}/${run.itemsFailed}"
     }
 
     /** A mailto: link to support. */

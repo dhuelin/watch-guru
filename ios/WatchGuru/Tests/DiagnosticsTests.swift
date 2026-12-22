@@ -25,6 +25,13 @@ struct DiagnosticsTests {
         #expect(APILog.safePath(long) == "/api/v1/things/•••")
     }
 
+    @Test func pathMasksOtherPeoplesHandles() {
+        let follow = URL(string: "https://api.example/api/v1/social/users/alice/follow")!
+        #expect(APILog.safePath(follow) == "/api/v1/social/users/•••/follow")
+        let device = URL(string: "https://api.example/api/v1/me/devices/abc")!
+        #expect(APILog.safePath(device) == "/api/v1/me/devices/•••")
+    }
+
     @Test func logKeepsTheLastFifty() {
         let log = APILog()
         let request = URLRequest(url: URL(string: "https://api.example/api/v1/me")!)

@@ -20,6 +20,12 @@ class ApiLogTest {
     }
 
     @Test
+    fun masksOtherPeoplesHandles() {
+        assertEquals("/api/v1/social/users/•••/follow", ApiLog.safePath("/api/v1/social/users/alice/follow"))
+        assertEquals("/api/v1/me/devices/•••", ApiLog.safePath("/api/v1/me/devices/abc"))
+    }
+
+    @Test
     fun keepsTheLastFifty() {
         val log = ApiLog()
         repeat(60) { index ->

@@ -70,6 +70,8 @@ class DiagnosticsViewModel @Inject constructor(
     }
 
     fun load() {
+        // The log is local: shown at once, while the server is asked.
+        _state.value = _state.value.copy(requests = log.recent())
         viewModelScope.launch {
             _state.value = State(groups = collect(), requests = log.recent())
         }

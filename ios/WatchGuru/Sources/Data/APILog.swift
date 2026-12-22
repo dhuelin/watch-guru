@@ -54,21 +54,36 @@ final class APILog: @unchecked Sendable {
         }
     }
 
-    /// The path without its query, with every segment that looks like a
-    /// secret replaced by `•••`: anything of 16 or more characters that is
-    /// not a plain word, and everything after `hooks` or `shared`.
+    /// Segments after which everything is a secret: a webhook's, a shared
+    /// list's token.
+    static let secretAfter: Set<String> = ["hooks", "webhooks", "webhook", "shared"] // not copy
+    /// Segments followed by one that names someone else (a handle) or holds a
+    /// push token: that one is masked, the rest stays readable.
+    static let personAfter: Set<String> = ["users", "handles", "blocks", "followers", "following", "requests", "profiles", "devices"] // not copy
+    static let mask = "•••" // not copy
+
+    /// The path without its query, with every segment that could be a secret
+    /// or another person's handle replaced by `•••`: everything after `hooks`
+    /// or `shared`, the one segment after `users`, `blocks` and the like, and
+    /// anything of 16 or more characters that is not a plain word.
     static func safePath(_ url: URL?) -> String {
         guard let url else { return "?" }
-        var masking = false
+        var maskRest = false
+        var maskNext = false
         let segments = url.path.split(separator: "/", omittingEmptySubsequences: false).map { segment -> String in
             let part = String(segment)
-            defer {
-                if ["hooks", "webhooks", "webhook", "shared"].contains(part.lowercased()) { masking = true } // not copy
-            }
             if part.isEmpty { return part }
-            if masking { return "•••" } // not copy
-            let plainWord = part.allSatisfy { $0.isLetter || $0 == "-" || $0 == "_" }
-            return part.count >= 16 && !plainWord ? "•••" : part // not copy
+            let masked: String
+            if maskRest || maskNext {
+                masked = mask
+            } else {
+                let plainWord = part.allSatisfy { $0.isLetter || $0 == "-" || $0 == "_" }
+                masked = part.count >= 16 && !plainWord ? mask : part
+            }
+            let lower = part.lowercased()
+            if maskNext { maskNext = false } else { maskNext = personAfter.contains(lower) }
+            if secretAfter.contains(lower) { maskRest = true }
+            return masked
         }
         return segments.joined(separator: "/")
     }
