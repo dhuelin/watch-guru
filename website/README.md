@@ -23,13 +23,15 @@ A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99
 
 `docs/` stays the one source. After editing `docs/PRIVACY.md` or `docs/COMMUNITY-GUIDELINES*.md`, run `node tools/build-pages.js` here and commit `public/*.html` with it; the tests fail while they differ. Anchors keep their old ids (`/privacy#deleting-your-account-and-your-data`).
 
+Order: deploy the website from `main` before the backend, so the guidelines link the backend hands out never points at a page that is not there yet. If a Fly secret overrides `watch-guru.social.guidelines-url` (`fly secrets list -a watch-guru-api`), remove it.
+
 The old GitHub Pages URLs (`dhuelin.github.io/watch-guru/PRIVACY.html`, `COMMUNITY-GUIDELINES.html`, `.de.html`) are forwarding pages in `docs/` once this reaches `main`, so earlier builds and store forms keep working. Owner, once the website is deployed from `main`:
 
 1. Play Console: store listing privacy policy, Data safety → account deletion URL `https://watchguru.moonwiselabs.com/privacy#deleting-your-account-and-your-data`.
 2. App Store Connect: App Privacy → privacy policy URL.
-3. Google Cloud (watchguru-5cc22) → OAuth consent screen → branding: privacy policy link.
+3. Google Cloud (watchguru-5cc22) → OAuth consent screen → branding: add `moonwiselabs.com` to the authorised domains, then the privacy policy link.
 4. AdMob → Privacy & messaging → GDPR message: privacy policy URL.
-5. `dhuelin/huelin-ops` `src/checks.ts`: add `watchguru-privacy` (`/privacy`, 200, contains "Privacy Policy").
+5. `dhuelin/huelin-ops` `src/checks.ts`: add `watchguru-privacy` (`/privacy`, 200, contains "Privacy Policy") and `watchguru-guidelines` (`/community-guidelines`, 200, contains "Community Guidelines").
 6. Once no shipped build or form uses the old URLs: GitHub → Settings → Pages → off.
 
 ## Run the tests

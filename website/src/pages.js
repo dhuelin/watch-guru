@@ -101,6 +101,7 @@ export function page(source, { lang, other }) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>${escape(title)}</title>
 <link rel="stylesheet" href="/styles.css">
 <link rel="icon" href="/icon.png">
@@ -109,6 +110,7 @@ export function page(source, { lang, other }) {
 <main class="document">
 <!-- Generated from docs/ by website/tools/build-pages.js. Edit the Markdown, not this file. -->
 ${switcher}${body}
+<p class="back"><a href="https://moonwiselabs.com/watch-guru">Watch Guru</a></p>
 </main>
 </body>
 </html>

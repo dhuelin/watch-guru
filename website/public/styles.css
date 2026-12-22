@@ -56,3 +56,4 @@ footer { text-align: center; color: var(--muted); font-size: .875rem; padding: 0
 .document li { margin: .35rem 0; }
 .document code { font-size: .9em; background: var(--surface); padding: .1em .3em; border-radius: .3em; }
 .document .lang { text-align: right; margin: 0; font-size: .9rem; }
+.document .back { margin-top: 2.5rem; font-size: .9rem; }
