@@ -4772,6 +4772,9 @@
       "SearchHit" : {
         "type" : "object",
         "properties" : {
+          "anime" : {
+            "type" : "boolean"
+          },
           "library" : {
             "$ref" : "#/components/schemas/LibraryEntry"
           },
@@ -5436,6 +5439,9 @@
       "TitleResponse" : {
         "type" : "object",
         "properties" : {
+          "anime" : {
+            "type" : "boolean"
+          },
           "availability" : {
             "type" : "array",
             "items" : {
@@ -5855,6 +5861,9 @@
       "WatchStats" : {
         "type" : "object",
         "properties" : {
+          "anime" : {
+            "$ref" : "#/components/schemas/Bucket"
+          },
           "byDay" : {
             "type" : "array",
             "items" : {

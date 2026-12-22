@@ -1,7 +1,10 @@
 package com.dhuelin.dev.watchguru.tracking;
 
+import com.dhuelin.dev.watchguru.catalog.domain.Anime;
+import com.dhuelin.dev.watchguru.catalog.domain.Genre;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+import com.dhuelin.dev.watchguru.catalog.repository.GenreRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
@@ -44,6 +47,8 @@ class StatsPeriodIntegrationTest {
     private AppUserRepository users;
     @Autowired
     private TitleRepository titles;
+    @Autowired
+    private GenreRepository genres;
 
     private AppUser user;
     private Title thisMonth;
@@ -116,6 +121,40 @@ class StatsPeriodIntegrationTest {
 
         assertThat(month.longestStreakDays()).isEqualTo(all.longestStreakDays());
         assertThat(month.currentStreakDays()).isEqualTo(all.currentStreakDays());
+    }
+
+    @Test
+    @DisplayName("anime counts Japanese animation only, within the period (#263)")
+    void anime() {
+        Genre animation = genres.findByTmdbId(Anime.ANIMATION_GENRE)
+                .orElseGet(() -> genres.save(new Genre(Anime.ANIMATION_GENRE, "Animation")));
+        long seed = System.nanoTime();
+        Title anime = film("Anime " + seed, seed + 2, 100);
+        anime.setOriginalLanguage("ja");
+        anime.getGenres().add(animation);
+        Title cartoon = film("Cartoon " + seed, seed + 3, 80);
+        cartoon.setOriginalLanguage("en");
+        cartoon.getGenres().add(animation);
+        Title drama = film("Drama " + seed, seed + 4, 70);
+        drama.setOriginalLanguage("ja");
+        titles.save(anime);
+        titles.save(cartoon);
+        titles.save(drama);
+        Instant now = Instant.now();
+        watchlist.logMovieWatched(user.getId(), anime.getId(), now, null);
+        watchlist.logMovieWatched(user.getId(), cartoon.getId(), now, null);
+        watchlist.logMovieWatched(user.getId(), drama.getId(), now, null);
+        watchlist.logMovieWatched(user.getId(), anime.getId(),
+                LocalDate.now(user.zone()).minusYears(2).atStartOfDay(user.zone()).toInstant(), null);
+
+        WatchStats all = stats.forUser(user.getId(), 12, StatsPeriod.ALL_TIME);
+        assertThat(all.anime().viewings()).isEqualTo(2);
+        assertThat(all.anime().minutes()).isEqualTo(200);
+        WatchStats month = stats.forUser(user.getId(), 12, StatsPeriod.MONTH);
+        assertThat(month.anime().viewings()).isEqualTo(1);
+        assertThat(month.anime().minutes()).isEqualTo(100);
+        assertThat(stats.forUser(users.save(new AppUser("none-" + seed + "@example.com", "None")).getId(),
+                12, StatsPeriod.ALL_TIME).anime().viewings()).isZero();
     }
 
     @Test

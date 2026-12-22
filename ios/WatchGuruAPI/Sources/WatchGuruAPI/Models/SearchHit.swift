@@ -13,6 +13,7 @@ public struct SearchHit: Sendable, Codable, Hashable {
         case movie = "MOVIE"
         case tvSeries = "TV_SERIES"
     }
+    public var anime: Bool?
     public var library: LibraryEntry?
     public var originalTitle: String?
     public var overview: String?
@@ -24,7 +25,8 @@ public struct SearchHit: Sendable, Codable, Hashable {
     public var title: String
     public var titleType: TitleType
 
-    public init(library: LibraryEntry? = nil, originalTitle: String? = nil, overview: String? = nil, posterUrl: String? = nil, providerId: Int64, providerRating: Double? = nil, providerVoteCount: Int? = nil, releaseDate: Date? = nil, title: String, titleType: TitleType) {
+    public init(anime: Bool? = nil, library: LibraryEntry? = nil, originalTitle: String? = nil, overview: String? = nil, posterUrl: String? = nil, providerId: Int64, providerRating: Double? = nil, providerVoteCount: Int? = nil, releaseDate: Date? = nil, title: String, titleType: TitleType) {
+        self.anime = anime
         self.library = library
         self.originalTitle = originalTitle
         self.overview = overview
@@ -38,6 +40,7 @@ public struct SearchHit: Sendable, Codable, Hashable {
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
+        case anime
         case library
         case originalTitle
         case overview
@@ -54,6 +57,7 @@ public struct SearchHit: Sendable, Codable, Hashable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(anime, forKey: .anime)
         try container.encodeIfPresent(library, forKey: .library)
         try container.encodeIfPresent(originalTitle, forKey: .originalTitle)
         try container.encodeIfPresent(overview, forKey: .overview)

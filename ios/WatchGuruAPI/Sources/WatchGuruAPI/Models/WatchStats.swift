@@ -9,6 +9,7 @@ import Foundation
 
 public struct WatchStats: Sendable, Codable, Hashable {
 
+    public var anime: Bucket?
     public var byDay: [DayBucket]?
     public var byGenre: [Bucket]
     public var byMonth: [MonthBucket]
@@ -26,7 +27,8 @@ public struct WatchStats: Sendable, Codable, Hashable {
     public var totalMinutes: Int64
     public var totalMovieViewings: Int64
 
-    public init(byDay: [DayBucket]? = nil, byGenre: [Bucket], byMonth: [MonthBucket], byService: [Bucket], byStatus: [String: Int64], currentStreakDays: Int, distinctTitles: Int64, firstWatchedAt: Date? = nil, lastWatchedAt: Date? = nil, longestStreakDays: Int, minutesLast30Days: Int64, minutesLast365Days: Int64, topTitles: [Bucket], totalEpisodeViewings: Int64, totalMinutes: Int64, totalMovieViewings: Int64) {
+    public init(anime: Bucket? = nil, byDay: [DayBucket]? = nil, byGenre: [Bucket], byMonth: [MonthBucket], byService: [Bucket], byStatus: [String: Int64], currentStreakDays: Int, distinctTitles: Int64, firstWatchedAt: Date? = nil, lastWatchedAt: Date? = nil, longestStreakDays: Int, minutesLast30Days: Int64, minutesLast365Days: Int64, topTitles: [Bucket], totalEpisodeViewings: Int64, totalMinutes: Int64, totalMovieViewings: Int64) {
+        self.anime = anime
         self.byDay = byDay
         self.byGenre = byGenre
         self.byMonth = byMonth
@@ -46,6 +48,7 @@ public struct WatchStats: Sendable, Codable, Hashable {
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
+        case anime
         case byDay
         case byGenre
         case byMonth
@@ -68,6 +71,7 @@ public struct WatchStats: Sendable, Codable, Hashable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(anime, forKey: .anime)
         try container.encodeIfPresent(byDay, forKey: .byDay)
         try container.encode(byGenre, forKey: .byGenre)
         try container.encode(byMonth, forKey: .byMonth)
