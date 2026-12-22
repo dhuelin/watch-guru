@@ -225,7 +225,7 @@ public class ImportService {
         List<String> warnings = new ArrayList<>(parsed.notes());
         switch (parsed.source()) {
             case IMDB -> {
-                if (rows.stream().anyMatch(r -> !r.row().isWatchlistOnly())) {
+                if (rows.stream().anyMatch(r -> !r.row().recordsNoViewing())) {
                     warnings.add(
                     "IMDb exports carry the date you rated a title, not the date you watched it. "
                             + "Imported entries will use the rating date.");
@@ -245,7 +245,7 @@ public class ImportService {
         }
         long undated = rows.stream()
                 .filter(r -> r.status() == MatchStatus.MATCHED && r.row().watchedAt() == null
-                        && !r.row().isWatchlistOnly())
+                        && !r.row().recordsNoViewing())
                 .count();
         if (undated > 0) {
             warnings.add(undated + " row(s) have no date. They will be recorded as watched today.");

@@ -3992,7 +3992,7 @@
           },
           "sourceRef" : {
             "type" : "string",
-            "maxLength" : 255,
+            "maxLength" : 1024,
             "minLength" : 0
           },
           "titleId" : {

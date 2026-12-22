@@ -10,7 +10,7 @@ import Foundation
 public struct ImportSelection: Sendable, Codable, Hashable {
 
     public static let ratingRule = NumericRule<Double>(minimum: 0.0, exclusiveMinimum: false, maximum: 10.0, exclusiveMaximum: false, multipleOf: nil)
-    public static let sourceRefRule = StringRule(minLength: 0, maxLength: 255, pattern: nil)
+    public static let sourceRefRule = StringRule(minLength: 0, maxLength: 1024, pattern: nil)
     public static let titleTextRule = StringRule(minLength: 0, maxLength: 512, pattern: nil)
     public var episodeId: Int64?
     public var rating: Double?

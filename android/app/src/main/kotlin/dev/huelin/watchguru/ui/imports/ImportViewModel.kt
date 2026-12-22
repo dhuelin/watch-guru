@@ -49,9 +49,25 @@ sealed interface ImportStage {
 }
 
 /** What the selected rows add up to, shown in place of a list of them. */
-data class ImportSummary(val episodes: Int, val shows: Int, val titles: Int, val watchlist: Int) {
-    val isEmpty: Boolean get() = episodes == 0 && titles == 0 && watchlist == 0
+data class ImportSummary(val episodes: Int, val shows: Int, val titles: Int, val watchlist: Int, val lists: Int = 0) {
+    val isEmpty: Boolean get() = episodes == 0 && titles == 0 && watchlist == 0 && lists == 0
 }
+
+/**
+ * The list a row goes on (#256), or null for any other row. The server
+ * marks such a row "list:<name, percent-encoded>:<ref>"; it records no
+ * viewing.
+ */
+fun importListName(sourceRef: String): String? {
+    if (!sourceRef.startsWith(LIST_REF_PREFIX)) return null
+    val end = sourceRef.indexOf(':', LIST_REF_PREFIX.length)
+    if (end < 0) return null
+    return runCatching {
+        java.net.URLDecoder.decode(sourceRef.substring(LIST_REF_PREFIX.length, end), Charsets.UTF_8).trim()
+    }.getOrNull()?.takeIf { it.isNotEmpty() }
+}
+
+private const val LIST_REF_PREFIX = "list:"
 
 /**
  * Counts only rows still selected, so switching one off in the list shows in
@@ -62,11 +78,13 @@ fun importSummary(rows: List<ImportRowResponse>, chosen: Map<String, Long>): Imp
     var episodes = 0
     var titles = 0
     var watchlist = 0
+    var lists = 0
     val shows = HashSet<Long>()
     for (row in rows) {
         val titleId = chosen[row.sourceRef] ?: continue
         when {
             row.sourceRef.startsWith("watchlist:") -> watchlist++
+            importListName(row.sourceRef) != null -> lists++
             row.episodeId != null -> {
                 episodes++
                 shows += titleId
@@ -74,7 +92,7 @@ fun importSummary(rows: List<ImportRowResponse>, chosen: Map<String, Long>): Imp
             else -> titles++
         }
     }
-    return ImportSummary(episodes = episodes, shows = shows.size, titles = titles, watchlist = watchlist)
+    return ImportSummary(episodes = episodes, shows = shows.size, titles = titles, watchlist = watchlist, lists = lists)
 }
 
 /**

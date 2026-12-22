@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
+import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
@@ -9,6 +10,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
+import com.dhuelin.dev.watchguru.tracking.lists.ListStore;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import org.springframework.stereotype.Service;
@@ -49,17 +51,20 @@ public class ImportWriter {
     private final WatchlistItemRepository items;
     private final TitleRepository titles;
     private final EpisodeRepository episodes;
+    private final ListStore lists;
     private final Clock clock;
 
     public ImportWriter(WatchlistService watchlist,
                         WatchlistItemRepository items,
                         TitleRepository titles,
                         EpisodeRepository episodes,
+                        ListStore lists,
                         Clock clock) {
         this.watchlist = watchlist;
         this.items = items;
         this.titles = titles;
         this.episodes = episodes;
+        this.lists = lists;
         this.clock = clock;
     }
 
@@ -74,6 +79,11 @@ public class ImportWriter {
         Title title = titles.findById(row.titleId()).orElse(null);
         if (title == null) {
             return false;
+        }
+
+        String listName = row.row().listName();
+        if (listName != null) {
+            return addToList(user, listName, title);
         }
 
         if (row.row().isWatchlistOnly()) {
@@ -143,6 +153,33 @@ public class ImportWriter {
         watchlist.logMovieWatched(user.getId(), title.getId(), watchedAt, null,
                 WatchOrigin.FILE_IMPORT, row.row().sourceRef());
         return true;
+    }
+
+    /**
+     * Puts the title on the user's list of that name, making the list the
+     * first time (#256). Nothing else changes: a list says "these belong
+     * together", not "I watched these" or "I want to". Rows arrive in the
+     * file's order, and each goes to the end, so the list keeps its order.
+     *
+     * @return false when it was already there (a second run of the same
+     *         file), or the limits on lists and items are reached
+     */
+    private boolean addToList(AppUser user, String listName, Title title) {
+        Instant now = clock.instant();
+        // Capped to the app's 100 characters when the row was read, so the
+        // preview showed this very name.
+        String name = listName;
+        Long listId = lists.idByName(user.getId(), name).orElse(null);
+        if (listId == null) {
+            if (lists.count(user.getId()) >= Requests.ListLimits.MAX_LISTS) {
+                return false;
+            }
+            listId = lists.create(user.getId(), name, null, now);
+        }
+        if (lists.itemCount(listId) >= Requests.ListLimits.MAX_ITEMS) {
+            return false;
+        }
+        return lists.add(listId, title.getId(), null, now);
     }
 
     /**

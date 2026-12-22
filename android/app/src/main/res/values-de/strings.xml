@@ -268,6 +268,7 @@
     <string name="import_matching">Titel werden zugeordnet… %1$d von %2$d</string>
     <string name="import_source_tv_time">einen TV-Time-Export</string>
     <string name="import_row_watchlist">Kommt auf deine Merkliste</string>
+    <string name="import_row_list">Kommt auf deine Liste „%1$s“</string>
     <string name="error_import_partial">Der Import wurde unterbrochen. Importiere dieselbe Datei noch einmal, um den Rest hinzuzufügen; nichts wird doppelt hinzugefügt.</string>
     <string name="import_committing_progress">Wird importiert… %1$d von %2$d</string>
     <string name="error_import_matching_stopped">Die Zuordnung wurde unterbrochen. Wähle die Datei noch einmal, um fortzufahren; es wurde noch nichts hinzugefügt.</string>
@@ -277,6 +278,7 @@
     <string name="import_summary_shows">Aus Serien</string>
     <string name="import_summary_titles">Titel</string>
     <string name="import_summary_watchlist">Für die Merkliste</string>
+    <string name="import_summary_lists">Für deine Listen</string>
     <string name="import_hide_list">Liste ausblenden</string>
     <string name="import_review_list">Liste ansehen (%1$d)</string>
     <string name="import_show_list">Liste anzeigen</string>
