@@ -332,6 +332,11 @@ struct TitleDetailView: View {
                     .font(.subheadline)
                 }
 
+                // When the next episode arrives, for a series still airing (#384).
+                if let next = model.seasons.flatMap({ NextAiring.find(in: $0.seasons) }) {
+                    NextAiringLine(next: next)
+                }
+
                 // Status and rating, for a title already in the library.
                 if title.library != nil {
                     libraryEntry(title: title, model: model)
