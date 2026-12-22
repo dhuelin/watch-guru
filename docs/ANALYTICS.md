@@ -48,7 +48,7 @@ rating: never a title, an id, a search term or a handle. Buckets: results
 | `recommendation_opened` | A recommendation from someone opened | `source` = `friend` (`app` is kept for suggestions the app makes itself, none yet) |
 | `user_followed` | A follow (or follow request) sent | – |
 | `share` (Google's standard, without an item id) | A link handed to the target picked in the share sheet | `content_type` = `title` / `profile` / `list` (`title` is iOS only for now: Android has no title share yet) |
-| `share_card` | A share card handed to the target picked in the share sheet (#257) | `card_type` = `stats` / `favourites` / `log` |
+| `share_card` | A share card handed to the target picked in the share sheet (#257) | `card_type` = `stats` / `favourites` / `log` / `monthly_wrap` |
 | `notification_opened` | The app opened from a push (iOS only until Android has push, #37) | `type` = `new_episode` / `other` |
 | `settings_changed` | Region, streaming services, notifications changed. The app language is the system's setting, so it is a user property instead | `setting` = `region` / `streaming_services` / `notifications` |
 | `error_shown` | An error the person saw, counted each time it shows (a screen that fails twice counts twice) | `area` = `sign_in`, `sync`, `import`, `network` (a screen that could not load) |

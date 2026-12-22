@@ -1016,4 +1016,8 @@
     <string name="crash_reports_title">Absturzberichte senden</string>
     <string name="crash_reports_detail">Wenn Watch Guru abstürzt oder etwas schiefgeht, hilft ein Bericht, den Fehler zu beheben. Er enthält weder dein Konto noch, was du schaust.</string>
     <string name="profile_group_privacy">Datenschutz</string>
+    <string name="wrap_title">Dein %1$s</string>
+    <string name="wrap_hide">Ausblenden</string>
+    <string name="wrap_share_heading">Mein %1$s</string>
+    <string name="wrap_share_message">Mein %1$s auf Watch Guru.</string>
 </resources>

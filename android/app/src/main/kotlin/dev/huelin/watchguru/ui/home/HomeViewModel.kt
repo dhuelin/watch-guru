@@ -3,12 +3,14 @@ package dev.huelin.watchguru.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.api.models.MonthlyWrapResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.data.WrapStore
 import dev.huelin.watchguru.data.retryingFirstLoad
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
@@ -18,14 +20,43 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repository: OfflineRepository,
     private val network: WatchGuruRepository,
+    private val wrapStore: WrapStore,
     profileEvents: ProfileEvents,
 ) : ViewModel() {
+
+    /**
+     * Last month in one card (#257), in a month's first week only; null
+     * otherwise, once hidden, or when nothing was watched.
+     */
+    private val _wrap = MutableStateFlow<MonthlyWrapResponse?>(null)
+    val wrap: StateFlow<MonthlyWrapResponse?> = _wrap.asStateFlow()
+
+    /** A failure just shows no card: it is a bonus, not the screen. */
+    private fun loadWrap() {
+        if (!WrapStore.isShown(LocalDate.now())) {
+            _wrap.value = null
+            return
+        }
+        viewModelScope.launch {
+            val fetched = (network.monthlyWrap() as? ApiResult.Success)?.value
+            _wrap.value = fetched?.takeIf {
+                it.titles > 0 && WrapStore.key(it.year, it.month) != wrapStore.dismissed
+            }
+        }
+    }
+
+    fun dismissWrap() {
+        val shown = _wrap.value ?: return
+        wrapStore.dismiss(shown.year, shown.month)
+        _wrap.value = null
+    }
 
     private val _upNext = MutableStateFlow<UiState<List<UpNextResponse>>>(UiState.Loading)
     val upNext: StateFlow<UiState<List<UpNextResponse>>> = _upNext.asStateFlow()
@@ -51,6 +82,7 @@ class HomeViewModel @Inject constructor(
 
     init {
         refresh()
+        loadWrap()
         // The taste setup (and region changes) can add to the library from
         // outside this screen; reload rather than show the old list.
         viewModelScope.launch { profileEvents.changes.drop(1).collect { refresh() } }
@@ -73,6 +105,8 @@ class HomeViewModel @Inject constructor(
             return
         }
         refresh()
+        // A new month may have begun since the app was last in front.
+        loadWrap()
     }
 
     /**

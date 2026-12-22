@@ -73,7 +73,9 @@ data class UsageEvent private constructor(val eventName: String, val params: Map
     enum class ShareContent(val value: String) { TITLE("title"), PROFILE("profile"), LIST("list") }
 
     /** The share cards (#257). */
-    enum class CardType(val value: String) { STATS("stats"), FAVOURITES("favourites"), LOG("log") }
+    enum class CardType(val value: String) {
+        STATS("stats"), FAVOURITES("favourites"), LOG("log"), MONTHLY_WRAP("monthly_wrap")
+    }
 
     /** Where "Where to watch" sends the person; JustWatch is the only source. */
     enum class Provider(val value: String) { JUSTWATCH("justwatch") }

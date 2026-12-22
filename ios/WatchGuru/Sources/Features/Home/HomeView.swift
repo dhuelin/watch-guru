@@ -14,6 +14,8 @@ struct HomeView: View {
     @State private var comingUp: ComingUpModel?
     /// Up next or Coming up, remembered per device like Coming up's layout.
     @AppStorage("home.section") private var section = HomeSection.upNext
+    /// The month whose wrap card was hidden ("2026-11"), so it stays hidden (#257).
+    @AppStorage("home.wrapDismissed") private var wrapDismissed = ""
     /// The series the user chose, the same state at both widths: shown beside
     /// the list at regular width, pushed at compact width. Shared so that
     /// resizing a window across the boundary keeps where the user was instead
@@ -147,7 +149,9 @@ struct HomeView: View {
                     seenWatchRevision = session.watchRevision
                 }
                 model = created
+                async let wrap: Void = created.loadWrap(dismissed: wrapDismissed)
                 await created.load()
+                await wrap
             } else if let model, case .loading = model.state {
                 // A first load cut short (the screen went away, or the app
                 // went inactive for a launch prompt) is tried again (#298).
@@ -170,7 +174,11 @@ struct HomeView: View {
         // appearance is not loaded twice.
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
-            if let model { Task { await model.load() } }
+            if let model {
+                Task { await model.load() }
+                // A new month may have begun since the app was last in front.
+                Task { await model.loadWrap(dismissed: wrapDismissed) }
+            }
             if let comingUp { Task { await comingUp.load() } }
         }
         // Plex, Jellyfin, Emby and Trakt record episodes on the server while
@@ -196,6 +204,23 @@ struct HomeView: View {
     /// place and hid it until a pull to refresh, as it did on Library (#118).
     /// Now the title shows, the switcher sits under it and scrolls away with
     /// the content, and the title collapses into the bar on scroll.
+    /// The switcher, with last month's wrap under it in a month's first week.
+    private func upNextHeader(_ model: HomeModel) -> some View {
+        VStack(spacing: 12) {
+            sectionPicker
+            if let wrap = model.wrap {
+                wrapCard(wrap, model: model)
+            }
+        }
+    }
+
+    private func wrapCard(_ wrap: MonthlyWrapResponse, model: HomeModel) -> some View {
+        MonthlyWrapCard(wrap: wrap) {
+            wrapDismissed = MonthlyWrapCard.key(wrap)
+            withAnimation { model.dismissWrap() }
+        }
+    }
+
     private var sectionPicker: some View {
         Picker("Home", selection: $section) {
             Text("Up Next").tag(HomeSection.upNext)
@@ -219,6 +244,12 @@ struct HomeView: View {
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .listSectionSeparator(.hidden)
+                    if let wrap = model.wrap {
+                        wrapCard(wrap, model: model)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
                     rows(entries, model: model)
                 }
                 .cardList()
@@ -226,11 +257,11 @@ struct HomeView: View {
                 .contentMargins(.top, 8, for: .scrollContent)
                 .pullToRefresh { await model.load() }
             } else {
-                UpNextShelves(entries: entries, model: model, header: sectionPicker)
+                UpNextShelves(entries: entries, model: model, header: upNextHeader(model))
                     .pullToRefresh { await model.load() }
             }
         } else {
-            HomeStateScroll(header: sectionPicker) {
+            HomeStateScroll(header: upNextHeader(model)) {
                 switch model.state {
                 case .loading:
                     SkeletonList()

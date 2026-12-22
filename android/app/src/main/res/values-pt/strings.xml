@@ -1101,4 +1101,8 @@
     <string name="crash_reports_title">Compartilhar relatórios de falhas</string>
     <string name="crash_reports_detail">Se o Watch Guru travar ou algo der errado, um relatório ajuda a corrigir o problema. Ele nunca inclui sua conta nem o que você assiste.</string>
     <string name="profile_group_privacy">Privacidade</string>
+    <string name="wrap_title">Seu %1$s</string>
+    <string name="wrap_hide">Ocultar</string>
+    <string name="wrap_share_heading">Meu %1$s</string>
+    <string name="wrap_share_message">Meu %1$s no Watch Guru.</string>
 </resources>

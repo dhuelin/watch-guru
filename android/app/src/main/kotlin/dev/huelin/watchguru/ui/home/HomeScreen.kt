@@ -74,6 +74,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.MonthlyWrapResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.ui.components.CheckCircleButton
 import dev.huelin.watchguru.ui.components.ErrorView
@@ -116,6 +117,7 @@ fun HomeScreen(
     val comingUp by comingUpViewModel.state.collectAsStateWithLifecycle()
     val window by comingUpViewModel.window.collectAsStateWithLifecycle()
     val marking by viewModel.marking.collectAsStateWithLifecycle()
+    val wrap by viewModel.wrap.collectAsStateWithLifecycle()
     val lastMarked by viewModel.lastMarked.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -238,6 +240,8 @@ fun HomeScreen(
             when {
                 content != null -> UpNextShelves(
                     entries = content,
+                    wrap = wrap,
+                    onDismissWrap = viewModel::dismissWrap,
                     marking = marking,
                     onOpen = { onOpenTitle(TitleId(it.titleId)) },
                     onMarkWatched = viewModel::markWatched,
@@ -254,10 +258,16 @@ fun HomeScreen(
                 }
 
                 else -> PullScrollable {
-                    FullScreenMessage(
-                        icon = Icons.Outlined.PlayCircle,
-                        message = stringResource(R.string.empty_up_next),
-                    )
+                    Column {
+                        // Last month's wrap still shows with nothing on the go.
+                        wrap?.let {
+                            MonthlyWrapCard(it, onDismiss = viewModel::dismissWrap, modifier = Modifier.padding(16.dp))
+                        }
+                        FullScreenMessage(
+                            icon = Icons.Outlined.PlayCircle,
+                            message = stringResource(R.string.empty_up_next),
+                        )
+                    }
                 }
             }
         }
@@ -335,6 +345,8 @@ private const val QUIET_REFRESH_MILLIS = 120_000L
 @Composable
 private fun UpNextShelves(
     entries: List<UpNextResponse>,
+    wrap: MonthlyWrapResponse?,
+    onDismissWrap: () -> Unit,
     marking: Set<Long>,
     onOpen: (UpNextResponse) -> Unit,
     onMarkWatched: (UpNextResponse, UsageEvent.EpisodeSource) -> Unit,
@@ -347,6 +359,12 @@ private fun UpNextShelves(
         modifier = modifier,
         contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
     ) {
+        // Last month in one card, in a month's first week (#257).
+        if (wrap != null) {
+            item(key = "wrap") {
+                MonthlyWrapCard(wrap, onDismiss = onDismissWrap, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+        }
         item(key = "hero-title") {
             ShelfTitle(
                 text = stringResource(R.string.shelf_continue_watching),

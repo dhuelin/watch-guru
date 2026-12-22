@@ -10,6 +10,10 @@ final class HomeModel {
     /// Title ids with a mark in flight, so one card can be busy without the rest.
     private(set) var marking: Set<Int64> = []
 
+    /// Last month in one card (#257), early in a month only; nil otherwise,
+    /// once dismissed, or when nothing was watched.
+    private(set) var wrap: MonthlyWrapResponse?
+
     private let client: WatchGuruClient
     private let offline: OfflineClient
     /// Called after a mark the server accepted, so other screens can catch up.
@@ -80,6 +84,25 @@ final class HomeModel {
     /// Progress is re-read afterwards rather than guessed, because the server
     /// decides what "next" is and the card must not claim otherwise.
     /// - Parameter source: a button on Up Next, or a swipe on its row.
+    /// Fetches last month's wrap in the first week of a month, unless that
+    /// month's card was dismissed. A failure just shows no card.
+    func loadWrap(dismissed: String, today: Date = .now, calendar: Calendar = .current) async {
+        guard MonthlyWrapCard.isShown(on: today, calendar: calendar) else {
+            wrap = nil
+            return
+        }
+        guard let fetched = try? await client.monthlyWrap(), fetched.titles > 0,
+              MonthlyWrapCard.key(fetched) != dismissed else {
+            wrap = nil
+            return
+        }
+        wrap = fetched
+    }
+
+    func dismissWrap() {
+        wrap = nil
+    }
+
     func markWatched(_ entry: UpNextResponse, source: UsageAnalytics.EpisodeSource = .upNext) async {
         guard !marking.contains(entry.titleId) else { return }
 

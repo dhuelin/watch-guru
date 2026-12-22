@@ -39,6 +39,7 @@ import dev.huelin.watchguru.api.models.TraktStatusResponse
 import dev.huelin.watchguru.api.models.SeasonsResponse
 import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
+import dev.huelin.watchguru.api.models.MonthlyWrapResponse
 import dev.huelin.watchguru.api.models.SearchResponse
 import dev.huelin.watchguru.api.models.TitleProgress
 import dev.huelin.watchguru.api.models.TitleResponse
@@ -216,6 +217,9 @@ class WatchGuruRepository(
      * @param period which slice of the history every figure is about; streaks
      *   are always whole-history, whatever this says
      */
+    /** Last calendar month in one card (#257). */
+    suspend fun monthlyWrap(): ApiResult<MonthlyWrapResponse> = call { history.getMonthlyWrap() }
+
     suspend fun stats(
         months: Int = 12,
         period: WatchHistoryControllerApi.PeriodGetStats = WatchHistoryControllerApi.PeriodGetStats.ALL_TIME,
