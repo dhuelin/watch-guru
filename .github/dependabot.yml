@@ -28,11 +28,11 @@ updates:
           - "org.jetbrains.kotlin.*"
           - "com.google.devtools.ksp*"
           - "androidx.compose*"
+        update-types: ["minor", "patch"]
       libraries:
         patterns:
           - "*"
-    # No major versions: those change APIs (AGP 9, Retrofit 3, OkHttp 5) and
-    # are done by hand in their own PR, not in a weekly batch.
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+        update-types: ["minor", "patch"]
+    # Major versions stay out of the weekly groups: they change APIs (AGP 9,
+    # Retrofit 3, OkHttp 5), so each comes as a PR of its own. Not ignored:
+    # the Compose BOM is versioned by date, so every new year looks "major".
