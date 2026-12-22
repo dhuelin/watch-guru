@@ -30,6 +30,7 @@ All URIs are relative to *http://localhost*
 
 Class | Method | HTTP request | Description
 ------------ | ------------- | ------------- | -------------
+*AppConfigControllerAPI* | [**getAppConfig**](docs/AppConfigControllerAPI.md#getappconfig) | **GET** /api/v1/app-config | Oldest and recommended app version per platform; public
 *AuthenticationAPI* | [**createSession**](docs/AuthenticationAPI.md#createsession) | **POST** /api/v1/auth/session | Exchange a provider ID token for a session
 *AuthenticationAPI* | [**endSession**](docs/AuthenticationAPI.md#endsession) | **POST** /api/v1/auth/logout | Revoke a session
 *AuthenticationAPI* | [**refreshSession**](docs/AuthenticationAPI.md#refreshsession) | **POST** /api/v1/auth/refresh | Exchange a refresh token for a new session
@@ -154,6 +155,8 @@ Class | Method | HTTP request | Description
  - [AddListItem](docs/AddListItem.md)
  - [AddToWatchlist](docs/AddToWatchlist.md)
  - [AnswerQuiz](docs/AnswerQuiz.md)
+ - [AppConfigResponse](docs/AppConfigResponse.md)
+ - [AppVersionResponse](docs/AppVersionResponse.md)
  - [AvailabilityResponse](docs/AvailabilityResponse.md)
  - [Bucket](docs/Bucket.md)
  - [BulkMarkResponse](docs/BulkMarkResponse.md)

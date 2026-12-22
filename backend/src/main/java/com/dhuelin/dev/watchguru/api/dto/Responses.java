@@ -1194,4 +1194,22 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant updatedAt
     ) {
     }
+
+    /** The app versions the backend still serves (#327), for each platform. */
+    public record AppConfigResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AppVersionResponse ios,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AppVersionResponse android
+    ) {
+    }
+
+    /** One platform's versions; a missing value means any version is fine. */
+    public record AppVersionResponse(
+            @Schema(description = "Below this, the app must be updated before it can be used.", example = "1.2.0")
+            String minimumVersion,
+            @Schema(description = "Below this, the app suggests updating, once per version.", example = "1.3.0")
+            String recommendedVersion,
+            @Schema(description = "Where to update; absent to use the app's own store link.")
+            String storeUrl
+    ) {
+    }
 }

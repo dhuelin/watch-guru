@@ -1045,6 +1045,12 @@
     <string name="crash_reports_title">Absturzberichte senden</string>
     <string name="crash_reports_detail">Wenn Watch Guru abstürzt oder etwas schiefgeht, hilft ein Bericht, den Fehler zu beheben. Er enthält weder dein Konto noch, was du schaust.</string>
     <string name="profile_group_privacy">Datenschutz</string>
+    <string name="update_required_title">Watch Guru aktualisieren</string>
+    <string name="update_required_body">Diese Version von Watch Guru funktioniert nicht mehr. Aktualisiere sie, um weiter festzuhalten, was du schaust. Deine Bibliothek bleibt erhalten.</string>
+    <string name="action_update">Aktualisieren</string>
+    <string name="update_available_title">Update verfügbar</string>
+    <string name="update_available_body">Eine neuere Version von Watch Guru ist da, mit Fehlerbehebungen und Verbesserungen.</string>
+    <string name="action_not_now">Nicht jetzt</string>
     <string name="wrap_title">Dein %1$s</string>
     <string name="wrap_hide">Ausblenden</string>
     <string name="wrap_share_heading">Mein %1$s</string>

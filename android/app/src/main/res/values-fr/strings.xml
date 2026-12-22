@@ -1133,6 +1133,12 @@
     <string name="crash_reports_title">Partager les rapports de plantage</string>
     <string name="crash_reports_detail">Si Watch Guru plante ou si quelque chose ne va pas, un rapport aide à corriger le problème. Il n\'inclut jamais votre compte ni ce que vous regardez.</string>
     <string name="profile_group_privacy">Confidentialité</string>
+    <string name="update_required_title">Mettre à jour Watch Guru</string>
+    <string name="update_required_body">Cette version de Watch Guru ne fonctionne plus. Mettez-la à jour pour continuer à suivre ce que vous regardez. Votre bibliothèque est conservée.</string>
+    <string name="action_update">Mettre à jour</string>
+    <string name="update_available_title">Mise à jour disponible</string>
+    <string name="update_available_body">Une version plus récente de Watch Guru est disponible, avec des corrections et des améliorations.</string>
+    <string name="action_not_now">Pas maintenant</string>
     <string name="wrap_title">Votre %1$s</string>
     <string name="wrap_hide">Masquer</string>
     <string name="wrap_share_heading">Mon %1$s</string>

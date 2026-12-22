@@ -15,6 +15,7 @@ struct WatchGuruApp: App {
     /// Ad consent and the ads SDK, once per launch (docs/ADS.md).
     @State private var ads = AdsConsent()
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
+    @Environment(\.scenePhase) private var scenePhase
 
     /// The appearance actually applied: the user's choice, except on the
     /// welcome, which is always dark because the logo is drawn for it.
@@ -37,18 +38,47 @@ struct WatchGuruApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                // Everything behind the token. Showing the tab bar first and
-                // then 401-ing on every screen would be a worse first launch
-                // than a sign-in screen.
-                switch session.signIn.state {
-                case .signedIn:
-                    RootView()
-                        .environment(session)
-                        .environment(ads)
-                case .checking:
-                    ProgressView()
-                case .signedOut, .signingIn, .failed:
-                    SignInView(model: session.signIn)
+                // A version the backend no longer serves shows nothing else
+                // (#327): every other screen would fail one by one.
+                if case .required(let storeURL) = session.update.need {
+                    UpdateRequiredView(storeURL: storeURL)
+                } else {
+                    // Everything behind the token. Showing the tab bar first and
+                    // then 401-ing on every screen would be a worse first launch
+                    // than a sign-in screen.
+                    switch session.signIn.state {
+                    case .signedIn:
+                        RootView()
+                            .environment(session)
+                            .environment(ads)
+                    case .checking:
+                        ProgressView()
+                    case .signedOut, .signingIn, .failed:
+                        SignInView(model: session.signIn)
+                    }
+                }
+            }
+            // A newer version is recommended: asked once per version (#327).
+            // The URL is handed to the buttons when the alert appears, so a
+            // tap never depends on the order SwiftUI clears the binding in;
+            // both buttons dismiss, so the binding's setter does nothing.
+            .alert(
+                "Update available",
+                isPresented: Binding(get: { session.update.recommendedStoreURL != nil }, set: { _ in }),
+                presenting: session.update.recommendedStoreURL
+            ) { storeURL in
+                Button("Update") {
+                    UIApplication.shared.open(storeURL)
+                    session.update.dismissRecommendation()
+                }
+                Button("Not now", role: .cancel) { session.update.dismissRecommendation() }
+            } message: { _ in
+                Text("A newer version of Watch Guru is ready, with fixes and improvements.")
+            }
+            // At launch and each time the app comes back, at most hourly.
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active {
+                    Task { await session.update.checkIfDue() }
                 }
             }
             // At the root, sign-in included, so the choice made in Profile
@@ -94,6 +124,10 @@ struct WatchGuruApp: App {
 final class Session {
 
     let client: WatchGuruClient
+    /// The calls made without a session: sign-in, renewal, and the update check.
+    let sessions: SessionClient
+    /// Whether this app version is still served (#327).
+    let update: AppUpdate
     let offline: OfflineClient
     let tokens: TokenStore
     let signIn: SignInModel
@@ -167,6 +201,8 @@ final class Session {
     ) {
         self.tokens = tokens
         let sessions = SessionClient(baseURL: baseURL)
+        self.sessions = sessions
+        self.update = AppUpdate(sessions: sessions)
         let client = WatchGuruClient(baseURL: baseURL, tokens: tokens, sessions: sessions)
         self.client = client
 

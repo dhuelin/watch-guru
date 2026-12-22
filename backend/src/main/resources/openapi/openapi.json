@@ -17,6 +17,26 @@
     "name" : "Authentication"
   } ],
   "paths" : {
+    "/api/v1/app-config" : {
+      "get" : {
+        "operationId" : "getAppConfig",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppConfigResponse"
+                }
+              }
+            },
+            "description" : "The versions; a missing value means any version is fine"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Oldest and recommended app version per platform; public",
+        "tags" : [ "app-config-controller" ]
+      }
+    },
     "/api/v1/auth/logout" : {
       "post" : {
         "description" : "Revokes the refresh token and every token descended from the same sign-in. Succeeds even if the token was already invalid.",
@@ -3279,6 +3299,37 @@
           }
         },
         "required" : [ "answers" ]
+      },
+      "AppConfigResponse" : {
+        "type" : "object",
+        "properties" : {
+          "android" : {
+            "$ref" : "#/components/schemas/AppVersionResponse"
+          },
+          "ios" : {
+            "$ref" : "#/components/schemas/AppVersionResponse"
+          }
+        },
+        "required" : [ "android", "ios" ]
+      },
+      "AppVersionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "minimumVersion" : {
+            "type" : "string",
+            "description" : "Below this, the app must be updated before it can be used.",
+            "example" : "1.2.0"
+          },
+          "recommendedVersion" : {
+            "type" : "string",
+            "description" : "Below this, the app suggests updating, once per version.",
+            "example" : "1.3.0"
+          },
+          "storeUrl" : {
+            "type" : "string",
+            "description" : "Where to update; absent to use the app's own store link."
+          }
+        }
       },
       "AvailabilityResponse" : {
         "type" : "object",
