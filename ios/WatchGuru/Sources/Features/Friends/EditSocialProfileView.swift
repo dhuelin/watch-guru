@@ -182,7 +182,7 @@ struct EditSocialProfileView: View {
                 // Once the page is saved as on, the link is one tap away.
                 if webProfile, original?.webProfile == true, status.profile?.hidden != true,
                    let own = status.profile, let url = WebProfile.url(handle: own.handle) {
-                    ShareLink(item: url) {
+                    ShareLink(item: CountedShareLink(url: url, content: .profile), preview: SharePreview(own.handle)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Label("Share profile", systemImage: "square.and.arrow.up")
                             Text(verbatim: url.absoluteString.replacingOccurrences(of: "https://", with: ""))

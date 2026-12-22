@@ -19,16 +19,25 @@ import retrofit2.Response
 class TasteRepository(
     private val api: TasteControllerApi,
     private val io: CoroutineDispatcher,
+    /** Told about swipes and onboarding, for analytics (docs/ANALYTICS.md). */
+    private val usage: UsageReporter = UsageReporter.NONE,
 ) {
 
-    suspend fun profile(): ApiResult<TasteProfileResponse> = call { api.getTasteProfile() }
+    suspend fun profile(): ApiResult<TasteProfileResponse> = call { api.getTasteProfile() }.also { result ->
+        if (result is ApiResult.Success) {
+            usage.setProperty(UsageEvent.UserProperty.ONBOARDED, if (result.value.onboardedAt == null) "no" else "yes")
+        }
+    }
 
     suspend fun deck(count: Int = 10): ApiResult<List<TasteCard>> = when (val result = call { api.getTasteDeck(count) }) {
         is ApiResult.Success -> ApiResult.Success(result.value.cards)
         is ApiResult.Failure -> result
     }
 
-    suspend fun swipe(swipe: TasteSwipe): ApiResult<TasteSwipeResponse> = call { api.recordTasteSwipe(swipe) }
+    suspend fun swipe(swipe: TasteSwipe): ApiResult<TasteSwipeResponse> = call { api.recordTasteSwipe(swipe) }.also {
+        // "Still watching?" sends the same swipe again with a flag: one swipe.
+        if (it is ApiResult.Success && swipe.stillWatching != true) usage.log(UsageEvent.tasteSwipe(swipe.verdict.value))
+    }
 
     suspend fun undo(titleType: TasteCard.TitleType, providerId: Long): ApiResult<Unit> =
         call { api.undoTasteSwipe(titleType.value, providerId) }

@@ -115,7 +115,7 @@ struct ShareCardFile: Transferable, Sendable {
             guard let data = await card.make() else { throw RenderFailed() }
             // Counted here, not on the tap: a real share, however it was
             // started (VoiceOver, keyboard), and not a cancelled sheet.
-            UsageAnalytics.sharedCard(card.kind)
+            UsageAnalytics.log(.shareCard(card.kind))
             return data
         }
     }

@@ -77,7 +77,11 @@ struct ListDetailView: View {
                         Menu {
                             Section {
                                 if let token = list.shareToken, let url = DeepLinks.sharedListURL(token: token) {
-                                    ShareLink(item: url, subject: Text(verbatim: list.name)) {
+                                    ShareLink(
+                                        item: CountedShareLink(url: url, content: .list),
+                                        subject: Text(verbatim: list.name),
+                                        preview: SharePreview(list.name)
+                                    ) {
                                         Label("Share list", systemImage: "square.and.arrow.up")
                                     }
                                     Button("Stop sharing", systemImage: "person.crop.circle.badge.xmark", role: .destructive) {
@@ -123,7 +127,7 @@ struct ListDetailView: View {
             Text("Anyone signed in to Watch Guru who has the link can see this list, its notes, and your Friends name and handle. You can stop sharing at any time.")
         }
         .sheet(item: $sharing) { item in
-            ActivitySheet(items: [item.url])
+            ActivitySheet(items: [item.url]) { UsageAnalytics.log(.share(.list)) }
                 .ignoresSafeArea()
         }
         .confirmationDialog("Stop sharing this list?", isPresented: $confirmingStopSharing, titleVisibility: .visible) {
@@ -233,9 +237,16 @@ struct ShareItem: Identifiable {
 /// needs its item up front.
 struct ActivitySheet: UIViewControllerRepresentable {
     let items: [Any]
+    /// Called when the person shared to a target, not when they cancelled.
+    var onShared: (() -> Void)?
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let onShared = onShared
+        controller.completionWithItemsHandler = { _, completed, _, _ in
+            if completed { onShared?() }
+        }
+        return controller
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}

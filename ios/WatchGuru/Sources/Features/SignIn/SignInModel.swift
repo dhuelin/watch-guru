@@ -109,7 +109,7 @@ final class SignInModel {
             return
         }
 
-        guard await startSession(
+        guard let newAccount = await startSession(
             providerToken: token,
             nonce: nonce,
             // Apple accepted the user, we did not. Almost always a
@@ -130,7 +130,7 @@ final class SignInModel {
             _ = try? await client.updateProfile(UpdateProfile(displayName: formatted))
         }
 
-        UsageAnalytics.signedIn(method: "apple")
+        UsageAnalytics.signedIn(method: "apple", newAccount: newAccount)
         state = .signedIn
         await onSignedIn?()
     }
@@ -163,13 +163,13 @@ final class SignInModel {
             return
         }
 
-        guard await startSession(
+        guard let newAccount = await startSession(
             providerToken: token,
             nonce: nonce,
             failure: String(localized: "Signed in with Google, but Watch Guru couldn't start a session. Please try again.")
         ) else { return }
 
-        UsageAnalytics.signedIn(method: "google")
+        UsageAnalytics.signedIn(method: "google", newAccount: newAccount)
         state = .signedIn
         await onSignedIn?()
     }
@@ -181,7 +181,7 @@ final class SignInModel {
         pendingNonce = nil
         state = .signingIn
         do {
-            tokens.save(try await sessions.exchange(providerToken: providerToken, nonce: nonce.raw))
+            tokens.save(try await sessions.exchange(providerToken: providerToken, nonce: nonce.raw).tokens)
         } catch {
             state = .failed("The local backend refused the test sign-in. Is tools/dev-backend.sh running? (\(error.localizedDescription))") // not copy
             return
@@ -200,16 +200,18 @@ final class SignInModel {
     /// about an hour and cannot be renewed without putting its sheet in front
     /// of the user again; what this stores refreshes silently for thirty days.
     ///
-    /// - Returns: whether a session now exists. On `false` the state already
-    ///   carries `failure`.
-    private func startSession(providerToken: String, nonce: SignInNonce, failure: String) async -> Bool {
+    /// - Returns: nil if no session exists, and the state already carries
+    ///   `failure`; else whether this sign-in created the account.
+    private func startSession(providerToken: String, nonce: SignInNonce, failure: String) async -> Bool? {
         state = .signingIn
         do {
-            tokens.save(try await sessions.exchange(providerToken: providerToken, nonce: nonce.raw))
-            return true
+            let session = try await sessions.exchange(providerToken: providerToken, nonce: nonce.raw)
+            tokens.save(session.tokens)
+            return session.newAccount
         } catch {
             state = .failed(failure)
-            return false
+            UsageAnalytics.logOnceConsented(.errorShown(.signIn))
+            return nil
         }
     }
 

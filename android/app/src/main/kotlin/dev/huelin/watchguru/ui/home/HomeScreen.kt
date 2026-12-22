@@ -91,6 +91,7 @@ import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.components.markAction
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.card
+import dev.huelin.watchguru.data.UsageEvent
 import kotlinx.coroutines.delay
 
 /**
@@ -322,7 +323,7 @@ private fun UpNextShelves(
     entries: List<UpNextResponse>,
     marking: Set<Long>,
     onOpen: (UpNextResponse) -> Unit,
-    onMarkWatched: (UpNextResponse) -> Unit,
+    onMarkWatched: (UpNextResponse, UsageEvent.EpisodeSource) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val hero = entries.take(HERO_COUNT)
@@ -355,7 +356,7 @@ private fun UpNextShelves(
                             entry = entry,
                             busy = entry.titleId in marking,
                             onOpen = { onOpen(entry) },
-                            onMarkWatched = { onMarkWatched(entry) },
+                            onMarkWatched = { onMarkWatched(entry, UsageEvent.EpisodeSource.UP_NEXT) },
                             modifier = Modifier.width(cardWidth),
                         )
                     }
@@ -376,7 +377,8 @@ private fun UpNextShelves(
                     first = index == 0,
                     last = index == queue.lastIndex,
                     onOpen = { onOpen(entry) },
-                    onMarkWatched = { onMarkWatched(entry) },
+                    onMarkWatched = { onMarkWatched(entry, UsageEvent.EpisodeSource.UP_NEXT) },
+                    onSwiped = { onMarkWatched(entry, UsageEvent.EpisodeSource.SWIPE) },
                 )
             }
         }
@@ -494,6 +496,7 @@ private fun UpNextQueueRow(
     last: Boolean,
     onOpen: () -> Unit,
     onMarkWatched: () -> Unit,
+    onSwiped: () -> Unit,
 ) {
     val markLabel = stringResource(R.string.cd_mark_next_episode, entry.nextEpisodeCode, entry.primaryTitle)
     val corner = 18.dp
@@ -507,7 +510,7 @@ private fun UpNextQueueRow(
     // call as the button, so it gets the same undo snackbar.
     SwipeToMark(
         enabled = !busy,
-        onSwipe = onMarkWatched,
+        onSwipe = onSwiped,
         shape = shape,
         modifier = Modifier.padding(horizontal = 16.dp),
     ) {

@@ -4937,6 +4937,9 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "newAccount" : {
+            "type" : "boolean"
+          },
           "refreshToken" : {
             "type" : "string"
           },

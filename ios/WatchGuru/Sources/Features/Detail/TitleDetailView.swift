@@ -93,7 +93,11 @@ struct TitleDetailView: View {
             // the one public page every title has. Last, as the HIG places Share.
             if case .content(let title) = model?.state, let url = Self.shareURL(for: title) {
                 ToolbarItem(placement: .primaryAction) {
-                    ShareLink(item: url, subject: Text(verbatim: title.primaryTitle)) {
+                    ShareLink(
+                        item: CountedShareLink(url: url, content: .title),
+                        subject: Text(verbatim: title.primaryTitle),
+                        preview: SharePreview(title.primaryTitle)
+                    ) {
                         Label("Share", systemImage: "square.and.arrow.up")
                     }
                 }

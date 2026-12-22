@@ -139,6 +139,7 @@ class OfflineRepository(
     suspend fun markEpisodeWatched(
         episodeId: Long,
         titleId: Long,
+        source: UsageEvent.EpisodeSource,
         onSent: (eventId: Long) -> Unit = {},
     ): Written {
         val watchedAt = clock()
@@ -154,7 +155,7 @@ class OfflineRepository(
             )
         )
         if (result is ApiResult.Success) onSent(result.value.id)
-        return write(result, UsageEvent.EPISODE_WATCHED) { id ->
+        return write(result, UsageEvent.episodeWatched(source)) { id ->
             PendingMutation.MarkEpisodeWatched(
                 id = id,
                 episodeId = episodeId,
@@ -194,8 +195,11 @@ class OfflineRepository(
         }
     }
 
-    suspend fun unmarkEpisode(episodeId: Long): Written =
-        write(network.unmarkEpisode(episodeId)) { id -> PendingMutation.UnmarkEpisode(id, episodeId) }
+    /** @param counted false for an undo, which takes back a mark rather than unwatching. */
+    suspend fun unmarkEpisode(episodeId: Long, counted: Boolean = false): Written =
+        write(network.unmarkEpisode(episodeId), if (counted) UsageEvent.EPISODE_UNWATCHED else null) { id ->
+            PendingMutation.UnmarkEpisode(id, episodeId)
+        }
 
     suspend fun markWatchedUpTo(episodeId: Long): Written =
         write(network.markWatchedUpTo(episodeId), UsageEvent.EPISODES_CAUGHT_UP) { id ->
@@ -203,19 +207,49 @@ class OfflineRepository(
         }
 
     suspend fun markSeasonWatched(titleId: Long, seasonNumber: Int): Written =
-        write(network.markSeasonWatched(titleId, seasonNumber), UsageEvent.EPISODES_CAUGHT_UP) { id ->
+        write(network.markSeasonWatched(titleId, seasonNumber), UsageEvent.SEASON_WATCHED) { id ->
             PendingMutation.MarkSeasonWatched(id, titleId, seasonNumber)
         }
 
-    suspend fun addToLibrary(request: AddToWatchlist): Written =
-        write(network.addToLibrary(request), UsageEvent.TITLE_ADDED) { id ->
+    /** @param source where the add was made, for analytics. */
+    suspend fun addToLibrary(request: AddToWatchlist, source: UsageEvent.AddSource): Written {
+        val type = UsageEvent.MediaType.of(request.titleType.value)
+        // A plain add lands on the Watchlist; so does a quick "Watchlist".
+        val onWatchlist = request.status == null || request.status == AddToWatchlist.Status.WATCHLIST
+        return write(
+            network.addToLibrary(request),
+            listOfNotNull(
+                UsageEvent.titleAdded(type),
+                if (onWatchlist) UsageEvent.watchlistAdded(type, source) else null,
+            ),
+        ) { id ->
             PendingMutation.AddToLibrary(
                 id, request.providerId, request.titleType.name, request.status?.name,
             )
         }
+    }
 
-    suspend fun updateLibraryItem(itemId: Long, update: UpdateWatchlistItem): Written =
-        write(network.updateLibraryItem(itemId, update)) { id ->
+    /**
+     * @param mediaType what the title is, so a move to the Watchlist is
+     *   counted (with [source]); null counts only a rating.
+     */
+    suspend fun updateLibraryItem(
+        itemId: Long,
+        update: UpdateWatchlistItem,
+        mediaType: UsageEvent.MediaType? = null,
+        source: UsageEvent.AddSource? = null,
+    ): Written =
+        write(
+            network.updateLibraryItem(itemId, update),
+            listOfNotNull(
+                update.rating?.let { UsageEvent.titleRated(it.toDouble()) },
+                if (update.status == UpdateWatchlistItem.Status.WATCHLIST && mediaType != null && source != null) {
+                    UsageEvent.watchlistAdded(mediaType, source)
+                } else {
+                    null
+                },
+            ),
+        ) { id ->
             PendingMutation.UpdateLibraryItem(
                 id = id,
                 itemId = itemId,
@@ -225,8 +259,12 @@ class OfflineRepository(
             )
         }
 
-    suspend fun removeFromLibrary(itemId: Long): Written =
-        write(network.removeFromLibrary(itemId)) { id -> PendingMutation.RemoveFromLibrary(id, itemId) }
+    /** @param wasOnWatchlist counted as a Watchlist removal rather than a title removal. */
+    suspend fun removeFromLibrary(itemId: Long, mediaType: UsageEvent.MediaType, wasOnWatchlist: Boolean): Written =
+        write(
+            network.removeFromLibrary(itemId),
+            if (wasOnWatchlist) UsageEvent.watchlistRemoved(mediaType) else UsageEvent.titleRemoved(mediaType),
+        ) { id -> PendingMutation.RemoveFromLibrary(id, itemId) }
 
     /** How many changes are still waiting, for the UI to show honestly. */
     fun pendingCount(): Int = queue.pending().size
@@ -260,17 +298,23 @@ class OfflineRepository(
         result: ApiResult<*>,
         usage: UsageEvent? = null,
         build: (Long) -> PendingMutation,
+    ): Written = write(result, listOfNotNull(usage), build)
+
+    private fun write(
+        result: ApiResult<*>,
+        usage: List<UsageEvent>,
+        build: (Long) -> PendingMutation,
     ): Written =
         when (result) {
             is ApiResult.Success -> {
                 onWrite()
-                usage?.let(onUsage)
+                usage.forEach(onUsage)
                 Written.Sent
             }
             is ApiResult.Failure.Offline -> {
                 queue.enqueue(build)
                 onWrite()
-                usage?.let(onUsage)
+                usage.forEach(onUsage)
                 Written.Queued
             }
             // Anything the server actually answered is a real failure. Queueing

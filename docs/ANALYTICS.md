@@ -16,26 +16,74 @@ tests check them against this list: `home`, `search`, `library`, `friends`,
 `stats`, `server`, `trakt`, `plex-account`, `import`, `notifications`,
 `my-services`. Never an id, a handle or a title.
 
-**Events**, with no parameters other than the ones named:
+**Events.** The same names and parameters on both apps (`UsageEvent.kt`,
+`UsageAnalytics.Event`); both apps' unit tests check the names against the
+list below. A parameter is only ever a fixed word, a count bucket or a
+rating: never a title, an id, a search term or a handle. Buckets: results
+`0` / `1-5` / `6+`; counts `0` / `1-10` / `11-50` / `51-200` / `200+`.
 
-| Event | When |
-|---|---|
-| `login` (Google's standard event, `method` = `google` or `apple`) | A sign-in that reached the backend |
-| `title_added` | A title added to the library, sent or queued offline |
-| `episode_watched` | One episode marked: Up Next, a title screen, a swipe; on Android also the home-screen widget (on iOS the widget writes without the app, so its marks are not counted) |
-| `episodes_caught_up` | "Mark everything up to here" |
-| `film_watched` | A film logged |
-| `quiz_completed` / `quiz_published` | A quiz answered / written |
-| `recommendation_sent` | A title recommended to followers |
-| `user_followed` | A follow (or follow request) sent |
-| `taste_setup_started` / `taste_setup_finished` / `taste_setup_skipped` | The swipe taste setup opened / closed from its summary / skipped from its welcome screen. No titles or verdicts are sent |
-| `share_card` (`card_type` = `stats`, `favourites` or `log`) | A share card handed to the target picked in the share sheet (#257); a cancelled sheet is not counted, a target that loads the image twice may count twice. Never which title or whose favourites |
+| Event | When | Parameters |
+|---|---|---|
+| `sign_up` (Google's standard) | The sign-in that created the account (the server says so in `newAccount`) | `method` = `google` / `apple` |
+| `login` (Google's standard) | Any other sign-in that reached the backend | `method` |
+| `title_added` | A title added to the library, sent or queued offline | `media_type` = `tv` / `movie` |
+| `watchlist_added` | A title put on the Watchlist: a plain add, a quick "Watchlist", or a status change to it | `media_type`, `source` = `search` / `details` / `library` / `recommendation` / `friend` |
+| `watchlist_removed` / `title_removed` | A title taken out of the library, from the Watchlist / from any other status | `media_type` |
+| `episode_watched` | One episode marked | `source` = `up_next` (a button), `swipe` (a swipe on an Up Next row), `details` (a title screen), `widget` (Android's widget; on iOS the widget writes without the app, so its marks are not counted) |
+| `episodes_caught_up` | "Mark everything up to here" | – |
+| `season_watched` | "Mark season" | – |
+| `film_watched` | A film logged | – |
+| `episode_unwatched` / `film_unwatched` | An explicit unwatch: an episode unticked on a title screen, or a viewing deleted from History. An undo is not counted | – |
+| `title_rated` | A rating set | `rating` = `1`…`10` |
+| `search` (Google's standard, **without** `search_term`) | A search answered (debounced as the person types) | `results` bucket |
+| `search_result_opened` | A search result opened, once per result per search; not a trending title | `media_type`, `position` = `1`…`9`, `10+` |
+| `where_to_watch_opened` | "See all watch options" tapped | `provider` = `justwatch` (TMDB has one page per title, not a link per service) |
+| `import_started` / `import_finished` / `import_failed` | A file matched / written / refused part-way | `source` = `tv_time` / `letterboxd` / `imdb` / `netflix` / `csv`; `items` bucket on finish |
+| `service_connected` / `service_disconnected` | Plex, Plex account, Jellyfin, Emby or Trakt | `service` = `plex` / `plex_account` / `jellyfin` / `emby` / `trakt` |
+| `sync_run` | A sync the person started ("Sync now", "Full sync") finished. Scheduled syncs run on the server and are not counted | `service`, `kind` = `now` / `full`, `added` bucket or `background` |
+| `taste_setup_started` / `taste_setup_finished` / `taste_setup_skipped` | The swipe taste setup opened / closed from its summary / skipped from its welcome screen | – |
+| `taste_swipe` | Each swipe in the taste setup ("Still watching?" is not a second one) | `verdict` = `seen` / `want` / `no` / `skip` |
+| `quiz_completed` / `quiz_published` | A quiz answered / written | – |
+| `recommendation_sent` | A title recommended to followers | – |
+| `recommendation_opened` | A recommendation from someone opened | `source` = `friend` (`app` is kept for suggestions the app makes itself, none yet) |
+| `user_followed` | A follow (or follow request) sent | – |
+| `share` (Google's standard, without an item id) | A link handed to the target picked in the share sheet | `content_type` = `title` / `profile` / `list` |
+| `share_card` | A share card handed to the target picked in the share sheet (#257) | `card_type` = `stats` / `favourites` / `log` |
+| `notification_opened` | The app opened from a push | `type` = `new_episode` / `other` |
+| `settings_changed` | Region, streaming services, notifications changed. The app language is the system's setting, so it is a user property instead | `setting` = `region` / `streaming_services` / `notifications` |
+| `error_shown` | An error the person saw | `area` = `sign_in`, `sync`, `import`, `network` (a screen that could not load) |
+
+A cancelled share sheet is not a share; a target that loads the item twice
+may count twice.
+
+**Not sent: `logout` and `account_deleted`.** Signing out resets the
+analytics id (below), and Firebase's reset deletes events still waiting on
+the device, so an event logged a moment before would almost never arrive.
+Account deletions can be read from the backend instead.
+
+**User properties**, set whenever the app learns them; Firebase sends the
+last value with every later event:
+
+| Property | Value | Set from |
+|---|---|---|
+| `library_size` | count bucket | iOS: the library list; Android: the all-time Stats totals |
+| `connected_services` | `none`, the one service, or `several` | every connection status the app reads, kept on the device (cleared on sign-out) so one screen's answer does not overwrite another's |
+| `onboarded` | `yes` / `no` | the taste profile |
+| `friends` | count bucket of the people the user follows | the Friends status |
+| `app_language` | the language the screens are in (`en`, `de`, …) | each launch |
+
+**Sign-ins wait for consent.** On a fresh install the consent step runs only
+after sign-in, so a `sign_up` or `login` logged at once would land while
+collection is still off. Both apps hold it (and a sign-in error) until this
+launch's consent step answers, then send it if the answer allows analytics
+and drop it if not.
 
 The offline writes are counted where they happen (`OfflineRepository`,
 `OfflineClient`), so a mark from Up Next, a title screen and a swipe all count,
 and a replay of a queued write is not counted twice. The social ones are
 counted in `SocialRepository` / `WatchGuruClient` after the server accepted
-them.
+them; connections, syncs and settings in `WatchGuruRepository` /
+`WatchGuruClient`.
 
 Firebase adds its own automatic events (`first_open`, `session_start`,
 `app_update` and so on). Its automatic screen reporting is off on both
@@ -47,7 +95,7 @@ On iPad, Up Next shows the first series beside the list without being asked,
 so iPad reports a `title` view that phones and Android only report on a tap.
 
 **Never sent:** a user id, the account, an email, search terms, which title or
-episode, a handle. No `setUserId` call exists, and the app-instance id is reset
+episode, a handle, an exact count. No `setUserId` call exists, and the app-instance id is reset
 on sign-out and when a session expires (`resetAnalyticsData`), so on a shared
 device one person's use is not counted as another's.
 

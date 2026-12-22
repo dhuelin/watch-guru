@@ -28,6 +28,7 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.analytics.Analytics
+import dev.huelin.watchguru.data.UsageEvent
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -202,20 +203,42 @@ fun rememberShareCardSharer(): ShareCardSharer {
 }
 
 /**
- * Told by the share sheet which app was picked; counts `share_card` then.
- * Not exported: only the PendingIntent this app made can reach it.
+ * Told by the share sheet which app was picked; counts `share_card` (or, for
+ * a link, `share`) then. Not exported: only the PendingIntent this app made
+ * can reach it.
  */
 class ShareCardChosenReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val kind = intent.getStringExtra(EXTRA_KIND) ?: return
+        val event = intent.getStringExtra(EXTRA_KIND)?.let(UsageEvent::shareCard)
+            ?: intent.getStringExtra(EXTRA_CONTENT)
+                ?.let { name -> UsageEvent.ShareContent.entries.firstOrNull { it.name == name } }
+                ?.let(UsageEvent::share)
+            ?: return
         EntryPointAccessors.fromApplication(context.applicationContext, ShareCardDependencies::class.java)
             .analytics()
-            .sharedCard(kind)
+            .log(event)
     }
 
     internal companion object {
         const val EXTRA_KIND = "dev.huelin.watchguru.share_card_kind"
+        const val EXTRA_CONTENT = "dev.huelin.watchguru.share_content"
     }
+}
+
+/**
+ * The share sheet for a link, counting a `share` once a target is picked,
+ * as share cards are counted: a cancelled sheet is not a share.
+ */
+internal fun countedShareChooser(context: Context, send: Intent, content: UsageEvent.ShareContent): Intent {
+    val chosen = PendingIntent.getBroadcast(
+        context,
+        // Clear of the share cards' request codes, which are their kinds' ordinals.
+        100 + content.ordinal,
+        Intent(context, ShareCardChosenReceiver::class.java)
+            .putExtra(ShareCardChosenReceiver.EXTRA_CONTENT, content.name),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    return Intent.createChooser(send, null, chosen.intentSender)
 }
 
 /** Its own class, so no library's FileProvider entry can collide with it in the manifest. */

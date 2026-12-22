@@ -104,7 +104,11 @@ struct FriendsView: View {
                 Menu {
                     Button("Edit profile") { editing = true }
                     if let own = status.profile, own.webProfile == true, !own.hidden, let url = WebProfile.url(handle: own.handle) {
-                        ShareLink("Share profile", item: url)
+                        ShareLink(
+                            "Share profile",
+                            item: CountedShareLink(url: url, content: .profile),
+                            preview: SharePreview(own.handle)
+                        )
                     }
                     Button("Blocked accounts") { openList = PeopleListDestination(kind: .blocked) }
                     if let url = URL(string: status.guidelinesUrl) {
@@ -396,7 +400,7 @@ struct FriendsView: View {
                 providerId: title.providerId,
                 status: .watchlist,
                 titleType: AddToWatchlist.TitleType(rawValue: title.titleType.rawValue) ?? .movie
-            ))
+            ), source: .friend)
             if case .failed(let refusal) = written {
                 wanted[titleId] = nil
                 failure = refusal.socialMessage

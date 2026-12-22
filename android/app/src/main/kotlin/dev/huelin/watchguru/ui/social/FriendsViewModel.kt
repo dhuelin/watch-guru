@@ -9,6 +9,7 @@ import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.data.WatchGuruRepository
@@ -152,6 +153,7 @@ class FriendsViewModel @Inject constructor(
                             titleType = AddToWatchlist.TitleType.valueOf(title.value.titleType.value),
                             status = AddToWatchlist.Status.WATCHLIST,
                         ),
+                        UsageEvent.AddSource.FRIEND,
                     )
                     if (written is OfflineRepository.Written.Failed) written.failure else WantState.ADDED
                 }

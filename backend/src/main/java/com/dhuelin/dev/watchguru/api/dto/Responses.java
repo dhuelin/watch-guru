@@ -42,13 +42,19 @@ public final class Responses {
      * @param expiresIn seconds until the access token expires, rather than an
      *                  absolute time: a client whose clock is wrong would
      *                  otherwise refresh constantly or not at all
+     * @param newAccount true when this sign-in created the account, so the
+     *                   app can count a sign-up; false on every refresh.
+     *                   Always sent, but optional in the spec, so app builds
+     *                   that predate it and a backend that predates them
+     *                   both keep decoding
      */
     public record SessionResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String accessToken,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String tokenType,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long expiresIn,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String refreshToken,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant refreshTokenExpiresAt
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant refreshTokenExpiresAt,
+            @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) boolean newAccount
     ) {
     }
 

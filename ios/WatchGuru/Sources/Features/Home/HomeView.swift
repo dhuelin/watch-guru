@@ -282,7 +282,7 @@ struct HomeView: View {
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     if !model.marking.contains(entry.titleId) {
                         Button {
-                            Task { await model.markWatched(entry) }
+                            Task { await model.markWatched(entry, source: .swipe) }
                         } label: {
                             Label("Mark watched", systemImage: "checkmark.circle")
                         }
