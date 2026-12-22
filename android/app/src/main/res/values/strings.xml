@@ -1099,6 +1099,10 @@
     <string name="crash_reports_title">Share crash reports</string>
     <string name="crash_reports_detail">When Watch Guru crashes or something goes wrong, a report helps fix it. It never includes your account or what you watch.</string>
     <string name="profile_group_privacy">Privacy</string>
+    <string name="wrap_title">Your %1$s</string>
+    <string name="wrap_hide">Hide</string>
+    <string name="wrap_share_heading">My %1$s</string>
+    <string name="wrap_share_message">My %1$s on Watch Guru.</string>
 
     <!-- One-time tips for hidden gestures (#336) -->
     <string name="tip_episodes_title">Mark episodes faster</string>

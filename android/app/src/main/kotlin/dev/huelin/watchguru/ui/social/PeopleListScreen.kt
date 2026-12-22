@@ -38,6 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PullScrollable
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.UiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,6 +50,7 @@ fun PeopleListScreen(
     viewModel: PeopleListViewModel = hiltViewModel(),
 ) {
     val people by viewModel.people.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val pending by viewModel.pending.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     val accepted by viewModel.accepted.collectAsStateWithLifecycle()
@@ -86,85 +89,95 @@ fun PeopleListScreen(
             )
         },
     ) { padding ->
-        val modifier = Modifier.fillMaxSize().padding(padding)
-        when (val state = people) {
-            is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            is UiState.Error -> SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
-            is UiState.Empty -> FullScreenMessage(
-                icon = when (kind) {
-                    PeopleList.REQUESTS -> Icons.Outlined.PersonAddAlt
-                    PeopleList.BLOCKED -> Icons.Outlined.Block
-                    else -> Icons.Outlined.Groups
-                },
-                message = stringResource(
-                    when (kind) {
-                        PeopleList.FOLLOWERS -> R.string.social_followers_empty
-                        PeopleList.FOLLOWING -> R.string.social_following_empty
-                        PeopleList.REQUESTS -> R.string.social_requests_empty
-                        PeopleList.BLOCKED -> R.string.social_blocked_empty
-                    },
-                ),
-                modifier = modifier,
-            )
-            is UiState.Content -> LazyColumn(modifier) {
-                itemsIndexed(state.value, key = { _, user -> user.handle }) { index, user ->
-                    if (index >= state.value.size - 5) {
-                        LaunchedEffect(state.value.size) { viewModel.loadMore() }
-                    }
-                    val busy = user.handle in pending
-                    PersonRow(
-                        user = user,
-                        // A blocked account's profile is not open to the
-                        // person who blocked it either; the row is for
-                        // unblocking.
-                        onClick = if (kind == PeopleList.BLOCKED) null else { { onOpenUser(user.handle) } },
-                        trailing = when {
-                            kind == PeopleList.REQUESTS && user.handle in accepted -> {
-                                {
-                                    when (user.followState) {
-                                        FollowState.NONE -> Button(
-                                            onClick = { viewModel.followBack(user.handle) },
-                                            enabled = !busy,
-                                        ) { Text(stringResource(R.string.social_follow_back)) }
-                                        FollowState.REQUESTED -> Text(
-                                            stringResource(R.string.social_requested),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        FollowState.FOLLOWING -> Text(
-                                            stringResource(R.string.social_following_state),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                            kind == PeopleList.REQUESTS -> {
-                                {
-                                    Row {
-                                        OutlinedButton(onClick = { viewModel.decline(user.handle) }, enabled = !busy) {
-                                            Text(stringResource(R.string.social_decline))
-                                        }
-                                        Spacer(Modifier.width(8.dp))
-                                        Button(onClick = { viewModel.accept(user.handle) }, enabled = !busy) {
-                                            Text(stringResource(R.string.social_accept))
-                                        }
-                                    }
-                                }
-                            }
-                            kind == PeopleList.BLOCKED -> {
-                                {
-                                    OutlinedButton(onClick = { viewModel.unblock(user.handle) }, enabled = !busy) {
-                                        Text(stringResource(R.string.social_unblock))
-                                    }
-                                }
-                            }
-                            else -> null
+        val modifier = Modifier.fillMaxSize()
+        PullToRefresh(
+            busy = people is UiState.Loading || refreshing,
+            onRefresh = viewModel::load,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            when (val state = people) {
+                is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                is UiState.Error -> PullScrollable {
+                    SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
+                }
+                is UiState.Empty -> PullScrollable {
+                    FullScreenMessage(
+                        icon = when (kind) {
+                            PeopleList.REQUESTS -> Icons.Outlined.PersonAddAlt
+                            PeopleList.BLOCKED -> Icons.Outlined.Block
+                            else -> Icons.Outlined.Groups
                         },
+                        message = stringResource(
+                            when (kind) {
+                                PeopleList.FOLLOWERS -> R.string.social_followers_empty
+                                PeopleList.FOLLOWING -> R.string.social_following_empty
+                                PeopleList.REQUESTS -> R.string.social_requests_empty
+                                PeopleList.BLOCKED -> R.string.social_blocked_empty
+                            },
+                        ),
+                        modifier = modifier,
                     )
                 }
+                is UiState.Content -> LazyColumn(modifier) {
+                    itemsIndexed(state.value, key = { _, user -> user.handle }) { index, user ->
+                        if (index >= state.value.size - 5) {
+                            LaunchedEffect(state.value.size) { viewModel.loadMore() }
+                        }
+                        val busy = user.handle in pending
+                        PersonRow(
+                            user = user,
+                            // A blocked account's profile is not open to the
+                            // person who blocked it either; the row is for
+                            // unblocking.
+                            onClick = if (kind == PeopleList.BLOCKED) null else { { onOpenUser(user.handle) } },
+                            trailing = when {
+                                kind == PeopleList.REQUESTS && user.handle in accepted -> {
+                                    {
+                                        when (user.followState) {
+                                            FollowState.NONE -> Button(
+                                                onClick = { viewModel.followBack(user.handle) },
+                                                enabled = !busy,
+                                            ) { Text(stringResource(R.string.social_follow_back)) }
+                                            FollowState.REQUESTED -> Text(
+                                                stringResource(R.string.social_requested),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            FollowState.FOLLOWING -> Text(
+                                                stringResource(R.string.social_following_state),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                                kind == PeopleList.REQUESTS -> {
+                                    {
+                                        Row {
+                                            OutlinedButton(onClick = { viewModel.decline(user.handle) }, enabled = !busy) {
+                                                Text(stringResource(R.string.social_decline))
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            Button(onClick = { viewModel.accept(user.handle) }, enabled = !busy) {
+                                                Text(stringResource(R.string.social_accept))
+                                            }
+                                        }
+                                    }
+                                }
+                                kind == PeopleList.BLOCKED -> {
+                                    {
+                                        OutlinedButton(onClick = { viewModel.unblock(user.handle) }, enabled = !busy) {
+                                            Text(stringResource(R.string.social_unblock))
+                                        }
+                                    }
+                                }
+                                else -> null
+                            },
+                        )
+                    }
+                }
+                else -> Unit
             }
-            else -> Unit
         }
     }
 }

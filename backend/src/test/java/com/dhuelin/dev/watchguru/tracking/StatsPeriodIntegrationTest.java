@@ -124,6 +124,40 @@ class StatsPeriodIntegrationTest {
     }
 
     @Test
+    @DisplayName("the monthly wrap is last calendar month only, with its top titles (#257)")
+    void monthlyWrap() {
+        LocalDate first = LocalDate.now(user.zone()).withDayOfMonth(1);
+        long seed = System.nanoTime();
+        Title lastMonth = titles.save(film("Last month " + seed, seed + 5, 110));
+        Title lastMonthToo = titles.save(film("Also last month " + seed, seed + 6, 95));
+        watchlist.logMovieWatched(user.getId(), lastMonth.getId(),
+                first.minusDays(1).atTime(20, 0).atZone(user.zone()).toInstant(), null);
+        watchlist.logMovieWatched(user.getId(), lastMonthToo.getId(),
+                first.minusMonths(1).atStartOfDay(user.zone()).toInstant(), null);
+
+        var wrap = stats.lastMonth(user.getId());
+
+        assertThat(wrap.year()).isEqualTo(first.minusMonths(1).getYear());
+        assertThat(wrap.month()).isEqualTo(first.minusMonths(1).getMonthValue());
+        // Not today's viewing, not the one two years ago.
+        assertThat(wrap.films()).isEqualTo(2);
+        assertThat(wrap.episodes()).isZero();
+        assertThat(wrap.titles()).isEqualTo(2);
+        assertThat(wrap.minutes()).isEqualTo(205);
+        assertThat(wrap.topTitles()).extracting(t -> t.titleId())
+                .containsExactly(lastMonth.getId(), lastMonthToo.getId());
+    }
+
+    @Test
+    @DisplayName("a month with nothing in it is a wrap of zeroes")
+    void emptyWrap() {
+        AppUser fresh = users.save(new AppUser("wrap-" + System.nanoTime() + "@example.com", "Newcomer"));
+        var wrap = stats.lastMonth(fresh.getId());
+        assertThat(wrap.titles()).isZero();
+        assertThat(wrap.topTitles()).isEmpty();
+    }
+
+    @Test
     @DisplayName("anime counts Japanese animation only, within the period (#263)")
     void anime() {
         Genre animation = genres.findByTmdbId(Anime.ANIMATION_GENRE)

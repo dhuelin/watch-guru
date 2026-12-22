@@ -63,7 +63,7 @@ struct RecommendationsView: View {
                         }
                         .contextMenu {
                             if case .canAdd = libraryState(of: item) {
-                                Button("Add to watchlist", systemImage: "plus") {
+                                Button("Add to watchlist", systemImage: "bookmark") {
                                     Task { await addToWatchlist(item) }
                                 }
                             }
@@ -257,7 +257,7 @@ private struct RecommendationRow: View {
             EmptyView()
         case .canAdd:
             Button(action: add) {
-                Label("Add to watchlist", systemImage: "plus")
+                Label("Add to watchlist", systemImage: "bookmark")
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: 44)
             }
