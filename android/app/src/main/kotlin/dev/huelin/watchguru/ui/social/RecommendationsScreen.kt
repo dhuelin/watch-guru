@@ -57,6 +57,8 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.PullScrollable
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.analytics.rememberUsageLog
 import dev.huelin.watchguru.data.UsageEvent
@@ -71,6 +73,7 @@ fun RecommendationsScreen(
 ) {
     val count = rememberUsageLog()
     val items by viewModel.items.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     val reported by viewModel.reported.collectAsStateWithLifecycle()
     val wanted by viewModel.wanted.collectAsStateWithLifecycle()
@@ -105,35 +108,45 @@ fun RecommendationsScreen(
             )
         },
     ) { padding ->
-        val modifier = Modifier.fillMaxSize().padding(padding)
-        when (val state = items) {
-            is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            is UiState.Error -> SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
-            is UiState.Content -> LazyColumn(modifier) {
-                itemsIndexed(state.value, key = { _, item -> item.id }) { index, item ->
-                    if (index >= state.value.size - 5) {
-                        LaunchedEffect(state.value.size) { viewModel.loadMore() }
+        val modifier = Modifier.fillMaxSize()
+        PullToRefresh(
+            busy = items is UiState.Loading || refreshing,
+            onRefresh = viewModel::load,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            when (val state = items) {
+                is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                is UiState.Error -> PullScrollable {
+                    SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
+                }
+                is UiState.Content -> LazyColumn(modifier) {
+                    itemsIndexed(state.value, key = { _, item -> item.id }) { index, item ->
+                        if (index >= state.value.size - 5) {
+                            LaunchedEffect(state.value.size) { viewModel.loadMore() }
+                        }
+                        RecommendationRow(
+                            item = item,
+                            onOpenTitle = {
+                                count(UsageEvent.recommendationOpened(UsageEvent.RecommendationSource.FRIEND))
+                                onOpenTitle(item.titleId)
+                            },
+                            onOpenPerson = { onOpenUser(item.handle) },
+                            onDismiss = { viewModel.dismiss(item) },
+                            onReport = { reporting = item.id },
+                            want = libraryState(item, wanted[item.titleId]),
+                            canAdd = canAdd(item),
+                            onAdd = { viewModel.addToWatchlist(item) },
+                        )
                     }
-                    RecommendationRow(
-                        item = item,
-                        onOpenTitle = {
-                            count(UsageEvent.recommendationOpened(UsageEvent.RecommendationSource.FRIEND))
-                            onOpenTitle(item.titleId)
-                        },
-                        onOpenPerson = { onOpenUser(item.handle) },
-                        onDismiss = { viewModel.dismiss(item) },
-                        onReport = { reporting = item.id },
-                        want = libraryState(item, wanted[item.titleId]),
-                        canAdd = canAdd(item),
-                        onAdd = { viewModel.addToWatchlist(item) },
+                }
+                else -> PullScrollable {
+                    FullScreenMessage(
+                        icon = Icons.Outlined.Recommend,
+                        message = stringResource(R.string.social_recommendations_empty),
+                        modifier = modifier,
                     )
                 }
             }
-            else -> FullScreenMessage(
-                icon = Icons.Outlined.Recommend,
-                message = stringResource(R.string.social_recommendations_empty),
-                modifier = modifier,
-            )
         }
     }
 
