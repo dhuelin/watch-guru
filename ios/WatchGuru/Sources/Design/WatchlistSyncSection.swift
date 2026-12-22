@@ -17,15 +17,15 @@ enum WatchlistSyncProvider {
 
     func addedThere(_ count: Int) -> Text {
         switch self {
-        case .trakt: Text("Added to Trakt: \(count)")
-        case .plex: Text("Added to Plex: \(count)")
+        case .trakt: Text("Added \(count) titles to Trakt")
+        case .plex: Text("Added \(count) titles to Plex")
         }
     }
 
     func removedThere(_ count: Int) -> Text {
         switch self {
-        case .trakt: Text("Taken off Trakt: \(count)")
-        case .plex: Text("Taken off Plex: \(count)")
+        case .trakt: Text("Took \(count) titles off Trakt")
+        case .plex: Text("Took \(count) titles off Plex")
         }
     }
 
@@ -95,10 +95,10 @@ struct WatchlistSyncSection: View {
                             Text("Nothing to change")
                         }
                         if sync.addedHere > 0 {
-                            Text("Added to your Watchlist: \(sync.addedHere)")
+                            Text("Added \(sync.addedHere) titles to your Watchlist")
                         }
                         if sync.removedHere > 0 {
-                            Text("Taken off your Watchlist: \(sync.removedHere)")
+                            Text("Took \(sync.removedHere) titles off your Watchlist")
                         }
                         if sync.addedThere > 0 {
                             provider.addedThere(sync.addedThere)

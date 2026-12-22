@@ -313,14 +313,14 @@ internal fun dayLabel(context: Context, day: LocalDate, today: LocalDate): Strin
     }
 }
 
-/** `S02E05 · Name`, or `S02E01–E08 · 8 episodes`, as the calendar shows it. */
+/** `S2 E5 · Name`, or `S2 E1–E8 · 8 episodes`, as the calendar shows it. */
 internal fun releaseLine(context: Context, release: ComingUpGroup): String {
-    val first = release.first
-    return release.codeRange?.let { range ->
+    val place = release.firstPlace(context.resources)
+    return release.placeRange(context.resources)?.let { range ->
         "$range · " + context.resources.getQuantityString(
             R.plurals.coming_up_episode_count, release.episodes.size, release.episodes.size,
         )
-    } ?: (first.episodeName?.let { "${first.code} · $it" } ?: first.code)
+    } ?: (release.first.episodeName?.let { "$place · $it" } ?: place)
 }
 
 /** "Season finale · Netflix", whichever of the two are known. */

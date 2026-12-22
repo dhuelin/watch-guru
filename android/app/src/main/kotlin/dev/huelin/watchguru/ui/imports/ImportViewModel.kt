@@ -63,7 +63,7 @@ fun importListName(sourceRef: String): String? {
     val end = sourceRef.indexOf(':', LIST_REF_PREFIX.length)
     if (end < 0) return null
     return runCatching {
-        java.net.URLDecoder.decode(sourceRef.substring(LIST_REF_PREFIX.length, end), Charsets.UTF_8).trim()
+        java.net.URLDecoder.decode(sourceRef.substring(LIST_REF_PREFIX.length, end), "UTF-8").trim()
     }.getOrNull()?.takeIf { it.isNotEmpty() }
 }
 

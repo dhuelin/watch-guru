@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -39,6 +40,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.LikeActivityResponse
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.PullScrollable
@@ -112,7 +114,7 @@ private fun LikeRow(item: LikeActivityResponse, onOpenTitle: () -> Unit, onOpenP
         System.currentTimeMillis(),
         DateUtils.MINUTE_IN_MILLIS,
     ).toString()
-    val episode = item.episodeCode?.let { code -> listOfNotNull(code, item.episodeName).joinToString(" · ") }
+    val episode = item.episodeCode?.let { code -> listOfNotNull(EpisodePlace.short(code, LocalResources.current), item.episodeName).joinToString(" · ") }
     ListItem(
         supportingContent = {
             Column {

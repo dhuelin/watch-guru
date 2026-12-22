@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.api.models.WatchStats
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.theme.card
 import java.text.NumberFormat
@@ -145,7 +147,7 @@ fun DiaryRow(event: WatchEventResponse, onOpenTitle: (Long) -> Unit) {
     val local = event.watchedAt.atZoneSameInstant(ZoneId.systemDefault())
     val month = local.format(DateTimeFormatter.ofPattern("MMM", LocalLocale.current.platformLocale)).uppercase(LocalLocale.current.platformLocale)
     val detail = listOfNotNull(
-        event.episodeCode?.let { code -> listOfNotNull(code, event.episodeName).joinToString(" · ") }
+        event.episodeCode?.let { code -> listOfNotNull(EpisodePlace.short(code, LocalResources.current), event.episodeName).joinToString(" · ") }
             ?: stringResource(R.string.profile_diary_film),
         stringResource(R.string.social_feed_rewatch).takeIf { event.rewatch },
     ).joinToString(" · ")

@@ -71,14 +71,14 @@ struct WidgetFeedTests {
 
     @Test("a row reads as the code and the episode name")
     func subtitleNamesTheEpisode() {
-        #expect(episode().subtitle == "S2E4 · Woe's Hollow")
+        #expect(episode().subtitle == "S2\u{00A0}E4 · Woe's Hollow")
     }
 
     @Test("a row with no episode name is just the code")
     func subtitleFallsBackToTheCode() {
         // Not "S2E4 · " with a dangling separator, which is what string
         // concatenation gives you when the optional is empty.
-        #expect(episode(name: nil).subtitle == "S2E4")
+        #expect(episode(name: nil).subtitle == "S2\u{00A0}E4")
     }
 
     @Test("marking advances past that episode and leaves the others")

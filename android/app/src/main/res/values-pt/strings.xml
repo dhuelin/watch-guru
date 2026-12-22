@@ -792,7 +792,9 @@
     <!-- Library row: episodes still to watch. -->
     <string name="library_episodes_left">Faltam %1$d</string>
     <string name="library_progress_short">%1$d de %2$d assistidos</string>
-    <string name="library_next_episode">T%1$d E%2$d</string>
+    <string name="episode_place">T%1$d E%2$d</string>
+    <string name="episode_place_episode">E%1$d</string>
+    <string name="episode_place_spoken">temporada %1$d, episódio %2$d</string>
     <string name="library_next_episode_spoken">A seguir: temporada %1$d, episódio %2$d</string>
     <string name="region_suggested">Sugeridos</string>
     <string name="region_all">Todos os países</string>
@@ -1082,10 +1084,26 @@
     <string name="trakt_watchlist_sync">Sincronizar Quero ver</string>
     <string name="trakt_watchlist_synced">Quero ver sincronizado %1$s</string>
     <string name="trakt_watchlist_sync_explainer">Mantém sua lista Quero ver e sua watchlist do Trakt iguais, nos dois sentidos. Ao ativar, o que falta de cada lado é adicionado e nada é removido. Títulos que você está assistindo ou já assistiu nunca voltam para sua lista Quero ver.</string>
-    <string name="trakt_watchlist_added_here">Adicionados à sua lista Quero ver: %1$d</string>
-    <string name="trakt_watchlist_removed_here">Removidos da sua lista Quero ver: %1$d</string>
-    <string name="trakt_watchlist_added_there">Adicionados ao Trakt: %1$d</string>
-    <string name="trakt_watchlist_removed_there">Removidos do Trakt: %1$d</string>
+    <plurals name="trakt_watchlist_added_here">
+        <item quantity="one">%1$d título adicionado à sua lista Quero ver</item>
+        <item quantity="many">%1$d títulos adicionados à sua lista Quero ver</item>
+        <item quantity="other">%1$d títulos adicionados à sua lista Quero ver</item>
+    </plurals>
+    <plurals name="trakt_watchlist_removed_here">
+        <item quantity="one">%1$d título removido da sua lista Quero ver</item>
+        <item quantity="many">%1$d títulos removidos da sua lista Quero ver</item>
+        <item quantity="other">%1$d títulos removidos da sua lista Quero ver</item>
+    </plurals>
+    <plurals name="trakt_watchlist_added_there">
+        <item quantity="one">%1$d título adicionado ao Trakt</item>
+        <item quantity="many">%1$d títulos adicionados ao Trakt</item>
+        <item quantity="other">%1$d títulos adicionados ao Trakt</item>
+    </plurals>
+    <plurals name="trakt_watchlist_removed_there">
+        <item quantity="one">%1$d título removido do Trakt</item>
+        <item quantity="many">%1$d títulos removidos do Trakt</item>
+        <item quantity="other">%1$d títulos removidos do Trakt</item>
+    </plurals>
     <string name="trakt_watchlist_no_changes">Nada para mudar</string>
     <string name="trakt_watchlist_syncing">Sincronizando</string>
     <string name="trakt_watchlist_notice_held_back">A maior parte da sua watchlist do Trakt sumiu de uma vez, então nada foi removido da sua lista Quero ver ainda. Se continuar faltando em uma sincronização posterior, será removido.</string>
@@ -1096,8 +1114,16 @@
 
     <!-- Plex: two-way Watchlist sync (#307) -->
     <string name="plex_watchlist_sync_explainer">Mantém sua lista Quero ver e sua watchlist do Plex iguais, nos dois sentidos. Ao ativar, o que falta de cada lado é adicionado e nada é removido. Títulos que você está assistindo ou já assistiu nunca voltam para sua lista Quero ver.</string>
-    <string name="plex_watchlist_added_there">Adicionados ao Plex: %1$d</string>
-    <string name="plex_watchlist_removed_there">Removidos do Plex: %1$d</string>
+    <plurals name="plex_watchlist_added_there">
+        <item quantity="one">%1$d título adicionado ao Plex</item>
+        <item quantity="many">%1$d títulos adicionados ao Plex</item>
+        <item quantity="other">%1$d títulos adicionados ao Plex</item>
+    </plurals>
+    <plurals name="plex_watchlist_removed_there">
+        <item quantity="one">%1$d título removido do Plex</item>
+        <item quantity="many">%1$d títulos removidos do Plex</item>
+        <item quantity="other">%1$d títulos removidos do Plex</item>
+    </plurals>
     <string name="plex_watchlist_notice_held_back">A maior parte da sua watchlist do Plex sumiu de uma vez, então nada foi removido da sua lista Quero ver ainda. Se continuar faltando em uma sincronização posterior, será removido.</string>
     <string name="plex_watchlist_notice_full">Sua watchlist do Plex está cheia, então alguns títulos não puderam ser adicionados lá. Nada foi removido da sua lista Quero ver aqui.</string>
     <string name="plex_watchlist_notice_unmatched">Alguns títulos não puderam ser associados entre o Plex e o Watch Guru e ficaram de fora.</string>

@@ -92,12 +92,13 @@ struct WidgetFeed: Codable, Equatable, Sendable {
 
         /// `S2E4 · Woe's Hollow`, or just the code when the name is unknown.
         ///
-        /// Data rather than copy — a code, a separator and a title the server
-        /// supplied — which is why it is a plain `String` and not a localised
-        /// format. Here rather than in the view so the app, the widget and the
-        /// tests all render a row the same way.
+        /// The episode's localised place (#347), a separator and a title the
+        /// server supplied: no sentence to translate, so a plain `String`.
+        /// Here rather than in the view so the app, the widget and the tests
+        /// all render a row the same way.
         var subtitle: String {
-            episodeName.map { "\(episodeCode) · \($0)" } ?? episodeCode
+            let place = EpisodePlace.short(episodeCode)
+            return episodeName.map { "\(place) · \($0)" } ?? place
         }
     }
 

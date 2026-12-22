@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -83,6 +84,7 @@ import com.google.android.play.core.review.ReviewManagerFactory
 import dev.huelin.watchguru.BuildConfig
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.ReviewWatch
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.data.review.ReviewPrompt
 import dev.huelin.watchguru.ui.findActivity
 import dev.huelin.watchguru.ui.share.ShareCard
@@ -212,12 +214,17 @@ private fun Actions(
     val nextButton: @Composable (Modifier) -> Unit = { modifier ->
         if (next != null) {
             Button(onClick = onMarkNext, enabled = !marking, modifier = modifier) {
+                // Read short, heard in full (#347).
+                val resources = LocalResources.current
+                fun label(place: String) = if (next.name != null) {
+                    resources.getString(R.string.log_next, place, next.name)
+                } else {
+                    resources.getString(R.string.cd_mark_episode_watched, place)
+                }
+                val heard = label(EpisodePlace.spoken(next.code, resources))
                 Text(
-                    text = if (next.name != null) {
-                        stringResource(R.string.log_next, next.code, next.name)
-                    } else {
-                        stringResource(R.string.cd_mark_episode_watched, next.code)
-                    },
+                    text = label(EpisodePlace.short(next.code, resources)),
+                    modifier = Modifier.semantics { contentDescription = heard },
                     maxLines = if (stacked) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -255,7 +262,7 @@ private fun ShareLogButton(logged: TitleDetailViewModel.LoggedEpisode, posterUrl
         }
     }
     val card = ShareCard.Log(
-        watched = logged.code?.let { stringResource(R.string.log_watched_code, it) }
+        watched = logged.code?.let { stringResource(R.string.log_watched_code, EpisodePlace.short(it, LocalResources.current)) }
             ?: stringResource(R.string.log_watched),
         // The episode's name as the headline; a film's own title.
         headline = logged.name ?: logged.titleName,
@@ -264,7 +271,7 @@ private fun ShareLogButton(logged: TitleDetailViewModel.LoggedEpisode, posterUrl
         mood = mood,
         poster = ShareCard.Poster(logged.titleName, posterUrl),
     )
-    val watched = logged.code?.let { "${logged.titleName} $it" } ?: logged.titleName
+    val watched = logged.code?.let { "${logged.titleName} ${EpisodePlace.short(it, LocalResources.current)}" } ?: logged.titleName
     val message = stringResource(R.string.share_card_log_message, watched)
     IconButton(onClick = { sharer.share(card, message) }, enabled = !sharer.busy) {
         if (sharer.busy) {
@@ -287,7 +294,7 @@ private fun HeaderText(logged: TitleDetailViewModel.LoggedEpisode, modifier: Mod
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                text = logged.code?.let { stringResource(R.string.log_watched_code, it) }
+                text = logged.code?.let { stringResource(R.string.log_watched_code, EpisodePlace.short(it, LocalResources.current)) }
                     ?: stringResource(R.string.log_watched),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,

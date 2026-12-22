@@ -46,7 +46,8 @@ final class LibraryModel {
         // Replacing a populated library with a spinner every time the user
         // returns to the tab is worse than briefly stale rows. A new filter
         // starts from the placeholder instead (#369).
-        if let current = state.value, sameFilter {
+        let keepsRows = sameFilter && before.value != nil
+        if keepsRows, let current = before.value {
             state = .refreshing(current)
         } else {
             state = .loading
@@ -64,30 +65,31 @@ final class LibraryModel {
             state = items.isEmpty ? .empty : .content(items)
         } catch {
             guard generation == loadGeneration else { return }
-            // Cut short, not failed (#298): see HomeModel.load.
-            if Task.isCancelled {
-                if !sameFilter {
-                    // Left as loading, so the tab tries again on return
-                    // rather than showing another filter's titles.
-                    state = .loading
-                } else if case .refreshing(let current) = state {
-                    state = .content(current)
-                } else if case .refreshing(let current) = before {
-                    state = .content(current)
-                } else {
-                    state = before
-                }
+            // A refresh of a library on screen that fails or is cut short
+            // (#298) keeps the rows: what was loaded a minute ago is worth
+            // more than an error page in its place. The rows as they are
+            // now, that is: a removal or status change made while it ran
+            // already replaced them and stays (#373).
+            if keepsRows {
+                state = Self.settled(state)
                 return
             }
-            // A failed refresh of a library that is on screen keeps the
-            // library: what was loaded a minute ago is worth more than an
-            // error page in its place.
-            if case .refreshing(let current) = state {
-                state = .content(current)
-            } else {
-                state = .failed(error)
+            if Task.isCancelled {
+                // Left as loading under a new filter, so the tab tries again
+                // on return rather than showing another filter's titles.
+                state = sameFilter ? before : .loading
+                return
             }
+            state = .failed(error)
         }
+    }
+
+    /// What a refresh that kept the rows leaves once it ends without an
+    /// answer: the rows still shown, no longer marked as refreshing. A user
+    /// action during the refresh set them already, and they stay.
+    nonisolated static func settled<Value>(_ state: ViewState<Value>) -> ViewState<Value> {
+        if case .refreshing(let current) = state { return .content(current) }
+        return state
     }
 
     /// Removes an item, optimistically.

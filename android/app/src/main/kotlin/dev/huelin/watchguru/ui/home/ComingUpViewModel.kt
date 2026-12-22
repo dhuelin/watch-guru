@@ -1,11 +1,13 @@
 package dev.huelin.watchguru.ui.home
 
+import android.content.res.Resources
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.ComingUpLayout
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.data.HomePrefs
 import dev.huelin.watchguru.data.HomeSection
 import dev.huelin.watchguru.data.WatchGuruRepository
@@ -136,12 +138,18 @@ data class ComingUpGroup(val episodes: List<ComingUpResponse>) {
             ComingUpResponse.Kind.MID_SEASON_FINALE,
         ).firstOrNull { kind -> episodes.any { it.kind == kind } } ?: ComingUpResponse.Kind.EPISODE
 
-    /** "S02E01–E08", or "S02E09–S03E02" across seasons; null for a single episode. */
-    val codeRange: String?
+    /** First and last episode of a dropped season, shown as "S2 E1–E8"; null for a single episode. */
+    val range: Pair<EpisodePlace, EpisodePlace>?
         get() {
             if (episodes.size == 1) return null
             val last = episodes.last()
-            val lastCode = if (last.seasonNumber == first.seasonNumber) last.code.drop(3) else last.code
-            return "${first.code}–$lastCode"
+            return EpisodePlace(first.seasonNumber, first.episodeNumber) to
+                EpisodePlace(last.seasonNumber, last.episodeNumber)
         }
+
+    /** "S2 E1–E8", or "S2 E9–S3 E2" across seasons; null for a single episode. */
+    fun placeRange(resources: Resources): String? = range?.let { (from, to) -> from.rangeTo(to, resources) }
+
+    /** The first episode's place, "S2 E5". */
+    fun firstPlace(resources: Resources): String = EpisodePlace(first.seasonNumber, first.episodeNumber).short(resources)
 }

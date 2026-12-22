@@ -717,7 +717,9 @@
     <!-- Library row: episodes still to watch. -->
     <string name="library_episodes_left">%1$d offen</string>
     <string name="library_progress_short">%1$d von %2$d gesehen</string>
-    <string name="library_next_episode">S%1$d F%2$d</string>
+    <string name="episode_place">S%1$d F%2$d</string>
+    <string name="episode_place_episode">F%1$d</string>
+    <string name="episode_place_spoken">Staffel %1$d, Folge %2$d</string>
     <string name="library_next_episode_spoken">Als Nächstes: Staffel %1$d, Folge %2$d</string>
     <string name="region_suggested">Vorschläge</string>
     <string name="region_all">Alle Länder</string>
@@ -997,10 +999,22 @@
     <string name="trakt_watchlist_sync">Merkliste synchronisieren</string>
     <string name="trakt_watchlist_synced">Merkliste synchronisiert %1$s</string>
     <string name="trakt_watchlist_sync_explainer">Hält deine Merkliste und deine Watchlist auf Trakt in beide Richtungen gleich. Beim Einschalten wird auf jeder Seite ergänzt, was fehlt, und nichts entfernt. Titel, die du gerade schaust oder gesehen hast, kommen nie zurück auf die Merkliste.</string>
-    <string name="trakt_watchlist_added_here">Zur Merkliste hinzugefügt: %1$d</string>
-    <string name="trakt_watchlist_removed_here">Von der Merkliste entfernt: %1$d</string>
-    <string name="trakt_watchlist_added_there">Zu Trakt hinzugefügt: %1$d</string>
-    <string name="trakt_watchlist_removed_there">Von Trakt entfernt: %1$d</string>
+    <plurals name="trakt_watchlist_added_here">
+        <item quantity="one">%1$d Titel zur Merkliste hinzugefügt</item>
+        <item quantity="other">%1$d Titel zur Merkliste hinzugefügt</item>
+    </plurals>
+    <plurals name="trakt_watchlist_removed_here">
+        <item quantity="one">%1$d Titel von der Merkliste entfernt</item>
+        <item quantity="other">%1$d Titel von der Merkliste entfernt</item>
+    </plurals>
+    <plurals name="trakt_watchlist_added_there">
+        <item quantity="one">%1$d Titel zu Trakt hinzugefügt</item>
+        <item quantity="other">%1$d Titel zu Trakt hinzugefügt</item>
+    </plurals>
+    <plurals name="trakt_watchlist_removed_there">
+        <item quantity="one">%1$d Titel von Trakt entfernt</item>
+        <item quantity="other">%1$d Titel von Trakt entfernt</item>
+    </plurals>
     <string name="trakt_watchlist_no_changes">Nichts zu ändern</string>
     <string name="trakt_watchlist_syncing">Wird synchronisiert</string>
     <string name="trakt_watchlist_notice_held_back">Der größte Teil deiner Trakt-Watchlist war auf einmal weg, deshalb wurde noch nichts von deiner Merkliste entfernt. Fehlt er bei einer späteren Synchronisierung immer noch, wird er entfernt.</string>
@@ -1011,8 +1025,14 @@
 
     <!-- Plex: two-way Watchlist sync (#307) -->
     <string name="plex_watchlist_sync_explainer">Hält deine Merkliste und deine Watchlist auf Plex in beide Richtungen gleich. Beim Einschalten wird auf jeder Seite ergänzt, was fehlt, und nichts entfernt. Titel, die du gerade schaust oder gesehen hast, kommen nie zurück auf die Merkliste.</string>
-    <string name="plex_watchlist_added_there">Zu Plex hinzugefügt: %1$d</string>
-    <string name="plex_watchlist_removed_there">Von Plex entfernt: %1$d</string>
+    <plurals name="plex_watchlist_added_there">
+        <item quantity="one">%1$d Titel zu Plex hinzugefügt</item>
+        <item quantity="other">%1$d Titel zu Plex hinzugefügt</item>
+    </plurals>
+    <plurals name="plex_watchlist_removed_there">
+        <item quantity="one">%1$d Titel von Plex entfernt</item>
+        <item quantity="other">%1$d Titel von Plex entfernt</item>
+    </plurals>
     <string name="plex_watchlist_notice_held_back">Der größte Teil deiner Plex-Watchlist war auf einmal weg, deshalb wurde noch nichts von deiner Merkliste entfernt. Fehlt er bei einer späteren Synchronisierung immer noch, wird er entfernt.</string>
     <string name="plex_watchlist_notice_full">Deine Plex-Watchlist ist voll, deshalb konnten einige Titel dort nicht hinzugefügt werden. Von deiner Merkliste hier wurde nichts entfernt.</string>
     <string name="plex_watchlist_notice_unmatched">Einige Titel konnten zwischen Plex und Watch Guru nicht zugeordnet werden und wurden ausgelassen.</string>

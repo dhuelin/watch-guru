@@ -246,7 +246,7 @@ struct FeedCard: View {
         if item.episodeCount > 1 {
             return String(localized: "\(item.episodeCount) episodes")
         }
-        guard item.episodeCount == 1, let code = item.episodeCode else { return nil }
+        guard item.episodeCount == 1, let code = item.episodeCode.map(EpisodePlace.short) else { return nil }
         if let name = item.episodeName { return "\(code) · \(name)" }
         return code
     }

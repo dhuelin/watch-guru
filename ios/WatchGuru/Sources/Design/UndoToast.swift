@@ -239,9 +239,10 @@ private struct UndoBanner: View {
 /// The banner's words, one place for both screens that mark.
 enum UndoMessages {
 
-    /// "Marked S02E03 of Severance watched".
+    /// "Marked S2 E3 of Severance watched", from the server's code.
     static func marked(_ code: String, of title: String) -> String {
-        title.isEmpty
+        let code = EpisodePlace.short(code)
+        return title.isEmpty
             ? String(localized: "Marked \(code) watched")
             : String(localized: "Marked \(code) of \(title) watched")
     }
