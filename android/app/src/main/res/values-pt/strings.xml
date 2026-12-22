@@ -1115,4 +1115,7 @@
     </plurals>
     <string name="social_liked_by_open">Ver quem curtiu</string>
     <string name="social_likers_empty">Nenhuma curtida ainda</string>
+    <string name="crash_reports_title">Compartilhar relatórios de falhas</string>
+    <string name="crash_reports_detail">Se o Watch Guru travar ou algo der errado, um relatório ajuda a corrigir o problema. Ele nunca inclui sua conta nem o que você assiste.</string>
+    <string name="profile_group_privacy">Privacidade</string>
 </resources>

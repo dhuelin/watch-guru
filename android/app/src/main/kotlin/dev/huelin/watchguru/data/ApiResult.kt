@@ -64,8 +64,17 @@ suspend fun <T> apiCall(block: suspend () -> retrofit2.Response<T>): ApiResult<T
             @Suppress("UNCHECKED_CAST")
             ApiResult.Success(response.body() ?: Unit as T)
         } else {
-            failureFor(response.code(), response.message())
+            val status = response.code()
+            // 502/503 are TMDB being down, which the backend already handles.
+            if (status >= 500 && status != 502 && status != 503) {
+                ApiFailureReporter.report("api.server", status)
+            }
+            failureFor(status, response.message())
         }
+    } catch (e: kotlinx.serialization.SerializationException) {
+        // The API and the app disagree about a response's shape.
+        ApiFailureReporter.report("api.decoding", 0)
+        ApiResult.Failure.Unexpected(null, e.message)
     } catch (e: java.io.IOException) {
         // No route to host, DNS failure, timeout: all "offline" as far as the
         // user is concerned.
@@ -73,6 +82,20 @@ suspend fun <T> apiCall(block: suspend () -> retrofit2.Response<T>): ApiResult<T
     } catch (e: Exception) {
         ApiResult.Failure.Unexpected(null, e.message)
     }
+
+/**
+ * Where [apiCall] reports answers that should never happen (#326): a server
+ * error or a response the app could not read. Set once by
+ * WatchGuruApplication to CrashReporting; nothing is reported before that, or
+ * in tests.
+ */
+object ApiFailureReporter {
+    @Volatile var sink: ((kind: String, status: Int) -> Unit)? = null
+
+    fun report(kind: String, status: Int) {
+        sink?.invoke(kind, status)
+    }
+}
 
 private fun failureFor(status: Int, message: String?): ApiResult.Failure = when (status) {
     401, 403 -> ApiResult.Failure.Unauthorised

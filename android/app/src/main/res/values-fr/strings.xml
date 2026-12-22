@@ -1115,4 +1115,7 @@
     </plurals>
     <string name="social_liked_by_open">Voir qui a aimé</string>
     <string name="social_likers_empty">Aucun j\'aime pour l\'instant</string>
+    <string name="crash_reports_title">Partager les rapports de plantage</string>
+    <string name="crash_reports_detail">Si Watch Guru plante ou si quelque chose ne va pas, un rapport aide à corriger le problème. Il n\'inclut jamais votre compte ni ce que vous regardez.</string>
+    <string name="profile_group_privacy">Confidentialité</string>
 </resources>

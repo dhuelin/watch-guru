@@ -80,11 +80,16 @@ GRANT pg_read_all_data TO backup;
 
 **4. Heartbeat.** The job POSTs to `HEARTBEAT_URL` after a good backup and to
 `HEARTBEAT_URL/fail` (with the reason) after a failed one, with
-`Authorization: Bearer $HEARTBEAT_TOKEN` when that is set. The uptime checks
-from #324 live in `dhuelin/huelin-ops`; its heartbeat endpoint
-(`watch-guru-db-backup`, daily, 3 hours grace) is on the way. Until then,
-[healthchecks.io](https://healthchecks.io) (free, period 1 day, grace 3 hours)
-works with the same URL scheme, or leave both unset and the job skips the ping.
+`Authorization: Bearer $HEARTBEAT_TOKEN`. The endpoint lives in
+`dhuelin/huelin-ops` (#324):
+
+- `HEARTBEAT_URL=https://ops.huelin.dev/hooks/heartbeat/watch-guru-db-backup`
+- the token is already in the Mac's Keychain; step 5 copies it to Fly without
+  showing it;
+- a failure alerts at once; no ping for 27 hours alerts once, and the next good
+  ping sends an all-clear;
+- watching starts with the **first** ping, so check that the first run in
+  step 5 ends with `backup ok`: a job that never ran raises no alert.
 
 **5. The backup app.**
 
@@ -98,7 +103,7 @@ R2_ACCOUNT_ID=…
 R2_ACCESS_KEY_ID=…
 R2_SECRET_ACCESS_KEY=…
 R2_BUCKET=watch-guru-backups
-HEARTBEAT_URL=…
+HEARTBEAT_URL=https://ops.huelin.dev/hooks/heartbeat/watch-guru-db-backup
 ```
 
 Copy the note, then:
@@ -106,6 +111,8 @@ Copy the note, then:
 ```bash
 fly apps create watch-guru-backup
 pbpaste | fly secrets import --stage -a watch-guru-backup
+fly secrets set --stage -a watch-guru-backup \
+  HEARTBEAT_TOKEN="$(security find-generic-password -a watch-guru-backup -s huelin-ops-heartbeat-token -w)"
 cd ops/backup
 fly machine run . -a watch-guru-backup --region fra --name nightly \
   --schedule daily --vm-memory 512

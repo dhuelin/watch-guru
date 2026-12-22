@@ -1028,4 +1028,7 @@
     </plurals>
     <string name="social_liked_by_open">Zeigen, wem es gefällt</string>
     <string name="social_likers_empty">Noch keine „Gefällt mir“-Angaben</string>
+    <string name="crash_reports_title">Absturzberichte senden</string>
+    <string name="crash_reports_detail">Wenn Watch Guru abstürzt oder etwas schiefgeht, hilft ein Bericht, den Fehler zu beheben. Er enthält weder dein Konto noch, was du schaust.</string>
+    <string name="profile_group_privacy">Datenschutz</string>
 </resources>
