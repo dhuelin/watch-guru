@@ -217,6 +217,11 @@ targets:
           ADMOB_BANNER_ID: ca-app-pub-1722344576753068/2722310649
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.huelin.watchguru
+        # String Catalogs (#270): Localizable.xcstrings and InfoPlist.xcstrings
+        # hold every language and plural form. Xcode adds a new literal to the
+        # catalogue as it builds; tools/check-ios-strings.py checks the same.
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
         # The Apple team that signs. In here, not picked in Xcode, because the
         # project is regenerated on every CI build and a team chosen
         # in the UI would not survive. Not a secret.
@@ -262,7 +267,7 @@ targets:
     type: app-extension
     platform: iOS
     sources:
-      # Includes Resources/en.lproj: its own catalogue, not the app's, because
+      # Includes Resources/Localizable.xcstrings: its own catalogue, not the app's, because
       # a literal is looked up in the bundle it was compiled into and an
       # extension is a separate bundle.
       - path: WatchGuruWidgets
@@ -300,6 +305,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.huelin.watchguru.widgets
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
         # The app's violet rather than system blue, from the widget's own copy
         # of the two colours (an extension cannot read the app's catalogue, #281).
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

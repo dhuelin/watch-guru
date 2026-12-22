@@ -23,36 +23,18 @@
     },
     {
       "name": "ios app",
-      "format": "strings",
-      "base": "ios/WatchGuru/Resources/en.lproj/Localizable.strings",
-      "translations": {
-        "de": "ios/WatchGuru/Resources/de.lproj/Localizable.strings",
-        "es": "ios/WatchGuru/Resources/es.lproj/Localizable.strings",
-        "fr": "ios/WatchGuru/Resources/fr.lproj/Localizable.strings",
-        "pt-BR": "ios/WatchGuru/Resources/pt-BR.lproj/Localizable.strings"
-      }
+      "format": "xcstrings",
+      "path": "ios/WatchGuru/Resources/Localizable.xcstrings"
     },
     {
       "name": "ios widget",
-      "format": "strings",
-      "base": "ios/WatchGuruWidgets/Resources/en.lproj/Localizable.strings",
-      "translations": {
-        "de": "ios/WatchGuruWidgets/Resources/de.lproj/Localizable.strings",
-        "es": "ios/WatchGuruWidgets/Resources/es.lproj/Localizable.strings",
-        "fr": "ios/WatchGuruWidgets/Resources/fr.lproj/Localizable.strings",
-        "pt-BR": "ios/WatchGuruWidgets/Resources/pt-BR.lproj/Localizable.strings"
-      }
+      "format": "xcstrings",
+      "path": "ios/WatchGuruWidgets/Resources/Localizable.xcstrings"
     },
     {
       "name": "ios info",
-      "format": "strings",
-      "base": "ios/WatchGuru/Resources/en.lproj/InfoPlist.strings",
-      "translations": {
-        "de": "ios/WatchGuru/Resources/de.lproj/InfoPlist.strings",
-        "es": "ios/WatchGuru/Resources/es.lproj/InfoPlist.strings",
-        "fr": "ios/WatchGuru/Resources/fr.lproj/InfoPlist.strings",
-        "pt-BR": "ios/WatchGuru/Resources/pt-BR.lproj/InfoPlist.strings"
-      }
+      "format": "xcstrings",
+      "path": "ios/WatchGuru/Resources/InfoPlist.xcstrings"
     }
   ]
 }
