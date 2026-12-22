@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
@@ -110,13 +111,14 @@ class HomeViewModel @Inject constructor(
      * anywhere. Progress is re-read afterwards rather than guessed, because the
      * server decides what "next" is and the card must not claim otherwise.
      */
-    fun markWatched(entry: UpNextResponse) {
+    /** @param source a button on Up Next, or a swipe on its row. */
+    fun markWatched(entry: UpNextResponse, source: UsageEvent.EpisodeSource = UsageEvent.EpisodeSource.UP_NEXT) {
         if (entry.titleId in _marking.value) return
 
         viewModelScope.launch {
             _marking.value = _marking.value + entry.titleId
             var eventId: Long? = null
-            val written = repository.markEpisodeWatched(entry.nextEpisodeId, entry.titleId) { eventId = it }
+            val written = repository.markEpisodeWatched(entry.nextEpisodeId, entry.titleId, source) { eventId = it }
             when (written) {
                 OfflineRepository.Written.Sent -> {
                     eventId?.let { _lastMarked.value = Marked(it, entry.nextEpisodeCode, entry.primaryTitle) }

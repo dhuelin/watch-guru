@@ -79,13 +79,15 @@ final class HomeModel {
     /// The point of this screen: record an episode without navigating anywhere.
     /// Progress is re-read afterwards rather than guessed, because the server
     /// decides what "next" is and the card must not claim otherwise.
-    func markWatched(_ entry: UpNextResponse) async {
+    /// - Parameter source: a button on Up Next, or a swipe on its row.
+    func markWatched(_ entry: UpNextResponse, source: UsageAnalytics.EpisodeSource = .upNext) async {
         guard !marking.contains(entry.titleId) else { return }
 
         marking.insert(entry.titleId)
         defer { marking.remove(entry.titleId) }
 
-        let written = await offline.markEpisodeWatched(episodeId: entry.nextEpisodeId, titleId: entry.titleId)
+        let written = await offline.markEpisodeWatched(
+            episodeId: entry.nextEpisodeId, titleId: entry.titleId, source: source)
         if case .failed = written { return }
         // Queued counts too: the mark will reach the server, and the undo
         // flushes the queue first so the unmark lands after it.

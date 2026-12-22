@@ -118,7 +118,22 @@ final class SearchModel {
         }
     }
 
+    /// Results opened since the last search, so coming back to one and
+    /// opening it again is not a second `search_result_opened`.
+    @ObservationIgnored private var openedResults: Set<ProviderTitle> = []
+
+    /// Counts a search result opened, with its place in the list as shown.
+    /// Not a trending title: that is not a search.
+    func opened(_ title: ProviderTitle) {
+        guard isSearching, let hits = visible.value,
+              let index = hits.firstIndex(where: { $0.providerTitle == title }),
+              openedResults.insert(title).inserted else { return }
+        UsageAnalytics.log(.searchResultOpened(
+            UsageAnalytics.MediaType(raw: title.titleType.rawValue), position: index + 1))
+    }
+
     private func search(_ text: String) async {
+        openedResults = []
         if let current = state.value {
             state = .refreshing(current)
         } else {
@@ -129,6 +144,7 @@ final class SearchModel {
             let page = try await client.search(text)
             guard !Task.isCancelled else { return }
             state = page.results.isEmpty ? .empty : .content(page.results)
+            UsageAnalytics.log(.search(results: page.results.count))
         } catch {
             guard !Task.isCancelled else { return }
             state = .failed(error)
@@ -150,7 +166,7 @@ final class SearchModel {
         )
         // Queued counts as added: it is stored and it will be sent. Only a
         // refusal from the server leaves the row untouched.
-        if case .failed = await offline.addToLibrary(request) { return }
+        if case .failed = await offline.addToLibrary(request, source: .search) { return }
         added.insert(hit.providerTitle)
     }
 
@@ -197,13 +213,14 @@ final class SearchModel {
             let written: OfflineClient.Written
             if let itemId = hit.library?.itemId {
                 written = await offline.updateLibraryItem(
-                    itemId: itemId, UpdateWatchlistItem(status: status.updateStatus))
+                    itemId: itemId, UpdateWatchlistItem(status: status.updateStatus),
+                    mediaType: UsageAnalytics.MediaType(raw: hit.titleType.rawValue), source: .search)
             } else {
                 written = await offline.addToLibrary(AddToWatchlist(
                     providerId: hit.providerId,
                     status: status.addStatus,
                     titleType: AddToWatchlist.TitleType(rawValue: hit.titleType.rawValue) ?? .movie
-                ), forceStatus: true)
+                ), forceStatus: true, source: .search)
             }
             if case .failed = written {
                 // Back to what the row showed before, for this one only.

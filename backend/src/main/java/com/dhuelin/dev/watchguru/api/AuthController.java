@@ -93,6 +93,7 @@ public class AuthController {
                 "Bearer",
                 expiresIn,
                 session.refreshToken(),
-                session.refreshTokenExpiresAt());
+                session.refreshTokenExpiresAt(),
+                session.newAccount());
     }
 }

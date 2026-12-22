@@ -8,6 +8,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.huelin.watchguru.BuildConfig
 import dev.huelin.watchguru.analytics.Analytics
+import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.api.apis.AuthenticationApi
 import dev.huelin.watchguru.api.apis.ImportControllerApi
 import dev.huelin.watchguru.api.apis.MeControllerApi
@@ -230,7 +231,8 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun tasteRepository(api: TasteControllerApi): TasteRepository = TasteRepository(api, ioDispatcher())
+    fun tasteRepository(api: TasteControllerApi, analytics: Analytics): TasteRepository =
+        TasteRepository(api, ioDispatcher(), usage = analytics)
 
     @Provides @Singleton fun castApi(retrofit: Retrofit): CastControllerApi = retrofit.create()
 
@@ -258,7 +260,14 @@ object NetworkModule {
         quizzes: QuizControllerApi,
         analytics: Analytics,
     ): SocialRepository =
-        SocialRepository(api, quizzes, ioDispatcher(), onUsage = analytics::log, now = android.os.SystemClock::elapsedRealtime)
+        SocialRepository(
+            api,
+            quizzes,
+            ioDispatcher(),
+            onUsage = analytics::log,
+            onFollowing = { analytics.setProperty(UsageEvent.UserProperty.FRIENDS, UsageEvent.Bucket.count(it)) },
+            now = android.os.SystemClock::elapsedRealtime,
+        )
 
     @Provides
     @Singleton
@@ -273,9 +282,11 @@ object NetworkModule {
         plex: PlexAccountControllerApi,
         imports: ImportControllerApi,
         notifications: NotificationControllerApi,
+        analytics: Analytics,
     ): WatchGuruRepository = WatchGuruRepository(
         titles, watchlist, history, me, servers, streaming, trakt, plex, imports, notifications,
         ioDispatcher(),
+        usage = analytics,
     )
 
     private fun ioDispatcher(): CoroutineDispatcher = Dispatchers.IO

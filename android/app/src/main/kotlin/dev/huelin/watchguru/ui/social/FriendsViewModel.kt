@@ -9,6 +9,7 @@ import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.data.WatchGuruRepository
@@ -74,6 +75,14 @@ class FriendsViewModel @Inject constructor(
     private val _wanted = MutableStateFlow<Map<Long, WantState>>(emptyMap())
     val wanted: StateFlow<Map<Long, WantState>> = _wanted.asStateFlow()
 
+    /**
+     * Loads under way, counted: a pull's indicator stays until the status,
+     * the feed and the newest recommendation have all come back (#334), as
+     * on iOS, and an overlapping quiet reload keeps it until that one ends.
+     */
+    private val _loads = MutableStateFlow(0)
+    val loadsInFlight: StateFlow<Int> = _loads.asStateFlow()
+
     private val _leaving = MutableStateFlow(false)
     val leaving: StateFlow<Boolean> = _leaving.asStateFlow()
 
@@ -98,18 +107,23 @@ class FriendsViewModel @Inject constructor(
     fun load() {
         // A title added here may have been removed elsewhere since.
         _wanted.update { wanted -> wanted.filterValues { it == WantState.ADDING } }
+        _loads.update { it + 1 }
         viewModelScope.launch {
-            val current = _status.value
-            if (current is UiState.Content) _status.value = UiState.Refreshing(current.value)
-            _status.value = when (val result = social.status()) {
-                is ApiResult.Success -> UiState.Content(result.value)
-                // Keep what is on screen when a background refresh fails.
-                is ApiResult.Failure -> if (current is UiState.Content) current else UiState.Error(result)
-            }
-            val own = _status.value.contentOrNull()?.profile
-            if (own != null && !own.hidden && own.guidelinesAccepted) {
-                loadFeed()
-                loadNewestRecommendation(own.unseenRecommendations)
+            try {
+                val current = _status.value
+                if (current is UiState.Content) _status.value = UiState.Refreshing(current.value)
+                _status.value = when (val result = social.status()) {
+                    is ApiResult.Success -> UiState.Content(result.value)
+                    // Keep what is on screen when a background refresh fails.
+                    is ApiResult.Failure -> if (current is UiState.Content) current else UiState.Error(result)
+                }
+                val own = _status.value.contentOrNull()?.profile
+                if (own != null && !own.hidden && own.guidelinesAccepted) {
+                    loadFeed()
+                    loadNewestRecommendation(own.unseenRecommendations)
+                }
+            } finally {
+                _loads.update { it - 1 }
             }
         }
     }
@@ -152,6 +166,7 @@ class FriendsViewModel @Inject constructor(
                             titleType = AddToWatchlist.TitleType.valueOf(title.value.titleType.value),
                             status = AddToWatchlist.Status.WATCHLIST,
                         ),
+                        UsageEvent.AddSource.FRIEND,
                     )
                     if (written is OfflineRepository.Written.Failed) written.failure else WantState.ADDED
                 }
@@ -284,9 +299,16 @@ class FriendsViewModel @Inject constructor(
         }
     }
 
-    /** Re-runs the current search, for its Retry. */
+    /** Re-runs the current search, for its Retry and a pull while searching. */
     fun retrySearch() {
-        viewModelScope.launch { search(_query.value.trim().removePrefix("@")) }
+        _loads.update { it + 1 }
+        viewModelScope.launch {
+            try {
+                search(_query.value.trim().removePrefix("@"))
+            } finally {
+                _loads.update { it - 1 }
+            }
+        }
     }
 
     fun leave() {

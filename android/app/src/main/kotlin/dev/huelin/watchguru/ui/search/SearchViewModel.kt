@@ -1,5 +1,7 @@
 package dev.huelin.watchguru.ui.search
 
+import dev.huelin.watchguru.data.UsageEvent
+import dev.huelin.watchguru.analytics.Analytics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,6 +16,7 @@ import dev.huelin.watchguru.data.LayoutStore
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.QuickStatus
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.navigation.TitleId
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
@@ -39,6 +42,7 @@ private const val DEBOUNCE_MS = 300L
 class SearchViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
     private val layoutStore: LayoutStore,
+    private val analytics: Analytics,
 ) : ViewModel() {
 
     /**
@@ -139,6 +143,7 @@ class SearchViewModel @Inject constructor(
      */
     fun open(hit: SearchHit) {
         if (_opening.value != null) return
+        countOpened(hit)
 
         viewModelScope.launch {
             _opening.value = hit.providerId
@@ -148,6 +153,30 @@ class SearchViewModel @Inject constructor(
                 is ApiResult.Failure -> _actionFailure.value = result
             }
             _opening.value = null
+        }
+    }
+
+    /** Results opened since the last search, so reopening one is not counted twice. */
+    private val openedResults = mutableSetOf<Pair<Long, SearchHit.TitleType>>()
+
+    /**
+     * Counts a search result opened, with its place in the list. Not a
+     * trending title: that is not a search.
+     */
+    private fun countOpened(hit: SearchHit) {
+        if (_query.value.trim().length < MIN_QUERY_LENGTH) return
+        val hits = _results.value.contentOrNull() ?: return
+        val index = hits.indexOfFirst { it.providerId == hit.providerId && it.titleType == hit.titleType }
+        if (index < 0 || !openedResults.add(hit.providerId to hit.titleType)) return
+        analytics.log(UsageEvent.searchResultOpened(UsageEvent.MediaType.of(hit.titleType.value), index + 1))
+    }
+
+    /** Counts an add from here once the server has it. */
+    private fun countAdded(hit: SearchHit, status: WatchlistItemResponse.Status) {
+        val type = UsageEvent.MediaType.of(hit.titleType.value)
+        analytics.log(UsageEvent.titleAdded(type))
+        if (status == WatchlistItemResponse.Status.WATCHLIST) {
+            analytics.log(UsageEvent.watchlistAdded(type, UsageEvent.AddSource.SEARCH))
         }
     }
 
@@ -187,8 +216,10 @@ class SearchViewModel @Inject constructor(
                 titleType = AddToWatchlist.TitleType.valueOf(hit.titleType.value),
             )
             when (val result = repository.addToLibrary(request)) {
-                is ApiResult.Success ->
+                is ApiResult.Success -> {
                     _added.value = _added.value + (hit.providerId to result.value.status)
+                    countAdded(hit, result.value.status)
+                }
                 // Said out loud: before, a failed add just left the + button
                 // there, which reads as "nothing happened" and invites tapping
                 // until something does.
@@ -211,9 +242,12 @@ class SearchViewModel @Inject constructor(
             else -> UiState.Loading
         }
 
+        openedResults.clear()
         _results.value = when (val result = repository.search(text)) {
-            is ApiResult.Success ->
+            is ApiResult.Success -> {
+                analytics.log(UsageEvent.search(result.value.results.size))
                 result.value.results.let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
+            }
             is ApiResult.Failure -> UiState.Error(result)
         }
     }
@@ -266,7 +300,15 @@ class SearchViewModel @Inject constructor(
                 _adding.value = _adding.value + hit.providerId
                 val itemId = hit.library?.itemId
                 val result = if (itemId != null) {
-                    repository.updateLibraryItem(itemId, update)
+                    repository.updateLibraryItem(itemId, update).also {
+                        if (it is ApiResult.Success && status.status == WatchlistItemResponse.Status.WATCHLIST) {
+                            analytics.log(
+                                UsageEvent.watchlistAdded(
+                                    UsageEvent.MediaType.of(hit.titleType.value), UsageEvent.AddSource.SEARCH,
+                                ),
+                            )
+                        }
+                    }
                 } else {
                     val request = AddToWatchlist(
                         providerId = hit.providerId,
@@ -274,9 +316,11 @@ class SearchViewModel @Inject constructor(
                         status = AddToWatchlist.Status.valueOf(status.status.name),
                     )
                     when (val added = repository.addToLibrary(request)) {
-                        is ApiResult.Success ->
+                        is ApiResult.Success -> {
+                            countAdded(hit, status.status)
                             if (added.value.status == status.status) added
                             else repository.updateLibraryItem(added.value.id, update)
+                        }
                         is ApiResult.Failure -> added
                     }
                 }

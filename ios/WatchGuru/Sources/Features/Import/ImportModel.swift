@@ -94,6 +94,7 @@ final class ImportModel {
                     // Usually a server restart, which loses the kept file.
                     failureMessage = String(localized: "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.")
                     stage = .choosing
+                    UsageAnalytics.log(.errorShown(.import))
                     return
                 }
             }
@@ -104,9 +105,11 @@ final class ImportModel {
                 }
             )
             stage = .previewing(preview)
+            UsageAnalytics.log(.importStarted(UsageAnalytics.ImportSource(preview.source)))
         } catch {
             failureMessage = String(localized: "The file could not be checked. Try again.")
             stage = .choosing
+            UsageAnalytics.log(.errorShown(.import))
         }
     }
 
@@ -177,6 +180,7 @@ final class ImportModel {
             )
         }
         guard !selections.isEmpty else { return }
+        let source = UsageAnalytics.ImportSource(preview.source)
 
         stage = .committing(preview)
         defer { commitProgress = nil }
@@ -203,10 +207,12 @@ final class ImportModel {
                     : String(localized: "The import stopped part-way. Import the same file again to add the rest; nothing is added twice.")
                 stage = sent == 0 ? .previewing(preview)
                     : .finished(ImportResultResponse(failed: failed, imported: imported, problems: problems, skipped: skipped))
+                UsageAnalytics.log(.importFailed(source))
                 return
             }
         }
         stage = .finished(ImportResultResponse(failed: failed, imported: imported, problems: problems, skipped: skipped))
+        UsageAnalytics.log(.importFinished(source, items: imported))
     }
 
     /// Back to the start, for a second file.

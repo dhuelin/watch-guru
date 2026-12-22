@@ -2,9 +2,11 @@ package dev.huelin.watchguru
 
 import android.app.Application
 import dagger.hilt.android.HiltAndroidApp
+import dev.huelin.watchguru.R
 import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.analytics.CrashReporting
 import dev.huelin.watchguru.data.ApiFailureReporter
+import dev.huelin.watchguru.data.UsageEvent
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -22,5 +24,6 @@ class WatchGuruApplication : Application() {
         // switch, and it must not count this launch on an answer that may
         // since have been withdrawn or expired (docs/ANALYTICS.md).
         analytics.applyStoredConsent()
+        analytics.setProperty(UsageEvent.UserProperty.APP_LANGUAGE, getString(R.string.content_language))
     }
 }

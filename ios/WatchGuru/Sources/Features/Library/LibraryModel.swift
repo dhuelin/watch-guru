@@ -89,7 +89,11 @@ final class LibraryModel {
 
         // Queued counts as done for the undo snackbar: the row is gone locally
         // and the removal will reach the server. Only a refusal puts it back.
-        if case .failed = await offline.removeFromLibrary(itemId: item.id) {
+        if case .failed = await offline.removeFromLibrary(
+            itemId: item.id,
+            mediaType: UsageAnalytics.MediaType(raw: item.title.titleType.rawValue),
+            wasOnWatchlist: item.status == .watchlist
+        ) {
             state = .content(before)
         }
     }
@@ -120,7 +124,8 @@ final class LibraryModel {
         var refused = false
         for item in changing {
             let written = await offline.updateLibraryItem(
-                itemId: item.id, UpdateWatchlistItem(status: status.updateStatus))
+                itemId: item.id, UpdateWatchlistItem(status: status.updateStatus),
+                mediaType: UsageAnalytics.MediaType(raw: item.title.titleType.rawValue), source: .library)
             if case .failed = written { refused = true }
         }
         if refused { await load() }
@@ -134,8 +139,13 @@ final class LibraryModel {
         state = remaining.isEmpty ? .empty : .content(remaining)
 
         var refused = false
-        for id in itemIds {
-            if case .failed = await offline.removeFromLibrary(itemId: id) { refused = true }
+        for item in before where itemIds.contains(item.id) {
+            let written = await offline.removeFromLibrary(
+                itemId: item.id,
+                mediaType: UsageAnalytics.MediaType(raw: item.title.titleType.rawValue),
+                wasOnWatchlist: item.status == .watchlist
+            )
+            if case .failed = written { refused = true }
         }
         if refused { await load() }
     }

@@ -71,6 +71,14 @@ public class ApiExceptionHandler {
      * session, and the correct response is to sign in again rather than to
      * retry the call.
      */
+    @ExceptionHandler(ImportController.ImportsBusyException.class)
+    org.springframework.http.ResponseEntity<ProblemDetail> onImportsBusy(ImportController.ImportsBusyException e) {
+        return org.springframework.http.ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(org.springframework.http.HttpHeaders.RETRY_AFTER,
+                        Long.toString(ImportController.BUSY_RETRY_SECONDS))
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, e.getMessage()));
+    }
+
     @ExceptionHandler(CurrentUserService.SessionUserGoneException.class)
     ProblemDetail onSessionUserGone(CurrentUserService.SessionUserGoneException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage());

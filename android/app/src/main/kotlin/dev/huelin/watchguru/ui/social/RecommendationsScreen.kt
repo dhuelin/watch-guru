@@ -56,6 +56,8 @@ import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.analytics.rememberUsageLog
+import dev.huelin.watchguru.data.UsageEvent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +67,7 @@ fun RecommendationsScreen(
     onOpenUser: (String) -> Unit,
     viewModel: RecommendationsViewModel = hiltViewModel(),
 ) {
+    val count = rememberUsageLog()
     val items by viewModel.items.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     val reported by viewModel.reported.collectAsStateWithLifecycle()
@@ -111,7 +114,10 @@ fun RecommendationsScreen(
                     }
                     RecommendationRow(
                         item = item,
-                        onOpenTitle = { onOpenTitle(item.titleId) },
+                        onOpenTitle = {
+                            count(UsageEvent.recommendationOpened(UsageEvent.RecommendationSource.FRIEND))
+                            onOpenTitle(item.titleId)
+                        },
                         onOpenPerson = { onOpenUser(item.handle) },
                         onDismiss = { viewModel.dismiss(item) },
                         onReport = { reporting = item.id },

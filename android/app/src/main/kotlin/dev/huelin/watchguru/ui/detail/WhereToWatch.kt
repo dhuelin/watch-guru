@@ -32,6 +32,8 @@ import coil.compose.AsyncImage
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.AvailabilityResponse
 import dev.huelin.watchguru.data.WatchOffers
+import dev.huelin.watchguru.analytics.rememberUsageLog
+import dev.huelin.watchguru.data.UsageEvent
 import java.time.OffsetDateTime
 
 /**
@@ -85,6 +87,7 @@ fun WhereToWatch(
     val groups = remember(offers, mine) { WatchOffers.group(offers, mine) }
     val link = remember(offers) { WatchOffers.link(offers) }
     val uriHandler = LocalUriHandler.current
+    val count = rememberUsageLog()
 
     Column(modifier = modifier) {
         Text(
@@ -124,7 +127,12 @@ fun WhereToWatch(
 
         if (link != null) {
             TextButton(
-                onClick = { uriHandler.openUri(link) },
+                onClick = {
+                    // TMDB gives one JustWatch page per title, not one per
+                    // service, so that is the provider reported.
+                    count(UsageEvent.whereToWatchOpened(UsageEvent.Provider.JUSTWATCH))
+                    uriHandler.openUri(link)
+                },
                 modifier = Modifier.padding(top = 8.dp),
             ) {
                 Text(stringResource(R.string.action_watch_options))

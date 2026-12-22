@@ -181,6 +181,7 @@ final class PlexAccountModel {
             if result.running != true { onSyncFinished?() }
         } catch {
             failureMessage = String(localized: "That sync did not work. Try again.")
+            UsageAnalytics.log(.errorShown(.sync))
         }
     }
 

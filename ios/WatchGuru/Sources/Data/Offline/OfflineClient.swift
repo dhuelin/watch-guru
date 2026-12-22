@@ -118,7 +118,10 @@ actor OfflineClient {
 
     // MARK: - Writes
 
-    func markEpisodeWatched(episodeId: Int64, titleId: Int64) async -> Written {
+    /// - Parameter source: where the mark was made, for analytics.
+    func markEpisodeWatched(
+        episodeId: Int64, titleId: Int64, source: UsageAnalytics.EpisodeSource
+    ) async -> Written {
         let watchedAt = Date.now
         // Minted before the first attempt and reused by every replay of it: a
         // reference made at send time would be a new one each try, which is the
@@ -139,7 +142,7 @@ actor OfflineClient {
         case .sent, .queued: advanceWidget(past: episodeId)
         case .failed: break
         }
-        return counted(written, .episodeWatched)
+        return counted(written, .episodeWatched(source))
     }
 
     /// Logs a film, on the date the user says they watched it.
@@ -200,13 +203,16 @@ actor OfflineClient {
         } queueing: { id in
             .markSeasonWatched(id: id, titleId: titleId, seasonNumber: seasonNumber)
         }
-        return counted(written, .episodesCaughtUp)
+        return counted(written, .seasonWatched)
     }
 
     /// - Parameter forceStatus: make the requested status win over an entry
     ///   already in the library (a quick status, #159). Off for a plain add,
     ///   which leaves an existing entry as the server has it.
-    func addToLibrary(_ request: AddToWatchlist, forceStatus: Bool = false) async -> Written {
+    /// - Parameter source: where the add was made, for analytics.
+    func addToLibrary(
+        _ request: AddToWatchlist, forceStatus: Bool = false, source: UsageAnalytics.AddSource
+    ) async -> Written {
         // The library changed, so the Coming up widget refetches at the next
         // chance rather than up to an hour later (#281).
         comingUpFetchedAt = nil
@@ -221,7 +227,12 @@ actor OfflineClient {
                 forceStatus: forceStatus ? true : nil
             )
         }
-        return counted(written, .titleAdded)
+        let type = UsageAnalytics.MediaType(raw: request.titleType.rawValue)
+        // A plain add lands on the Watchlist; so does a quick "Watchlist".
+        if request.status == nil || request.status == .watchlist {
+            _ = counted(written, .watchlistAdded(type, source: source))
+        }
+        return counted(written, .titleAdded(type))
     }
 
     /// Adds a title and, when asked, makes sure it ends up in the status
@@ -241,6 +252,7 @@ actor OfflineClient {
 
     /// Reports a write to analytics once it is sent or queued (docs/ANALYTICS.md).
     /// Not on a replay from the queue: that is the same action, counted once.
+    @discardableResult
     private func counted(_ written: Written, _ event: UsageAnalytics.Event) -> Written {
         switch written {
         case .sent, .queued: UsageAnalytics.log(event)
@@ -254,8 +266,18 @@ actor OfflineClient {
     /// Queued like everything else. The replay carries the rating as well as
     /// the status, which the case could not do until now -- a rating chosen
     /// offline used to reach the server as an update that set only the status.
-    func updateLibraryItem(itemId: Int64, _ update: UpdateWatchlistItem) async -> Written {
-        await write {
+    ///
+    /// - Parameters:
+    ///   - mediaType: what the title is, so a move to the Watchlist is
+    ///     counted (with `source`); nil counts only a rating.
+    ///   - source: where the change was made, for analytics.
+    func updateLibraryItem(
+        itemId: Int64,
+        _ update: UpdateWatchlistItem,
+        mediaType: UsageAnalytics.MediaType? = nil,
+        source: UsageAnalytics.AddSource? = nil
+    ) async -> Written {
+        let written = await write {
             _ = try await client.updateLibraryItem(itemId: itemId, update)
         } queueing: { id in
             .updateLibraryItem(
@@ -266,15 +288,25 @@ actor OfflineClient {
                 clearRating: update.clearRating
             )
         }
+        if let rating = update.rating { counted(written, .titleRated(rating)) }
+        if update.status == .watchlist, let mediaType, let source {
+            counted(written, .watchlistAdded(mediaType, source: source))
+        }
+        return written
     }
 
-    func removeFromLibrary(itemId: Int64) async -> Written {
+    /// - Parameter wasOnWatchlist: counted as a Watchlist removal rather than
+    ///   a title removal (docs/ANALYTICS.md).
+    func removeFromLibrary(
+        itemId: Int64, mediaType: UsageAnalytics.MediaType, wasOnWatchlist: Bool
+    ) async -> Written {
         comingUpFetchedAt = nil
-        return await write {
+        let written = await write {
             try await client.removeFromLibrary(itemId: itemId)
         } queueing: { id in
             .removeFromLibrary(id: id, itemId: itemId)
         }
+        return counted(written, wasOnWatchlist ? .watchlistRemoved(mediaType) : .titleRemoved(mediaType))
     }
 
     // MARK: - Sync

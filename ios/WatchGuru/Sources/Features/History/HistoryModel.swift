@@ -165,6 +165,7 @@ final class HistoryModel {
 
         do {
             try await client.deleteWatchEvent(eventId: event.id)
+            UsageAnalytics.log(event.episodeId == nil ? .filmUnwatched : .episodeUnwatched)
             // Re-read: removing an event can change derived state this list
             // does not show, and a stale list would disagree with the library.
             await load()
