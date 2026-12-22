@@ -85,6 +85,7 @@ import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.api.models.Visibility
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 
@@ -112,6 +113,7 @@ fun FriendsScreen(
 ) {
     val status by viewModel.status.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val loadsInFlight by viewModel.loadsInFlight.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val feed by viewModel.feed.collectAsStateWithLifecycle()
     val feedMore by viewModel.feedMore.collectAsStateWithLifecycle()
@@ -208,31 +210,40 @@ fun FriendsScreen(
                     modifier = modifier,
                 )
                 own == null -> Intro(current, onCreate = onEditProfile, onOpenQuizzes = onOpenQuizzes, modifier = modifier)
-                else -> ProfileAndSearch(
-                    own = own,
-                    query = query,
-                    onQuery = viewModel::setQuery,
-                    results = results,
-                    onRetrySearch = viewModel::retrySearch,
-                    feed = feed,
-                    feedMore = feedMore,
-                    onMoreFeed = viewModel::loadMoreFeed,
-                    onRetryFeed = viewModel::retryFeed,
-                    newestRecommendation = newestRecommendation,
-                    wanted = wanted,
-                    onWantToWatch = viewModel::wantToWatch,
-                    likes = likes,
-                    onToggleLike = viewModel::toggleLike,
-                    onOpenTitle = onOpenTitle,
-                    onEditProfile = onEditProfile,
-                    onOpenUser = onOpenUser,
-                    onOpenFollowers = { onOpenFollowers(own.handle) },
-                    onOpenFollowing = { onOpenFollowing(own.handle) },
-                    onOpenRequests = onOpenRequests,
-                    onOpenRecommendations = onOpenRecommendations,
-                    onOpenQuizzes = onOpenQuizzes,
+                // Pull to refresh over the profile and feed only (#334): the other
+                // states are short and have their own way forward.
+                else -> PullToRefresh(
+                    busy = loadsInFlight > 0,
+                    // While searching, a pull asks the search again, as on iOS.
+                    onRefresh = { if (query.isNotBlank()) viewModel.retrySearch() else viewModel.load() },
                     modifier = modifier,
-                )
+                ) {
+                    ProfileAndSearch(
+                        own = own,
+                        query = query,
+                        onQuery = viewModel::setQuery,
+                        results = results,
+                        onRetrySearch = viewModel::retrySearch,
+                        feed = feed,
+                        feedMore = feedMore,
+                        onMoreFeed = viewModel::loadMoreFeed,
+                        onRetryFeed = viewModel::retryFeed,
+                        newestRecommendation = newestRecommendation,
+                        wanted = wanted,
+                        onWantToWatch = viewModel::wantToWatch,
+                        likes = likes,
+                        onToggleLike = viewModel::toggleLike,
+                        onOpenTitle = onOpenTitle,
+                        onEditProfile = onEditProfile,
+                        onOpenUser = onOpenUser,
+                        onOpenFollowers = { onOpenFollowers(own.handle) },
+                        onOpenFollowing = { onOpenFollowing(own.handle) },
+                        onOpenRequests = onOpenRequests,
+                        onOpenRecommendations = onOpenRecommendations,
+                        onOpenQuizzes = onOpenQuizzes,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }

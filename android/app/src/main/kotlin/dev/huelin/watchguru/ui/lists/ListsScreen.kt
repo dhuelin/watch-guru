@@ -67,6 +67,8 @@ import dev.huelin.watchguru.api.models.ListSummaryResponse
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.PullScrollable
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SkeletonList
@@ -127,30 +129,39 @@ fun ListsScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        when (val state = lists) {
-            is UiState.Loading -> SkeletonList(modifier = Modifier.padding(padding))
-            is UiState.Error -> ErrorView(state.failure, Modifier.padding(padding), onRetry = viewModel::refresh)
-            is UiState.Empty -> FullScreenMessage(
-                icon = Icons.AutoMirrored.Outlined.List,
-                message = stringResource(R.string.lists_empty),
-                modifier = Modifier.padding(padding),
-            )
-            is UiState.Content, is UiState.Refreshing -> {
-                val items = if (state is UiState.Content) state.value else (state as UiState.Refreshing).stale
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    contentPadding = RowCardList.contentPadding,
-                    verticalArrangement = RowCardList.spacing,
-                ) {
-                    items(items, key = { it.id }) { list ->
-                        ListSummaryCard(
-                            list = list,
-                            onClick = { onOpenList(list.id) },
-                            onDelete = { pendingDeletionId = list.id },
-                        )
+        PullToRefresh(
+            state = lists,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            when (val state = lists) {
+                is UiState.Loading -> SkeletonList()
+                is UiState.Error -> PullScrollable {
+                    ErrorView(state.failure, onRetry = viewModel::refresh)
+                }
+                is UiState.Empty -> PullScrollable {
+                    FullScreenMessage(
+                        icon = Icons.AutoMirrored.Outlined.List,
+                        message = stringResource(R.string.lists_empty),
+                    )
+                }
+                is UiState.Content, is UiState.Refreshing -> {
+                    val items = if (state is UiState.Content) state.value else (state as UiState.Refreshing).stale
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = RowCardList.contentPadding,
+                        verticalArrangement = RowCardList.spacing,
+                    ) {
+                        items(items, key = { it.id }) { list ->
+                            ListSummaryCard(
+                                list = list,
+                                onClick = { onOpenList(list.id) },
+                                onDelete = { pendingDeletionId = list.id },
+                            )
+                        }
+                        // Room under the last row for the floating button.
+                        item { Spacer(Modifier.height(72.dp)) }
                     }
-                    // Room under the last row for the floating button.
-                    item { Spacer(Modifier.height(72.dp)) }
                 }
             }
         }

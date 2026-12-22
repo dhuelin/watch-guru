@@ -80,6 +80,8 @@ import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
+import dev.huelin.watchguru.ui.components.PullScrollable
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
@@ -201,50 +203,62 @@ fun HomeScreen(
         },
     ) { padding ->
         if (section == HomeSection.COMING_UP) {
-            val days = comingUp.contentOrNull()
-            when {
-                days != null -> ComingUpContent(
-                    byDay = days,
-                    layout = layout,
-                    window = window,
-                    onOpen = { onOpenTitle(TitleId(it.first.titleId)) },
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                )
-                comingUp is UiState.Error -> ErrorView(
-                    failure = (comingUp as UiState.Error).failure,
-                    onRetry = comingUpViewModel::refresh,
-                    modifier = Modifier.padding(padding),
-                )
-                else -> SkeletonList(modifier = Modifier.padding(padding), posterWidth = 42.dp)
+            PullToRefresh(
+                state = comingUp,
+                onRefresh = comingUpViewModel::refresh,
+                modifier = Modifier.fillMaxSize().padding(padding),
+            ) {
+                val days = comingUp.contentOrNull()
+                when {
+                    days != null -> ComingUpContent(
+                        byDay = days,
+                        layout = layout,
+                        window = window,
+                        onOpen = { onOpenTitle(TitleId(it.first.titleId)) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    comingUp is UiState.Error -> PullScrollable {
+                        ErrorView(
+                            failure = (comingUp as UiState.Error).failure,
+                            onRetry = comingUpViewModel::refresh,
+                        )
+                    }
+                    else -> SkeletonList(posterWidth = 42.dp)
+                }
             }
             return@Scaffold
         }
-        val content = upNext.contentOrNull()
-        when {
-            content != null -> UpNextShelves(
-                entries = content,
-                marking = marking,
-                onOpen = { onOpenTitle(TitleId(it.titleId)) },
-                onMarkWatched = viewModel::markWatched,
-                modifier = Modifier.fillMaxSize().padding(padding),
-            )
+        PullToRefresh(
+            state = upNext,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            val content = upNext.contentOrNull()
+            when {
+                content != null -> UpNextShelves(
+                    entries = content,
+                    marking = marking,
+                    onOpen = { onOpenTitle(TitleId(it.titleId)) },
+                    onMarkWatched = viewModel::markWatched,
+                    modifier = Modifier.fillMaxSize(),
+                )
 
-            upNext is UiState.Loading -> SkeletonList(
-                modifier = Modifier.padding(padding),
-                posterWidth = 64.dp,
-            )
+                upNext is UiState.Loading -> SkeletonList(posterWidth = 64.dp)
 
-            upNext is UiState.Error -> ErrorView(
-                failure = (upNext as UiState.Error).failure,
-                onRetry = viewModel::refresh,
-                modifier = Modifier.padding(padding),
-            )
+                upNext is UiState.Error -> PullScrollable {
+                    ErrorView(
+                        failure = (upNext as UiState.Error).failure,
+                        onRetry = viewModel::refresh,
+                    )
+                }
 
-            else -> FullScreenMessage(
-                icon = Icons.Outlined.PlayCircle,
-                message = stringResource(R.string.empty_up_next),
-                modifier = Modifier.padding(padding),
-            )
+                else -> PullScrollable {
+                    FullScreenMessage(
+                        icon = Icons.Outlined.PlayCircle,
+                        message = stringResource(R.string.empty_up_next),
+                    )
+                }
+            }
         }
     }
 }
