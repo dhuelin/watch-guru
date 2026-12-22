@@ -16,6 +16,8 @@ struct TitleDetailView: View {
     @State private var askForReview = false
     /// "Add to list" open for this title (#256).
     @State private var addingToList: AddToListTarget?
+    /// The title's link, while the share sheet is up.
+    @State private var sharing: ShareItem?
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
@@ -93,16 +95,13 @@ struct TitleDetailView: View {
             // the one public page every title has. Last, as the HIG places Share.
             if case .content(let title) = model?.state, let url = Self.shareURL(for: title) {
                 ToolbarItem(placement: .primaryAction) {
-                    ShareLink(
-                        item: CountedShareLink(url: url, content: .title),
-                        subject: Text(verbatim: title.primaryTitle),
-                        preview: SharePreview(title.primaryTitle)
-                    ) {
-                        Label("Share", systemImage: "square.and.arrow.up")
+                    Button("Share", systemImage: "square.and.arrow.up") {
+                        sharing = ShareItem(url: url)
                     }
                 }
             }
         }
+        .shareSheet($sharing, counting: .title)
         .sheet(item: $addingToList) { target in
             AddToListView(target: target)
         }

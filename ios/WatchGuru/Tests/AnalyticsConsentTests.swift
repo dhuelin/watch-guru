@@ -84,6 +84,8 @@ struct UsageEventTests {
         #expect(UsageAnalytics.Event.watchlistAdded(.movie, source: .friend).parameters
             == ["media_type": "movie", "source": "friend"])
         #expect(UsageAnalytics.Event.titleRated(7).parameters == ["rating": "7"])
+        #expect(UsageAnalytics.Event.importFinished(.imdb, items: 12).parameters
+            == ["source": "imdb", "item_count": "11-50"])
         #expect(UsageAnalytics.Event.tasteSwipe(.notInterested).parameters == ["verdict": "no"])
         #expect(UsageAnalytics.Event.searchResultOpened(.tv, position: 1).parameters["position"] == "1")
         #expect(UsageAnalytics.Event.searchResultOpened(.tv, position: 14).parameters["position"] == "10+")
@@ -94,11 +96,11 @@ struct UsageEventTests {
             .titleAdded(.movie), .episodeWatched(.widget), .episodesCaughtUp, .seasonWatched, .filmWatched,
             .episodeUnwatched, .filmUnwatched, .watchlistAdded(.tv, source: .search), .watchlistRemoved(.tv),
             .titleRemoved(.movie), .titleRated(3), .search(results: 2), .searchResultOpened(.movie, position: 2),
-            .whereToWatchOpened(provider: "justwatch"), .importStarted(.tvTime), .importFinished(.imdb, items: 3),
+            .whereToWatchOpened(.justwatch), .importStarted(.tvTime), .importFinished(.imdb, items: 3),
             .importFailed(.csv), .serviceConnected(.plex), .serviceDisconnected(.trakt),
             .tasteSetupStarted, .tasteSetupFinished, .tasteSetupSkipped, .tasteSwipe(.seen),
             .quizCompleted, .quizPublished, .recommendationSent, .recommendationOpened(.friend), .userFollowed,
-            .share(.list), .shareCard(.stats), .notificationOpened("new_episode"), .settingsChanged(.region),
+            .share(.list), .shareCard(.stats), .notificationOpened(.newEpisode), .settingsChanged(.region),
             .errorShown(.sync),
         ]
         #expect(Set(events.map(\.name)).isSubset(of: UsageAnalytics.Event.names))

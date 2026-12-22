@@ -31,7 +31,9 @@ enum UsageAnalytics {
         let name: String
         let parameters: [String: String]
 
-        init(_ name: String, _ parameters: [String: String] = [:]) {
+        /// Private, so a parameter can only come from the factories below:
+        /// fixed words, buckets and a rating, never free text.
+        fileprivate init(_ name: String, _ parameters: [String: String] = [:]) {
             self.name = name
             self.parameters = parameters
         }
@@ -87,16 +89,17 @@ enum UsageAnalytics {
             ])
         }
 
-        static func whereToWatchOpened(provider: String) -> Event {
-            Event("where_to_watch_opened", ["provider": provider])
+        static func whereToWatchOpened(_ provider: Provider) -> Event {
+            Event("where_to_watch_opened", ["provider": provider.rawValue])
         }
 
         static func importStarted(_ source: ImportSource) -> Event {
             Event("import_started", ["source": source.rawValue])
         }
 
+        /// `item_count`, not Google's reserved `items` (an e-commerce array).
         static func importFinished(_ source: ImportSource, items: Int) -> Event {
-            Event("import_finished", ["source": source.rawValue, "items": Bucket.count(items)])
+            Event("import_finished", ["source": source.rawValue, "item_count": Bucket.count(items)])
         }
 
         static func importFailed(_ source: ImportSource) -> Event {
@@ -137,8 +140,8 @@ enum UsageAnalytics {
             Event("share", ["content_type": content.rawValue])
         }
 
-        static func notificationOpened(_ type: String) -> Event {
-            Event("notification_opened", ["type": type])
+        static func notificationOpened(_ kind: NotificationKind) -> Event {
+            Event("notification_opened", ["type": kind.rawValue])
         }
 
         static func settingsChanged(_ setting: Setting) -> Event {
@@ -181,7 +184,7 @@ enum UsageAnalytics {
     }
 
     enum AddSource: String, Sendable {
-        case search, details, library, swipe, recommendation, friend
+        case search, details, library, recommendation, friend
     }
 
     enum ImportSource: String, Sendable {
@@ -217,6 +220,14 @@ enum UsageAnalytics {
     /// "Sync now", or the whole history again. Scheduled syncs run on the
     /// server and are not counted here.
     enum SyncKind: String, Sendable { case now, full }
+
+    /// TMDB gives one JustWatch page per title, not a link per service.
+    enum Provider: String, Sendable { case justwatch }
+
+    /// The only kind the server sends today is a new episode.
+    enum NotificationKind: String, Sendable {
+        case newEpisode = "new_episode", other
+    }
 
     /// `app` is kept for suggestions the app makes itself; none yet.
     enum RecommendationSource: String, Sendable { case friend, app }
@@ -285,6 +296,7 @@ enum UsageAnalytics {
     /// so a withdrawal stops collection at once.
     ///
     /// - Parameter status: UMP's consent status for this launch.
+    @MainActor
     static func applyConsent(_ status: AnalyticsConsent.Status) {
         guard configured else { return }
         // Where UMP keeps the IAB TCF answers.
@@ -303,8 +315,11 @@ enum UsageAnalytics {
         Analytics.setAnalyticsCollectionEnabled(allowed)
         Self.allowed = allowed
         // Consent to keep an identifier on the device is gone (or was never
-        // given), so the one Firebase holds goes too.
+        // given), so the one Firebase holds goes too. A reset clears the user
+        // properties as well, so the ones known so far are set again; with
+        // collection on, that is what sends them.
         if !allowed { Analytics.resetAnalyticsData() }
+        setPropertiesAgain()
         // A real answer, either way, settles what was waiting for one.
         // "Required" is not one yet: the form is about to ask.
         guard !waiting.isEmpty else { return }
@@ -340,12 +355,14 @@ enum UsageAnalytics {
     /// Google's standard `sign_up` for the sign-in that created the account,
     /// else its standard `login`; the method is the only detail.
     @MainActor
-    static func signedIn(method: String, newAccount: Bool) {
+    static func signedIn(method: SignInMethod, newAccount: Bool) {
         logOnceConsented(Event(
             newAccount ? AnalyticsEventSignUp : AnalyticsEventLogin,
-            [AnalyticsParameterMethod: method]
+            [AnalyticsParameterMethod: method.rawValue]
         ))
     }
+
+    enum SignInMethod: String, Sendable { case google, apple }
 
     /// The user properties (docs/ANALYTICS.md), each a bucket or a fixed
     /// word. Set whenever the app learns them; Firebase keeps the last value
@@ -358,9 +375,23 @@ enum UsageAnalytics {
         case appLanguage = "app_language"
     }
 
+    /// The last value of each property, set again after a reset (which
+    /// clears them in Firebase) and once consent allows collection, so a
+    /// value learnt before either is not lost. Behind `propertiesLock`: the
+    /// client actor sets them while the main actor applies consent.
+    nonisolated(unsafe) private static var properties: [Property: String] = [:]
+    private static let propertiesLock = NSLock()
+
     static func set(_ property: Property, _ value: String) {
         guard configured else { return }
+        propertiesLock.withLock { properties[property] = value }
         Analytics.setUserProperty(value, forName: property.rawValue)
+    }
+
+    private static func setPropertiesAgain() {
+        for (property, value) in propertiesLock.withLock({ properties }) {
+            Analytics.setUserProperty(value, forName: property.rawValue)
+        }
     }
 
     /// `library_size` from the number of titles in the library.
@@ -395,6 +426,10 @@ enum UsageAnalytics {
         guard configured else { return }
         UserDefaults.standard.removeObject(forKey: connectionsKey)
         Analytics.resetAnalyticsData()
+        // The next person's library, services and friends are theirs to
+        // report; the language on this phone stays.
+        propertiesLock.withLock { properties = properties.filter { $0.key == .appLanguage } }
+        setPropertiesAgain()
     }
 }
 
@@ -457,20 +492,5 @@ extension View {
     /// entry.
     func screenView(_ name: ScreenName) -> some View {
         onAppear { UsageAnalytics.screen(name.rawValue) }
-    }
-}
-
-/// A link for `ShareLink` that counts a `share` when a share target takes
-/// it, the way share cards count theirs: a real share, however it was
-/// started, and not a sheet that was opened and cancelled.
-struct CountedShareLink: Transferable {
-    let url: URL
-    let content: UsageAnalytics.ShareContent
-
-    static var transferRepresentation: some TransferRepresentation {
-        ProxyRepresentation { (link: CountedShareLink) -> URL in
-            UsageAnalytics.log(.share(link.content))
-            return link.url
-        }
     }
 }

@@ -41,10 +41,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Which card was shared, for the `share_card` event. Never which title or whose profile. */
-enum class ShareCardKind(val analyticsName: String) {
-    STATS("stats"),
-    FAVOURITES("favourites"),
-    LOG("log"),
+enum class ShareCardKind(val analyticsType: UsageEvent.CardType) {
+    STATS(UsageEvent.CardType.STATS),
+    FAVOURITES(UsageEvent.CardType.FAVOURITES),
+    LOG(UsageEvent.CardType.LOG),
 }
 
 /**
@@ -129,7 +129,7 @@ class ShareCardSharer internal constructor(
                     context,
                     card.kind.ordinal,
                     Intent(context, ShareCardChosenReceiver::class.java)
-                        .putExtra(ShareCardChosenReceiver.EXTRA_KIND, card.kind.analyticsName),
+                        .putExtra(ShareCardChosenReceiver.EXTRA_KIND, card.kind.analyticsType.name),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
                 context.startActivity(
@@ -154,7 +154,7 @@ class ShareCardSharer internal constructor(
         // draft) keeps it; cards over an hour old go, so the cache never grows.
         val hourAgo = System.currentTimeMillis() - 60 * 60 * 1000L
         directory.listFiles()?.filter { it.lastModified() < hourAgo }?.forEach { it.delete() }
-        val file = File(directory, "watch-guru-${card.kind.analyticsName}-${System.currentTimeMillis()}.png")
+        val file = File(directory, "watch-guru-${card.kind.analyticsType.value}-${System.currentTimeMillis()}.png")
         try {
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         } finally {
@@ -209,7 +209,9 @@ fun rememberShareCardSharer(): ShareCardSharer {
  */
 class ShareCardChosenReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val event = intent.getStringExtra(EXTRA_KIND)?.let(UsageEvent::shareCard)
+        val event = intent.getStringExtra(EXTRA_KIND)
+            ?.let { name -> UsageEvent.CardType.entries.firstOrNull { it.name == name } }
+            ?.let(UsageEvent::shareCard)
             ?: intent.getStringExtra(EXTRA_CONTENT)
                 ?.let { name -> UsageEvent.ShareContent.entries.firstOrNull { it.name == name } }
                 ?.let(UsageEvent::share)

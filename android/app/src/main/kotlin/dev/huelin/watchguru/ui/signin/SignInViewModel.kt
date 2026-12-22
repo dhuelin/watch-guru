@@ -210,7 +210,7 @@ class SignInViewModel @Inject constructor(
                 val result = exchange(
                     callback.idToken,
                     nonce,
-                    method = "apple",
+                    method = UsageEvent.SignInMethod.APPLE,
                     failure = R.string.signin_apple_no_session,
                 )
                 // Apple sends the name on the first sign-in only, and never in
@@ -235,7 +235,7 @@ class SignInViewModel @Inject constructor(
     private suspend fun exchange(
         providerToken: String,
         nonce: SignInNonce,
-        method: String = "google",
+        method: UsageEvent.SignInMethod = UsageEvent.SignInMethod.GOOGLE,
         @StringRes failure: Int = R.string.signin_google_no_session,
     ): AuthState =
         when (val result = sessions.exchange(providerToken, nonce.raw)) {

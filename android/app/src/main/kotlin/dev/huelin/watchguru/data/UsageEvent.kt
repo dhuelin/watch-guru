@@ -12,7 +12,8 @@ package dev.huelin.watchguru.data
  * title, an id, a search term or a handle, which would say more about a
  * person than "how often is this used" needs.
  */
-data class UsageEvent(val eventName: String, val params: Map<String, String> = emptyMap()) {
+@ConsistentCopyVisibility
+data class UsageEvent private constructor(val eventName: String, val params: Map<String, String> = emptyMap()) {
 
     enum class MediaType(val value: String) {
         TV("tv"), MOVIE("movie");
@@ -28,7 +29,7 @@ data class UsageEvent(val eventName: String, val params: Map<String, String> = e
     }
 
     enum class AddSource(val value: String) {
-        SEARCH("search"), DETAILS("details"), LIBRARY("library"), SWIPE("swipe"),
+        SEARCH("search"), DETAILS("details"), LIBRARY("library"),
         RECOMMENDATION("recommendation"), FRIEND("friend"),
     }
 
@@ -70,6 +71,17 @@ data class UsageEvent(val eventName: String, val params: Map<String, String> = e
     enum class RecommendationSource(val value: String) { FRIEND("friend"), APP("app") }
 
     enum class ShareContent(val value: String) { TITLE("title"), PROFILE("profile"), LIST("list") }
+
+    /** The share cards (#257). */
+    enum class CardType(val value: String) { STATS("stats"), FAVOURITES("favourites"), LOG("log") }
+
+    /** Where "Where to watch" sends the person; JustWatch is the only source. */
+    enum class Provider(val value: String) { JUSTWATCH("justwatch") }
+
+    /** What a tapped notification was about. */
+    enum class NotificationKind(val value: String) { NEW_EPISODE("new_episode"), OTHER("other") }
+
+    enum class SignInMethod(val value: String) { GOOGLE("google"), APPLE("apple") }
 
     /** The app language is the system's setting, so it is a user property. */
     enum class Setting(val value: String) {
@@ -146,13 +158,13 @@ data class UsageEvent(val eventName: String, val params: Map<String, String> = e
             ),
         )
 
-        fun whereToWatchOpened(provider: String) =
-            UsageEvent("where_to_watch_opened", mapOf("provider" to provider))
+        fun whereToWatchOpened(provider: Provider) =
+            UsageEvent("where_to_watch_opened", mapOf("provider" to provider.value))
 
         fun importStarted(source: ImportSource) = UsageEvent("import_started", mapOf("source" to source.value))
 
         fun importFinished(source: ImportSource, items: Int) =
-            UsageEvent("import_finished", mapOf("source" to source.value, "items" to Bucket.count(items)))
+            UsageEvent("import_finished", mapOf("source" to source.value, "item_count" to Bucket.count(items)))
 
         fun importFailed(source: ImportSource) = UsageEvent("import_failed", mapOf("source" to source.value))
 
@@ -193,9 +205,17 @@ data class UsageEvent(val eventName: String, val params: Map<String, String> = e
         /** Google's standard share event, without an item id. */
         fun share(content: ShareContent) = UsageEvent("share", mapOf("content_type" to content.value))
 
-        fun shareCard(kind: String) = UsageEvent("share_card", mapOf("card_type" to kind))
+        fun shareCard(type: CardType) = UsageEvent("share_card", mapOf("card_type" to type.value))
 
-        fun notificationOpened(type: String) = UsageEvent("notification_opened", mapOf("type" to type))
+        fun notificationOpened(kind: NotificationKind) =
+            UsageEvent("notification_opened", mapOf("type" to kind.value))
+
+        /**
+         * Google's standard `sign_up` for the sign-in that created the
+         * account, else its standard `login`; the method is the only detail.
+         */
+        fun signedIn(method: SignInMethod, newAccount: Boolean) =
+            UsageEvent(if (newAccount) "sign_up" else "login", mapOf("method" to method.value))
 
         fun settingsChanged(setting: Setting) = UsageEvent("settings_changed", mapOf("setting" to setting.value))
 

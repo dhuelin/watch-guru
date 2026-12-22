@@ -17,6 +17,8 @@ struct FriendsView: View {
     @State private var searchPresented = false
     @State private var results: ViewState<[SocialUserResponse]> = .empty
     @State private var editing = false
+    /// The profile's web address, while the share sheet is up.
+    @State private var sharing: ShareItem?
     @State private var confirmingLeave = false
     @State private var failure: String?
     /// A list opened from a control that cannot itself be a link: two counts
@@ -65,6 +67,7 @@ struct FriendsView: View {
             }
         }
         .navigationTitle("Friends")
+        .shareSheet($sharing, counting: .profile)
         .toolbar { toolbar }
         // Every time the tab comes back into view: the screens it opens are
         // where counts and requests change.
@@ -104,11 +107,9 @@ struct FriendsView: View {
                 Menu {
                     Button("Edit profile") { editing = true }
                     if let own = status.profile, own.webProfile == true, !own.hidden, let url = WebProfile.url(handle: own.handle) {
-                        ShareLink(
-                            "Share profile",
-                            item: CountedShareLink(url: url, content: .profile),
-                            preview: SharePreview(own.handle)
-                        )
+                        Button("Share profile", systemImage: "square.and.arrow.up") {
+                            sharing = ShareItem(url: url)
+                        }
                     }
                     Button("Blocked accounts") { openList = PeopleListDestination(kind: .blocked) }
                     if let url = URL(string: status.guidelinesUrl) {

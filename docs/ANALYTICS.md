@@ -38,7 +38,7 @@ rating: never a title, an id, a search term or a handle. Buckets: results
 | `search` (Google's standard, **without** `search_term`) | A search answered (debounced as the person types) | `results` bucket |
 | `search_result_opened` | A search result opened, once per result per search; not a trending title | `media_type`, `position` = `1`…`9`, `10+` |
 | `where_to_watch_opened` | "See all watch options" tapped | `provider` = `justwatch` (TMDB has one page per title, not a link per service) |
-| `import_started` / `import_finished` / `import_failed` | A file matched / written / refused part-way | `source` = `tv_time` / `letterboxd` / `imdb` / `netflix` / `csv`; `items` bucket on finish |
+| `import_started` / `import_finished` / `import_failed` | A file matched / written / refused part-way | `source` = `tv_time` / `letterboxd` / `imdb` / `netflix` / `csv`; `item_count` bucket on finish (not Google's reserved `items`) |
 | `service_connected` / `service_disconnected` | Plex, Plex account, Jellyfin, Emby or Trakt | `service` = `plex` / `plex_account` / `jellyfin` / `emby` / `trakt` |
 | `sync_run` | A sync the person started ("Sync now", "Full sync") finished. Scheduled syncs run on the server and are not counted | `service`, `kind` = `now` / `full`, `added` bucket or `background` |
 | `taste_setup_started` / `taste_setup_finished` / `taste_setup_skipped` | The swipe taste setup opened / closed from its summary / skipped from its welcome screen | – |
@@ -47,11 +47,14 @@ rating: never a title, an id, a search term or a handle. Buckets: results
 | `recommendation_sent` | A title recommended to followers | – |
 | `recommendation_opened` | A recommendation from someone opened | `source` = `friend` (`app` is kept for suggestions the app makes itself, none yet) |
 | `user_followed` | A follow (or follow request) sent | – |
-| `share` (Google's standard, without an item id) | A link handed to the target picked in the share sheet | `content_type` = `title` / `profile` / `list` |
+| `share` (Google's standard, without an item id) | A link handed to the target picked in the share sheet | `content_type` = `title` / `profile` / `list` (`title` is iOS only for now: Android has no title share yet) |
 | `share_card` | A share card handed to the target picked in the share sheet (#257) | `card_type` = `stats` / `favourites` / `log` |
-| `notification_opened` | The app opened from a push | `type` = `new_episode` / `other` |
+| `notification_opened` | The app opened from a push (iOS only until Android has push, #37) | `type` = `new_episode` / `other` |
 | `settings_changed` | Region, streaming services, notifications changed. The app language is the system's setting, so it is a user property instead | `setting` = `region` / `streaming_services` / `notifications` |
-| `error_shown` | An error the person saw | `area` = `sign_in`, `sync`, `import`, `network` (a screen that could not load) |
+| `error_shown` | An error the person saw, counted each time it shows (a screen that fails twice counts twice) | `area` = `sign_in`, `sync`, `import`, `network` (a screen that could not load) |
+
+`source` is used by several events with different words; in a GA4
+custom dimension it is one dimension, so read it filtered by event name.
 
 A cancelled share sheet is not a share; a target that loads the item twice
 may count twice.
@@ -66,11 +69,15 @@ last value with every later event:
 
 | Property | Value | Set from |
 |---|---|---|
-| `library_size` | count bucket | iOS: the library list; Android: the all-time Stats totals |
+| `library_size` | count bucket | the all-time Stats totals, on both |
 | `connected_services` | `none`, the one service, or `several` | every connection status the app reads, kept on the device (cleared on sign-out) so one screen's answer does not overwrite another's |
 | `onboarded` | `yes` / `no` | the taste profile |
 | `friends` | count bucket of the people the user follows | the Friends status |
 | `app_language` | the language the screens are in (`en`, `de`, …) | each launch |
+
+Firebase forgets user properties when its data is reset (consent withdrawn,
+sign-out), so both apps keep this launch's values and set them again once
+consent allows collection; after sign-out only `app_language` is kept.
 
 **Sign-ins wait for consent.** On a fresh install the consent step runs only
 after sign-in, so a `sign_up` or `login` logged at once would land while
@@ -147,8 +154,8 @@ is Firebase's app-instance id, which the reset above and sign-out delete.
 
 Because of this, people in the EEA who decline are not in the numbers at all,
 and on a fresh install nothing is counted before the consent step, which runs
-after sign-in: a new user's first sign-in is not counted, only later ones. Read the reports
-with that in mind.
+after sign-in. The sign-in itself is held until then (above), so a new user's
+`sign_up` is still counted when they agree. Read the reports with that in mind.
 
 ## Debug builds send nothing
 

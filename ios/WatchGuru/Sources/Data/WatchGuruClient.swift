@@ -541,10 +541,15 @@ actor WatchGuruClient {
         months: Int = 12,
         period: WatchHistoryControllerAPI.Period_getStats = .allTime
     ) async throws(APIFailure) -> WatchStats {
-        try await run {
+        let stats = try await run {
             try await WatchHistoryControllerAPI.getStats(
                 months: months, period: period, apiConfiguration: $0)
         }
+        // All time, every status: the size of the library, as Android reads it.
+        if period == .allTime {
+            UsageAnalytics.setLibrarySize(Int(stats.byStatus.values.reduce(0, +)))
+        }
+        return stats
     }
 
     // MARK: - Media servers

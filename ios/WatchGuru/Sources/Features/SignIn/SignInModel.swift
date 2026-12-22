@@ -130,7 +130,7 @@ final class SignInModel {
             _ = try? await client.updateProfile(UpdateProfile(displayName: formatted))
         }
 
-        UsageAnalytics.signedIn(method: "apple", newAccount: newAccount)
+        UsageAnalytics.signedIn(method: .apple, newAccount: newAccount)
         state = .signedIn
         await onSignedIn?()
     }
@@ -169,7 +169,7 @@ final class SignInModel {
             failure: String(localized: "Signed in with Google, but Watch Guru couldn't start a session. Please try again.")
         ) else { return }
 
-        UsageAnalytics.signedIn(method: "google", newAccount: newAccount)
+        UsageAnalytics.signedIn(method: .google, newAccount: newAccount)
         state = .signedIn
         await onSignedIn?()
     }

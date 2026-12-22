@@ -157,7 +157,7 @@ class SearchViewModel @Inject constructor(
     }
 
     /** Results opened since the last search, so reopening one is not counted twice. */
-    private val openedResults = mutableSetOf<Long>()
+    private val openedResults = mutableSetOf<Pair<Long, SearchHit.TitleType>>()
 
     /**
      * Counts a search result opened, with its place in the list. Not a
@@ -167,7 +167,7 @@ class SearchViewModel @Inject constructor(
         if (_query.value.trim().length < MIN_QUERY_LENGTH) return
         val hits = _results.value.contentOrNull() ?: return
         val index = hits.indexOfFirst { it.providerId == hit.providerId && it.titleType == hit.titleType }
-        if (index < 0 || !openedResults.add(hit.providerId)) return
+        if (index < 0 || !openedResults.add(hit.providerId to hit.titleType)) return
         analytics.log(UsageEvent.searchResultOpened(UsageEvent.MediaType.of(hit.titleType.value), index + 1))
     }
 

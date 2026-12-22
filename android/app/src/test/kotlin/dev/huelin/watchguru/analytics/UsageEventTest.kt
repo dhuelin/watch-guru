@@ -37,6 +37,14 @@ class UsageEventTest {
             UsageEvent.watchlistAdded(UsageEvent.MediaType.MOVIE, UsageEvent.AddSource.FRIEND).params,
         )
         assertEquals(mapOf("rating" to "7"), UsageEvent.titleRated(7.0).params)
+        assertEquals(
+            mapOf("source" to "imdb", "item_count" to "11-50"),
+            UsageEvent.importFinished(UsageEvent.ImportSource.IMDB, 12).params,
+        )
+        assertEquals(
+            "sign_up" to mapOf("method" to "google"),
+            UsageEvent.signedIn(UsageEvent.SignInMethod.GOOGLE, newAccount = true).let { it.eventName to it.params },
+        )
         assertEquals(mapOf("verdict" to "no"), UsageEvent.tasteSwipe("NOT_INTERESTED").params)
         assertEquals("1", UsageEvent.searchResultOpened(UsageEvent.MediaType.TV, 1).params["position"])
         assertEquals("10+", UsageEvent.searchResultOpened(UsageEvent.MediaType.TV, 14).params["position"])
@@ -58,7 +66,7 @@ class UsageEventTest {
             UsageEvent.titleRemoved(UsageEvent.MediaType.MOVIE),
             UsageEvent.titleRated(3.0), UsageEvent.search(2),
             UsageEvent.searchResultOpened(UsageEvent.MediaType.MOVIE, 2),
-            UsageEvent.whereToWatchOpened("justwatch"),
+            UsageEvent.whereToWatchOpened(UsageEvent.Provider.JUSTWATCH),
             UsageEvent.importStarted(UsageEvent.ImportSource.TV_TIME),
             UsageEvent.importFinished(UsageEvent.ImportSource.IMDB, 3),
             UsageEvent.importFailed(UsageEvent.ImportSource.CSV),
@@ -69,8 +77,9 @@ class UsageEventTest {
             UsageEvent.tasteSwipe("SEEN"),
             UsageEvent.QUIZ_COMPLETED, UsageEvent.QUIZ_PUBLISHED, UsageEvent.RECOMMENDATION_SENT,
             UsageEvent.recommendationOpened(UsageEvent.RecommendationSource.FRIEND), UsageEvent.USER_FOLLOWED,
-            UsageEvent.share(UsageEvent.ShareContent.LIST), UsageEvent.shareCard("stats"),
-            UsageEvent.notificationOpened("new_episode"),
+            UsageEvent.share(UsageEvent.ShareContent.LIST), UsageEvent.shareCard(UsageEvent.CardType.STATS),
+            UsageEvent.notificationOpened(UsageEvent.NotificationKind.NEW_EPISODE),
+            UsageEvent.signedIn(UsageEvent.SignInMethod.APPLE, newAccount = true),
             UsageEvent.settingsChanged(UsageEvent.Setting.REGION),
             UsageEvent.errorShown(UsageEvent.ErrorArea.SYNC),
         )

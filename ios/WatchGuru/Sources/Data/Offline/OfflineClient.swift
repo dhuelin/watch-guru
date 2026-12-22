@@ -82,10 +82,7 @@ actor OfflineClient {
             // Only the unfiltered list is cached: it is what the app opens on,
             // and caching every filter would store overlapping copies of the
             // same rows.
-            if status == nil {
-                cache.put(SnapshotCache.Key.library, items)
-                UsageAnalytics.setLibrarySize(items.count)
-            }
+            if status == nil { cache.put(SnapshotCache.Key.library, items) }
             return items
         } catch {
             if case .offline = error, status == nil,

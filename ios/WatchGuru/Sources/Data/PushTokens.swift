@@ -141,11 +141,10 @@ final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCen
     ) async {
         let link = response.notification.request.content.userInfo["deepLink"] as? String
         guard let link, let url = URL(string: link) else {
-            UsageAnalytics.log(.notificationOpened("other"))
+            UsageAnalytics.log(.notificationOpened(.other))
             return
         }
-        // The only kind the server sends today is a new episode.
-        UsageAnalytics.log(.notificationOpened(url.pathComponents.contains("episodes") ? "new_episode" : "other"))
+        UsageAnalytics.log(.notificationOpened(url.pathComponents.contains("episodes") ? .newEpisode : .other))
         await MainActor.run { _ = DeepLinks.shared.open(url) }
     }
 

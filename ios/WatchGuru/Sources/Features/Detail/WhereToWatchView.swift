@@ -69,10 +69,8 @@ struct WhereToWatchView: View {
 
                 if let link = WatchOffers.link(offers) {
                     // A button that opens the link, so the tap can be counted.
-                    // TMDB gives one JustWatch page per title, not one per
-                    // service, so that is the provider reported.
                     Button("See all watch options") {
-                        UsageAnalytics.log(.whereToWatchOpened(provider: "justwatch"))
+                        UsageAnalytics.log(.whereToWatchOpened(.justwatch))
                         openURL(link)
                     }
                     .buttonStyle(.borderless)

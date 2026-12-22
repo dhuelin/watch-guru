@@ -130,7 +130,7 @@ fun WhereToWatch(
                 onClick = {
                     // TMDB gives one JustWatch page per title, not one per
                     // service, so that is the provider reported.
-                    count(UsageEvent.whereToWatchOpened("justwatch"))
+                    count(UsageEvent.whereToWatchOpened(UsageEvent.Provider.JUSTWATCH))
                     uriHandler.openUri(link)
                 },
                 modifier = Modifier.padding(top = 8.dp),

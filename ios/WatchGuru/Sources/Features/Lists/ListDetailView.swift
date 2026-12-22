@@ -77,12 +77,8 @@ struct ListDetailView: View {
                         Menu {
                             Section {
                                 if let token = list.shareToken, let url = DeepLinks.sharedListURL(token: token) {
-                                    ShareLink(
-                                        item: CountedShareLink(url: url, content: .list),
-                                        subject: Text(verbatim: list.name),
-                                        preview: SharePreview(list.name)
-                                    ) {
-                                        Label("Share list", systemImage: "square.and.arrow.up")
+                                    Button("Share list", systemImage: "square.and.arrow.up") {
+                                        sharing = ShareItem(url: url)
                                     }
                                     Button("Stop sharing", systemImage: "person.crop.circle.badge.xmark", role: .destructive) {
                                         confirmingStopSharing = true
@@ -126,10 +122,7 @@ struct ListDetailView: View {
         } message: {
             Text("Anyone signed in to Watch Guru who has the link can see this list, its notes, and your Friends name and handle. You can stop sharing at any time.")
         }
-        .sheet(item: $sharing) { item in
-            ActivitySheet(items: [item.url]) { UsageAnalytics.log(.share(.list)) }
-                .ignoresSafeArea()
-        }
+        .shareSheet($sharing, counting: .list)
         .confirmationDialog("Stop sharing this list?", isPresented: $confirmingStopSharing, titleVisibility: .visible) {
             Button("Stop sharing", role: .destructive) {
                 Task { await model.setShared(false) }
@@ -231,6 +224,19 @@ struct ListDetailView: View {
 struct ShareItem: Identifiable {
     let url: URL
     var id: URL { url }
+}
+
+extension View {
+    /// The system share sheet for a link, counting a `share` only when a
+    /// target was picked (docs/ANALYTICS.md): `ShareLink` cannot say whether
+    /// the sheet was cancelled.
+    func shareSheet(_ item: Binding<ShareItem?>, counting content: UsageAnalytics.ShareContent) -> some View {
+        sheet(item: item) { item in
+            ActivitySheet(items: [item.url]) { UsageAnalytics.log(.share(content)) }
+                .presentationDetents([.medium, .large])
+                .ignoresSafeArea()
+        }
+    }
 }
 
 /// The system share sheet, for a link that only exists after a tap: ShareLink
