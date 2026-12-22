@@ -114,9 +114,6 @@ private fun LikeRow(item: LikeActivityResponse, onOpenTitle: () -> Unit, onOpenP
     ).toString()
     val episode = item.episodeCode?.let { code -> listOfNotNull(code, item.episodeName).joinToString(" · ") }
     ListItem(
-        headlineContent = {
-            Text(stringResource(R.string.social_liked, item.person.name, item.title), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        },
         supportingContent = {
             Column {
                 episode?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -139,7 +136,9 @@ private fun LikeRow(item: LikeActivityResponse, onOpenTitle: () -> Unit, onOpenP
             role = Role.Button,
             onClick = onOpenTitle,
         ),
-    )
+    ) {
+        Text(stringResource(R.string.social_liked, item.person.name, item.title), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** Who liked one of the caller's own viewings (#186). */

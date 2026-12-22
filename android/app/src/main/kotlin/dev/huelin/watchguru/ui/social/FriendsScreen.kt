@@ -527,7 +527,6 @@ private fun LazyListScope.profileItems(
             val unseen = own.unseenLikes ?: 0
             val unseenText = if (unseen > 0) pluralStringResource(R.plurals.social_likes_unseen, unseen, unseen) else null
             ListItem(
-                headlineContent = { Text(stringResource(R.string.social_likes)) },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (unseen > 0) {
@@ -544,7 +543,7 @@ private fun LazyListScope.profileItems(
                         onClick = onOpenLikes,
                     )
                     .semantics { if (unseenText != null) stateDescription = unseenText },
-            )
+            ) { Text(stringResource(R.string.social_likes)) }
         }
     }
     item(key = "quizzes") {
