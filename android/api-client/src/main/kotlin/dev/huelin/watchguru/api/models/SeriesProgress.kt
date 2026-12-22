@@ -34,6 +34,8 @@ import kotlinx.serialization.Contextual
  * @param airedEpisodes 
  * @param percentComplete 
  * @param watchedEpisodes 
+ * @param nextEpisodeNumber 
+ * @param nextSeasonNumber 
  */
 @Serializable
 
@@ -46,7 +48,13 @@ data class SeriesProgress (
     val percentComplete: kotlin.Int,
 
     @SerialName(value = "watchedEpisodes")
-    val watchedEpisodes: kotlin.Int
+    val watchedEpisodes: kotlin.Int,
+
+    @SerialName(value = "nextEpisodeNumber")
+    val nextEpisodeNumber: kotlin.Int? = null,
+
+    @SerialName(value = "nextSeasonNumber")
+    val nextSeasonNumber: kotlin.Int? = null
 
 ) {
 

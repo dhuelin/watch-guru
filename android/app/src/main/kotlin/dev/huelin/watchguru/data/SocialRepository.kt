@@ -23,6 +23,7 @@ import dev.huelin.watchguru.api.models.ReportUser
 import dev.huelin.watchguru.api.models.SaveSocialProfile
 import dev.huelin.watchguru.api.models.SocialProfileResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
+import dev.huelin.watchguru.api.models.LikeActivityResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.api.models.TitleWatchersResponse
 import dev.huelin.watchguru.api.models.Visibility
@@ -236,6 +237,16 @@ class SocialRepository(
     suspend fun recommendationsSeen(throughId: Long): ApiResult<Unit> =
         call { api.markRecommendationsSeen(throughId) }.also { if (it is ApiResult.Success) refreshBadge() }
 
+    /** Likes on the caller's own viewings, newest first, 20 a page (#186). */
+    suspend fun likes(page: Int): ApiResult<List<LikeActivityResponse>> = call { api.listLikes(page) }
+
+    /** Clears the likes badge up to [through], the newest like shown. */
+    suspend fun likesSeen(through: java.time.OffsetDateTime): ApiResult<Unit> =
+        call { api.markLikesSeen(through) }.also { if (it is ApiResult.Success) refreshBadge() }
+
+    /** Who likes one of the caller's own viewings, the whole binge. */
+    suspend fun likers(viewingId: Long): ApiResult<List<SocialUserResponse>> = call { api.listViewingLikers(viewingId) }
+
     suspend fun dismissRecommendation(id: Long): ApiResult<Unit> = call { api.dismissRecommendation(id) }
 
     suspend fun reportRecommendation(id: Long, reason: ReportReason, note: String?): ApiResult<Unit> =
@@ -389,11 +400,11 @@ object SocialCodes {
 }
 
 /**
- * Requests waiting for an answer plus recommendations not yet seen; 0 without
+ * Requests waiting for an answer plus recommendations and likes not yet seen; 0 without
  * a profile, with Friends switched off, or for a hidden profile.
  */
 internal fun badgeCount(status: SocialStatusResponse): Int {
     val own = status.profile ?: return 0
     if (!status.enabled || !own.guidelinesAccepted || own.hidden) return 0
-    return own.pendingRequests + own.unseenRecommendations
+    return own.pendingRequests + own.unseenRecommendations + (own.unseenLikes ?: 0)
 }

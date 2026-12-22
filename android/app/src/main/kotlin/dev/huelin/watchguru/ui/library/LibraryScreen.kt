@@ -1,7 +1,7 @@
 package dev.huelin.watchguru.ui.library
 
-import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FeaturedPlayList
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -57,11 +58,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
+import dev.huelin.watchguru.api.models.SeriesProgress
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.CollectionLayout
+import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.GestureTipCard
 import dev.huelin.watchguru.ui.components.LayoutToggle
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
@@ -75,6 +79,7 @@ import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
+import dev.huelin.watchguru.ui.components.rememberGestureTip
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.style
 
@@ -87,6 +92,7 @@ fun LibraryScreen(
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val animeOnly by viewModel.animeOnly.collectAsStateWithLifecycle()
     // Posters unless rows were chosen: the shelf is the library's own look.
     val layout = viewModel.layout.collectAsStateWithLifecycle().value ?: CollectionLayout.GRID
     // Ticked items while selecting (#159), else null.
@@ -99,7 +105,13 @@ fun LibraryScreen(
     fun tapOn(item: WatchlistItemResponse) {
         if (selection != null) viewModel.toggleSelection(item.id) else onOpenTitle(TitleId(item.title.id))
     }
+    // Shown once someone has a library to hold a title in (#336).
+    val tip = rememberGestureTip(
+        UsageEvent.Tip.LIBRARY,
+        ready = !items.contentOrNull().isNullOrEmpty() && selection == null,
+    )
     fun longPressOn(item: WatchlistItemResponse) {
+        tip.used()
         if (selection != null) viewModel.toggleSelection(item.id) else viewModel.startSelection(item.id)
     }
 
@@ -146,6 +158,23 @@ fun LibraryScreen(
                         label = { Text(stringResource(labelFor(status))) },
                     )
                 }
+                // Not one of the statuses but alongside them (#263): anime
+                // within whichever status is chosen.
+                FilterChip(
+                    selected = animeOnly,
+                    onClick = { viewModel.setAnimeOnly(!animeOnly) },
+                    label = { Text(stringResource(R.string.filter_anime)) },
+                )
+            }
+
+            // Only over titles to hold: not over a filter with none.
+            if (!items.contentOrNull().isNullOrEmpty()) {
+                GestureTipCard(
+                    state = tip,
+                    title = stringResource(R.string.tip_library_title),
+                    message = stringResource(R.string.tip_library_message),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
             }
 
             PullToRefresh(
@@ -154,6 +183,8 @@ fun LibraryScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 val content = items.contentOrNull()
+                    ?.let { all -> if (animeOnly) all.filter { it.title.anime == true } else all }
+                    ?.takeUnless { animeOnly && it.isEmpty() }
                 when {
                     content != null && layout == CollectionLayout.LIST -> LazyColumn(
                         // A readable width on a tablet, centred, rather than rows
@@ -201,10 +232,20 @@ fun LibraryScreen(
                     }
 
                     else -> PullScrollable {
-                        FullScreenMessage(
-                            icon = Icons.Outlined.VideoLibrary,
-                            message = stringResource(R.string.empty_library),
-                        )
+                        if (animeOnly) {
+                            // The library has titles, just no anime among them.
+                            FullScreenMessage(
+                                icon = Icons.Outlined.FilterAlt,
+                                message = stringResource(R.string.empty_library_anime),
+                                actionLabel = stringResource(R.string.action_show_all),
+                                onAction = { viewModel.setAnimeOnly(false) },
+                            )
+                        } else {
+                            FullScreenMessage(
+                                icon = Icons.Outlined.VideoLibrary,
+                                message = stringResource(R.string.empty_library),
+                            )
+                        }
                     }
                 }
             }
@@ -299,13 +340,20 @@ private fun LibraryPosterCell(
             )
         }
 
-        // Null for films, which have no episode progress.
+        // Null for films, which have no episode progress. Where they are, if
+        // a series is under way (the strip on the poster shows how far);
+        // otherwise the count.
         item.progress?.takeIf { !completed }?.let { progress ->
+            val next = progress.nextPosition()
             Text(
-                text = stringResource(R.string.library_progress_short, progress.watchedEpisodes, progress.airedEpisodes),
+                text = next?.short
+                    ?: stringResource(R.string.library_progress_short, progress.watchedEpisodes, progress.airedEpisodes),
                 style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (next != null) FontWeight.SemiBold else null,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 1.dp),
+                modifier = Modifier
+                    .padding(top = 1.dp)
+                    .then(if (next != null) Modifier.clearAndSetSemantics { contentDescription = next.spoken } else Modifier),
             )
         }
     }
@@ -364,10 +412,25 @@ private fun LibraryRow(
 
                 if (progress != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        progress.nextPosition()?.let { next ->
+                            Text(
+                                text = next.short,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .clearAndSetSemantics { contentDescription = next.spoken },
+                            )
+                        }
                         LinearProgressIndicator(
                             progress = { progress.watchedEpisodes.toFloat() / progress.airedEpisodes },
                             modifier = Modifier
                                 .weight(1f)
+                                // Room for the bar beside the place and the
+                                // count at the largest font sizes.
+                                .widthIn(min = 24.dp)
                                 // The count beside it says the same; a
                                 // percentage on top of it is noise for TalkBack.
                                 .clearAndSetSemantics {},
@@ -446,4 +509,21 @@ private fun labelFor(status: WatchlistControllerApi.StatusListWatchlist): Int = 
     WatchlistControllerApi.StatusListWatchlist.COMPLETED -> R.string.status_completed
     WatchlistControllerApi.StatusListWatchlist.ON_HOLD -> R.string.status_on_hold
     WatchlistControllerApi.StatusListWatchlist.DROPPED -> R.string.status_dropped
+}
+
+/** Where somebody is in a series: "S2 E5" to read, and in full to hear. */
+private class NextPosition(val short: String, val spoken: String)
+
+/**
+ * The episode Up Next offers, as season and episode (#289). Null when the
+ * server sent none: not being watched, caught up, or an older server.
+ */
+@Composable
+private fun SeriesProgress.nextPosition(): NextPosition? {
+    val season = nextSeasonNumber ?: return null
+    val episode = nextEpisodeNumber ?: return null
+    return NextPosition(
+        short = stringResource(R.string.library_next_episode, season, episode),
+        spoken = stringResource(R.string.library_next_episode_spoken, season, episode),
+    )
 }

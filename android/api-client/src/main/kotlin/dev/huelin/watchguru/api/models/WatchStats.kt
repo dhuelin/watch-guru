@@ -47,6 +47,7 @@ import kotlinx.serialization.Contextual
  * @param totalEpisodeViewings 
  * @param totalMinutes 
  * @param totalMovieViewings 
+ * @param anime 
  * @param byDay 
  * @param firstWatchedAt 
  * @param lastWatchedAt 
@@ -93,6 +94,9 @@ data class WatchStats (
 
     @SerialName(value = "totalMovieViewings")
     val totalMovieViewings: kotlin.Long,
+
+    @SerialName(value = "anime")
+    val anime: Bucket? = null,
 
     @SerialName(value = "byDay")
     val byDay: kotlin.collections.List<DayBucket>? = null,

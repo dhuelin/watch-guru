@@ -532,6 +532,66 @@ public class SocialStore {
         });
     }
 
+    /** A like on one of the owner's viewings (#186): who, on which viewing, when. */
+    public record ReceivedLike(Profile person, long eventId, Instant likedAt) {
+    }
+
+    /**
+     * Likes on the owner's viewings that the owner may be shown: not from
+     * somebody a moderator hid or who left Friends (no profile), and not
+     * across a block either way.
+     */
+    private static final String LIKES_RECEIVED = " FROM viewing_like l"
+            + " JOIN watch_event e ON e.id = l.watch_event_id"
+            + " JOIN social_profile p ON p.user_id = l.user_id" + SANCTION
+            + " WHERE e.user_id = ? AND l.user_id <> e.user_id AND s.hidden_at IS NULL AND" + NOT_BLOCKED;
+
+    /** Likes on the owner's viewings, newest first. */
+    public List<ReceivedLike> likesReceived(long ownerId, int limit, int offset) {
+        return jdbc.query("SELECT " + PROFILE_COLUMNS + ", l.watch_event_id, l.created_at" + LIKES_RECEIVED
+                        + " ORDER BY l.created_at DESC, l.watch_event_id DESC, l.user_id DESC LIMIT ? OFFSET ?",
+                (rs, row) -> new ReceivedLike(PROFILE.mapRow(rs, row), rs.getLong("watch_event_id"),
+                        rs.getTimestamp("created_at").toInstant()),
+                ownerId, ownerId, ownerId, limit, offset);
+    }
+
+    /** Likes made since the owner last looked, for the badge. */
+    public int unseenLikes(long ownerId) {
+        Integer count = jdbc.queryForObject("SELECT count(*)" + LIKES_RECEIVED
+                        + " AND l.created_at > (SELECT likes_seen_at FROM social_profile WHERE user_id = ?)",
+                Integer.class, ownerId, ownerId, ownerId, ownerId);
+        return count == null ? 0 : count;
+    }
+
+    /** Marks likes up to {@code through} as seen; never moves the mark back. */
+    public void markLikesSeen(long ownerId, Instant through) {
+        jdbc.update("UPDATE social_profile SET likes_seen_at = GREATEST(likes_seen_at, ?) WHERE user_id = ?",
+                Timestamp.from(through), ownerId);
+    }
+
+    /** Whose viewing this is, if anybody's. */
+    public Optional<Long> viewingOwner(long eventId) {
+        return jdbc.query("SELECT user_id FROM watch_event WHERE id = ?",
+                (rs, row) -> rs.getLong(1), eventId).stream().findFirst();
+    }
+
+    /**
+     * The people who like any of these viewings of the owner's, by the same
+     * rules as {@link #likesReceived}, most recent like first.
+     */
+    public List<Profile> likersOf(long ownerId, java.util.Collection<Long> eventIds) {
+        return jdbc.query(con -> {
+            var statement = con.prepareStatement("SELECT " + PROFILE_COLUMNS + ", MAX(l.created_at) AS liked"
+                    + LIKES_RECEIVED + " AND l.watch_event_id = ANY (?)"
+                    + " GROUP BY " + PROFILE_COLUMNS + " ORDER BY liked DESC, p.user_id DESC");
+            statement.setLong(1, ownerId);
+            statement.setLong(2, ownerId);
+            statement.setLong(3, ownerId);
+            statement.setArray(4, con.createArrayOf("bigint", eventIds.toArray()));
+            return statement;
+        }, PROFILE);
+    }
+
     /** A viewing's time, for walking back through a binge. */
     public record Moment(long id, Instant watchedAt) {
     }

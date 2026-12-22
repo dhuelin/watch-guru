@@ -24,6 +24,7 @@ class UsageEventTest {
             "taste_setup_started", "taste_setup_finished", "taste_setup_skipped", "taste_swipe",
             "quiz_completed", "quiz_published", "recommendation_sent", "recommendation_opened",
             "user_followed", "share", "share_card", "notification_opened", "settings_changed", "error_shown",
+            "tip_shown", "tip_closed",
         )
         assertEquals(documented, UsageEvent.NAMES)
     }
@@ -44,6 +45,10 @@ class UsageEventTest {
         assertEquals(
             "sign_up" to mapOf("method" to "google"),
             UsageEvent.signedIn(UsageEvent.SignInMethod.GOOGLE, newAccount = true).let { it.eventName to it.params },
+        )
+        assertEquals(
+            mapOf("tip" to "episodes", "reason" to "closed"),
+            UsageEvent.tipClosed(UsageEvent.Tip.EPISODES, UsageEvent.TipOutcome.CLOSED).params,
         )
         assertEquals(mapOf("verdict" to "no"), UsageEvent.tasteSwipe("NOT_INTERESTED").params)
         assertEquals("1", UsageEvent.searchResultOpened(UsageEvent.MediaType.TV, 1).params["position"])
@@ -81,6 +86,8 @@ class UsageEventTest {
             UsageEvent.notificationOpened(UsageEvent.NotificationKind.NEW_EPISODE),
             UsageEvent.settingsChanged(UsageEvent.Setting.REGION),
             UsageEvent.errorShown(UsageEvent.ErrorArea.SYNC),
+            UsageEvent.tipShown(UsageEvent.Tip.LIBRARY),
+            UsageEvent.tipClosed(UsageEvent.Tip.EPISODES, UsageEvent.TipOutcome.USED),
         )
         assertTrue(UsageEvent.NAMES.containsAll(events.map { it.eventName }))
     }

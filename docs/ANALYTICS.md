@@ -12,7 +12,8 @@ platforms: Android derives them from its route patterns (`ScreenNames.kt`),
 iOS lists them in `ScreenName` (`UsageAnalytics.swift`), and both apps' unit
 tests check them against this list: `home`, `search`, `library`, `friends`,
 `profile`, `title`, `quizzes`, `quiz`, `quiz/new`, `friends/user`,
-`friends/people`, `friends/edit`, `friends/recommendations`, `history`,
+`friends/people`, `friends/edit`, `friends/recommendations`, `friends/likes`,
+`friends/likers`, `history`,
 `stats`, `server`, `trakt`, `plex-account`, `import`, `notifications`,
 `my-services`. Never an id, a handle or a title.
 
@@ -52,6 +53,7 @@ rating: never a title, an id, a search term or a handle. Buckets: results
 | `notification_opened` | The app opened from a push (iOS only until Android has push, #37) | `type` = `new_episode` / `other` |
 | `settings_changed` | Region, streaming services, notifications changed. The app language is the system's setting, so it is a user property instead | `setting` = `region` / `streaming_services` / `notifications` |
 | `error_shown` | An error the person saw, counted each time it shows (a screen that fails twice counts twice) | `area` = `sign_in`, `sync`, `import`, `network` (a screen that could not load) |
+| `tip_shown` / `tip_closed` | A one-time tip for a hidden gesture (#336) on screen for the first time / gone for good, closed or because its gesture was used while it showed. A gesture found before its tip showed counts nothing | `tip` = `episodes` / `library`; on `tip_closed` also `reason` = `closed` / `used` |
 
 `source` is used by several events with different words; in a GA4
 custom dimension it is one dimension, so read it filtered by event name.

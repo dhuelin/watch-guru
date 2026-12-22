@@ -42,6 +42,7 @@ import kotlinx.serialization.Contextual
  * @param shareWatching 
  * @param unseenRecommendations 
  * @param visibility 
+ * @param unseenLikes Likes on the user's viewings since they last opened the list (#186), for a badge.
  * @param webProfile Whether the profile has a public web page.
  */
 @Serializable
@@ -77,6 +78,10 @@ data class OwnSocialProfileResponse (
 
     @Contextual @SerialName(value = "visibility")
     val visibility: Visibility,
+
+    /* Likes on the user's viewings since they last opened the list (#186), for a badge. */
+    @SerialName(value = "unseenLikes")
+    val unseenLikes: kotlin.Int? = null,
 
     /* Whether the profile has a public web page. */
     @SerialName(value = "webProfile")

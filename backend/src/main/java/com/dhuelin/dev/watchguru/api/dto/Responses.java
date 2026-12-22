@@ -86,7 +86,9 @@ public final class Responses {
             String posterUrl,
             BigDecimal providerRating,
             Integer providerVoteCount,
-            LibraryEntry library
+            LibraryEntry library,
+            /** Japanese animation (#263), for the apps' Anime filter. Optional for older clients' caches. */
+            Boolean anime
     ) {
     }
 
@@ -171,7 +173,13 @@ public final class Responses {
              * required field added to a response both apps cache offline makes
              * every snapshot written by a previous version undecodable.
              */
-            LibraryEntry library
+            LibraryEntry library,
+
+            /**
+             * Japanese animation (#263): what the Library's Anime filter and
+             * Stats count. Optional for the same reason as the two above.
+             */
+            Boolean anime
     ) {
     }
 
@@ -211,11 +219,20 @@ public final class Responses {
     ) {
     }
 
-    /** The counts a library row needs, and nothing more. */
+    /**
+     * The counts a library row needs, and where the person is (#289).
+     *
+     * <p>The next episode is the one Up Next offers ({@code NextEpisode}),
+     * and only for a series being watched: a finished one says "Watched", and
+     * one not started yet has no place to show. Optional, both numbers, so an
+     * older app's offline snapshot still decodes.
+     */
     public record SeriesProgress(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int watchedEpisodes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int airedEpisodes,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int percentComplete
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int percentComplete,
+            Integer nextSeasonNumber,
+            Integer nextEpisodeNumber
     ) {
     }
 
@@ -712,7 +729,9 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int unseenRecommendations,
             // Optional in the schema, so an app built against it still reads
             // a server that predates it (#258).
-            @Schema(description = "Whether the profile has a public web page.") Boolean webProfile
+            @Schema(description = "Whether the profile has a public web page.") Boolean webProfile,
+            @Schema(description = "Likes on the user's viewings since they last opened the list (#186), for a badge.")
+            Integer unseenLikes
     ) {
     }
 
@@ -823,6 +842,26 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int likes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean liked
+    ) {
+    }
+
+    /**
+     * A like on one of the caller's own viewings (#186). Only the owner sees
+     * these; everybody else sees the count on the feed card.
+     *
+     * @param viewingId   the viewing the like is on, newest of its card
+     * @param episodeCode that viewing's episode, "S01E04"; null for a film
+     */
+    public record LikeActivityResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) SocialUserResponse person,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long viewingId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            String posterUrl,
+            String episodeCode,
+            String episodeName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant likedAt
     ) {
     }
 

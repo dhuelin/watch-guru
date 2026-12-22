@@ -93,9 +93,12 @@ Class | Method | HTTP request | Description
 *SocialControllerAPI* | [**likeViewing**](docs/SocialControllerAPI.md#likeviewing) | **PUT** /api/v1/social/viewings/{viewingId}/like | 
 *SocialControllerAPI* | [**listBlockedUsers**](docs/SocialControllerAPI.md#listblockedusers) | **GET** /api/v1/social/blocks | 
 *SocialControllerAPI* | [**listFollowRequests**](docs/SocialControllerAPI.md#listfollowrequests) | **GET** /api/v1/social/requests | 
+*SocialControllerAPI* | [**listLikes**](docs/SocialControllerAPI.md#listlikes) | **GET** /api/v1/social/likes | 
 *SocialControllerAPI* | [**listRecommendations**](docs/SocialControllerAPI.md#listrecommendations) | **GET** /api/v1/social/recommendations | 
 *SocialControllerAPI* | [**listSocialFollowers**](docs/SocialControllerAPI.md#listsocialfollowers) | **GET** /api/v1/social/users/{handle}/followers | 
 *SocialControllerAPI* | [**listSocialFollowing**](docs/SocialControllerAPI.md#listsocialfollowing) | **GET** /api/v1/social/users/{handle}/following | 
+*SocialControllerAPI* | [**listViewingLikers**](docs/SocialControllerAPI.md#listviewinglikers) | **GET** /api/v1/social/viewings/{viewingId}/likers | 
+*SocialControllerAPI* | [**markLikesSeen**](docs/SocialControllerAPI.md#marklikesseen) | **POST** /api/v1/social/likes/seen | 
 *SocialControllerAPI* | [**markRecommendationsSeen**](docs/SocialControllerAPI.md#markrecommendationsseen) | **POST** /api/v1/social/recommendations/seen | 
 *SocialControllerAPI* | [**recommendTitle**](docs/SocialControllerAPI.md#recommendtitle) | **POST** /api/v1/social/recommendations | 
 *SocialControllerAPI* | [**removeFollower**](docs/SocialControllerAPI.md#removefollower) | **DELETE** /api/v1/social/followers/{handle} | 
@@ -115,6 +118,7 @@ Class | Method | HTTP request | Description
 *TasteControllerAPI* | [**recordTasteSwipe**](docs/TasteControllerAPI.md#recordtasteswipe) | **POST** /api/v1/me/taste/swipes | 
 *TasteControllerAPI* | [**undoTasteSwipe**](docs/TasteControllerAPI.md#undotasteswipe) | **DELETE** /api/v1/me/taste/swipes/{titleType}/{providerId} | 
 *TasteControllerAPI* | [**updateTastePreferences**](docs/TasteControllerAPI.md#updatetastepreferences) | **PUT** /api/v1/me/taste/preferences | 
+*TitleControllerAPI* | [**getPopularAnime**](docs/TitleControllerAPI.md#getpopularanime) | **GET** /api/v1/titles/anime | 
 *TitleControllerAPI* | [**getSeasons**](docs/TitleControllerAPI.md#getseasons) | **GET** /api/v1/titles/{titleId}/seasons | 
 *TitleControllerAPI* | [**getTitle**](docs/TitleControllerAPI.md#gettitle) | **GET** /api/v1/titles/{titleId} | 
 *TitleControllerAPI* | [**getTrending**](docs/TitleControllerAPI.md#gettrending) | **GET** /api/v1/titles/trending | 
@@ -180,6 +184,7 @@ Class | Method | HTTP request | Description
  - [ImportRowResponse](docs/ImportRowResponse.md)
  - [ImportSelection](docs/ImportSelection.md)
  - [LibraryEntry](docs/LibraryEntry.md)
+ - [LikeActivityResponse](docs/LikeActivityResponse.md)
  - [LikesResponse](docs/LikesResponse.md)
  - [LinkedAccountResponse](docs/LinkedAccountResponse.md)
  - [ListDetailResponse](docs/ListDetailResponse.md)

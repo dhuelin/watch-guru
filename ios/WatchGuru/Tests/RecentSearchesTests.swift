@@ -45,6 +45,13 @@ struct SearchScopeTests {
         #expect(SearchModel.narrow(list, to: .films).value?.map(\.providerId) == [1])
     }
 
+    @Test func animeKeepsAnime() {
+        var anime = hit(3, .tvSeries)
+        anime.anime = true
+        let list = ViewState<[SearchHit]>.content([hit(1, .movie), hit(2, .tvSeries), anime])
+        #expect(SearchModel.narrow(list, to: .anime).value?.map(\.providerId) == [3])
+    }
+
     @Test func nothingInScopeIsEmptyOnlyOnceLoaded() {
         let films = [hit(1, .movie)]
         if case .empty = SearchModel.narrow(.content(films), to: .series) {} else { Issue.record("expected empty") }

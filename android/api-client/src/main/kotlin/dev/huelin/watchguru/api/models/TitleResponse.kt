@@ -40,6 +40,7 @@ import kotlinx.serialization.Contextual
  * @param primaryTitle 
  * @param providerId 
  * @param titleType 
+ * @param anime 
  * @param availabilityCheckedAt 
  * @param backdropUrl 
  * @param imdbId 
@@ -80,6 +81,9 @@ data class TitleResponse (
 
     @SerialName(value = "titleType")
     val titleType: TitleResponse.TitleType,
+
+    @SerialName(value = "anime")
+    val anime: kotlin.Boolean? = null,
 
     @Contextual @SerialName(value = "availabilityCheckedAt")
     val availabilityCheckedAt: java.time.OffsetDateTime? = null,

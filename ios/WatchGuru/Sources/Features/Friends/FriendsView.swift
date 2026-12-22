@@ -61,7 +61,7 @@ struct FriendsView: View {
             case .failed(let failure):
                 FailureView(failure: failure) { Task { await load() } }
             case .loading:
-                ProgressView()
+                ProfileSkeleton()
             case .empty:
                 EmptyView()
             }
@@ -229,6 +229,16 @@ struct FriendsView: View {
                                 LabeledContent("Recommended to you") {
                                     if own.unseenRecommendations > 0 {
                                         Text("\(own.unseenRecommendations) new")
+                                    }
+                                }
+                            }
+                            // Who liked what you watched (#186).
+                            NavigationLink {
+                                LikesView { Task { await load() } }
+                            } label: {
+                                LabeledContent("Likes") {
+                                    if let unseen = own.unseenLikes, unseen > 0 {
+                                        Text("\(unseen) new")
                                     }
                                 }
                             }

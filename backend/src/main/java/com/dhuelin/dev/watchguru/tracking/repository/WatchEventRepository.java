@@ -161,6 +161,21 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
             """)
     List<Object[]> totalsByGenre(@Param("userId") Long userId, @Param("from") Instant from);
 
+    /**
+     * One row of {@code [viewings, minutes]} for anime (#263): titles in the
+     * Animation genre with Japanese as original language; see
+     * {@link com.dhuelin.dev.watchguru.catalog.domain.Anime}.
+     */
+    @Query("""
+            select count(e), coalesce(sum(e.minutesWatched), 0)
+            from WatchEvent e join e.title t
+            where e.user.id = :userId and (cast(:from as Instant) is null or e.watchedAt >= :from)
+              and t.originalLanguage = :language
+              and exists (select 1 from Title t2 join t2.genres g where t2 = t and g.tmdbId = :genre)
+            """)
+    List<Object[]> animeTotals(@Param("userId") Long userId, @Param("from") Instant from,
+                               @Param("genre") long genre, @Param("language") String language);
+
     /** Rows of {@code [serviceName, viewings, minutes]} for events with a known service. */
     @Query("""
             select s.name, count(e), coalesce(sum(e.minutesWatched), 0)

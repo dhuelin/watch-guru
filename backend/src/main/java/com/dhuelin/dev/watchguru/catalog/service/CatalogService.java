@@ -112,6 +112,20 @@ public class CatalogService {
     }
 
     /**
+     * Popular anime series (#263) for Search's Anime filter, shared like
+     * trending. Adult titles are left out for the same reason.
+     */
+    @Cacheable(cacheNames = CacheConfig.TRENDING_CACHE,
+            key = "'anime|' + #page + '|' + T(java.util.Objects).toString(#language)")
+    public ProviderSearchPage popularAnime(int page, String language) {
+        ProviderSearchPage anime = provider.popularAnime(Math.max(page, 1), language);
+        List<ProviderTitleSummary> suitable = anime.results().stream()
+                .filter(summary -> !summary.adult())
+                .toList();
+        return new ProviderSearchPage(suitable, anime.page(), anime.totalPages(), anime.totalResults());
+    }
+
+    /**
      * The provider's id for a title another catalogue names by its own id.
      * A network call; nothing is written.
      */

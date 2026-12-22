@@ -122,8 +122,11 @@ actor WatchGuruClient {
     /// page rather than an error, so the UI needs no matching rule — but it
     /// debounces anyway, because a request per keystroke is wasteful even when
     /// it is cheap.
-    func search(_ query: String, page: Int = 1) async throws(APIFailure) -> SearchResponse {
-        try await run { try await TitleControllerAPI.searchTitles(query: query, page: page, apiConfiguration: $0) }
+    /// - Parameter anime: only anime (#263); the server reads a few pages to find them.
+    func search(_ query: String, page: Int = 1, anime: Bool = false) async throws(APIFailure) -> SearchResponse {
+        try await run {
+            try await TitleControllerAPI.searchTitles(query: query, page: page, anime: anime ? true : nil, apiConfiguration: $0)
+        }
     }
 
     /// What people are watching this week.
@@ -132,6 +135,11 @@ actor WatchGuruClient {
     /// title is typed asks a new user to already know what they want.
     func trending(page: Int = 1) async throws(APIFailure) -> SearchResponse {
         try await run { try await TitleControllerAPI.getTrending(page: page, apiConfiguration: $0) }
+    }
+
+    /// Popular anime series (#263): the empty box under Search's Anime scope.
+    func popularAnime(page: Int = 1) async throws(APIFailure) -> SearchResponse {
+        try await run { try await TitleControllerAPI.getPopularAnime(page: page, apiConfiguration: $0) }
     }
 
     func title(_ id: Int64) async throws(APIFailure) -> TitleResponse {
@@ -970,6 +978,21 @@ actor WatchGuruClient {
         try await run {
             try await SocialControllerAPI.getSocialWatching(handle: handle, cursor: cursor, apiConfiguration: $0)
         }
+    }
+
+    /// Likes on the caller's own viewings, newest first, 20 a page (#186).
+    func likes(page: Int) async throws(APIFailure) -> [LikeActivityResponse] {
+        try await run { try await SocialControllerAPI.listLikes(page: page, apiConfiguration: $0) }
+    }
+
+    /// Clears the likes badge up to `through`, the newest like shown.
+    func likesSeen(through: Date) async throws(APIFailure) {
+        try await runVoid { try await SocialControllerAPI.markLikesSeen(through: through, apiConfiguration: $0) }
+    }
+
+    /// Who likes one of the caller's own viewings, the whole binge.
+    func likers(viewingId: Int64) async throws(APIFailure) -> [SocialUserResponse] {
+        try await run { try await SocialControllerAPI.listViewingLikers(viewingId: viewingId, apiConfiguration: $0) }
     }
 
     func followRequests(page: Int) async throws(APIFailure) -> [SocialUserResponse] {
