@@ -789,6 +789,58 @@ class SocialOverHttpTest {
         as(bob, put("/api/v1/social/viewings/" + old + "/like")).andExpect(status().isNotFound());
     }
 
+    @Test
+    @DisplayName("the owner sees who liked their viewings, with a badge until they look; nobody else does")
+    void likesForTheOwner() throws Exception {
+        sharing(alice, aliceHandle, "Alice", true).andExpect(status().isOk());
+        sharingSince(aliceHandle, java.time.Duration.ofDays(10));
+        profile(bob, bobHandle, "Bob", "EVERYONE").andExpect(status().isOk());
+        profile(carol, carolHandle, "Carol", "EVERYONE").andExpect(status().isOk());
+        as(bob, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        as(carol, put("/api/v1/social/users/" + aliceHandle + "/follow")).andExpect(status().isOk());
+        long film = title("Arrival " + seed, "MOVIE", false);
+        watched(aliceHandle, film, null, java.time.Duration.ofDays(1));
+        as(alice, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.unseenLikes").value(0));
+
+        long id = feedId(bob);
+        as(bob, put("/api/v1/social/viewings/" + id + "/like")).andExpect(status().isOk());
+        as(carol, put("/api/v1/social/viewings/" + id + "/like")).andExpect(status().isOk());
+
+        as(alice, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.unseenLikes").value(2));
+        String body = as(alice, get("/api/v1/social/likes")).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                // Newest first.
+                .andExpect(jsonPath("$[0].person.handle").value(carolHandle))
+                .andExpect(jsonPath("$[0].person.followsYou").value(true))
+                .andExpect(jsonPath("$[0].viewingId").value(id))
+                .andExpect(jsonPath("$[0].titleId").value(film))
+                .andExpect(jsonPath("$[1].person.handle").value(bobHandle))
+                .andReturn().getResponse().getContentAsString();
+        String newest = com.jayway.jsonpath.JsonPath.read(body, "$[0].likedAt");
+        as(alice, get("/api/v1/social/viewings/" + id + "/likers"))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].handle").value(carolHandle));
+
+        // Only the owner learns who: everybody else gets the one 404.
+        as(bob, get("/api/v1/social/viewings/" + id + "/likers")).andExpect(status().isNotFound());
+        as(bob, get("/api/v1/social/likes")).andExpect(jsonPath("$", hasSize(0)));
+
+        // Seen up to the newest the app showed.
+        // As an app sends it: cut to milliseconds, which still covers the like.
+        String newestMillis = Instant.parse(newest).truncatedTo(java.time.temporal.ChronoUnit.MILLIS).toString();
+        as(alice, post("/api/v1/social/likes/seen").param("through", newestMillis)).andExpect(status().isNoContent());
+        as(alice, get("/api/v1/social/me")).andExpect(jsonPath("$.profile.unseenLikes").value(0));
+
+        // A block either way, or a moderator hiding the liker, hides their like.
+        as(carol, put("/api/v1/social/blocks/" + aliceHandle)).andExpect(status().isNoContent());
+        as(alice, get("/api/v1/social/likes"))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].person.handle").value(bobHandle));
+        sanction(bobHandle, "hidden_at");
+        as(alice, get("/api/v1/social/likes")).andExpect(jsonPath("$", hasSize(0)));
+        as(alice, get("/api/v1/social/viewings/" + id + "/likers")).andExpect(jsonPath("$", hasSize(0)));
+    }
+
     private long feedId(String bearer) throws Exception {
         String body = as(bearer, get("/api/v1/social/feed")).andReturn().getResponse().getContentAsString();
         return com.jayway.jsonpath.JsonPath.<Number>read(body, "$.items[0].id").longValue();

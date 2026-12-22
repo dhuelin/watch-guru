@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,6 +57,7 @@ import dev.huelin.watchguru.api.models.FeedItemResponse
 import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.api.models.SocialProfileResponse
+import dev.huelin.watchguru.ui.components.ProfileSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 
 /** What the confirmation dialog on screen is asking about, if any. */
@@ -71,6 +71,8 @@ fun UserProfileScreen(
     onOpenFollowers: (String) -> Unit,
     onOpenFollowing: (String) -> Unit,
     onOpenTitle: (Long) -> Unit,
+    /** Who liked one of the caller's own viewings (#186); only on their own profile. */
+    onOpenLikers: ((Long) -> Unit)? = null,
     viewModel: UserProfileViewModel = hiltViewModel(),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -193,9 +195,10 @@ fun UserProfileScreen(
                 onOpenFollowing = { onOpenFollowing(state.value.handle) },
                 watching = watching,
                 onOpenTitle = onOpenTitle,
+                onOpenLikers = onOpenLikers,
                 modifier = modifier,
             )
-            else -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            else -> ProfileSkeleton(modifier)
         }
     }
 
@@ -278,6 +281,7 @@ private fun Profile(
     onOpenFollowing: () -> Unit,
     watching: List<FeedItemResponse>?,
     onOpenTitle: (Long) -> Unit,
+    onOpenLikers: ((Long) -> Unit)?,
     modifier: Modifier,
 ) {
     Column(
@@ -412,7 +416,10 @@ private fun Profile(
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-                watching.forEach { FeedRow(it, showPerson = false, onOpenTitle = onOpenTitle) }
+                watching.forEach {
+                    FeedRow(it, showPerson = false, onOpenTitle = onOpenTitle,
+                        onOpenLikers = onOpenLikers?.takeIf { user.isYou })
+                }
             }
         }
     }

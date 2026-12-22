@@ -790,6 +790,8 @@
     <!-- Library row: episodes still to watch. -->
     <string name="library_episodes_left">Encore %1$d</string>
     <string name="library_progress_short">%1$d sur %2$d vus</string>
+    <string name="library_next_episode">S%1$d É%2$d</string>
+    <string name="library_next_episode_spoken">À suivre : saison %1$d, épisode %2$d</string>
     <string name="region_suggested">Suggestions</string>
     <string name="region_all">Tous les pays</string>
     <string name="region_no_match">Aucun pays ne correspond à « %1$s »</string>
@@ -1111,6 +1113,23 @@
     <string name="stats_anime_share">De votre temps de visionnage</string>
     <string name="action_show_all">Tout afficher</string>
     <string name="stats_anime_share_sliver">&lt; %1$s</string>
+    <string name="social_likes">J\'aime</string>
+    <string name="social_likes_open">Ouvrir les j\'aime</string>
+    <plurals name="social_likes_unseen">
+        <item quantity="one">%d nouveau</item>
+        <item quantity="many">%d nouveaux</item>
+        <item quantity="other">%d nouveaux</item>
+    </plurals>
+    <string name="social_likes_empty">Aucun j\'aime pour l\'instant. Quand les personnes qui vous suivent aiment quelque chose que vous avez regardé, cela apparaît ici.</string>
+    <string name="social_liked">%1$s aime %2$s</string>
+    <string name="social_liked_by">Aimé par</string>
+    <plurals name="social_liked_by_count">
+        <item quantity="one">Aimé par %d personne</item>
+        <item quantity="many">Aimé par %d de personnes</item>
+        <item quantity="other">Aimé par %d personnes</item>
+    </plurals>
+    <string name="social_liked_by_open">Voir qui a aimé</string>
+    <string name="social_likers_empty">Aucun j\'aime pour l\'instant</string>
     <string name="crash_reports_title">Partager les rapports de plantage</string>
     <string name="crash_reports_detail">Si Watch Guru plante ou si quelque chose ne va pas, un rapport aide à corriger le problème. Il n\'inclut jamais votre compte ni ce que vous regardez.</string>
     <string name="profile_group_privacy">Confidentialité</string>

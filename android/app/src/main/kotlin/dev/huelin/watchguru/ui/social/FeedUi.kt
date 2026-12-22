@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -74,6 +75,8 @@ fun FeedRow(
     showPerson: Boolean,
     onOpenTitle: (Long) -> Unit,
     onOpenPerson: ((String) -> Unit)? = null,
+    /** On one's own viewings: opens who liked it (#186). Only the owner may see. */
+    onOpenLikers: ((Long) -> Unit)? = null,
 ) {
     val what = when {
         item.episodeCount > 1 -> pluralStringResource(R.plurals.social_feed_episodes, item.episodeCount,
@@ -94,7 +97,23 @@ fun FeedRow(
     ).joinToString(" · ")
     val poster = @Composable { Poster(url = item.posterUrl, title = item.title, modifier = Modifier.width(40.dp)) }
     val profileLabel = stringResource(R.string.social_feed_open_profile, item.name)
-    val likeCount: @Composable () -> Unit = { LikeCount(item.likes) }
+    val likersLabel = pluralStringResource(R.plurals.social_liked_by_count, item.likes, item.likes)
+    val likeCount: @Composable () -> Unit = if (onOpenLikers != null) {
+        {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(CircleShape)
+                    .clickable(onClickLabel = stringResource(R.string.social_liked_by_open), role = Role.Button) {
+                        onOpenLikers(item.id)
+                    }
+                    .clearAndSetSemantics { contentDescription = likersLabel },
+            ) { LikeCount(item.likes) }
+        }
+    } else {
+        { LikeCount(item.likes) }
+    }
     val trailing: (@Composable () -> Unit)? = when {
         showPerson && onOpenPerson != null -> poster
         // So the person liked sees it on their own list too.

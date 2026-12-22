@@ -715,6 +715,8 @@
     <!-- Library row: episodes still to watch. -->
     <string name="library_episodes_left">%1$d offen</string>
     <string name="library_progress_short">%1$d von %2$d gesehen</string>
+    <string name="library_next_episode">S%1$d F%2$d</string>
+    <string name="library_next_episode_spoken">Als Nächstes: Staffel %1$d, Folge %2$d</string>
     <string name="region_suggested">Vorschläge</string>
     <string name="region_all">Alle Länder</string>
     <string name="region_no_match">Kein Land passt zu „%1$s“</string>
@@ -1025,6 +1027,21 @@
     <string name="stats_anime_share">Deiner gesamten Schauzeit</string>
     <string name="action_show_all">Alle anzeigen</string>
     <string name="stats_anime_share_sliver">&lt; %1$s</string>
+    <string name="social_likes">„Gefällt mir“-Angaben</string>
+    <string name="social_likes_open">„Gefällt mir“-Angaben öffnen</string>
+    <plurals name="social_likes_unseen">
+        <item quantity="one">%d neue</item>
+        <item quantity="other">%d neue</item>
+    </plurals>
+    <string name="social_likes_empty">Noch keine „Gefällt mir“-Angaben. Wenn Leuten, die dir folgen, etwas gefällt, das du geschaut hast, erscheint es hier.</string>
+    <string name="social_liked">%2$s gefällt %1$s</string>
+    <string name="social_liked_by">Gefällt diesen Leuten</string>
+    <plurals name="social_liked_by_count">
+        <item quantity="one">Gefällt %d Person</item>
+        <item quantity="other">Gefällt %d Personen</item>
+    </plurals>
+    <string name="social_liked_by_open">Zeigen, wem es gefällt</string>
+    <string name="social_likers_empty">Noch keine „Gefällt mir“-Angaben</string>
     <string name="crash_reports_title">Absturzberichte senden</string>
     <string name="crash_reports_detail">Wenn Watch Guru abstürzt oder etwas schiefgeht, hilft ein Bericht, den Fehler zu beheben. Er enthält weder dein Konto noch, was du schaust.</string>
     <string name="profile_group_privacy">Datenschutz</string>

@@ -132,7 +132,7 @@ struct ProfileView: View {
                     }
                 }
             case .loading:
-                ProgressView()
+                ProfileSkeleton()
             case .empty:
                 EmptyView()
             }

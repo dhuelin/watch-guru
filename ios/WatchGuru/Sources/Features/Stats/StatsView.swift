@@ -17,7 +17,7 @@ struct StatsView: View {
             if let model {
                 switch model.state {
                 case .loading:
-                    ProgressView()
+                    StatsSkeleton()
                 case .failed(let failure):
                     FailureView(failure: failure) { Task { await model.load() } }
                 case .content(let stats), .refreshing(let stats):
@@ -30,7 +30,7 @@ struct StatsView: View {
                     )
                 }
             } else {
-                ProgressView()
+                StatsSkeleton()
             }
         }
         .navigationTitle("Statistics")

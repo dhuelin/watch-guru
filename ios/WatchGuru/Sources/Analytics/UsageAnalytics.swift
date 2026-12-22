@@ -477,6 +477,8 @@ enum ScreenName: String, CaseIterable, Sendable {
     case friendsPeople = "friends/people"
     case friendsEdit = "friends/edit"
     case friendsRecommendations = "friends/recommendations"
+    case friendsLikes = "friends/likes"
+    case friendsLikers = "friends/likers"
     case history
     case stats
     case server

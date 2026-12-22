@@ -768,6 +768,9 @@
     <!-- Library row: episodes still to watch. -->
     <string name="library_episodes_left">%1$d left</string>
     <string name="library_progress_short">%1$d of %2$d watched</string>
+    <!-- Where someone is in a series on a Library row (#289): season and episode of the next one. -->
+    <string name="library_next_episode">S%1$d E%2$d</string>
+    <string name="library_next_episode_spoken">Up Next: season %1$d, episode %2$d</string>
     <string name="region_suggested">Suggested</string>
     <string name="region_all">All countries</string>
     <string name="region_no_match">No country matches “%1$s”</string>
@@ -1078,6 +1081,21 @@
     <string name="stats_anime_share">Of your watch time</string>
     <string name="action_show_all">Show all</string>
     <string name="stats_anime_share_sliver">&lt; %1$s</string>
+    <string name="social_likes">Likes</string>
+    <string name="social_likes_open">Open likes</string>
+    <plurals name="social_likes_unseen">
+        <item quantity="one">%d new</item>
+        <item quantity="other">%d new</item>
+    </plurals>
+    <string name="social_likes_empty">No likes yet. When people who follow you like something you watched, it shows up here.</string>
+    <string name="social_liked">%1$s liked %2$s</string>
+    <string name="social_liked_by">Liked by</string>
+    <plurals name="social_liked_by_count">
+        <item quantity="one">Liked by %d person</item>
+        <item quantity="other">Liked by %d people</item>
+    </plurals>
+    <string name="social_liked_by_open">See who liked it</string>
+    <string name="social_likers_empty">No likes yet</string>
     <string name="crash_reports_title">Share crash reports</string>
     <string name="crash_reports_detail">When Watch Guru crashes or something goes wrong, a report helps fix it. It never includes your account or what you watch.</string>
     <string name="profile_group_privacy">Privacy</string>

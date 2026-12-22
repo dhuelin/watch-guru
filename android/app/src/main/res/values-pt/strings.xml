@@ -790,6 +790,8 @@
     <!-- Library row: episodes still to watch. -->
     <string name="library_episodes_left">Faltam %1$d</string>
     <string name="library_progress_short">%1$d de %2$d assistidos</string>
+    <string name="library_next_episode">T%1$d E%2$d</string>
+    <string name="library_next_episode_spoken">A seguir: temporada %1$d, episódio %2$d</string>
     <string name="region_suggested">Sugeridos</string>
     <string name="region_all">Todos os países</string>
     <string name="region_no_match">Nenhum país corresponde a “%1$s”</string>
@@ -1111,6 +1113,23 @@
     <string name="stats_anime_share">Do seu tempo assistindo</string>
     <string name="action_show_all">Mostrar tudo</string>
     <string name="stats_anime_share_sliver">&lt; %1$s</string>
+    <string name="social_likes">Curtidas</string>
+    <string name="social_likes_open">Abrir curtidas</string>
+    <plurals name="social_likes_unseen">
+        <item quantity="one">%d nova</item>
+        <item quantity="many">%d novas</item>
+        <item quantity="other">%d novas</item>
+    </plurals>
+    <string name="social_likes_empty">Nenhuma curtida ainda. Quando quem segue você curtir algo que você assistiu, aparece aqui.</string>
+    <string name="social_liked">%1$s curtiu %2$s</string>
+    <string name="social_liked_by">Curtido por</string>
+    <plurals name="social_liked_by_count">
+        <item quantity="one">Curtido por %d pessoa</item>
+        <item quantity="many">Curtido por %d de pessoas</item>
+        <item quantity="other">Curtido por %d pessoas</item>
+    </plurals>
+    <string name="social_liked_by_open">Ver quem curtiu</string>
+    <string name="social_likers_empty">Nenhuma curtida ainda</string>
     <string name="crash_reports_title">Compartilhar relatórios de falhas</string>
     <string name="crash_reports_detail">Se o Watch Guru travar ou algo der errado, um relatório ajuda a corrigir o problema. Ele nunca inclui sua conta nem o que você assiste.</string>
     <string name="profile_group_privacy">Privacidade</string>
