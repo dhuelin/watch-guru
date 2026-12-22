@@ -21,6 +21,8 @@ import dev.huelin.watchguru.ui.WatchGuruApp
 import dev.huelin.watchguru.ui.signin.AuthState
 import dev.huelin.watchguru.ui.signin.SignInViewModel
 import dev.huelin.watchguru.ui.theme.WatchGuruTheme
+import dev.huelin.watchguru.ui.update.UpdateGate
+import dev.huelin.watchguru.ui.update.UpdateViewModel
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -80,7 +82,11 @@ class MainActivity : ComponentActivity() {
             }
 
             WatchGuruTheme(darkTheme = darkTheme, dynamicColor = wallpaperColours) {
-                WatchGuruApp()
+                // A version the backend no longer serves shows only the update
+                // screen (#327).
+                UpdateGate(viewModel = hiltViewModel<UpdateViewModel>()) {
+                    WatchGuruApp()
+                }
             }
         }
     }

@@ -57,6 +57,12 @@ actor SessionClient {
     /// cleared whether or not this succeeds, because a user who taps sign out
     /// on a plane must still be signed out. The server-side token then expires
     /// on its own.
+    /// The app versions the backend still serves (#327); nil when it can't be
+    /// read, which never blocks the app.
+    func appConfig() async -> AppConfigResponse? {
+        try? await AppConfigControllerAPI.getAppConfig(apiConfiguration: configuration)
+    }
+
     func logout(refreshToken: String) async {
         _ = try? await AuthenticationAPI.endSession(
             refreshSession: RefreshSession(refreshToken: refreshToken),

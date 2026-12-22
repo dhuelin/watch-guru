@@ -1069,4 +1069,10 @@
     <string name="crash_reports_title">Share crash reports</string>
     <string name="crash_reports_detail">When Watch Guru crashes or something goes wrong, a report helps fix it. It never includes your account or what you watch.</string>
     <string name="profile_group_privacy">Privacy</string>
+    <string name="update_required_title">Update Watch Guru</string>
+    <string name="update_required_body">This version of Watch Guru no longer works. Update to keep tracking what you watch. Your library is safe.</string>
+    <string name="action_update">Update</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_available_body">A newer version of Watch Guru is ready, with fixes and improvements.</string>
+    <string name="action_not_now">Not now</string>
 </resources>

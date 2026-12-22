@@ -8,6 +8,6 @@ import org.springframework.context.annotation.Configuration;
 @EnableConfigurationProperties({TmdbProperties.class, CatalogProperties.class, AuthProperties.class,
         ImdbProperties.class, NotificationProperties.class, ImportProperties.class,
         PublicUrlProperties.class, TraktProperties.class, CredentialProperties.class,
-        SocialProperties.class, PlexProperties.class})
+        SocialProperties.class, PlexProperties.class, AppVersionProperties.class})
 public class WatchGuruProperties {
 }

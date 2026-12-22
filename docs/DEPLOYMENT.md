@@ -208,6 +208,27 @@ one step in place of the `Roll out` step:
 | `WATCH_GURU_PUBLIC_BASE_URL` | Where this service is reachable from outside, e.g. `https://api.watch-guru.dev`. The media-server webhook URLs and the Trakt OAuth redirect are built from it. Unset, it is derived from the incoming request, which is right in development and wrong behind a proxy that does not forward the original host — and a webhook URL that is wrong in that way fails silently, because Plex reports nothing for a URL that resolves to nothing. |
 | `WATCH_GURU_WEB_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). The same value as the website Worker's `WEB_KEY` secret; with it, public profile pages are rate-limited per visitor instead of all of Cloudflare together. See [`website/README.md`](../website/README.md). |
 
+### Retiring old app versions
+
+Both apps read `GET /api/v1/app-config` at launch and whenever they come back
+to the front, at most hourly (#327). Set these on Fly with
+`fly secrets set -a watch-guru-api …`; all are optional and blank means "any
+version is fine".
+
+| Variable | Effect |
+|---|---|
+| `WATCH_GURU_IOS_MINIMUM_VERSION` / `WATCH_GURU_ANDROID_MINIMUM_VERSION` | Apps below it show only "Update Watch Guru" with a store button. |
+| `WATCH_GURU_IOS_RECOMMENDED_VERSION` / `WATCH_GURU_ANDROID_RECOMMENDED_VERSION` | Apps below it suggest updating once per version ("Not now" is remembered). |
+| `WATCH_GURU_IOS_STORE_URL` | The App Store page, e.g. `https://apps.apple.com/app/id<Apple ID>`, once the app is live there. Until then iOS opens an App Store search for "Watch Guru". |
+| `WATCH_GURU_ANDROID_STORE_URL` | Defaults in the app to the Play listing of `dev.huelin.watchguru`. |
+
+Raise a **minimum** only when the backend drops something older apps need, and
+only after the release that no longer needs it has been live in both stores
+for a while (store review and staged rollout take days). Prefer
+**recommended** for everything else. Versions are `MAJOR[.MINOR[.PATCH]]`; a
+value in any other form is ignored rather than sent, so a typo can never lock
+anyone out.
+
 ### Webhook URLs are credentials, and they are in the path
 
 None of the media servers sends headers of our choosing or offers a signing secret,

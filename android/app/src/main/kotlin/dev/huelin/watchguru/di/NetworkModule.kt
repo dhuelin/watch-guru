@@ -9,6 +9,7 @@ import dagger.hilt.components.SingletonComponent
 import dev.huelin.watchguru.BuildConfig
 import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.data.UsageEvent
+import dev.huelin.watchguru.api.apis.AppConfigControllerApi
 import dev.huelin.watchguru.api.apis.AuthenticationApi
 import dev.huelin.watchguru.api.apis.ImportControllerApi
 import dev.huelin.watchguru.api.apis.MeControllerApi
@@ -144,6 +145,11 @@ object NetworkModule {
     @Provides
     @Singleton
     fun authApi(@AuthStack retrofit: Retrofit): AuthenticationApi = retrofit.create()
+
+    /** The update check (#327): public, so on the stack without a session. */
+    @Provides
+    @Singleton
+    fun appConfigApi(@AuthStack retrofit: Retrofit): AppConfigControllerApi = retrofit.create()
 
     @Provides
     @Singleton

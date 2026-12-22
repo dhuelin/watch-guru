@@ -111,6 +111,9 @@ public class SecurityConfig {
                         // answered; every other handle is a 404, decided in
                         // SocialService.publicProfile. One segment, no more.
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/profiles/*").permitAll()
+                        // Which app versions are still served (#327). Read at
+                        // launch, before sign-in; the same for everyone.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/app-config").permitAll()
                         // Where plex.tv sends the browser after a sign-in. It
                         // takes no parameters and changes nothing: it only
                         // hands the browser back to the app, which finishes

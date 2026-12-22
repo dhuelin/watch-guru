@@ -95,7 +95,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         ListsController.class,
         PublicProfileController.class,
         CastController.class,
-        AuthController.class})
+        AuthController.class,
+        AppConfigController.class})
 @Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class,
         OpenApiConfig.class, OpenApiSpecTest.SpecTestConfig.class})
 // @WebMvcTest applies only a fixed list of auto-configurations, and springdoc
@@ -142,6 +143,13 @@ class OpenApiSpecTest {
         }
 
         /** Also a record. */
+        /** A record, so it is supplied rather than mocked. */
+        @Bean
+        com.dhuelin.dev.watchguru.config.AppVersionProperties appVersionProperties() {
+            var any = new com.dhuelin.dev.watchguru.config.AppVersionProperties.Platform("", "", "");
+            return new com.dhuelin.dev.watchguru.config.AppVersionProperties(any, any);
+        }
+
         @Bean
         PublicUrlProperties publicUrlProperties() {
             return new PublicUrlProperties("https://api.watch-guru.test");

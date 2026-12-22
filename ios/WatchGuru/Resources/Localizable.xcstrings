@@ -4031,6 +4031,42 @@
         }
       }
     },
+    "A newer version of Watch Guru is ready, with fixes and improvements." : {
+      "comment" : "Update prompt (#327)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A newer version of Watch Guru is ready, with fixes and improvements."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine neuere Version von Watch Guru ist da, mit Fehlerbehebungen und Verbesserungen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay una versión más reciente de Watch Guru, con correcciones y mejoras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une version plus récente de Watch Guru est disponible, avec des corrections et des améliorations."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma versão mais recente do Watch Guru está disponível, com correções e melhorias."
+          }
+        }
+      }
+    },
     "A note can be up to 200 characters." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -27553,6 +27589,42 @@
         }
       }
     },
+    "This version of Watch Guru no longer works. Update to keep tracking what you watch. Your library is safe." : {
+      "comment" : "Update prompt (#327)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version of Watch Guru no longer works. Update to keep tracking what you watch. Your library is safe."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Version von Watch Guru funktioniert nicht mehr. Aktualisiere sie, um weiter festzuhalten, was du schaust. Deine Bibliothek bleibt erhalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versión de Watch Guru ya no funciona. Actualízala para seguir registrando lo que ves. Tu biblioteca está a salvo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version de Watch Guru ne fonctionne plus. Mettez-la à jour pour continuer à suivre ce que vous regardez. Votre bibliothèque est conservée."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versão do Watch Guru não funciona mais. Atualize para continuar acompanhando o que você assiste. Sua biblioteca está segura."
+          }
+        }
+      }
+    },
     "This week" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28813,6 +28885,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Até uma data"
+          }
+        }
+      }
+    },
+    "Update" : {
+      "comment" : "Update prompt (#327)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualizar"
+          }
+        }
+      }
+    },
+    "Update Watch Guru" : {
+      "comment" : "Update prompt (#327)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Watch Guru"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru aktualisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiza Watch Guru"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour Watch Guru"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualize o Watch Guru"
+          }
+        }
+      }
+    },
+    "Update available" : {
+      "comment" : "Update prompt (#327)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update available"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update verfügbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualización disponible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour disponible"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualização disponível"
           }
         }
       }

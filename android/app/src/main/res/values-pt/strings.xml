@@ -1101,4 +1101,10 @@
     <string name="crash_reports_title">Compartilhar relatórios de falhas</string>
     <string name="crash_reports_detail">Se o Watch Guru travar ou algo der errado, um relatório ajuda a corrigir o problema. Ele nunca inclui sua conta nem o que você assiste.</string>
     <string name="profile_group_privacy">Privacidade</string>
+    <string name="update_required_title">Atualize o Watch Guru</string>
+    <string name="update_required_body">Esta versão do Watch Guru não funciona mais. Atualize para continuar acompanhando o que você assiste. Sua biblioteca está segura.</string>
+    <string name="action_update">Atualizar</string>
+    <string name="update_available_title">Atualização disponível</string>
+    <string name="update_available_body">Uma versão mais recente do Watch Guru está disponível, com correções e melhorias.</string>
+    <string name="action_not_now">Agora não</string>
 </resources>
