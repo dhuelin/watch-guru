@@ -8,9 +8,11 @@ alert (#324). Issue: #325.
 
 Why this shape:
 
-- **Off Fly.** The database is unmanaged Fly Postgres on one volume. Fly's
-  volume snapshots live next to it, in the same account; a copy in R2
-  survives losing the volume, the app or the Fly account.
+- **Off Fly, and locked.** The database is unmanaged Fly Postgres on one
+  volume. Fly's volume snapshots live next to it, in the same account; a copy
+  in R2 survives losing the volume, the app or the Fly account. The job's R2
+  token can write, so an R2 **bucket lock** stops anyone, including someone
+  who steals that token, from deleting or overwriting a backup for 14 days.
 - **Encrypted with a key that isn't in the cloud.** The bucket and the backup
   machine only ever hold the *public* key. Whoever gets the R2 token gets
   unreadable files. The private key lives in the owner's password manager.
@@ -18,16 +20,18 @@ Why this shape:
   reaches `watch-guru-db.internal` without a proxy or an exposed port.
 - **Read-only database role.** The job logs in as `backup`, which can read
   everything and change nothing.
-- **Retention in R2**, by a lifecycle rule, not by the script: the job's token
-  never needs to delete anything.
+- **Retention in R2**, by lifecycle rules, not by the script: daily copies for
+  30 days, and the copy taken on the 1st of each month (under `monthly/`) for
+  a year, for damage that is only noticed weeks later.
 
 | File | What |
 |---|---|
 | `Dockerfile` | `postgres:17-alpine` client tools + `age` + `rclone` |
-| `backup.sh` | dump → `pg_restore --list` check → encrypt → upload → size check → heartbeat |
-| `restore.sh` | download/decrypt → restore into an **empty** database → row counts |
+| `backup.sh` | dump → `pg_restore --list` check → encrypt → upload → heartbeat; any failure pings `/fail` |
+| `restore.sh` | download/decrypt → restore into an **empty** database in one transaction → row counts |
 
-Files land at `watch-guru/<YYYY-MM>/watch-guru-<UTC timestamp>.dump.age`.
+Files land at `watch-guru/<YYYY-MM>/watch-guru-<UTC timestamp>.dump.age`, plus
+`watch-guru/monthly/…` on the 1st.
 
 ## Setup, once (owner, on the Mac)
 
@@ -40,14 +44,21 @@ age-keygen -o ~/watch-guru-backup.key
 ```
 
 It prints `Public key: age1…`. Save the **whole file** in the password manager
-as "Watch Guru backup key", then delete it from the disk. Without it no backup
-can be restored; with it, anyone with the bucket can read every account.
+as "Watch Guru backup key", and keep a **second copy** somewhere else (a
+printout in a drawer, or a second vault). Then delete it from the disk. Lose
+both copies and every backup is unreadable; anyone who has it and the bucket
+can read every account.
 
 **2. R2 bucket and token** (Cloudflare dashboard → R2).
 
 - Create bucket `watch-guru-backups`, location hint *Western Europe*.
-- Bucket → Settings → Object lifecycle rules → *Delete objects 30 days after
-  upload* (whole bucket).
+- Bucket → Settings → **Object lifecycle rules**, two rules:
+  - prefix `watch-guru/monthly/`: delete objects 365 days after upload;
+  - prefix `watch-guru/20`: delete objects 30 days after upload (this matches
+    the daily folders like `watch-guru/2026-12/` but not `monthly/`).
+- Bucket → Settings → **Bucket lock rules** → add rule `keep-14d`, whole
+  bucket, retention 14 days. Locked objects can't be deleted or overwritten,
+  not even with a valid token; the lock wins over the lifecycle rules.
 - R2 → Manage API tokens → Create *Account API token*: permission **Object
   Read & Write**, apply to **watch-guru-backups only**. Note the Access Key
   ID, Secret Access Key and the Account ID.
@@ -55,30 +66,41 @@ can be restored; with it, anyone with the bucket can read every account.
 **3. A read-only database role.**
 
 ```bash
+openssl rand -hex 32                           # the role's password (hex: safe in a URL)
 fly postgres db list -a watch-guru-db          # the app's database name
 fly postgres connect -a watch-guru-db
 ```
 
 ```sql
-CREATE ROLE backup LOGIN PASSWORD '<long random password>';
+SHOW server_version;   -- must be 17 or lower, else raise FROM in the Dockerfile
+CREATE ROLE backup LOGIN PASSWORD '<the hex password>';
 GRANT pg_read_all_data TO backup;
 ```
 
-**4. Heartbeat.** In the monitoring service chosen for #324 (or
-[healthchecks.io](https://healthchecks.io), free), add a check with period
-1 day and grace 3 hours. Copy its ping URL. The job calls the URL after a
-good backup and `<url>/fail` after a failed one.
+**4. Heartbeat.** The job POSTs to `HEARTBEAT_URL` after a good backup and to
+`HEARTBEAT_URL/fail` (with the reason) after a failed one, with
+`Authorization: Bearer $HEARTBEAT_TOKEN` when that is set. The uptime checks
+from #324 live in `dhuelin/huelin-ops`; its heartbeat endpoint
+(`watch-guru-db-backup`, daily, 3 hours grace) is on the way. Until then,
+[healthchecks.io](https://healthchecks.io) (free, period 1 day, grace 3 hours)
+works with the same URL scheme, or leave both unset and the job skips the ping.
 
 **5. The backup app.**
 
+Secrets go in through a heredoc so they don't land in the shell history
+(`fly secrets import` reads `NAME=value` lines):
+
 ```bash
 fly apps create watch-guru-backup
-fly secrets set --stage -a watch-guru-backup \
-  DATABASE_URL='postgres://backup:<password>@watch-guru-db.internal:5432/<db name>' \
-  BACKUP_AGE_RECIPIENT='age1…' \
-  R2_ACCOUNT_ID='…' R2_ACCESS_KEY_ID='…' R2_SECRET_ACCESS_KEY='…' \
-  R2_BUCKET='watch-guru-backups' \
-  HEARTBEAT_URL='https://hc-ping.com/…'
+fly secrets import --stage -a watch-guru-backup <<'SECRETS'
+DATABASE_URL=postgres://backup:<hex password>@watch-guru-db.internal:5432/<db name>
+BACKUP_AGE_RECIPIENT=age1…
+R2_ACCOUNT_ID=…
+R2_ACCESS_KEY_ID=…
+R2_SECRET_ACCESS_KEY=…
+R2_BUCKET=watch-guru-backups
+HEARTBEAT_URL=…
+SECRETS
 cd ops/backup
 fly machine run . -a watch-guru-backup --region fra --name nightly \
   --schedule daily --vm-memory 512
@@ -88,7 +110,8 @@ That builds the image, starts one run straight away and then runs daily.
 Check the first run:
 
 ```bash
-fly logs -a watch-guru-backup     # ends with "backup ok: … (N tables, … bytes)"
+fly machine list -a watch-guru-backup            # the "nightly" machine and its state
+fly logs -a watch-guru-backup --no-tail          # ends with "backup ok: … (N tables, … bytes)"
 ```
 
 **6. Fly snapshots as a second line.** Keep Fly's own daily volume snapshots
@@ -113,7 +136,7 @@ newest file into a throwaway local database and prints row counts to compare
 with the app.
 
 ```bash
-brew install postgresql@17 age
+brew install postgresql@17 age                   # same major version as production
 export PATH="$(brew --prefix postgresql@17)/bin:$PATH"
 # A scratch server (Docker or OrbStack; without them: initdb + pg_ctl from the
 # same brew package)
@@ -137,17 +160,32 @@ date of the drill in the table below.
 
 If the production database is lost:
 
-1. Create a fresh Postgres (`fly postgres create …`, see
-   [DEPLOYMENT.md](../../docs/DEPLOYMENT.md)) and an empty database for the app.
-2. Stop the API so nothing writes meanwhile:
+1. Stop the API so nothing writes meanwhile:
    `fly scale count 0 -a watch-guru-api`.
-3. Restore the newest backup into the **empty** database with `restore.sh`
-   (from the Mac through `fly proxy 15432:5432 -a <new db app>`).
-   `restore.sh` refuses a database that already has tables.
-4. Point the API at it (`fly postgres attach` or the `SPRING_DATASOURCE_*`
-   secrets), scale back to 1, and check sign-in and a library.
-5. Point `DATABASE_URL` of `watch-guru-backup` at the new database, and
-   recreate the `backup` role there.
+2. Create a fresh Postgres with the **same major version** as the backup
+   (`SHOW server_version` from the drill table, or 17):
+   `fly postgres create --name watch-guru-db2 --region fra --vm-size shared-cpu-1x --volume-size 10 --initial-cluster-size 1 --image-ref flyio/postgres-flex:17`.
+   It prints the `postgres` password once: keep it.
+3. Detach the old database and attach the new one; attach creates the empty
+   database and the app's user:
+   ```bash
+   fly secrets unset DATABASE_URL -a watch-guru-api --stage
+   fly postgres attach watch-guru-db2 -a watch-guru-api --database-name watch_guru_api
+   ```
+   If the API reads `SPRING_DATASOURCE_*` instead (see
+   [DEPLOYMENT.md](../../docs/DEPLOYMENT.md), Required configuration), set
+   those to the new URL too.
+4. In one terminal `fly proxy 15432:5432 -a watch-guru-db2`; in another,
+   with the key from the password manager on the clipboard:
+   ```bash
+   sh ops/backup/restore.sh ~/Downloads/watch-guru-….dump.age <(pbpaste) \
+     'postgres://postgres:<password from step 2>@localhost:15432/watch_guru_api'
+   ```
+   `restore.sh` refuses a database that already has tables, and runs in one
+   transaction, so a failed attempt leaves it empty for another try.
+5. `fly scale count 1 -a watch-guru-api`, then check sign-in and a library.
+6. Create the `backup` role on the new database (step 3 of the setup) and
+   point `DATABASE_URL` of `watch-guru-backup` at `watch-guru-db2.internal`.
 
 Anything written after the last backup (at most a day) is lost. Plex and Trakt
 syncs fill most of that back in on their next run.
