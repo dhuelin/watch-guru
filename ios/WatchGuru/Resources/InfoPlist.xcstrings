@@ -1,0 +1,42 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSUserTrackingUsageDescription" : {
+      "comment" : "Apple's tracking prompt (App Tracking Transparency), shown once after Google's consent step.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allowing this lets the ads that keep Watch Guru free be more relevant to you. You'll see the same number of ads either way."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du das erlaubst, passt die Werbung, die Watch Guru kostenlos hält, besser zu dir. Du siehst so oder so gleich viel Werbung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si lo permites, los anuncios que mantienen Watch Guru gratis se ajustarán mejor a ti. Verás la misma cantidad de anuncios en cualquier caso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous l'autorisez, les pubs qui permettent à Watch Guru de rester gratuit vous correspondront mieux. Vous verrez autant de pubs dans tous les cas."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se você permitir, os anúncios que mantêm o Watch Guru grátis vão combinar mais com você. Você verá a mesma quantidade de anúncios de qualquer forma."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

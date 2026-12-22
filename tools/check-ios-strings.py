@@ -12,8 +12,8 @@ So this checks the two directions that matter:
 
 - Every localisable literal in the sources has an entry. Otherwise that copy is
   untranslatable and no build will say so.
-- The file parses, with no duplicate keys. A `.strings` file with the same key
-  twice is ambiguous, and the copy of it that loses is invisible.
+- The String Catalog parses, with no duplicate keys. A key written twice is
+  ambiguous, and the copy of it that loses is invisible.
 
 Entries with no literal are reported too, but only as a note: a string may
 legitimately be looked up at runtime by a key the source does not spell out.
@@ -23,6 +23,7 @@ legitimately be looked up at runtime by a key the source does not spell out.
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from collections import Counter
@@ -51,12 +52,12 @@ BUNDLES = (
     Bundle(
         name="app",
         sources=ROOT / "ios/WatchGuru/Sources",
-        catalogue=ROOT / "ios/WatchGuru/Resources/en.lproj/Localizable.strings",
+        catalogue=ROOT / "ios/WatchGuru/Resources/Localizable.xcstrings",
     ),
     Bundle(
         name="widget",
         sources=ROOT / "ios/WatchGuruWidgets",
-        catalogue=ROOT / "ios/WatchGuruWidgets/Resources/en.lproj/Localizable.strings",
+        catalogue=ROOT / "ios/WatchGuruWidgets/Resources/Localizable.xcstrings",
     ),
 )
 
@@ -100,7 +101,6 @@ LITERAL_PATTERNS = [
     r'\bShelfTitle\("([^"\\]+)"\)',
 ]
 
-ENTRY = re.compile(r'^\s*"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;\s*$')
 
 
 def literals_in(bundle: Bundle) -> set[str]:
@@ -124,28 +124,30 @@ def swift_files(bundle: Bundle) -> list[Path]:
 
 
 def entries_in(catalogue: Path) -> tuple[Counter[str], list[str]]:
-    """Declared keys with their counts, and any lines that are not entries."""
+    """Declared keys with their counts, and anything that does not parse.
+
+    The catalogue is a String Catalog (#270): JSON, so a key declared twice
+    would silently keep the last copy; the pairs hook counts every one.
+    Entries are "manual", so Xcode never marks one stale when its literal
+    goes; the "no literal uses it" note below is what finds those.
+    """
     keys: Counter[str] = Counter()
-    unparsed: list[str] = []
-    inside_comment = False
+    problems: list[str] = []
 
-    for number, raw in enumerate(catalogue.read_text().splitlines(), start=1):
-        line = raw.strip()
-        if inside_comment:
-            inside_comment = "*/" not in line
-            continue
-        if not line or line.startswith("//"):
-            continue
-        if line.startswith("/*"):
-            inside_comment = "*/" not in line
-            continue
-
-        match = ENTRY.match(line)
-        if match:
-            keys[match.group(1).replace('\\"', '"').replace("\\\\", "\\")] += 1
-        else:
-            unparsed.append(f"{catalogue}:{number}: not an entry: {line}")
-    return keys, unparsed
+    try:
+        # Every object as its list of pairs, so duplicates survive the parse.
+        document = json.loads(catalogue.read_text(encoding="utf-8"), object_pairs_hook=lambda items: items)
+    except json.JSONDecodeError as error:
+        return keys, [f"{catalogue}: not valid JSON: {error}"]
+    if not any(name == "strings" for name, _ in document):
+        problems.append(f"{catalogue}: no \"strings\"")
+    for name, value in document:
+        if name == "strings":
+            for key, entry in value:
+                state = dict(entry).get("extractionState")
+                if state != "stale":
+                    keys[key] += 1
+    return keys, problems
 
 
 def check(bundle: Bundle) -> tuple[list[str], list[str], int, int]:
@@ -163,7 +165,7 @@ def check(bundle: Bundle) -> tuple[list[str], list[str], int, int]:
     literals = literals_in(bundle)
     problems += [
         f"[{bundle.name}] {key!r} is shown in the app but has no entry in "
-        f"{bundle.catalogue.parent.parent.parent.name}/{bundle.catalogue.name}"
+        f"{bundle.catalogue.parent.parent.name}/{bundle.catalogue.name}"
         for key in sorted(literals - set(keys))
     ]
 
