@@ -48,6 +48,8 @@ class EmailSignIn(
         @StringRes val error: Int? = null,
         /** A quiet confirmation, such as a code sent again. */
         @StringRes val notice: Int? = null,
+        /** Set once a session arrived, just before the dialog closes. */
+        val signedIn: Boolean = false,
     ) {
         val trimmedEmail: String get() = email.trim()
         private val digits: String get() = code.filter(Char::isDigit)
@@ -112,7 +114,7 @@ class EmailSignIn(
             _state.update {
                 when (result) {
                     is ApiResult.Success -> it.copy(busy = false, notice = R.string.email_signin_code_resent)
-                    is ApiResult.Failure -> it.copy(busy = false, error = message(result))
+                    is ApiResult.Failure -> it.copy(busy = false, error = message(result, current.step))
                 }
             }
         }
@@ -121,10 +123,13 @@ class EmailSignIn(
     private suspend fun session(result: ApiResult<SessionRepository.SignedIn>) {
         when (result) {
             is ApiResult.Success -> {
+                // Before finish closes the dialog, which reads it to let the
+                // password manager save what was typed.
+                _state.update { it.copy(signedIn = true) }
                 finish(result.value)
                 _state.update { it.copy(busy = false) }
             }
-            is ApiResult.Failure -> _state.update { it.copy(busy = false, error = message(result)) }
+            is ApiResult.Failure -> _state.update { it.copy(busy = false, error = message(result, it.step)) }
         }
     }
 
@@ -137,7 +142,7 @@ class EmailSignIn(
                     code = "",
                     password = if (clearPassword) "" else it.password,
                 )
-                is ApiResult.Failure -> it.copy(busy = false, error = message(result))
+                is ApiResult.Failure -> it.copy(busy = false, error = message(result, it.step))
             }
         }
     }
@@ -148,16 +153,20 @@ class EmailSignIn(
 
         /** The server's reason in the app's words. */
         @StringRes
-        fun message(failure: ApiResult.Failure): Int = when (failure) {
+        fun message(failure: ApiResult.Failure, step: Step = Step.VERIFY): Int = when (failure) {
             ApiResult.Failure.Offline -> R.string.error_offline
             is ApiResult.Failure.Unexpected -> when (failure.message) {
                 "invalid_email" -> R.string.email_signin_error_invalid_email
                 "weak_password" -> R.string.email_signin_error_weak_password
                 "invalid_code" -> R.string.email_signin_error_invalid_code
                 "invalid_credentials" -> R.string.email_signin_error_invalid_credentials
-                "too_many_attempts" -> R.string.email_signin_error_too_many_attempts
+                // Wrong passwords pause the address; wrong codes spend the code.
+                "too_many_attempts" -> if (step == Step.SIGN_IN) {
+                    R.string.email_signin_error_too_many_sign_in
+                } else {
+                    R.string.email_signin_error_too_many_attempts
+                }
                 "account_conflict" -> R.string.email_signin_error_account_conflict
-                "mail_unavailable" -> R.string.email_signin_error_mail_unavailable
                 else -> R.string.email_signin_error_generic
             }
             else -> R.string.email_signin_error_generic

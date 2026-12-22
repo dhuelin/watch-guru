@@ -60,7 +60,7 @@ stores your email address and a one-way hash of your password (bcrypt), never
 the password itself, so nobody at Watch Guru can read it. To check that the
 address is yours, and when you ask to reset your password, the service mails
 you a six-digit code; the code is kept only as a hash and is deleted once
-used, or within about an hour and a quarter.
+used, or within a day.
 
 **Your settings.** Your country (two letters, used to work out which streaming
 services carry a title where you are), your language, and your time zone.

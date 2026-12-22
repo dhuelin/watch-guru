@@ -1,5 +1,9 @@
 package com.dhuelin.dev.watchguru.mail;
 
+import java.time.Duration;
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
+import org.springframework.boot.http.client.HttpClientSettings;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -26,7 +30,14 @@ public class ResendMailer implements Mailer {
 
     public ResendMailer(MailProperties properties, RestClient.Builder builder) {
         this.properties = properties;
-        this.client = builder.baseUrl("https://api.resend.com").build();
+        // Bounded, like every outside call: a hung provider must not hold a
+        // thread for ever.
+        HttpClientSettings settings = HttpClientSettings.defaults()
+                .withTimeouts(Duration.ofSeconds(5), Duration.ofSeconds(15));
+        this.client = builder.clone()
+                .requestFactory(ClientHttpRequestFactoryBuilder.detect().build(settings))
+                .baseUrl("https://api.resend.com")
+                .build();
     }
 
     @Override

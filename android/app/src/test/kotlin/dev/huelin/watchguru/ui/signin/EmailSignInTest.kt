@@ -12,6 +12,7 @@ import dev.huelin.watchguru.api.models.VerifyEmail
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.SessionRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -26,6 +27,7 @@ import retrofit2.Response
 import java.time.OffsetDateTime
 
 /** The email and password flow (#213): steps, what the button allows, and the server's codes in words. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class EmailSignInTest {
 
     private class Auth : AuthenticationApi {
@@ -101,7 +103,7 @@ class EmailSignInTest {
     fun `every server code has its own words`() {
         val codes = listOf(
             "invalid_email", "weak_password", "invalid_code", "invalid_credentials",
-            "too_many_attempts", "account_conflict", "mail_unavailable",
+            "too_many_attempts", "account_conflict",
         )
         val messages = codes.map { EmailSignIn.message(ApiResult.Failure.Unexpected(400, it)) }
         assertEquals(codes.size, messages.toSet().size)

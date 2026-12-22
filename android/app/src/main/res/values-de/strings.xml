@@ -1188,6 +1188,6 @@
     <string name="email_signin_error_invalid_credentials">E-Mail und Passwort passen nicht zusammen.</string>
     <string name="email_signin_error_too_many_attempts">Zu viele Versuche. Warte ein paar Minuten oder fordere einen neuen Code an.</string>
     <string name="email_signin_error_account_conflict">Zu dieser E-Mail gibt es schon ein Konto. Melde dich wie beim ersten Mal mit Apple oder Google an.</string>
-    <string name="email_signin_error_mail_unavailable">Die E-Mail konnte nicht gesendet werden. Versuch es in ein paar Minuten noch einmal.</string>
+    <string name="email_signin_error_too_many_sign_in">Zu viele Versuche. Warte 15 Minuten oder setze dein Passwort zurück.</string>
     <string name="email_signin_error_generic">Die Anmeldung hat nicht geklappt. Bitte versuch es noch einmal.</string>
 </resources>

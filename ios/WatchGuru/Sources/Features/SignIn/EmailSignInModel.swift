@@ -22,9 +22,10 @@ final class EmailSignInModel {
     }
 
     private(set) var step = Step.signIn
-    var email = ""
-    var password = ""
-    var code = ""
+    // Editing a field clears the last refusal, which was about the old text.
+    var email = "" { didSet { error = nil } }
+    var password = "" { didSet { error = nil } }
+    var code = "" { didSet { error = nil } }
     private(set) var busy = false
     private(set) var error: String?
     /// A quiet confirmation, such as a code sent again.
@@ -94,7 +95,7 @@ final class EmailSignInModel {
                 await finish(session.tokens, session.newAccount)
             }
         } catch {
-            self.error = Self.message(for: error)
+            self.error = Self.message(for: error, step: step)
         }
     }
 
@@ -114,13 +115,13 @@ final class EmailSignInModel {
             }
             notice = String(localized: "We sent a new code.")
         } catch {
-            self.error = Self.message(for: error)
+            self.error = Self.message(for: error, step: step)
         }
     }
 
     /// The server's reason in the app's words; the codes are in
     /// docs/AUTHENTICATION.md.
-    nonisolated static func message(for failure: APIFailure) -> String {
+    nonisolated static func message(for failure: APIFailure, step: Step = .verify) -> String {
         switch failure {
         case .offline:
             return failure.message
@@ -135,11 +136,12 @@ final class EmailSignInModel {
             case "invalid_credentials":
                 return String(localized: "That email and password don't match.")
             case "too_many_attempts":
-                return String(localized: "Too many tries. Wait a few minutes, or ask for a new code.")
+                // Wrong passwords pause the address; wrong codes spend the code.
+                return step == .signIn
+                    ? String(localized: "Too many tries. Wait 15 minutes, or reset your password.")
+                    : String(localized: "Too many tries. Wait a few minutes, or ask for a new code.")
             case "account_conflict":
                 return String(localized: "This email already has an account. Sign in with Apple or Google, the way you first did.")
-            case "mail_unavailable":
-                return String(localized: "The email couldn't be sent. Try again in a few minutes.")
             default:
                 break
             }

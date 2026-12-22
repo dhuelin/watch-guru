@@ -39,11 +39,14 @@ struct EmailSignInTests {
 
     @Test func everyServerCodeHasItsOwnWords() {
         let codes = ["invalid_email", "weak_password", "invalid_code", "invalid_credentials",
-                     "too_many_attempts", "account_conflict", "mail_unavailable"]
+                     "too_many_attempts", "account_conflict"]
         let generic = EmailSignInModel.message(for: .unexpected(status: 500, message: nil))
         let messages = codes.map { EmailSignInModel.message(for: .unexpected(status: 400, message: $0)) }
         #expect(!messages.contains(generic))
         #expect(Set(messages).count == codes.count)
         #expect(EmailSignInModel.message(for: .offline) == APIFailure.offline.message)
+        // A paused sign-in points at a reset, not at a code there is none of.
+        #expect(EmailSignInModel.message(for: .unexpected(status: 429, message: "too_many_attempts"), step: .signIn)
+            != EmailSignInModel.message(for: .unexpected(status: 429, message: "too_many_attempts"), step: .verify))
     }
 }

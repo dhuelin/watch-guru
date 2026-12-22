@@ -1282,6 +1282,6 @@
     <string name="email_signin_error_invalid_credentials">El correo y la contraseña no coinciden.</string>
     <string name="email_signin_error_too_many_attempts">Demasiados intentos. Espera unos minutos o pide un código nuevo.</string>
     <string name="email_signin_error_account_conflict">Este correo ya tiene una cuenta. Inicia sesión con Apple o Google, como la primera vez.</string>
-    <string name="email_signin_error_mail_unavailable">No se pudo enviar el correo. Inténtalo de nuevo en unos minutos.</string>
+    <string name="email_signin_error_too_many_sign_in">Demasiados intentos. Espera 15 minutos o restablece tu contraseña.</string>
     <string name="email_signin_error_generic">No se pudo iniciar sesión. Inténtalo de nuevo.</string>
 </resources>

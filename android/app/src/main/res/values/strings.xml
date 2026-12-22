@@ -1242,6 +1242,6 @@
     <string name="email_signin_error_invalid_credentials">That email and password don\'t match.</string>
     <string name="email_signin_error_too_many_attempts">Too many tries. Wait a few minutes, or ask for a new code.</string>
     <string name="email_signin_error_account_conflict">This email already has an account. Sign in with Apple or Google, the way you first did.</string>
-    <string name="email_signin_error_mail_unavailable">The email couldn\'t be sent. Try again in a few minutes.</string>
+    <string name="email_signin_error_too_many_sign_in">Too many tries. Wait 15 minutes, or reset your password.</string>
     <string name="email_signin_error_generic">Couldn\'t sign in. Please try again.</string>
 </resources>

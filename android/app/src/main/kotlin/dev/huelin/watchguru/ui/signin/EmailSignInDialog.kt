@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -37,9 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -66,6 +69,14 @@ import dev.huelin.watchguru.ui.signin.EmailSignIn.Step
 @Composable
 fun EmailSignInDialog(flow: EmailSignIn, onClose: () -> Unit) {
     val state by flow.state.collectAsStateWithLifecycle()
+    val autofill = LocalAutofillManager.current
+    // Leaving after a session arrived is the moment to offer saving the
+    // password; leaving by Close discards what was typed.
+    DisposableEffect(flow) {
+        onDispose {
+            if (flow.state.value.signedIn) autofill?.commit() else autofill?.cancel()
+        }
+    }
     Dialog(
         onDismissRequest = { if (!state.busy) onClose() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -203,7 +214,13 @@ private fun Form(state: EmailSignIn.State, flow: EmailSignIn) {
                 .heightIn(min = 48.dp),
         ) {
             if (state.busy) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                val loading = stringResource(R.string.cd_loading)
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .semantics { contentDescription = loading },
+                    strokeWidth = 2.dp,
+                )
             } else {
                 Text(stringResource(primary(state.step)))
             }

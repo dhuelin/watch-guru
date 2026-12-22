@@ -66,6 +66,7 @@ struct EmailSignInView: View {
                             Spacer()
                             if model.busy {
                                 ProgressView()
+                                    .accessibilityLabel(Text("Loading"))
                             }
                         }
                     }
@@ -96,7 +97,15 @@ struct EmailSignInView: View {
                     Task { await model.submit() }
                 }
             }
-            .onChange(of: model.step, initial: true) { _, step in
+            .onAppear {
+                // After the sheet has risen: focus set while it is still
+                // presenting is dropped.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(450))
+                    focus = model.trimmedEmail.isEmpty ? .email : .password
+                }
+            }
+            .onChange(of: model.step) { _, step in
                 focus = switch step {
                 case .verify, .reset: .code
                 default: model.trimmedEmail.isEmpty ? .email : .password
@@ -105,6 +114,11 @@ struct EmailSignInView: View {
             .onChange(of: model.error) { _, error in
                 if let error {
                     AccessibilityNotification.Announcement(error).post()
+                }
+            }
+            .onChange(of: model.notice) { _, notice in
+                if let notice {
+                    AccessibilityNotification.Announcement(notice).post()
                 }
             }
             .interactiveDismissDisabled(model.busy)

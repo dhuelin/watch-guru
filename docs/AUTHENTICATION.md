@@ -103,7 +103,7 @@ provider sign-in.
 
 Errors are problem details with a `code` the apps map to their own words:
 `invalid_email`, `weak_password`, `invalid_code`, `invalid_credentials`,
-`too_many_attempts`, `account_conflict`, `mail_unavailable`.
+`too_many_attempts`, `account_conflict`.
 
 Why it is built this way:
 
@@ -124,11 +124,16 @@ Why it is built this way:
   composition rules do not (NIST SP 800-63B).
 - **Codes**: six digits from `SecureRandom`, stored as a salted SHA-256 hash
   in `email_code`, 15 minutes, 5 tries, one use, and a new one replaces the
-  old. An address gets at most 5 mails an hour. Spent and old codes are
+  old. Verifying an older sign-up code on an account that has a password by
+  then replaces it and ends every other session, as a reset does. An address gets at most 5 mails an hour. Spent and old codes are
   deleted nightly.
 - **Guessing**: 10 wrong passwords for one address pause it for 15 minutes
   (in memory, per machine); the rate limit on `/api/v1/auth/` (20 a minute per
   address) applies on top.
+- **Mail** is sent after the code is stored, off the request, so the answer
+  is the same 202 at the same speed whether or not the address has an
+  account or the mail provider is up (a failed send is only logged). Sign-up
+  hashes the password on every path for the same reason.
 - **Mail** goes through [Resend](https://resend.com) behind the small
   `Mailer` interface, so changing provider is one class. Texts in the five app
   languages, picked from `Accept-Language`, in `CodeMails`.

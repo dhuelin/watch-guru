@@ -14,6 +14,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -25,6 +27,8 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
@@ -70,6 +74,7 @@ public class PasswordAuthService {
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(12);
     /** Compared against when the address is unknown, so both cases cost the same. */
     private final String dummyHash = encoder.encode("not a password anyone has");
+    private Executor mailExecutor = Executors.newVirtualThreadPerTaskExecutor();
     private final Cache<String, AtomicInteger> failures = Caffeine.newBuilder()
             .expireAfterWrite(Duration.ofMinutes(15)).maximumSize(100_000).build();
 
@@ -86,6 +91,9 @@ public class PasswordAuthService {
         String email = normalise(rawEmail);
         checkPassword(password);
         Instant now = Instant.now();
+        // Hashed on every path, so an address with an account answers no
+        // faster than one without.
+        String passwordHash = encoder.encode(password);
         Optional<AppUser> existing = users.findByEmail(email);
         if (existing.isPresent() && existing.get().isEmailVerified() && hasPassword(existing.get().getId())) {
             // Says so to the owner of the address only, never to the caller.
@@ -99,7 +107,7 @@ public class PasswordAuthService {
         if (!canSend(email, now)) {
             return;
         }
-        record(email, SIGN_UP, code, encoder.encode(password), now);
+        record(email, SIGN_UP, code, passwordHash, now);
         send(email, CodeMails.signUp(language, code));
     }
 
@@ -136,7 +144,13 @@ public class PasswordAuthService {
         }
         user.setLastLoginAt(now);
         user = users.saveAndFlush(user);
+        boolean replacing = hasPassword(user.getId());
         setPassword(user.getId(), pending.passwordHash(), now);
+        if (replacing) {
+            // An older sign-up code, used after a password was set: it is a
+            // new password all the same, so whoever knew the old one is out.
+            sessions.revokeAllFor(user.getId(), "password replaced");
+        }
         return created ? sessions.startNew(user, now) : sessions.start(user, now);
     }
 
@@ -145,15 +159,15 @@ public class PasswordAuthService {
     public SessionService.Session signIn(String rawEmail, String password) {
         String email = normalise(rawEmail);
         AtomicInteger failed = failures.get(email, key -> new AtomicInteger());
-        if (failed.get() >= FAILURES_BEFORE_PAUSE) {
+        // Counted before the check, so parallel guesses cannot slip past it.
+        if (failed.incrementAndGet() > FAILURES_BEFORE_PAUSE) {
             throw new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts",
-                    "Too many tries. Wait 15 minutes, or set a new password.");
+                    "Too many tries. Wait 15 minutes, or reset your password.");
         }
         Optional<AppUser> user = users.findByEmail(email).filter(AppUser::isEmailVerified);
         String hash = user.flatMap(u -> passwordHash(u.getId())).orElse(null);
         boolean matches = encoder.matches(password == null ? "" : password, hash != null ? hash : dummyHash);
         if (hash == null || !matches) {
-            failed.incrementAndGet();
             throw invalidCredentials();
         }
         failures.invalidate(email);
@@ -259,14 +273,35 @@ public class PasswordAuthService {
                 .update();
     }
 
+    /**
+     * Sends once the code is stored, off the request: the answer is the same
+     * 202 at the same speed whether or not the address has an account, and
+     * whether or not the provider is up. A failed send is logged; the person
+     * asks for a new code.
+     */
     private void send(String email, CodeMails.Mail mail) {
-        try {
-            mailer.send(email, mail.subject(), mail.text());
-        } catch (Mailer.MailException e) {
-            log.warn("Could not send a sign-in mail: {}", e.getMessage());
-            throw new PasswordAuthException(HttpStatus.SERVICE_UNAVAILABLE, "mail_unavailable",
-                    "The mail could not be sent. Try again in a few minutes.");
+        Runnable delivery = () -> {
+            try {
+                mailer.send(email, mail.subject(), mail.text());
+            } catch (RuntimeException e) {
+                log.warn("Could not send a sign-in mail: {}", e.getMessage());
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    mailExecutor.execute(delivery);
+                }
+            });
+        } else {
+            mailExecutor.execute(delivery);
         }
+    }
+
+    /** Tests send in line, to read the mail at once. */
+    void useMailExecutor(Executor executor) {
+        this.mailExecutor = executor;
     }
 
     // -- passwords ----------------------------------------------------------

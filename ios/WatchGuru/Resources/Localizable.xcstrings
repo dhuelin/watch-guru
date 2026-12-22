@@ -30544,40 +30544,6 @@
         }
       }
     },
-    "The email couldn't be sent. Try again in a few minutes." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The email couldn't be sent. Try again in a few minutes."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die E-Mail konnte nicht gesendet werden. Versuch es in ein paar Minuten noch einmal."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo enviar el correo. Inténtalo de nuevo en unos minutos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'e-mail n'a pas pu être envoyé. Réessayez dans quelques minutes."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível enviar o e-mail. Tente novamente em alguns minutos."
-          }
-        }
-      }
-    },
     "The file could not be checked. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -32332,6 +32298,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Amanhã"
+          }
+        }
+      }
+    },
+    "Too many tries. Wait 15 minutes, or reset your password." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many tries. Wait 15 minutes, or reset your password."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu viele Versuche. Warte 15 Minuten oder setze dein Passwort zurück."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados intentos. Espera 15 minutos o restablece tu contraseña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop de tentatives. Patientez 15 minutes ou réinitialisez votre mot de passe."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muitas tentativas. Aguarde 15 minutos ou redefina sua senha."
           }
         }
       }

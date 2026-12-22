@@ -68,12 +68,14 @@ class PasswordAuthOverHttpTest {
     @Autowired private CapturingMailer mailer;
     @Autowired private AppUserRepository users;
     @Autowired private SessionService sessions;
+    @Autowired private PasswordAuthService passwordAuth;
 
     private String email;
 
     @BeforeEach
     void setUp() {
         mailer.sent.clear();
+        passwordAuth.useMailExecutor(Runnable::run);
         email = "pw-" + UUID.randomUUID() + "@example.test";
     }
 
@@ -238,6 +240,28 @@ class PasswordAuthOverHttpTest {
         call("session", body("email", email, "password", newPassword)).andExpect(status().isCreated());
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> sessions.refresh(other.refreshToken()))
                 .isInstanceOf(SessionService.InvalidSessionException.class);
+    }
+
+    @Test
+    @DisplayName("an older sign-up code that replaces a password ends the other sessions")
+    void olderCodeReplacingPasswordRevokes() throws Exception {
+        call("sign-up", body("email", email, "password", PASSWORD)).andExpect(status().isAccepted());
+        String first = lastCode();
+        AppUser google = new AppUser(email, "Google User");
+        google.setAuthSubject("https://accounts.google.com|" + email);
+        google.setAuthIssuer("https://accounts.google.com");
+        google.setEmailVerified(true);
+        google = users.save(google);
+        // A reset sets a password while the sign-up code is still live.
+        call("reset", body("email", email)).andExpect(status().isAccepted());
+        call("reset/confirm", body("email", email, "code", lastCode(), "password", "set by reset"))
+                .andExpect(status().isCreated());
+        SessionService.Session other = sessions.start(google, Instant.now());
+
+        call("verify", body("email", email, "code", first)).andExpect(status().isCreated());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> sessions.refresh(other.refreshToken()))
+                .isInstanceOf(SessionService.InvalidSessionException.class);
+        call("session", body("email", email, "password", PASSWORD)).andExpect(status().isCreated());
     }
 
     @Test
