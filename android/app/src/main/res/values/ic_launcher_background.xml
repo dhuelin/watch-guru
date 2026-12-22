@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The launcher icon's background layer: the dark the artwork sits on,
-         averaged over its backdrop. The foreground fills the whole 72dp the
-         launcher's mask can show, so this is only ever seen behind a mask
-         wider than that, and it matters only that it is not a jarring edge. -->
+         averaged over its backdrop. The foreground is opaque across the whole
+         108dp (#331), so this is never seen; it stays as the declared
+         background a launcher reads before the foreground loads. -->
     <color name="ic_launcher_background">#18083C</color>
 </resources>
