@@ -74,6 +74,14 @@
         <meta-data
             android:name="google_analytics_default_allow_ad_personalization_signals"
             android:value="false" />
+        <!--
+          Crash reports (#326): off until CrashReporting.apply() turns them on
+          from the Settings switch, so a person who turned them off never sends
+          one, not even from a crash before that code runs.
+        -->
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
 
         <activity
             android:name=".MainActivity"
