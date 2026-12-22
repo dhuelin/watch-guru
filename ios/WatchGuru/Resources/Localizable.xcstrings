@@ -4101,6 +4101,42 @@
         }
       }
     },
+    "A newer version of Watch Guru is ready, with fixes and improvements." : {
+      "comment" : "Update prompt (#327)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A newer version of Watch Guru is ready, with fixes and improvements."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine neuere Version von Watch Guru ist da, mit Fehlerbehebungen und Verbesserungen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay una versión más reciente de Watch Guru, con correcciones y mejoras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une version plus récente de Watch Guru est disponible, avec des corrections et des améliorations."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma versão mais recente do Watch Guru está disponível, com correções e melhorias."
+          }
+        }
+      }
+    },
     "A note can be up to 200 characters." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4342,6 +4378,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aceite as diretrizes da comunidade para continuar."
+          }
+        }
+      }
+    },
+    "Account" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta"
+          }
+        }
+      }
+    },
+    "Account number" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account number"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontonummer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Número de cuenta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numéro de compte"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Número da conta"
+          }
+        }
+      }
+    },
+    "Account region" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account region"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Region des Kontos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Región de la cuenta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Région du compte"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Região da conta"
+          }
+        }
+      }
+    },
+    "Account time zone" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account time zone"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitzone des Kontos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zona horaria de la cuenta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuseau horaire du compte"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuso horário da conta"
           }
         }
       }
@@ -5085,6 +5265,42 @@
         }
       }
     },
+    "Address" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Address"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endereço"
+          }
+        }
+      }
+    },
     "Adds %@ to your watchlist" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5116,6 +5332,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adiciona %@ a Quero ver"
+          }
+        }
+      }
+    },
+    "Ads allowed" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ads allowed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werbung erlaubt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anuncios permitidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publicités autorisées"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anúncios permitidos"
           }
         }
       }
@@ -5326,6 +5578,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Permitir notificações"
+          }
+        }
+      }
+    },
+    "Allowed" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allowed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaubt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisé"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitido"
           }
         }
       }
@@ -5886,6 +6174,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mais alguma coisa que devemos saber? (opcional)"
+          }
+        }
+      }
+    },
+    "App" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App"
           }
         }
       }
@@ -6660,6 +6984,42 @@
         }
       }
     },
+    "Cached images cleared" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cached images cleared"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwischengespeicherte Bilder gelöscht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imágenes en caché borradas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Images en cache effacées"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagens em cache apagadas"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "comment" : "Detail, History, Profile",
       "extractionState" : "manual",
@@ -6872,6 +7232,42 @@
         }
       }
     },
+    "Channel" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canal"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canal"
+          }
+        }
+      }
+    },
     "Check the quiz: 3 to 15 questions, each with 2 to 4 different answers and the right one marked." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6938,6 +7334,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Confira o nome de usuário e tente novamente."
+          }
+        }
+      }
+    },
+    "Check your connection and try again." : {
+      "comment" : "Settings: Export my data (#329)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your connection and try again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe deine Verbindung und versuch es noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba tu conexión y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez votre connexion et réessayez."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifique sua conexão e tente de novo."
           }
         }
       }
@@ -7148,6 +7580,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escolha sua região"
+          }
+        }
+      }
+    },
+    "Clear cached images" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear cached images"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwischengespeicherte Bilder löschen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar imágenes en caché"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer les images en cache"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar imagens em cache"
           }
         }
       }
@@ -7644,6 +8112,42 @@
         }
       }
     },
+    "Connected" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbunden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecté"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectado"
+          }
+        }
+      }
+    },
     "Connected and recording." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7746,6 +8250,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conexões"
+          }
+        }
+      }
+    },
+    "Contact support" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contact support"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Support kontaktieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contactar con soporte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contacter l'assistance"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falar com o suporte"
           }
         }
       }
@@ -7886,6 +8426,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cópia de outro quiz"
+          }
+        }
+      }
+    },
+    "Copy report" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy report"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bericht kopieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar informe"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier le rapport"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar relatório"
           }
         }
       }
@@ -8096,6 +8672,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível apagar sua conta"
+          }
+        }
+      }
+    },
+    "Couldn't export your data" : {
+      "comment" : "Settings: Export my data (#329)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't export your data"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten konnten nicht exportiert werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron exportar tus datos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d'exporter vos données"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível exportar seus dados"
           }
         }
       }
@@ -8517,6 +9129,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cobre"
+          }
+        }
+      }
+    },
+    "Crash" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crash"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abstürzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forzar cierre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planter"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forçar falha"
+          }
+        }
+      }
+    },
+    "Crash Watch Guru now?" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crash Watch Guru now?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru jetzt abstürzen lassen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Forzar un cierre de Watch Guru ahora?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faire planter Watch Guru maintenant ?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forçar uma falha no Watch Guru agora?"
+          }
+        }
+      }
+    },
+    "Crash reports" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crash reports"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absturzberichte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informes de fallos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rapports de plantage"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relatórios de falhas"
           }
         }
       }
@@ -9182,6 +9902,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descrição (opcional)"
+          }
+        }
+      }
+    },
+    "Device" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerät"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareil"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aparelho"
+          }
+        }
+      }
+    },
+    "Diagnostics" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostics"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnóstico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostic"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnóstico"
+          }
+        }
+      }
+    },
+    "Diagnostics is now in Settings" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostics is now in Settings"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnose ist jetzt in den Einstellungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnóstico ya está en Ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostic est maintenant dans les Réglages"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnóstico agora está nos Ajustes"
           }
         }
       }
@@ -10271,6 +11099,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exporte pelo site e escolha o arquivo aqui"
+          }
+        }
+      }
+    },
+    "Export my data" : {
+      "comment" : "Settings: Export my data (#329)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export my data"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Daten exportieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar mis datos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter mes données"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar meus dados"
+          }
+        }
+      }
+    },
+    "Export my data: a ZIP file with your history, library, lists and ratings, which Watch Guru and other apps can import." : {
+      "comment" : "Settings: Export my data (#329)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export my data: a ZIP file with your history, library, lists and ratings, which Watch Guru and other apps can import."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Meine Daten exportieren“: eine ZIP-Datei mit deinem Verlauf, deiner Bibliothek, deinen Listen und Bewertungen, die Watch Guru und andere Apps importieren können."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar mis datos: un archivo ZIP con tu historial, biblioteca, listas y valoraciones, que Watch Guru y otras apps pueden importar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter mes données : un fichier ZIP avec votre historique, votre bibliothèque, vos listes et vos notes, que Watch Guru et d'autres apps peuvent importer."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar meus dados: um arquivo ZIP com seu histórico, biblioteca, listas e notas, que o Watch Guru e outros apps podem importar."
           }
         }
       }
@@ -11747,6 +12647,42 @@
         }
       }
     },
+    "Help & feedback" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help & feedback"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilfe & Feedback"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda y comentarios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aide et commentaires"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajuda e feedback"
+          }
+        }
+      }
+    },
     "Hidden" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11848,6 +12784,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Perguntas ocultas ficam de fora até você alterá-las."
+          }
+        }
+      }
+    },
+    "Hide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar"
           }
         }
       }
@@ -12304,6 +13275,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "IMDb, Netflix ou um arquivo CSV"
+          }
+        }
+      }
+    },
+    "Idea for Watch Guru" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idea for Watch Guru"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idee für Watch Guru"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idea para Watch Guru"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idée pour Watch Guru"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideia para o Watch Guru"
           }
         }
       }
@@ -12834,6 +13841,42 @@
         }
       }
     },
+    "It shows how Watch Guru is set up on this device, to help find a problem." : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It shows how Watch Guru is set up on this device, to help find a problem."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie zeigt, wie Watch Guru auf diesem Gerät eingerichtet ist, damit sich ein Problem finden lässt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra cómo está configurado Watch Guru en este dispositivo, para ayudar a encontrar un problema."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il montre comment Watch Guru est configuré sur cet appareil, pour aider à trouver un problème."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra como o Watch Guru está configurado neste aparelho, para ajudar a encontrar um problema."
+          }
+        }
+      }
+    },
     "Its status and your rating go with it. Your viewing history is kept." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13041,6 +14084,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mantém sua lista Quero ver e sua watchlist do Trakt iguais, nos dois sentidos. Ao ativar, o que falta de cada lado é adicionado e nada é removido. Títulos que você está assistindo ou já assistiu nunca voltam para sua lista Quero ver."
+          }
+        }
+      }
+    },
+    "Language" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Language"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprache"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma"
           }
         }
       }
@@ -13935,6 +15014,42 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Mails go to support@moonwiselabs.com with the app version and your device model, so we can help faster." : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mails go to support@moonwiselabs.com with the app version and your device model, so we can help faster."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mails gehen an support@moonwiselabs.com, mit der App-Version und deinem Gerätemodell, damit wir schneller helfen können."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los correos van a support@moonwiselabs.com con la versión de la app y el modelo de tu dispositivo, para ayudarte más rápido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les e-mails sont envoyés à support@moonwiselabs.com avec la version de l'app et le modèle de votre appareil, pour vous aider plus vite."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os e-mails vão para support@moonwiselabs.com com a versão do app e o modelo do seu aparelho, para ajudarmos mais rápido."
           }
         }
       }
@@ -15407,6 +16522,76 @@
         }
       }
     },
+    "My %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mein %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mi %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mon %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meu %@"
+          }
+        }
+      }
+    },
+    "My %@ on Watch Guru." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My %@ on Watch Guru."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mein %@ auf Watch Guru."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mi %@ en Watch Guru."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mon %@ sur Watch Guru."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meu %@ no Watch Guru."
+          }
+        }
+      }
+    },
     "My favourite four" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16002,6 +17187,42 @@
         }
       }
     },
+    "No" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não"
+          }
+        }
+      }
+    },
     "No anime for “%@”" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16212,6 +17433,42 @@
         }
       }
     },
+    "No mail app" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No mail app"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Mail-App"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay app de correo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune app de messagerie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum app de e-mail"
+          }
+        }
+      }
+    },
     "No preference" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16418,6 +17675,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum pedido esperando."
+          }
+        }
+      }
+    },
+    "No requests yet" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No requests yet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Anfragen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay solicitudes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune requête pour l'instant"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma solicitação ainda"
           }
         }
       }
@@ -16702,6 +17995,42 @@
         }
       }
     },
+    "None" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma"
+          }
+        }
+      }
+    },
     "None of your followers match “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16733,6 +18062,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum dos seus seguidores corresponde a “%@”."
+          }
+        }
+      }
+    },
+    "Not allowed" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not allowed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht erlaubt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No permitido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non autorisé"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não permitido"
+          }
+        }
+      }
+    },
+    "Not asked" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not asked"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gefragt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No preguntado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore demandé"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não perguntado"
           }
         }
       }
@@ -19052,6 +20453,78 @@
         }
       }
     },
+    "Permissions and privacy" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permissions and privacy"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berechtigungen und Datenschutz"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permisos y privacidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisations et confidentialité"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permissões e privacidade"
+          }
+        }
+      }
+    },
+    "Phone region" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone region"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Region des Telefons"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Región del teléfono"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Région du téléphone"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Região do telefone"
+          }
+        }
+      }
+    },
     "Pick a series to see its episodes and where to watch it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19577,6 +21050,78 @@
         }
       }
     },
+    "Privacy policy" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy policy"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutzerklärung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Política de privacidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Politique de confidentialité"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Política de privacidade"
+          }
+        }
+      }
+    },
+    "Problem with Watch Guru" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problem with Watch Guru"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problem mit Watch Guru"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problema con Watch Guru"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problème avec Watch Guru"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problema com o Watch Guru"
+          }
+        }
+      }
+    },
     "Profile" : {
       "comment" : "Navigation, Profile",
       "extractionState" : "manual",
@@ -19644,6 +21189,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Publicar"
+          }
+        }
+      }
+    },
+    "Push token" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push token"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push-Token"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token push"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeton push"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token push"
+          }
+        }
+      }
+    },
+    "Push token error" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push token error"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehler beim Push-Token"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error del token push"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erreur du jeton push"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erro do token push"
           }
         }
       }
@@ -19823,6 +21440,42 @@
         }
       }
     },
+    "Question about Watch Guru" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Question about Watch Guru"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frage zu Watch Guru"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregunta sobre Watch Guru"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Question sur Watch Guru"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pergunta sobre o Watch Guru"
+          }
+        }
+      }
+    },
     "Quiz" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19959,6 +21612,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quizzes precisam de um perfil que outras pessoas possam ver. Mude quem pode seguir você no seu perfil de Amigos."
+          }
+        }
+      }
+    },
+    "Rate Watch Guru" : {
+      "comment" : "Settings: Help & feedback (#328)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate Watch Guru"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru bewerten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valorar Watch Guru"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noter Watch Guru"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avaliar o Watch Guru"
           }
         }
       }
@@ -20197,6 +21886,42 @@
         }
       },
       "comment" : "A quiz's average rating and how many people rated it."
+    },
+    "Reachable" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reachable"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erreichbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accesible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joignable"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acessível"
+          }
+        }
+      }
     },
     "Read %lld of %lld viewings, %lld recorded so far" : {
       "extractionState" : "manual",
@@ -20685,6 +22410,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entregas recentes"
+          }
+        }
+      }
+    },
+    "Recent requests" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent requests"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Anfragen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitudes recientes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requêtes récentes"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitações recentes"
           }
         }
       }
@@ -21765,6 +23526,78 @@
         }
       }
     },
+    "Report a problem" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report a problem"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problem melden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informar de un problema"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaler un problème"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relatar um problema"
+          }
+        }
+      }
+    },
+    "Report copied" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report copied"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bericht kopiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informe copiado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rapport copié"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relatório copiado"
+          }
+        }
+      }
+    },
     "Requested" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21831,6 +23664,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Obrigatório: este servidor envia um único webhook para todos que o usam, então o nome de usuário é o que separa o que você assiste do que eles assistem."
+          }
+        }
+      }
+    },
+    "Response time" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Response time"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antwortzeit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo de respuesta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temps de réponse"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo de resposta"
           }
         }
       }
@@ -23133,6 +25002,42 @@
         }
       }
     },
+    "Send to support" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send to support"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An den Support senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar a soporte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer à l'assistance"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar ao suporte"
+          }
+        }
+      }
+    },
     "Series" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23238,6 +25143,42 @@
         }
       }
     },
+    "Server" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servidor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveur"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servidor"
+          }
+        }
+      }
+    },
     "Service" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23269,6 +25210,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Serviço"
+          }
+        }
+      }
+    },
+    "Session renews" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session renews"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzung wird erneuert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sesión se renueva"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renouvellement de la session"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessão renova"
           }
         }
       }
@@ -24009,6 +25986,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar a lista"
+          }
+        }
+      }
+    },
+    "Show tips and prompts again" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show tips and prompts again"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipps und Hinweise wieder zeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a mostrar consejos y avisos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher à nouveau les astuces et invitations"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar dicas e avisos de novo"
           }
         }
       }
@@ -25660,6 +27673,42 @@
         }
       }
     },
+    "Suggest a feature" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggest a feature"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funktion vorschlagen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugerir una función"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggérer une fonctionnalité"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugerir um recurso"
+          }
+        }
+      }
+    },
     "Suggested" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26466,6 +28515,42 @@
         }
       }
     },
+    "Test a crash" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test a crash"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absturz testen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar un cierre inesperado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tester un plantage"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testar uma falha"
+          }
+        }
+      }
+    },
     "Test what you know about films and series" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -27105,6 +29190,42 @@
         }
       }
     },
+    "The address has been copied. Write to support@moonwiselabs.com from any mail app." : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The address has been copied. Write to support@moonwiselabs.com from any mail app."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Adresse wurde kopiert. Schreib aus einer beliebigen Mail-App an support@moonwiselabs.com."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha copiado la dirección. Escribe a support@moonwiselabs.com desde cualquier app de correo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'adresse a été copiée. Écrivez à support@moonwiselabs.com depuis n'importe quelle app de messagerie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O endereço foi copiado. Escreva para support@moonwiselabs.com de qualquer app de e-mail."
+          }
+        }
+      }
+    },
     "The answers must differ." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -27416,6 +29537,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seus seguidores veem os filmes e episódios que você assistir de agora em diante, por 30 dias. Se qualquer pessoa pode seguir você, qualquer pessoa pode vê-los. Importações e títulos adultos nunca são compartilhados."
+          }
+        }
+      }
+    },
+    "The report has been copied. Paste it into a message to support@moonwiselabs.com." : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The report has been copied. Paste it into a message to support@moonwiselabs.com."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bericht wurde kopiert. Füge ihn in eine Nachricht an support@moonwiselabs.com ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha copiado el informe. Pégalo en un mensaje a support@moonwiselabs.com."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le rapport a été copié. Collez-le dans un message à support@moonwiselabs.com."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O relatório foi copiado. Cole-o em uma mensagem para support@moonwiselabs.com."
+          }
+        }
+      }
+    },
+    "The report holds your account number and this device's settings, never your sign-in or what you watch." : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The report holds your account number and this device's settings, never your sign-in or what you watch."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bericht enthält deine Kontonummer und die Einstellungen dieses Geräts, nie deine Anmeldung oder was du schaust."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El informe incluye tu número de cuenta y los ajustes de este dispositivo, nunca tu inicio de sesión ni lo que ves."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le rapport contient votre numéro de compte et les réglages de cet appareil, jamais votre connexion ni ce que vous regardez."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O relatório inclui o número da sua conta e as configurações deste aparelho, nunca o seu login nem o que você assiste."
+          }
+        }
+      }
+    },
+    "The report reaches Crashlytics the next time the app starts." : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The report reaches Crashlytics the next time the app starts."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bericht erreicht Crashlytics beim nächsten Start der App."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El informe llega a Crashlytics la próxima vez que se abra la app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le rapport parvient à Crashlytics au prochain démarrage de l'app."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O relatório chega ao Crashlytics na próxima vez que o app abrir."
           }
         }
       }
@@ -27801,6 +30030,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este dispositivo ainda não está registrado para notificações."
+          }
+        }
+      }
+    },
+    "This device's last 50 requests to the server: method, path, answer and time. Kept until the app quits." : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device's last 50 requests to the server: method, path, answer and time. Kept until the app quits."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die letzten 50 Anfragen dieses Geräts an den Server: Methode, Pfad, Antwort und Dauer. Gespeichert, bis die App beendet wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las últimas 50 solicitudes de este dispositivo al servidor: método, ruta, respuesta y tiempo. Se guardan hasta que cierres la app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les 50 dernières requêtes de cet appareil au serveur : méthode, chemin, réponse et durée. Conservées jusqu'à la fermeture de l'app."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As últimas 50 solicitações deste aparelho ao servidor: método, caminho, resposta e tempo. Guardadas até o app ser fechado."
           }
         }
       }
@@ -28226,6 +30491,42 @@
         }
       }
     },
+    "This version of Watch Guru no longer works. Update to keep tracking what you watch. Your library is safe." : {
+      "comment" : "Update prompt (#327)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version of Watch Guru no longer works. Update to keep tracking what you watch. Your library is safe."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Version von Watch Guru funktioniert nicht mehr. Aktualisiere sie, um weiter festzuhalten, was du schaust. Deine Bibliothek bleibt erhalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versión de Watch Guru ya no funciona. Actualízala para seguir registrando lo que ves. Tu biblioteca está a salvo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version de Watch Guru ne fonctionne plus. Mettez-la à jour pour continuer à suivre ce que vous regardez. Votre bibliothèque est conservée."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versão do Watch Guru não funciona mais. Atualize para continuar acompanhando o que você assiste. Sua biblioteca está segura."
+          }
+        }
+      }
+    },
     "This week" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28433,6 +30734,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fuso horário"
+          }
+        }
+      }
+    },
+    "Tips and prompts reset" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tips and prompts reset"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipps und Hinweise zurückgesetzt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consejos y avisos restablecidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Astuces et invitations réinitialisées"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dicas e avisos redefinidos"
+          }
+        }
+      }
+    },
+    "Tips show again after Watch Guru restarts." : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tips show again after Watch Guru restarts."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipps erscheinen wieder, wenn Watch Guru neu startet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los consejos vuelven a aparecer cuando Watch Guru se reinicie."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les astuces réapparaîtront au redémarrage de Watch Guru."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As dicas voltam a aparecer quando o Watch Guru reiniciar."
           }
         }
       }
@@ -28818,6 +31191,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Acompanhe filmes e séries, veja onde assistir e compartilhe o que você assiste com amigos."
+          }
+        }
+      }
+    },
+    "Tracking" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracking"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracking"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguimiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivi"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rastreamento"
           }
         }
       }
@@ -29384,6 +31793,42 @@
         }
       }
     },
+    "Unknown" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbekannt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desconocido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inconnu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desconhecido"
+          }
+        }
+      }
+    },
     "Unlike" : {
       "comment" : "Long-press menus (#229)",
       "extractionState" : "manual",
@@ -29595,6 +32040,150 @@
         }
       }
     },
+    "Update" : {
+      "comment" : "Update prompt (#327)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualizar"
+          }
+        }
+      }
+    },
+    "Update Watch Guru" : {
+      "comment" : "Update prompt (#327)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Watch Guru"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru aktualisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiza Watch Guru"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour Watch Guru"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualize o Watch Guru"
+          }
+        }
+      }
+    },
+    "Update available" : {
+      "comment" : "Update prompt (#327)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update available"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update verfügbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualización disponible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour disponible"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualização disponível"
+          }
+        }
+      }
+    },
+    "Usage statistics" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usage statistics"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutzungsstatistik"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estadísticas de uso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statistiques d'utilisation"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estatísticas de uso"
+          }
+        }
+      }
+    },
     "Use 3 to 30 letters, numbers or underscores, with at least one letter." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29696,6 +32285,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Use pelo menos uma letra"
+          }
+        }
+      }
+    },
+    "Version" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versão"
           }
         }
       }
@@ -29941,6 +32566,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Watch Guru"
+          }
+        }
+      }
+    },
+    "Watch Guru diagnostics" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru diagnostics"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru Diagnose"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnóstico de Watch Guru"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostic Watch Guru"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnóstico do Watch Guru"
           }
         }
       }
@@ -30476,6 +33137,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quero ver sincronizado %@"
+          }
+        }
+      }
+    },
+    "Website" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitio web"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site web"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site"
           }
         }
       }
@@ -31251,6 +33948,42 @@
         }
       }
     },
+    "Yes" : {
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sí"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oui"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sim"
+          }
+        }
+      }
+    },
     "You approve it on trakt.tv in your browser; Watch Guru never sees your Trakt password." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -31535,6 +34268,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Você não bloqueou ninguém."
+          }
+        }
+      }
+    },
+    "You just exported your data. Please try again in a few minutes." : {
+      "comment" : "Settings: Export my data (#329)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You just exported your data. Please try again in a few minutes."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast deine Daten gerade exportiert. Bitte versuch es in ein paar Minuten noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acabas de exportar tus datos. Vuelve a intentarlo en unos minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous venez d'exporter vos données. Réessayez dans quelques minutes."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você acabou de exportar seus dados. Tente de novo em alguns minutos."
           }
         }
       }
@@ -31885,6 +34654,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Você: %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "Your %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seu %@"
           }
         }
       }

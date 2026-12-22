@@ -40,6 +40,8 @@ actor WatchGuruClient {
         // Set once: iOS relaunches the app when its language is changed, so
         // there is no running client for a switch to go stale in.
         self.configuration.customHeaders[ContentLanguage.header] = ContentLanguage.current()
+        // Method, path, status and time of the last calls, for Diagnostics (#323).
+        self.configuration.interceptor = APILogInterceptor(log: .shared)
     }
 
     func setOnSessionLost(_ handler: @escaping @Sendable () -> Void) {
@@ -463,6 +465,11 @@ actor WatchGuruClient {
         }
     }
 
+    /// Last calendar month in one card (#257).
+    func monthlyWrap() async throws(APIFailure) -> MonthlyWrapResponse {
+        try await run { try await WatchHistoryControllerAPI.getMonthlyWrap(apiConfiguration: $0) }
+    }
+
     /// The next unwatched episode of every series in progress.
     func upNext(limit: Int = 20) async throws(APIFailure) -> [UpNextResponse] {
         try await run { try await WatchHistoryControllerAPI.getUpNext(limit: limit, apiConfiguration: $0) }
@@ -558,6 +565,14 @@ actor WatchGuruClient {
             UsageAnalytics.setLibrarySize(Int(stats.byStatus.values.reduce(0, +)))
         }
         return stats
+    }
+
+    // MARK: - Export
+
+    /// The account's data as a ZIP of CSV files (#329), saved in Caches under
+    /// the name the server gives it. 429 when one was made minutes ago.
+    func exportMyData() async throws(APIFailure) -> URL {
+        try await run { try await ExportControllerAPI.exportMyData(apiConfiguration: $0) }
     }
 
     // MARK: - Media servers

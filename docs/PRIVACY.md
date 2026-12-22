@@ -191,6 +191,24 @@ directly and are needed to keep the app working; you can turn them off at any ti
 Google processes them on our behalf and keeps them for 90 days, as described
 in [Firebase privacy and security](https://firebase.google.com/support/privacy).
 
+## Support mails and diagnostics
+
+**Settings → Help & feedback** opens your own mail app with a message to
+support@moonwiselabs.com. Below your text it adds the app version, the
+operating system and the device model; you can delete them before sending.
+Nothing is sent unless you send the mail yourself.
+
+**Settings → Diagnostics** (in test builds, or after tapping the version seven
+times) shows how the app is set up on this device: versions, language and
+time zone, whether the server answers, your account number, region and
+time zone, which
+permissions and privacy choices are on, the state of your connections and the
+last 50 requests the app made (method, path and answer, with other people's
+names and any secret in a path masked). It stays on your device. Only if you
+choose **Send to support** does it go into a mail you send yourself, and we
+use it only to answer you. It never holds your sign-in, your email, the titles
+you watch or the names of your media servers.
+
 ## What is not collected
 
 No location beyond the approximate one Google's software estimates from your
@@ -333,7 +351,12 @@ from a child under 13 (or the equivalent age in your country).
 
 Depending on where you live, you may have the right to see a copy of your data,
 correct it, have it deleted, or object to how it is handled. Deletion is built
-into the app. For anything else, write to **support@moonwiselabs.com**.
+into the app, and so is a copy: **Settings → Export my data** makes a ZIP file
+with your account details, viewing history, episodes, library, lists,
+favourites, taste answers, the titles you recommended, the quizzes you wrote
+and the handles you follow or that follow you, as
+CSV files that Watch Guru and other apps can import. For anything else, write
+to **support@moonwiselabs.com**.
 
 If you are in the EU or the UK: the lawful basis for handling your account and
 viewing history is performance of the contract between you and the service —

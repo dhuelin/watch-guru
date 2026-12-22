@@ -30,10 +30,12 @@ All URIs are relative to *http://localhost*
 
 Class | Method | HTTP request | Description
 ------------ | ------------- | ------------- | -------------
+*AppConfigControllerAPI* | [**getAppConfig**](docs/AppConfigControllerAPI.md#getappconfig) | **GET** /api/v1/app-config | Oldest and recommended app version per platform; public
 *AuthenticationAPI* | [**createSession**](docs/AuthenticationAPI.md#createsession) | **POST** /api/v1/auth/session | Exchange a provider ID token for a session
 *AuthenticationAPI* | [**endSession**](docs/AuthenticationAPI.md#endsession) | **POST** /api/v1/auth/logout | Revoke a session
 *AuthenticationAPI* | [**refreshSession**](docs/AuthenticationAPI.md#refreshsession) | **POST** /api/v1/auth/refresh | Exchange a refresh token for a new session
 *CastControllerAPI* | [**getCast**](docs/CastControllerAPI.md#getcast) | **GET** /api/v1/titles/{titleId}/cast | 
+*ExportControllerAPI* | [**exportMyData**](docs/ExportControllerAPI.md#exportmydata) | **GET** /api/v1/me/export | 
 *FavouritesControllerAPI* | [**getFavourites**](docs/FavouritesControllerAPI.md#getfavourites) | **GET** /api/v1/me/favourites | 
 *FavouritesControllerAPI* | [**setFavourites**](docs/FavouritesControllerAPI.md#setfavourites) | **PUT** /api/v1/me/favourites | 
 *ImportControllerAPI* | [**commitImport**](docs/ImportControllerAPI.md#commitimport) | **POST** /api/v1/me/imports | 
@@ -132,6 +134,7 @@ Class | Method | HTTP request | Description
 *WatchHistoryControllerAPI* | [**deleteWatchEvent**](docs/WatchHistoryControllerAPI.md#deletewatchevent) | **DELETE** /api/v1/me/watch-events/{eventId} | 
 *WatchHistoryControllerAPI* | [**getComingUp**](docs/WatchHistoryControllerAPI.md#getcomingup) | **GET** /api/v1/me/coming-up | 
 *WatchHistoryControllerAPI* | [**getHistory**](docs/WatchHistoryControllerAPI.md#gethistory) | **GET** /api/v1/me/history | 
+*WatchHistoryControllerAPI* | [**getMonthlyWrap**](docs/WatchHistoryControllerAPI.md#getmonthlywrap) | **GET** /api/v1/me/stats/wrap | 
 *WatchHistoryControllerAPI* | [**getStats**](docs/WatchHistoryControllerAPI.md#getstats) | **GET** /api/v1/me/stats | 
 *WatchHistoryControllerAPI* | [**getUpNext**](docs/WatchHistoryControllerAPI.md#getupnext) | **GET** /api/v1/me/up-next | 
 *WatchHistoryControllerAPI* | [**logEpisodeWatched**](docs/WatchHistoryControllerAPI.md#logepisodewatched) | **POST** /api/v1/me/watch-events/episode | 
@@ -153,6 +156,8 @@ Class | Method | HTTP request | Description
  - [AddListItem](docs/AddListItem.md)
  - [AddToWatchlist](docs/AddToWatchlist.md)
  - [AnswerQuiz](docs/AnswerQuiz.md)
+ - [AppConfigResponse](docs/AppConfigResponse.md)
+ - [AppVersionResponse](docs/AppVersionResponse.md)
  - [AvailabilityResponse](docs/AvailabilityResponse.md)
  - [Bucket](docs/Bucket.md)
  - [BulkMarkResponse](docs/BulkMarkResponse.md)
@@ -194,6 +199,7 @@ Class | Method | HTTP request | Description
  - [MediaServerConnectionResponse](docs/MediaServerConnectionResponse.md)
  - [MediaServerStatusResponse](docs/MediaServerStatusResponse.md)
  - [MonthBucket](docs/MonthBucket.md)
+ - [MonthlyWrapResponse](docs/MonthlyWrapResponse.md)
  - [NotificationSettingsResponse](docs/NotificationSettingsResponse.md)
  - [OwnSocialProfileResponse](docs/OwnSocialProfileResponse.md)
  - [PlexAccountStatusResponse](docs/PlexAccountStatusResponse.md)
@@ -262,6 +268,7 @@ Class | Method | HTTP request | Description
  - [WatchStats](docs/WatchStats.md)
  - [WatchlistItemResponse](docs/WatchlistItemResponse.md)
  - [WatchlistSyncResponse](docs/WatchlistSyncResponse.md)
+ - [WrapTitleResponse](docs/WrapTitleResponse.md)
 
 
 <a id="documentation-for-authorization"></a>

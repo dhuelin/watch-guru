@@ -93,7 +93,7 @@ struct SettingsView: View {
                     SettingsLabel("Connect Trakt", systemImage: "arrow.triangle.2.circlepath", tint: .red) // a11y: glyph on a fill
                 }
             }
-            Section("Data") {
+            Section {
                 // Its own section below the connections: a live
                 // connection is the better answer for anyone who has
                 // one, and a file import is what is left for everybody
@@ -103,6 +103,11 @@ struct SettingsView: View {
                 } label: {
                     SettingsLabel("Import a watch history", systemImage: "square.and.arrow.down.fill", tint: .teal)
                 }
+                ExportDataRow()
+            } header: {
+                Text("Data")
+            } footer: {
+                Text("Export my data: a ZIP file with your history, library, lists and ratings, which Watch Guru and other apps can import.")
             }
             Section {
                 // Its own screen rather than a switch here: there is a
@@ -177,6 +182,7 @@ struct SettingsView: View {
                     Text("Change what you agreed to for ads.")
                 }
             }
+            HelpSection(user: user)
             Section {
                 Button("Sign out") { session.signIn.signOut() }
                 Button("Delete account", role: .destructive) {

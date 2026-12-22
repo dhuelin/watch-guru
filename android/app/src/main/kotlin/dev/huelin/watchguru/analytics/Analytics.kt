@@ -43,6 +43,9 @@ class Analytics @Inject constructor(
     /** What the last [applyConsent] decided. */
     private var allowed = false
 
+    /** Whether usage statistics are being collected now, for Diagnostics (#323). */
+    val isCollecting: Boolean get() = synchronized(lock) { allowed }
+
     /**
      * Events from before this launch's consent step has answered, sent once
      * it allows them and dropped if it does not ([logOnceConsented]).

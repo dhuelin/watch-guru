@@ -95,6 +95,7 @@ fun SettingsScreen(
     onOpenImport: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenMyServices: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
     signIn: SignInViewModel,
     viewModel: ProfileViewModel,
     ads: AdsViewModel = hiltViewModel(),
@@ -239,6 +240,7 @@ fun SettingsScreen(
                     onClick = onOpenImport,
                     tint = TileColors.teal,
                 )
+                ExportDataRow()
 
                 // Its own row rather than a switch here: there is a global
                 // setting and one per series, and a list of series does not
@@ -291,6 +293,8 @@ fun SettingsScreen(
                         tint = TileColors.grey,
                     )
                 }
+
+                HelpSection(onOpenDiagnostics = onOpenDiagnostics)
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 

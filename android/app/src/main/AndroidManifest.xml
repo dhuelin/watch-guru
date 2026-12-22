@@ -119,6 +119,20 @@
                     android:host="lists"
                     android:pathPrefix="/shared/" />
             </intent-filter>
+            <!--
+              The same list by its web address (#256): opened here straight away
+              once Android has checked website/'s assetlinks.json; until then
+              it opens the page, which hands over as before.
+            -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="watchguru.moonwiselabs.com"
+                    android:pathPrefix="/l/" />
+            </intent-filter>
         </activity>
 
         <!--

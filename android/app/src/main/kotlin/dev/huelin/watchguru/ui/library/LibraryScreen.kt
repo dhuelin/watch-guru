@@ -38,10 +38,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,6 +83,7 @@ import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
+import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.components.rememberGestureTip
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.style
@@ -98,6 +103,17 @@ fun LibraryScreen(
     // Ticked items while selecting (#159), else null.
     val selection by viewModel.selection.collectAsStateWithLifecycle()
 
+    // A refused removal or status change (#367), as on Search.
+    val actionFailure by viewModel.actionFailure.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val failureText = actionFailure?.let { failureMessage(it) }
+    LaunchedEffect(actionFailure) {
+        if (failureText != null) {
+            snackbarHostState.showSnackbar(failureText)
+            viewModel.dismissActionFailure()
+        }
+    }
+
     // Back leaves selection before it leaves the screen.
     BackHandler(enabled = selection != null) { viewModel.clearSelection() }
 
@@ -116,6 +132,7 @@ fun LibraryScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             val ticked = selection
             if (ticked != null) {

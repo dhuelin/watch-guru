@@ -49,7 +49,7 @@ rating: never a title, an id, a search term or a handle. Buckets: results
 | `recommendation_opened` | A recommendation from someone opened | `source` = `friend` (`app` is kept for suggestions the app makes itself, none yet) |
 | `user_followed` | A follow (or follow request) sent | – |
 | `share` (Google's standard, without an item id) | A link handed to the target picked in the share sheet | `content_type` = `title` / `profile` / `list` (`title` is iOS only for now: Android has no title share yet) |
-| `share_card` | A share card handed to the target picked in the share sheet (#257) | `card_type` = `stats` / `favourites` / `log` |
+| `share_card` | A share card handed to the target picked in the share sheet (#257) | `card_type` = `stats` / `favourites` / `log` / `monthly_wrap` |
 | `notification_opened` | The app opened from a push (iOS only until Android has push, #37) | `type` = `new_episode` / `other` |
 | `settings_changed` | Region, streaming services, notifications changed. The app language is the system's setting, so it is a user property instead | `setting` = `region` / `streaming_services` / `notifications` |
 | `error_shown` | An error the person saw, counted each time it shows (a screen that fails twice counts twice) | `area` = `sign_in`, `sync`, `import`, `network` (a screen that could not load) |
@@ -210,6 +210,65 @@ launch arguments. A TestFlight build cannot take launch arguments; the
 **Realtime** report shows its events within a minute.
 
 The same Firebase project is the one #37 (Android push through FCM) needs.
+
+## Reading the numbers (#322)
+
+Three sources, each answering something the others can't:
+
+| Source | Counts | Where |
+|---|---|---|
+| Backend database | **Every** account: sign-ups, active accounts, what gets tracked. The true totals. | `tools/stats.sh` |
+| Firebase / GA4 | Only people who allowed analytics (many EEA users decline), but shows *how* the app is used: screens, funnels, retention, the events above. | [Looker Studio report](#the-looker-studio-report-once) or the [GA4 console](https://analytics.google.com) |
+| Stores | Installs, uninstalls, ratings, crashes and ANRs. | [Play Console](https://play.google.com/console) → Statistics and Android vitals; [App Store Connect](https://appstoreconnect.apple.com) → Analytics |
+
+### Key metrics, weekly
+
+- **Sign-ups** (backend): is anyone arriving? Compare with store installs to
+  see how many install but never sign in.
+- **Active accounts, 7 and 30 days** (backend): the real audience. 7 ÷ 30 is
+  how sticky the app is; under about 20 % means people try it and leave.
+- **Episodes and films marked watched per week, by how** (backend): manual marks are the
+  core habit; imports and syncs show which switcher paths work.
+- **New-user funnel** (GA4: `sign_up` → `taste_setup_finished` →
+  `episode_watched` or `film_watched`): where new people drop out.
+- **Retention D1 / D7 / D30** (GA4 cohort): whether changes make people stay.
+- **Crash-free users** (Crashlytics, vitals): should stay above 99.5 %.
+
+### Backend totals: `tools/stats.sh`
+
+`GET /api/v1/admin/stats` returns totals and an eight-week table, never a row
+about one person. No app account can read it: it needs the key in the
+`X-Watch-Guru-Admin-Key` header, and without it (or with no key configured)
+it is a 404. "Active" means the app renewed its session, which it does at
+every launch.
+
+Once:
+
+1. `openssl rand -base64 36` and set it on Fly:
+   `fly secrets set WATCH_GURU_ADMIN_STATS_KEY='<key>' -a watch-guru-api`
+   (it reaches production with the next deploy from `main`).
+2. On the Mac, keep it in the Keychain:
+   `security add-generic-password -s watch-guru-admin-stats -a "$USER" -w '<key>'`
+
+Then `tools/stats.sh` prints the summary, `tools/stats.sh --json` the JSON.
+
+### The Looker Studio report (once)
+
+GA4's own reports work, but one page with the key charts is quicker to read:
+
+1. [Looker Studio](https://lookerstudio.google.com) → **Create → Report** →
+   **Google Analytics** connector → the Watch Guru property.
+2. Add: a scorecard row (Active users, New users, Engagement rate, Event
+   count), a time series of Active users by day, a table of **Event name ×
+   Event count** filtered to the events above, a bar chart of **Screen
+   class** by views, and a funnel (Explore in GA4 if Looker's free funnel
+   chart is missing) of `sign_up` → `taste_setup_finished` → `episode_watched`.
+3. Set the date range to "Last 28 days" with comparison to the previous period
+   and share it with nobody else.
+
+GA4 keeps event data for 2 months (see "Setting it up"), so the report shows at
+most that far back; BigQuery export (free sandbox) would keep more if that ever
+matters.
 
 ## Store forms
 

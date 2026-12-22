@@ -232,6 +232,24 @@ watch-guru:
     # characters. With it, the Worker's requests are budgeted per visitor
     # rather than all together. Unset: per address, as for anyone else.
     key: ${WATCH_GURU_WEB_KEY:}
+  admin:
+    # Owner-only usage totals at GET /api/v1/admin/stats (#322), sent in the
+    # X-Watch-Guru-Admin-Key header by tools/stats.sh. At least 32 characters;
+    # unset, the endpoint is a 404 for everyone.
+    stats-key: ${WATCH_GURU_ADMIN_STATS_KEY:}
+  app-versions:
+    # Update prompt (#327). Below minimum an app shows only "Update Watch
+    # Guru"; below recommended it suggests updating once per version. Blank:
+    # any version is fine. Raise minimum only with a release whose API change
+    # older apps cannot handle (docs/DEPLOYMENT.md "Retiring old app versions").
+    ios:
+      minimum: ${WATCH_GURU_IOS_MINIMUM_VERSION:}
+      recommended: ${WATCH_GURU_IOS_RECOMMENDED_VERSION:}
+      store-url: ${WATCH_GURU_IOS_STORE_URL:}
+    android:
+      minimum: ${WATCH_GURU_ANDROID_MINIMUM_VERSION:}
+      recommended: ${WATCH_GURU_ANDROID_RECOMMENDED_VERSION:}
+      store-url: ${WATCH_GURU_ANDROID_STORE_URL:}
   social:
     # Friends (#90): profiles, following, blocking, reporting. Off hides it in
     # both apps without a new build; see docs/MODERATION.md.

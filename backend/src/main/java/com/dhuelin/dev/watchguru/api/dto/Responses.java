@@ -92,6 +92,28 @@ public final class Responses {
     ) {
     }
 
+    /**
+     * Last month in one card (#257). Required fields throughout: it is never
+     * cached offline, so no older snapshot has to decode it.
+     */
+    public record MonthlyWrapResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int year,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int month,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long minutes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long films,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long episodes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long titles,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<WrapTitleResponse> topTitles) {
+    }
+
+    /** One of a month's most watched titles. */
+    public record WrapTitleResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            String posterUrl,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long minutes) {
+    }
+
     public record SearchResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SearchHit> results,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int page,
@@ -1170,6 +1192,24 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean own,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ListItemResponse> items,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant updatedAt
+    ) {
+    }
+
+    /** The app versions the backend still serves (#327), for each platform. */
+    public record AppConfigResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AppVersionResponse ios,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AppVersionResponse android
+    ) {
+    }
+
+    /** One platform's versions; a missing value means any version is fine. */
+    public record AppVersionResponse(
+            @Schema(description = "Below this, the app must be updated before it can be used.", example = "1.2.0")
+            String minimumVersion,
+            @Schema(description = "Below this, the app suggests updating, once per version.", example = "1.3.0")
+            String recommendedVersion,
+            @Schema(description = "Where to update; absent to use the app's own store link.")
+            String storeUrl
     ) {
     }
 }

@@ -72,6 +72,10 @@ Breaking Bad,2008,series,tt0903747,5,14,2024-05-01,9.5
 | `watched_at` | `YYYY-MM-DD`. Missing means today, where you are. A date that cannot be read is reported rather than treated as missing — a typo must not become a viewing that never happened |
 | `rating` | 0–10, decimals allowed. Applied to the library entry, but never over a rating you gave in this app — that one was typed deliberately |
 
+**Settings → Export my data** writes `history.csv` in this format (plus
+`tmdb_id`, the full UTC time, rewatch, mood, note and source), so an export
+can be imported again.
+
 Quoted fields, commas inside titles, doubled quotes and embedded newlines are
 all handled — they occur in real exports constantly.
 

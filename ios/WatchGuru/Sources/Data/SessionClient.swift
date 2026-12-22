@@ -51,6 +51,12 @@ actor SessionClient {
         }
     }
 
+    /// The app versions the backend still serves (#327); nil when it can't be
+    /// read, which never blocks the app.
+    func appConfig() async -> AppConfigResponse? {
+        try? await AppConfigControllerAPI.getAppConfig(apiConfiguration: configuration)
+    }
+
     /// Ends the session server-side.
     ///
     /// Best-effort by design, and it does not throw: the local tokens are

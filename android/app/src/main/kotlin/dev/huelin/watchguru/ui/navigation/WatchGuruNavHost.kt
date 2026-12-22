@@ -23,6 +23,7 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import dev.huelin.watchguru.ui.detail.TitleDetailScreen
+import dev.huelin.watchguru.ui.diagnostics.DiagnosticsScreen
 import dev.huelin.watchguru.ui.history.HistoryScreen
 import dev.huelin.watchguru.ui.imports.ImportScreen
 import dev.huelin.watchguru.ui.lists.SharedListScreen
@@ -130,7 +131,11 @@ fun WatchGuruNavHost(
             composable(
                 route = Routes.SHARED_LIST,
                 arguments = listOf(navArgument(Routes.ARG_SHARE_TOKEN) { type = NavType.StringType }),
-                deepLinks = listOf(navDeepLink { uriPattern = Routes.SHARED_LIST_DEEP_LINK }),
+                deepLinks = listOf(
+                    navDeepLink { uriPattern = Routes.SHARED_LIST_DEEP_LINK },
+                    navDeepLink { uriPattern = Routes.SHARED_LIST_WEB_LINK },
+                    navDeepLink { uriPattern = Routes.SHARED_LIST_WEB_LINK_SLASH },
+                ),
             ) {
                 SharedListScreen(
                     onBack = { navController.popBackStack() },
@@ -358,6 +363,7 @@ private fun NavGraphBuilder.profileGraph(
             onOpenImport = { navController.navigate(Routes.IMPORT) },
             onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
             onOpenMyServices = { navController.navigate(Routes.MY_SERVICES) },
+            onOpenDiagnostics = { navController.navigate(Routes.DIAGNOSTICS) },
             signIn = signIn,
             viewModel = hiltViewModel<ProfileViewModel>(profileEntry),
         )
@@ -392,6 +398,9 @@ private fun NavGraphBuilder.profileGraph(
     }
     composable(Routes.MY_SERVICES) {
         MyServicesScreen(onBack = { navController.popBackStack() })
+    }
+    composable(Routes.DIAGNOSTICS) {
+        DiagnosticsScreen(onBack = { navController.popBackStack() })
     }
 }
 

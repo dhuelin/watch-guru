@@ -22,10 +22,19 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 - **Java 25**, matching what `pom.xml` targets.
 - Dependencies resolved in a separate layer from sources, so a code-only change
   skips the download entirely.
-- The fat jar is **unpacked into layers** (`-Djarmode=tools ... extract --layers --launcher`)
-  so dependencies and application classes are separate image layers. Without
+- The fat jar is **unpacked into layers** (`-Djarmode=tools ... extract --layers`,
+  no `--launcher`: `application.jar` plus `lib/`, a plain class path) so
+  dependencies and application classes are separate image layers. Without
   this, changing one class re-pushes the whole ~70MB jar.
-- Runs as an **unprivileged user**, writing nothing outside `/tmp`.
+- **AOT cache** (#330): a training run at build time builds the Spring context
+  without a database and writes `app.aot` (JDK 25, `-XX:AOTCacheOutput`);
+  every start maps it with `-XX:AOTCache=app.aot`. Both pin `-XX:+UseSerialGC`
+  and must keep matching. The "Image starts" check runs with
+  `-XX:AOTMode=on`, so it fails if the cache is unusable; production stays on
+  the default `auto` and only starts slower. The cache layer (~140MB) changes
+  with every build.
+- Runs as an **unprivileged user**; `/app` stays root-owned, so it writes
+  nothing outside `/tmp`.
 - `MaxRAMPercentage` rather than a fixed heap, so one image behaves sensibly on
   a 512MB and a 4GB allocation.
 
@@ -207,6 +216,28 @@ one step in place of the `Roll out` step:
 | `WATCH_GURU_CREDENTIALS_KEY_ID` / `_RETIRED_KEYS` | Which key the secret above is (default `primary`), and older keys kept only to open rows during a rotation, as `id:base64` pairs separated by commas. A malformed entry stops startup, rather than quietly disconnecting everyone whose token it sealed. |
 | `WATCH_GURU_PUBLIC_BASE_URL` | Where this service is reachable from outside, e.g. `https://api.watch-guru.dev`. The media-server webhook URLs and the Trakt OAuth redirect are built from it. Unset, it is derived from the incoming request, which is right in development and wrong behind a proxy that does not forward the original host — and a webhook URL that is wrong in that way fails silently, because Plex reports nothing for a URL that resolves to nothing. |
 | `WATCH_GURU_WEB_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). The same value as the website Worker's `WEB_KEY` secret; with it, public profile pages are rate-limited per visitor instead of all of Cloudflare together. See [`website/README.md`](../website/README.md). |
+| `WATCH_GURU_ADMIN_STATS_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). Opens the owner-only usage totals at `/api/v1/admin/stats`, read with `tools/stats.sh`; unset, that endpoint is a 404. See [`ANALYTICS.md`](ANALYTICS.md#reading-the-numbers-322). |
+
+### Retiring old app versions
+
+Both apps read `GET /api/v1/app-config` at launch and whenever they come back
+to the front, at most hourly (#327). Set these on Fly with
+`fly secrets set -a watch-guru-api …`; all are optional and blank means "any
+version is fine".
+
+| Variable | Effect |
+|---|---|
+| `WATCH_GURU_IOS_MINIMUM_VERSION` / `WATCH_GURU_ANDROID_MINIMUM_VERSION` | Apps below it show only "Update Watch Guru" with a store button. |
+| `WATCH_GURU_IOS_RECOMMENDED_VERSION` / `WATCH_GURU_ANDROID_RECOMMENDED_VERSION` | Apps below it suggest updating once per version ("Not now" is remembered). |
+| `WATCH_GURU_IOS_STORE_URL` | The App Store page, e.g. `https://apps.apple.com/app/id<Apple ID>`, once the app is live there. Until then iOS opens an App Store search for "Watch Guru". |
+| `WATCH_GURU_ANDROID_STORE_URL` | Defaults in the app to the Play listing of `dev.huelin.watchguru`. |
+
+Raise a **minimum** only when the backend drops something older apps need, and
+only after the release that no longer needs it has been live in both stores
+for a while (store review and staged rollout take days). Prefer
+**recommended** for everything else. Versions are `MAJOR[.MINOR[.PATCH]]`; a
+value in any other form is ignored rather than sent, so a typo can never lock
+anyone out.
 
 ### Webhook URLs are credentials, and they are in the path
 

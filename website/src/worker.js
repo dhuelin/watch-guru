@@ -9,6 +9,40 @@ const SHARED_LIST = /^\/l\/([A-Za-z0-9_-]{16,64})\/?$/;
 const HOST = "watchguru.moonwiselabs.com";
 const OLD_HOST = "watchguru.huelin.dev";
 const STUDIO_PAGE = "https://moonwiselabs.com/watch-guru";
+// The apps that may open /l/ links straight away (#256), checked by iOS and
+// Android against these two files before they take a link from the browser.
+const IOS_APP_ID = "P46W22T3X8.dev.huelin.watchguru";
+const ANDROID_PACKAGE = "dev.huelin.watchguru";
+
+/** iOS's Universal Links: only shared lists, never profiles. */
+export function appleAppSiteAssociation() {
+  return {
+    applinks: {
+      details: [{ appIDs: [IOS_APP_ID], components: [{ "/": "/l/*", comment: "A shared list" }] }],
+    },
+  };
+}
+
+/**
+ * Android's App Links, for the signing keys in ANDROID_CERT_SHA256 (comma-
+ * separated SHA-256 fingerprints, Play's app signing key first). Null while
+ * that is empty: no file is better than one that names no key.
+ */
+export function assetLinks(env) {
+  const prints = (env.ANDROID_CERT_SHA256 ?? "").split(",").map((p) => p.trim().toUpperCase()).filter(Boolean);
+  if (!prints.length) return null;
+  return [{
+    relation: ["delegate_permission/common.handle_all_urls"],
+    target: { namespace: "android_app", package_name: ANDROID_PACKAGE, sha256_cert_fingerprints: prints },
+  }];
+}
+
+function json(value) {
+  return new Response(JSON.stringify(value), {
+    status: 200,
+    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
+  });
+}
 
 // Switching the page off must show within 5 minutes (docs/PRIVACY.md): the
 // edge keeps a page 4 minutes and a browser 1 more (private, so no shared
@@ -97,6 +131,11 @@ export default {
       return Response.redirect(`https://${HOST}${url.pathname}${url.search}`, 301);
     }
     if (url.pathname === "/" || url.pathname === "/index.html") return Response.redirect(STUDIO_PAGE, 301);
+    if (url.pathname === "/.well-known/apple-app-site-association") return json(appleAppSiteAssociation());
+    if (url.pathname === "/.well-known/assetlinks.json") {
+      const links = assetLinks(env);
+      return links ? json(links) : page(env, url.origin, "/404", 404);
+    }
     const match = PROFILE.exec(url.pathname);
     const list = match ? null : SHARED_LIST.exec(url.pathname);
     if (!match && !list) {

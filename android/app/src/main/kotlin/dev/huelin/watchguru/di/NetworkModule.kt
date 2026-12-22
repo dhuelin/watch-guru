@@ -9,7 +9,9 @@ import dagger.hilt.components.SingletonComponent
 import dev.huelin.watchguru.BuildConfig
 import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.data.UsageEvent
+import dev.huelin.watchguru.api.apis.AppConfigControllerApi
 import dev.huelin.watchguru.api.apis.AuthenticationApi
+import dev.huelin.watchguru.api.apis.ExportControllerApi
 import dev.huelin.watchguru.api.apis.ImportControllerApi
 import dev.huelin.watchguru.api.apis.MeControllerApi
 import dev.huelin.watchguru.api.apis.MediaServerControllerApi
@@ -28,6 +30,8 @@ import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.infrastructure.Serializer
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.data.ApiLog
+import dev.huelin.watchguru.data.ApiLogInterceptor
 import dev.huelin.watchguru.data.AuthInterceptor
 import dev.huelin.watchguru.data.ContentLanguageInterceptor
 import dev.huelin.watchguru.data.DeviceRegionInterceptor
@@ -145,6 +149,11 @@ object NetworkModule {
     @Singleton
     fun authApi(@AuthStack retrofit: Retrofit): AuthenticationApi = retrofit.create()
 
+    /** The update check (#327): public, so on the stack without a session. */
+    @Provides
+    @Singleton
+    fun appConfigApi(@AuthStack retrofit: Retrofit): AppConfigControllerApi = retrofit.create()
+
     @Provides
     @Singleton
     fun sessionRepository(auth: AuthenticationApi): SessionRepository =
@@ -183,8 +192,11 @@ object NetworkModule {
         tokens: TokenStore,
         sessions: SessionRepository,
         events: SessionEvents,
+        apiLog: ApiLog,
     ): OkHttpClient =
         OkHttpClient.Builder()
+            // First, so it times the whole call, a renewal included (#323).
+            .addInterceptor(ApiLogInterceptor(apiLog))
             .addInterceptor(AuthInterceptor(tokens))
             .addInterceptor(DeviceRegionInterceptor())
             .addInterceptor(ContentLanguageInterceptor { context.getString(R.string.content_language) })
@@ -223,6 +235,7 @@ object NetworkModule {
     @Provides @Singleton
     fun plexAccountApi(retrofit: Retrofit): PlexAccountControllerApi = retrofit.create()
     @Provides @Singleton fun importApi(retrofit: Retrofit): ImportControllerApi = retrofit.create()
+    @Provides @Singleton fun exportApi(retrofit: Retrofit): ExportControllerApi = retrofit.create()
     @Provides @Singleton
     fun notificationApi(retrofit: Retrofit): NotificationControllerApi = retrofit.create()
     @Provides @Singleton fun socialApi(retrofit: Retrofit): SocialControllerApi = retrofit.create()
