@@ -30,5 +30,5 @@ cd website && npm test
 4. Generate the shared key: `openssl rand -base64 36`. Set it on both sides (after the first deploy, so the Worker exists; no redeploy needed):
    - `fly secrets set WATCH_GURU_WEB_KEY='<key>' -a watch-guru-api`
    - `cd website && npx --yes wrangler@4.173.1 secret put WEB_KEY` (paste the same key)
-5. Add a check to `dhuelin/huelin-ops` `src/checks.ts`: `watchguru-home` checks `/` returns 200 and contains "Watch Guru".
+5. Uptime checks in `dhuelin/huelin-ops` `src/checks.ts`: `watchguru-web` asks for `/u/huelin_ops_check` (a reserved handle) and expects the Worker's 404 page, which needs a working API (502 otherwise); `watchguru-old-host` expects the 301 from `watchguru.huelin.dev`. `/` only redirects to moonwiselabs.com, so it proves little.
 6. When the App Store listing is live, set `APP_STORE_URL` in `wrangler.toml`.
