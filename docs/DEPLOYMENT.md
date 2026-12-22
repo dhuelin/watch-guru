@@ -22,10 +22,19 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 - **Java 25**, matching what `pom.xml` targets.
 - Dependencies resolved in a separate layer from sources, so a code-only change
   skips the download entirely.
-- The fat jar is **unpacked into layers** (`-Djarmode=tools ... extract --layers --launcher`)
-  so dependencies and application classes are separate image layers. Without
+- The fat jar is **unpacked into layers** (`-Djarmode=tools ... extract --layers`,
+  no `--launcher`: `application.jar` plus `lib/`, a plain class path) so
+  dependencies and application classes are separate image layers. Without
   this, changing one class re-pushes the whole ~70MB jar.
-- Runs as an **unprivileged user**, writing nothing outside `/tmp`.
+- **AOT cache** (#330): a training run at build time builds the Spring context
+  without a database and writes `app.aot` (JDK 25, `-XX:AOTCacheOutput`);
+  every start maps it with `-XX:AOTCache=app.aot`. Both pin `-XX:+UseSerialGC`
+  and must keep matching. The "Image starts" check runs with
+  `-XX:AOTMode=on`, so it fails if the cache is unusable; production stays on
+  the default `auto` and only starts slower. The cache layer (~140MB) changes
+  with every build.
+- Runs as an **unprivileged user**; `/app` stays root-owned, so it writes
+  nothing outside `/tmp`.
 - `MaxRAMPercentage` rather than a fixed heap, so one image behaves sensibly on
   a 512MB and a 4GB allocation.
 
