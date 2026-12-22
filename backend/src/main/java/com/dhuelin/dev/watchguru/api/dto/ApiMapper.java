@@ -359,6 +359,22 @@ public class ApiMapper {
                 viewing.likes().liked());
     }
 
+    /** A like on one of the caller's viewings. Call {@link #prefetchEvents} first for a list. */
+    public Responses.LikeActivityResponse toLikeActivity(Responses.SocialUserResponse person, WatchEvent event,
+                                                         java.time.Instant likedAt) {
+        Title title = event.getTitle();
+        return new Responses.LikeActivityResponse(
+                person,
+                event.getId(),
+                title.getId(),
+                title.getTitleType(),
+                text.titleName(title),
+                images.poster(title.getPosterPath()),
+                event.getEpisode() == null ? null : event.getEpisode().code(),
+                event.getEpisode() == null ? null : text.episodeName(event.getEpisode()),
+                likedAt);
+    }
+
     /** One recommendation. Call {@link CatalogText#prefetch} with the titles first for a list. */
     public Responses.RecommendationResponse toRecommendation(
             com.dhuelin.dev.watchguru.social.SocialService.Received received) {

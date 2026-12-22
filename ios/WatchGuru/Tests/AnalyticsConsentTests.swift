@@ -47,6 +47,8 @@ struct ScreenNameTests {
             "friends/people",
             "friends/edit",
             "friends/recommendations",
+            "friends/likes",
+            "friends/likers",
             "history",
             "stats",
             "server",

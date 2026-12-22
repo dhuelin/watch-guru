@@ -34,6 +34,8 @@ class ScreenNamesTest {
         assertEquals("friends/people", ScreenNames.forRoute(Routes.SOCIAL_PEOPLE))
         assertEquals("friends/edit", ScreenNames.forRoute(Routes.SOCIAL_EDIT))
         assertEquals("friends/recommendations", ScreenNames.forRoute(Routes.SOCIAL_RECOMMENDATIONS))
+        assertEquals("friends/likes", ScreenNames.forRoute(Routes.SOCIAL_LIKES))
+        assertEquals("friends/likers", ScreenNames.forRoute(Routes.SOCIAL_LIKERS))
     }
 
     /**
@@ -53,7 +55,7 @@ class ScreenNamesTest {
         } + listOf(
             Routes.HISTORY, Routes.STATS, Routes.MEDIA_SERVER, Routes.TRAKT, Routes.PLEX_ACCOUNT, Routes.IMPORT,
             Routes.NOTIFICATIONS, Routes.MY_SERVICES, Routes.SOCIAL_EDIT, Routes.SOCIAL_USER,
-            Routes.SOCIAL_PEOPLE, Routes.SOCIAL_RECOMMENDATIONS,
+            Routes.SOCIAL_PEOPLE, Routes.SOCIAL_RECOMMENDATIONS, Routes.SOCIAL_LIKES, Routes.SOCIAL_LIKERS,
         )
         val documented = setOf(
             "home",
@@ -69,6 +71,8 @@ class ScreenNamesTest {
             "friends/people",
             "friends/edit",
             "friends/recommendations",
+            "friends/likes",
+            "friends/likers",
             "history",
             "stats",
             "server",

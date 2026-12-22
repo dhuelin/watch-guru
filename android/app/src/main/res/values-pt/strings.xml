@@ -1100,6 +1100,23 @@
     <string name="plex_watchlist_notice_full">Sua watchlist do Plex está cheia, então alguns títulos não puderam ser adicionados lá. Nada foi removido da sua lista Quero ver aqui.</string>
     <string name="plex_watchlist_notice_unmatched">Alguns títulos não puderam ser associados entre o Plex e o Watch Guru e ficaram de fora.</string>
     <string name="plex_watchlist_notice_failed">A última sincronização da sua lista Quero ver com o Plex não deu certo. A próxima tenta de novo.</string>
+    <string name="social_likes">Curtidas</string>
+    <string name="social_likes_open">Abrir curtidas</string>
+    <plurals name="social_likes_unseen">
+        <item quantity="one">%d nova</item>
+        <item quantity="many">%d novas</item>
+        <item quantity="other">%d novas</item>
+    </plurals>
+    <string name="social_likes_empty">Nenhuma curtida ainda. Quando quem segue você curtir algo que você assistiu, aparece aqui.</string>
+    <string name="social_liked">%1$s curtiu %2$s</string>
+    <string name="social_liked_by">Curtido por</string>
+    <plurals name="social_liked_by_count">
+        <item quantity="one">Curtido por %d pessoa</item>
+        <item quantity="many">Curtido por %d de pessoas</item>
+        <item quantity="other">Curtido por %d pessoas</item>
+    </plurals>
+    <string name="social_liked_by_open">Ver quem curtiu</string>
+    <string name="social_likers_empty">Nenhuma curtida ainda</string>
     <string name="crash_reports_title">Compartilhar relatórios de falhas</string>
     <string name="crash_reports_detail">Se o Watch Guru travar ou algo der errado, um relatório ajuda a corrigir o problema. Ele nunca inclui sua conta nem o que você assiste.</string>
     <string name="profile_group_privacy">Privacidade</string>

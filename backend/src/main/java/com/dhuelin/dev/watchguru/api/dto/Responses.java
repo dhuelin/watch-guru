@@ -721,7 +721,9 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int unseenRecommendations,
             // Optional in the schema, so an app built against it still reads
             // a server that predates it (#258).
-            @Schema(description = "Whether the profile has a public web page.") Boolean webProfile
+            @Schema(description = "Whether the profile has a public web page.") Boolean webProfile,
+            @Schema(description = "Likes on the user's viewings since they last opened the list (#186), for a badge.")
+            Integer unseenLikes
     ) {
     }
 
@@ -832,6 +834,26 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int likes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean liked
+    ) {
+    }
+
+    /**
+     * A like on one of the caller's own viewings (#186). Only the owner sees
+     * these; everybody else sees the count on the feed card.
+     *
+     * @param viewingId   the viewing the like is on, newest of its card
+     * @param episodeCode that viewing's episode, "S01E04"; null for a film
+     */
+    public record LikeActivityResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) SocialUserResponse person,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long viewingId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            String posterUrl,
+            String episodeCode,
+            String episodeName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant likedAt
     ) {
     }
 

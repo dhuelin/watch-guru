@@ -39,6 +39,8 @@ import dev.huelin.watchguru.ui.profile.SettingsScreen
 import dev.huelin.watchguru.ui.services.MyServicesScreen
 import dev.huelin.watchguru.ui.social.EditSocialProfileScreen
 import dev.huelin.watchguru.ui.social.FriendsScreen
+import dev.huelin.watchguru.ui.social.LikersScreen
+import dev.huelin.watchguru.ui.social.LikesScreen
 import dev.huelin.watchguru.ui.social.PeopleList
 import dev.huelin.watchguru.ui.social.PeopleListScreen
 import dev.huelin.watchguru.ui.social.QuizListScreen
@@ -273,6 +275,7 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
             onOpenBlocked = { navController.navigate(Routes.socialPeople(PeopleList.BLOCKED.route)) },
             onOpenTitle = openTitle,
             onOpenRecommendations = { navController.navigate(Routes.SOCIAL_RECOMMENDATIONS) },
+            onOpenLikes = { navController.navigate(Routes.SOCIAL_LIKES) },
             onOpenQuizzes = { navController.navigate(Routes.quizList(TopLevelDestination.FRIENDS)) },
         )
     }
@@ -282,6 +285,19 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
             onOpenTitle = openTitle,
             onOpenUser = openUser,
         )
+    }
+    composable(Routes.SOCIAL_LIKES) {
+        LikesScreen(
+            onBack = { navController.popBackStack() },
+            onOpenTitle = openTitle,
+            onOpenUser = openUser,
+        )
+    }
+    composable(
+        route = Routes.SOCIAL_LIKERS,
+        arguments = listOf(navArgument(Routes.ARG_VIEWING_ID) { type = NavType.LongType }),
+    ) {
+        LikersScreen(onBack = { navController.popBackStack() }, onOpenUser = openUser)
     }
     composable(Routes.SOCIAL_EDIT) {
         EditSocialProfileScreen(onBack = { navController.popBackStack() })
@@ -296,6 +312,7 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
             onOpenFollowers = openFollowers,
             onOpenFollowing = openFollowing,
             onOpenTitle = openTitle,
+            onOpenLikers = { navController.navigate(Routes.socialLikers(it)) },
         )
     }
     composable(

@@ -232,6 +232,16 @@ struct FriendsView: View {
                                     }
                                 }
                             }
+                            // Who liked what you watched (#186).
+                            NavigationLink {
+                                LikesView { Task { await load() } }
+                            } label: {
+                                LabeledContent("Likes") {
+                                    if let unseen = own.unseenLikes, unseen > 0 {
+                                        Text("\(unseen) new")
+                                    }
+                                }
+                            }
                         }
                     }
                     Section {
