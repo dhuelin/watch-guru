@@ -19,7 +19,7 @@ struct MonthlyWrapCard: View {
 
     /// What a dismissal is remembered under: one month's card, not all.
     static func key(_ wrap: MonthlyWrapResponse) -> String {
-        String(format: "%04d-%02d", locale: Locale(identifier: "en_US_POSIX"), wrap.year, wrap.month)
+        String(format: "%04ld-%02ld", locale: Locale(identifier: "en_US_POSIX"), wrap.year, wrap.month)
     }
 
     var body: some View {
