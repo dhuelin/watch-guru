@@ -121,9 +121,14 @@ private fun openStore(context: Context, url: String) {
     val uri = url.toUri()
     val playId = uri.getQueryParameter("id")
     val market = if (uri.host == "play.google.com" && playId != null) "market://details?id=$playId".toUri() else uri
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, market).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: ActivityNotFoundException) {
-        context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
+    if (tryOpen(context, market)) return
+    if (market != uri) tryOpen(context, uri)
+}
+
+/** False when nothing on the phone can open it (no store, no browser): never a crash. */
+private fun tryOpen(context: Context, uri: android.net.Uri): Boolean = try {
+    context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    true
+} catch (_: ActivityNotFoundException) {
+    false
 }

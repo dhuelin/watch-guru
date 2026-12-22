@@ -37,15 +37,22 @@ class AppUpdate @Inject constructor(
     private val prefs = context.getSharedPreferences("app_update", Context.MODE_PRIVATE)
     private val _need = MutableStateFlow<UpdateNeed>(UpdateNeed.None)
     val need: StateFlow<UpdateNeed> = _need.asStateFlow()
-    private var lastCheck = 0L
+    @Volatile private var lastCheck = 0L
+    private val checking = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    /** Reads the versions again, unless that worked in the last hour; a failed read is retried at the next resume. */
     suspend fun checkIfDue(now: Long = System.currentTimeMillis()) {
         if (lastCheck != 0L && now - lastCheck < INTERVAL_MS) return
-        lastCheck = now
-        val versions = when (val result = apiCall { api.getAppConfig() }) {
-            is ApiResult.Success -> result.value.android
-            else -> return
+        if (!checking.compareAndSet(false, true)) return
+        val versions = try {
+            when (val result = apiCall { api.getAppConfig() }) {
+                is ApiResult.Success -> result.value.android
+                else -> return
+            }
+        } finally {
+            checking.set(false)
         }
+        lastCheck = now
         _need.value = decide(
             versions = versions,
             current = BuildConfig.VERSION_NAME,

@@ -75,4 +75,13 @@ class AppConfigControllerTest {
         assertThat(AppConfigController.version("v1.2")).isNull();
         assertThat(AppConfigController.version(null)).isNull();
     }
+
+    @Test
+    void storeUrlMustBeAStore() {
+        assertThat(AppConfigController.storeUrl("https://apps.apple.com/app/id1")).isEqualTo("https://apps.apple.com/app/id1");
+        assertThat(AppConfigController.storeUrl("https://play.google.com/store/apps/details?id=x")).isNotNull();
+        assertThat(AppConfigController.storeUrl("http://apps.apple.com/app/id1")).isNull();
+        assertThat(AppConfigController.storeUrl("https://evil.example/app")).isNull();
+        assertThat(AppConfigController.storeUrl("not a url")).isNull();
+    }
 }

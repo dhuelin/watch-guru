@@ -24,6 +24,8 @@ class AppUpdateTest {
     @Test
     fun belowTheMinimumTheAppMustBeUpdated() {
         assertEquals(UpdateNeed.Required(store), AppUpdate.decide(versions("1.2.0", null), "1.1.9", null, store))
+        assertEquals(UpdateNeed.None, AppUpdate.decide(versions("1.0.0", null), "1.0", null, store))
+        assertEquals(UpdateNeed.None, AppUpdate.decide(versions("1.0.1", null), "1.0.1-debug", null, store))
     }
 
     @Test

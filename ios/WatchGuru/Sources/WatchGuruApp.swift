@@ -58,21 +58,20 @@ struct WatchGuruApp: App {
                 }
             }
             // A newer version is recommended: asked once per version (#327).
+            // The URL is handed to the buttons when the alert appears, so a
+            // tap never depends on the order SwiftUI clears the binding in;
+            // both buttons dismiss, so the binding's setter does nothing.
             .alert(
                 "Update available",
-                isPresented: Binding(
-                    get: { if case .recommended = session.update.need { true } else { false } },
-                    set: { if !$0 { session.update.dismissRecommendation() } }
-                )
-            ) {
+                isPresented: Binding(get: { session.update.recommendedStoreURL != nil }, set: { _ in }),
+                presenting: session.update.recommendedStoreURL
+            ) { storeURL in
                 Button("Update") {
-                    if case .recommended(_, let storeURL) = session.update.need {
-                        UIApplication.shared.open(storeURL)
-                    }
+                    UIApplication.shared.open(storeURL)
                     session.update.dismissRecommendation()
                 }
                 Button("Not now", role: .cancel) { session.update.dismissRecommendation() }
-            } message: {
+            } message: { _ in
                 Text("A newer version of Watch Guru is ready, with fixes and improvements.")
             }
             // At launch and each time the app comes back, at most hourly.

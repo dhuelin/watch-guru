@@ -142,7 +142,6 @@ class OpenApiSpecTest {
             return new ImportProperties(50, java.time.Duration.ofSeconds(20));
         }
 
-        /** Also a record. */
         /** A record, so it is supplied rather than mocked. */
         @Bean
         com.dhuelin.dev.watchguru.config.AppVersionProperties appVersionProperties() {
@@ -150,6 +149,7 @@ class OpenApiSpecTest {
             return new com.dhuelin.dev.watchguru.config.AppVersionProperties(any, any);
         }
 
+        /** Also a record. */
         @Bean
         PublicUrlProperties publicUrlProperties() {
             return new PublicUrlProperties("https://api.watch-guru.test");

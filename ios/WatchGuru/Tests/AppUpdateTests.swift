@@ -24,6 +24,8 @@ struct AppUpdateTests {
     @Test("below the minimum, the app must be updated")
     func required() {
         #expect(AppUpdate.need(for: versions("1.2.0", nil), current: "1.1.9", dismissed: nil) == .required(storeURL: store))
+        #expect(AppUpdate.need(for: versions("1.0.0", nil), current: "1.0", dismissed: nil) == .none)
+        #expect(AppUpdate.need(for: versions("1.0.1", nil), current: "1.0.1-debug", dismissed: nil) == .none)
     }
 
     @Test("below the recommended version, it suggests once per version")

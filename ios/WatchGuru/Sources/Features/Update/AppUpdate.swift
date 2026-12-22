@@ -22,27 +22,39 @@ final class AppUpdate {
 
     private(set) var need: Need = .none
 
+    /// Where the suggestion's Update button goes, while one is showing.
+    var recommendedStoreURL: URL? {
+        if case .recommended(_, let storeURL) = need { storeURL } else { nil }
+    }
+
     /// The recommended version the user said "Not now" to.
     static let dismissedKey = "updateDismissedVersion"
     private static let interval: TimeInterval = 60 * 60
 
     private let sessions: SessionClient
-    private let currentVersion: String
+    /// Nil if the bundle has no version, in which case nothing is ever
+    /// decided: the app must not block on a guess.
+    private let currentVersion: String?
     private var lastCheck: Date?
+    private var checking = false
 
     init(
         sessions: SessionClient,
-        currentVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" // not copy
+        currentVersion: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
     ) {
         self.sessions = sessions
         self.currentVersion = currentVersion
     }
 
-    /// Reads the versions again, unless that happened in the last hour.
+    /// Reads the versions again, unless that worked in the last hour. A
+    /// failed read is tried again at the next return to the app.
     func checkIfDue() async {
+        guard let currentVersion, !checking else { return }
         if let lastCheck, Date.now.timeIntervalSince(lastCheck) < Self.interval { return }
-        lastCheck = .now
+        checking = true
+        defer { checking = false }
         guard let config = await sessions.appConfig() else { return }
+        lastCheck = .now
         need = Self.need(
             for: config.ios,
             current: currentVersion,

@@ -47,7 +47,20 @@ public class AppConfigController {
     }
 
     private static Responses.AppVersionResponse platform(AppVersionProperties.Platform p) {
-        return new Responses.AppVersionResponse(version(p.minimum()), version(p.recommended()), blankToNull(p.storeUrl()));
+        return new Responses.AppVersionResponse(version(p.minimum()), version(p.recommended()), storeUrl(p.storeUrl()));
+    }
+
+    /** Only an https link to one of the two stores; anything else is left out and the app uses its own. */
+    static String storeUrl(String value) {
+        String v = blankToNull(value);
+        if (v == null) return null;
+        try {
+            java.net.URI uri = java.net.URI.create(v);
+            boolean store = "apps.apple.com".equals(uri.getHost()) || "play.google.com".equals(uri.getHost());
+            return "https".equals(uri.getScheme()) && store ? v : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     static String version(String value) {
