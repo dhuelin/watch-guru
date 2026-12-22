@@ -40,7 +40,7 @@ final class AppUpdate {
 
     init(
         sessions: SessionClient,
-        currentVersion: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        currentVersion: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String // not copy
     ) {
         self.sessions = sessions
         self.currentVersion = currentVersion
