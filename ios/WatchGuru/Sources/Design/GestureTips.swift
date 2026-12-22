@@ -32,7 +32,9 @@ struct EpisodeGesturesTip: Tip {
     var image: Image? { Image(systemName: "hand.draw") }
 
     var rules: [Rule] {
-        #Rule(Self.visited) { $0.donations.count >= GestureTips.visitsBeforeShowing }
+        // A literal: the #Rule macro only accepts a count compared with a
+        // constant it can read. Keep it equal to visitsBeforeShowing.
+        #Rule(Self.visited) { $0.donations.count >= 3 }
     }
 }
 
@@ -48,7 +50,9 @@ struct LibraryHoldTip: Tip {
     var image: Image? { Image(systemName: "hand.tap") }
 
     var rules: [Rule] {
-        #Rule(Self.visited) { $0.donations.count >= GestureTips.visitsBeforeShowing }
+        // A literal: the #Rule macro only accepts a count compared with a
+        // constant it can read. Keep it equal to visitsBeforeShowing.
+        #Rule(Self.visited) { $0.donations.count >= 3 }
     }
 }
 
