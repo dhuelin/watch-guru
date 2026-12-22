@@ -73,6 +73,8 @@ backups you did not arrange. `fly mpg` is the managed one, with automatic
 backups, failover and support, starting around ten times that. For a prototype
 nobody is relying on yet, unmanaged is the honest choice — but it is a choice,
 and the day somebody's viewing history is in there it should be revisited.
+That day came in December 2026: see [Backups](#backups) for what replaces the
+missing managed backups.
 
 ```bash
 flyctl apps create watch-guru-api
@@ -160,6 +162,13 @@ The Android release build bakes the API URL in, so set
 `ANDROID_API_BASE_URL` on the `android-release` environment to
 `https://watch-guru-api.fly.dev/` — with the trailing slash. The release
 workflow refuses to build without it.
+
+### Backups
+
+The database is backed up every night, encrypted, to Cloudflare R2 by a
+scheduled Fly Machine (`watch-guru-backup`), with a heartbeat that alerts when
+a night is missed. Setup, the restore drill and the real-restore runbook are in
+[ops/backup/README.md](../ops/backup/README.md) (#325).
 
 ### Changing the hostname
 
