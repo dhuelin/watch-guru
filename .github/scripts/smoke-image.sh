@@ -34,6 +34,14 @@ for i in $(seq 1 60); do
 done
 [ "$status" -eq 0 ] || echo "::error::The image did not report UP on /actuator/health."
 
+# The image starts from an AOT cache built by its own training run (#330). A
+# JVM that cannot use it still starts, only minutes slower on Fly, so say so
+# here rather than find out from a slow deploy.
+if [ "$status" -eq 0 ] && docker logs api 2>&1 | grep -qiE '\[(aot|cds)[^]]*\].*(unable|error|mismatch|disabled)'; then
+  echo "::error::The JVM did not use the image's AOT cache; see the log below."
+  status=1
+fi
+
 echo "::group::Container log"
 docker logs api 2>&1 | tail -200
 echo "::endgroup::"
