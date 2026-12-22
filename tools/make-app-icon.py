@@ -24,7 +24,7 @@ the corner instead of smearing one sample across it. Two details matter:
   * the artwork's outermost ring is antialiased against the black field and so
     is darker than the rim just inside it. Reflected, it survives as a thin
     dark outline — the very ghost this is avoiding. The fill treats that ring
-    as field; the Android cut-out keeps it, because it is the real edge.
+    as field.
 
   * along the bottom the film reel reaches the border, so the nearest inside
     pixel is reel rather than backdrop. The reflection is capped at the depth
@@ -36,11 +36,10 @@ the rim met its reflection, which read as an icon inside the icon once iOS
 masked it (#331). `clean_rim` below now replaces that whole outer band with
 the backdrop as it continues further in, so neither platform shows a frame.
 """
+import math
 import sys
 from collections import deque
 from pathlib import Path
-
-import math
 
 from PIL import Image, ImageChops, ImageFilter
 
@@ -74,6 +73,8 @@ SAMPLE_FROM = 75     # the backdrop is sampled only this far in, past the rim
 SMALL, SIGMA = 128, 10.0   # the blur runs on a 128 px copy; it is all low-frequency
 BACKDROP = 24        # brighter than this is artwork or its glow
 HALO = 5             # and so is anything this close to it, in small px
+CONTENT_KEY = (18, 22)   # luminance where the artwork starts, and the fade
+RIM_CLEAR = (55, 30)     # depth where brightness stops being the rim, and the fade
 ANDROID_ART = 72     # dp of the 108 canvas the art fills, as before #331
 
 
@@ -159,73 +160,87 @@ def backdrop_at(px, mask, w, h, s, dx, dy):
     return FALLBACK
 
 
-def lum(c): return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]
-
 def inset(x, y, size, radius):
+    """How far (x, y) lies inside a rounded square filling the canvas."""
     half = size / 2
     qx = abs(x + 0.5 - half) - (half - radius)
     qy = abs(y + 0.5 - half) - (half - radius)
-    outside = math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - radius
-    return -outside
+    return -(math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - radius)
 
-def blur1d(vals, n, horizontal, kernel, r):
-    out = [0.0]*(n*n)
+
+def ramp(value, start, width):
+    return max(0.0, min(1.0, (value - start) / width))
+
+
+def blur_pass(values, n, horizontal, kernel):
+    """One direction of a separable Gaussian over an n x n grid."""
+    r = len(kernel) // 2
+    out = [0.0] * (n * n)
     for a in range(n):
         for b in range(n):
-            s = 0.0
-            for k in range(-r, r+1):
+            total = 0.0
+            for k in range(-r, r + 1):
                 c = b + k
                 if 0 <= c < n:
-                    s += kernel[k+r] * (vals[a*n+c] if horizontal else vals[c*n+a])
-            if horizontal: out[a*n+b] = s
-            else: out[b*n+a] = s
+                    total += kernel[k + r] * (values[a * n + c] if horizontal else values[c * n + a])
+            out[a * n + b if horizontal else b * n + a] = total
     return out
 
+
 def clean_rim(img):
+    """The icon with its painted rim replaced by backdrop, and that backdrop."""
     size = img.width
     scale = size / SMALL
     small = img.resize((SMALL, SMALL), Image.BOX).load()
-    chans = [[0.0]*(SMALL*SMALL) for _ in range(4)]
-    near = [[False]*SMALL for _ in range(SMALL)]
-    for y in range(SMALL):
-        for x in range(SMALL):
-            if lum(small[x, y]) > BACKDROP:
-                for yy in range(max(0,y-HALO), min(SMALL,y+HALO+1)):
-                    for xx in range(max(0,x-HALO), min(SMALL,x+HALO+1)):
-                        near[yy][xx] = True
-    for y in range(SMALL):
-        for x in range(SMALL):
-            c = small[x, y]
-            keep = inset(x*scale, y*scale, size, RIM_RADIUS) > SAMPLE_FROM and not near[y][x]
-            if keep:
-                i = y*SMALL+x
-                chans[0][i], chans[1][i], chans[2][i], chans[3][i] = c[0], c[1], c[2], 1.0
-    r = int(SIGMA*3)
-    kernel = [math.exp(-(k*k)/(2*SIGMA*SIGMA)) for k in range(-r, r+1)]
-    chans = [blur1d(blur1d(ch, SMALL, True, kernel, r), SMALL, False, kernel, r) for ch in chans]
-    bg = Image.new("RGB", (SMALL, SMALL)); bp = bg.load()
-    for y in range(SMALL):
-        for x in range(SMALL):
-            i = y*SMALL+x; w = chans[3][i]
-            bp[x, y] = tuple(round(chans[k][i]/w) for k in range(3)) if w > 1e-6 else (12, 5, 32)
-    bg = bg.resize((size, size), Image.BICUBIC)
-    mask = Image.new("L", (size, size)); mp = mask.load()
-    for y in range(size):
-        for x in range(size):
-            t = (inset(x, y, size, RIM_RADIUS) - RIM_BAND) / SEAM
-            t = max(0.0, min(1.0, t))
-            mp[x, y] = round(255 * t*t*(3-2*t))
-    src = img.load()
-    content = Image.new("L", (size, size)); cp = content.load()
-    for y in range(size):
-        for x in range(size):
-            v = (lum(src[x, y]) - 18) / 22
-            g = (inset(x, y, size, RIM_RADIUS) - 55) / 30
-            cp[x, y] = round(255 * max(0.0, min(1.0, v)) * max(0.0, min(1.0, g)))
-    content = content.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(3))
-    mask = ImageChops.lighter(mask, content)
-    return Image.composite(img, bg, mask), bg
 
+    near = [[False] * SMALL for _ in range(SMALL)]
+    for y in range(SMALL):
+        for x in range(SMALL):
+            if luminance(small[x, y]) > BACKDROP:
+                for yy in range(max(0, y - HALO), min(SMALL, y + HALO + 1)):
+                    for xx in range(max(0, x - HALO), min(SMALL, x + HALO + 1)):
+                        near[yy][xx] = True
+
+    # Normalised convolution: blur the kept backdrop and its weight alike,
+    # then divide, so the gaps left by the artwork and the rim fill in.
+    channels = [[0.0] * (SMALL * SMALL) for _ in range(4)]
+    for y in range(SMALL):
+        for x in range(SMALL):
+            if near[y][x] or inset(x * scale, y * scale, size, RIM_RADIUS) <= SAMPLE_FROM:
+                continue
+            c, i = small[x, y], y * SMALL + x
+            channels[0][i], channels[1][i], channels[2][i], channels[3][i] = c[0], c[1], c[2], 1.0
+    r = int(SIGMA * 3)
+    kernel = [math.exp(-(k * k) / (2 * SIGMA * SIGMA)) for k in range(-r, r + 1)]
+    channels = [blur_pass(blur_pass(ch, SMALL, True, kernel), SMALL, False, kernel)
+                for ch in channels]
+    backdrop = Image.new("RGB", (SMALL, SMALL))
+    bp = backdrop.load()
+    for y in range(SMALL):
+        for x in range(SMALL):
+            i = y * SMALL + x
+            weight = channels[3][i]
+            bp[x, y] = FALLBACK if weight <= 1e-6 else \
+                tuple(round(channels[k][i] / weight) for k in range(3))
+    backdrop = backdrop.resize((size, size), Image.BICUBIC)
+
+    # Keep the artwork where it is past the band, and wherever it is brighter
+    # than backdrop -- except inside the band itself, where "brighter" is the
+    # rim. The content key fades in over CONTENT_KEY and is grown and softened
+    # a little so the reel keeps its antialiased edge.
+    src = img.load()
+    keep = Image.new("L", (size, size))
+    content = Image.new("L", (size, size))
+    kp, cp = keep.load(), content.load()
+    for y in range(size):
+        for x in range(size):
+            depth = inset(x, y, size, RIM_RADIUS)
+            t = ramp(depth, RIM_BAND, SEAM)
+            kp[x, y] = round(255 * t * t * (3 - 2 * t))
+            cp[x, y] = round(255 * ramp(luminance(src[x, y]), *CONTENT_KEY)
+                             * ramp(depth, *RIM_CLEAR))
+    content = content.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(3))
+    return Image.composite(img, backdrop, ImageChops.lighter(keep, content)), backdrop
 
 def render():
     im = Image.open(SOURCE).convert("RGB")
