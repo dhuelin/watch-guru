@@ -1178,6 +1178,7 @@
     <string name="diagnostics_session_renews">Session renews</string>
     <string name="diagnostics_notifications">Notifications</string>
     <string name="diagnostics_push_token">Push token</string>
+    <string name="diagnostics_ads_switch">Ads switched on</string>
     <string name="diagnostics_ads_allowed">Ads allowed</string>
     <string name="diagnostics_usage_statistics">Usage statistics</string>
     <string name="diagnostics_crash_reports">Crash reports</string>

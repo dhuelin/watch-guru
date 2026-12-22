@@ -11,6 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.huelin.watchguru.BuildConfig
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.ads.AdsConsent
+import dev.huelin.watchguru.ads.AdsSwitch
 import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.analytics.CrashReporting
 import dev.huelin.watchguru.api.models.MediaServerStatusResponse
@@ -53,6 +54,7 @@ class DiagnosticsViewModel @Inject constructor(
     private val analytics: Analytics,
     private val crashReporting: CrashReporting,
     private val ads: AdsConsent,
+    private val adsSwitch: AdsSwitch,
     private val log: ApiLog,
     @AuthStack private val http: OkHttpClient,
 ) : ViewModel() {
@@ -170,6 +172,9 @@ class DiagnosticsViewModel @Inject constructor(
                     Row.Value.Word(if (notifications) R.string.diagnostics_allowed else R.string.diagnostics_not_allowed),
                 ),
                 yesNo(R.string.diagnostics_push_token, pushTokens.current() != null),
+                // The backend's switch (#214), as last read: off explains "no
+                // banner" before consent or fill do.
+                yesNo(R.string.diagnostics_ads_switch, adsSwitch.enabled.value),
                 yesNo(R.string.diagnostics_ads_allowed, adsState.canShowAds),
                 yesNo(R.string.action_ad_privacy, adsState.privacyOptionsRequired),
                 yesNo(R.string.diagnostics_usage_statistics, analytics.isCollecting),

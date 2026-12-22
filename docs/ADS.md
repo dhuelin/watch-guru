@@ -138,6 +138,6 @@ the existing `https://huelin.dev/app-ads.txt` already covers Watch Guru.
 
 | What | How |
 |---|---|
-| Banner and consent form | Any debug build on an emulator or simulator: the EEA form appears after sign-in, then (iOS) the tracking prompt, then a "Test Ad" banner |
+| Banner and consent form | Any debug build on an emulator or simulator: the EEA form appears after sign-in. The tracking prompt (iOS) and a "Test Ad" banner follow only when the backend the build talks to has `WATCH_GURU_ADS_ENABLED=true` (#214); Settings → Diagnostics shows "Ads switched on" |
 | Again from scratch | Uninstall, or reset the consent: Android clears it with the app's data; iOS by deleting the app |
 | No form, no ads, on one network | A DNS ad blocker (Pi-hole, AdGuard) also blocks Google's consent server. Try another network |

@@ -194,6 +194,9 @@ struct DiagnosticsView: View {
         @unknown default: "Unknown"
         }
         rows += [
+            // The backend's switch (#214), as last read: off explains "no
+            // banner" before consent or fill do.
+            .init("Ads switched on", session.update.adsEnabled),
             .init("Ads allowed", ads.canShowAds),
             .init("Ad privacy settings", ads.privacyOptionsRequired),
             .init("Tracking", word: tracking),

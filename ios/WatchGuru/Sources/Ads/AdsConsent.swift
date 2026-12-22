@@ -31,6 +31,13 @@ final class AdsConsent {
 
     /// The backend's switch (#214), from ``AppUpdate/adsEnabled``.
     @ObservationIgnored private var enabled = false
+    /// True once this launch's consent form has been dealt with. Only then
+    /// may a switch-on go to the tracking prompt: before, the prompt would
+    /// land on top of the form.
+    @ObservationIgnored private var consentSettled = false
+    /// The tracking prompt or SDK start in progress, so two paths (gather and
+    /// a switch-on) never ask twice.
+    @ObservationIgnored private var settling: Task<Void, Never>?
     @ObservationIgnored private var gathered = false
     @ObservationIgnored private var sdkStarted = false
     @ObservationIgnored private var prepared = false
@@ -83,6 +90,7 @@ final class AdsConsent {
         } catch {
             print("Ad consent: \(error.localizedDescription)")
         }
+        consentSettled = true
         await settle()
     }
 
@@ -94,7 +102,7 @@ final class AdsConsent {
         enabled = on
         if !on {
             canShowAds = false
-        } else if gathered {
+        } else if consentSettled {
             await settle()
         }
     }
@@ -106,16 +114,35 @@ final class AdsConsent {
         } catch {
             print("Ad privacy options: \(error.localizedDescription)")
         }
+        consentSettled = true
         await settle()
     }
 
+    /// One at a time: a second caller waits for the first and asks nothing.
     private func settle() async {
+        if let settling {
+            await settling.value
+            return
+        }
+        let task = Task { await settleNow() }
+        settling = task
+        await task.value
+        settling = nil
+    }
+
+    /// The decision, apart from the SDKs, so it can be tested.
+    nonisolated static func shouldStartAds(enabled: Bool, canRequestAds: Bool, consentSettled: Bool) -> Bool {
+        enabled && canRequestAds && consentSettled
+    }
+
+    private func settleNow() async {
         privacyOptionsRequired =
             ConsentInformation.shared.privacyOptionsRequirementStatus == .required
         // The same answer decides analytics (docs/ANALYTICS.md), on every
         // path here: first launch, a failed update, and a change from Profile.
         UsageAnalytics.applyConsent(Self.analyticsStatus(ConsentInformation.shared.consentStatus))
-        guard enabled, ConsentInformation.shared.canRequestAds else {
+        guard Self.shouldStartAds(enabled: enabled, canRequestAds: ConsentInformation.shared.canRequestAds,
+                                  consentSettled: consentSettled) else {
             // Ads switched off (#214), or consent withdrawn from the privacy
             // options: the banner goes now, not at the next launch.
             canShowAds = false
@@ -134,7 +161,7 @@ final class AdsConsent {
 
     private func startSDK() {
         guard !sdkStarted else {
-            self.canShowAds = ConsentInformation.shared.canRequestAds
+            self.canShowAds = enabled && ConsentInformation.shared.canRequestAds
             return
         }
         sdkStarted = true
@@ -143,7 +170,8 @@ final class AdsConsent {
         // from another thread.
         Task {
             _ = await MobileAds.shared.start()
-            self.canShowAds = ConsentInformation.shared.canRequestAds
+            // Switched off while it started: no banner after all.
+            self.canShowAds = self.enabled && ConsentInformation.shared.canRequestAds
         }
     }
 

@@ -16,8 +16,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
@@ -67,19 +69,23 @@ class AdsConsent @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _state = MutableStateFlow(AdsState())
-    val state: StateFlow<AdsState> = _state.asStateFlow()
+
+    /**
+     * What the banner and Profile read. The switch is applied here, last, so
+     * no ordering of the SDK's callback and a switch-off can bring the
+     * banner back (#214).
+     */
+    val state: StateFlow<AdsState> = combine(_state, adsSwitch.enabled) { state, on ->
+        state.copy(canShowAds = state.canShowAds && on)
+    }.stateIn(scope, SharingStarted.Eagerly, AdsState())
     private val gathered = AtomicBoolean(false)
 
     init {
         // Switched on mid-launch: on to the SDK once consent is settled, no
-        // new launch needed. Switched off: the banner goes at once.
+        // new launch needed.
         scope.launch {
             adsSwitch.enabled.collect { on ->
-                if (!on) {
-                    _state.update { it.copy(canShowAds = false) }
-                } else if (gathered.get() && consent.canRequestAds()) {
-                    startSdk()
-                }
+                if (shouldStartAds(on, consent.canRequestAds(), gathered.get())) startSdk()
             }
         }
     }
@@ -146,7 +152,7 @@ class AdsConsent @Inject constructor(
         // path here: first launch, a failed update, and a change from Profile.
         analytics.applyConsent(consent)
         gathered.set(true)
-        if (adsSwitch.enabled.value && consent.canRequestAds()) {
+        if (shouldStartAds(adsSwitch.enabled.value, consent.canRequestAds(), consentSettled = true)) {
             startSdk()
         } else {
             // Ads switched off (#214), or consent withdrawn from the privacy
@@ -157,7 +163,7 @@ class AdsConsent @Inject constructor(
 
     private fun startSdk() {
         if (sdkStarted.get()) {
-            _state.update { it.copy(canShowAds = adsSwitch.enabled.value) }
+            _state.update { it.copy(canShowAds = true) }
             return
         }
         if (!sdkStarted.compareAndSet(false, true)) return
@@ -169,12 +175,16 @@ class AdsConsent @Inject constructor(
                 context,
                 InitializationConfig.Builder(BuildConfig.ADMOB_APP_ID).build(),
             ) {
-                _state.update { it.copy(canShowAds = adsSwitch.enabled.value && consent.canRequestAds()) }
+                _state.update { it.copy(canShowAds = consent.canRequestAds()) }
             }
         }
     }
 
-    private companion object {
-        const val TAG = "AdsConsent"
+    companion object {
+        private const val TAG = "AdsConsent"
+
+        /** The decision, apart from the SDKs, so it can be tested (#214). */
+        fun shouldStartAds(enabled: Boolean, canRequestAds: Boolean, consentSettled: Boolean): Boolean =
+            enabled && canRequestAds && consentSettled
     }
 }
