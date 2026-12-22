@@ -211,15 +211,15 @@ class WatchGuruRepository(
     suspend fun comingUp(from: LocalDate, to: LocalDate): ApiResult<List<ComingUpResponse>> =
         call { history.getComingUp(from, to) }
 
+    /** Last calendar month in one card (#257). */
+    suspend fun monthlyWrap(): ApiResult<MonthlyWrapResponse> = call { history.getMonthlyWrap() }
+
     /**
      * Aggregates over the viewing history.
      *
      * @param period which slice of the history every figure is about; streaks
      *   are always whole-history, whatever this says
      */
-    /** Last calendar month in one card (#257). */
-    suspend fun monthlyWrap(): ApiResult<MonthlyWrapResponse> = call { history.getMonthlyWrap() }
-
     suspend fun stats(
         months: Int = 12,
         period: WatchHistoryControllerApi.PeriodGetStats = WatchHistoryControllerApi.PeriodGetStats.ALL_TIME,

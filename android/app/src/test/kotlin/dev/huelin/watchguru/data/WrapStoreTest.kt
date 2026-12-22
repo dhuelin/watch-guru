@@ -21,4 +21,10 @@ class WrapStoreTest {
     fun `hiding remembers that month`() {
         assertEquals("2026-03", WrapStore.key(2026, 3))
     }
+
+    @Test
+    fun `expects the phone's previous month`() {
+        assertEquals("2026-11", WrapStore.previousMonthKey(LocalDate.of(2026, 12, 1)))
+        assertEquals("2026-12", WrapStore.previousMonthKey(LocalDate.of(2027, 1, 3)))
+    }
 }

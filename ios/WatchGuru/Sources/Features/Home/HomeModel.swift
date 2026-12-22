@@ -78,30 +78,35 @@ final class HomeModel {
         }
     }
 
+    /// Fetches last month's wrap in the first week of a month, unless that
+    /// month's card was dismissed. A failed fetch keeps what is shown: the
+    /// card is a bonus, not the screen.
+    /// - Parameter dismissed: read after the fetch, so a card hidden while
+    ///   it was on the way stays hidden.
+    func loadWrap(dismissed: () -> String, today: Date = .now, calendar: Calendar = .current) async {
+        guard MonthlyWrapCard.isShown(on: today, calendar: calendar) else {
+            wrap = nil
+            return
+        }
+        guard let fetched = try? await client.monthlyWrap() else { return }
+        // The server goes by the account's time zone, the card by this
+        // phone's calendar: show it only when both mean the same month.
+        let shown = fetched.titles > 0
+            && MonthlyWrapCard.key(fetched) == MonthlyWrapCard.previousMonthKey(today, calendar: calendar)
+            && MonthlyWrapCard.key(fetched) != dismissed()
+        wrap = shown ? fetched : nil
+    }
+
+    func dismissWrap() {
+        wrap = nil
+    }
+
     /// Marks the shown episode watched and advances the card.
     ///
     /// The point of this screen: record an episode without navigating anywhere.
     /// Progress is re-read afterwards rather than guessed, because the server
     /// decides what "next" is and the card must not claim otherwise.
     /// - Parameter source: a button on Up Next, or a swipe on its row.
-    /// Fetches last month's wrap in the first week of a month, unless that
-    /// month's card was dismissed. A failure just shows no card.
-    func loadWrap(dismissed: String, today: Date = .now, calendar: Calendar = .current) async {
-        guard MonthlyWrapCard.isShown(on: today, calendar: calendar) else {
-            wrap = nil
-            return
-        }
-        guard let fetched = try? await client.monthlyWrap(), fetched.titles > 0,
-              MonthlyWrapCard.key(fetched) != dismissed else {
-            wrap = nil
-            return
-        }
-        wrap = fetched
-    }
-
-    func dismissWrap() {
-        wrap = nil
-    }
 
     func markWatched(_ entry: UpNextResponse, source: UsageAnalytics.EpisodeSource = .upNext) async {
         guard !marking.contains(entry.titleId) else { return }

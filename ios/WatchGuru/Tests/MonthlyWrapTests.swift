@@ -23,4 +23,10 @@ struct MonthlyWrapTests {
         let wrap = MonthlyWrapResponse(episodes: 10, films: 2, minutes: 600, month: 3, titles: 4, topTitles: [], year: 2026)
         #expect(MonthlyWrapCard.key(wrap) == "2026-03")
     }
+
+    @Test func expectsThePhonesPreviousMonth() {
+        #expect(MonthlyWrapCard.previousMonthKey(day(1), calendar: calendar) == "2026-11")
+        let january = calendar.date(from: DateComponents(year: 2027, month: 1, day: 3))!
+        #expect(MonthlyWrapCard.previousMonthKey(january, calendar: calendar) == "2026-12")
+    }
 }

@@ -271,11 +271,6 @@ public class WatchHistoryController {
                 request.rating(), request.mood(), request.note()));
     }
 
-    /**
-     * Aggregate viewing statistics.
-     *
-     * @param months how far back the monthly time series should reach
-     */
     /** Last calendar month in one card (#257), for Up Next early in a month. */
     @GetMapping("/stats/wrap")
     @Operation(operationId = "getMonthlyWrap")
@@ -283,6 +278,11 @@ public class WatchHistoryController {
         return mapper.toMonthlyWrap(stats.lastMonth(currentUser.require().getId()));
     }
 
+    /**
+     * Aggregate viewing statistics.
+     *
+     * @param months how far back the monthly time series should reach
+     */
     @GetMapping("/stats")
     @Operation(operationId = "getStats")
     public WatchStats stats(@RequestParam(defaultValue = "12") int months,

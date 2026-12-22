@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.automirrored.outlined.ViewList
@@ -257,17 +259,23 @@ fun HomeScreen(
                     )
                 }
 
-                else -> PullScrollable {
-                    Column {
-                        // Last month's wrap still shows with nothing on the go.
-                        wrap?.let {
-                            MonthlyWrapCard(it, onDismiss = viewModel::dismissWrap, modifier = Modifier.padding(16.dp))
-                        }
+                // Last month's wrap still shows with nothing on the go. It
+                // scrolls with the message rather than share a fixed
+                // screen height with it, so landscape and large text
+                // keep the Share button in reach.
+                else -> wrap?.let {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        MonthlyWrapCard(it, onDismiss = viewModel::dismissWrap, modifier = Modifier.padding(16.dp))
                         FullScreenMessage(
                             icon = Icons.Outlined.PlayCircle,
                             message = stringResource(R.string.empty_up_next),
                         )
                     }
+                } ?: PullScrollable {
+                    FullScreenMessage(
+                        icon = Icons.Outlined.PlayCircle,
+                        message = stringResource(R.string.empty_up_next),
+                    )
                 }
             }
         }

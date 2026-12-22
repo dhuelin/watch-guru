@@ -38,5 +38,8 @@ class WrapStore @Inject constructor(@ApplicationContext context: Context) {
 
         /** What a dismissal is remembered under: one month's card, not all. */
         fun key(year: Int, month: Int): String = String.format(java.util.Locale.ROOT, "%04d-%02d", year, month)
+
+        /** The month before [today] on this phone's calendar, as [key] writes it. */
+        fun previousMonthKey(today: LocalDate): String = today.minusMonths(1).let { key(it.year, it.monthValue) }
     }
 }

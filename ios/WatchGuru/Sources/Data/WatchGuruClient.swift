@@ -455,12 +455,12 @@ actor WatchGuruClient {
         }
     }
 
-    /// The next unwatched episode of every series in progress.
     /// Last calendar month in one card (#257).
     func monthlyWrap() async throws(APIFailure) -> MonthlyWrapResponse {
         try await run { try await WatchHistoryControllerAPI.getMonthlyWrap(apiConfiguration: $0) }
     }
 
+    /// The next unwatched episode of every series in progress.
     func upNext(limit: Int = 20) async throws(APIFailure) -> [UpNextResponse] {
         try await run { try await WatchHistoryControllerAPI.getUpNext(limit: limit, apiConfiguration: $0) }
     }

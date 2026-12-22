@@ -149,7 +149,7 @@ struct HomeView: View {
                     seenWatchRevision = session.watchRevision
                 }
                 model = created
-                async let wrap: Void = created.loadWrap(dismissed: wrapDismissed)
+                async let wrap: Void = created.loadWrap(dismissed: { wrapDismissed })
                 await created.load()
                 await wrap
             } else if let model, case .loading = model.state {
@@ -177,7 +177,7 @@ struct HomeView: View {
             if let model {
                 Task { await model.load() }
                 // A new month may have begun since the app was last in front.
-                Task { await model.loadWrap(dismissed: wrapDismissed) }
+                Task { await model.loadWrap(dismissed: { wrapDismissed }) }
             }
             if let comingUp { Task { await comingUp.load() } }
         }

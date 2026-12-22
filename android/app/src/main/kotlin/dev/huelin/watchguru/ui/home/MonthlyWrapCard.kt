@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,7 +49,7 @@ import java.util.Locale
 @Composable
 fun MonthlyWrapCard(wrap: MonthlyWrapResponse, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val sharer = rememberShareCardSharer()
-    val month = monthName(wrap)
+    val month = monthName(wrap, LocalConfiguration.current.locales[0])
     val hero = if (wrap.minutes >= 60) {
         stringResource(R.string.stats_hero_hours, wrap.minutes / 60)
     } else {
@@ -121,6 +122,9 @@ fun MonthlyWrapCard(wrap: MonthlyWrapResponse, onDismiss: () -> Unit, modifier: 
     }
 }
 
-/** "November", in the app's language; standalone, as a heading. */
-private fun monthName(wrap: MonthlyWrapResponse): String =
-    YearMonth.of(wrap.year, wrap.month).month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())
+/**
+ * "November", in the language the app's strings are in (not the device
+ * default, which may have no catalogue); standalone, as a heading.
+ */
+private fun monthName(wrap: MonthlyWrapResponse, locale: Locale): String =
+    YearMonth.of(wrap.year, wrap.month).month.getDisplayName(TextStyle.FULL_STANDALONE, locale)

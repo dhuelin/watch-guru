@@ -38,16 +38,20 @@ class HomeViewModel @Inject constructor(
     private val _wrap = MutableStateFlow<MonthlyWrapResponse?>(null)
     val wrap: StateFlow<MonthlyWrapResponse?> = _wrap.asStateFlow()
 
-    /** A failure just shows no card: it is a bonus, not the screen. */
+    /** A failed fetch keeps what is shown: the card is a bonus, not the screen. */
     private fun loadWrap() {
-        if (!WrapStore.isShown(LocalDate.now())) {
+        val today = LocalDate.now()
+        if (!WrapStore.isShown(today)) {
             _wrap.value = null
             return
         }
         viewModelScope.launch {
-            val fetched = (network.monthlyWrap() as? ApiResult.Success)?.value
-            _wrap.value = fetched?.takeIf {
-                it.titles > 0 && WrapStore.key(it.year, it.month) != wrapStore.dismissed
+            val fetched = (network.monthlyWrap() as? ApiResult.Success)?.value ?: return@launch
+            val key = WrapStore.key(fetched.year, fetched.month)
+            // The server goes by the account's time zone, the card by this
+            // phone's calendar: show it only when both mean the same month.
+            _wrap.value = fetched.takeIf {
+                it.titles > 0 && key == WrapStore.previousMonthKey(today) && key != wrapStore.dismissed
             }
         }
     }
