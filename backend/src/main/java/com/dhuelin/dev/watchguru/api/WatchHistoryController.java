@@ -271,6 +271,13 @@ public class WatchHistoryController {
                 request.rating(), request.mood(), request.note()));
     }
 
+    /** Last calendar month in one card (#257), for Up Next early in a month. */
+    @GetMapping("/stats/wrap")
+    @Operation(operationId = "getMonthlyWrap")
+    public Responses.MonthlyWrapResponse monthlyWrap() {
+        return mapper.toMonthlyWrap(stats.lastMonth(currentUser.require().getId()));
+    }
+
     /**
      * Aggregate viewing statistics.
      *

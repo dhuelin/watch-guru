@@ -10,6 +10,10 @@ final class HomeModel {
     /// Title ids with a mark in flight, so one card can be busy without the rest.
     private(set) var marking: Set<Int64> = []
 
+    /// Last month in one card (#257), early in a month only; nil otherwise,
+    /// once dismissed, or when nothing was watched.
+    private(set) var wrap: MonthlyWrapResponse?
+
     private let client: WatchGuruClient
     private let offline: OfflineClient
     /// Called after a mark the server accepted, so other screens can catch up.
@@ -72,6 +76,29 @@ final class HomeModel {
                 state = .failed(error)
             }
         }
+    }
+
+    /// Fetches last month's wrap in the first week of a month, unless that
+    /// month's card was dismissed. A failed fetch keeps what is shown: the
+    /// card is a bonus, not the screen.
+    /// - Parameter dismissed: read after the fetch, so a card hidden while
+    ///   it was on the way stays hidden.
+    func loadWrap(dismissed: @MainActor () -> String, today: Date = .now, calendar: Calendar = .current) async {
+        guard MonthlyWrapCard.isShown(on: today, calendar: calendar) else {
+            wrap = nil
+            return
+        }
+        guard let fetched = try? await client.monthlyWrap() else { return }
+        // The server goes by the account's time zone, the card by this
+        // phone's calendar: show it only when both mean the same month.
+        let shown = fetched.titles > 0
+            && MonthlyWrapCard.key(fetched) == MonthlyWrapCard.previousMonthKey(today, calendar: calendar)
+            && MonthlyWrapCard.key(fetched) != dismissed()
+        wrap = shown ? fetched : nil
+    }
+
+    func dismissWrap() {
+        wrap = nil
     }
 
     /// Marks the shown episode watched and advances the card.

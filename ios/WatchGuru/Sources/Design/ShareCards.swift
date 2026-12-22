@@ -8,6 +8,7 @@ enum ShareCardKind: String {
     case stats
     case favourites
     case log
+    case monthlyWrap = "monthly_wrap"
 }
 
 /// A story-sized image to share (#257): 360 x 640 points, rendered at 3x to

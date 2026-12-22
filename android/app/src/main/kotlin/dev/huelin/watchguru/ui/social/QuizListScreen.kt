@@ -55,6 +55,8 @@ import dev.huelin.watchguru.api.models.QuizSummaryResponse
 import dev.huelin.watchguru.data.QuizLevel
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.PullScrollable
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.UiState
 
 /**
@@ -70,6 +72,7 @@ fun QuizListScreen(
     viewModel: QuizListViewModel = hiltViewModel(),
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val canWrite by viewModel.canWrite.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
     val level by viewModel.level.collectAsStateWithLifecycle()
@@ -101,16 +104,23 @@ fun QuizListScreen(
             if (titleId != null) {
                 SortAndFilter(sort, level, viewModel::setSort, viewModel::setLevel)
             }
-            QuizListContent(
-                items = items,
-                titleId = titleId,
-                canWrite = canWrite,
-                filtered = level != null,
-                onRetry = viewModel::load,
-                onLoadMore = viewModel::loadMore,
-                onOpenQuiz = onOpenQuiz,
+            // Under the chips, so a pull starts from the list (#343).
+            PullToRefresh(
+                busy = items is UiState.Loading || refreshing,
+                onRefresh = viewModel::load,
                 modifier = Modifier.fillMaxWidth().weight(1f),
-            )
+            ) {
+                QuizListContent(
+                    items = items,
+                    titleId = titleId,
+                    canWrite = canWrite,
+                    filtered = level != null,
+                    onRetry = viewModel::load,
+                    onLoadMore = viewModel::loadMore,
+                    onOpenQuiz = onOpenQuiz,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }
@@ -164,7 +174,7 @@ private fun QuizListContent(
 ) {
     when (val state = items) {
         is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        is UiState.Error -> SocialErrorView(state.failure, onRetry = onRetry, modifier = modifier)
+        is UiState.Error -> PullScrollable { SocialErrorView(state.failure, onRetry = onRetry, modifier = modifier) }
         is UiState.Content -> LazyColumn(modifier) {
             itemsIndexed(state.value, key = { _, item -> item.id }) { index, item ->
                 if (index >= state.value.size - 5) {
@@ -173,17 +183,19 @@ private fun QuizListContent(
                 QuizRow(item, showTitle = titleId == null, onClick = { onOpenQuiz(item.id) })
             }
         }
-        else -> FullScreenMessage(
-            icon = Icons.Outlined.Quiz,
-            message = stringResource(
-                when {
-                    filtered -> R.string.social_quizzes_empty_level
-                    titleId != null && canWrite -> R.string.social_quizzes_empty_title
-                    else -> R.string.social_quizzes_empty
-                },
-            ),
-            modifier = modifier,
-        )
+        else -> PullScrollable {
+            FullScreenMessage(
+                icon = Icons.Outlined.Quiz,
+                message = stringResource(
+                    when {
+                        filtered -> R.string.social_quizzes_empty_level
+                        titleId != null && canWrite -> R.string.social_quizzes_empty_title
+                        else -> R.string.social_quizzes_empty
+                    },
+                ),
+                modifier = modifier,
+            )
+        }
     }
 }
 

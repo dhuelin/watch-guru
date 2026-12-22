@@ -45,6 +45,7 @@ enum class ShareCardKind(val analyticsType: UsageEvent.CardType) {
     STATS(UsageEvent.CardType.STATS),
     FAVOURITES(UsageEvent.CardType.FAVOURITES),
     LOG(UsageEvent.CardType.LOG),
+    MONTHLY_WRAP(UsageEvent.CardType.MONTHLY_WRAP),
 }
 
 /**
@@ -70,6 +71,17 @@ sealed interface ShareCard {
 
     data class Favourites(val heading: String, val titles: List<Poster>) : ShareCard {
         override val kind get() = ShareCardKind.FAVOURITES
+    }
+
+    /** Last month in one card (#257): hours, counts and the most watched. */
+    data class MonthlyWrap(
+        val heading: String,
+        val hero: String,
+        val detail: String,
+        val topHeading: String,
+        val titles: List<Poster>,
+    ) : ShareCard {
+        override val kind get() = ShareCardKind.MONTHLY_WRAP
     }
 
     /** One viewing. Never the note: the log sheet promises it stays private. */
@@ -168,6 +180,7 @@ class ShareCardSharer internal constructor(
         val wanted = when (card) {
             is ShareCard.Favourites -> card.titles.mapNotNull { it.url }
             is ShareCard.Log -> listOfNotNull(card.poster.url)
+            is ShareCard.MonthlyWrap -> card.titles.mapNotNull { it.url }
             is ShareCard.Stats -> emptyList()
         }.distinct()
         return coroutineScope {

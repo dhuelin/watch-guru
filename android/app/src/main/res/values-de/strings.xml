@@ -1051,6 +1051,10 @@
     <string name="update_available_title">Update verfügbar</string>
     <string name="update_available_body">Eine neuere Version von Watch Guru ist da, mit Fehlerbehebungen und Verbesserungen.</string>
     <string name="action_not_now">Nicht jetzt</string>
+    <string name="wrap_title">Dein %1$s</string>
+    <string name="wrap_hide">Ausblenden</string>
+    <string name="wrap_share_heading">Mein %1$s</string>
+    <string name="wrap_share_message">Mein %1$s auf Watch Guru.</string>
 
     <!-- One-time tips for hidden gestures (#336) -->
     <string name="tip_episodes_title">Folgen schneller markieren</string>
