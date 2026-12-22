@@ -127,7 +127,7 @@ public class SocialService {
 
     /** The caller's own profile, with what only its owner sees. */
     public record Own(SocialStore.Profile profile, SocialStore.Counts counts, int pendingRequests,
-                      boolean guidelinesAccepted, int unseenRecommendations) {
+                      boolean guidelinesAccepted, int unseenRecommendations, int unseenLikes) {
     }
 
     /**
@@ -831,6 +831,63 @@ public class SocialService {
                 .toList();
     }
 
+    // ---- likes on the caller's viewings (#186) ------------------------------
+
+    /** One like on one of the caller's viewings, with who and which viewing. */
+    public record LikeActivity(Entry person, WatchEvent viewing, Instant likedAt) {
+    }
+
+    /** Likes to a page of the caller's list. */
+    static final int LIKES_PAGE = 20;
+
+    /**
+     * Likes on the caller's viewings, newest first: never from somebody a
+     * moderator hid, who left Friends, or across a block either way. Only the
+     * owner of a viewing learns who liked it; everyone else sees a count.
+     */
+    @Transactional(readOnly = true)
+    public List<LikeActivity> likes(AppUser user, int page) {
+        long owner = participant(user).userId();
+        List<SocialStore.ReceivedLike> likes = store.likesReceived(owner, LIKES_PAGE,
+                Math.max(0, Math.min(page, 1_000)) * LIKES_PAGE);
+        if (likes.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, WatchEvent> byId = new HashMap<>();
+        events.findWithTitlesByIdIn(likes.stream().map(SocialStore.ReceivedLike::eventId).toList())
+                .forEach(e -> byId.put(e.getId(), e));
+        Map<Long, Entry> people = new HashMap<>();
+        entries(owner, likes.stream().map(SocialStore.ReceivedLike::person).distinct().toList())
+                .forEach(e -> people.put(e.profile().userId(), e));
+        return likes.stream()
+                .filter(l -> byId.containsKey(l.eventId()))
+                .map(l -> new LikeActivity(people.get(l.person().userId()), byId.get(l.eventId()), l.likedAt()))
+                .toList();
+    }
+
+    /**
+     * Clears the badge for likes made up to {@code through}, the newest the
+     * app showed, so one made since keeps it; now when absent or later.
+     */
+    @Transactional
+    public void likesSeen(AppUser user, Instant through) {
+        Instant now = clock.instant();
+        store.markLikesSeen(participant(user).userId(), through == null || through.isAfter(now) ? now : through);
+    }
+
+    /**
+     * Who likes one of the caller's own feed cards: the whole binge, as the
+     * count on it. Anybody else's viewing is the one 404.
+     */
+    @Transactional(readOnly = true)
+    public List<Entry> likers(AppUser user, long viewingId) {
+        long owner = participant(user).userId();
+        if (store.viewingOwner(viewingId).filter(id -> id == owner).isEmpty()) {
+            throw SocialException.notFound();
+        }
+        return entries(owner, store.likersOf(owner, card(viewingId, clock.instant().minus(WATCHING_WINDOW))));
+    }
+
     /** Clears the badge for what the caller was shown: up to {@code throughId}, or everything when null. */
     @Transactional
     public void recommendationsSeen(AppUser user, Long throughId) {
@@ -932,7 +989,8 @@ public class SocialService {
 
     private Optional<Own> own(long userId) {
         return store.profile(userId).map(p -> new Own(p, store.counts(userId, userId), store.requestCount(userId),
-                p.guidelinesVersion() >= properties.guidelinesVersion(), store.unseenRecommendations(userId)));
+                p.guidelinesVersion() >= properties.guidelinesVersion(), store.unseenRecommendations(userId),
+                store.unseenLikes(userId)));
     }
 
     void enabled() {
