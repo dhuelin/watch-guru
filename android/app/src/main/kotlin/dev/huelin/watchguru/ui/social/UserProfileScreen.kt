@@ -1,6 +1,5 @@
 package dev.huelin.watchguru.ui.social
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,6 +56,7 @@ import dev.huelin.watchguru.api.models.FeedItemResponse
 import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.api.models.SocialProfileResponse
+import dev.huelin.watchguru.ui.components.ProfileSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 
 /** What the confirmation dialog on screen is asking about, if any. */
@@ -195,7 +194,7 @@ fun UserProfileScreen(
                 onOpenTitle = onOpenTitle,
                 modifier = modifier,
             )
-            else -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            else -> ProfileSkeleton(modifier)
         }
     }
 

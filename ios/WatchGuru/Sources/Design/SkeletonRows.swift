@@ -40,9 +40,8 @@ struct SkeletonList: View {
 
 struct SkeletonRow: View {
     let showsPoster: Bool
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dimmed = false
+    /// Off inside a larger placeholder that pulses as a whole.
+    var pulses = true
 
     var body: some View {
         HStack(spacing: 12) {
@@ -61,13 +60,159 @@ struct SkeletonRow: View {
         }
         .foregroundStyle(.quaternary)
         .padding(.vertical, 4)
-        .opacity(dimmed ? 0.5 : 1)
-        .onAppear {
-            // A slow pulse says "still working" without the motion that
-            // Reduce Motion asks to be spared.
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
-                dimmed = true
+        .modifier(OptionalPulse(on: pulses))
+    }
+}
+
+private struct OptionalPulse: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on { content.skeletonPulse() } else { content }
+    }
+}
+
+extension View {
+    /// The slow pulse every placeholder shares: says "still working" without
+    /// the motion that Reduce Motion asks to be spared.
+    func skeletonPulse() -> some View { modifier(SkeletonPulse()) }
+
+    /// One element for VoiceOver, not a dozen unlabelled shapes.
+    func skeletonAccessibility() -> some View {
+        allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Loading"))
+    }
+}
+
+private struct SkeletonPulse: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dimmed = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(dimmed ? 0.5 : 1)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
+                    dimmed = true
+                }
+            }
+    }
+}
+
+/// A rounded grey block, the unit every placeholder is drawn with.
+private struct Block: View {
+    var width: CGFloat?
+    var height: CGFloat
+    var radius: CGFloat = 4
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .frame(maxWidth: width ?? .infinity)
+            .frame(height: height)
+    }
+}
+
+/// The title screen while it loads (#333): a backdrop band, the poster and
+/// title lines beside it, the main button, then episode-sized rows. Close
+/// enough to the real layout that nothing jumps when it lands.
+struct TitleDetailSkeleton: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Rectangle()
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                HStack(alignment: .bottom, spacing: 14) {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
+                        .frame(width: 96)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Block(width: 200, height: 20)
+                        Block(width: 140, height: 12)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal)
+                .padding(.top, -48)
+                Block(height: 50, radius: 25)
+                    .padding(.horizontal)
+                VStack(spacing: 12) {
+                    ForEach(0..<4, id: \.self) { _ in
+                        SkeletonRow(showsPoster: true, pulses: false)
+                    }
+                }
+                .padding(.horizontal)
+            }
+        }
+        .scrollDisabled(true)
+        .ignoresSafeArea(edges: .top)
+        .foregroundStyle(.quaternary)
+        .skeletonPulse()
+        .skeletonAccessibility()
+    }
+}
+
+/// A profile while it loads (#333), own or a friend's: avatar and name, a
+/// strip of stat tiles, then rows (feed cards or settings).
+struct ProfileSkeleton: View {
+    var rows = 4
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                HStack(spacing: 14) {
+                    Circle().frame(width: 60, height: 60)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Block(width: 160, height: 18)
+                        Block(width: 100, height: 12)
+                    }
+                    Spacer(minLength: 0)
+                }
+                StatTilesSkeleton(count: 3)
+                VStack(spacing: 12) {
+                    ForEach(0..<rows, id: \.self) { _ in
+                        SkeletonRow(showsPoster: true, pulses: false)
+                    }
+                }
+            }
+            .padding()
+        }
+        .scrollDisabled(true)
+        .foregroundStyle(.quaternary)
+        .skeletonPulse()
+        .skeletonAccessibility()
+    }
+}
+
+/// Statistics while they load (#333): the big hours figure, then tiles.
+struct StatsSkeleton: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .frame(height: 150)
+                StatTilesSkeleton(count: 3)
+                Block(height: 120, radius: 16)
+                StatTilesSkeleton(count: 2)
+            }
+            .padding()
+        }
+        .scrollDisabled(true)
+        .foregroundStyle(.quaternary)
+        .skeletonPulse()
+        .skeletonAccessibility()
+    }
+}
+
+private struct StatTilesSkeleton: View {
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ForEach(0..<count, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .frame(height: 72)
             }
         }
     }

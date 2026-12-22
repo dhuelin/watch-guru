@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -48,22 +50,7 @@ fun SkeletonList(
     rows: Int = 6,
     posterWidth: Dp? = 56.dp,
 ) {
-    val description = stringResource(R.string.cd_loading)
-    // A slow pulse says "still working". Compose skips it when the system's
-    // animator scale is off, which is how Remove animations reaches apps.
-    val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
-        initialValue = 1f,
-        targetValue = 0.5f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "skeleton-alpha",
-    )
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .alpha(pulse)
-            // One node for TalkBack, not a dozen unlabelled shapes.
-            .clearAndSetSemantics { contentDescription = description },
-    ) {
+    Column(modifier = modifier.fillMaxSize().then(skeletonLook())) {
         repeat(rows) {
             SkeletonRow(posterWidth)
         }
@@ -107,5 +94,109 @@ private fun SkeletonRow(posterWidth: Dp?) {
                     .background(fill),
             )
         }
+    }
+}
+
+/**
+ * What every placeholder shares: a slow pulse that says "still working"
+ * (Compose skips it when the system's animator scale is off, which is how
+ * Remove animations reaches apps), and one node for TalkBack, not a dozen
+ * unlabelled shapes.
+ */
+@Composable
+private fun skeletonLook(): Modifier {
+    val description = stringResource(R.string.cd_loading)
+    val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
+        initialValue = 1f,
+        targetValue = 0.5f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "skeleton-alpha",
+    )
+    return Modifier.alpha(pulse).clearAndSetSemantics { contentDescription = description }
+}
+
+/** A rounded grey block, the unit every placeholder is drawn with. */
+@Composable
+private fun Block(modifier: Modifier, radius: Dp = 4.dp) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(radius))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    )
+}
+
+/**
+ * The title screen while it loads (#333): a backdrop band, the poster and
+ * title lines beside it, the main button, then episode-sized rows. Close
+ * enough to the real layout that nothing jumps when it lands.
+ */
+@Composable
+fun TitleDetailSkeleton(modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxSize().then(skeletonLook())) {
+        Block(Modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = 0.dp)
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp).offset(y = (-48).dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Block(Modifier.width(96.dp).aspectRatio(POSTER_ASPECT_RATIO), radius = 10.dp)
+            Column(
+                modifier = Modifier.padding(start = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Block(Modifier.width(200.dp).height(20.dp))
+                Block(Modifier.width(140.dp).height(12.dp))
+            }
+        }
+        Block(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(48.dp).offset(y = (-32).dp), radius = 24.dp)
+        repeat(4) { SkeletonRow(posterWidth = 56.dp) }
+    }
+}
+
+/** A profile while it loads (#333), own or a friend's: avatar and name, stat tiles, rows. */
+@Composable
+fun ProfileSkeleton(modifier: Modifier = Modifier, rows: Int = 4) {
+    Column(
+        modifier = modifier.fillMaxSize().then(skeletonLook()).padding(vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Block(Modifier.size(60.dp), radius = 30.dp)
+            Column(
+                modifier = Modifier.padding(start = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Block(Modifier.width(160.dp).height(18.dp))
+                Block(Modifier.width(100.dp).height(12.dp))
+            }
+        }
+        StatTiles(count = 3)
+        Column { repeat(rows) { SkeletonRow(posterWidth = 56.dp) } }
+    }
+}
+
+/** Statistics while they load (#333): the big hours figure, then tiles. */
+@Composable
+fun StatsSkeleton(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize().then(skeletonLook()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Block(Modifier.fillMaxWidth().height(150.dp), radius = 22.dp)
+        StatTiles(count = 3, padded = false)
+        Block(Modifier.fillMaxWidth().height(120.dp), radius = 16.dp)
+        StatTiles(count = 2, padded = false)
+    }
+}
+
+@Composable
+private fun StatTiles(count: Int, padded: Boolean = true) {
+    Row(
+        modifier = Modifier.padding(horizontal = if (padded) 16.dp else 0.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        repeat(count) { Block(Modifier.weight(1f).height(72.dp), radius = 14.dp) }
     }
 }

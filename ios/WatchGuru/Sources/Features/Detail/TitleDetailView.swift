@@ -56,7 +56,7 @@ struct TitleDetailView: View {
             if let model {
                 switch model.state {
                 case .loading, .refreshing:
-                    ProgressView()
+                    TitleDetailSkeleton()
                 case .failed(let failure):
                     FailureView(failure: failure) { Task { await model.load() } }
                 case .content(let title):
@@ -65,7 +65,7 @@ struct TitleDetailView: View {
                     EmptyView()
                 }
             } else {
-                ProgressView()
+                TitleDetailSkeleton()
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -564,7 +564,7 @@ private struct EpisodeProgressView: View {
                         // A check, not a play symbol: this records the
                         // episode, it does not play it, and play is the
                         // WATCHING status's.
-                        Label("Mark \(code) watched", systemImage: "checkmark")
+                        Label("Mark \(code) watched", systemImage: "checkmark.circle")
                             .font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 34)
                     }

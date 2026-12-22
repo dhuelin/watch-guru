@@ -54,6 +54,7 @@ import dev.huelin.watchguru.api.models.DayBucket
 import dev.huelin.watchguru.api.models.WatchStats
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.StatsSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.share.ShareCard
@@ -92,11 +93,7 @@ fun StatsScreen(
         },
     ) { padding ->
         when (val current = state) {
-            is UiState.Loading -> Column(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) { CircularProgressIndicator() }
+            is UiState.Loading -> StatsSkeleton(Modifier.padding(padding))
 
             is UiState.Error -> ErrorView(
                 failure = current.failure,

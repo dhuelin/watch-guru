@@ -64,10 +64,10 @@ struct ProviderTitleView: View {
                     // need the network for it anyway.
                     FailureView(failure: failure) { Task { await model.resolve() } }
                 case .loading, .empty:
-                    ProgressView()
+                    TitleDetailSkeleton()
                 }
             } else {
-                ProgressView()
+                TitleDetailSkeleton()
             }
         }
         .navigationBarTitleDisplayMode(.inline)
