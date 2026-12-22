@@ -85,6 +85,7 @@ import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.api.models.Visibility
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 
@@ -208,31 +209,35 @@ fun FriendsScreen(
                     modifier = modifier,
                 )
                 own == null -> Intro(current, onCreate = onEditProfile, onOpenQuizzes = onOpenQuizzes, modifier = modifier)
-                else -> ProfileAndSearch(
-                    own = own,
-                    query = query,
-                    onQuery = viewModel::setQuery,
-                    results = results,
-                    onRetrySearch = viewModel::retrySearch,
-                    feed = feed,
-                    feedMore = feedMore,
-                    onMoreFeed = viewModel::loadMoreFeed,
-                    onRetryFeed = viewModel::retryFeed,
-                    newestRecommendation = newestRecommendation,
-                    wanted = wanted,
-                    onWantToWatch = viewModel::wantToWatch,
-                    likes = likes,
-                    onToggleLike = viewModel::toggleLike,
-                    onOpenTitle = onOpenTitle,
-                    onEditProfile = onEditProfile,
-                    onOpenUser = onOpenUser,
-                    onOpenFollowers = { onOpenFollowers(own.handle) },
-                    onOpenFollowing = { onOpenFollowing(own.handle) },
-                    onOpenRequests = onOpenRequests,
-                    onOpenRecommendations = onOpenRecommendations,
-                    onOpenQuizzes = onOpenQuizzes,
-                    modifier = modifier,
-                )
+                // Pull to refresh over the profile and feed only (#334): the other
+                // states are short and have their own way forward.
+                else -> PullToRefresh(state = status, onRefresh = viewModel::load, modifier = modifier) {
+                    ProfileAndSearch(
+                        own = own,
+                        query = query,
+                        onQuery = viewModel::setQuery,
+                        results = results,
+                        onRetrySearch = viewModel::retrySearch,
+                        feed = feed,
+                        feedMore = feedMore,
+                        onMoreFeed = viewModel::loadMoreFeed,
+                        onRetryFeed = viewModel::retryFeed,
+                        newestRecommendation = newestRecommendation,
+                        wanted = wanted,
+                        onWantToWatch = viewModel::wantToWatch,
+                        likes = likes,
+                        onToggleLike = viewModel::toggleLike,
+                        onOpenTitle = onOpenTitle,
+                        onEditProfile = onEditProfile,
+                        onOpenUser = onOpenUser,
+                        onOpenFollowers = { onOpenFollowers(own.handle) },
+                        onOpenFollowing = { onOpenFollowing(own.handle) },
+                        onOpenRequests = onOpenRequests,
+                        onOpenRecommendations = onOpenRecommendations,
+                        onOpenQuizzes = onOpenQuizzes,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }

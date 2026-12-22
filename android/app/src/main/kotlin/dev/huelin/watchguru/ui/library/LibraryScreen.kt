@@ -65,6 +65,7 @@ import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.LayoutToggle
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SelectionMark
@@ -146,55 +147,57 @@ fun LibraryScreen(
                 }
             }
 
-            val content = items.contentOrNull()
-            when {
-                content != null && layout == CollectionLayout.LIST -> LazyColumn(
-                    // A readable width on a tablet, centred, rather than rows
-                    // with a bar running across the whole screen.
-                    modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
-                    contentPadding = RowCardList.contentPadding,
-                    verticalArrangement = RowCardList.spacing,
-                ) {
-                    items(content, key = { it.id }) { item ->
-                        LibraryRow(
-                            item = item,
-                            selected = selection?.let { item.id in it },
-                            onOpen = { tapOn(item) },
-                            onLongPress = { longPressOn(item) },
-                        )
+            PullToRefresh(state = items, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize()) {
+                val content = items.contentOrNull()
+                when {
+                    content != null && layout == CollectionLayout.LIST -> LazyColumn(
+                        // A readable width on a tablet, centred, rather than rows
+                        // with a bar running across the whole screen.
+                        modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
+                        contentPadding = RowCardList.contentPadding,
+                        verticalArrangement = RowCardList.spacing,
+                    ) {
+                        items(content, key = { it.id }) { item ->
+                            LibraryRow(
+                                item = item,
+                                selected = selection?.let { item.id in it },
+                                onOpen = { tapOn(item) },
+                                onLongPress = { longPressOn(item) },
+                            )
+                        }
                     }
-                }
 
-                // A shelf of posters: about three across on a phone, as many
-                // as fit on a tablet. Posters are what people recognise a title by.
-                content != null -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 96.dp),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    gridItems(content, key = { it.id }) { item ->
-                        LibraryPosterCell(
-                            item = item,
-                            selected = selection?.let { item.id in it },
-                            onOpen = { tapOn(item) },
-                            onLongPress = { longPressOn(item) },
-                        )
+                    // A shelf of posters: about three across on a phone, as many
+                    // as fit on a tablet. Posters are what people recognise a title by.
+                    content != null -> LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 96.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        gridItems(content, key = { it.id }) { item ->
+                            LibraryPosterCell(
+                                item = item,
+                                selected = selection?.let { item.id in it },
+                                onOpen = { tapOn(item) },
+                                onLongPress = { longPressOn(item) },
+                            )
+                        }
                     }
+
+                    items is UiState.Loading -> SkeletonList()
+
+                    items is UiState.Error -> ErrorView(
+                        failure = (items as UiState.Error).failure,
+                        onRetry = viewModel::refresh,
+                    )
+
+                    else -> FullScreenMessage(
+                        icon = Icons.Outlined.VideoLibrary,
+                        message = stringResource(R.string.empty_library),
+                    )
                 }
-
-                items is UiState.Loading -> SkeletonList()
-
-                items is UiState.Error -> ErrorView(
-                    failure = (items as UiState.Error).failure,
-                    onRetry = viewModel::refresh,
-                )
-
-                else -> FullScreenMessage(
-                    icon = Icons.Outlined.VideoLibrary,
-                    message = stringResource(R.string.empty_library),
-                )
             }
         }
     }

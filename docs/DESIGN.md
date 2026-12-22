@@ -321,6 +321,9 @@ screen is not a loading state; it is the absence of one.
 - **Empty** — says why it is empty and offers the action that fills it.
 - **Loading** — skeleton rows at the real row height, so nothing jumps when
   data lands. Cached content shows immediately and refreshes underneath.
+- **Refresh** — every list that loads from the server can be pulled to
+  refresh, on both platforms. The indicator shows only for a pull; quiet
+  refreshes (return to the tab, after a sync) never show one.
 - **Error** — says what failed and what still works. Distinguish "we couldn't
   reach the catalogue" from "you're offline".
 - **Populated.**

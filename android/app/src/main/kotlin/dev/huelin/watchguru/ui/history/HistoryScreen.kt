@@ -55,6 +55,7 @@ import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.HistoryDays
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
@@ -134,76 +135,75 @@ fun HistoryScreen(
             )
         },
     ) { padding ->
-        val content = events.contentOrNull()
-        when {
-            content != null -> {
-                // Grouped before emitting, not while emitting. A `var lastDay`
-                // carried through the item lambdas would be wrong: lazy items
-                // compose on demand and out of order, so headers would appear
-                // and vanish as the list scrolled.
-                val days = remember(content) {
-                    HistoryDays.group(content, ZoneId.systemDefault())
+        PullToRefresh(state = events, onRefresh = viewModel::refresh, modifier = Modifier.fillMaxSize().padding(padding)) {
+            val content = events.contentOrNull()
+            when {
+                content != null -> {
+                    // Grouped before emitting, not while emitting. A `var lastDay`
+                    // carried through the item lambdas would be wrong: lazy items
+                    // compose on demand and out of order, so headers would appear
+                    // and vanish as the list scrolled.
+                    val days = remember(content) {
+                        HistoryDays.group(content, ZoneId.systemDefault())
+                    }
+
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        item(key = "filters") {
+                            Filters(
+                                query = query,
+                                type = type,
+                                serviceId = serviceId,
+                                range = range,
+                                services = services,
+                                onQuery = viewModel::setQuery,
+                                onType = viewModel::setType,
+                                onService = viewModel::setService,
+                                onRange = viewModel::setRange,
+                            )
+                        }
+                        days.forEach { day ->
+                            // "What did I watch last October" is the question this
+                            // screen exists to answer, so the day is the anchor.
+                            stickyHeader(key = "day-${day.date}") {
+                                Text(
+                                    text = day.date.format(DayFormat),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
+                                        .semantics {
+                                            contentDescription = day.date.format(DayFormat) +
+                                                ", " + HistoryDays.spokenSummary(day)
+                                        },
+                                )
+                            }
+                            items(day.events, key = { it.id }) { event ->
+                                HistoryRow(
+                                    event = event,
+                                    onEdit = { editingId = event.id },
+                                    onDelete = { viewModel.delete(event) },
+                                )
+                            }
+                        }
+                    }
                 }
 
-                LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
-                    item(key = "filters") {
-                        Filters(
-                            query = query,
-                            type = type,
-                            serviceId = serviceId,
-                            range = range,
-                            services = services,
-                            onQuery = viewModel::setQuery,
-                            onType = viewModel::setType,
-                            onService = viewModel::setService,
-                            onRange = viewModel::setRange,
-                        )
-                    }
-                    days.forEach { day ->
-                        // "What did I watch last October" is the question this
-                        // screen exists to answer, so the day is the anchor.
-                        stickyHeader(key = "day-${day.date}") {
-                            Text(
-                                text = day.date.format(DayFormat),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surface)
-                                    .padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
-                                    .semantics {
-                                        contentDescription = day.date.format(DayFormat) +
-                                            ", " + HistoryDays.spokenSummary(day)
-                                    },
-                            )
-                        }
-                        items(day.events, key = { it.id }) { event ->
-                            HistoryRow(
-                                event = event,
-                                onEdit = { editingId = event.id },
-                                onDelete = { viewModel.delete(event) },
-                            )
-                        }
-                    }
-                }
+                events is UiState.Loading -> SkeletonList(
+                    posterWidth = null,
+                )
+
+                events is UiState.Error -> ErrorView(
+                    failure = (events as UiState.Error).failure,
+                    onRetry = viewModel::refresh,
+                )
+
+                else -> FullScreenMessage(
+                    icon = Icons.Outlined.History,
+                    message = stringResource(R.string.empty_history),
+                )
             }
-
-            events is UiState.Loading -> SkeletonList(
-                modifier = Modifier.padding(padding),
-                posterWidth = null,
-            )
-
-            events is UiState.Error -> ErrorView(
-                failure = (events as UiState.Error).failure,
-                modifier = Modifier.padding(padding),
-                onRetry = viewModel::refresh,
-            )
-
-            else -> FullScreenMessage(
-                icon = Icons.Outlined.History,
-                message = stringResource(R.string.empty_history),
-                modifier = Modifier.padding(padding),
-            )
         }
     }
 
