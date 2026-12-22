@@ -216,7 +216,8 @@ token identifies; there is no way to name a different one.
 There is no endpoint for creating a user. An account comes into existence the
 first time a valid token arrives, so there is nothing for a client to call.
 
-The contract is published as OpenAPI at `/v3/api-docs` and committed to
+The contract is OpenAPI, served at `/v3/api-docs` only when
+`WATCH_GURU_API_DOCS_ENABLED=true` (off in production) and committed to
 `backend/src/main/resources/openapi/openapi.json`. **Both mobile clients are
 generated from that file**, so it is the real interface between three
 codebases. A test fails the build when it drifts from the code. After an

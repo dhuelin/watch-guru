@@ -10,6 +10,8 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -111,7 +113,13 @@ public class AccessTokenIssuer {
                 .build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer(session.issuer()),
-                new AudienceValidator(java.util.List.of(session.audience()))));
+                new AudienceValidator(java.util.List.of(session.audience())),
+                // Only access tokens open the API. Nothing else is signed with
+                // this key today, but a token type added later (a link, an
+                // invite) must not double as a session by accident.
+                new JwtClaimValidator<String>(CLAIM_TOKEN_TYPE, TOKEN_TYPE_ACCESS::equals),
+                // The subject is a user id; anything else is not one of ours.
+                new JwtClaimValidator<String>(JwtClaimNames.SUB, AccessTokenIssuer::isUserId)));
         return decoder;
     }
 
@@ -125,6 +133,10 @@ public class AccessTokenIssuer {
 
     public Duration refreshTtl() {
         return session.refreshTtl();
+    }
+
+    private static boolean isUserId(String subject) {
+        return subject != null && subject.matches("[1-9][0-9]{0,18}");
     }
 
     /** The internal user id a validated access token stands for. */

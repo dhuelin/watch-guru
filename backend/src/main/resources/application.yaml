@@ -255,10 +255,16 @@ management:
       show-details: never
 
 springdoc:
+  # Off in production: the contract is committed (openapi/openapi.json) and the
+  # apps are generated from that file, so serving it live only hands a map of
+  # the API to anyone who asks. WATCH_GURU_API_DOCS_ENABLED=true turns both on
+  # for a local run.
   api-docs:
     path: /v3/api-docs
+    enabled: ${WATCH_GURU_API_DOCS_ENABLED:false}
   swagger-ui:
     path: /swagger-ui.html
+    enabled: ${WATCH_GURU_API_DOCS_ENABLED:false}
     # Alphabetical rather than declaration order, so the rendered document is
     # stable across refactors and the committed snapshot does not churn when a
     # method moves within a controller.
