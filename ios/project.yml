@@ -117,6 +117,11 @@ targets:
         # identifier), so sessions saved by earlier builds stay visible.
         keychain-access-groups:
           - $(AppIdentifierPrefix)dev.huelin.watchguru
+        # Shared-list links open the app straight away (#256), once iOS has
+        # read website/'s apple-app-site-association. Automatic signing turns
+        # the capability on for the App ID, as for push.
+        com.apple.developer.associated-domains:
+          - applinks:watchguru.moonwiselabs.com
     # An explicit Info.plist rather than INFOPLIST_KEY_* build settings.
     #
     # Two reasons, both found by the first build that got this far. Without
