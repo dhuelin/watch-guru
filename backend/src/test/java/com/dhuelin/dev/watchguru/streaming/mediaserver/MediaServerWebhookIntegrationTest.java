@@ -84,6 +84,14 @@ class MediaServerWebhookIntegrationTest {
     private Title series;
     private String seriesName;
 
+    /**
+     * Counted from one random start rather than read from the clock per test:
+     * two {@code nanoTime() % 100_000} readings can repeat and collide on
+     * uq_title_tmdb, which failed CI (as in NewEpisodeNotifierIntegrationTest).
+     */
+    private static final java.util.concurrent.atomic.AtomicLong NEXT_SERIES =
+            new java.util.concurrent.atomic.AtomicLong(System.nanoTime() % 100_000);
+
     /** Names are unique per test: the suite may share a database. */
     @BeforeEach
     void setUp() {
@@ -91,7 +99,8 @@ class MediaServerWebhookIntegrationTest {
         user = users.save(new AppUser("server-" + seed + "@example.com", "Server watcher"));
         seriesName = "Severance " + seed;
 
-        series = titles.save(new Title(8_000_000L + seed % 100_000, TitleType.TV_SERIES, seriesName));
+        series = titles.save(new Title(8_000_000L + NEXT_SERIES.getAndIncrement() % 100_000,
+                TitleType.TV_SERIES, seriesName));
         Season season = seasons.save(new Season(series, 1));
         Episode episode = new Episode(season, 3);
         episode.setName("In Perpetuity");
