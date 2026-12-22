@@ -165,6 +165,10 @@ class WatchGuruRepository(
     suspend fun trending(page: Int = 1): ApiResult<SearchResponse> =
         call { titles.getTrending(page = page) }
 
+    /** Popular anime series (#263): the empty box under Search's Anime filter. */
+    suspend fun popularAnime(page: Int = 1): ApiResult<SearchResponse> =
+        call { titles.getPopularAnime(page = page) }
+
     suspend fun logFilmWatched(request: LogMovieWatched): ApiResult<WatchEventResponse> =
         call { history.logMovieWatched(request) }
 

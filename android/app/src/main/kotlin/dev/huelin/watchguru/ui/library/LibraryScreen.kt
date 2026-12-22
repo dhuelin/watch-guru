@@ -87,6 +87,7 @@ fun LibraryScreen(
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val animeOnly by viewModel.animeOnly.collectAsStateWithLifecycle()
     // Posters unless rows were chosen: the shelf is the library's own look.
     val layout = viewModel.layout.collectAsStateWithLifecycle().value ?: CollectionLayout.GRID
     // Ticked items while selecting (#159), else null.
@@ -146,6 +147,13 @@ fun LibraryScreen(
                         label = { Text(stringResource(labelFor(status))) },
                     )
                 }
+                // Not one of the statuses but alongside them (#263): anime
+                // within whichever status is chosen.
+                FilterChip(
+                    selected = animeOnly,
+                    onClick = { viewModel.setAnimeOnly(!animeOnly) },
+                    label = { Text(stringResource(R.string.filter_anime)) },
+                )
             }
 
             PullToRefresh(
@@ -154,6 +162,8 @@ fun LibraryScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 val content = items.contentOrNull()
+                    ?.let { all -> if (animeOnly) all.filter { it.title.anime == true } else all }
+                    ?.takeUnless { animeOnly && it.isEmpty() }
                 when {
                     content != null && layout == CollectionLayout.LIST -> LazyColumn(
                         // A readable width on a tablet, centred, rather than rows
@@ -203,7 +213,7 @@ fun LibraryScreen(
                     else -> PullScrollable {
                         FullScreenMessage(
                             icon = Icons.Outlined.VideoLibrary,
-                            message = stringResource(R.string.empty_library),
+                            message = stringResource(if (animeOnly) R.string.empty_library_anime else R.string.empty_library),
                         )
                     }
                 }

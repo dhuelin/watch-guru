@@ -39,6 +39,20 @@ class LibraryViewModel @Inject constructor(
     private val _filter = MutableStateFlow<WatchlistControllerApi.StatusListWatchlist?>(null)
     val filter: StateFlow<WatchlistControllerApi.StatusListWatchlist?> = _filter.asStateFlow()
 
+    /**
+     * The Anime filter (#263), on top of the status one: narrows what is
+     * loaded, so it costs no request.
+     */
+    private val _animeOnly = MutableStateFlow(false)
+    val animeOnly: StateFlow<Boolean> = _animeOnly.asStateFlow()
+
+    fun setAnimeOnly(on: Boolean) {
+        if (_animeOnly.value == on) return
+        _animeOnly.value = on
+        // As with a status filter: ticked titles may be hidden now.
+        _selection.value = null
+    }
+
     private val _items = MutableStateFlow<UiState<List<WatchlistItemResponse>>>(UiState.Loading)
     val items: StateFlow<UiState<List<WatchlistItemResponse>>> = _items.asStateFlow()
 

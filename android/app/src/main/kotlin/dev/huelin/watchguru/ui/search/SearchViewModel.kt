@@ -69,6 +69,20 @@ class SearchViewModel @Inject constructor(
     private val _trending = MutableStateFlow<UiState<List<SearchHit>>>(UiState.Loading)
     val trending: StateFlow<UiState<List<SearchHit>>> = _trending.asStateFlow()
 
+    /** Search's Anime filter (#263): results narrowed to anime, popular anime for an empty box. */
+    private val _animeOnly = MutableStateFlow(false)
+    val animeOnly: StateFlow<Boolean> = _animeOnly.asStateFlow()
+
+    /** Popular anime series, loaded the first time the filter is turned on. */
+    private val _anime = MutableStateFlow<UiState<List<SearchHit>>>(UiState.Loading)
+    val anime: StateFlow<UiState<List<SearchHit>>> = _anime.asStateFlow()
+    private var animeLoaded = false
+
+    fun setAnimeOnly(on: Boolean) {
+        _animeOnly.value = on
+        if (on && !animeLoaded) loadAnime()
+    }
+
     /** Whether the box holds enough to have searched for anything. */
     val isSearching: StateFlow<Boolean> = _query
         .map { it.trim().length >= MIN_QUERY_LENGTH }
@@ -182,7 +196,26 @@ class SearchViewModel @Inject constructor(
 
     fun retry() {
         viewModelScope.launch {
-            if (_query.value.trim().length >= MIN_QUERY_LENGTH) runSearch(_query.value.trim()) else loadTrending()
+            when {
+                _query.value.trim().length >= MIN_QUERY_LENGTH -> runSearch(_query.value.trim())
+                _animeOnly.value -> loadAnime()
+                else -> loadTrending()
+            }
+        }
+    }
+
+    private fun loadAnime() {
+        animeLoaded = true
+        viewModelScope.launch {
+            _anime.value = UiState.Loading
+            _anime.value = when (val result = repository.popularAnime()) {
+                is ApiResult.Success ->
+                    result.value.results.let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
+                is ApiResult.Failure -> {
+                    animeLoaded = false
+                    UiState.Error(result)
+                }
+            }
         }
     }
 

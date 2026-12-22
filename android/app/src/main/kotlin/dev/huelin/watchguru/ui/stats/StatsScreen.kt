@@ -168,6 +168,8 @@ private fun StatsContent(
 
         Breakdown(stringResource(R.string.stats_top_titles), stats.topTitles)
         Breakdown(stringResource(R.string.stats_by_genre), stats.byGenre)
+        // Only for those who watch any (#263); null from an older server.
+        stats.anime?.takeIf { it.viewings > 0 }?.let { AnimeTiles(it, stats.totalMinutes) }
         Breakdown(stringResource(R.string.stats_by_service), stats.byService)
     }
 }
@@ -409,6 +411,25 @@ private fun ActivityGrid(byDay: List<DayBucket>, modifier: Modifier = Modifier) 
 }
 
 /** A number is the chart, where there is only one number. */
+/** Anime on its own (#263): its hours, and its share of all the period's watching. */
+@Composable
+private fun AnimeTiles(anime: Bucket, totalMinutes: Long) {
+    SectionHeading(stringResource(R.string.stats_anime), Modifier.padding(top = 32.dp))
+    val share = if (totalMinutes > 0) (anime.minutes * 100 / totalMinutes).toInt() else 0
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+        StatTile(
+            value = stringResource(R.string.stats_hours, anime.minutes / 60),
+            label = pluralStringResource(R.plurals.stats_anime_viewings, anime.viewings.toInt(), anime.viewings),
+            modifier = Modifier.weight(1f),
+        )
+        StatTile(
+            value = stringResource(R.string.stats_anime_share_value, share),
+            label = stringResource(R.string.stats_anime_share),
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
 @Composable
 private fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
     Surface(
