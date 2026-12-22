@@ -46,10 +46,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -111,11 +114,15 @@ fun SearchScreen(
     // bar show. The query stays.
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    // Whether the box has focus, so a scroll hides the keyboard once rather
+    // than calling the input method on every frame.
+    var searchFocused by remember { mutableStateOf(false) }
     fun hideKeyboard() {
+        if (!searchFocused) return
         keyboard?.hide()
         focusManager.clearFocus()
     }
-    val hideKeyboardOnScroll = remember {
+    val hideKeyboardOnScroll = remember(keyboard, focusManager) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (source == NestedScrollSource.UserInput && available.y != 0f) hideKeyboard()
@@ -195,6 +202,7 @@ fun SearchScreen(
                                 onSearch = { hideKeyboard() },
                                 expanded = false,
                                 onExpandedChange = {},
+                                modifier = Modifier.onFocusChanged { searchFocused = it.isFocused },
                                 placeholder = { Text(stringResource(R.string.search_hint)) },
                                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                                 // Only once there is something to clear: an x in an
