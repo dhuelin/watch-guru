@@ -1062,6 +1062,12 @@
     <string name="tip_library_title">Mehrere auf einmal ändern</string>
     <string name="tip_library_message">Halte einen Titel gedrückt, um ihn auszuwählen. Tippe dann weitere an und ändere sie gemeinsam.</string>
     <string name="cd_close_tip">Tipp schließen</string>
+    <!-- Settings: Export my data (#329). -->
+    <string name="export_data">Meine Daten exportieren</string>
+    <string name="export_data_failed">Daten konnten nicht exportiert werden</string>
+    <string name="export_data_too_soon">Du hast deine Daten gerade exportiert. Bitte versuch es in ein paar Minuten noch einmal.</string>
+    <string name="export_data_offline">Prüfe deine Verbindung und versuch es noch einmal.</string>
+    <string name="export_data_detail">Eine ZIP-Datei mit deinem Verlauf, deiner Bibliothek, deinen Listen und Bewertungen, die Watch Guru und andere Apps importieren können.</string>
     <!-- Settings: Help &amp; feedback (#328) and Diagnostics (#323). -->
     <string name="help_title">Hilfe &amp; Feedback</string>
     <string name="help_contact">Support kontaktieren</string>

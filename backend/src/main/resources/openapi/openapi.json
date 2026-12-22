@@ -277,6 +277,28 @@
         "tags" : [ "notification-controller" ]
       }
     },
+    "/api/v1/me/export" : {
+      "get" : {
+        "operationId" : "exportMyData",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/zip" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "429" : {
+            "description" : "An export was made less than five minutes ago"
+          }
+        },
+        "tags" : [ "export-controller" ]
+      }
+    },
     "/api/v1/me/favourites" : {
       "get" : {
         "operationId" : "getFavourites",

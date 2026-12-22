@@ -35,6 +35,7 @@ Class | Method | HTTP request | Description
 *AuthenticationAPI* | [**endSession**](docs/AuthenticationAPI.md#endsession) | **POST** /api/v1/auth/logout | Revoke a session
 *AuthenticationAPI* | [**refreshSession**](docs/AuthenticationAPI.md#refreshsession) | **POST** /api/v1/auth/refresh | Exchange a refresh token for a new session
 *CastControllerAPI* | [**getCast**](docs/CastControllerAPI.md#getcast) | **GET** /api/v1/titles/{titleId}/cast | 
+*ExportControllerAPI* | [**exportMyData**](docs/ExportControllerAPI.md#exportmydata) | **GET** /api/v1/me/export | 
 *FavouritesControllerAPI* | [**getFavourites**](docs/FavouritesControllerAPI.md#getfavourites) | **GET** /api/v1/me/favourites | 
 *FavouritesControllerAPI* | [**setFavourites**](docs/FavouritesControllerAPI.md#setfavourites) | **PUT** /api/v1/me/favourites | 
 *ImportControllerAPI* | [**commitImport**](docs/ImportControllerAPI.md#commitimport) | **POST** /api/v1/me/imports | 

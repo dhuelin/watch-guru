@@ -240,6 +240,7 @@ fun SettingsScreen(
                     onClick = onOpenImport,
                     tint = TileColors.teal,
                 )
+                ExportDataRow()
 
                 // Its own row rather than a switch here: there is a global
                 // setting and one per series, and a list of series does not

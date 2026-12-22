@@ -7338,6 +7338,42 @@
         }
       }
     },
+    "Check your connection and try again." : {
+      "comment" : "Settings: Export my data (#329)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your connection and try again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe deine Verbindung und versuch es noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba tu conexión y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez votre connexion et réessayez."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifique sua conexão e tente de novo."
+          }
+        }
+      }
+    },
     "Checked %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8636,6 +8672,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível apagar sua conta"
+          }
+        }
+      }
+    },
+    "Couldn't export your data" : {
+      "comment" : "Settings: Export my data (#329)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't export your data"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten konnten nicht exportiert werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron exportar tus datos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d'exporter vos données"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível exportar seus dados"
           }
         }
       }
@@ -11027,6 +11099,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exporte pelo site e escolha o arquivo aqui"
+          }
+        }
+      }
+    },
+    "Export my data" : {
+      "comment" : "Settings: Export my data (#329)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export my data"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Daten exportieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar mis datos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter mes données"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar meus dados"
+          }
+        }
+      }
+    },
+    "Export my data: a ZIP file with your history, library, lists and ratings, which Watch Guru and other apps can import." : {
+      "comment" : "Settings: Export my data (#329)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export my data: a ZIP file with your history, library, lists and ratings, which Watch Guru and other apps can import."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Meine Daten exportieren“: eine ZIP-Datei mit deinem Verlauf, deiner Bibliothek, deinen Listen und Bewertungen, die Watch Guru und andere Apps importieren können."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar mis datos: un archivo ZIP con tu historial, biblioteca, listas y valoraciones, que Watch Guru y otras apps pueden importar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter mes données : un fichier ZIP avec votre historique, votre bibliothèque, vos listes et vos notes, que Watch Guru et d'autres apps peuvent importer."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar meus dados: um arquivo ZIP com seu histórico, biblioteca, listas e notas, que o Watch Guru e outros apps podem importar."
           }
         }
       }
@@ -34054,6 +34198,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Você não bloqueou ninguém."
+          }
+        }
+      }
+    },
+    "You just exported your data. Please try again in a few minutes." : {
+      "comment" : "Settings: Export my data (#329)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You just exported your data. Please try again in a few minutes."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast deine Daten gerade exportiert. Bitte versuch es in ein paar Minuten noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acabas de exportar tus datos. Vuelve a intentarlo en unos minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous venez d'exporter vos données. Réessayez dans quelques minutes."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você acabou de exportar seus dados. Tente de novo em alguns minutos."
           }
         }
       }

@@ -567,6 +567,14 @@ actor WatchGuruClient {
         return stats
     }
 
+    // MARK: - Export
+
+    /// The account's data as a ZIP of CSV files (#329), saved in Caches under
+    /// the name the server gives it. 429 when one was made minutes ago.
+    func exportMyData() async throws(APIFailure) -> URL {
+        try await run { try await ExportControllerAPI.exportMyData(apiConfiguration: $0) }
+    }
+
     // MARK: - Media servers
 
     /// Whether a media server is connected, and what it has sent lately.

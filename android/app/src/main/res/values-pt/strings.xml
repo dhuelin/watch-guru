@@ -1150,6 +1150,12 @@
     <string name="tip_library_title">Altere vários de uma vez</string>
     <string name="tip_library_message">Toque e segure um título para selecioná-lo, toque em outros e altere todos juntos.</string>
     <string name="cd_close_tip">Fechar dica</string>
+    <!-- Settings: Export my data (#329). -->
+    <string name="export_data">Exportar meus dados</string>
+    <string name="export_data_failed">Não foi possível exportar seus dados</string>
+    <string name="export_data_too_soon">Você acabou de exportar seus dados. Tente de novo em alguns minutos.</string>
+    <string name="export_data_offline">Verifique sua conexão e tente de novo.</string>
+    <string name="export_data_detail">Um arquivo ZIP com seu histórico, biblioteca, listas e notas, que o Watch Guru e outros apps podem importar.</string>
     <!-- Settings: Help &amp; feedback (#328) and Diagnostics (#323). -->
     <string name="help_title">Ajuda e feedback</string>
     <string name="help_contact">Falar com o suporte</string>

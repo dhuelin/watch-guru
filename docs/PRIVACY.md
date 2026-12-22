@@ -351,7 +351,12 @@ from a child under 13 (or the equivalent age in your country).
 
 Depending on where you live, you may have the right to see a copy of your data,
 correct it, have it deleted, or object to how it is handled. Deletion is built
-into the app. For anything else, write to **support@moonwiselabs.com**.
+into the app, and so is a copy: **Settings → Export my data** makes a ZIP file
+with your account details, viewing history, episodes, library, lists,
+favourites, taste answers, the titles you recommended, the quizzes you wrote
+and the handles you follow or that follow you, as
+CSV files that Watch Guru and other apps can import. For anything else, write
+to **support@moonwiselabs.com**.
 
 If you are in the EU or the UK: the lawful basis for handling your account and
 viewing history is performance of the contract between you and the service —

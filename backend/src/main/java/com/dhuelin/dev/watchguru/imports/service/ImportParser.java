@@ -347,7 +347,19 @@ public final class ImportParser {
             return null;
         }
         String raw = row.get(index);
-        return raw == null ? null : raw.trim();
+        return raw == null ? null : unguarded(raw.trim());
+    }
+
+    /**
+     * Undoes the spreadsheet guard of our own export (#329) and of other apps
+     * that do the same: a quote in front of a value that starts like a
+     * formula, so a film called "+1" comes back as "+1".
+     */
+    static String unguarded(String value) {
+        if (value.length() > 1 && value.charAt(0) == '\'' && "=+-@\t\r".indexOf(value.charAt(1)) >= 0) {
+            return value.substring(1);
+        }
+        return value;
     }
 
     private static String required(Map<String, Integer> columns, List<String> row, String name) {
