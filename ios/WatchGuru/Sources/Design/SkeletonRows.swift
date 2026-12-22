@@ -114,42 +114,46 @@ private struct Block: View {
     }
 }
 
-/// The title screen while it loads (#333): a backdrop band, the poster and
-/// title lines beside it, the main button, then episode-sized rows. Close
-/// enough to the real layout that nothing jumps when it lands.
+/// The title screen while it loads (#333), drawn on the real header's
+/// measurements (`TitleHeader`): the backdrop band, a centred poster pulled
+/// up over it, centred title and facts lines, the main button, then
+/// episode-sized rows. Nothing moves when the title lands.
 struct TitleDetailSkeleton: View {
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(spacing: 0) {
                 Rectangle()
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                HStack(alignment: .bottom, spacing: 14) {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
-                        .frame(width: 96)
-                    VStack(alignment: .leading, spacing: 10) {
-                        Block(width: 200, height: 20)
-                        Block(width: 140, height: 12)
-                    }
-                    Spacer(minLength: 0)
+                    .frame(height: Artwork.backdropHeight)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
+                    .frame(width: 140)
+                    // As the real poster: negative padding, not an offset,
+                    // so the space it leaves is taken back too.
+                    .padding(.top, -150)
+                VStack(spacing: 8) {
+                    Block(width: 220, height: 24)
+                    Block(width: 150, height: 12)
                 }
-                .padding(.horizontal)
-                .padding(.top, -48)
+                .padding(.top, 14)
                 Block(height: 50, radius: 25)
-                    .padding(.horizontal)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 24)
                 VStack(spacing: 12) {
                     ForEach(0..<4, id: \.self) { _ in
                         SkeletonRow(showsPoster: true, pulses: false)
                     }
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, 16)
+                .padding(.top, 24)
             }
+            .frame(maxWidth: .infinity)
         }
         .scrollDisabled(true)
-        .ignoresSafeArea(edges: .top)
         .foregroundStyle(.quaternary)
         .skeletonPulse()
         .skeletonAccessibility()
+        .screenBackground()
+        .readableWidth()
     }
 }
 
@@ -189,12 +193,13 @@ struct ProfileSkeleton: View {
 struct StatsSkeleton: View {
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 24) {
+                // Where the period picker sits, at a segmented control's height.
+                Block(height: 32, radius: 9)
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .frame(height: 150)
                 StatTilesSkeleton(count: 3)
                 Block(height: 120, radius: 16)
-                StatTilesSkeleton(count: 2)
             }
             .padding()
         }
@@ -202,6 +207,7 @@ struct StatsSkeleton: View {
         .foregroundStyle(.quaternary)
         .skeletonPulse()
         .skeletonAccessibility()
+        .readableWidth()
     }
 }
 

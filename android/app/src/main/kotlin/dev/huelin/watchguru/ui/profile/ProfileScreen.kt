@@ -75,6 +75,7 @@ import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.IconTile
 import dev.huelin.watchguru.ui.components.InitialsAvatar
+import dev.huelin.watchguru.ui.components.ProfileSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.share.ShareCard
 import dev.huelin.watchguru.ui.share.rememberShareCardSharer
@@ -255,6 +256,8 @@ fun ProfileScreen(
                     onWallpaperColours = viewModel::setWallpaperColours,
                 )
             }
+
+            is UiState.Loading -> ProfileSkeleton(Modifier.padding(padding))
 
             else -> Unit
         }

@@ -9,12 +9,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,8 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -50,7 +51,7 @@ fun SkeletonList(
     rows: Int = 6,
     posterWidth: Dp? = 56.dp,
 ) {
-    Column(modifier = modifier.fillMaxSize().then(skeletonLook())) {
+    SkeletonColumn(modifier = modifier.fillMaxSize()) {
         repeat(rows) {
             SkeletonRow(posterWidth)
         }
@@ -98,13 +99,19 @@ private fun SkeletonRow(posterWidth: Dp?) {
 }
 
 /**
- * What every placeholder shares: a slow pulse that says "still working"
- * (Compose skips it when the system's animator scale is off, which is how
- * Remove animations reaches apps), and one node for TalkBack, not a dozen
+ * What every placeholder is drawn in: a column with a slow pulse that says
+ * "still working" (Compose skips it when the system's animator scale is off,
+ * which is how Remove animations reaches apps; read at draw time, so the
+ * pulse doesn't recompose), and one node for TalkBack, not a dozen
  * unlabelled shapes.
  */
 @Composable
-private fun skeletonLook(): Modifier {
+private fun SkeletonColumn(
+    modifier: Modifier,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val description = stringResource(R.string.cd_loading)
     val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
         initialValue = 1f,
@@ -112,7 +119,14 @@ private fun skeletonLook(): Modifier {
         animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
         label = "skeleton-alpha",
     )
-    return Modifier.alpha(pulse).clearAndSetSemantics { contentDescription = description }
+    Column(
+        modifier = modifier
+            .graphicsLayer { alpha = pulse }
+            .clearAndSetSemantics { contentDescription = description },
+        verticalArrangement = verticalArrangement,
+        horizontalAlignment = horizontalAlignment,
+        content = content,
+    )
 }
 
 /** A rounded grey block, the unit every placeholder is drawn with. */
@@ -126,37 +140,47 @@ private fun Block(modifier: Modifier, radius: Dp = 4.dp) {
 }
 
 /**
- * The title screen while it loads (#333): a backdrop band, the poster and
- * title lines beside it, the main button, then episode-sized rows. Close
- * enough to the real layout that nothing jumps when it lands.
+ * The title screen while it loads (#333), drawn on the real header's
+ * measurements (`DetailHeader`): the backdrop band, a centred poster pulled
+ * up over it, centred title and facts lines, the main button, then
+ * episode-sized rows. Nothing moves when the title lands.
  */
 @Composable
 fun TitleDetailSkeleton(modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxSize().then(skeletonLook())) {
-        Block(Modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = 0.dp)
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp).offset(y = (-48).dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Block(Modifier.width(96.dp).aspectRatio(POSTER_ASPECT_RATIO), radius = 10.dp)
-            Column(
-                modifier = Modifier.padding(start = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Block(Modifier.width(200.dp).height(20.dp))
-                Block(Modifier.width(140.dp).height(12.dp))
-            }
-        }
-        Block(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(48.dp).offset(y = (-32).dp), radius = 24.dp)
-        repeat(4) { SkeletonRow(posterWidth = 56.dp) }
+    val overlap = 150.dp
+    SkeletonColumn(
+        modifier = modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Block(Modifier.fillMaxWidth().height(BACKDROP_HEIGHT), radius = 0.dp)
+        // Lifted as the real poster is: laid out shorter than it is, since an
+        // offset would leave its whole height as a gap below.
+        Block(
+            Modifier
+                .width(140.dp)
+                .aspectRatio(POSTER_ASPECT_RATIO)
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    val lift = overlap.roundToPx()
+                    layout(placeable.width, placeable.height - lift) { placeable.place(0, -lift) }
+                },
+            radius = 8.dp,
+        )
+        Block(Modifier.padding(top = 14.dp).width(220.dp).height(26.dp))
+        Block(Modifier.padding(top = 8.dp).width(150.dp).height(14.dp))
+        Block(
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp).fillMaxWidth().height(48.dp),
+            radius = 24.dp,
+        )
+        Column(Modifier.padding(top = 16.dp)) { repeat(4) { SkeletonRow(posterWidth = 56.dp) } }
     }
 }
 
 /** A profile while it loads (#333), own or a friend's: avatar and name, stat tiles, rows. */
 @Composable
 fun ProfileSkeleton(modifier: Modifier = Modifier, rows: Int = 4) {
-    Column(
-        modifier = modifier.fillMaxSize().then(skeletonLook()).padding(vertical = 16.dp),
+    SkeletonColumn(
+        modifier = modifier.fillMaxSize().padding(vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Row(
@@ -180,14 +204,12 @@ fun ProfileSkeleton(modifier: Modifier = Modifier, rows: Int = 4) {
 /** Statistics while they load (#333): the big hours figure, then tiles. */
 @Composable
 fun StatsSkeleton(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize().then(skeletonLook()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        Block(Modifier.fillMaxWidth().height(150.dp), radius = 22.dp)
-        StatTiles(count = 3, padded = false)
-        Block(Modifier.fillMaxWidth().height(120.dp), radius = 16.dp)
-        StatTiles(count = 2, padded = false)
+    SkeletonColumn(modifier = modifier.fillMaxSize().padding(16.dp)) {
+        // Where the period selector sits, then the real screen's spacing.
+        Block(Modifier.fillMaxWidth().height(40.dp), radius = 20.dp)
+        Block(Modifier.padding(top = 24.dp).fillMaxWidth().height(150.dp), radius = 22.dp)
+        Box(Modifier.padding(top = 24.dp)) { StatTiles(count = 3, padded = false) }
+        Block(Modifier.padding(top = 32.dp).fillMaxWidth().height(120.dp), radius = 16.dp)
     }
 }
 
