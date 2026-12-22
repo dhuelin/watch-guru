@@ -9,7 +9,6 @@ import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.UiState
-import dev.huelin.watchguru.ui.components.contentOrNull
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -103,8 +102,10 @@ class HistoryViewModel @Inject constructor(
     fun refresh() {
         loading?.cancel()
         loading = viewModelScope.launch {
-            val current = _events.value.contentOrNull()
-            _events.value = current?.let { UiState.Refreshing(it) } ?: UiState.Loading
+            _events.value = when (val current = _events.value) {
+                is UiState.Content -> UiState.Refreshing(current.value)
+                else -> UiState.Loading
+            }
             _events.value = when (
                 val result = repository.history(
                     from = _range.value.from,
@@ -116,8 +117,7 @@ class HistoryViewModel @Inject constructor(
             ) {
                 is ApiResult.Success ->
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
-                // A failed refresh keeps the rows on screen, as Library and Lists do.
-                is ApiResult.Failure -> current?.let { UiState.Content(it) } ?: UiState.Error(result)
+                is ApiResult.Failure -> UiState.Error(result)
             }
         }
     }

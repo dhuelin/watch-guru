@@ -149,13 +149,9 @@ fun LibraryScreen(
             }
 
             PullToRefresh(
-
                 state = items,
-
                 onRefresh = viewModel::refresh,
-
                 modifier = Modifier.fillMaxSize(),
-
             ) {
                 val content = items.contentOrNull()
                 when {
