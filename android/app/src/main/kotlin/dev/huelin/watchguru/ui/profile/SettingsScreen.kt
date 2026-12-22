@@ -21,13 +21,13 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -189,7 +189,7 @@ fun SettingsScreen(
                     content = { Text(stringResource(R.string.region_label)) },
                 )
                 NavRow(
-                    icon = Icons.Outlined.Subscriptions,
+                    icon = Icons.Outlined.LiveTv,
                     title = stringResource(R.string.action_my_services),
                     supporting = stringResource(R.string.profile_my_services_detail),
                     onClick = onOpenMyServices,
@@ -234,7 +234,7 @@ fun SettingsScreen(
                 // a file import is what is left for everybody else.
                 GroupHeader(stringResource(R.string.profile_group_data))
                 NavRow(
-                    icon = Icons.Outlined.UploadFile,
+                    icon = Icons.Outlined.FileDownload,
                     title = stringResource(R.string.action_import_history),
                     supporting = stringResource(R.string.profile_import_detail),
                     onClick = onOpenImport,
@@ -262,7 +262,7 @@ fun SettingsScreen(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     GroupHeader(stringResource(R.string.profile_group_language))
                     NavRow(
-                        icon = Icons.Outlined.Language,
+                        icon = Icons.Outlined.Translate,
                         title = stringResource(R.string.profile_app_language),
                         supporting = AppLanguage.name(stringResource(R.string.content_language)),
                         onClick = { openAppLanguageSettings(context) },

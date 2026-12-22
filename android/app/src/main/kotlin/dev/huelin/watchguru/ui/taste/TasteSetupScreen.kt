@@ -45,7 +45,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -728,7 +728,7 @@ private fun DeckStep(viewModel: TasteViewModel) {
                     onClick = viewModel::markStillWatching,
                     label = { Text(stringResource(R.string.taste_still_watching)) },
                     leadingIcon = {
-                        Icon(Icons.Outlined.PlayCircleOutline, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize))
+                        Icon(Icons.Outlined.PlayCircle, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize))
                     },
                 )
             } else {

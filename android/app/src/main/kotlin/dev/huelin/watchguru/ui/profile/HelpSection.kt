@@ -8,11 +8,11 @@ import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.MedicalServices
+import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Policy
-import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.outlined.StarRate
 import androidx.compose.material3.AlertDialog
@@ -107,7 +107,7 @@ internal fun HelpSection(onOpenDiagnostics: () -> Unit) {
         tint = TileColors.grey,
     )
     NavRow(
-        icon = Icons.Outlined.Public,
+        icon = Icons.Outlined.OpenInBrowser,
         title = stringResource(R.string.help_website),
         supporting = null,
         onClick = { openWeb(context, Diagnostics.WEBSITE) },
@@ -115,7 +115,7 @@ internal fun HelpSection(onOpenDiagnostics: () -> Unit) {
     )
     if (showsDiagnostics) {
         NavRow(
-            icon = Icons.Outlined.BugReport,
+            icon = Icons.Outlined.MedicalServices,
             title = stringResource(R.string.diagnostics_title),
             supporting = null,
             onClick = onOpenDiagnostics,

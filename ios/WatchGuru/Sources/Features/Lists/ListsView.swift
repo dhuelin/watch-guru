@@ -154,7 +154,7 @@ struct ListArtwork: View {
                     .fill(.quaternary)
                     .frame(width: Self.posterWidth, height: Self.posterWidth / Artwork.posterAspectRatio)
                     .overlay {
-                        Image(systemName: "list.bullet")
+                        Image(systemName: "list.bullet.rectangle.portrait")
                             .font(.title3)
                             .foregroundStyle(.secondary)
                     }

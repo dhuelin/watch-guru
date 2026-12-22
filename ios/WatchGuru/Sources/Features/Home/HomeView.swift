@@ -48,7 +48,7 @@ struct HomeView: View {
                     } else {
                         ContentUnavailableView(
                             "Choose a series",
-                            systemImage: "play.tv",
+                            systemImage: "play.circle",
                             description: Text("Pick a series to see its episodes and where to watch it.")
                         )
                     }
@@ -271,7 +271,7 @@ struct HomeView: View {
                 default:
                     ContentUnavailableView(
                         "Nothing on the go",
-                        systemImage: "play.tv",
+                        systemImage: "play.circle",
                         description: Text("Start a series and it will show up here.")
                     )
                 }

@@ -89,7 +89,7 @@ private struct ComingUpList: View {
         if upcoming.isEmpty {
             ContentUnavailableView(
                 "Nothing coming up",
-                systemImage: "calendar",
+                systemImage: "calendar.badge.clock",
                 description: Text("When new episodes of your series are announced, they show up here.")
             )
             .padding(.top, 40)
