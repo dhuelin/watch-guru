@@ -145,11 +145,11 @@ final class Session {
         friendsBadge = Self.friendsBadge(status)
     }
 
-    /// Requests waiting for an answer plus recommendations not yet seen; 0
+    /// Requests waiting for an answer plus recommendations and likes not yet seen; 0
     /// without a profile, with Friends switched off, or for a hidden one.
     static func friendsBadge(_ status: SocialStatusResponse) -> Int {
         guard status.enabled, let own = status.profile, own.guidelinesAccepted, !own.hidden else { return 0 }
-        return own.pendingRequests + own.unseenRecommendations
+        return own.pendingRequests + own.unseenRecommendations + (own.unseenLikes ?? 0)
     }
 
     /// The profile's country code, once something has read it.

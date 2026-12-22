@@ -30,6 +30,8 @@ struct UserProfileView: View {
     @State private var openList: PeopleListDestination?
     /// What they have watched lately, when they share it with the caller.
     @State private var watching: [FeedItemResponse]?
+    /// One of the caller's own viewings whose likers are showing.
+    @State private var likersOf: Int64?
     @State private var openTitle: Int64?
 
     private enum Confirm: Identifiable {
@@ -56,6 +58,7 @@ struct UserProfileView: View {
             PeopleListView(kind: destination.kind, handle: destination.handle)
         }
         .navigationDestination(item: $openTitle) { TitleDetailView(titleId: $0) }
+        .navigationDestination(item: $likersOf) { LikersView(viewingId: $0) }
         .confirmationDialog(
             confirmTitle,
             isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
@@ -251,7 +254,11 @@ struct UserProfileView: View {
                             Text("Nothing shared in the last 30 days.").foregroundStyle(.secondary)
                         } else {
                             ForEach(Array(watching.enumerated()), id: \.offset) { _, item in
-                                FeedRow(item: item, openTitle: { openTitle = item.titleId })
+                                FeedRow(
+                                    item: item,
+                                    openTitle: { openTitle = item.titleId },
+                                    openLikers: user.isYou ? { likersOf = item.id } : nil
+                                )
                             }
                         }
                     }
