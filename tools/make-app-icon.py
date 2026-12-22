@@ -31,16 +31,18 @@ the corner instead of smearing one sample across it. Two details matter:
     the rim takes to decay and walks inward past anything too bright to be
     backdrop, which keeps the reel inside the icon.
 
-The rounded square stays faintly visible as a glow where the rim meets its
-reflection. Removing that would mean reconstructing the backdrop under the rim
-as well, which is inpainting; at the size either platform draws this, the glow
-reads as deliberate.
+That reflection alone left the rounded square faintly visible as a glow where
+the rim met its reflection, which read as an icon inside the icon once iOS
+masked it (#331). `clean_rim` below now replaces that whole outer band with
+the backdrop as it continues further in, so neither platform shows a frame.
 """
 import sys
 from collections import deque
 from pathlib import Path
 
-from PIL import Image
+import math
+
+from PIL import Image, ImageChops, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "docs/brand/app-icon-source.webp"
@@ -58,6 +60,21 @@ FALLBACK = (12, 5, 32)   # the backdrop at its darkest, for the rare dead end
 # mask and is cropped by none of them.
 DENSITIES = (("mdpi", 108), ("hdpi", 162), ("xhdpi", 216),
              ("xxhdpi", 324), ("xxxhdpi", 432))
+
+# Clearing the painted rim (#331). The artwork's rounded square, its rim light
+# and the reflection above all sit in the outer band of the 1024 cut, so iOS
+# showed a frame just inside its own mask and Android a rounded square inside
+# the launcher's shape. The band is replaced with the backdrop as it would
+# have continued: a heavily blurred average of the backdrop further in, taken
+# only from pixels well clear of the artwork so the reel's glow does not leak
+# outward, and blended in over a wide ramp so no new edge appears. Anything
+# brighter than backdrop past the rim keeps its own pixels.
+RIM_BAND, SEAM, RIM_RADIUS = 40, 150, 240   # 1024 px; radius follows the rim
+SAMPLE_FROM = 75     # the backdrop is sampled only this far in, past the rim
+SMALL, SIGMA = 128, 10.0   # the blur runs on a 128 px copy; it is all low-frequency
+BACKDROP = 24        # brighter than this is artwork or its glow
+HALO = 5             # and so is anything this close to it, in small px
+ANDROID_ART = 72     # dp of the 108 canvas the art fills, as before #331
 
 
 def luminance(c):
@@ -142,6 +159,74 @@ def backdrop_at(px, mask, w, h, s, dx, dy):
     return FALLBACK
 
 
+def lum(c): return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]
+
+def inset(x, y, size, radius):
+    half = size / 2
+    qx = abs(x + 0.5 - half) - (half - radius)
+    qy = abs(y + 0.5 - half) - (half - radius)
+    outside = math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - radius
+    return -outside
+
+def blur1d(vals, n, horizontal, kernel, r):
+    out = [0.0]*(n*n)
+    for a in range(n):
+        for b in range(n):
+            s = 0.0
+            for k in range(-r, r+1):
+                c = b + k
+                if 0 <= c < n:
+                    s += kernel[k+r] * (vals[a*n+c] if horizontal else vals[c*n+a])
+            if horizontal: out[a*n+b] = s
+            else: out[b*n+a] = s
+    return out
+
+def clean_rim(img):
+    size = img.width
+    scale = size / SMALL
+    small = img.resize((SMALL, SMALL), Image.BOX).load()
+    chans = [[0.0]*(SMALL*SMALL) for _ in range(4)]
+    near = [[False]*SMALL for _ in range(SMALL)]
+    for y in range(SMALL):
+        for x in range(SMALL):
+            if lum(small[x, y]) > BACKDROP:
+                for yy in range(max(0,y-HALO), min(SMALL,y+HALO+1)):
+                    for xx in range(max(0,x-HALO), min(SMALL,x+HALO+1)):
+                        near[yy][xx] = True
+    for y in range(SMALL):
+        for x in range(SMALL):
+            c = small[x, y]
+            keep = inset(x*scale, y*scale, size, RIM_RADIUS) > SAMPLE_FROM and not near[y][x]
+            if keep:
+                i = y*SMALL+x
+                chans[0][i], chans[1][i], chans[2][i], chans[3][i] = c[0], c[1], c[2], 1.0
+    r = int(SIGMA*3)
+    kernel = [math.exp(-(k*k)/(2*SIGMA*SIGMA)) for k in range(-r, r+1)]
+    chans = [blur1d(blur1d(ch, SMALL, True, kernel, r), SMALL, False, kernel, r) for ch in chans]
+    bg = Image.new("RGB", (SMALL, SMALL)); bp = bg.load()
+    for y in range(SMALL):
+        for x in range(SMALL):
+            i = y*SMALL+x; w = chans[3][i]
+            bp[x, y] = tuple(round(chans[k][i]/w) for k in range(3)) if w > 1e-6 else (12, 5, 32)
+    bg = bg.resize((size, size), Image.BICUBIC)
+    mask = Image.new("L", (size, size)); mp = mask.load()
+    for y in range(size):
+        for x in range(size):
+            t = (inset(x, y, size, RIM_RADIUS) - RIM_BAND) / SEAM
+            t = max(0.0, min(1.0, t))
+            mp[x, y] = round(255 * t*t*(3-2*t))
+    src = img.load()
+    content = Image.new("L", (size, size)); cp = content.load()
+    for y in range(size):
+        for x in range(size):
+            v = (lum(src[x, y]) - 18) / 22
+            g = (inset(x, y, size, RIM_RADIUS) - 55) / 30
+            cp[x, y] = round(255 * max(0.0, min(1.0, v)) * max(0.0, min(1.0, g)))
+    content = content.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(3))
+    mask = ImageChops.lighter(mask, content)
+    return Image.composite(img, bg, mask), bg
+
+
 def render():
     im = Image.open(SOURCE).convert("RGB")
     w, h = im.size
@@ -173,23 +258,27 @@ def render():
 
     # iOS wants one opaque 1024 square and no alpha channel at all: App Store
     # submission rejects an icon that has one, even a fully opaque one.
-    ios = filled.crop(box).resize((1024, 1024), Image.LANCZOS)
+    ios, backdrop = clean_rim(filled.crop(box).resize((1024, 1024), Image.LANCZOS))
 
-    # Android wants the artwork itself, with the field transparent.
-    shape = Image.new("RGBA", (w, h))
-    sp = shape.load()
-    for y in range(h):
-        row = y * w
-        for x in range(w):
-            sp[x, y] = (*px[x, y], 0 if field[row + x] else 255)
-    shape = shape.crop(box)
-
-    android = {}
-    for name, dp in DENSITIES:
-        safe = dp * 72 // 108
-        canvas = Image.new("RGBA", (dp, dp), (0, 0, 0, 0))
-        canvas.paste(shape.resize((safe, safe), Image.LANCZOS), ((dp - safe) // 2,) * 2)
-        android[name] = canvas
+    # Android gets the same full-bleed square, not the rounded artwork: a
+    # rounded square inside the launcher's own shape is the icon-in-an-icon
+    # #331 removes. The square fills the visible 72 of the 108dp, at the
+    # scale the artwork always had, and the margin that only parallax and
+    # squeeze animations reveal is the smooth backdrop carried outward from
+    # its edge, opaque to the canvas edge.
+    pad = round(1024 * (108 - ANDROID_ART) / 2 / ANDROID_ART)
+    full = 1024 + 2 * pad
+    canvas = Image.new("RGB", (full, full))
+    bp, cp = backdrop.load(), canvas.load()
+    for y in range(full):
+        sy = min(1023, max(0, y - pad))
+        for x in range(full):
+            if pad <= x < pad + 1024 and pad <= y < pad + 1024:
+                continue
+            cp[x, y] = bp[min(1023, max(0, x - pad)), sy]
+    canvas.paste(ios, (pad, pad))
+    android = {name: canvas.resize((dp, dp), Image.LANCZOS).convert("RGBA")
+               for name, dp in DENSITIES}
     return ios, android
 
 
