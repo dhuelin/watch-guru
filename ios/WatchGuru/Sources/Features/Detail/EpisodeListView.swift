@@ -402,10 +402,12 @@ struct CatchUpBanner: View {
             : AnyLayout(HStackLayout(spacing: 12))
 
         layout {
-            Text(message)
+            Text(message(offer.episode.place.short))
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // Read short, heard in full (#347).
+                .accessibilityLabel(message(offer.episode.place.spoken))
 
             HStack(spacing: 4) {
                 Button("Mark", action: accept)
@@ -434,7 +436,7 @@ struct CatchUpBanner: View {
         // ticking another episode gives the new question its full time.
         .task(id: TimerKey(offer: offer, voiceOver: voiceOver)) {
             // Said aloud, since VoiceOver would otherwise never find it.
-            if voiceOver { AccessibilityNotification.Announcement(message).post() }
+            if voiceOver { AccessibilityNotification.Announcement(message(offer.episode.place.spoken)).post() }
             guard !voiceOver else { return }
             try? await Task.sleep(for: .seconds(8))
             if !Task.isCancelled { dismiss() }
@@ -446,7 +448,7 @@ struct CatchUpBanner: View {
         let voiceOver: Bool
     }
 
-    private var message: String {
-        String(localized: "Also mark the \(offer.earlier) episodes before \(offer.episode.place.short)?")
+    private func message(_ place: String) -> String {
+        String(localized: "Also mark the \(offer.earlier) episodes before \(place)?")
     }
 }

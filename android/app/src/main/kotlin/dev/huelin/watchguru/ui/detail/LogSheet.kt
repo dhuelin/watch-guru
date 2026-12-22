@@ -214,12 +214,17 @@ private fun Actions(
     val nextButton: @Composable (Modifier) -> Unit = { modifier ->
         if (next != null) {
             Button(onClick = onMarkNext, enabled = !marking, modifier = modifier) {
+                // Read short, heard in full (#347).
+                val resources = LocalResources.current
+                fun label(place: String) = if (next.name != null) {
+                    resources.getString(R.string.log_next, place, next.name)
+                } else {
+                    resources.getString(R.string.cd_mark_episode_watched, place)
+                }
+                val heard = label(EpisodePlace.spoken(next.code, resources))
                 Text(
-                    text = if (next.name != null) {
-                        stringResource(R.string.log_next, EpisodePlace.short(next.code, LocalResources.current), next.name)
-                    } else {
-                        stringResource(R.string.cd_mark_episode_watched, EpisodePlace.short(next.code, LocalResources.current))
-                    },
+                    text = label(EpisodePlace.short(next.code, resources)),
+                    modifier = Modifier.semantics { contentDescription = heard },
                     maxLines = if (stacked) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )

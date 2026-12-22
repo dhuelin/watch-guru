@@ -748,6 +748,7 @@ private extension View {
                 Task { await model.markWatched(entry) }
             } label: {
                 Label("Mark \(EpisodePlace.short(entry.nextEpisodeCode)) watched", systemImage: "checkmark.circle")
+                    .accessibilityLabel(Text("Mark \(EpisodePlace.spoken(entry.nextEpisodeCode)) watched"))
             }
             .disabled(model.marking.contains(entry.titleId))
         }

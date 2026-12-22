@@ -771,7 +771,7 @@
     <string name="library_episodes_left">%1$d left</string>
     <string name="library_progress_short">%1$d of %2$d watched</string>
     <!-- An episode's place, the same on every screen and widget (#289, #347): S2 E5 to read, in full to hear. -->
-    <string name="episode_place">S%1$d E%2$d</string>
+    <string name="episode_place">S%1$d E%2$d</string>
     <string name="episode_place_episode">E%1$d</string>
     <string name="episode_place_spoken">season %1$d, episode %2$d</string>
     <string name="library_next_episode_spoken">Up Next: season %1$d, episode %2$d</string>

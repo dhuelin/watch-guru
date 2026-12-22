@@ -568,10 +568,14 @@ private fun EpisodeProgress(
                 ) {
                     // A check, as on Up Next: this records a viewing, it does not play one.
                     Icon(Icons.Filled.Check, contentDescription = null)
+                    // Read short, heard in full (#347).
+                    val heard = stringResource(R.string.cd_mark_episode_watched, EpisodePlace.spoken(nextCode, LocalResources.current))
                     Text(
                         text = stringResource(R.string.cd_mark_episode_watched, EpisodePlace.short(nextCode, LocalResources.current)),
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 8.dp),
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .semantics { contentDescription = heard },
                     )
                 }
             } else {

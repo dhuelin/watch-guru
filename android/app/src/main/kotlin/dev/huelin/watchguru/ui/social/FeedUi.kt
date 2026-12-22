@@ -236,8 +236,9 @@ fun FeedCard(
     ).toString()
     val episode = when {
         item.episodeCount > 1 -> pluralStringResource(R.plurals.social_feed_card_episodes, item.episodeCount, item.episodeCount)
-        item.episodeCount == 1 && item.episodeCode != null ->
-            listOfNotNull(EpisodePlace.short(item.episodeCode, LocalResources.current), item.episodeName).joinToString(" · ")
+        item.episodeCount == 1 -> item.episodeCode?.let { code ->
+            listOfNotNull(EpisodePlace.short(code, LocalResources.current), item.episodeName).joinToString(" · ")
+        }
         else -> null
     }
     Card(

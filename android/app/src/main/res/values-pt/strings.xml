@@ -792,7 +792,7 @@
     <!-- Library row: episodes still to watch. -->
     <string name="library_episodes_left">Faltam %1$d</string>
     <string name="library_progress_short">%1$d de %2$d assistidos</string>
-    <string name="episode_place">T%1$d E%2$d</string>
+    <string name="episode_place">T%1$d E%2$d</string>
     <string name="episode_place_episode">E%1$d</string>
     <string name="episode_place_spoken">temporada %1$d, episódio %2$d</string>
     <string name="library_next_episode_spoken">A seguir: temporada %1$d, episódio %2$d</string>

@@ -19,9 +19,10 @@ struct EpisodePlace: Hashable, Sendable {
     /// The place in the server's code: "S" season "E" episode, digits only.
     init?(code: String) {
         let parts = code.uppercased().split(separator: "E", maxSplits: 1, omittingEmptySubsequences: false)
+        let digits = { (text: Substring) in !text.isEmpty && text.allSatisfy { ("0"..."9").contains($0) } }
         guard parts.count == 2, parts[0].first == "S",
-              let season = Int(parts[0].dropFirst()), let episode = Int(parts[1]),
-              season >= 0, episode >= 0
+              digits(parts[0].dropFirst()), digits(parts[1]),
+              let season = Int(parts[0].dropFirst()), let episode = Int(parts[1])
         else { return nil }
         self.init(season: season, episode: episode)
     }

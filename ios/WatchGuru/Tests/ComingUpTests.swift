@@ -78,8 +78,8 @@ struct ComingUpTests {
         #expect(rows.count == 3)
         #expect(rows[0].episodes.count == 3)
         #expect(rows[0].kind == .seasonPremiere)
-        #expect(rows[0].episodeLine.hasPrefix("S2 E1–E8 · "))
-        #expect(rows[1].episodeLine == "S1 E3 · Name 3")
+        #expect(rows[0].episodeLine.hasPrefix("S2\u{00A0}E1–E8 · "))
+        #expect(rows[1].episodeLine == "S1\u{00A0}E3 · Name 3")
         #expect(rows[2].episodes.count == 1)
     }
 }

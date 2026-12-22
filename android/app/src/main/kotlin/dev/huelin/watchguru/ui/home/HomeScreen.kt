@@ -490,7 +490,7 @@ private fun UpNextHeroCard(
                 // The code is on the badge in the corner, so this line only
                 // names the episode; TalkBack still hears code and name.
                 if (episodeName != null) {
-                    val episodeLine = queueEpisodeLine(entry, LocalResources.current)
+                    val episodeLine = queueEpisodeLine(entry, LocalResources.current, spoken = true)
                     Text(
                         text = episodeName,
                         style = MaterialTheme.typography.bodyMedium,
@@ -623,7 +623,10 @@ private fun UpNextQueueRow(
     }
 }
 
-private fun queueEpisodeLine(entry: UpNextResponse, resources: Resources): String = buildString {
-    append(EpisodePlace.short(entry.nextEpisodeCode, resources))
+private fun queueEpisodeLine(entry: UpNextResponse, resources: Resources, spoken: Boolean = false): String = buildString {
+    append(
+        if (spoken) EpisodePlace.spoken(entry.nextEpisodeCode, resources)
+        else EpisodePlace.short(entry.nextEpisodeCode, resources),
+    )
     entry.nextEpisodeName?.let { append(" · $it") }
 }

@@ -195,10 +195,13 @@ struct LogSheetView: View {
         if let next = logged.next {
             Button(action: markNext) {
                 Group {
+                    // Read short, heard in full (#347).
                     if let name = next.name {
                         Text("Next: \(EpisodePlace.short(next.code)) \(name)")
+                            .accessibilityLabel(Text("Next: \(EpisodePlace.spoken(next.code)) \(name)"))
                     } else {
                         Text("Mark \(EpisodePlace.short(next.code)) watched")
+                            .accessibilityLabel(Text("Mark \(EpisodePlace.spoken(next.code)) watched"))
                     }
                 }
                 .lineLimit(1)

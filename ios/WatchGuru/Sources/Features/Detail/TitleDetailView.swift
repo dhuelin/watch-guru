@@ -582,6 +582,8 @@ private struct EpisodeProgressView: View {
                         Label("Mark \(EpisodePlace.short(code)) watched", systemImage: "checkmark.circle")
                             .font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 34)
+                            // Read short, heard in full (#347).
+                            .accessibilityLabel(Text("Mark \(EpisodePlace.spoken(code)) watched"))
                     }
                     .prominentAction()
                     .controlSize(.large)
