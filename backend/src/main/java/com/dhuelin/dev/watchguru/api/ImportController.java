@@ -31,6 +31,16 @@ import java.util.List;
 @RequestMapping("/api/v1/me/imports")
 public class ImportController {
 
+    /**
+     * Previews read in parallel, for everybody together. A ZIP may inflate to
+     * 30 MB and a body may be 12 MB, so each preview can hold a hundred MB of
+     * heap for a moment; the per-account budget in RateLimitFilter does not
+     * stop several accounts doing it at once on one small machine. An import
+     * is rare and a retry a few seconds later is cheap.
+     */
+    static final int CONCURRENT_PREVIEWS = 2;
+    private final java.util.concurrent.Semaphore previews = new java.util.concurrent.Semaphore(CONCURRENT_PREVIEWS);
+
     private final CurrentUserService currentUser;
     private final ImportService imports;
     private final ImportProperties properties;
@@ -52,9 +62,18 @@ public class ImportController {
     @PostMapping("/preview")
     @Operation(operationId = "previewImport")
     public Responses.ImportPreviewResponse preview(@Valid @RequestBody Requests.PreviewImport request) {
-        return toResponse(imports.start(currentUser.require(), read(request),
-                properties.providerLookupsPerImport(), properties.lookupTimePerRequest(),
-                Boolean.TRUE.equals(request.stepwise())));
+        if (!previews.tryAcquire()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.TOO_MANY_REQUESTS,
+                    "Other imports are being read right now. Please try again in a moment.");
+        }
+        try {
+            return toResponse(imports.start(currentUser.require(), read(request),
+                    properties.providerLookupsPerImport(), properties.lookupTimePerRequest(),
+                    Boolean.TRUE.equals(request.stepwise())));
+        } finally {
+            previews.release();
+        }
     }
 
     /** Text as text; a ZIP arrives base64-encoded, since the body is JSON. */
