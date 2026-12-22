@@ -86,13 +86,13 @@ struct SignInView: View {
     private var highlights: some View {
         if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 12) {
-                Highlight(symbol: "checkmark.circle.fill", label: "Up Next", stacked: true)
+                Highlight(symbol: "play.circle.fill", label: "Up Next", stacked: true)
                 Highlight(symbol: "play.tv.fill", label: "Where to watch", stacked: true)
                 Highlight(symbol: "person.2.fill", label: "Friends", stacked: true)
             }
         } else {
             HStack(alignment: .top, spacing: 12) {
-                Highlight(symbol: "checkmark.circle.fill", label: "Up Next", stacked: false)
+                Highlight(symbol: "play.circle.fill", label: "Up Next", stacked: false)
                 Highlight(symbol: "play.tv.fill", label: "Where to watch", stacked: false)
                 Highlight(symbol: "person.2.fill", label: "Friends", stacked: false)
             }

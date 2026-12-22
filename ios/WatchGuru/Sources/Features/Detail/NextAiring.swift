@@ -78,7 +78,7 @@ struct NextAiringLine: View {
         Label {
             Text(verbatim: "\(next.sentence) · \(next.dayText(wide: false))")
         } icon: {
-            Image(systemName: "calendar")
+            Image(systemName: "calendar.badge.clock")
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)

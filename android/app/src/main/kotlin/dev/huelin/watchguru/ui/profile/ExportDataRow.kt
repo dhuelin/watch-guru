@@ -6,7 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItem
@@ -31,6 +31,9 @@ import dev.huelin.watchguru.api.apis.ExportControllerApi
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.apiCall
 import dev.huelin.watchguru.ui.components.IconTile
+import java.io.File
+import java.time.LocalDate
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,9 +42,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody
-import java.io.File
-import java.time.LocalDate
-import javax.inject.Inject
 
 /**
  * Settings → Data → Export my data (#329): the account's history, library,
@@ -122,7 +122,7 @@ internal fun ExportDataRow(viewModel: ExportDataViewModel = hiltViewModel()) {
         onClick = viewModel::export,
         content = { Text(title) },
         supportingContent = { Text(stringResource(R.string.export_data_detail)) },
-        leadingContent = { IconTile(icon = Icons.Outlined.Share, tint = TileColors.blue) },
+        leadingContent = { IconTile(icon = Icons.Outlined.FileUpload, tint = TileColors.blue) },
         trailingContent = {
             if (state == ExportDataViewModel.State.Working) {
                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)

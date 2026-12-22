@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -20,9 +20,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -146,9 +147,9 @@ fun SignInScreen(
                                 .padding(top = 10.dp),
                         )
                         val highlights = listOf(
-                            Icons.Filled.CheckCircle to R.string.welcome_highlight_up_next,
+                            Icons.Filled.PlayCircle to R.string.welcome_highlight_up_next,
                             Icons.Filled.LiveTv to R.string.welcome_highlight_where,
-                            Icons.Filled.Group to R.string.welcome_highlight_friends,
+                            Icons.Filled.Groups to R.string.welcome_highlight_friends,
                         )
                         if (stackHighlights) {
                             Column(

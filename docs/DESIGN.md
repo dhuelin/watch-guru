@@ -90,9 +90,9 @@ the icon alone says which part of the app you are in (#337).
 | Library | `books.vertical` | `Outlined.VideoLibrary` |
 | Friends | `person.2` | `Outlined.Groups` |
 | Profile | `person` | `Outlined.Person` |
-| Up next (what you are in the middle of) | `play.circle` | `Outlined.PlayCircle` |
-| Coming up, the next air date | `calendar` | `Outlined.Event` |
-| Lists | `list.bullet.rectangle.portrait` | `AutoMirrored.Outlined.FeaturedPlayList` |
+| Up next (what you are in the middle of; WATCHING's shape on purpose) | `play.circle` | `Outlined.PlayCircle` |
+| Coming up, the next air date | `calendar.badge.clock` | `Outlined.Event` |
+| Lists | `list.bullet.rectangle.portrait` | `AutoMirrored.Outlined.ListAlt` |
 | Where to watch, My services | `play.tv` (`.fill` on a settings tile) | `Outlined.LiveTv` |
 | Rating | `star` / `star.fill` | `Outlined.StarOutline` / `Filled.Star` |
 | Like | `heart` / `heart.fill` | `Outlined.FavoriteBorder` / `Filled.Favorite` |
@@ -100,13 +100,29 @@ the icon alone says which part of the app you are in (#337).
 | Recommendations | `hand.thumbsup` | `Outlined.Recommend` |
 | Statistics | `chart.bar` | `Outlined.BarChart` |
 | Viewing history, recent searches | `clock.arrow.circlepath` | `Outlined.History` |
-| Sync (Trakt, Plex) | `arrow.triangle.2.circlepath` | `Outlined.Sync` |
+| Sync (Trakt) | `arrow.triangle.2.circlepath` | `Outlined.Sync` |
+| Media server (Plex, Jellyfin, Emby; each its own tint) | `server.rack` | `Outlined.Dns` |
+| Import | `square.and.arrow.down` | `Outlined.FileDownload` |
+| Export | `square.and.arrow.up` | `Outlined.FileUpload` |
+| App language | `character.bubble` | `Outlined.Translate` |
+| Region | `globe.europe.africa` | `Outlined.Public` |
+| Website | `safari` | `Outlined.OpenInBrowser` |
+| Crash reports | `ladybug` | `Outlined.BugReport` |
+| Diagnostics | `stethoscope` | `Outlined.MedicalServices` |
 | Notifications (a series' bell: off / on) | `bell` / `bell.fill` (`bell.badge.fill` on a settings tile) | `Outlined.NotificationsNone` / `Filled.Notifications` (`Outlined.Notifications` in Settings) |
 | Streak | `flame.fill` | `Filled.LocalFireDepartment` |
 
 Layout switches are not concepts: `list.bullet` / `AutoMirrored.Outlined.ViewList`
-means "show as a list", never Lists. Filled forms appear on iOS settings tiles,
-where a white glyph sits on a coloured square, as in Settings itself.
+means "show as a list", never Lists; `square.grid.2x2` / `Outlined.GridView` a
+grid; `calendar` / `Outlined.CalendarMonth` a month and
+`Outlined.CalendarViewWeek` a week in Coming up. Filled forms appear on iOS
+settings tiles, where a white glyph sits on a coloured square as in Settings
+itself, and in the welcome screen's highlights.
+
+Known overlaps, left for now: Export on iOS is the share glyph, because it
+opens the share sheet; recent searches use the history icon, as Material does;
+`checkmark.circle` also marks a connected service; Android says a shared list
+is gone with `LinkOff` where iOS shows the Lists icon.
 
 ## Colour
 

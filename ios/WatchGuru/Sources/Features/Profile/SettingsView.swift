@@ -80,12 +80,12 @@ struct SettingsView: View {
                 NavigationLink {
                     MediaServerView(service: "jellyfin")
                 } label: {
-                    SettingsLabel("Connect Jellyfin", systemImage: "externaldrive.connected.to.line.below", tint: .indigo)
+                    SettingsLabel("Connect Jellyfin", systemImage: "server.rack", tint: .indigo)
                 }
                 NavigationLink {
                     MediaServerView(service: "emby")
                 } label: {
-                    SettingsLabel("Connect Emby", systemImage: "externaldrive.fill", tint: .mint)
+                    SettingsLabel("Connect Emby", systemImage: "server.rack", tint: .mint)
                 }
                 NavigationLink {
                     TraktView()
