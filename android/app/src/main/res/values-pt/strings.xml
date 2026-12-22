@@ -1120,4 +1120,11 @@
     <string name="crash_reports_title">Compartilhar relatórios de falhas</string>
     <string name="crash_reports_detail">Se o Watch Guru travar ou algo der errado, um relatório ajuda a corrigir o problema. Ele nunca inclui sua conta nem o que você assiste.</string>
     <string name="profile_group_privacy">Privacidade</string>
+
+    <!-- One-time tips for hidden gestures (#336) -->
+    <string name="tip_episodes_title">Marque episódios mais rápido</string>
+    <string name="tip_episodes_message">Deslize um episódio para marcá-lo como assistido, ou toque e segure para marcar tudo até aqui.</string>
+    <string name="tip_library_title">Altere vários de uma vez</string>
+    <string name="tip_library_message">Toque e segure um título para selecioná-lo, toque em outros e altere todos juntos.</string>
+    <string name="cd_close_tip">Fechar dica</string>
 </resources>

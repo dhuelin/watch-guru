@@ -1087,4 +1087,11 @@
     <string name="crash_reports_title">Share crash reports</string>
     <string name="crash_reports_detail">When Watch Guru crashes or something goes wrong, a report helps fix it. It never includes your account or what you watch.</string>
     <string name="profile_group_privacy">Privacy</string>
+
+    <!-- One-time tips for hidden gestures (#336) -->
+    <string name="tip_episodes_title">Mark episodes faster</string>
+    <string name="tip_episodes_message">Swipe an episode to mark it watched, or touch &amp; hold it to mark all up to here.</string>
+    <string name="tip_library_title">Change several at once</string>
+    <string name="tip_library_message">Touch &amp; hold a title to select it, then tap more and change them together.</string>
+    <string name="cd_close_tip">Close tip</string>
 </resources>

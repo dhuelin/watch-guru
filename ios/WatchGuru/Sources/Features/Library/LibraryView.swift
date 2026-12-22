@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 import WatchGuruAPI
 
 struct LibraryView: View {
@@ -34,6 +35,8 @@ struct LibraryView: View {
     @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.recentlyAdded
     /// The title whose "Add to list" sheet is open (#256).
     @State private var addingToList: AddToListTarget?
+    /// The one-time tip about touching and holding a title (#336).
+    @State private var holdTipAvailable = false
 
     var body: some View {
         Group {
@@ -64,7 +67,22 @@ struct LibraryView: View {
             seenWatchRevision = session.watchRevision
             await model.load()
         }
+        // A visit towards the tip, once there is a title to hold.
+        .task(id: hasTitles) {
+            if hasTitles { await GestureTips.countVisit(.library) }
+        }
+        .gestureTip(LibraryHoldTip(), name: .library, isShown: $holdTipAvailable)
         .screenView(.library)
+    }
+
+    private var hasTitles: Bool {
+        model?.state.value?.isEmpty == false
+    }
+
+    /// Not while selecting, which is what part of it teaches, and not over
+    /// a search with nothing to hold.
+    private var showsHoldTip: Bool {
+        holdTipAvailable && !selecting && hasTitles && query.isEmpty
     }
 
     @ViewBuilder
@@ -94,6 +112,12 @@ struct LibraryView: View {
                     // Lazy, so the posters below the fold still load as they scroll in.
                     LazyVStack(alignment: .leading, spacing: 0) {
                         filterChips(model)
+                        if showsHoldTip {
+                            TipView(LibraryHoldTip())
+                                .padding(.horizontal)
+                                .padding(.bottom, 8)
+                                .onAppear { GestureTips.shown(.library) }
+                        }
                         if let items = model.state.value {
                             let shown = sort.arranged(items, query: query)
                             if shown.isEmpty && !query.isEmpty {
@@ -338,6 +362,14 @@ struct LibraryView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listSectionSeparator(.hidden)
+            if showsHoldTip {
+                // Like the chips: the section inset lines it up with the cards.
+                TipView(LibraryHoldTip())
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .onAppear { GestureTips.shown(.library) }
+            }
             ForEach(items, id: \.id) { item in
                 CardRow {
                     Button {
@@ -391,13 +423,16 @@ struct LibraryView: View {
     ) -> some ViewModifier {
         TitleContextMenu(isEnabled: !selecting, cornerRadius: cornerRadius) {
             let statuses = quickStatusMenuItems(current: QuickStatus(raw: item.status.rawValue)) { status in
+                holdUsed()
                 apply(status, to: [item.id], model: model)
             }
             return statuses + [
                 TitleMenuItem(title: String(localized: "Add to list"), systemImage: "text.badge.plus") {
+                    holdUsed()
                     addingToList = AddToListTarget(titleId: item.title.id, name: item.title.primaryTitle)
                 },
                 TitleMenuItem(title: String(localized: "Select"), systemImage: "checkmark.circle") {
+                    holdUsed()
                     selection = [item.id]
                     selecting = true
                 },
@@ -405,6 +440,7 @@ struct LibraryView: View {
                     title: String(localized: "Remove from library"), systemImage: "trash",
                     isDestructive: true, startsGroup: true
                 ) {
+                    holdUsed()
                     pendingRemoval = item
                 },
             ]
@@ -419,6 +455,12 @@ struct LibraryView: View {
                 overview: item.title.overview
             )
         }
+    }
+
+    /// A long-press action used: the tip about touching and holding is no
+    /// longer needed (#336).
+    private func holdUsed() {
+        LibraryHoldTip().invalidate(reason: .actionPerformed)
     }
 
     /// VoiceOver reaches what the long press offers directly, and hears

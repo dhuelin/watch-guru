@@ -1120,4 +1120,11 @@
     <string name="crash_reports_title">Partager les rapports de plantage</string>
     <string name="crash_reports_detail">Si Watch Guru plante ou si quelque chose ne va pas, un rapport aide à corriger le problème. Il n\'inclut jamais votre compte ni ce que vous regardez.</string>
     <string name="profile_group_privacy">Confidentialité</string>
+
+    <!-- One-time tips for hidden gestures (#336) -->
+    <string name="tip_episodes_title">Marquez les épisodes plus vite</string>
+    <string name="tip_episodes_message">Balayez un épisode pour le marquer comme vu, ou appuyez de manière prolongée dessus pour tout marquer jusqu\'ici.</string>
+    <string name="tip_library_title">Modifiez-en plusieurs à la fois</string>
+    <string name="tip_library_message">Appuyez de manière prolongée sur un titre pour le sélectionner, touchez-en d\'autres et modifiez-les ensemble.</string>
+    <string name="cd_close_tip">Fermer l\'astuce</string>
 </resources>

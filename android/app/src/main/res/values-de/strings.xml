@@ -1033,4 +1033,11 @@
     <string name="crash_reports_title">Absturzberichte senden</string>
     <string name="crash_reports_detail">Wenn Watch Guru abstürzt oder etwas schiefgeht, hilft ein Bericht, den Fehler zu beheben. Er enthält weder dein Konto noch, was du schaust.</string>
     <string name="profile_group_privacy">Datenschutz</string>
+
+    <!-- One-time tips for hidden gestures (#336) -->
+    <string name="tip_episodes_title">Folgen schneller markieren</string>
+    <string name="tip_episodes_message">Wische über eine Folge, um sie als gesehen zu markieren, oder halte sie gedrückt, um alle bis hierhin zu markieren.</string>
+    <string name="tip_library_title">Mehrere auf einmal ändern</string>
+    <string name="tip_library_message">Halte einen Titel gedrückt, um ihn auszuwählen. Tippe dann weitere an und ändere sie gemeinsam.</string>
+    <string name="cd_close_tip">Tipp schließen</string>
 </resources>
