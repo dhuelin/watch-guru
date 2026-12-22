@@ -1013,4 +1013,6 @@
     <string name="plex_watchlist_notice_full">Deine Plex-Watchlist ist voll, deshalb konnten einige Titel dort nicht hinzugefügt werden. Von deiner Merkliste hier wurde nichts entfernt.</string>
     <string name="plex_watchlist_notice_unmatched">Einige Titel konnten zwischen Plex und Watch Guru nicht zugeordnet werden und wurden ausgelassen.</string>
     <string name="plex_watchlist_notice_failed">Die letzte Synchronisierung der Merkliste mit Plex hat nicht geklappt. Die nächste versucht es erneut.</string>
+    <string name="crash_reports_title">Absturzberichte senden</string>
+    <string name="crash_reports_detail">Wenn Watch Guru abstürzt, hilft ein Bericht, den Fehler zu beheben. Er enthält nie dein Konto oder was du schaust.</string>
 </resources>

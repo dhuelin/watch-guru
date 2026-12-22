@@ -16,6 +16,7 @@ struct SettingsView: View {
     @State private var regionFailed = false
     @State private var isSavingRegion = false
     @State private var choosingRegion = false
+    @AppStorage(CrashReporting.enabledKey) private var crashReportsEnabled = true
 
     init(user: UserResponse, changed: @escaping (UserResponse) -> Void) {
         _user = State(initialValue: user)
@@ -151,6 +152,17 @@ struct SettingsView: View {
                 // page only when the phone has more than one preferred
                 // language, so the way to get it is said here.
                 Text("Opens Settings. If Language is missing there, add a second language under General > Language & Region.")
+            }
+            // Crash reports (#326): on by default, no consent needed because
+            // a report holds no account and nothing watched; this is the way
+            // out. Turning it off also deletes reports not yet sent.
+            Section {
+                Toggle(isOn: $crashReportsEnabled) {
+                    SettingsLabel("Share crash reports", systemImage: "ladybug.fill", tint: .gray)
+                }
+                .onChange(of: crashReportsEnabled) { CrashReporting.apply() }
+            } footer: {
+                Text("When Watch Guru crashes, a report helps fix it. It never includes your account or what you watch.")
             }
             // Only where the law gives the user a say over ad consent
             // after the first answer (EEA, UK, Switzerland): Google's

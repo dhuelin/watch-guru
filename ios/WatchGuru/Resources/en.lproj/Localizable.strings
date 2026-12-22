@@ -1009,3 +1009,5 @@
 "Your Plex Watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Your Plex Watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here.";
 "Some titles could not be matched between Plex and Watch Guru and were left out." = "Some titles could not be matched between Plex and Watch Guru and were left out.";
 "The last Watchlist sync with Plex did not work. The next sync tries again." = "The last Watchlist sync with Plex did not work. The next sync tries again.";
+"Share crash reports" = "Share crash reports";
+"When Watch Guru crashes, a report helps fix it. It never includes your account or what you watch." = "When Watch Guru crashes, a report helps fix it. It never includes your account or what you watch.";

@@ -275,6 +275,8 @@ fun SettingsScreen(
                     onWallpaperColours = viewModel::setWallpaperColours,
                 )
 
+                CrashReportsRow()
+
                 // Only where the law gives the user a say over ad consent
                 // after the first answer (EEA, UK, Switzerland): Google's
                 // consent tool decides, and elsewhere there is nothing to

@@ -1000,3 +1000,5 @@
 "Your Plex Watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here." = "Deine Plex-Watchlist ist voll, deshalb konnten einige Titel dort nicht hinzugefügt werden. Von deiner Merkliste hier wurde nichts entfernt.";
 "Some titles could not be matched between Plex and Watch Guru and were left out." = "Einige Titel konnten zwischen Plex und Watch Guru nicht zugeordnet werden und wurden ausgelassen.";
 "The last Watchlist sync with Plex did not work. The next sync tries again." = "Die letzte Synchronisierung der Merkliste mit Plex hat nicht geklappt. Die nächste versucht es erneut.";
+"Share crash reports" = "Absturzberichte senden";
+"When Watch Guru crashes, a report helps fix it. It never includes your account or what you watch." = "Wenn Watch Guru abstürzt, hilft ein Bericht, den Fehler zu beheben. Er enthält nie dein Konto oder was du schaust.";

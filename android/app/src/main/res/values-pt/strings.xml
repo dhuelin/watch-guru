@@ -1098,4 +1098,6 @@
     <string name="plex_watchlist_notice_full">Sua watchlist do Plex está cheia, então alguns títulos não puderam ser adicionados lá. Nada foi removido da sua lista Quero ver aqui.</string>
     <string name="plex_watchlist_notice_unmatched">Alguns títulos não puderam ser associados entre o Plex e o Watch Guru e ficaram de fora.</string>
     <string name="plex_watchlist_notice_failed">A última sincronização da sua lista Quero ver com o Plex não deu certo. A próxima tenta de novo.</string>
+    <string name="crash_reports_title">Compartilhar relatórios de falhas</string>
+    <string name="crash_reports_detail">Se o Watch Guru falhar, um relatório ajuda a corrigir. Ele nunca inclui sua conta nem o que você assiste.</string>
 </resources>

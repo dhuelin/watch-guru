@@ -384,7 +384,7 @@ Derived from what the backend actually stores, not from a template. Sources:
 `LinkedStreamingAccount`, the Friends tables from V13 (`social_profile`,
 `follow`, `user_block`, `user_report`, `recommendation` from V15, and `quiz`, `quiz_question`, `quiz_attempt` from V16), `TitleController.search` / `CatalogService.search`
 for search, and the Android dependency list in
-`android/app/build.gradle.kts`, which contains no crash-reporting library,
+`android/app/build.gradle.kts`,
 Google's own disclosure for the Mobile Ads SDK and its consent tool
 (<https://developers.google.com/admob/android/privacy/play-data-disclosure>),
 which the app has carried since ads were added ([ADS.md](ADS.md)), and
@@ -393,7 +393,9 @@ Google's disclosure for Google Analytics for Firebase
 [ANALYTICS.md](ANALYTICS.md). Compare those pages again whenever either SDK is
 updated.
 
-Analytics changed no answer below, only the reasons: every type it collects
+Crash reports (#326) add one row, **Crash logs** (collected, not shared,
+optional); everything else Crashlytics sends (device model, OS, the Firebase
+installation id) was already declared. Analytics changed no answer below, only the reasons: every type it collects
 (app interactions, the app-instance id, approximate location from the IP
 address) was already declared, for Analytics among other purposes, because of
 the ads SDK. Firebase processes it on Watch Guru's behalf, so it is collected,
@@ -414,6 +416,7 @@ on the device and sends to Google. Nothing from the account is shared.
 | Device or other IDs | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK: the advertising ID and the app set ID. Analytics: Firebase's app-instance id; it does not collect the advertising ID). See below for the push token |
 | Location → Approximate location | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK and Google Analytics for Firebase estimate it from the IP address. The app's own country is a setting, not a location reading: seeded once from the device's locale, changeable in Profile) |
 | App info and performance → Diagnostics | Yes | **Yes** | Required | No | Analytics; Fraud prevention, security, and compliance (Google's ads SDK) |
+| App info and performance → Crash logs | Yes | No | **Optional** | No | Analytics; App functionality (Firebase Crashlytics, #326: crash and unexpected-server-answer reports, not linked to the account; the user can turn them off in Settings) |
 | App info and performance → Other app performance data | Yes | **Yes** | Required | No | Analytics; Fraud prevention, security, and compliance (Google's ads SDK: how ads load and perform) |
 | Location → Precise location | No | — | — | — | Never requested |
 | Financial, Health, Messages, Photos, Contacts, Files, Calendar, Audio | No | — | — | — | None are requested or received |

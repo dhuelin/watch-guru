@@ -1123,11 +1123,27 @@ actor WatchGuruClient {
         do {
             return try await operation(configuration)
         } catch let error as ErrorResponse {
+            WatchGuruClient.reportIfUnexpected(error)
             throw WatchGuruClient.failure(for: error)
         } catch let error as URLError {
             throw WatchGuruClient.failure(for: error)
         } catch {
             throw .unexpected(status: nil, message: error.localizedDescription)
+        }
+    }
+
+    /// A crash-report entry (#326) for answers that should never happen: a
+    /// server error, or a response the app could not read (the API and the
+    /// app disagree). Only the kind and the status go out. 502/503 are
+    /// TMDB being down, which the backend already handles, so not reported.
+    static func reportIfUnexpected(_ error: ErrorResponse) {
+        switch error {
+        case .error(let status, _, _, let underlying):
+            if underlying is DecodingError {
+                CrashReporting.recordNonFatal("api.decoding", code: status)
+            } else if status >= 500, status != 502, status != 503 {
+                CrashReporting.recordNonFatal("api.server", code: status)
+            }
         }
     }
 
