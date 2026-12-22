@@ -426,11 +426,11 @@ class SocialOverHttpTest {
     @DisplayName("the guidelines link follows the app's language where a translation exists")
     void guidelinesInGerman() throws Exception {
         as(alice, get("/api/v1/social/me").header(HttpHeaders.ACCEPT_LANGUAGE, "de-CH"))
-                .andExpect(jsonPath("$.guidelinesUrl").value(org.hamcrest.Matchers.endsWith("COMMUNITY-GUIDELINES.de.html")));
+                .andExpect(jsonPath("$.guidelinesUrl").value("https://watchguru.moonwiselabs.com/community-guidelines.de"));
         as(alice, get("/api/v1/social/me").header(HttpHeaders.ACCEPT_LANGUAGE, "fr"))
-                .andExpect(jsonPath("$.guidelinesUrl").value(org.hamcrest.Matchers.endsWith("COMMUNITY-GUIDELINES.html")));
+                .andExpect(jsonPath("$.guidelinesUrl").value("https://watchguru.moonwiselabs.com/community-guidelines"));
         as(alice, get("/api/v1/social/me"))
-                .andExpect(jsonPath("$.guidelinesUrl").value(org.hamcrest.Matchers.endsWith("COMMUNITY-GUIDELINES.html")));
+                .andExpect(jsonPath("$.guidelinesUrl").value("https://watchguru.moonwiselabs.com/community-guidelines"));
     }
 
     @Test

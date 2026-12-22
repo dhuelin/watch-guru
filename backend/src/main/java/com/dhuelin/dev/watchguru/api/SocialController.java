@@ -56,13 +56,16 @@ public class SocialController {
      * The guidelines in the app's language where a translation exists. The
      * language is the request's as ContentLanguage reads it, so it must also
      * be one of watch-guru.catalog.content-languages (it is: de):
-     * {@code COMMUNITY-GUIDELINES.html} becomes {@code COMMUNITY-GUIDELINES.de.html}.
+     * {@code …/community-guidelines} becomes {@code …/community-guidelines.de}
+     * (#99), and an older {@code COMMUNITY-GUIDELINES.html} becomes
+     * {@code COMMUNITY-GUIDELINES.de.html}.
      */
     private String guidelinesUrl(String url) {
         return language.ofCurrentRequest()
                 .filter(GUIDELINE_LANGUAGES::contains)
-                .filter(l -> url.endsWith(".html"))
-                .map(l -> url.substring(0, url.length() - ".html".length()) + "." + l + ".html")
+                .map(l -> url.endsWith(".html")
+                        ? url.substring(0, url.length() - ".html".length()) + "." + l + ".html"
+                        : url + "." + l)
                 .orElse(url);
     }
 

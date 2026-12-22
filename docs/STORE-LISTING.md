@@ -372,7 +372,7 @@ match something else and it is easier to check against one list.
 
 | Field | Value |
 |---|---|
-| Privacy policy | `https://dhuelin.github.io/watch-guru/PRIVACY.html` — GitHub Pages serving `docs/`, which needs **Settings → Pages → Deploy from a branch → `main` → `/docs`** turned on once, and `docs/PRIVACY.md` merged to `main` first. |
+| Privacy policy | `https://watchguru.moonwiselabs.com/privacy`, served by `website/` (#99) from `docs/PRIVACY.md`. The old `https://dhuelin.github.io/watch-guru/PRIVACY.html` forwards there while GitHub Pages stays on. |
 | Account deletion | The same page's **Deleting your account and your data** section. Play accepts an anchor on the privacy policy when deletion is also available in-app, which it is. |
 | Support email | `support@moonwiselabs.com` — shown publicly on the listing, and the same address the privacy policy gives. The Moonwise Labs address since December 2026; the Play account itself stays on `support@huelin.dev`. |
 
@@ -550,8 +550,8 @@ verifications, in Google's order, each gating the next:
 ### 4. Publish the privacy policy
 
 [`PRIVACY.md`](PRIVACY.md) names the operator as `Huelin.dev`, which must
-match the developer name Google verified, and is published on GitHub Pages at
-<https://dhuelin.github.io/watch-guru/PRIVACY.html>. Both the Play listing and the
+match the developer name Google verified, and is published by `website/` at
+<https://watchguru.moonwiselabs.com/privacy> (#99). Both the Play listing and the
 OAuth consent screen want it, so it has to exist before either.
 
 ### 5. The upload key

@@ -1,0 +1,116 @@
+// The privacy policy and community guidelines as pages of this site (#99).
+// docs/*.md stays the one source; `node tools/build-pages.js` writes
+// public/*.html from it, and test/pages.test.js fails when they differ.
+// Only the Markdown those documents use: headings, paragraphs, "- " lists
+// (continued by indented lines), **bold**, *italic*, `code`, [links](https://…)
+// and HTML comments, which are dropped. Pure, no Worker or Node APIs.
+
+import { escape } from "./render.js";
+
+/** The documents, the page each becomes, and its language. */
+export const PAGES = [
+  { source: "PRIVACY.md", page: "privacy.html", lang: "en" },
+  { source: "COMMUNITY-GUIDELINES.md", page: "community-guidelines.html", lang: "en",
+    other: { href: "/community-guidelines.de", label: "Deutsch", lang: "de" } },
+  { source: "COMMUNITY-GUIDELINES.de.md", page: "community-guidelines.de.html", lang: "de",
+    other: { href: "/community-guidelines", label: "English", lang: "en" } },
+];
+
+/** An anchor id as GitHub and kramdown make it, so old #links keep working. */
+export function slug(text) {
+  return text.toLowerCase().trim()
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .replace(/\s/g, "-");
+}
+
+/** Inline Markdown to HTML; everything else is escaped. */
+export function inline(text) {
+  const parts = [];
+  // Code spans first, so nothing inside them is read as Markdown.
+  const pattern = /`([^`]+)`|\[([^\]]+)\]\((https:\/\/[^)\s"'<>]+)\)|\*\*(.+?)\*\*|\*(.+?)\*/g;
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    parts.push(escape(text.slice(last, match.index)));
+    const [, code, label, href, bold, italic] = match;
+    if (code !== undefined) parts.push(`<code>${escape(code)}</code>`);
+    else if (label !== undefined) parts.push(`<a href="${escape(href)}">${inline(label)}</a>`);
+    else if (bold !== undefined) parts.push(`<strong>${inline(bold)}</strong>`);
+    else parts.push(`<em>${inline(italic)}</em>`);
+    last = match.index + match[0].length;
+  }
+  parts.push(escape(text.slice(last)));
+  return parts.join("");
+}
+
+/** The document's title (front matter) and its body as HTML. */
+export function markdown(source) {
+  let text = source.replace(/\r\n/g, "\n");
+  let title = "Watch Guru";
+  const front = /^---\n([\s\S]*?)\n---\n/.exec(text);
+  if (front) {
+    const line = /^title:\s*(.+)$/m.exec(front[1]);
+    if (line) title = line[1].trim();
+    text = text.slice(front[0].length);
+  }
+  text = text.replace(/<!--[\s\S]*?-->/g, "");
+
+  const html = [];
+  let paragraph = [];
+  let list = null; // items, each an array of lines
+  const flushParagraph = () => {
+    if (paragraph.length) html.push(`<p>${inline(paragraph.join(" "))}</p>`);
+    paragraph = [];
+  };
+  const flushList = () => {
+    if (list) html.push(`<ul>\n${list.map((item) => `<li>${inline(item.join(" "))}</li>`).join("\n")}\n</ul>`);
+    list = null;
+  };
+  for (const raw of text.split("\n")) {
+    const line = raw.trimEnd();
+    const heading = /^(#{1,4})\s+(.+)$/.exec(line);
+    if (heading) {
+      flushParagraph(); flushList();
+      const level = heading[1].length;
+      const content = heading[2].trim();
+      html.push(level === 1 ? `<h1>${inline(content)}</h1>` : `<h${level} id="${escape(slug(content))}">${inline(content)}</h${level}>`);
+    } else if (/^- /.test(line)) {
+      flushParagraph();
+      list ??= [];
+      list.push([line.slice(2).trim()]);
+    } else if (list && /^\s{2,}\S/.test(line)) {
+      list[list.length - 1].push(line.trim());
+    } else if (line.trim() === "") {
+      flushParagraph(); flushList();
+    } else {
+      flushList();
+      paragraph.push(line.trim());
+    }
+  }
+  flushParagraph(); flushList();
+  return { title, body: html.join("\n") };
+}
+
+/** A whole page, in the site's look. */
+export function page(source, { lang, other }) {
+  const { title, body } = markdown(source);
+  const switcher = other
+    ? `<p class="lang"><a href="${escape(other.href)}" hreflang="${escape(other.lang)}" lang="${escape(other.lang)}">${escape(other.label)}</a></p>\n`
+    : "";
+  return `<!doctype html>
+<html lang="${escape(lang)}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escape(title)}</title>
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="/icon.png">
+</head>
+<body>
+<main class="document">
+<!-- Generated from docs/ by website/tools/build-pages.js. Edit the Markdown, not this file. -->
+${switcher}${body}
+</main>
+</body>
+</html>
+`;
+}
