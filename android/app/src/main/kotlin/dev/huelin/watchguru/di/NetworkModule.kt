@@ -11,6 +11,7 @@ import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.api.apis.AppConfigControllerApi
 import dev.huelin.watchguru.api.apis.AuthenticationApi
+import dev.huelin.watchguru.api.apis.ExportControllerApi
 import dev.huelin.watchguru.api.apis.ImportControllerApi
 import dev.huelin.watchguru.api.apis.MeControllerApi
 import dev.huelin.watchguru.api.apis.MediaServerControllerApi
@@ -229,6 +230,7 @@ object NetworkModule {
     @Provides @Singleton
     fun plexAccountApi(retrofit: Retrofit): PlexAccountControllerApi = retrofit.create()
     @Provides @Singleton fun importApi(retrofit: Retrofit): ImportControllerApi = retrofit.create()
+    @Provides @Singleton fun exportApi(retrofit: Retrofit): ExportControllerApi = retrofit.create()
     @Provides @Singleton
     fun notificationApi(retrofit: Retrofit): NotificationControllerApi = retrofit.create()
     @Provides @Singleton fun socialApi(retrofit: Retrofit): SocialControllerApi = retrofit.create()

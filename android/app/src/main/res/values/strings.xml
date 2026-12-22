@@ -1116,4 +1116,10 @@
     <string name="tip_library_title">Change several at once</string>
     <string name="tip_library_message">Touch &amp; hold a title to select it, then tap more and change them together.</string>
     <string name="cd_close_tip">Close tip</string>
+    <!-- Settings: Export my data (#329). -->
+    <string name="export_data">Export my data</string>
+    <string name="export_data_failed">Couldn\'t export your data</string>
+    <string name="export_data_too_soon">You just exported your data. Please try again in a few minutes.</string>
+    <string name="export_data_offline">Check your connection and try again.</string>
+    <string name="export_data_detail">A ZIP file with your history, library, lists and ratings, which Watch Guru and other apps can import.</string>
 </resources>
