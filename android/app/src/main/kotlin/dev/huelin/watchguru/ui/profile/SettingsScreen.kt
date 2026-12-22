@@ -95,6 +95,7 @@ fun SettingsScreen(
     onOpenImport: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenMyServices: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
     signIn: SignInViewModel,
     viewModel: ProfileViewModel,
     ads: AdsViewModel = hiltViewModel(),
@@ -291,6 +292,8 @@ fun SettingsScreen(
                         tint = TileColors.grey,
                     )
                 }
+
+                HelpSection(onOpenDiagnostics = onOpenDiagnostics)
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 

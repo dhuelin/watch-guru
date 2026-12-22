@@ -22,6 +22,11 @@ final class AppUpdate {
 
     private(set) var need: Need = .none
 
+    /// The App Store page the backend names, once it does. Help & feedback's
+    /// "Rate Watch Guru" (#328) shows only with one: the search fallback has
+    /// no review page.
+    private(set) var storeURL: URL?
+
     /// Where the suggestion's Update button goes, while one is showing.
     var recommendedStoreURL: URL? {
         if case .recommended(_, let storeURL) = need { storeURL } else { nil }
@@ -55,6 +60,7 @@ final class AppUpdate {
         defer { checking = false }
         guard let config = await sessions.appConfig() else { return }
         lastCheck = .now
+        storeURL = config.ios.storeUrl.flatMap(URL.init(string:))
         need = Self.need(
             for: config.ios,
             current: currentVersion,

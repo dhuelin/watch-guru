@@ -58,6 +58,7 @@ object Routes {
     const val NOTIFICATIONS = "notifications"
     const val MY_SERVICES = "my-services"
     const val SETTINGS = "settings"
+    const val DIAGNOSTICS = "settings/diagnostics"
 
     /** Custom lists (#256), under Library. */
     const val LISTS = "library/lists"
