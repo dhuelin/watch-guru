@@ -80,12 +80,18 @@ class WatchGuruRepository(
     private val imports: ImportControllerApi,
     private val notifications: NotificationControllerApi,
     private val io: CoroutineDispatcher,
+    /** Told about connections and syncs, for analytics (docs/ANALYTICS.md). */
+    private val usage: UsageReporter = UsageReporter.NONE,
 ) {
 
     suspend fun profile(): ApiResult<UserResponse> = call { me.getProfile() }
 
     suspend fun updateProfile(update: UpdateProfile): ApiResult<UserResponse> =
-        call { me.updateProfile(update) }
+        call { me.updateProfile(update) }.also { result ->
+            if (result is ApiResult.Success && update.region != null) {
+                usage.log(UsageEvent.settingsChanged(UsageEvent.Setting.REGION))
+            }
+        }
 
     suspend fun deleteAccount(): ApiResult<Unit> = call { me.deleteAccount() }
 
@@ -213,7 +219,15 @@ class WatchGuruRepository(
     suspend fun stats(
         months: Int = 12,
         period: WatchHistoryControllerApi.PeriodGetStats = WatchHistoryControllerApi.PeriodGetStats.ALL_TIME,
-    ): ApiResult<WatchStats> = call { history.getStats(months, period) }
+    ): ApiResult<WatchStats> = call { history.getStats(months, period) }.also { result ->
+        // All time, every status: the size of the library, as a bucket.
+        if (result is ApiResult.Success && period == WatchHistoryControllerApi.PeriodGetStats.ALL_TIME) {
+            usage.setProperty(
+                UsageEvent.UserProperty.LIBRARY_SIZE,
+                UsageEvent.Bucket.count(result.value.byStatus.values.sum().toInt()),
+            )
+        }
+    }
 
     /**
      * One page of viewing history, newest first.
@@ -272,7 +286,10 @@ class WatchGuruRepository(
 
     /** Whether a media server is connected, and what it has sent lately. */
     suspend fun mediaServerStatus(service: String): ApiResult<MediaServerStatusResponse> =
-        call { servers.getMediaServerStatus(service) }
+        call { servers.getMediaServerStatus(service) }.also { result ->
+            val counted = UsageEvent.Service.ofSlug(service)
+            if (result is ApiResult.Success && counted != null) usage.noteConnection(counted, result.value.connected)
+        }
 
     /**
      * Connects, or reconnects, a media server.
@@ -290,13 +307,16 @@ class WatchGuruRepository(
         accountName: String?,
     ): ApiResult<MediaServerConnectionResponse> = call {
         servers.connectMediaServer(service, ConnectMediaServer(accountName = accountName?.trim()?.ifBlank { null }))
-    }
+    }.also { result -> if (result is ApiResult.Success) connected(UsageEvent.Service.ofSlug(service), true) }
 
     suspend fun disconnectMediaServer(service: String): ApiResult<Unit> =
         call { servers.disconnectMediaServer(service) }
+            .also { result -> if (result is ApiResult.Success) connected(UsageEvent.Service.ofSlug(service), false) }
 
     /** Whether Trakt is connected, and what its last few syncs did. */
-    suspend fun traktStatus(): ApiResult<TraktStatusResponse> = call { trakt.getTraktStatus() }
+    suspend fun traktStatus(): ApiResult<TraktStatusResponse> = call { trakt.getTraktStatus() }.also { result ->
+        if (result is ApiResult.Success) usage.noteConnection(UsageEvent.Service.TRAKT, result.value.connected)
+    }
 
     /**
      * Starts an authorisation and returns where to send the user.
@@ -312,12 +332,17 @@ class WatchGuruRepository(
      * session: the server connects Trakt only for the account that started it.
      */
     suspend fun completeTrakt(code: String, state: String): ApiResult<TraktStatusResponse> =
-        call { trakt.completeTrakt(CompleteTrakt(code = code, state = state)) }
+        call { trakt.completeTrakt(CompleteTrakt(code = code, state = state)) }.also { result ->
+            if (result is ApiResult.Success && result.value.connected) connected(UsageEvent.Service.TRAKT, true)
+        }
 
     /** Reads everything watched since the last sync, now. */
-    suspend fun syncTrakt(): ApiResult<SyncResultResponse> = call { trakt.syncTrakt() }
+    suspend fun syncTrakt(): ApiResult<SyncResultResponse> =
+        call { trakt.syncTrakt() }.counted(UsageEvent.Service.TRAKT, UsageEvent.SyncKind.NOW)
 
-    suspend fun disconnectTrakt(): ApiResult<Unit> = call { trakt.disconnectTrakt() }
+    suspend fun disconnectTrakt(): ApiResult<Unit> = call { trakt.disconnectTrakt() }.also { result ->
+        if (result is ApiResult.Success) connected(UsageEvent.Service.TRAKT, false)
+    }
 
     /**
      * Turns two-way Watchlist sync with Trakt on or off (#305). Turning it on
@@ -333,7 +358,9 @@ class WatchGuruRepository(
 
     /** Whether a Plex account is signed in, and what its last few syncs did. */
     suspend fun plexAccountStatus(): ApiResult<PlexAccountStatusResponse> =
-        call { plex.getPlexAccountStatus() }
+        call { plex.getPlexAccountStatus() }.also { result ->
+            if (result is ApiResult.Success) usage.noteConnection(UsageEvent.Service.PLEX_ACCOUNT, result.value.connected)
+        }
 
     /** Starts a Plex sign-in and returns where to approve it. */
     suspend fun authorizePlexAccount(): ApiResult<PlexAuthorizationResponse> =
@@ -345,14 +372,40 @@ class WatchGuruRepository(
      * only for the account that started it.
      */
     suspend fun completePlexAccount(state: String, pinId: Long, code: String): ApiResult<PlexAccountStatusResponse> =
-        call { plex.completePlexAccount(CompletePlex(code = code, pinId = pinId, state = state)) }
+        call { plex.completePlexAccount(CompletePlex(code = code, pinId = pinId, state = state)) }.also { result ->
+            // Not yet approved comes back as not connected: nothing to count.
+            if (result is ApiResult.Success && result.value.connected) connected(UsageEvent.Service.PLEX_ACCOUNT, true)
+        }
 
-    suspend fun syncPlexAccount(): ApiResult<SyncResultResponse> = call { plex.syncPlexAccount() }
+    suspend fun syncPlexAccount(): ApiResult<SyncResultResponse> =
+        call { plex.syncPlexAccount() }.counted(UsageEvent.Service.PLEX_ACCOUNT, UsageEvent.SyncKind.NOW)
 
     /** Reads the whole Plex history again, in the background (#187). */
-    suspend fun fullSyncPlexAccount(): ApiResult<SyncResultResponse> = call { plex.fullSyncPlexAccount() }
+    suspend fun fullSyncPlexAccount(): ApiResult<SyncResultResponse> =
+        call { plex.fullSyncPlexAccount() }.counted(UsageEvent.Service.PLEX_ACCOUNT, UsageEvent.SyncKind.FULL)
 
-    suspend fun disconnectPlexAccount(): ApiResult<Unit> = call { plex.disconnectPlexAccount() }
+    suspend fun disconnectPlexAccount(): ApiResult<Unit> = call { plex.disconnectPlexAccount() }.also { result ->
+        if (result is ApiResult.Success) connected(UsageEvent.Service.PLEX_ACCOUNT, false)
+    }
+
+    /** Counts a (dis)connection and keeps `connected_services` in step. */
+    private fun connected(service: UsageEvent.Service?, connected: Boolean) {
+        service ?: return
+        usage.log(if (connected) UsageEvent.serviceConnected(service) else UsageEvent.serviceDisconnected(service))
+        usage.noteConnection(service, connected)
+    }
+
+    private fun ApiResult<SyncResultResponse>.counted(
+        service: UsageEvent.Service,
+        kind: UsageEvent.SyncKind,
+    ): ApiResult<SyncResultResponse> = also { result ->
+        when (result) {
+            is ApiResult.Success ->
+                usage.log(UsageEvent.syncRun(service, kind, result.value.imported, result.value.running == true))
+            // Every caller shows "That sync did not work" for this.
+            is ApiResult.Failure -> usage.log(UsageEvent.errorShown(UsageEvent.ErrorArea.SYNC))
+        }
+    }
 
     /**
      * Says what a file would do, without doing any of it.
@@ -407,6 +460,7 @@ class WatchGuruRepository(
     /** The global switch. Off here beats any per-series setting. */
     suspend fun setNotificationsEnabled(enabled: Boolean): ApiResult<NotificationSettingsResponse> =
         call { notifications.updateNotificationSettings(UpdateNotificationSettings(enabled = enabled)) }
+            .countedAsSetting()
 
     /**
      * Whether one series may produce new-episode notifications.
@@ -423,7 +477,11 @@ class WatchGuruRepository(
                 titleId = titleId,
                 updateSeriesNotification = UpdateSeriesNotification(newEpisodes = newEpisodes),
             )
-        }
+        }.countedAsSetting()
+
+    private fun ApiResult<NotificationSettingsResponse>.countedAsSetting() = also { result ->
+        if (result is ApiResult.Success) usage.log(UsageEvent.settingsChanged(UsageEvent.Setting.NOTIFICATIONS))
+    }
 
     /**
      * Runs one call on the IO dispatcher.

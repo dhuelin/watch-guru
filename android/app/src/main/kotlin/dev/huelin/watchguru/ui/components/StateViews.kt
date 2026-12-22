@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -25,7 +26,9 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.SearchOff
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.analytics.rememberUsageLog
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.UsageEvent
 
 /**
  * A state that fills the screen: empty, or failed.
@@ -93,6 +96,13 @@ fun ErrorView(
         is ApiResult.Failure.Offline, is ApiResult.Failure.Upstream -> Icons.Outlined.CloudOff
         is ApiResult.Failure.NotFound -> Icons.Outlined.SearchOff
         is ApiResult.Failure.Unauthorised, is ApiResult.Failure.Unexpected -> Icons.Outlined.ErrorOutline
+    }
+
+    // A screen that could not load. "Not available" is an answer, not an
+    // error, so it is not counted.
+    val count = rememberUsageLog()
+    LaunchedEffect(failure) {
+        if (failure !is ApiResult.Failure.NotFound) count(UsageEvent.errorShown(UsageEvent.ErrorArea.NETWORK))
     }
 
     FullScreenMessage(

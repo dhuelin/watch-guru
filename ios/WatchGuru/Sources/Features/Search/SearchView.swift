@@ -169,12 +169,18 @@ struct SearchView: View {
         .navigationDestination(for: ProviderTitle.self) { title in
             ProviderTitleView(title: title)
                 // Opening a result counts as a search worth remembering.
-                .onAppear { remember(model.query) }
+                .onAppear {
+                    remember(model.query)
+                    model.opened(title)
+                }
         }
         .navigationDestination(item: $opened) { title in
             ProviderTitleView(title: title)
                 .zoomTransition(from: title, in: zoom, enabled: openedFromPreview)
-                .onAppear { remember(model.query) }
+                .onAppear {
+                    remember(model.query)
+                    model.opened(title)
+                }
         }
     }
 

@@ -45,5 +45,10 @@ struct FailureView: View {
             actionTitle: retry == nil ? nil : String(localized: "Retry"),
             action: retry
         )
+        // A screen that could not load. "Not available" is an answer, not
+        // an error, so it is not counted.
+        .onAppear {
+            if failure != .notFound { UsageAnalytics.log(.errorShown(.network)) }
+        }
     }
 }

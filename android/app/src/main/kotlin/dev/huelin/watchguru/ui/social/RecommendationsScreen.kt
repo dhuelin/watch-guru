@@ -46,6 +46,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,6 +58,8 @@ import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.analytics.rememberUsageLog
+import dev.huelin.watchguru.data.UsageEvent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +69,7 @@ fun RecommendationsScreen(
     onOpenUser: (String) -> Unit,
     viewModel: RecommendationsViewModel = hiltViewModel(),
 ) {
+    val count = rememberUsageLog()
     val items by viewModel.items.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     val reported by viewModel.reported.collectAsStateWithLifecycle()
@@ -111,7 +116,10 @@ fun RecommendationsScreen(
                     }
                     RecommendationRow(
                         item = item,
-                        onOpenTitle = { onOpenTitle(item.titleId) },
+                        onOpenTitle = {
+                            count(UsageEvent.recommendationOpened(UsageEvent.RecommendationSource.FRIEND))
+                            onOpenTitle(item.titleId)
+                        },
                         onOpenPerson = { onOpenUser(item.handle) },
                         onDismiss = { viewModel.dismiss(item) },
                         onReport = { reporting = item.id },
@@ -162,10 +170,8 @@ private fun RecommendationRow(
         System.currentTimeMillis(),
         DateUtils.MINUTE_IN_MILLIS,
     ).toString()
+    val openLabel = stringResource(R.string.social_feed_open_title)
     ListItem(
-        headlineContent = {
-            Text(stringResource(R.string.social_recommended_by, item.name, title), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        },
         supportingContent = {
             Column {
                 item.note?.let {
@@ -210,11 +216,15 @@ private fun RecommendationRow(
                 MoreMenu(menu = menu, onOpen = { menu = true }, onClose = { menu = false }, onDismiss = onDismiss, onReport = onReport)
             }
         },
-        modifier = Modifier.clickable(
-            onClickLabel = stringResource(R.string.social_feed_open_title),
-            role = Role.Button,
-            onClick = onOpenTitle,
-        ),
+        onClick = onOpenTitle,
+        modifier = Modifier.semantics {
+            // The ListItem's own click has no label or role; these merge into it.
+            role = Role.Button
+            onClick(label = openLabel, action = null)
+        },
+        content = {
+            Text(stringResource(R.string.social_recommended_by, item.name, title), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        },
     )
 }
 

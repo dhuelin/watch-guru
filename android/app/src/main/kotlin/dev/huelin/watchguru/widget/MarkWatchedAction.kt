@@ -7,6 +7,7 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.updateAll
 import dev.huelin.watchguru.data.OfflineRepository.Written
+import dev.huelin.watchguru.data.UsageEvent
 
 /**
  * Marking the next episode watched, from the home screen.
@@ -30,7 +31,7 @@ class MarkWatchedAction : ActionCallback {
         val titleId = parameters[TitleId] ?: return
 
         val written = context.widgetDependencies().offline()
-            .markEpisodeWatched(episodeId = episodeId, titleId = titleId)
+            .markEpisodeWatched(episodeId = episodeId, titleId = titleId, source = UsageEvent.EpisodeSource.WIDGET)
 
         // Redrawn on success and on a queued write alike: both mean this
         // episode is done as far as the user is concerned, and leaving it on

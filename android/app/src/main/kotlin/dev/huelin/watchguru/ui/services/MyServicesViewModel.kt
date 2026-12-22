@@ -9,6 +9,8 @@ import dev.huelin.watchguru.data.MyServices
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.pickableServices
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.analytics.Analytics
+import dev.huelin.watchguru.data.UsageEvent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +33,7 @@ import javax.inject.Inject
 class MyServicesViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
     private val services: MyServices,
+    private val analytics: Analytics,
 ) : ViewModel() {
 
     private val _all = MutableStateFlow<UiState<List<StreamingServiceResponse>>>(UiState.Loading)
@@ -58,5 +61,6 @@ class MyServicesViewModel @Inject constructor(
     fun toggle(id: Long) {
         val current = services.selected.value
         services.save(if (id in current) current - id else current + id)
+        analytics.log(UsageEvent.settingsChanged(UsageEvent.Setting.STREAMING_SERVICES))
     }
 }

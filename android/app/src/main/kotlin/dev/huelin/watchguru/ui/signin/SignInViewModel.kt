@@ -25,6 +25,7 @@ import dev.huelin.watchguru.data.SessionEvents
 import dev.huelin.watchguru.data.SessionRepository
 import dev.huelin.watchguru.data.SignInNonce
 import dev.huelin.watchguru.data.TokenStore
+import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.WatchGuruRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -209,7 +210,7 @@ class SignInViewModel @Inject constructor(
                 val result = exchange(
                     callback.idToken,
                     nonce,
-                    method = "apple",
+                    method = UsageEvent.SignInMethod.APPLE,
                     failure = R.string.signin_apple_no_session,
                 )
                 // Apple sends the name on the first sign-in only, and never in
@@ -234,21 +235,24 @@ class SignInViewModel @Inject constructor(
     private suspend fun exchange(
         providerToken: String,
         nonce: SignInNonce,
-        method: String = "google",
+        method: UsageEvent.SignInMethod = UsageEvent.SignInMethod.GOOGLE,
         @StringRes failure: Int = R.string.signin_google_no_session,
     ): AuthState =
         when (val result = sessions.exchange(providerToken, nonce.raw)) {
             is ApiResult.Success -> {
-                tokens.save(result.value)
+                tokens.save(result.value.tokens)
                 registerDevice()
-                analytics.signedIn(method = method)
+                analytics.signedIn(method = method, newAccount = result.value.newAccount)
                 AuthState.SignedIn
             }
             // The provider accepted the user, we did not. Almost always a
             // configuration mismatch -- the client id the token was minted
             // for is not in the backend's audience list -- so the message says
             // "couldn't sign you in", not "wrong password".
-            is ApiResult.Failure -> AuthState.Failed(failure)
+            is ApiResult.Failure -> {
+                analytics.logOnceConsented(UsageEvent.errorShown(UsageEvent.ErrorArea.SIGN_IN))
+                AuthState.Failed(failure)
+            }
         }
 
     /**

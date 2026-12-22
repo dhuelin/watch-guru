@@ -20,8 +20,9 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,7 +72,7 @@ fun RegionPickerDialog(
     val regions = remember { Regions.all() }
     var query by rememberSaveable { mutableStateOf("") }
     val matches = remember(regions, query) { Regions.search(regions, query) }
-    val deviceRegion = Locale.getDefault().country
+    val deviceRegion = LocalLocale.current.platformLocale.country
     val suggested = remember(regions, currentRegion, deviceRegion) {
         Regions.suggested(regions, currentRegion, deviceRegion)
     }
@@ -84,7 +86,10 @@ fun RegionPickerDialog(
         onDismissRequest = onDismiss,
         // Straight to full height: the keyboard takes the bottom half, and a
         // half-open sheet would leave room for two rows.
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
     ) {
         Text(
             stringResource(R.string.region_picker_title),
@@ -163,7 +168,6 @@ private fun RegionRow(region: Regions.Region, selected: Boolean, onClick: () -> 
                 modifier = Modifier.clearAndSetSemantics {},
             )
         },
-        headlineContent = { Text(region.name) },
         trailingContent = {
             if (selected) {
                 Icon(Icons.Outlined.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -175,5 +179,6 @@ private fun RegionRow(region: Regions.Region, selected: Boolean, onClick: () -> 
             // already made.
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { this.selected = selected },
+        content = { Text(region.name) },
     )
 }

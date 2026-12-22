@@ -85,7 +85,6 @@ fun PersonRow(
     modifier: Modifier = Modifier,
 ) {
     ListItem(
-        headlineContent = { Text(user.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             val handle = stringResource(R.string.social_handle, user.handle)
             Text(
@@ -97,6 +96,7 @@ fun PersonRow(
         leadingContent = { Avatar(user.name, user.handle) },
         trailingContent = trailing,
         modifier = if (onClick != null) modifier.clickable(onClick = onClick) else modifier,
+        content = { Text(user.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     )
 }
 

@@ -8,3 +8,31 @@ updates:
       interval: weekly
     # Updates go through dev like everything else.
     target-branch: dev
+
+  # The Android app's Gradle dependencies (android/gradle/libs.versions.toml),
+  # into dev, at most two PRs a week. "build" is what has to move together:
+  # AGP, Kotlin (and its Compose compiler plugin), KSP and the Compose BOM,
+  # where one bump without the others breaks the build. "libraries" is the
+  # rest, which can usually go on its own.
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    target-branch: dev
+    groups:
+      build:
+        patterns:
+          - "com.android*"
+          # Kotlin and its plugins, not kotlinx (coroutines, serialization).
+          - "org.jetbrains.kotlin:*"
+          - "org.jetbrains.kotlin.*"
+          - "com.google.devtools.ksp*"
+          - "androidx.compose*"
+        update-types: ["minor", "patch"]
+      libraries:
+        patterns:
+          - "*"
+        update-types: ["minor", "patch"]
+    # Major versions stay out of the weekly groups: they change APIs (AGP 9,
+    # Retrofit 3, OkHttp 5), so each comes as a PR of its own. Not ignored:
+    # the Compose BOM is versioned by date, so every new year looks "major".

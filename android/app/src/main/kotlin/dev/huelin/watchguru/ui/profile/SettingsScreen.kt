@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.DeleteForever
@@ -33,6 +33,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -68,8 +69,6 @@ import dev.huelin.watchguru.ui.components.IconTile
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.findActivity
 import dev.huelin.watchguru.ui.signin.SignInViewModel
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.IconButton
 
 /**
  * Everything on the profile that is a setting rather than about what the
@@ -168,7 +167,6 @@ fun SettingsScreen(
                 // app shows, so its value is the supporting line: the row says
                 // which country it is set to without being opened.
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.region_label)) },
                     supportingContent = {
                         Text(
                             stringResource(
@@ -185,7 +183,9 @@ fun SettingsScreen(
                             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
                         }
                     },
-                    modifier = Modifier.clickable(enabled = !savingRegion) { choosingRegion = true },
+                    onClick = { choosingRegion = true },
+                    enabled = !savingRegion,
+                    content = { Text(stringResource(R.string.region_label)) },
                 )
                 NavRow(
                     icon = Icons.Outlined.Subscriptions,
@@ -292,19 +292,13 @@ fun SettingsScreen(
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.action_sign_out)) },
                     leadingContent = {
                         Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null)
                     },
-                    modifier = Modifier.clickable(onClick = signIn::signOut),
+                    onClick = signIn::signOut,
+                    content = { Text(stringResource(R.string.action_sign_out)) },
                 )
                 ListItem(
-                    headlineContent = {
-                        Text(
-                            text = stringResource(R.string.action_delete_account),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    },
                     supportingContent = { Text(stringResource(R.string.delete_account_footer)) },
                     leadingContent = {
                         Icon(
@@ -313,7 +307,13 @@ fun SettingsScreen(
                             tint = MaterialTheme.colorScheme.error,
                         )
                     },
-                    modifier = Modifier.clickable { confirmingDelete = true },
+                    onClick = { confirmingDelete = true },
+                    content = {
+                        Text(
+                            text = stringResource(R.string.action_delete_account),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    },
                 )
 
                 Text(

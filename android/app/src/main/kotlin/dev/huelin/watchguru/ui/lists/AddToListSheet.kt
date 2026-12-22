@@ -1,8 +1,6 @@
 package dev.huelin.watchguru.ui.lists
 
 import android.widget.Toast
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Add
@@ -23,8 +22,9 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,7 +84,11 @@ private fun AddToListSheet(viewModel: AddToListViewModel, onClose: () -> Unit) {
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState()) {
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
+    ) {
         Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
             Text(
                 text = stringResource(R.string.lists_add_to_list),
@@ -90,10 +96,11 @@ private fun AddToListSheet(viewModel: AddToListViewModel, onClose: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             ListItem(
-                headlineContent = { Text(stringResource(R.string.lists_new)) },
+                onClick = { creating = true },
                 leadingContent = { Icon(Icons.Outlined.Add, contentDescription = null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.clickable(role = Role.Button) { creating = true },
+                modifier = Modifier.semantics { role = Role.Button },
+                content = { Text(stringResource(R.string.lists_new)) },
             )
             HorizontalDivider()
             when (val state = lists) {
@@ -130,7 +137,6 @@ private fun AddToListSheet(viewModel: AddToListViewModel, onClose: () -> Unit) {
 private fun ListChoice(list: ListSummaryResponse, busy: Boolean, onToggle: () -> Unit) {
     val isOn = list.containsTitle == true
     ListItem(
-        headlineContent = { Text(list.name) },
         supportingContent = {
             Text(pluralStringResource(R.plurals.lists_title_count, list.itemCount, list.itemCount))
         },
@@ -144,5 +150,6 @@ private fun ListChoice(list: ListSummaryResponse, busy: Boolean, onToggle: () ->
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         // A checkbox to TalkBack: "ticked" or "not ticked", and a tap toggles.
         modifier = Modifier.toggleable(value = isOn, enabled = !busy, role = Role.Checkbox, onValueChange = { onToggle() }),
+        content = { Text(list.name) },
     )
 }

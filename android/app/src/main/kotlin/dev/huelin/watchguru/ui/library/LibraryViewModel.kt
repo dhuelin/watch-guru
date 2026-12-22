@@ -7,6 +7,7 @@ import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.CollectionLayout
 import dev.huelin.watchguru.data.LayoutStore
 import dev.huelin.watchguru.data.OfflineRepository
@@ -103,7 +104,12 @@ class LibraryViewModel @Inject constructor(
             // Queued is a success for the purposes of the undo snackbar: the
             // row is gone locally and the removal will reach the server. Only a
             // refusal puts it back.
-            if (repository.removeFromLibrary(item.id) is OfflineRepository.Written.Failed) {
+            val written = repository.removeFromLibrary(
+                item.id,
+                UsageEvent.MediaType.of(item.title.titleType.value),
+                wasOnWatchlist = item.status == WatchlistItemResponse.Status.WATCHLIST,
+            )
+            if (written is OfflineRepository.Written.Failed) {
                 _items.value = UiState.Content(before)
             }
         }
@@ -160,7 +166,10 @@ class LibraryViewModel @Inject constructor(
             val update = UpdateWatchlistItem(status = UpdateWatchlistItem.Status.valueOf(status.status.name))
             var refused = false
             for (item in changing) {
-                if (repository.updateLibraryItem(item.id, update) is OfflineRepository.Written.Failed) refused = true
+                val written = repository.updateLibraryItem(
+                    item.id, update, UsageEvent.MediaType.of(item.title.titleType.value), UsageEvent.AddSource.LIBRARY,
+                )
+                if (written is OfflineRepository.Written.Failed) refused = true
             }
             if (refused) refresh()
         }

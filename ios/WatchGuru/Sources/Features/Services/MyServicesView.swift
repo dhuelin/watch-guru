@@ -72,6 +72,7 @@ struct MyServicesView: View {
             selected.insert(id)
         }
         session.myServices.save(selected)
+        UsageAnalytics.log(.settingsChanged(.streamingServices))
     }
 
     private func load() async {

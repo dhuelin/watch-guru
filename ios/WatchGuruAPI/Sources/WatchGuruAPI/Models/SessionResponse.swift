@@ -11,13 +11,15 @@ public struct SessionResponse: Sendable, Codable, Hashable {
 
     public var accessToken: String
     public var expiresIn: Int64
+    public var newAccount: Bool?
     public var refreshToken: String
     public var refreshTokenExpiresAt: Date
     public var tokenType: String
 
-    public init(accessToken: String, expiresIn: Int64, refreshToken: String, refreshTokenExpiresAt: Date, tokenType: String) {
+    public init(accessToken: String, expiresIn: Int64, newAccount: Bool? = nil, refreshToken: String, refreshTokenExpiresAt: Date, tokenType: String) {
         self.accessToken = accessToken
         self.expiresIn = expiresIn
+        self.newAccount = newAccount
         self.refreshToken = refreshToken
         self.refreshTokenExpiresAt = refreshTokenExpiresAt
         self.tokenType = tokenType
@@ -26,6 +28,7 @@ public struct SessionResponse: Sendable, Codable, Hashable {
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case accessToken
         case expiresIn
+        case newAccount
         case refreshToken
         case refreshTokenExpiresAt
         case tokenType
@@ -37,6 +40,7 @@ public struct SessionResponse: Sendable, Codable, Hashable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(accessToken, forKey: .accessToken)
         try container.encode(expiresIn, forKey: .expiresIn)
+        try container.encodeIfPresent(newAccount, forKey: .newAccount)
         try container.encode(refreshToken, forKey: .refreshToken)
         try container.encode(refreshTokenExpiresAt, forKey: .refreshTokenExpiresAt)
         try container.encode(tokenType, forKey: .tokenType)

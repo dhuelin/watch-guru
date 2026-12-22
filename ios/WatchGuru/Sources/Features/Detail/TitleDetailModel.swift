@@ -186,12 +186,14 @@ final class TitleDetailModel {
         var offer: CatchUpOffer?
         catchUpOffer = nil
         if episode.watched {
-            succeeded = await offline.unmarkEpisode(episodeId: episode.id) == .sent
+            let written = await offline.unmarkEpisode(episodeId: episode.id)
+            succeeded = written == .sent
+            if case .failed = written {} else { UsageAnalytics.log(.episodeUnwatched) }
         } else {
             // Counted before the write, from the list the user is looking at:
             // a queued mark has no fresh list to count from afterwards.
             let earlier = Self.earlierUnwatched(before: episode, in: seasons?.seasons ?? [])
-            let written = await offline.markEpisodeWatched(episodeId: episode.id, titleId: titleId)
+            let written = await offline.markEpisodeWatched(episodeId: episode.id, titleId: titleId, source: .details)
             succeeded = written == .sent
             if case .failed = written {} else {
                 offerUndo(UndoMessages.marked(episode.code, of: titleName), unmarking: [episode.id])
@@ -380,7 +382,7 @@ final class TitleDetailModel {
             providerId: title.providerId,
             titleType: AddToWatchlist.TitleType(rawValue: title.titleType.rawValue) ?? .movie
         )
-        if case .failed = await offline.addToLibrary(request) { return }
+        if case .failed = await offline.addToLibrary(request, source: .details) { return }
         await load()
         await askForNotificationsIfNeverAsked()
     }
@@ -413,7 +415,12 @@ final class TitleDetailModel {
         isMarking = true
         defer { isMarking = false }
 
-        if case .failed = await offline.removeFromLibrary(itemId: itemId) { return }
+        let shown = state.value
+        if case .failed = await offline.removeFromLibrary(
+            itemId: itemId,
+            mediaType: UsageAnalytics.MediaType(raw: shown?.titleType.rawValue ?? ""),
+            wasOnWatchlist: shown?.library?.status == .watchlist
+        ) { return }
         await load()
     }
 
@@ -423,7 +430,9 @@ final class TitleDetailModel {
         isMarking = true
         defer { isMarking = false }
 
-        if case .failed = await offline.updateLibraryItem(itemId: itemId, update) { return }
+        let type = state.value.map { UsageAnalytics.MediaType(raw: $0.titleType.rawValue) }
+        if case .failed = await offline.updateLibraryItem(
+            itemId: itemId, update, mediaType: type, source: .details) { return }
         await load()
     }
 
@@ -473,7 +482,7 @@ final class TitleDetailModel {
         // after this one.
         let code = progress.nextEpisodeCode
         let name = progress.nextEpisodeName
-        let outcome = await offline.markEpisodeWatched(episodeId: next, titleId: titleId)
+        let outcome = await offline.markEpisodeWatched(episodeId: next, titleId: titleId, source: .details)
         // Busy until progress has moved on: before that the big button still
         // names the episode just logged, and a second tap would log it twice.
         // The rating on the sheet has its own busy state, so it answers

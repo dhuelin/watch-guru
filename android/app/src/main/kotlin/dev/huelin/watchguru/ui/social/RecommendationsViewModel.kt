@@ -7,6 +7,7 @@ import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.SocialRepository
@@ -141,6 +142,7 @@ class RecommendationsViewModel @Inject constructor(
                     titleType = AddToWatchlist.TitleType.valueOf(item.titleType.value),
                     status = AddToWatchlist.Status.WATCHLIST,
                 ),
+                UsageEvent.AddSource.RECOMMENDATION,
             )
             if (written is OfflineRepository.Written.Failed) {
                 _wanted.update { it - item.titleId }
