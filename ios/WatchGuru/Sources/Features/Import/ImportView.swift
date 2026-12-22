@@ -221,6 +221,9 @@ private struct PreviewList: View {
                         if summary.watchlist > 0 {
                             LabeledContent("For your Watchlist", value: summary.watchlist.formatted())
                         }
+                        if summary.lists > 0 {
+                            LabeledContent("For your lists", value: summary.lists.formatted())
+                        }
                         Button(showingMatched ? "Hide the list" : "Review the list (\(matched.count))") {
                             showingMatched.toggle()
                         }
@@ -345,6 +348,10 @@ private struct MatchedRow: View {
         // added to the Watchlist and records no viewing.
         if row.sourceRef.hasPrefix("watchlist:") {
             parts.append(String(localized: "Goes to your Watchlist"))
+        }
+        // And a list entry by its list's name (#256): on that list, no viewing.
+        if let list = ImportModel.listName(of: row.sourceRef) {
+            parts.append(String(localized: "Goes to your list “\(list)”"))
         }
         if let code = row.episodeCode { parts.append(code) }
         if let watchedAt = row.watchedAt {

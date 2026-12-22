@@ -306,6 +306,16 @@ public class ListStore {
         return true;
     }
 
+    /**
+     * The user's list with this exact name, the oldest if there are several
+     * (#256: an import adds to the list it made last time rather than
+     * starting another).
+     */
+    public Optional<Long> idByName(long userId, String name) {
+        return jdbc.queryForList("select id from user_list where user_id = ? and name = ? order by id limit 1",
+                Long.class, userId, name).stream().findFirst();
+    }
+
     /** Whether a title with this id exists. */
     public boolean titleExists(long titleId) {
         Integer n = jdbc.queryForObject("select count(*) from title where id = ?", Integer.class, titleId);

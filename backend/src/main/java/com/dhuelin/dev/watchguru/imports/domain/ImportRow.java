@@ -3,6 +3,9 @@ package com.dhuelin.dev.watchguru.imports.domain;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 
 import java.math.BigDecimal;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 
 /**
@@ -63,6 +66,15 @@ public record ImportRow(
      */
     public static final String WATCHLIST_REF_PREFIX = "watchlist:";
 
+    /**
+     * Marks a row that puts the title on one of the user's lists (#256), and
+     * records no viewing: {@code list:<name, percent-encoded>:<ref>}. In the
+     * ref for the same reason as {@link #WATCHLIST_REF_PREFIX}, and encoded
+     * so a name with a colon cannot end early. Spaces are {@code %20}, never
+     * {@code +}, so every client's percent-decoding reads it alike.
+     */
+    public static final String LIST_REF_PREFIX = "list:";
+
     /** A row from a source that knows the provider's id but not TVDB's. */
     public ImportRow(String sourceRef, String titleText, Integer year, String imdbId,
                      TitleType titleType, Integer seasonNumber, Integer episodeNumber,
@@ -89,6 +101,41 @@ public record ImportRow(
     public ImportRow asWatchlist() {
         return isWatchlistOnly() ? this : new ImportRow(WATCHLIST_REF_PREFIX + sourceRef, titleText, year,
                 imdbId, titleType, null, null, null, null, null, tmdbId, tvdbId);
+    }
+
+    /** The same title as an entry on the list called {@code listName}: no date, no rating, no episode. */
+    public ImportRow asListEntry(String listName) {
+        String encoded = URLEncoder.encode(listName, StandardCharsets.UTF_8).replace("+", "%20");
+        return new ImportRow(LIST_REF_PREFIX + encoded + ":" + sourceRef, titleText, year,
+                imdbId, titleType, null, null, null, null, null, tmdbId, tvdbId);
+    }
+
+    /** Whether this row puts the title on a list and records no viewing. */
+    public boolean isListEntry() {
+        return listName() != null;
+    }
+
+    /** The list this row goes on, or null for any other row. */
+    public String listName() {
+        if (sourceRef == null || !sourceRef.startsWith(LIST_REF_PREFIX)) {
+            return null;
+        }
+        int end = sourceRef.indexOf(':', LIST_REF_PREFIX.length());
+        if (end < 0) {
+            return null;
+        }
+        try {
+            String name = URLDecoder.decode(sourceRef.substring(LIST_REF_PREFIX.length(), end), StandardCharsets.UTF_8)
+                    .strip();
+            return name.isEmpty() ? null : name;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** Whether writing this row leaves the history alone: a Watchlist or a list entry. */
+    public boolean recordsNoViewing() {
+        return isWatchlistOnly() || isListEntry();
     }
 
     /** Whether this row adds the title to the Watchlist and records no viewing. */

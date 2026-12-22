@@ -504,6 +504,8 @@ class ImportParserTest {
                 2024-01-01,Fargo,1996,https://boxd.it/f2
                 """);
         files.put("likes/films.csv", "Date,Name,Year,Letterboxd URI\n2024-01-01,Ignored,2000,x\n");
+        files.put("lists/best-of-2024.csv", LETTERBOXD_LIST);
+        files.put("deleted/lists/gone.csv", LETTERBOXD_LIST.replace("Best of 2024", "Gone"));
         files.put("__MACOSX/._diary.csv", "junk");
 
         ImportParser.Parsed parsed = ImportParser.parseZip(zip(files));
@@ -515,7 +517,14 @@ class ImportParserTest {
                         org.assertj.core.groups.Tuple.tuple("Heat", false),
                         org.assertj.core.groups.Tuple.tuple("Fargo", false),
                         // Fargo is watched already, so only Alien is wanted.
-                        org.assertj.core.groups.Tuple.tuple("Alien", true));
+                        org.assertj.core.groups.Tuple.tuple("Alien", true),
+                        // The list's own films, watched or not, and the deleted one's not at all.
+                        org.assertj.core.groups.Tuple.tuple("Sinners", false),
+                        org.assertj.core.groups.Tuple.tuple("Heat", false));
+        assertThat(parsed.rows().subList(3, 5)).allSatisfy(row -> {
+            assertThat(row.listName()).isEqualTo("Best of 2024");
+            assertThat(row.watchedAt()).isNull();
+        });
         ImportRow heat = parsed.rows().getFirst();
         assertThat(heat.watchedAt()).isEqualTo(LocalDate.of(2024, 3, 1));
         assertThat(heat.rating()).isEqualByComparingTo("9");
@@ -537,5 +546,63 @@ class ImportParserTest {
                 "letterboxd-me-2024/watched.csv", "Date,Name,Year,Letterboxd URI\n2023-06-06,Fargo,1996,https://boxd.it/f2\n")));
         assertThat(parsed.source()).isEqualTo(ImportSource.LETTERBOXD);
         assertThat(parsed.rows()).hasSize(1);
+    }
+
+    private static final String LETTERBOXD_LIST = """
+            Letterboxd list export v7
+            Date,Name,Tags,URL,Description
+            2024-12-30,Best of 2024,,https://boxd.it/list1,"Mine: ranked"
+
+            Position,Name,Year,URL,Description
+            1,Sinners,2025,https://boxd.it/s1,
+            2,Heat,1995,https://boxd.it/f1,"Still the best"
+            """;
+
+    @Test
+    @DisplayName("a Letterboxd list on its own goes to a list of its name, in order, none watched (#256)")
+    void letterboxdList() {
+        ImportParser.Parsed parsed = ImportParser.parse(LETTERBOXD_LIST, "best-of-2024.csv");
+        assertThat(parsed.source()).isEqualTo(ImportSource.LETTERBOXD);
+        assertThat(parsed.problems()).isEmpty();
+        assertThat(parsed.rows()).extracting(ImportRow::titleText, ImportRow::year, ImportRow::listName)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("Sinners", 2025, "Best of 2024"),
+                        org.assertj.core.groups.Tuple.tuple("Heat", 1995, "Best of 2024"));
+        assertThat(parsed.rows()).allSatisfy(row -> {
+            assertThat(row.recordsNoViewing()).isTrue();
+            assertThat(row.isWatchlistOnly()).isFalse();
+            assertThat(row.titleType()).isEqualTo(TitleType.MOVIE);
+        });
+        assertThat(parsed.notes()).anyMatch(note -> note.contains("Best of 2024"));
+    }
+
+    @Test
+    @DisplayName("an IMDb list goes to a list named after the file; watchlist and check-ins keep their meaning (#256)")
+    void imdbList() {
+        String csv = """
+                Position,Const,Created,Modified,Description,Title,Original Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,Num Votes,Release Date,Directors,Your Rating,Date Rated
+                1,tt0113277,2024-01-01,2024-01-01,,Heat,Heat,https://www.imdb.com/title/tt0113277/,Movie,8.3,170,1995,Crime,700000,1995-12-15,Michael Mann,,
+                """;
+        assertThat(ImportParser.parse(csv, "Christmas: films.csv").rows())
+                .singleElement()
+                .satisfies(row -> {
+                    assertThat(row.listName()).isEqualTo("Christmas: films");
+                    assertThat(row.imdbId()).isEqualTo("tt0113277");
+                });
+        assertThat(ImportParser.parse(csv, "WATCHLIST.csv").rows().getFirst().isWatchlistOnly()).isTrue();
+        assertThat(ImportParser.parse(csv, "CHECKINS.csv").rows().getFirst().recordsNoViewing()).isFalse();
+        assertThat(ImportParser.parse(csv, null).rows().getFirst().recordsNoViewing()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a list name survives the reference, colons and spaces included")
+    void listNameInReference() {
+        ImportRow row = new ImportRow("imdb:tt1", "Heat", 1995, "tt1", TitleType.MOVIE,
+                null, null, null, LocalDate.of(2024, 1, 1), null).asListEntry("Best of: 2024 + more");
+        assertThat(row.sourceRef()).startsWith("list:Best%20of%3A%202024%20%2B%20more:imdb:tt1");
+        assertThat(row.listName()).isEqualTo("Best of: 2024 + more");
+        assertThat(row.watchedAt()).isNull();
+        assertThat(new ImportRow("list:broken", "x", null, null, null, null, null, null, null, null).listName())
+                .isNull();
     }
 }

@@ -345,6 +345,9 @@ private fun Preview(
                 if (summary.watchlist > 0) {
                     item { SummaryLine(stringResource(R.string.import_summary_watchlist), summary.watchlist) }
                 }
+                if (summary.lists > 0) {
+                    item { SummaryLine(stringResource(R.string.import_summary_lists), summary.lists) }
+                }
                 item {
                     val state = expandedState(showingMatched)
                     TextButton(
@@ -639,6 +642,8 @@ private fun rowDetail(row: ImportRowResponse): String? {
     // The server marks a "want to watch" row by its reference: it is added
     // to the Watchlist and records no viewing.
     if (row.sourceRef.startsWith("watchlist:")) parts.add(stringResource(R.string.import_row_watchlist))
+    // And a list entry by its list's name (#256): on that list, no viewing.
+    importListName(row.sourceRef)?.let { parts.add(stringResource(R.string.import_row_list, it)) }
     if (row.episodeCode != null) parts.add(row.episodeCode!!)
     if (watchedAt != null) {
         parts.add(stringResource(R.string.import_row_watched_on, WatchedOnFormat.format(watchedAt)))

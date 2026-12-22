@@ -24,8 +24,8 @@ of four radio buttons matches its columns.
 | Source | Where to get it | What comes across |
 |---|---|---|
 | **Watch Guru** | Documented below | Everything, including episodes by number |
-| **IMDb** | Your Ratings, Watchlist or a list → Export | Ratings: IMDb id, title, year, your rating, and the date you *rated* it. `WATCHLIST.csv` (told apart by its name): Watchlist entries. Other lists, such as check-ins, are read as watched |
-| **Letterboxd** | Settings → Import & Export → Export. Pick the ZIP as it is, or one CSV from it | ZIP: diary viewings, watched films without a diary entry (dated when logged), ratings joined in by name and year, watchlist to your Watchlist. `watchlist.csv` alone goes to your Watchlist (told apart from `watched.csv` by its name) |
+| **IMDb** | Your Ratings, Watchlist or a list → Export | Ratings: IMDb id, title, year, your rating, and the date you *rated* it. `WATCHLIST.csv` (told apart by its name): Watchlist entries. Any other list goes to a list named after the file, without marking anything watched (#256); check-ins (`CHECKINS.csv`) are read as watched |
+| **Letterboxd** | Settings → Import & Export → Export. Pick the ZIP as it is, or one CSV from it | ZIP: diary viewings, watched films without a diary entry (dated when logged), ratings joined in by name and year, watchlist to your Watchlist. `watchlist.csv` alone goes to your Watchlist (told apart from `watched.csv` by its name). Lists (the ZIP's `lists/` folder, or one list's own export) go to lists of the same names, in their order, without marking anything watched (#256) |
 | **Netflix** | Account → Profile → Viewing activity → Download all | Titles and dates; episodes by name |
 | **TV Time** | The `tvtime-movies-….json` and `tvtime-series-….json` files that [TV Time Out](https://refract.tv) writes from a TV Time account. Import each file on its own | Watched movies and episodes with dates; unwatched movies and unstarted series go to your Watchlist |
 

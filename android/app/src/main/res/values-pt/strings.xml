@@ -320,6 +320,7 @@
     <string name="import_matching">Associando títulos… %1$d de %2$d</string>
     <string name="import_source_tv_time">uma exportação do TV Time</string>
     <string name="import_row_watchlist">Vai para Quero ver</string>
+    <string name="import_row_list">Vai para sua lista “%1$s”</string>
     <string name="error_import_partial">A importação parou no meio. Importe o mesmo arquivo de novo para adicionar o resto; nada é adicionado duas vezes.</string>
     <string name="import_committing_progress">Importando… %1$d de %2$d</string>
     <string name="error_import_matching_stopped">A associação parou no meio. Escolha o arquivo de novo para continuar; nada foi adicionado ainda.</string>
@@ -329,6 +330,7 @@
     <string name="import_summary_shows">Em todas as séries</string>
     <string name="import_summary_titles">Títulos</string>
     <string name="import_summary_watchlist">Para Quero ver</string>
+    <string name="import_summary_lists">Para suas listas</string>
     <string name="import_hide_list">Ocultar a lista</string>
     <string name="import_review_list">Revisar a lista (%1$d)</string>
     <string name="import_show_list">Mostrar a lista</string>

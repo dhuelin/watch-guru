@@ -9,9 +9,11 @@ import com.dhuelin.dev.watchguru.catalog.repository.SeasonRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
+import com.dhuelin.dev.watchguru.imports.service.ImportParser;
 import com.dhuelin.dev.watchguru.imports.service.ImportService;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.lists.ListStore;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
@@ -59,6 +61,8 @@ class ImportIntegrationTest {
     private WatchEventRepository watchEvents;
     @Autowired
     private WatchlistItemRepository items;
+    @Autowired
+    private ListStore lists;
 
     private AppUser user;
     private Title film;
@@ -376,5 +380,31 @@ class ImportIntegrationTest {
 
         assertThat(result.imported()).isEqualTo(1);
         assertThat(items.findByUserIdAndTitleId(user.getId(), series.getId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a list import fills a list of that name, once, and records no viewing (#256)")
+    void listImport() {
+        String text = """
+                Letterboxd list export v7
+                Date,Name,Tags,URL,Description
+                2024-12-30,Favourites %1$s,,https://boxd.it/l,
+
+                Position,Name,Year,URL,Description
+                1,%2$s,1996,https://boxd.it/f,
+                """.formatted(filmName, filmName);
+        ImportService.Preview preview = imports.start(user, ImportParser.parse(text, "favourites.csv"), 0, null, false);
+        assertThat(accepted(preview)).hasSize(1);
+
+        ImportService.Result first = imports.commit(user, accepted(preview));
+        ImportService.Result second = imports.commit(user, accepted(preview));
+
+        assertThat(first.imported()).isEqualTo(1);
+        assertThat(second.imported()).isZero();
+        long listId = lists.idByName(user.getId(), "Favourites " + filmName).orElseThrow();
+        assertThat(lists.items(listId)).extracting(ListStore.ListItem::titleId).containsExactly(film.getId());
+        assertThat(lists.count(user.getId())).isEqualTo(1);
+        assertThat(eventCount()).isZero();
+        assertThat(items.findByUserIdAndTitleId(user.getId(), film.getId())).isEmpty();
     }
 }

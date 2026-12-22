@@ -119,8 +119,9 @@ final class ImportModel {
         var shows = 0
         var titles = 0
         var watchlist = 0
+        var lists = 0
 
-        var isEmpty: Bool { episodes == 0 && titles == 0 && watchlist == 0 }
+        var isEmpty: Bool { episodes == 0 && titles == 0 && watchlist == 0 && lists == 0 }
     }
 
     /// Counts only what is still selected, so switching a row off in the
@@ -132,6 +133,8 @@ final class ImportModel {
             guard let titleId = chosen[row.sourceRef] else { continue }
             if row.sourceRef.hasPrefix("watchlist:") {
                 summary.watchlist += 1
+            } else if Self.listName(of: row.sourceRef) != nil {
+                summary.lists += 1
             } else if row.episodeId != nil {
                 summary.episodes += 1
                 shows.insert(titleId)
@@ -141,6 +144,20 @@ final class ImportModel {
         }
         summary.shows = shows.count
         return summary
+    }
+
+    /// The list a row goes on (#256), or nil for any other row. The server
+    /// marks such a row "list:<name, percent-encoded>:<ref>"; it records no
+    /// viewing.
+    nonisolated static func listName(of sourceRef: String) -> String? {
+        let prefix = "list:"
+        guard sourceRef.hasPrefix(prefix) else { return nil }
+        let rest = sourceRef.dropFirst(prefix.count)
+        guard let end = rest.firstIndex(of: ":"),
+              let name = String(rest[..<end]).removingPercentEncoding?
+                .trimmingCharacters(in: .whitespaces),
+              !name.isEmpty else { return nil }
+        return name
     }
 
     /// Turns a resolved row off, or back on against the title it resolved to.

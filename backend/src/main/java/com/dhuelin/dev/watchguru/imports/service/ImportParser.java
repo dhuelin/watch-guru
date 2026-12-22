@@ -42,7 +42,7 @@ public final class ImportParser {
      * "row:2" already used by the first and silently skip it, which is exactly
      * the kind of quiet wrongness an import must not have.
      */
-    private static String contentRef(String prefix, String... parts) {
+    static String contentRef(String prefix, String... parts) {
         try {
             var digest = java.security.MessageDigest.getInstance("SHA-256");
             digest.update(String.join("\u001f", java.util.Arrays.stream(parts)
@@ -91,6 +91,9 @@ public final class ImportParser {
         if (text != null && text.stripLeading().startsWith("[")) {
             return TvTimeParser.parse(text);
         }
+        if (LetterboxdList.is(text)) {
+            return LetterboxdList.parse(text, fileName == null ? null : listName(fileName));
+        }
         List<List<String>> csv = CsvReader.parse(text);
         if (csv.isEmpty()) {
             return new Parsed(ImportSource.UNKNOWN, List.of(), List.of("The file is empty."));
@@ -105,6 +108,7 @@ public final class ImportParser {
         }
 
         Map<String, Integer> columns = index(header);
+        String imdbList = imdbListName(source, columns, fileName);
         List<ImportRow> rows = new ArrayList<>();
         List<String> problems = new ArrayList<>();
 
@@ -119,7 +123,8 @@ public final class ImportParser {
                     case TV_TIME, UNKNOWN -> null;
                 };
                 if (parsed != null) {
-                    rows.add(wantsToWatch(source, columns, fileName) ? parsed.asWatchlist() : parsed);
+                    rows.add(wantsToWatch(source, columns, fileName) ? parsed.asWatchlist()
+                            : imdbList != null ? parsed.asListEntry(imdbList) : parsed);
                 }
             } catch (RuntimeException e) {
                 // One malformed line must not cost the user the other 400.
@@ -131,6 +136,9 @@ public final class ImportParser {
         List<String> notes = wantsToWatch(source, columns, fileName)
                 ? List.of("Read as a watchlist (from the file's name): its titles go to your Watchlist "
                         + "and none is marked watched.")
+                : imdbList != null
+                ? List.of("Read as an IMDb list: its titles go to your list \"" + imdbList
+                        + "\" and none is marked watched.")
                 : List.of();
         return new Parsed(source, rows, problems, notes);
     }
@@ -149,6 +157,32 @@ public final class ImportParser {
         return (source == ImportSource.LETTERBOXD || source == ImportSource.IMDB)
                 && fileName != null
                 && baseName(fileName).toLowerCase(Locale.ROOT).startsWith("watchlist");
+    }
+
+    /**
+     * The list an IMDb list export goes to (#256), named after the file, or
+     * null for a file that is not one. IMDb's custom lists, watchlist and
+     * check-ins share one layout, with a Position column the ratings export
+     * lacks; the watchlist goes to the Watchlist and check-ins stay history,
+     * both told apart by name as in {@link #wantsToWatch}.
+     */
+    static String imdbListName(ImportSource source, Map<String, Integer> columns, String fileName) {
+        if (source != ImportSource.IMDB || fileName == null || !columns.containsKey("position")) {
+            return null;
+        }
+        String lower = baseName(fileName).toLowerCase(Locale.ROOT);
+        if (lower.startsWith("watchlist") || lower.startsWith("check") || lower.startsWith("ratings")) {
+            return null;
+        }
+        return listName(fileName);
+    }
+
+    /** "Best of 2026" from "Best of 2026.csv" or "lists/best-of-2026.csv"; never blank. */
+    static String listName(String fileName) {
+        String base = baseName(fileName);
+        int dot = base.lastIndexOf('.');
+        String name = (dot > 0 ? base.substring(0, dot) : base).strip();
+        return name.isEmpty() ? "Imported list" : name;
     }
 
     private static String baseName(String fileName) {
@@ -333,7 +367,7 @@ public final class ImportParser {
         return matcher.find() ? Integer.valueOf(matcher.group(1)) : null;
     }
 
-    private static Map<String, Integer> index(List<String> header) {
+    static Map<String, Integer> index(List<String> header) {
         Map<String, Integer> columns = new HashMap<>();
         for (int i = 0; i < header.size(); i++) {
             columns.put(header.get(i).trim().toLowerCase(Locale.ROOT), i);
@@ -341,7 +375,7 @@ public final class ImportParser {
         return columns;
     }
 
-    private static String value(Map<String, Integer> columns, List<String> row, String name) {
+    static String value(Map<String, Integer> columns, List<String> row, String name) {
         Integer index = columns.get(name);
         if (index == null || index >= row.size()) {
             return null;
@@ -358,11 +392,11 @@ public final class ImportParser {
         return value;
     }
 
-    private static String blankToNull(String value) {
+    static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
     }
 
-    private static Integer integer(String value) {
+    static Integer integer(String value) {
         String trimmed = blankToNull(value);
         if (trimmed == null) {
             return null;

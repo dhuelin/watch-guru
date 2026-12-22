@@ -28,7 +28,8 @@ import java.util.zip.ZipInputStream;
  *       entry become one viewing, dated when they were logged;</li>
  *   <li>{@code ratings.csv}: a rating for a film already read, where its row
  *       has none of its own;</li>
- *   <li>{@code watchlist.csv}: Watchlist entries.</li>
+ *   <li>{@code watchlist.csv}: Watchlist entries;</li>
+ *   <li>{@code lists/*.csv}: each a list of the same name (#256).</li>
  * </ul>
  *
  * <p>Films are joined across files by name and year, not by URI: the diary's
@@ -110,7 +111,27 @@ final class LetterboxdZip {
         if (wanted > 0) {
             notes.add(wanted + " film(s) from your Letterboxd watchlist go to your Watchlist.");
         }
-        notes.add("Reviews, likes and lists are not imported.");
+        int listed = 0;
+        java.util.TreeMap<String, String> lists = new java.util.TreeMap<>();
+        for (var file : files.entrySet()) {
+            if (file.getKey().startsWith(LISTS)) {
+                lists.put(file.getKey(), file.getValue());
+            }
+        }
+        for (var list : lists.entrySet()) {
+            String name = list.getKey();
+            if (!LetterboxdList.is(list.getValue())) {
+                continue;
+            }
+            ImportParser.Parsed parsed = LetterboxdList.parse(list.getValue(), ImportParser.listName(name));
+            rows.addAll(parsed.rows());
+            listed += parsed.rows().size();
+            parsed.problems().forEach(problems::add);
+        }
+        if (!lists.isEmpty()) {
+            notes.add(listed + " film(s) from " + lists.size() + " Letterboxd list(s) go to lists of the same names.");
+        }
+        notes.add("Reviews and likes are not imported.");
         return new ImportParser.Parsed(ImportSource.LETTERBOXD, rows, problems, notes);
     }
 
@@ -153,6 +174,9 @@ final class LetterboxdZip {
 
     private static final List<String> KNOWN = List.of("diary.csv", "watched.csv", "ratings.csv", "watchlist.csv");
 
+    /** The export's folder of lists, one CSV each; kept apart from {@link #KNOWN} by this prefix. */
+    private static final String LISTS = "lists/";
+
     /**
      * The export's own files, by bare name. They sit at the top, or all in one
      * enclosing folder for an export unpacked and zipped again. Its own
@@ -179,6 +203,15 @@ final class LetterboxdZip {
             String text = all.get(prefix + name);
             if (text != null) {
                 files.put(name, text);
+            }
+        }
+        // Only directly in the export's own lists/ folder: deleted/lists/
+        // holds lists the user deleted.
+        String lists = prefix + LISTS;
+        for (var entry : all.entrySet()) {
+            String rest = entry.getKey().startsWith(lists) ? entry.getKey().substring(lists.length()) : null;
+            if (rest != null && !rest.isEmpty() && !rest.contains("/")) {
+                files.put(LISTS + rest, entry.getValue());
             }
         }
         return files;
