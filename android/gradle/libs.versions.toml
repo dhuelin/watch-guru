@@ -64,6 +64,9 @@ playReview = "2.0.2"
 firebaseBom = "34.10.0"
 # Turns google-services.json into the resources Firebase reads at start-up.
 googleServices = "4.6.0"
+# Crash reports (#326): uploads R8 mapping files of release builds so stack
+# traces read as source. 3.x needs AGP 8.1+.
+firebaseCrashlyticsPlugin = "3.0.6"
 junit = "4.13.2"
 turbine = "1.2.0"
 
@@ -123,6 +126,7 @@ play-review = { module = "com.google.android.play:review-ktx", version.ref = "pl
 
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
+firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
@@ -136,3 +140,4 @@ compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
+firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebaseCrashlyticsPlugin" }

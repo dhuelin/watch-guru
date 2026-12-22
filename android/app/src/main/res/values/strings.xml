@@ -1078,4 +1078,7 @@
     <string name="stats_anime_share">Of your watch time</string>
     <string name="action_show_all">Show all</string>
     <string name="stats_anime_share_sliver">&lt; %1$s</string>
+    <string name="crash_reports_title">Share crash reports</string>
+    <string name="crash_reports_detail">When Watch Guru crashes or something goes wrong, a report helps fix it. It never includes your account or what you watch.</string>
+    <string name="profile_group_privacy">Privacy</string>
 </resources>

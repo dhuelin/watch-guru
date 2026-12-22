@@ -22986,6 +22986,42 @@
         }
       }
     },
+    "Share crash reports" : {
+      "comment" : "Settings: crash reports (#326)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share crash reports"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absturzberichte senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir informes de fallos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partager les rapports de plantage"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar relatórios de falhas"
+          }
+        }
+      }
+    },
     "Share favourite four" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30082,6 +30118,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O que está errado?"
+          }
+        }
+      }
+    },
+    "When Watch Guru crashes or something goes wrong, a report helps fix it. It never includes your account or what you watch." : {
+      "comment" : "Settings: crash reports (#326)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When Watch Guru crashes or something goes wrong, a report helps fix it. It never includes your account or what you watch."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn Watch Guru abstürzt oder etwas schiefgeht, hilft ein Bericht, den Fehler zu beheben. Er enthält weder dein Konto noch, was du schaust."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si Watch Guru falla o algo sale mal, un informe ayuda a corregirlo. Nunca incluye tu cuenta ni lo que ves."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si Watch Guru plante ou si quelque chose ne va pas, un rapport aide à corriger le problème. Il n'inclut jamais votre compte ni ce que vous regardez."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se o Watch Guru travar ou algo der errado, um relatório ajuda a corrigir o problema. Ele nunca inclui sua conta nem o que você assiste."
           }
         }
       }

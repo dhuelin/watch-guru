@@ -1111,4 +1111,7 @@
     <string name="stats_anime_share">De tu tiempo viendo</string>
     <string name="action_show_all">Mostrar todo</string>
     <string name="stats_anime_share_sliver">&lt; %1$s</string>
+    <string name="crash_reports_title">Compartir informes de fallos</string>
+    <string name="crash_reports_detail">Si Watch Guru falla o algo sale mal, un informe ayuda a corregirlo. Nunca incluye tu cuenta ni lo que ves.</string>
+    <string name="profile_group_privacy">Privacidad</string>
 </resources>
