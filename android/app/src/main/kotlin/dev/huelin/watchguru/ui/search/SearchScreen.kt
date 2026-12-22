@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -100,6 +101,8 @@ fun SearchScreen(
     val results by viewModel.results.collectAsStateWithLifecycle()
     val trending by viewModel.trending.collectAsStateWithLifecycle()
     val isSearching by viewModel.isSearching.collectAsStateWithLifecycle()
+    val animeOnly by viewModel.animeOnly.collectAsStateWithLifecycle()
+    val anime by viewModel.anime.collectAsStateWithLifecycle()
     val added by viewModel.added.collectAsStateWithLifecycle()
     val adding by viewModel.adding.collectAsStateWithLifecycle()
     val opening by viewModel.opening.collectAsStateWithLifecycle()
@@ -161,7 +164,15 @@ fun SearchScreen(
 
     // One list, two sources. Which one is showing is decided by the box rather
     // than by whichever finished loading last.
-    val state = if (isSearching) results else trending
+    // With the Anime filter (#263), results keep only anime and the empty
+    // box shows popular anime instead of the week's chart.
+    val state = when {
+        isSearching && animeOnly -> results.onlyAnime()
+        isSearching -> results
+        animeOnly -> anime
+        else -> trending
+    }
+    val shelfTitle = stringResource(if (animeOnly) R.string.search_popular_anime else R.string.trending_this_week)
 
     // Until a layout is chosen, trending is a shelf of posters -- nobody is
     // scanning it for a name they typed, so the artwork leads -- and results
@@ -234,6 +245,13 @@ fun SearchScreen(
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                FilterChip(
+                    selected = animeOnly,
+                    onClick = { viewModel.setAnimeOnly(!animeOnly) },
+                    label = { Text(stringResource(R.string.filter_anime)) },
+                )
+            }
 
             val content = state.contentOrNull()
             when {
@@ -249,7 +267,7 @@ fun SearchScreen(
                     // did not type.
                     if (!isSearching) {
                         item(key = "trending-header", span = { GridItemSpan(maxLineSpan) }) {
-                            ShelfTitle(text = stringResource(R.string.trending_this_week))
+                            ShelfTitle(text = shelfTitle)
                         }
                     }
                     gridItems(content, key = { it.providerId }) { hit ->
@@ -275,7 +293,7 @@ fun SearchScreen(
                 ) {
                     if (!isSearching) {
                         item(key = "trending-header") {
-                            ShelfTitle(text = stringResource(R.string.trending_this_week))
+                            ShelfTitle(text = shelfTitle)
                         }
                     }
                     items(content, key = { it.providerId }) { hit ->
@@ -307,7 +325,7 @@ fun SearchScreen(
                 // something" prompt was what the shelf replaced.
                 isSearching -> FullScreenMessage(
                     icon = Icons.Outlined.SearchOff,
-                    message = stringResource(R.string.empty_search, query),
+                    message = stringResource(if (animeOnly) R.string.empty_search_anime else R.string.empty_search, query),
                     verticalArrangement = Arrangement.Top,
                 )
 
@@ -567,3 +585,15 @@ private fun AddControl(
 /** A library entry's status as the badge draws it; null for one this build does not know. */
 private fun libraryStatus(entry: LibraryEntry): WatchlistItemResponse.Status? =
     WatchlistItemResponse.Status.entries.firstOrNull { it.value == entry.status.value }
+
+/**
+ * Only the anime among the results (#263). The server already sends only
+ * anime for an anime search; this covers the results of the search before
+ * the filter was turned on, while it is asked again.
+ */
+private fun UiState<List<SearchHit>>.onlyAnime(): UiState<List<SearchHit>> = when (this) {
+    is UiState.Content -> value.filter { it.anime == true }.let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
+    // Still loading: no flash of an empty list.
+    is UiState.Refreshing -> stale.filter { it.anime == true }.let { if (it.isEmpty()) UiState.Loading else UiState.Refreshing(it) }
+    else -> this
+}

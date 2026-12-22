@@ -1100,6 +1100,19 @@
     <string name="plex_watchlist_notice_full">Tu watchlist de Plex está llena, así que algunos títulos no se pudieron añadir allí. No se quitó nada de tus Pendientes aquí.</string>
     <string name="plex_watchlist_notice_unmatched">Algunos títulos no se pudieron emparejar entre Plex y Watch Guru y se omitieron.</string>
     <string name="plex_watchlist_notice_failed">La última sincronización de Pendientes con Plex no funcionó. La próxima lo volverá a intentar.</string>
+    <string name="filter_anime">Anime</string>
+    <string name="search_popular_anime">Anime populares</string>
+    <string name="empty_search_anime">No hay anime para \"%1$s\".</string>
+    <string name="empty_library_anime">Todavía no hay anime aquí.</string>
+    <string name="stats_anime">Anime</string>
+    <plurals name="stats_anime_viewings">
+        <item quantity="one">%d visionado</item>
+        <item quantity="many">%d de visionados</item>
+        <item quantity="other">%d visionados</item>
+    </plurals>
+    <string name="stats_anime_share">De tu tiempo viendo</string>
+    <string name="action_show_all">Mostrar todo</string>
+    <string name="stats_anime_share_sliver">&lt; %1$s</string>
     <string name="social_likes">Me gusta</string>
     <string name="social_likes_open">Abrir me gusta</string>
     <plurals name="social_likes_unseen">

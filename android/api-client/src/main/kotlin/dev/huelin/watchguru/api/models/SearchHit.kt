@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  * @param providerId 
  * @param title 
  * @param titleType 
+ * @param anime 
  * @param library 
  * @param originalTitle 
  * @param overview 
@@ -55,6 +56,9 @@ data class SearchHit (
 
     @SerialName(value = "titleType")
     val titleType: SearchHit.TitleType,
+
+    @SerialName(value = "anime")
+    val anime: kotlin.Boolean? = null,
 
     @SerialName(value = "library")
     val library: LibraryEntry? = null,

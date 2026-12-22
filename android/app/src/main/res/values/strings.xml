@@ -1069,6 +1069,18 @@
     <string name="plex_watchlist_notice_full">Your Plex Watchlist is full, so some titles could not be added there. Nothing was taken off your Watchlist here.</string>
     <string name="plex_watchlist_notice_unmatched">Some titles could not be matched between Plex and Watch Guru and were left out.</string>
     <string name="plex_watchlist_notice_failed">The last Watchlist sync with Plex did not work. The next sync tries again.</string>
+    <string name="filter_anime">Anime</string>
+    <string name="search_popular_anime">Popular anime</string>
+    <string name="empty_search_anime">No anime for \"%1$s\".</string>
+    <string name="empty_library_anime">No anime here yet.</string>
+    <string name="stats_anime">Anime</string>
+    <plurals name="stats_anime_viewings">
+        <item quantity="one">%d viewing</item>
+        <item quantity="other">%d viewings</item>
+    </plurals>
+    <string name="stats_anime_share">Of your watch time</string>
+    <string name="action_show_all">Show all</string>
+    <string name="stats_anime_share_sliver">&lt; %1$s</string>
     <string name="social_likes">Likes</string>
     <string name="social_likes_open">Open likes</string>
     <plurals name="social_likes_unseen">

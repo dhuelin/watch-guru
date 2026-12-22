@@ -40,20 +40,23 @@ final class SearchModel {
     /// The list on screen, chosen by the box rather than by whichever load
     /// finished last, narrowed to the scope while searching (#227).
     var visible: ViewState<[SearchHit]> {
-        Self.narrow(isSearching ? state : trending, to: scope)
+        // With nothing typed, the Anime scope (#263) shows popular anime
+        // rather than the week's chart narrowed to the few anime in it.
+        isSearching ? Self.narrow(state, to: scope)
+            : scope == .anime ? anime : Self.narrow(trending, to: scope)
     }
 
     /// A list narrowed to one scope. Trending too, so a scope tapped before
     /// typing visibly does something (a Films or Series shelf).
     nonisolated static func narrow(_ list: ViewState<[SearchHit]>, to scope: SearchScope) -> ViewState<[SearchHit]> {
-        guard let type = scope.titleType else { return list }
+        guard scope != .all else { return list }
         switch list {
         case .content(let hits):
-            let kept = hits.filter { $0.titleType == type }
+            let kept = hits.filter(scope.includes)
             return kept.isEmpty ? .empty : .content(kept)
         case .refreshing(let hits):
             // Still loading: no "No results" flash while typing.
-            let kept = hits.filter { $0.titleType == type }
+            let kept = hits.filter(scope.includes)
             return kept.isEmpty ? .loading : .refreshing(kept)
         default:
             return list
@@ -62,7 +65,30 @@ final class SearchModel {
 
     /// All, Films or Series, under the search box as in Music and TV.
     /// Narrows what is shown, not what is asked: one request covers all three.
-    var scope = SearchScope.all
+    var scope = SearchScope.all {
+        didSet {
+            if scope == .anime, !animeLoaded { Task { await loadAnime() } }
+            // Into or out of Anime, a typed query is asked again: the server
+            // finds anime past the first page of a mixed search.
+            if isSearching, (scope == .anime) != (oldValue == .anime) { scheduleSearch() }
+        }
+    }
+
+    /// Popular anime series, loaded the first time the Anime scope is chosen.
+    private(set) var anime: ViewState<[SearchHit]> = .loading
+    @ObservationIgnored private var animeLoaded = false
+
+    func loadAnime() async {
+        animeLoaded = true
+        anime = .loading
+        do {
+            let page = try await client.popularAnime()
+            anime = page.results.isEmpty ? .empty : .content(page.results)
+        } catch {
+            animeLoaded = false
+            anime = .failed(error)
+        }
+    }
 
     var query: String = "" {
         didSet { scheduleSearch() }
@@ -103,6 +129,8 @@ final class SearchModel {
     func retry() {
         if isSearching {
             scheduleSearch()
+        } else if scope == .anime {
+            Task { await loadAnime() }
         } else {
             Task { await loadTrending() }
         }
@@ -145,7 +173,7 @@ final class SearchModel {
         }
 
         do {
-            let page = try await client.search(text)
+            let page = try await client.search(text, anime: scope == .anime)
             guard !Task.isCancelled else { return }
             state = page.results.isEmpty ? .empty : .content(page.results)
             UsageAnalytics.log(.search(results: page.results.count))
@@ -245,15 +273,17 @@ final class SearchModel {
 
 /// The scopes under the search box (#227).
 enum SearchScope: String, CaseIterable, Identifiable {
-    case all, films, series
+    case all, films, series, anime
 
     var id: Self { self }
 
-    var titleType: SearchHit.TitleType? {
+    /// Whether a hit belongs in this scope; Anime (#263) is the server's flag.
+    func includes(_ hit: SearchHit) -> Bool {
         switch self {
-        case .all: nil
-        case .films: .movie
-        case .series: .tvSeries
+        case .all: true
+        case .films: hit.titleType == .movie
+        case .series: hit.titleType == .tvSeries
+        case .anime: hit.anime == true
         }
     }
 
@@ -262,6 +292,7 @@ enum SearchScope: String, CaseIterable, Identifiable {
         case .all: "All"
         case .films: "Films"
         case .series: "Series"
+        case .anime: "Anime"
         }
     }
 }

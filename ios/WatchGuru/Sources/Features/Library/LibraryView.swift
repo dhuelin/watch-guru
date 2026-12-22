@@ -32,6 +32,8 @@ struct LibraryView: View {
     @State private var openedFromPreview = false
     /// The search box's text; filters the loaded library on the phone (#228).
     @State private var query = ""
+    /// The Anime chip (#263): narrows what is loaded, like the search box.
+    @State private var animeOnly = false
     @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.recentlyAdded
     /// The title whose "Add to list" sheet is open (#256).
     @State private var addingToList: AddToListTarget?
@@ -98,13 +100,15 @@ struct LibraryView: View {
         // rows are a List of their own, with the chips as its first row.
         Group {
             if let items = model.state.value, layout == .list {
-                let shown = sort.arranged(items, query: query)
+                let shown = sort.arranged(items, query: query, animeOnly: animeOnly)
                 rows(shown, model: model)
                     // Over the same list, so typing never swaps containers
                     // and the bar keeps its state.
                     .overlay {
                         if shown.isEmpty && !query.isEmpty {
                             ContentUnavailableView.search(text: query)
+                        } else if shown.isEmpty && animeOnly {
+                            noAnime
                         }
                     }
             } else {
@@ -119,9 +123,12 @@ struct LibraryView: View {
                                 .onAppear { GestureTips.shown(.library) }
                         }
                         if let items = model.state.value {
-                            let shown = sort.arranged(items, query: query)
+                            let shown = sort.arranged(items, query: query, animeOnly: animeOnly)
                             if shown.isEmpty && !query.isEmpty {
                                 ContentUnavailableView.search(text: query)
+                                    .padding(.top, 40)
+                            } else if shown.isEmpty && animeOnly {
+                                noAnime
                                     .padding(.top, 40)
                             } else {
                                 shelf(shown, model: model)
@@ -208,6 +215,8 @@ struct LibraryView: View {
         .onChange(of: model.filter) { selection = [] }
         // A search hides titles; acting on ticked ones out of sight surprises.
         .onChange(of: query) { selection = [] }
+        .onChange(of: animeOnly) { selection = [] }
+        .sensoryFeedback(.selection, trigger: animeOnly)
         .confirmationDialog(
             bulkRemovalQuestion(selection.count),
             isPresented: $confirmingBulkRemoval,
@@ -529,6 +538,15 @@ struct LibraryView: View {
         return Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: count)
     }
 
+    /// The library has titles, just no anime among them (under this status).
+    private var noAnime: some View {
+        ContentUnavailableView {
+            Label("No anime here yet", systemImage: "line.3.horizontal.decrease.circle")
+        } actions: {
+            Button("Show all") { animeOnly = false }
+        }
+    }
+
     private func filterChips(_ model: LibraryModel, margin: CGFloat = 16) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -539,6 +557,11 @@ struct LibraryView: View {
                     FilterChip(title: Text(label(for: status)), isSelected: model.filter == status) {
                         model.filter = status
                     }
+                }
+                // Not a status but beside them (#263): anime within whichever
+                // status is chosen, turned on and off on its own.
+                FilterChip(title: Text("Anime"), isSelected: animeOnly) {
+                    animeOnly.toggle()
                 }
             }
             // 4 rather than 8: each chip's tap area already reaches 4 pt
