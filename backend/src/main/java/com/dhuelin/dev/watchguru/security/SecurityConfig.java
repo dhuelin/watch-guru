@@ -77,6 +77,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         // The spec describes the API; it is not a way into it.
+                        // Served only with WATCH_GURU_API_DOCS_ENABLED=true
+                        // (off in production), so these are 404 there.
                         .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
                             .permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()

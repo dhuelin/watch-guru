@@ -32,14 +32,19 @@ import java.util.List;
 public class ImportController {
 
     /**
-     * Previews read in parallel, for everybody together. A ZIP may inflate to
-     * 30 MB and a body may be 12 MB, so each preview can hold a hundred MB of
-     * heap for a moment; the per-account budget in RateLimitFilter does not
+     * Previews read in parallel, for everybody together. The body (up to
+     * 12 MB) is already parsed when this is checked, but decoding, inflating
+     * a ZIP to up to 30 MB, parsing and matching come after, and they are
+     * most of the memory; the per-account budget in RateLimitFilter does not
      * stop several accounts doing it at once on one small machine. An import
-     * is rare and a retry a few seconds later is cheap.
+     * is rare and a retry a few seconds later is cheap. Continuations are not
+     * capped: their file is already parsed and ImportJobs bounds how many
+     * are kept.
      */
     static final int CONCURRENT_PREVIEWS = 2;
-    private final java.util.concurrent.Semaphore previews = new java.util.concurrent.Semaphore(CONCURRENT_PREVIEWS);
+    /** About one preview's provider lookups (lookup-time-per-request). */
+    static final long BUSY_RETRY_SECONDS = 15;
+    final java.util.concurrent.Semaphore previews = new java.util.concurrent.Semaphore(CONCURRENT_PREVIEWS);
 
     private final CurrentUserService currentUser;
     private final ImportService imports;
@@ -63,9 +68,7 @@ public class ImportController {
     @Operation(operationId = "previewImport")
     public Responses.ImportPreviewResponse preview(@Valid @RequestBody Requests.PreviewImport request) {
         if (!previews.tryAcquire()) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.TOO_MANY_REQUESTS,
-                    "Other imports are being read right now. Please try again in a moment.");
+            throw new ImportsBusyException();
         }
         try {
             return toResponse(imports.start(currentUser.require(), read(request),
@@ -176,5 +179,12 @@ public class ImportController {
 
         return MatchedRow.matched(row, selection.titleId(), selection.titleText(),
                 selection.episodeId(), null, null);
+    }
+
+    /** Every preview slot is taken; ApiExceptionHandler answers 429 with Retry-After. */
+    public static class ImportsBusyException extends RuntimeException {
+        ImportsBusyException() {
+            super("Other imports are being read right now. Please try again in a moment.");
+        }
     }
 }
