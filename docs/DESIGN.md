@@ -321,6 +321,9 @@ screen is not a loading state; it is the absence of one.
 - **Empty** — says why it is empty and offers the action that fills it.
 - **Loading** — skeleton rows at the real row height, so nothing jumps when
   data lands. Cached content shows immediately and refreshes underneath.
+  Screens that aren't lists get a placeholder of their own shape: the title
+  screen, Statistics, and profiles (own, a friend's, Friends). A spinner is
+  only for a short action inside a button or a sheet.
 - **Refresh** — the main lists can be pulled to refresh on both platforms,
   including their empty and error states: Up Next, Coming up, Library,
   Lists, History and the Friends feed. iOS also has it on list details,
