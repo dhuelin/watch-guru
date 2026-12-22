@@ -304,7 +304,7 @@ fun FeedCard(
                     if (episode != null) {
                         Text(
                             episode,
-                            modifier = Modifier.semantics { contentDescription = heardEpisode ?: episode },
+                            modifier = Modifier.clearAndSetSemantics { contentDescription = heardEpisode ?: episode },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,

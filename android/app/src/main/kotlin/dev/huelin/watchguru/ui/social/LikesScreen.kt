@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -125,7 +126,7 @@ private fun LikeRow(item: LikeActivityResponse, onOpenTitle: () -> Unit, onOpenP
                         it,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.semantics { contentDescription = heard ?: it },
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = heard ?: it },
                     )
                 }
                 Text(time, maxLines = 1)

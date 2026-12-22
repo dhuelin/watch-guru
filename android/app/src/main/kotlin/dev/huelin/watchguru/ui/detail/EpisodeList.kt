@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -371,7 +372,7 @@ private fun EpisodeRow(
                     val heard = listOfNotNull(place.spoken(LocalResources.current), runtime).joinToString(" · ")
                     Text(
                         text = listOfNotNull(place.short(LocalResources.current), runtime).joinToString(" · "),
-                        modifier = Modifier.semantics { contentDescription = heard },
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

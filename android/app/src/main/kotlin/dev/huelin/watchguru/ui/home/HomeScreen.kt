@@ -584,7 +584,7 @@ private fun UpNextQueueRow(
                     val heard = queueEpisodeLine(entry, LocalResources.current, spoken = true)
                     Text(
                         text = queueEpisodeLine(entry, LocalResources.current),
-                        modifier = Modifier.semantics { contentDescription = heard },
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

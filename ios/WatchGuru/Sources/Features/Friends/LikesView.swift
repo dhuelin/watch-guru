@@ -111,8 +111,8 @@ private struct LikeRow: View {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(item.person.name) liked \(item.title)").lineLimit(2)
-                        if let episode = episode(), let heard = episode(EpisodePlace.spoken) {
-                            Text(verbatim: episode)
+                        if let shown = episode(), let heard = episode(EpisodePlace.spoken) {
+                            Text(verbatim: shown)
                                 .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                                 .accessibilityLabel(heard)
                         }
