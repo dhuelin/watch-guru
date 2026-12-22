@@ -633,7 +633,18 @@ private struct LibraryRow: View {
     private var middleLine: some View {
         if let progress = openProgress {
             HStack(spacing: 8) {
+                if let next = progress.nextPosition {
+                    Text(next.short)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.tint)
+                        .monospacedDigit()
+                        .fixedSize()
+                        .accessibilityLabel(next.spoken)
+                }
                 ProgressView(value: Double(progress.watchedEpisodes), total: Double(progress.airedEpisodes))
+                    // Room for the bar beside the place and the count at the
+                    // largest text sizes.
+                    .frame(minWidth: 24)
                     // The count beside it says the same in words.
                     .accessibilityHidden(true)
                 Text(verbatim: "\(progress.watchedEpisodes)/\(progress.airedEpisodes)")
@@ -724,11 +735,21 @@ private struct LibraryStatusCaption: View {
             .labelStyle(CompactLabelStyle())
 
             // Nil for films, which have no episode progress.
+            // Where they are, if a series is under way; the strip on the
+            // poster shows how far. Otherwise the count.
             if let progress = item.progress, item.status != .completed {
-                Text("\(progress.watchedEpisodes) of \(progress.airedEpisodes) watched")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                if let next = progress.nextPosition {
+                    Text(next.short)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .accessibilityLabel(next.spoken)
+                } else {
+                    Text("\(progress.watchedEpisodes) of \(progress.airedEpisodes) watched")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
             }
         }
     }
@@ -742,5 +763,18 @@ private struct CompactLabelStyle: LabelStyle {
             configuration.icon
             configuration.title.lineLimit(1)
         }
+    }
+}
+
+extension SeriesProgress {
+    /// Where somebody is in a series, as the episode Up Next offers (#289):
+    /// "S2 E5" to read, "Up Next: season 2, episode 5" to hear. Nil when the
+    /// server sent none (not being watched, caught up, or an older server).
+    var nextPosition: (short: String, spoken: String)? {
+        guard let season = nextSeasonNumber, let episode = nextEpisodeNumber else { return nil }
+        return (
+            String(localized: "S\(season) E\(episode)"),
+            String(localized: "Up Next: season \(season), episode \(episode)")
+        )
     }
 }
