@@ -13,9 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,8 +40,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -61,12 +61,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -78,8 +80,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.FeedItemResponse
-import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
+import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.api.models.Visibility
@@ -466,7 +468,7 @@ private fun LazyListScope.profileItems(
                         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
                     }
                 },
-                modifier = Modifier.clickable(onClick = onOpenRequests),
+                onClick = onOpenRequests,
                 content = { Text(stringResource(R.string.social_requests)) },
             )
         }
@@ -481,6 +483,7 @@ private fun LazyListScope.profileItems(
             } else {
                 null
             }
+            val recommendationsLabel = stringResource(R.string.social_recommendations_open)
             ListItem(
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -491,27 +494,29 @@ private fun LazyListScope.profileItems(
                         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
                     }
                 },
-                modifier = Modifier
-                    .clickable(
-                        onClickLabel = stringResource(R.string.social_recommendations_open),
-                        role = Role.Button,
-                        onClick = onOpenRecommendations,
-                    )
-                    .semantics { if (unseenText != null) stateDescription = unseenText },
+                onClick = onOpenRecommendations,
+                modifier = Modifier.semantics {
+                    // The ListItem's own click has no label or role; these merge into it.
+                    role = Role.Button
+                    onClick(label = recommendationsLabel, action = null)
+                    if (unseenText != null) stateDescription = unseenText
+                },
                 content = { Text(stringResource(R.string.social_recommendations)) },
             )
         }
     }
     item(key = "quizzes") {
+        val quizzesLabel = stringResource(R.string.social_quizzes_open)
         ListItem(
             supportingContent = { Text(stringResource(R.string.social_quizzes_subtitle)) },
             leadingContent = { Icon(Icons.Outlined.Quiz, contentDescription = null) },
             trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
-            modifier = Modifier.clickable(
-                onClickLabel = stringResource(R.string.social_quizzes_open),
-                role = Role.Button,
-                onClick = onOpenQuizzes,
-            ),
+            onClick = onOpenQuizzes,
+            modifier = Modifier.semantics {
+                // The ListItem's own click has no label or role; these merge into it.
+                role = Role.Button
+                onClick(label = quizzesLabel, action = null)
+            },
             content = { Text(stringResource(R.string.social_quizzes)) },
         )
     }

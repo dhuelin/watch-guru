@@ -1,6 +1,5 @@
 package dev.huelin.watchguru.ui.social
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +22,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -31,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -201,6 +203,7 @@ internal fun QuizRow(item: QuizSummaryResponse, showTitle: Boolean, onClick: () 
         if (item.takers > 0) add(pluralStringResource(R.plurals.social_quiz_takers, item.takers, item.takers))
         item.averagePercent?.let { add(stringResource(R.string.social_quiz_average, it)) }
     }.joinToString(" · ")
+    val openLabel = stringResource(R.string.social_quiz_open)
     ListItem(
         supportingContent = {
             Column {
@@ -222,11 +225,12 @@ internal fun QuizRow(item: QuizSummaryResponse, showTitle: Boolean, onClick: () 
                 )
             }
         },
-        modifier = Modifier.clickable(
-            onClickLabel = stringResource(R.string.social_quiz_open),
-            role = Role.Button,
-            onClick = onClick,
-        ),
+        onClick = onClick,
+        modifier = Modifier.semantics {
+            // The ListItem's own click has no label or role; these merge into it.
+            role = Role.Button
+            onClick(label = openLabel, action = null)
+        },
         content = {
             Text(
                 text = if (showTitle) item.year?.let { "${item.title} ($it)" } ?: item.title else by,

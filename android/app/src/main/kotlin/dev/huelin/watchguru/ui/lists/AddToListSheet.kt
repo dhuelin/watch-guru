@@ -1,7 +1,6 @@
 package dev.huelin.watchguru.ui.lists
 
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +38,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,7 +84,11 @@ private fun AddToListSheet(viewModel: AddToListViewModel, onClose: () -> Unit) {
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)) {
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
+    ) {
         Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
             Text(
                 text = stringResource(R.string.lists_add_to_list),
@@ -91,9 +96,10 @@ private fun AddToListSheet(viewModel: AddToListViewModel, onClose: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             ListItem(
+                onClick = { creating = true },
                 leadingContent = { Icon(Icons.Outlined.Add, contentDescription = null) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.clickable(role = Role.Button) { creating = true },
+                modifier = Modifier.semantics { role = Role.Button },
                 content = { Text(stringResource(R.string.lists_new)) },
             )
             HorizontalDivider()

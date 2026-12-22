@@ -494,7 +494,7 @@ internal fun NavRow(
         trailingContent = {
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
         },
-        modifier = Modifier.clickable(onClick = onClick),
+        onClick = onClick,
         content = { Text(title) },
     )
 }

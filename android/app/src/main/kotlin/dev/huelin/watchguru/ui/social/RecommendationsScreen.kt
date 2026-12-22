@@ -46,6 +46,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -162,6 +164,7 @@ private fun RecommendationRow(
         System.currentTimeMillis(),
         DateUtils.MINUTE_IN_MILLIS,
     ).toString()
+    val openLabel = stringResource(R.string.social_feed_open_title)
     ListItem(
         supportingContent = {
             Column {
@@ -207,11 +210,12 @@ private fun RecommendationRow(
                 MoreMenu(menu = menu, onOpen = { menu = true }, onClose = { menu = false }, onDismiss = onDismiss, onReport = onReport)
             }
         },
-        modifier = Modifier.clickable(
-            onClickLabel = stringResource(R.string.social_feed_open_title),
-            role = Role.Button,
-            onClick = onOpenTitle,
-        ),
+        onClick = onOpenTitle,
+        modifier = Modifier.semantics {
+            // The ListItem's own click has no label or role; these merge into it.
+            role = Role.Button
+            onClick(label = openLabel, action = null)
+        },
         content = {
             Text(stringResource(R.string.social_recommended_by, item.name, title), maxLines = 2, overflow = TextOverflow.Ellipsis)
         },

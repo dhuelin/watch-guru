@@ -1,6 +1,9 @@
 package dev.huelin.watchguru.ui.server
 
 import android.content.ClipData
+import android.content.ClipDescription
+import android.os.Build
+import android.os.PersistableBundle
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -345,7 +348,7 @@ private fun WebhookUrlCard(
             )
             Row(modifier = Modifier.padding(top = 8.dp)) {
                 Button(onClick = {
-                    scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(url, url))) }
+                    scope.launch { clipboard.setClipEntry(ClipEntry(webhookClip(url))) }
                 }) {
                     Text(stringResource(R.string.action_copy))
                 }
@@ -382,3 +385,18 @@ private fun relativeTime(epochSeconds: Long): String = DateUtils.getRelativeTime
     System.currentTimeMillis(),
     DateUtils.MINUTE_IN_MILLIS,
 ).toString()
+
+/**
+ * The webhook URL as a clip. The URL is a secret (whoever has it can post
+ * plays to the account), so the label is a fixed word rather than the URL, and
+ * from Android 13 the clip is marked sensitive, which keeps it out of the
+ * clipboard preview the system shows after a copy.
+ */
+private fun webhookClip(url: String): ClipData =
+    ClipData.newPlainText("webhook", url).apply {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            description.extras = PersistableBundle().apply {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        }
+    }
