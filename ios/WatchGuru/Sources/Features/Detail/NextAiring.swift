@@ -13,15 +13,17 @@ struct NextAiring: Equatable {
     /// 0 today, 1 tomorrow.
     let daysAway: Int
 
-    /// The earliest episode not aired yet, from today on. Specials are left
-    /// out: they are not part of the run anyone waits for.
+    /// The earliest episode airing today or later, by the person's own day.
+    /// Not the server's `aired`, which turns at the server's midnight (UTC):
+    /// west of it, tomorrow's episode would already count as aired tonight.
+    /// Specials are left out: they are not part of the run anyone waits for.
     static func find(in seasons: [SeasonResponse], today: Date = .now, calendar: Calendar = .current) -> NextAiring? {
         let start = calendar.startOfDay(for: today)
         let upcoming = seasons
             .filter { $0.seasonNumber > 0 }
             .flatMap(\.episodes)
             .compactMap { episode -> (episode: EpisodeResponse, day: Date)? in
-                guard !episode.aired, let airDate = episode.airDate else { return nil }
+                guard let airDate = episode.airDate else { return nil }
                 // Air dates are calendar days, sent as UTC midnight.
                 let day = ComingUpEntry.localDay(fromUTCMidnight: airDate, calendar: calendar)
                 return day >= start ? (episode, day) : nil
@@ -39,12 +41,24 @@ struct NextAiring: Equatable {
     }
 
     /// "today", "tomorrow", "in 3 days", in the language the screens are in.
+    /// Named only for today and tomorrow, as on Android: "in 2 days" rather
+    /// than the "day after tomorrow" some languages have a word for.
     var relative: String {
         let formatter = RelativeDateTimeFormatter()
-        formatter.dateTimeStyle = .named
+        formatter.dateTimeStyle = daysAway <= 1 ? .named : .numeric
         formatter.unitsStyle = .full
         formatter.formattingContext = .middleOfSentence
         return formatter.localizedString(from: DateComponents(day: daysAway))
+    }
+
+    /// The day, with the year when it is far off in another year.
+    func dayText(wide: Bool, calendar: Calendar = .current, now: Date = .now) -> String {
+        var style = Date.FormatStyle.dateTime
+            .weekday(wide ? .wide : .abbreviated).day().month(wide ? .wide : .abbreviated)
+        if daysAway > 60, calendar.component(.year, from: day) != calendar.component(.year, from: now) {
+            style = style.year()
+        }
+        return day.formatted(style)
     }
 
     var sentence: String {
@@ -59,13 +73,17 @@ struct NextAiringLine: View {
     let next: NextAiring
 
     var body: some View {
+        // Muted like other secondary facts: the accent belongs to the button
+        // above (docs/DESIGN.md "Colour").
         Label {
-            Text(verbatim: "\(next.sentence) · \(next.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
+            Text(verbatim: "\(next.sentence) · \(next.dayText(wide: false))")
         } icon: {
             Image(systemName: "calendar.badge.clock")
-                .foregroundStyle(Color.accentColor)
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
+        // Heard in full, without the dot.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(next.sentence), \(next.dayText(wide: true))"))
     }
 }

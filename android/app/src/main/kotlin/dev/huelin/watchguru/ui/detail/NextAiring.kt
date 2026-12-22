@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.SeasonResponse
@@ -41,8 +43,11 @@ data class NextAiring(
 ) {
     companion object {
         /**
-         * The earliest episode not aired yet, from today on. Specials are
-         * left out: they are not part of the run anyone waits for.
+         * The earliest episode airing [today] or later, by the person's own
+         * day. Not the server's `aired`, which turns at the server's midnight
+         * (UTC): west of it, tomorrow's episode would already count as aired
+         * tonight. Specials are left out: they are not part of the run anyone
+         * waits for.
          */
         fun find(seasons: List<SeasonResponse>, today: LocalDate): NextAiring? =
             seasons.asSequence()
@@ -50,7 +55,7 @@ data class NextAiring(
                 .flatMap { it.episodes.asSequence() }
                 .mapNotNull { episode ->
                     val day = episode.airDate ?: return@mapNotNull null
-                    if (episode.aired || day.isBefore(today)) null else episode to day
+                    if (day.isBefore(today)) null else episode to day
                 }
                 .minWithOrNull(compareBy({ it.second }, { it.first.seasonNumber }, { it.first.episodeNumber }))
                 ?.let { (episode, day) ->
@@ -83,6 +88,13 @@ internal fun relativeDays(days: Long, locale: Locale): String {
     }
 }
 
+/** The day, with the year when it is far off in another year. */
+private fun dayText(next: NextAiring, locale: Locale, wide: Boolean): String {
+    val farInAnotherYear = next.daysAway > 60 && next.day.year != next.day.minusDays(next.daysAway).year
+    val skeleton = (if (wide) "EEEEMMMMd" else "EEEMMMd") + if (farInAnotherYear) "y" else ""
+    return next.day.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale))
+}
+
 /** The countdown line under the episode progress: what is coming, and on which day. */
 @Composable
 internal fun NextAiringLine(next: NextAiring, modifier: Modifier = Modifier) {
@@ -94,18 +106,20 @@ internal fun NextAiringLine(next: NextAiring, modifier: Modifier = Modifier) {
         stringResource(R.string.next_airing_episode, relative)
     }
     // The weekday and date in the locale's own order: "Fri, Dec 26", "Fr., 26. Dez.".
-    val date = remember(next.day, locale) {
-        next.day.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEMMMd"), locale))
-    }
+    val date = remember(next, locale) { dayText(next, locale, wide = false) }
+    val spokenDate = remember(next, locale) { dayText(next, locale, wide = true) }
     Row(
-        modifier = modifier,
+        // Heard in full, without the dot.
+        modifier = modifier.clearAndSetSemantics { contentDescription = "$sentence, $spokenDate" },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = Icons.Outlined.Event,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            // Muted like other secondary facts: the accent belongs to the
+            // button above (docs/DESIGN.md "Colour").
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp),
         )
         Text(

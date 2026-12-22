@@ -360,7 +360,9 @@ private fun TitleDetailContent(
             }
 
             // When the next episode arrives, for a series still airing (#384).
-            val nextAiring = remember(seasons) { seasons?.seasons?.let { NextAiring.find(it, LocalDate.now()) } }
+            // Read on each pass, so a screen left open over midnight moves on.
+            val today = LocalDate.now()
+            val nextAiring = remember(seasons, today) { seasons?.seasons?.let { NextAiring.find(it, today) } }
             nextAiring?.let { NextAiringLine(it, Modifier.padding(top = 12.dp)) }
 
             // Status and rating, for a title already in the library.

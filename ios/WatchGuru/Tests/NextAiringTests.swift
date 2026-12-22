@@ -74,8 +74,10 @@ struct NextAiringTests {
         #expect(NextAiring.find(in: seasons, today: today, calendar: calendar) == nil)
     }
 
-    @Test func anEpisodeAiringTodayCountsUntilItHasAired() {
-        #expect(NextAiring.find(in: [season(1, episode(1, 4, airsIn: 0))], today: today, calendar: calendar)?.daysAway == 0)
-        #expect(NextAiring.find(in: [season(1, episode(1, 4, airsIn: 0, aired: true))], today: today, calendar: calendar) == nil)
+    /// The server's day turns at UTC midnight, before or after the person's.
+    @Test func todaysEpisodeCountsAllDayWhateverTheServersAiredSays() {
+        #expect(NextAiring.find(in: [season(1, episode(1, 4, airsIn: 0, aired: true))], today: today, calendar: calendar)?.daysAway == 0)
+        #expect(NextAiring.find(in: [season(1, episode(1, 5, airsIn: 1, aired: true))], today: today, calendar: calendar)?.daysAway == 1)
+        #expect(NextAiring.find(in: [season(1, episode(1, 3, airsIn: -1))], today: today, calendar: calendar) == nil)
     }
 }

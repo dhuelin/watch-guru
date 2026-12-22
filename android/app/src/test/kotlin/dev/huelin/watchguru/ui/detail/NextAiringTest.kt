@@ -59,9 +59,10 @@ class NextAiringTest {
     }
 
     @Test
-    fun `an episode airing today counts until it has aired`() {
-        val seasons = listOf(season(1, episode(1, 4, today)))
-        assertEquals(0L, NextAiring.find(seasons, today)?.daysAway)
-        assertNull(NextAiring.find(listOf(season(1, episode(1, 4, today, aired = true))), today))
+    fun `today's episode counts all day, whatever the server's aired says`() {
+        // The server's day turns at UTC midnight, before or after the person's.
+        assertEquals(0L, NextAiring.find(listOf(season(1, episode(1, 4, today, aired = true))), today)?.daysAway)
+        assertEquals(1L, NextAiring.find(listOf(season(1, episode(1, 5, today.plusDays(1), aired = true))), today)?.daysAway)
+        assertNull(NextAiring.find(listOf(season(1, episode(1, 3, today.minusDays(1)))), today))
     }
 }
