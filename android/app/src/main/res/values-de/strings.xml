@@ -1158,6 +1158,9 @@
     <string name="diagnostics_unknown">Unbekannt</string>
     <string name="diagnostics_none">Keine</string>
 
+    <!-- Countdown on a series' title screen (#384); %s is "today", "tomorrow", "in 3 days" -->
+    <string name="next_airing_episode">Nächste Folge %1$s</string>
+    <string name="next_airing_season">Staffel %1$d startet %2$s</string>
     <!-- Email and password sign-in (#213) -->
     <string name="action_continue_with_email">Weiter mit E-Mail</string>
     <string name="email_signin_email">E-Mail</string>

@@ -196,9 +196,10 @@ private struct EpisodeRow: View {
                         if isNext && typeSize.isAccessibilitySize {
                             upNextBadge
                         }
-                        Text(verbatim: caption)
+                        Text(verbatim: caption(episode.place.short))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
+                            .accessibilityLabel(caption(episode.place.spoken))
                         Text(verbatim: episode.name ?? episode.place.short)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(2)
@@ -359,10 +360,10 @@ private struct EpisodeRow: View {
         )
     }
 
-    /// "S2 E3 · 47 min".
-    private var caption: String {
-        guard let minutes = episode.runtimeMinutes, minutes > 0 else { return episode.place.short }
-        return [episode.place.short, String(localized: "\(minutes) min")].joined(separator: " · ")
+    /// "S2 E3 · 47 min", with the place read short or heard in full (#381).
+    private func caption(_ place: String) -> String {
+        guard let minutes = episode.runtimeMinutes, minutes > 0 else { return place }
+        return [place, String(localized: "\(minutes) min")].joined(separator: " · ")
     }
 
     /// When it airs, or how often it was watched; nil when there is nothing

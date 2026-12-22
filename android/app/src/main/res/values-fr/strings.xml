@@ -1252,6 +1252,9 @@
     <string name="diagnostics_unknown">Inconnu</string>
     <string name="diagnostics_none">Aucune</string>
 
+    <!-- Countdown on a series' title screen (#384); %s is "today", "tomorrow", "in 3 days" -->
+    <string name="next_airing_episode">Prochain épisode %1$s</string>
+    <string name="next_airing_season">La saison %1$d commence %2$s</string>
     <!-- Email and password sign-in (#213) -->
     <string name="action_continue_with_email">Continuer avec l\'e-mail</string>
     <string name="email_signin_email">E-mail</string>

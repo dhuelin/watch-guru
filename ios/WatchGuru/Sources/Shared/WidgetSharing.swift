@@ -100,6 +100,12 @@ struct WidgetFeed: Codable, Equatable, Sendable {
             let place = EpisodePlace.short(episodeCode)
             return episodeName.map { "\(place) · \($0)" } ?? place
         }
+
+        /// The subtitle as VoiceOver says it: the place in full (#381).
+        var spokenSubtitle: String {
+            let place = EpisodePlace.spoken(episodeCode)
+            return episodeName.map { "\(place) · \($0)" } ?? place
+        }
     }
 
     let entries: [Episode]

@@ -359,6 +359,12 @@ private fun TitleDetailContent(
                 }
             }
 
+            // When the next episode arrives, for a series still airing (#384).
+            // Read on each pass, so the line moves on after midnight at the next recomposition.
+            val today = LocalDate.now()
+            val nextAiring = remember(seasons, today) { seasons?.seasons?.let { NextAiring.find(it, today) } }
+            nextAiring?.let { NextAiringLine(it, Modifier.padding(top = 12.dp)) }
+
             // Status and rating, for a title already in the library.
             if (title.library != null) libraryEntry(Modifier.padding(top = 24.dp))
 

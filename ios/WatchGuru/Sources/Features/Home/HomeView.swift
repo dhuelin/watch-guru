@@ -395,10 +395,11 @@ private struct UpNextRow: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(entry.primaryTitle).font(.headline).lineLimit(large ? 3 : 1)
 
-                        Text(episodeLabel)
+                        Text(episodeLabel())
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(large ? 3 : 1)
+                            .accessibilityLabel(episodeLabel(EpisodePlace.spoken))
 
                         // Always laid out, hidden when there is nothing to
                         // count, so every queue row is the same height.
@@ -465,11 +466,12 @@ private struct UpNextRow: View {
         }
     }
 
-    private var episodeLabel: String {
+    /// The episode's place, read short or heard in full (#381), and its name.
+    private func episodeLabel(_ place: (String) -> String = EpisodePlace.short) -> String {
         if let name = entry.nextEpisodeName {
-            "\(EpisodePlace.short(entry.nextEpisodeCode)) · \(name)"
+            "\(place(entry.nextEpisodeCode)) · \(name)"
         } else {
-            EpisodePlace.short(entry.nextEpisodeCode)
+            place(entry.nextEpisodeCode)
         }
     }
 }
@@ -691,6 +693,11 @@ private struct UpNextQueueRow: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// The episode's place, read short or heard in full (#381), and its name.
+    private func line(_ place: (String) -> String) -> String {
+        entry.nextEpisodeName.map { "\(place(entry.nextEpisodeCode)) · \($0)" } ?? place(entry.nextEpisodeCode)
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             NavigationLink(value: entry.titleId) {
@@ -702,10 +709,11 @@ private struct UpNextQueueRow: View {
                         Text(entry.primaryTitle)
                             .font(.headline)
                             .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                        Text(entry.nextEpisodeName.map { "\(EpisodePlace.short(entry.nextEpisodeCode)) · \($0)" } ?? EpisodePlace.short(entry.nextEpisodeCode))
+                        Text(line(EpisodePlace.short))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                            .accessibilityLabel(line(EpisodePlace.spoken))
                         // Always laid out, hidden when there is nothing to
                         // count, so every queue row is the same height.
                         ProgressView(

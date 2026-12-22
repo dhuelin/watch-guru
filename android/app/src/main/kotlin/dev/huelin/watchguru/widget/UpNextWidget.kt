@@ -37,6 +37,8 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -195,6 +197,8 @@ class UpNextWidget : GlanceAppWidget() {
         )
         Text(
             text = episodeLine(context, entry),
+            // Read short, heard in full (#381).
+            modifier = GlanceModifier.semantics { contentDescription = episodeLine(context, entry, spoken = true) },
             maxLines = 1,
             style = TextStyle(
                 color = if (onStill) OnImageSecondary else GlanceTheme.colors.onSurfaceVariant,
@@ -225,6 +229,8 @@ class UpNextWidget : GlanceAppWidget() {
                 )
                 Text(
                     text = episodeLine(context, entry),
+                    // Read short, heard in full (#381).
+                    modifier = GlanceModifier.semantics { contentDescription = episodeLine(context, entry, spoken = true) },
                     maxLines = 1,
                     style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
                 )
@@ -285,6 +291,8 @@ class UpNextWidget : GlanceAppWidget() {
                     )
                     Text(
                         text = episodeLine(context, entry),
+                        // Read short, heard in full (#381).
+                        modifier = GlanceModifier.semantics { contentDescription = episodeLine(context, entry, spoken = true) },
                         maxLines = 1,
                         style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
                     )
@@ -355,8 +363,12 @@ class UpNextWidget : GlanceAppWidget() {
 }
 
 /** `S2 E5 · Episode name`, or just the place when the name is unknown. */
-internal fun episodeLine(context: Context, entry: UpNextWidgetEntry): String {
-    val place = EpisodePlace.short(entry.episodeCode, context.resources)
+internal fun episodeLine(context: Context, entry: UpNextWidgetEntry, spoken: Boolean = false): String {
+    val place = if (spoken) {
+        EpisodePlace.spoken(entry.episodeCode, context.resources)
+    } else {
+        EpisodePlace.short(entry.episodeCode, context.resources)
+    }
     return entry.episodeName
         ?.let { context.getString(R.string.widget_episode_named, place, it) }
         ?: place

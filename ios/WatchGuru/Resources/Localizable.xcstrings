@@ -18025,6 +18025,42 @@
         }
       }
     },
+    "Next episode %@" : {
+      "comment" : "Countdown on a series' title screen (#384); %@ is \"today\", \"tomorrow\", \"in 3 days\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next episode %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Folge %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo episodio %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prochain épisode %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo episódio %@"
+          }
+        }
+      }
+    },
     "Next month" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25623,6 +25659,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Temporada %lld"
+          }
+        }
+      }
+    },
+    "Season %lld starts %@" : {
+      "comment" : "Countdown on a series' title screen (#384); %@ is \"today\", \"tomorrow\", \"in 3 days\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Season %1$lld starts %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Staffel %1$lld startet %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La temporada %1$lld empieza %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La saison %1$lld commence %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A temporada %1$lld começa %2$@"
           }
         }
       }

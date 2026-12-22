@@ -134,6 +134,7 @@ struct LogSheetView: View {
             Label {
                 if let code = logged.code {
                     Text("Watched · \(EpisodePlace.short(code))")
+                        .accessibilityLabel(Text("Watched · \(EpisodePlace.spoken(code))"))
                 } else {
                     Text("Watched")
                 }
