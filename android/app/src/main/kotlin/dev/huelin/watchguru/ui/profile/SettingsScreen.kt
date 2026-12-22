@@ -22,10 +22,10 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
@@ -189,7 +189,7 @@ fun SettingsScreen(
                     content = { Text(stringResource(R.string.region_label)) },
                 )
                 NavRow(
-                    icon = Icons.Outlined.Subscriptions,
+                    icon = Icons.Outlined.LiveTv,
                     title = stringResource(R.string.action_my_services),
                     supporting = stringResource(R.string.profile_my_services_detail),
                     onClick = onOpenMyServices,

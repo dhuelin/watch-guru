@@ -77,8 +77,36 @@ season, "In your library") is the plain `checkmark` / `Check`, not an action.
 Known exceptions, left for now: the iOS selection bar uses the filled
 `checkmark.circle.fill` / `bookmark.fill`, as Photos does for its bar, and
 Search still adds with a plain `plus` (`Outlined.Add`), since there it adds to
-the library before a status is chosen. The rest of #337 (an icon per concept
-beyond actions: Up next, rating, Friends, where to watch, sync) is open.
+the library before a status is chosen.
+
+**Concepts** have one icon each, wherever they appear: tabs, empty states,
+settings rows and section headers. A concept never borrows another's icon, so
+the icon alone says which part of the app you are in (#337).
+
+| Concept | SF Symbol (iOS) | Material icon (Android) |
+|---|---|---|
+| Home | `house` | `Outlined.Home` |
+| Search | `magnifyingglass` | `Outlined.Search` |
+| Library | `books.vertical` | `Outlined.VideoLibrary` |
+| Friends | `person.2` | `Outlined.Groups` |
+| Profile | `person` | `Outlined.Person` |
+| Up next (what you are in the middle of) | `play.circle` | `Outlined.PlayCircle` |
+| Coming up, the next air date | `calendar` | `Outlined.Event` |
+| Lists | `list.bullet.rectangle.portrait` | `AutoMirrored.Outlined.FeaturedPlayList` |
+| Where to watch, My services | `play.tv` (`.fill` on a settings tile) | `Outlined.LiveTv` |
+| Rating | `star` / `star.fill` | `Outlined.StarOutline` / `Filled.Star` |
+| Like | `heart` / `heart.fill` | `Outlined.FavoriteBorder` / `Filled.Favorite` |
+| Quiz | `questionmark.bubble` | `Outlined.Quiz` |
+| Recommendations | `hand.thumbsup` | `Outlined.Recommend` |
+| Statistics | `chart.bar` | `Outlined.BarChart` |
+| Viewing history, recent searches | `clock.arrow.circlepath` | `Outlined.History` |
+| Sync (Trakt, Plex) | `arrow.triangle.2.circlepath` | `Outlined.Sync` |
+| Notifications (a series' bell: off / on) | `bell` / `bell.fill` (`bell.badge.fill` on a settings tile) | `Outlined.NotificationsNone` / `Filled.Notifications` (`Outlined.Notifications` in Settings) |
+| Streak | `flame.fill` | `Filled.LocalFireDepartment` |
+
+Layout switches are not concepts: `list.bullet` / `AutoMirrored.Outlined.ViewList`
+means "show as a list", never Lists. Filled forms appear on iOS settings tiles,
+where a white glyph sits on a coloured square, as in Settings itself.
 
 ## Colour
 

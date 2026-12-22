@@ -26,8 +26,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -466,7 +466,7 @@ private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
                         imageVector = when (fill) {
                             2 -> Icons.Filled.Star
                             1 -> Icons.AutoMirrored.Filled.StarHalf
-                            else -> Icons.Filled.StarBorder
+                            else -> Icons.Outlined.StarOutline
                         },
                         contentDescription = null,
                         tint = if (fill > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,

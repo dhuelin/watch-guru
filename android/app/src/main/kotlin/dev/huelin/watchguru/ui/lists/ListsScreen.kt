@@ -17,7 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.automirrored.outlined.FeaturedPlayList
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MoreVert
@@ -141,7 +141,7 @@ fun ListsScreen(
                 }
                 is UiState.Empty -> PullScrollable {
                     FullScreenMessage(
-                        icon = Icons.AutoMirrored.Outlined.List,
+                        icon = Icons.AutoMirrored.Outlined.FeaturedPlayList,
                         message = stringResource(R.string.lists_empty),
                     )
                 }
@@ -249,7 +249,7 @@ fun ListArtwork(posterUrls: List<String>, name: String, modifier: Modifier = Mod
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.AutoMirrored.Outlined.List,
+                        Icons.AutoMirrored.Outlined.FeaturedPlayList,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
