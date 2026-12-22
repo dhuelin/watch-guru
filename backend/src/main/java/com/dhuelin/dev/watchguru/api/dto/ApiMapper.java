@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.api.dto;
 
+import com.dhuelin.dev.watchguru.catalog.domain.Anime;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
@@ -85,7 +86,8 @@ public class ApiMapper {
                         s.providerId(), s.titleType(), s.title(), s.originalTitle(),
                         s.releaseDate(), s.overview(), images.poster(s.posterPath()),
                         s.voteAverage(), s.voteCount(),
-                        toLibraryEntry(byProviderTitle.get(providerKey(s.titleType(), s.providerId())))))
+                        toLibraryEntry(byProviderTitle.get(providerKey(s.titleType(), s.providerId()))),
+                        Anime.is(s.genreProviderIds(), s.originalLanguage())))
                 .toList();
         return new Responses.SearchResponse(hits, page.page(), page.totalPages(), page.totalResults());
     }
@@ -178,7 +180,8 @@ public class ApiMapper {
                 genres,
                 offers,
                 checkedAt,
-                toLibraryEntry(item));
+                toLibraryEntry(item),
+                Anime.is(title));
     }
 
     private static Responses.LibraryEntry toLibraryEntry(WatchlistItem item) {

@@ -104,8 +104,9 @@ class WatchGuruRepository(
      * matching rule -- but it debounces anyway, because a request per keystroke
      * is wasteful even when it is cheap.
      */
-    suspend fun search(query: String, page: Int = 1): ApiResult<SearchResponse> =
-        call { titles.searchTitles(query = query, page = page, language = null) }
+    /** @param anime only anime (#263); the server reads a few pages to find them. */
+    suspend fun search(query: String, page: Int = 1, anime: Boolean = false): ApiResult<SearchResponse> =
+        call { titles.searchTitles(query = query, page = page, language = null, anime = anime.takeIf { it }) }
 
     /**
      * Turns a search result into a title this backend knows, and returns it.
@@ -165,6 +166,10 @@ class WatchGuruRepository(
      */
     suspend fun trending(page: Int = 1): ApiResult<SearchResponse> =
         call { titles.getTrending(page = page) }
+
+    /** Popular anime series (#263): the empty box under Search's Anime filter. */
+    suspend fun popularAnime(page: Int = 1): ApiResult<SearchResponse> =
+        call { titles.getPopularAnime(page = page) }
 
     suspend fun logFilmWatched(request: LogMovieWatched): ApiResult<WatchEventResponse> =
         call { history.logMovieWatched(request) }

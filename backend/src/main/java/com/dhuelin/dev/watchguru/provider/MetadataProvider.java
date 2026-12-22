@@ -73,6 +73,14 @@ public interface MetadataProvider {
         return new ProviderSearchPage(List.of(), page, 0, 0);
     }
 
+    /**
+     * Popular anime, series and films (#263), what Search shows under its Anime filter
+     * before anything is typed. Empty for a provider without discover.
+     */
+    default ProviderSearchPage popularAnime(int page, String language) {
+        return new ProviderSearchPage(List.of(), page, 0, 0);
+    }
+
     /** The provider's genre names for one title type, in the given language. */
     default List<ProviderGenre> genres(TitleType titleType, String language) {
         return List.of();

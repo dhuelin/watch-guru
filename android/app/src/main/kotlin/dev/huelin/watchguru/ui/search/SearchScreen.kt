@@ -1,8 +1,8 @@
 package dev.huelin.watchguru.ui.search
 
-import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,10 +47,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
@@ -72,9 +82,9 @@ import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SelectionMark
 import dev.huelin.watchguru.ui.components.SelectionTopBar
-import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
+import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
@@ -91,6 +101,8 @@ fun SearchScreen(
     val results by viewModel.results.collectAsStateWithLifecycle()
     val trending by viewModel.trending.collectAsStateWithLifecycle()
     val isSearching by viewModel.isSearching.collectAsStateWithLifecycle()
+    val animeOnly by viewModel.animeOnly.collectAsStateWithLifecycle()
+    val anime by viewModel.anime.collectAsStateWithLifecycle()
     val added by viewModel.added.collectAsStateWithLifecycle()
     val adding by viewModel.adding.collectAsStateWithLifecycle()
     val opening by viewModel.opening.collectAsStateWithLifecycle()
@@ -99,6 +111,31 @@ fun SearchScreen(
     // Ticked results while selecting (#159), else null.
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // The keyboard goes once the results are in use: on the search key, on a
+    // scroll, and when selecting starts, so the whole list and the selection
+    // bar show. The query stays.
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Whether the box has focus, so a scroll hides the keyboard once rather
+    // than calling the input method on every frame.
+    var searchFocused by remember { mutableStateOf(false) }
+    fun hideKeyboard() {
+        if (!searchFocused) return
+        keyboard?.hide()
+        focusManager.clearFocus()
+    }
+    val hideKeyboardOnScroll = remember(keyboard, focusManager) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f) hideKeyboard()
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(selection != null) {
+        if (selection != null) hideKeyboard()
+    }
 
     // Back leaves selection before it leaves the screen.
     BackHandler(enabled = selection != null) { viewModel.clearSelection() }
@@ -127,7 +164,15 @@ fun SearchScreen(
 
     // One list, two sources. Which one is showing is decided by the box rather
     // than by whichever finished loading last.
-    val state = if (isSearching) results else trending
+    // With the Anime filter (#263), results keep only anime and the empty
+    // box shows popular anime instead of the week's chart.
+    val state = when {
+        isSearching && animeOnly -> results.onlyAnime()
+        isSearching -> results
+        animeOnly -> anime
+        else -> trending
+    }
+    val shelfTitle = stringResource(if (animeOnly) R.string.search_popular_anime else R.string.trending_this_week)
 
     // Until a layout is chosen, trending is a shelf of posters -- nobody is
     // scanning it for a name they typed, so the artwork leads -- and results
@@ -165,9 +210,10 @@ fun SearchScreen(
                             SearchBarDefaults.InputField(
                                 query = query,
                                 onQueryChange = viewModel::onQueryChanged,
-                                onSearch = {},
+                                onSearch = { hideKeyboard() },
                                 expanded = false,
                                 onExpandedChange = {},
+                                modifier = Modifier.onFocusChanged { searchFocused = it.isFocused },
                                 placeholder = { Text(stringResource(R.string.search_hint)) },
                                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                                 // Only once there is something to clear: an x in an
@@ -199,12 +245,19 @@ fun SearchScreen(
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                FilterChip(
+                    selected = animeOnly,
+                    onClick = { viewModel.setAnimeOnly(!animeOnly) },
+                    label = { Text(stringResource(R.string.filter_anime)) },
+                )
+            }
 
             val content = state.contentOrNull()
             when {
                 content != null && layout == CollectionLayout.GRID -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 96.dp),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().nestedScroll(hideKeyboardOnScroll),
                     contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -214,7 +267,7 @@ fun SearchScreen(
                     // did not type.
                     if (!isSearching) {
                         item(key = "trending-header", span = { GridItemSpan(maxLineSpan) }) {
-                            ShelfTitle(text = stringResource(R.string.trending_this_week))
+                            ShelfTitle(text = shelfTitle)
                         }
                     }
                     gridItems(content, key = { it.providerId }) { hit ->
@@ -233,13 +286,14 @@ fun SearchScreen(
 
                 content != null -> LazyColumn(
                     // A readable width on a tablet, centred.
-                    modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
+                    modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp)
+                        .nestedScroll(hideKeyboardOnScroll),
                     contentPadding = RowCardList.contentPadding,
                     verticalArrangement = RowCardList.spacing,
                 ) {
                     if (!isSearching) {
                         item(key = "trending-header") {
-                            ShelfTitle(text = stringResource(R.string.trending_this_week))
+                            ShelfTitle(text = shelfTitle)
                         }
                     }
                     items(content, key = { it.providerId }) { hit ->
@@ -271,7 +325,7 @@ fun SearchScreen(
                 // something" prompt was what the shelf replaced.
                 isSearching -> FullScreenMessage(
                     icon = Icons.Outlined.SearchOff,
-                    message = stringResource(R.string.empty_search, query),
+                    message = stringResource(if (animeOnly) R.string.empty_search_anime else R.string.empty_search, query),
                     verticalArrangement = Arrangement.Top,
                 )
 
@@ -531,3 +585,15 @@ private fun AddControl(
 /** A library entry's status as the badge draws it; null for one this build does not know. */
 private fun libraryStatus(entry: LibraryEntry): WatchlistItemResponse.Status? =
     WatchlistItemResponse.Status.entries.firstOrNull { it.value == entry.status.value }
+
+/**
+ * Only the anime among the results (#263). The server already sends only
+ * anime for an anime search; this covers the results of the search before
+ * the filter was turned on, while it is asked again.
+ */
+private fun UiState<List<SearchHit>>.onlyAnime(): UiState<List<SearchHit>> = when (this) {
+    is UiState.Content -> value.filter { it.anime == true }.let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
+    // Still loading: no flash of an empty list.
+    is UiState.Refreshing -> stale.filter { it.anime == true }.let { if (it.isEmpty()) UiState.Loading else UiState.Refreshing(it) }
+    else -> this
+}

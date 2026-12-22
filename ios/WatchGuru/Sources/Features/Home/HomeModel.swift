@@ -107,7 +107,6 @@ final class HomeModel {
     /// Progress is re-read afterwards rather than guessed, because the server
     /// decides what "next" is and the card must not claim otherwise.
     /// - Parameter source: a button on Up Next, or a swipe on its row.
-
     func markWatched(_ entry: UpNextResponse, source: UsageAnalytics.EpisodeSource = .upNext) async {
         guard !marking.contains(entry.titleId) else { return }
 

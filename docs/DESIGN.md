@@ -298,6 +298,7 @@ contradicting itself.
 | Share the web profile | Share profile | Profil teilen | Compartir perfil | Partager le profil | Compartilhar perfil |
 | Share a list by link (#295) | Share list | Liste teilen | Compartir lista | Partager la liste | Compartilhar lista |
 | Take a list's link back | Stop sharing | Nicht mehr teilen | Dejar de compartir | Ne plus partager | Parar de compartilhar |
+| Japanese animation (#263): TMDB Animation genre, Japanese original language (Chinese and Korean animation deliberately not) | Anime | Anime | Anime | Anime | Anime |
 | Likes on what you watched (#186) | Likes | „Gefällt mir“-Angaben | Me gusta | J'aime | Curtidas |
 | Mark up to here | Mark all up to here |
 | Empty library | Nothing tracked yet. Search for a film or series to get started. |
@@ -335,6 +336,21 @@ screen is not a loading state; it is the absence of one.
 - **Error** — says what failed and what still works. Distinguish "we couldn't
   reach the catalogue" from "you're offline".
 - **Populated.**
+
+### Tips for hidden gestures
+
+Swipes and long presses are never the only way to do something, but nothing
+on screen shows them, so each gets one tip (#336): iOS TipKit's `TipView`,
+Android an inline card with the same words (`GestureTipCard`). Rules, the same
+on both: a tip waits for the third day its screen is used with something to
+use it on (a day counts once, however often the screen opens); it stays until closed or until its gesture is used; a gesture found
+first means the tip never shows; and a second tip waits a day after the
+first. Inline, above what it explains, never over it.
+
+| Tip | Where | Gone when |
+|---|---|---|
+| Mark episodes faster | Title screen of a series, above the episodes | An episode is swiped or held |
+| iOS: Touch and hold for more · Android: Change several at once | Library, under the chips | A long-press action is used (iOS) / a title is held (Android) |
 
 ## Motion
 

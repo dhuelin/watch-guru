@@ -1100,6 +1100,19 @@
     <string name="plex_watchlist_notice_full">Ta watchlist Plex est pleine, donc certains titres n\'ont pas pu y être ajoutés. Rien n\'a été retiré de ta liste « À voir » ici.</string>
     <string name="plex_watchlist_notice_unmatched">Certains titres n\'ont pas pu être associés entre Plex et Watch Guru et ont été ignorés.</string>
     <string name="plex_watchlist_notice_failed">La dernière synchronisation de « À voir » avec Plex n\'a pas fonctionné. La prochaine réessaiera.</string>
+    <string name="filter_anime">Anime</string>
+    <string name="search_popular_anime">Anime populaires</string>
+    <string name="empty_search_anime">Aucun anime pour « %1$s ».</string>
+    <string name="empty_library_anime">Pas encore d\'anime ici.</string>
+    <string name="stats_anime">Anime</string>
+    <plurals name="stats_anime_viewings">
+        <item quantity="one">%d visionnage</item>
+        <item quantity="many">%d de visionnages</item>
+        <item quantity="other">%d visionnages</item>
+    </plurals>
+    <string name="stats_anime_share">De votre temps de visionnage</string>
+    <string name="action_show_all">Tout afficher</string>
+    <string name="stats_anime_share_sliver">&lt; %1$s</string>
     <string name="social_likes">J\'aime</string>
     <string name="social_likes_open">Ouvrir les j\'aime</string>
     <plurals name="social_likes_unseen">
@@ -1124,4 +1137,11 @@
     <string name="wrap_hide">Masquer</string>
     <string name="wrap_share_heading">Mon %1$s</string>
     <string name="wrap_share_message">Mon %1$s sur Watch Guru.</string>
+
+    <!-- One-time tips for hidden gestures (#336) -->
+    <string name="tip_episodes_title">Marquez les épisodes plus vite</string>
+    <string name="tip_episodes_message">Balayez un épisode pour le marquer comme vu, ou appuyez de manière prolongée dessus pour tout marquer jusqu\'ici.</string>
+    <string name="tip_library_title">Modifiez-en plusieurs à la fois</string>
+    <string name="tip_library_message">Appuyez de manière prolongée sur un titre pour le sélectionner, touchez-en d\'autres et modifiez-les ensemble.</string>
+    <string name="cd_close_tip">Fermer l\'astuce</string>
 </resources>

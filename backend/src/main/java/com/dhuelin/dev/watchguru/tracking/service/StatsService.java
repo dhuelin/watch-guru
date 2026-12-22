@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.tracking.service;
 
+import com.dhuelin.dev.watchguru.catalog.domain.Anime;
 import com.dhuelin.dev.watchguru.catalog.translation.CatalogText;
 import com.dhuelin.dev.watchguru.common.NotFoundException;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
@@ -145,7 +146,8 @@ public class StatsService {
                 toMonthBuckets(events.monthlyTotals(userId, monthlyFrom)),
                 toDayBuckets(events.dailyTotals(userId, user.getTimeZone(),
                         LocalDate.now(user.zone()).minusDays(DAYS_OF_ACTIVITY - 1L)
-                                .atStartOfDay(user.zone()).toInstant())));
+                                .atStartOfDay(user.zone()).toInstant())),
+                animeBucket(events.animeTotals(userId, from, Anime.ANIMATION_GENRE, Anime.LANGUAGE)));
     }
 
     /**
@@ -218,6 +220,12 @@ public class StatsService {
                 .map(row -> new WatchStats.Bucket(
                         text.genreName(asLong(row[0]), (String) row[1]), asLong(row[2]), asLong(row[3])))
                 .toList();
+    }
+
+    /** The one row of {@code [viewings, minutes]}; none at all reads as zero. */
+    private static WatchStats.Bucket animeBucket(List<Object[]> rows) {
+        Object[] row = rows.isEmpty() ? new Object[] {0L, 0L} : rows.get(0);
+        return new WatchStats.Bucket("anime", asLong(row[0]), asLong(row[1]));
     }
 
     private static List<WatchStats.MonthBucket> toMonthBuckets(List<Object[]> rows) {

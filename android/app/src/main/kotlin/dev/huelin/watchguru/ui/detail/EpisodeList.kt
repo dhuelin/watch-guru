@@ -84,6 +84,10 @@ fun SeasonEpisodes(
     onMarkUpTo: (EpisodeResponse) -> Unit,
     onMarkSeason: (Int) -> Unit,
     onOpenEpisode: (EpisodeResponse) -> Unit,
+    /** A swipe or long press on an episode, for its one-time tip. */
+    onEpisodeGesture: () -> Unit = {},
+    /** Shown above the episodes: the tip about those gestures. */
+    tip: @Composable () -> Unit = {},
 ) {
     val ordered = remember(seasons) { orderedSeasons(seasons) }
     val season = ordered.firstOrNull { it.seasonNumber == selected } ?: ordered.firstOrNull() ?: return
@@ -96,6 +100,9 @@ fun SeasonEpisodes(
 
         SeasonSummary(season = season, marking = marking, onMarkSeason = { onMarkSeason(season.seasonNumber) })
 
+        // Only above a season with an episode the gestures work on.
+        if (season.episodes.any { it.aired }) tip()
+
         season.episodes.forEach { episode ->
             EpisodeRow(
                 episode = episode,
@@ -105,6 +112,7 @@ fun SeasonEpisodes(
                 onToggle = { onToggleEpisode(episode) },
                 onMarkUpTo = { onMarkUpTo(episode) },
                 onOpen = { onOpenEpisode(episode) },
+                onGesture = onEpisodeGesture,
             )
         }
     }
@@ -257,6 +265,7 @@ private fun EpisodeRow(
     onToggle: () -> Unit,
     onMarkUpTo: () -> Unit,
     onOpen: () -> Unit,
+    onGesture: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
@@ -273,7 +282,10 @@ private fun EpisodeRow(
 
     SwipeToMark(
         enabled = canMark,
-        onSwipe = onToggle,
+        onSwipe = {
+            onGesture()
+            onToggle()
+        },
         undo = episode.watched,
         shape = rowShape,
     ) {
@@ -308,6 +320,7 @@ private fun EpisodeRow(
                         onLongClick = if (canMark) {
                             {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onGesture()
                                 menuOpen = true
                             }
                         } else {

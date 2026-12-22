@@ -90,6 +90,12 @@ data class UsageEvent private constructor(val eventName: String, val params: Map
         REGION("region"), STREAMING_SERVICES("streaming_services"), NOTIFICATIONS("notifications"),
     }
 
+    /** The one-time tips for hidden gestures (#336). */
+    enum class Tip(val value: String) { EPISODES("episodes"), LIBRARY("library") }
+
+    /** How a tip went away: closed by the person, or its gesture was used while it showed. */
+    enum class TipOutcome(val value: String) { CLOSED("closed"), USED("used") }
+
     enum class ErrorArea(val value: String) {
         SIGN_IN("sign_in"), SYNC("sync"), IMPORT("import"), NETWORK("network"),
     }
@@ -223,6 +229,13 @@ data class UsageEvent private constructor(val eventName: String, val params: Map
 
         fun errorShown(area: ErrorArea) = UsageEvent("error_shown", mapOf("area" to area.value))
 
+        /** A tip on screen for the first time. */
+        fun tipShown(tip: Tip) = UsageEvent("tip_shown", mapOf("tip" to tip.value))
+
+        /** A tip that had been shown, gone for good. */
+        fun tipClosed(tip: Tip, outcome: TipOutcome) =
+            UsageEvent("tip_closed", mapOf("tip" to tip.value, "reason" to outcome.value))
+
         /**
          * Every event name the app sends, for the test that holds both apps to
          * the list in docs/ANALYTICS.md. Firebase's own `screen_view`, `login`
@@ -237,6 +250,7 @@ data class UsageEvent private constructor(val eventName: String, val params: Map
             "taste_setup_started", "taste_setup_finished", "taste_setup_skipped", "taste_swipe",
             "quiz_completed", "quiz_published", "recommendation_sent", "recommendation_opened",
             "user_followed", "share", "share_card", "notification_opened", "settings_changed", "error_shown",
+            "tip_shown", "tip_closed",
         )
     }
 }

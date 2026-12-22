@@ -1,7 +1,7 @@
 package dev.huelin.watchguru.ui.library
 
-import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FeaturedPlayList
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -61,8 +62,10 @@ import dev.huelin.watchguru.api.models.SeriesProgress
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.CollectionLayout
+import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.GestureTipCard
 import dev.huelin.watchguru.ui.components.LayoutToggle
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
@@ -76,6 +79,7 @@ import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
+import dev.huelin.watchguru.ui.components.rememberGestureTip
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.style
 
@@ -88,6 +92,7 @@ fun LibraryScreen(
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val animeOnly by viewModel.animeOnly.collectAsStateWithLifecycle()
     // Posters unless rows were chosen: the shelf is the library's own look.
     val layout = viewModel.layout.collectAsStateWithLifecycle().value ?: CollectionLayout.GRID
     // Ticked items while selecting (#159), else null.
@@ -100,7 +105,13 @@ fun LibraryScreen(
     fun tapOn(item: WatchlistItemResponse) {
         if (selection != null) viewModel.toggleSelection(item.id) else onOpenTitle(TitleId(item.title.id))
     }
+    // Shown once someone has a library to hold a title in (#336).
+    val tip = rememberGestureTip(
+        UsageEvent.Tip.LIBRARY,
+        ready = !items.contentOrNull().isNullOrEmpty() && selection == null,
+    )
     fun longPressOn(item: WatchlistItemResponse) {
+        tip.used()
         if (selection != null) viewModel.toggleSelection(item.id) else viewModel.startSelection(item.id)
     }
 
@@ -147,6 +158,23 @@ fun LibraryScreen(
                         label = { Text(stringResource(labelFor(status))) },
                     )
                 }
+                // Not one of the statuses but alongside them (#263): anime
+                // within whichever status is chosen.
+                FilterChip(
+                    selected = animeOnly,
+                    onClick = { viewModel.setAnimeOnly(!animeOnly) },
+                    label = { Text(stringResource(R.string.filter_anime)) },
+                )
+            }
+
+            // Only over titles to hold: not over a filter with none.
+            if (!items.contentOrNull().isNullOrEmpty()) {
+                GestureTipCard(
+                    state = tip,
+                    title = stringResource(R.string.tip_library_title),
+                    message = stringResource(R.string.tip_library_message),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
             }
 
             PullToRefresh(
@@ -155,6 +183,8 @@ fun LibraryScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 val content = items.contentOrNull()
+                    ?.let { all -> if (animeOnly) all.filter { it.title.anime == true } else all }
+                    ?.takeUnless { animeOnly && it.isEmpty() }
                 when {
                     content != null && layout == CollectionLayout.LIST -> LazyColumn(
                         // A readable width on a tablet, centred, rather than rows
@@ -202,10 +232,20 @@ fun LibraryScreen(
                     }
 
                     else -> PullScrollable {
-                        FullScreenMessage(
-                            icon = Icons.Outlined.VideoLibrary,
-                            message = stringResource(R.string.empty_library),
-                        )
+                        if (animeOnly) {
+                            // The library has titles, just no anime among them.
+                            FullScreenMessage(
+                                icon = Icons.Outlined.FilterAlt,
+                                message = stringResource(R.string.empty_library_anime),
+                                actionLabel = stringResource(R.string.action_show_all),
+                                onAction = { viewModel.setAnimeOnly(false) },
+                            )
+                        } else {
+                            FullScreenMessage(
+                                icon = Icons.Outlined.VideoLibrary,
+                                message = stringResource(R.string.empty_library),
+                            )
+                        }
                     }
                 }
             }

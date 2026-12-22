@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 import WatchGuruAPI
 
 struct LibraryView: View {
@@ -31,9 +32,13 @@ struct LibraryView: View {
     @State private var openedFromPreview = false
     /// The search box's text; filters the loaded library on the phone (#228).
     @State private var query = ""
+    /// The Anime chip (#263): narrows what is loaded, like the search box.
+    @State private var animeOnly = false
     @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.recentlyAdded
     /// The title whose "Add to list" sheet is open (#256).
     @State private var addingToList: AddToListTarget?
+    /// The one-time tip about touching and holding a title (#336).
+    @State private var holdTipAvailable = false
 
     var body: some View {
         Group {
@@ -64,7 +69,22 @@ struct LibraryView: View {
             seenWatchRevision = session.watchRevision
             await model.load()
         }
+        // A visit towards the tip, once there is a title to hold.
+        .task(id: hasTitles) {
+            if hasTitles { await GestureTips.countVisit(.library) }
+        }
+        .gestureTip(LibraryHoldTip(), name: .library, isShown: $holdTipAvailable)
         .screenView(.library)
+    }
+
+    private var hasTitles: Bool {
+        model?.state.value?.isEmpty == false
+    }
+
+    /// Not while selecting, which is what part of it teaches, and not over
+    /// a search with nothing to hold.
+    private var showsHoldTip: Bool {
+        holdTipAvailable && !selecting && hasTitles && query.isEmpty
     }
 
     @ViewBuilder
@@ -80,13 +100,15 @@ struct LibraryView: View {
         // rows are a List of their own, with the chips as its first row.
         Group {
             if let items = model.state.value, layout == .list {
-                let shown = sort.arranged(items, query: query)
+                let shown = sort.arranged(items, query: query, animeOnly: animeOnly)
                 rows(shown, model: model)
                     // Over the same list, so typing never swaps containers
                     // and the bar keeps its state.
                     .overlay {
                         if shown.isEmpty && !query.isEmpty {
                             ContentUnavailableView.search(text: query)
+                        } else if shown.isEmpty && animeOnly {
+                            noAnime
                         }
                     }
             } else {
@@ -94,10 +116,19 @@ struct LibraryView: View {
                     // Lazy, so the posters below the fold still load as they scroll in.
                     LazyVStack(alignment: .leading, spacing: 0) {
                         filterChips(model)
+                        if showsHoldTip {
+                            TipView(LibraryHoldTip())
+                                .padding(.horizontal)
+                                .padding(.bottom, 8)
+                                .onAppear { GestureTips.shown(.library) }
+                        }
                         if let items = model.state.value {
-                            let shown = sort.arranged(items, query: query)
+                            let shown = sort.arranged(items, query: query, animeOnly: animeOnly)
                             if shown.isEmpty && !query.isEmpty {
                                 ContentUnavailableView.search(text: query)
+                                    .padding(.top, 40)
+                            } else if shown.isEmpty && animeOnly {
+                                noAnime
                                     .padding(.top, 40)
                             } else {
                                 shelf(shown, model: model)
@@ -176,6 +207,8 @@ struct LibraryView: View {
         .onChange(of: model.filter) { selection = [] }
         // A search hides titles; acting on ticked ones out of sight surprises.
         .onChange(of: query) { selection = [] }
+        .onChange(of: animeOnly) { selection = [] }
+        .sensoryFeedback(.selection, trigger: animeOnly)
         .confirmationDialog(
             bulkRemovalQuestion(selection.count),
             isPresented: $confirmingBulkRemoval,
@@ -338,6 +371,14 @@ struct LibraryView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listSectionSeparator(.hidden)
+            if showsHoldTip {
+                // Like the chips: the section inset lines it up with the cards.
+                TipView(LibraryHoldTip())
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .onAppear { GestureTips.shown(.library) }
+            }
             ForEach(items, id: \.id) { item in
                 CardRow {
                     Button {
@@ -391,13 +432,16 @@ struct LibraryView: View {
     ) -> some ViewModifier {
         TitleContextMenu(isEnabled: !selecting, cornerRadius: cornerRadius) {
             let statuses = quickStatusMenuItems(current: QuickStatus(raw: item.status.rawValue)) { status in
+                holdUsed()
                 apply(status, to: [item.id], model: model)
             }
             return statuses + [
                 TitleMenuItem(title: String(localized: "Add to list"), systemImage: "text.badge.plus") {
+                    holdUsed()
                     addingToList = AddToListTarget(titleId: item.title.id, name: item.title.primaryTitle)
                 },
                 TitleMenuItem(title: String(localized: "Select"), systemImage: "checkmark.circle") {
+                    holdUsed()
                     selection = [item.id]
                     selecting = true
                 },
@@ -405,6 +449,7 @@ struct LibraryView: View {
                     title: String(localized: "Remove from library"), systemImage: "trash",
                     isDestructive: true, startsGroup: true
                 ) {
+                    holdUsed()
                     pendingRemoval = item
                 },
             ]
@@ -419,6 +464,12 @@ struct LibraryView: View {
                 overview: item.title.overview
             )
         }
+    }
+
+    /// A long-press action used: the tip about touching and holding is no
+    /// longer needed (#336).
+    private func holdUsed() {
+        LibraryHoldTip().invalidate(reason: .actionPerformed)
     }
 
     /// VoiceOver reaches what the long press offers directly, and hears
@@ -479,6 +530,15 @@ struct LibraryView: View {
         return Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: count)
     }
 
+    /// The library has titles, just no anime among them (under this status).
+    private var noAnime: some View {
+        ContentUnavailableView {
+            Label("No anime here yet", systemImage: "line.3.horizontal.decrease.circle")
+        } actions: {
+            Button("Show all") { animeOnly = false }
+        }
+    }
+
     private func filterChips(_ model: LibraryModel, margin: CGFloat = 16) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -489,6 +549,11 @@ struct LibraryView: View {
                     FilterChip(title: Text(label(for: status)), isSelected: model.filter == status) {
                         model.filter = status
                     }
+                }
+                // Not a status but beside them (#263): anime within whichever
+                // status is chosen, turned on and off on its own.
+                FilterChip(title: Text("Anime"), isSelected: animeOnly) {
+                    animeOnly.toggle()
                 }
             }
             // 4 rather than 8: each chip's tap area already reaches 4 pt

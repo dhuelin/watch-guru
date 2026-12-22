@@ -86,7 +86,9 @@ public final class Responses {
             String posterUrl,
             BigDecimal providerRating,
             Integer providerVoteCount,
-            LibraryEntry library
+            LibraryEntry library,
+            /** Japanese animation (#263), for the apps' Anime filter. Optional for older clients' caches. */
+            Boolean anime
     ) {
     }
 
@@ -193,7 +195,13 @@ public final class Responses {
              * required field added to a response both apps cache offline makes
              * every snapshot written by a previous version undecodable.
              */
-            LibraryEntry library
+            LibraryEntry library,
+
+            /**
+             * Japanese animation (#263): what the Library's Anime filter and
+             * Stats count. Optional for the same reason as the two above.
+             */
+            Boolean anime
     ) {
     }
 
