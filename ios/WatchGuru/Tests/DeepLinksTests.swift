@@ -52,5 +52,7 @@ struct DeepLinksTests {
         #expect(!DeepLinks.isOurs(URL(string: "https://example.com/l/AbC-def_123456789012")!))
         #expect(DeepLinks.sharedListToken(in: URL(string: "https://watchguru.moonwiselabs.com/l/short")!) == nil)
         #expect(id("https://watchguru.moonwiselabs.com/l/AbC-def_123456789012") == nil)
+        #expect(DeepLinks.sharedListToken(in: URL(string: "https://WatchGuru.moonwiselabs.com/l/AbC-def_123456789012/")!)
+            == "AbC-def_123456789012")
     }
 }

@@ -127,5 +127,7 @@ test("app links: iOS for shared lists only, Android only once a key is set (#256
   const links = await set.json();
   assert.equal(links[0].target.package_name, "dev.huelin.watchguru");
   assert.deepEqual(links[0].target.sha256_cert_fingerprints, ["AA:BB", "CC:DD"]);
+  const other = await worker.fetch(get("/.well-known/security.txt"), env);
+  assert.equal(await other.text(), "asset /.well-known/security.txt");
   assert.equal(calls.length, 0);
 });

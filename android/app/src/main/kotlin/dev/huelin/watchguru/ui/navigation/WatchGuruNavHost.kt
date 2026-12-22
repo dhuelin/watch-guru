@@ -133,6 +133,7 @@ fun WatchGuruNavHost(
                 deepLinks = listOf(
                     navDeepLink { uriPattern = Routes.SHARED_LIST_DEEP_LINK },
                     navDeepLink { uriPattern = Routes.SHARED_LIST_WEB_LINK },
+                    navDeepLink { uriPattern = Routes.SHARED_LIST_WEB_LINK_SLASH },
                 ),
             ) {
                 SharedListScreen(

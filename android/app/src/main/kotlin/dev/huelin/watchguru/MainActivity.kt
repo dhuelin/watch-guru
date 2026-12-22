@@ -35,8 +35,9 @@ class MainActivity : ComponentActivity() {
         // A watchguru:// link (a widget's, #281) carries NEW_TASK. With
         // CLEAR_TASK as well, Navigation builds Home and then the link's
         // screen in place, so Back returns to Home; with NEW_TASK alone it
-        // would restart the activity first.
-        if (intent?.data?.scheme == "watchguru") intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        // would restart the activity first. A shared list's web address (an
+        // App Link, #256) arrives from the browser the same way.
+        if (isAppLink(intent?.data)) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // The Coming up widget's header (#281): Home opens on Coming up. Set
@@ -96,4 +97,12 @@ class MainActivity : ComponentActivity() {
         val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
         val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
+}
+
+/** A link this app opens itself: watchguru://, or a shared list's page (#256). */
+internal fun isAppLink(uri: android.net.Uri?): Boolean = when {
+    uri == null -> false
+    uri.scheme == "watchguru" -> true
+    else -> uri.scheme == "https" && uri.host.equals("watchguru.moonwiselabs.com", ignoreCase = true) &&
+        uri.path?.startsWith("/l/") == true
 }

@@ -38,5 +38,5 @@ cd website && npm test
 ## Shared-list links open the app (#256, owner, once)
 
 1. Play Console → Test and release → **App integrity** → App signing: copy the **SHA-256** of the app signing key (and of the upload key). Put them, comma-separated, in `ANDROID_CERT_SHA256` in `wrangler.toml`, then deploy the website from `main`. Check with Google's tester: `https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://watchguru.moonwiselabs.com&relation=delegate_permission/common.handle_all_urls`.
-2. iOS needs nothing by hand: automatic signing turns on Associated Domains for the App ID, and iOS reads the file through Apple's CDN within a day of the first install.
+2. iOS should need nothing by hand: CI's automatic signing turns on Associated Domains for the App ID, as it did for push, and iOS reads the file through Apple's CDN within a day of the first install. If the first Release iOS run fails with a profile or capability error, turn on **Associated Domains** for `dev.huelin.watchguru` in the Developer portal (Identifiers) and run it again.
 3. Links open the app only in builds that carry this change. Until then, and on a device that has not verified the site, `/l/` opens the page, which hands over as before.
