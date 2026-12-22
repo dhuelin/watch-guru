@@ -62,16 +62,23 @@ menus and the selection bar (#337).
 |---|---|---|
 | Mark watched | `checkmark.circle` | `Outlined.CheckCircle` |
 | Mark all up to here | `checkmark.circle.badge.checkmark` | menu text only |
-| Mark unwatched | `circle` | an empty circle |
+| Mark unwatched | `circle` | `Outlined.Circle` |
 | Add to watchlist | `bookmark` | `Outlined.BookmarkAdd` (`BookmarkBorder` in the selection bar) |
 | Not interested (taste setup) | `xmark` | `Outlined.Close` |
 | Add to list | `text.badge.plus` | `AutoMirrored.Outlined.PlaylistAdd` |
 | Recommend | `paperplane` | `AutoMirrored.Outlined.Send` |
 | Share | `square.and.arrow.up` | `Outlined.Share` |
-| Remove / Delete | `trash` | `Outlined.Delete` |
+| Remove from library / Delete | `trash` | `Outlined.Delete` |
+| Remove from list (the title stays in the library) | `minus.circle` | `Outlined.RemoveCircleOutline` |
 
 A tick inside a list or a fixed round button (a ticked episode, a chosen
 season, "In your library") is the plain `checkmark` / `Check`, not an action.
+
+Known exceptions, left for now: the iOS selection bar uses the filled
+`checkmark.circle.fill` / `bookmark.fill`, as Photos does for its bar, and
+Search still adds with a plain `plus` (`Outlined.Add`), since there it adds to
+the library before a status is chosen. The rest of #337 (an icon per concept
+beyond actions: Up next, rating, Friends, where to watch, sync) is open.
 
 ## Colour
 
@@ -349,7 +356,7 @@ screen is not a loading state; it is the absence of one.
 - **Refresh** — the main lists can be pulled to refresh on both platforms,
   including their empty and error states: Up Next, Coming up, Library,
   Lists, History and the Friends feed, and also list details, shared lists,
-  recommendations, quizzes and people lists (Android since #343). The indicator
+  recommendations, likes, quizzes and people lists (Android since #343). The indicator
   shows only for a pull; quiet refreshes (return to the tab, after a sync)
   never show one.
 - **Error** — says what failed and what still works. Distinguish "we couldn't

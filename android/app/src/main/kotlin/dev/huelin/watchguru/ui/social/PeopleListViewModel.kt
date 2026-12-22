@@ -70,18 +70,23 @@ class PeopleListViewModel @Inject constructor(
     private var exhausted = false
     private var loadingMore = false
 
+    /**
+     * A reload in flight with the rows still on screen (#343). A flag beside
+     * Content rather than UiState.Refreshing, so dismissing, accepting and
+     * adding stay usable while it runs.
+     */
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
+    /** Answers from a load or page that a newer load replaced are dropped. */
+    private var generation = 0
+
     init {
         load()
         // Somebody blocked from a profile opened here leaves the list.
         viewModelScope.launch { social.peopleChanges.drop(1).collect { load() } }
     }
 
-    /** A pull to refresh in flight, with the rows still on screen (#343). */
-    private val _refreshing = MutableStateFlow(false)
-    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
-
-    /** Answers from a load or page that a newer load replaced are dropped. */
-    private var generation = 0
 
     /**
      * The first page again. Rows already on screen stay while it loads (a
@@ -111,7 +116,8 @@ class PeopleListViewModel @Inject constructor(
     /** Called as the last rows come into view. */
     fun loadMore() {
         val current = (_people.value as? UiState.Content)?.value ?: return
-        if (exhausted || loadingMore) return
+        // Not while the first page loads again: its answer resets the paging.
+        if (exhausted || loadingMore || _refreshing.value) return
         loadingMore = true
         val gen = generation
         viewModelScope.launch {

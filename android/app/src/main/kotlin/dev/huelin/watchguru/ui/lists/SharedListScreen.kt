@@ -99,7 +99,7 @@ fun SharedListScreen(
                 is UiState.Empty -> Unit
                 is UiState.Content, is UiState.Refreshing -> {
                     val current = list ?: return@PullToRefresh
-                    SharedItems(current, Modifier, onOpenTitle)
+                    SharedItems(current, onOpenTitle)
                 }
             }
         }
@@ -107,7 +107,7 @@ fun SharedListScreen(
 }
 
 @Composable
-private fun SharedItems(list: SharedListResponse, modifier: Modifier, onOpenTitle: (Long) -> Unit) {
+private fun SharedItems(list: SharedListResponse, onOpenTitle: (Long) -> Unit, modifier: Modifier = Modifier) {
     val owner = when {
         list.own -> stringResource(R.string.lists_your_list)
         list.ownerName != null && list.ownerHandle != null ->

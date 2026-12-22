@@ -224,7 +224,6 @@ fun ListDetailScreen(
                     } else {
                         ListItems(
                             list = current,
-                            modifier = Modifier,
                             onOpenTitle = onOpenTitle,
                             onNote = { noteForId = it.titleId },
                             viewModel = viewModel,
@@ -304,10 +303,10 @@ fun ListDetailScreen(
 @Composable
 private fun ListItems(
     list: ListDetailResponse,
-    modifier: Modifier,
     onOpenTitle: (Long) -> Unit,
     onNote: (ListItemResponse) -> Unit,
     viewModel: ListDetailViewModel,
+    modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
     val lazyState = rememberLazyListState()

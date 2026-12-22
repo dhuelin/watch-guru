@@ -73,10 +73,12 @@ class LibraryViewModel @Inject constructor(
             // Keep showing what is already on screen while the refresh runs.
             // Replacing a populated library with a spinner every time the user
             // returns to the tab is worse than briefly stale rows.
-            val previous = _items.value.contentOrNull()
+            val filter = _filter.value
+            // Only titles of this filter: a new filter shows the placeholder
+            // rather than the previous filter's titles under its chip (#345).
+            val previous = _items.value.contentOrNull().takeIf { shownFilter == filter }
             _items.value = previous?.let { UiState.Refreshing(it) } ?: UiState.Loading
 
-            val filter = _filter.value
             // A first load is retried quietly before it shows an error (#298).
             val result = if (previous == null) {
                 retryingFirstLoad { repository.library(status = filter) }

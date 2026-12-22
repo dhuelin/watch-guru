@@ -84,7 +84,7 @@ class QuizListViewModel @Inject constructor(
         exhausted = false
         loadingMore = false
         if (_items.value is UiState.Error) _items.value = UiState.Loading
-        _refreshing.value = _items.value is UiState.Content
+        _refreshing.value = _items.value is UiState.Content || _items.value is UiState.Empty
         viewModelScope.launch {
             val result = social.quizzes(titleId, 0, sortParam, _level.value)
             if (gen != generation) return@launch
@@ -108,7 +108,8 @@ class QuizListViewModel @Inject constructor(
 
     fun loadMore() {
         val shown = (_items.value as? UiState.Content)?.value ?: return
-        if (exhausted || loadingMore) return
+        // Not while the first page loads again: its answer resets the paging.
+        if (exhausted || loadingMore || _refreshing.value) return
         loadingMore = true
         val gen = generation
         viewModelScope.launch {

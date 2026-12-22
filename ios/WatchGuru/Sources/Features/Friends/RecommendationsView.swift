@@ -63,7 +63,7 @@ struct RecommendationsView: View {
                         }
                         .contextMenu {
                             if case .canAdd = libraryState(of: item) {
-                                Button("Add to watchlist", systemImage: "plus") {
+                                Button("Add to watchlist", systemImage: "bookmark") {
                                     Task { await addToWatchlist(item) }
                                 }
                             }
