@@ -548,30 +548,46 @@ struct LibraryView: View {
     }
 
     private func filterChips(_ model: LibraryModel, margin: CGFloat = 16) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                FilterChip(title: Text("All"), isSelected: model.filter == nil) {
-                    model.filter = nil
-                }
-                ForEach(WatchlistControllerAPI.Status_listWatchlist.allCases, id: \.self) { status in
-                    FilterChip(title: Text(label(for: status)), isSelected: model.filter == status) {
-                        model.filter = status
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    FilterChip(title: Text("All"), isSelected: model.filter == nil) {
+                        model.filter = nil
+                    }
+                    .id(Self.chipId(nil))
+                    ForEach(WatchlistControllerAPI.Status_listWatchlist.allCases, id: \.self) { status in
+                        FilterChip(title: Text(label(for: status)), isSelected: model.filter == status) {
+                            model.filter = status
+                        }
+                        .id(Self.chipId(status))
+                    }
+                    // Not a status but beside them (#263): anime within whichever
+                    // status is chosen, turned on and off on its own.
+                    FilterChip(title: Text("Anime"), isSelected: animeOnly) {
+                        animeOnly.toggle()
                     }
                 }
-                // Not a status but beside them (#263): anime within whichever
-                // status is chosen, turned on and off on its own.
-                FilterChip(title: Text("Anime"), isSelected: animeOnly) {
-                    animeOnly.toggle()
-                }
+                // 4 rather than 8: each chip's tap area already reaches 4 pt
+                // beyond its capsule.
+                .padding(.vertical, 4)
             }
-            // 4 rather than 8: each chip's tap area already reaches 4 pt
-            // beyond its capsule.
-            .padding(.vertical, 4)
+            // Margins on the scroll content rather than padding, so the first
+            // chip lines up with the posters and the title yet still scrolls to
+            // the screen edge.
+            .contentMargins(.horizontal, margin, for: .scrollContent)
+            // The chips are rebuilt when the rows give way to the loading or
+            // empty state and back (a new filter loads from the placeholder,
+            // #369); they come back with the chosen chip in view rather than
+            // scrolled to the start.
+            .onAppear {
+                guard model.filter != nil else { return }
+                proxy.scrollTo(Self.chipId(model.filter), anchor: .center)
+            }
         }
-        // Margins on the scroll content rather than padding, so the first
-        // chip lines up with the posters and the title yet still scrolls to
-        // the screen edge.
-        .contentMargins(.horizontal, margin, for: .scrollContent)
+    }
+
+    private static func chipId(_ status: WatchlistControllerAPI.Status_listWatchlist?) -> String {
+        status.map { "chip-\($0.rawValue)" } ?? "chip-all"
     }
 
     /// One sentence per status rather than "Nothing %@": German declines what
