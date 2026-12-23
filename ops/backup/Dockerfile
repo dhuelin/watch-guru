@@ -14,9 +14,9 @@ RUN apk add --no-cache rclone curl ca-certificates
 COPY --from=age /out/age /out/age-keygen /usr/local/bin/
 
 # Fail the build if this age can't encrypt to a post-quantum key.
-RUN k="$(mktemp)" && age-keygen -pq -o "$k" 2>/dev/null \
-  && echo ok | age -r "$(age-keygen -y "$k")" | age -d -i "$k" | grep -qx ok \
-  && rm -f "$k"
+RUN d="$(mktemp -d)" && age-keygen -pq -o "$d/k" \
+  && echo ok | age -r "$(age-keygen -y "$d/k")" | age -d -i "$d/k" | grep -qx ok \
+  && rm -f "$d/k" && rmdir "$d"
 
 COPY backup.sh restore.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/backup.sh /usr/local/bin/restore.sh
