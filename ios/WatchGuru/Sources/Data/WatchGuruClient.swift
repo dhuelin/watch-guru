@@ -53,16 +53,11 @@ actor WatchGuruClient {
     /// Applied before each call rather than once at construction, so a sign-in
     /// or sign-out takes effect on the very next request without rebuilding the
     /// client.
-    /// - Returns: the access token the call goes out with, so a refusal can
-    ///   tell whether the session has moved on since (#389).
-    @discardableResult
-    private func applyAuthorization() -> String? {
+    private func applyAuthorization() {
         if let session = tokens.tokens() {
             configuration.customHeaders["Authorization"] = "Bearer \(session.accessToken)" // not copy
-            return session.accessToken
         } else {
             configuration.customHeaders.removeValue(forKey: "Authorization") // not copy
-            return nil
         }
     }
 
@@ -87,7 +82,9 @@ actor WatchGuruClient {
         // is refused at once, Up Next's error page.
         let task = Task { [sessions, tokens] () throws -> Tokens in
             let renewed = try await sessions.refresh(refreshToken: presented)
-            tokens.save(renewed)
+            // Signed out while the renewal was on the way: the answer must
+            // not sign them back in.
+            if tokens.tokens()?.refreshToken == presented { tokens.save(renewed) }
             return renewed
         }
         renewal = task
