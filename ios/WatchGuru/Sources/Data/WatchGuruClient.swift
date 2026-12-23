@@ -71,7 +71,9 @@ actor WatchGuruClient {
             return try? await existing.value
         }
         if let current = tokens.tokens(), current.refreshToken != presented {
-            // Renewed while this call was in flight.
+            // Renewed while this call was in flight. `renewedSession` already
+            // catches this by the access token sent (#389); kept as a defence,
+            // since spending a rotated refresh token twice revokes the session.
             return current
         }
 
