@@ -26,7 +26,7 @@ Why this shape:
 
 | File | What |
 |---|---|
-| `Dockerfile` | `postgres:17-alpine` client tools + `age` + `rclone` |
+| `Dockerfile` | `postgres:18-alpine` client tools + `age` 1.4 (built from source, for post-quantum keys) + `rclone` |
 | `backup.sh` | dump → `pg_restore --list` check → encrypt → upload → heartbeat; any failure pings `/fail` |
 | `restore.sh` | download/decrypt → restore into an **empty** database in one transaction → row counts |
 
@@ -43,7 +43,9 @@ Needs `flyctl` (signed in) and `brew install age`.
 age-keygen -o ~/watch-guru-backup.key
 ```
 
-It prints `Public key: age1…`. Save the **whole file** in the password manager
+It prints the public key. Recent `age` makes a post-quantum key (`age1pq1…`,
+about 2,000 characters); `age-keygen -y ~/watch-guru-backup.key` shows it
+again. Save the **whole file** in the password manager
 as "Watch Guru backup key", and keep a **second copy** somewhere else (a
 printout in a drawer, or a second vault). Then delete it from the disk. Lose
 both copies and every backup is unreadable; anyone who has it and the bucket
@@ -73,7 +75,7 @@ fly postgres connect -a watch-guru-db
 ```
 
 ```sql
-SHOW server_version;   -- must be 17 or lower, else raise FROM in the Dockerfile
+SHOW server_version;   -- must be 18 or lower, else raise FROM in the Dockerfile
 CREATE ROLE backup LOGIN PASSWORD '<the hex password>';
 GRANT pg_read_all_data TO backup;
 ```
@@ -148,11 +150,11 @@ newest file into a throwaway local database and prints row counts to compare
 with the app.
 
 ```bash
-brew install postgresql@17 age                   # same major version as production
-export PATH="$(brew --prefix postgresql@17)/bin:$PATH"
+brew install postgresql@18 age                   # same major version as production
+export PATH="$(brew --prefix postgresql@18)/bin:$PATH"
 # A scratch server (Docker or OrbStack; without them: initdb + pg_ctl from the
 # same brew package)
-docker run -d --name wg-drill -e POSTGRES_PASSWORD=drill -p 5544:5432 postgres:17
+docker run -d --name wg-drill -e POSTGRES_PASSWORD=drill -p 5544:5432 postgres:18
 # Download the newest file from the R2 dashboard, then:
 sh ops/backup/restore.sh ~/Downloads/watch-guru-….dump.age \
   <(pbpaste) 'postgres://postgres:drill@localhost:5544/postgres'
@@ -177,8 +179,8 @@ If the production database is lost:
    (they come back from the latest release, with current secrets, in step 5);
    note the count from `fly scale show -a watch-guru-api` first.
 2. Create a fresh Postgres with the **same major version** as the backup
-   (`SHOW server_version` from the drill table, or 17):
-   `fly postgres create --name watch-guru-db2 --region fra --vm-size shared-cpu-1x --volume-size 10 --initial-cluster-size 1 --image-ref flyio/postgres-flex:17`.
+   (`SHOW server_version` from the drill table, or 18):
+   `fly postgres create --name watch-guru-db2 --region fra --vm-size shared-cpu-1x --volume-size 10 --initial-cluster-size 1 --image-ref flyio/postgres-flex:18`.
    It prints the `postgres` password once: keep it.
 3. Detach the old database and attach the new one; attach creates the empty
    database and the app's user:
