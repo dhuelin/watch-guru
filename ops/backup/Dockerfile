@@ -1,8 +1,8 @@
 # Nightly encrypted Postgres backup for Watch Guru (#325).
 # Runs as a scheduled Fly Machine in its own app; see README.md.
 # pg_dump must be at least the server's major version: keep this in step with
-# the database (watch-guru-db) and backend/compose.yaml.
-FROM postgres:17-alpine
+# the production database (watch-guru-db runs Postgres 18).
+FROM postgres:18-alpine
 
 RUN apk add --no-cache age rclone curl ca-certificates
 
