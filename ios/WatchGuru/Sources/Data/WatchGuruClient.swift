@@ -53,11 +53,16 @@ actor WatchGuruClient {
     /// Applied before each call rather than once at construction, so a sign-in
     /// or sign-out takes effect on the very next request without rebuilding the
     /// client.
-    private func applyAuthorization() {
+    /// - Returns: the access token the call goes out with, so a refusal can
+    ///   tell whether the session has moved on since (#389).
+    @discardableResult
+    private func applyAuthorization() -> String? {
         if let session = tokens.tokens() {
             configuration.customHeaders["Authorization"] = "Bearer \(session.accessToken)" // not copy
+            return session.accessToken
         } else {
             configuration.customHeaders.removeValue(forKey: "Authorization") // not copy
+            return nil
         }
     }
 
@@ -75,8 +80,15 @@ actor WatchGuruClient {
             return current
         }
 
-        let task = Task { [sessions] () throws -> Tokens in
-            try await sessions.refresh(refreshToken: presented)
+        // Saved inside the task, before anyone awaiting it resumes (#389).
+        // Saved after the await instead, a call that joined this renewal could
+        // run first, read the old access token back from the store and retry
+        // with it: a second 401, and at launch, when every screen's first call
+        // is refused at once, Up Next's error page.
+        let task = Task { [sessions, tokens] () throws -> Tokens in
+            let renewed = try await sessions.refresh(refreshToken: presented)
+            tokens.save(renewed)
+            return renewed
         }
         renewal = task
         defer { renewal = nil }
@@ -88,7 +100,6 @@ actor WatchGuruClient {
             onSessionLost?()
             return nil
         }
-        tokens.save(renewed)
         return renewed
     }
 
@@ -97,8 +108,14 @@ actor WatchGuruClient {
     /// Only `.unauthorised`, and only once — a retry that is refused again
     /// means the fresh token was rejected too, and renewing a second time
     /// cannot change that.
-    private func renewedSession(after failure: APIFailure) async -> Tokens? {
+    ///
+    /// A call refused with an access token that has since been replaced (it
+    /// went out before another call's renewal finished) retries with the new
+    /// one rather than spending the refresh token again.
+    /// - Parameter sent: the access token the refused call carried.
+    private func renewedSession(after failure: APIFailure, sent: String?) async -> Tokens? {
         guard case .unauthorised = failure, let current = tokens.tokens() else { return nil }
+        if let sent, current.accessToken != sent { return current }
         return await renewSession(presented: current.refreshToken)
     }
 
@@ -1182,10 +1199,11 @@ actor WatchGuruClient {
     private func run<T: Sendable>(
         _ operation: (WatchGuruAPIAPIConfiguration) async throws -> T
     ) async throws(APIFailure) -> T {
+        let sent = tokens.tokens()?.accessToken
         do {
             return try await attempt(operation)
         } catch let failure {
-            guard await renewedSession(after: failure) != nil else { throw failure }
+            guard await renewedSession(after: failure, sent: sent) != nil else { throw failure }
             return try await attempt(operation)
         }
     }
@@ -1193,10 +1211,11 @@ actor WatchGuruClient {
     private func runVoid(
         _ operation: (WatchGuruAPIAPIConfiguration) async throws -> Void
     ) async throws(APIFailure) {
+        let sent = tokens.tokens()?.accessToken
         do {
             try await attempt(operation)
         } catch let failure {
-            guard await renewedSession(after: failure) != nil else { throw failure }
+            guard await renewedSession(after: failure, sent: sent) != nil else { throw failure }
             try await attempt(operation)
         }
     }
