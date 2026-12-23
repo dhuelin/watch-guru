@@ -34,6 +34,11 @@ Class | Method | HTTP request | Description
 *AuthenticationAPI* | [**createSession**](docs/AuthenticationAPI.md#createsession) | **POST** /api/v1/auth/session | Exchange a provider ID token for a session
 *AuthenticationAPI* | [**endSession**](docs/AuthenticationAPI.md#endsession) | **POST** /api/v1/auth/logout | Revoke a session
 *AuthenticationAPI* | [**refreshSession**](docs/AuthenticationAPI.md#refreshsession) | **POST** /api/v1/auth/refresh | Exchange a refresh token for a new session
+*AuthenticationAPI* | [**requestPasswordReset**](docs/AuthenticationAPI.md#requestpasswordreset) | **POST** /api/v1/auth/password/reset | Mail a code to set a new password
+*AuthenticationAPI* | [**resetPassword**](docs/AuthenticationAPI.md#resetpassword) | **POST** /api/v1/auth/password/reset/confirm | Set a new password with the mailed code
+*AuthenticationAPI* | [**signInWithPassword**](docs/AuthenticationAPI.md#signinwithpassword) | **POST** /api/v1/auth/password/session | Sign in with email and password
+*AuthenticationAPI* | [**signUpWithPassword**](docs/AuthenticationAPI.md#signupwithpassword) | **POST** /api/v1/auth/password/sign-up | Mail a code to finish signing up with email and password
+*AuthenticationAPI* | [**verifyEmail**](docs/AuthenticationAPI.md#verifyemail) | **POST** /api/v1/auth/password/verify | Finish signing up with the mailed code
 *CastControllerAPI* | [**getCast**](docs/CastControllerAPI.md#getcast) | **GET** /api/v1/titles/{titleId}/cast | 
 *ExportControllerAPI* | [**exportMyData**](docs/ExportControllerAPI.md#exportmydata) | **GET** /api/v1/me/export | 
 *FavouritesControllerAPI* | [**getFavourites**](docs/FavouritesControllerAPI.md#getfavourites) | **GET** /api/v1/me/favourites | 
@@ -202,6 +207,9 @@ Class | Method | HTTP request | Description
  - [MonthlyWrapResponse](docs/MonthlyWrapResponse.md)
  - [NotificationSettingsResponse](docs/NotificationSettingsResponse.md)
  - [OwnSocialProfileResponse](docs/OwnSocialProfileResponse.md)
+ - [PasswordCredentials](docs/PasswordCredentials.md)
+ - [PasswordReset](docs/PasswordReset.md)
+ - [PasswordResetRequest](docs/PasswordResetRequest.md)
  - [PlexAccountStatusResponse](docs/PlexAccountStatusResponse.md)
  - [PlexAuthorizationResponse](docs/PlexAuthorizationResponse.md)
  - [PreviewImport](docs/PreviewImport.md)
@@ -263,6 +271,7 @@ Class | Method | HTTP request | Description
  - [UpdateWatchEvent](docs/UpdateWatchEvent.md)
  - [UpdateWatchlistItem](docs/UpdateWatchlistItem.md)
  - [UserResponse](docs/UserResponse.md)
+ - [VerifyEmail](docs/VerifyEmail.md)
  - [Visibility](docs/Visibility.md)
  - [WatchEventResponse](docs/WatchEventResponse.md)
  - [WatchStats](docs/WatchStats.md)

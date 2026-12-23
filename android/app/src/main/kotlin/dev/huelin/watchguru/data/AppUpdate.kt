@@ -38,6 +38,15 @@ class AppUpdate @Inject constructor(
 ) {
     private val prefs = context.getSharedPreferences("app_update", Context.MODE_PRIVATE)
     private val _need = MutableStateFlow<UpdateNeed>(UpdateNeed.None)
+
+    /**
+     * Whether the backend can finish an email sign-up (#213): it mails the
+     * codes. Until it says so the welcome hides "Continue with email", so
+     * nobody waits for a code that never comes, or meets an older backend
+     * without the endpoints. Kept from the last answer.
+     */
+    private val _emailSignIn = MutableStateFlow(prefs.getBoolean(KEY_EMAIL_SIGN_IN, false))
+    val emailSignIn: StateFlow<Boolean> = _emailSignIn.asStateFlow()
     val need: StateFlow<UpdateNeed> = _need.asStateFlow()
     @Volatile private var lastCheck = 0L
     private val checking = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -51,6 +60,9 @@ class AppUpdate @Inject constructor(
                 is ApiResult.Success -> {
                     // Ads only once the backend says so (#214).
                     ads.set(result.value.ads)
+                    val email = result.value.emailSignIn == true
+                    _emailSignIn.value = email
+                    prefs.edit { putBoolean(KEY_EMAIL_SIGN_IN, email) }
                     result.value.android
                 }
                 else -> return
@@ -75,6 +87,7 @@ class AppUpdate @Inject constructor(
 
     companion object {
         private const val KEY_DISMISSED = "dismissed_version"
+        private const val KEY_EMAIL_SIGN_IN = "email_sign_in_available"
         private const val INTERVAL_MS = 60 * 60 * 1000L
 
         /** The decision, apart from the network, so it can be tested. */

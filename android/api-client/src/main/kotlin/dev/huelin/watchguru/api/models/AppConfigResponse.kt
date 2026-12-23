@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  * @param android 
  * @param ios 
  * @param ads Whether the apps may show ads (#214); false starts no ad SDK and no tracking prompt. Absent from older backends, which apps read as false.
+ * @param emailSignIn Whether sign-in with email and password works (#213): true once the backend can mail its codes. Absent from older backends, which apps read as false and so hide the option.
  */
 @Serializable
 
@@ -48,7 +49,11 @@ data class AppConfigResponse (
 
     /* Whether the apps may show ads (#214); false starts no ad SDK and no tracking prompt. Absent from older backends, which apps read as false. */
     @SerialName(value = "ads")
-    val ads: kotlin.Boolean? = null
+    val ads: kotlin.Boolean? = null,
+
+    /* Whether sign-in with email and password works (#213): true once the backend can mail its codes. Absent from older backends, which apps read as false and so hide the option. */
+    @SerialName(value = "emailSignIn")
+    val emailSignIn: kotlin.Boolean? = null
 
 ) {
 

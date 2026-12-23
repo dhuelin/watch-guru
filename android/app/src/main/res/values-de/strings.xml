@@ -1161,4 +1161,36 @@
     <!-- Countdown on a series' title screen (#384); %s is "today", "tomorrow", "in 3 days" -->
     <string name="next_airing_episode">Nächste Folge %1$s</string>
     <string name="next_airing_season">Staffel %1$d startet %2$s</string>
+    <!-- Email and password sign-in (#213) -->
+    <string name="action_continue_with_email">Weiter mit E-Mail</string>
+    <string name="email_signin_email">E-Mail</string>
+    <string name="email_signin_code">6-stelliger Code</string>
+    <string name="email_signin_password">Passwort</string>
+    <string name="email_signin_new_password">Neues Passwort</string>
+    <string name="email_signin_password_hint">Mindestens 8 Zeichen.</string>
+    <string name="email_signin_forgot">Passwort vergessen?</string>
+    <string name="email_signin_to_sign_up">Neu hier? Konto erstellen</string>
+    <string name="email_signin_to_sign_in">Schon ein Konto? Anmelden</string>
+    <string name="email_signin_resend">Neuen Code senden</string>
+    <string name="email_signin_back">Zurück zur Anmeldung</string>
+    <string name="email_signin_title">Mit E-Mail anmelden</string>
+    <string name="email_signin_create">Konto erstellen</string>
+    <string name="email_signin_check_title">Schau in deine E-Mails</string>
+    <string name="email_signin_reset_title">Passwort zurücksetzen</string>
+    <string name="email_signin_sign_in">Anmelden</string>
+    <string name="email_signin_confirm">Bestätigen</string>
+    <string name="email_signin_send_code">Code senden</string>
+    <string name="email_signin_set_password">Passwort festlegen und anmelden</string>
+    <string name="email_signin_verify_explanation">Wir haben eine E-Mail an %1$s geschickt. Gib den 6-stelligen Code daraus innerhalb von 15 Minuten ein.</string>
+    <string name="email_signin_forgot_explanation">Gib deine E-Mail-Adresse ein, dann schicken wir dir einen Code für ein neues Passwort.</string>
+    <string name="email_signin_reset_explanation">Falls es zu %1$s ein Konto gibt, haben wir einen 6-stelligen Code dorthin geschickt.</string>
+    <string name="email_signin_code_resent">Wir haben einen neuen Code geschickt.</string>
+    <string name="email_signin_error_invalid_email">Das sieht nicht nach einer E-Mail-Adresse aus.</string>
+    <string name="email_signin_error_weak_password">Nimm ein Passwort mit 8 bis 64 Zeichen.</string>
+    <string name="email_signin_error_invalid_code">Der Code stimmt nicht oder ist abgelaufen.</string>
+    <string name="email_signin_error_invalid_credentials">E-Mail und Passwort passen nicht zusammen.</string>
+    <string name="email_signin_error_too_many_attempts">Zu viele Versuche. Warte ein paar Minuten oder fordere einen neuen Code an.</string>
+    <string name="email_signin_error_account_conflict">Zu dieser E-Mail gibt es schon ein Konto. Melde dich wie beim ersten Mal mit Apple oder Google an.</string>
+    <string name="email_signin_error_too_many_sign_in">Zu viele Versuche. Warte 15 Minuten oder setze dein Passwort zurück.</string>
+    <string name="email_signin_error_generic">Die Anmeldung hat nicht geklappt. Bitte versuch es noch einmal.</string>
 </resources>

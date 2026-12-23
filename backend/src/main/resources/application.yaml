@@ -241,6 +241,13 @@ watch-guru:
     # The ad banner (#214): off until 100 monthly active accounts, then on by
     # hand (docs/ADS.md). The apps read it at launch, no release needed.
     enabled: ${WATCH_GURU_ADS_ENABLED:false}
+  mail:
+    # Sign-up and password-reset codes (#213), sent through Resend. Without a
+    # key nothing is sent and email sign-up cannot be finished.
+    resend-api-key: ${WATCH_GURU_MAIL_RESEND_API_KEY:}
+    from: ${WATCH_GURU_MAIL_FROM:Watch Guru <no-reply@moonwiselabs.com>}
+    # Local development only: log the codes instead of mailing them.
+    log-codes: ${WATCH_GURU_MAIL_LOG_CODES:false}
   app-versions:
     # Update prompt (#327). Below minimum an app shows only "Update Watch
     # Guru"; below recommended it suggests updating once per version. Blank:

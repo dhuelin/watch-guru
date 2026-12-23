@@ -161,6 +161,11 @@ class OpenApiSpecTest {
             return new com.dhuelin.dev.watchguru.config.AdsProperties(false);
         }
 
+        @Bean
+        com.dhuelin.dev.watchguru.mail.MailProperties mailProperties() {
+            return new com.dhuelin.dev.watchguru.mail.MailProperties("", "", false);
+        }
+
         /** Also a record. */
         @Bean
         PublicUrlProperties publicUrlProperties() {
@@ -173,6 +178,7 @@ class OpenApiSpecTest {
 
     @MockitoBean private CatalogService catalogService;
     @MockitoBean private SessionService sessionService;
+    @MockitoBean private com.dhuelin.dev.watchguru.security.password.PasswordAuthService passwordAuthService;
     @MockitoBean private EpisodeListService episodeListService;
     @MockitoBean private UpNextService upNextService;
     @MockitoBean private com.dhuelin.dev.watchguru.tracking.service.ComingUpService comingUpService;

@@ -14,6 +14,7 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.api.models.UpdateProfile
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.AppUpdate
 import dev.huelin.watchguru.data.AppleCallback
 import dev.huelin.watchguru.data.AppleCallbacks
 import dev.huelin.watchguru.data.AppleSignIn
@@ -72,6 +73,7 @@ class SignInViewModel @Inject constructor(
     private val devices: DeviceRegistrar,
     private val analytics: Analytics,
     private val appleCallbacks: AppleCallbacks,
+    appUpdate: AppUpdate,
     savedState: SavedStateHandle,
 ) : ViewModel() {
 
@@ -313,6 +315,28 @@ class SignInViewModel @Inject constructor(
                     _accountError.value = "Couldn't delete your account. Please try again."
             }
         }
+    }
+
+    /** Whether the backend offers email sign-in yet (#213, from app-config). */
+    val emailSignInAvailable: StateFlow<Boolean> = appUpdate.emailSignIn
+
+    /** The email and password flow while its dialog is open (#213). */
+    private val _emailSignIn = MutableStateFlow<EmailSignIn?>(null)
+    val emailSignIn: StateFlow<EmailSignIn?> = _emailSignIn.asStateFlow()
+
+    fun openEmailSignIn() {
+        if (_state.value == AuthState.SigningIn) return
+        _emailSignIn.value = EmailSignIn(sessions, viewModelScope) { signedIn ->
+            tokens.save(signedIn.tokens)
+            registerDevice()
+            analytics.signedIn(method = UsageEvent.SignInMethod.EMAIL, newAccount = signedIn.newAccount)
+            _emailSignIn.value = null
+            _state.value = AuthState.SignedIn
+        }
+    }
+
+    fun closeEmailSignIn() {
+        _emailSignIn.value = null
     }
 
     /** Dismisses a sign-in error and returns to the sign-in screen. */

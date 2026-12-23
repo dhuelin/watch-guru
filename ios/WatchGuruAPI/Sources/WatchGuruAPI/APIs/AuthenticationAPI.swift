@@ -128,4 +128,204 @@ open class AuthenticationAPI {
 
         return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
     }
+
+    /**
+     Mail a code to set a new password
+     
+     - parameter passwordResetRequest: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: Void
+     */
+    open class func requestPasswordReset(passwordResetRequest: PasswordResetRequest, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) {
+        return try await requestPasswordResetWithRequestBuilder(passwordResetRequest: passwordResetRequest, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     Mail a code to set a new password
+     - POST /api/v1/auth/password/reset
+     - Mails a six-digit code if the address has an account. Answers 202 either way.
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter passwordResetRequest: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<Void> 
+     */
+    open class func requestPasswordResetWithRequestBuilder(passwordResetRequest: PasswordResetRequest, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<Void> {
+        let localVariablePath = "/api/v1/auth/password/reset"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: passwordResetRequest, codableHelper: apiConfiguration.codableHelper)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<Void>.Type = apiConfiguration.requestBuilderFactory.getNonDecodableBuilder()
+
+        return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+     Set a new password with the mailed code
+     
+     - parameter passwordReset: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: SessionResponse
+     */
+    open class func resetPassword(passwordReset: PasswordReset, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> SessionResponse {
+        return try await resetPasswordWithRequestBuilder(passwordReset: passwordReset, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     Set a new password with the mailed code
+     - POST /api/v1/auth/password/reset/confirm
+     - Sets the password, signs out every other session of the account, and returns a new session. Also how an Apple or Google account adds a password.
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter passwordReset: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<SessionResponse> 
+     */
+    open class func resetPasswordWithRequestBuilder(passwordReset: PasswordReset, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<SessionResponse> {
+        let localVariablePath = "/api/v1/auth/password/reset/confirm"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: passwordReset, codableHelper: apiConfiguration.codableHelper)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<SessionResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+     Sign in with email and password
+     
+     - parameter passwordCredentials: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: SessionResponse
+     */
+    open class func signInWithPassword(passwordCredentials: PasswordCredentials, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> SessionResponse {
+        return try await signInWithPasswordWithRequestBuilder(passwordCredentials: passwordCredentials, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     Sign in with email and password
+     - POST /api/v1/auth/password/session
+     - Returns a session. A wrong password and an unknown address are the same 401 (code invalid_credentials); 10 failures for one address pause it for 15 minutes.
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter passwordCredentials: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<SessionResponse> 
+     */
+    open class func signInWithPasswordWithRequestBuilder(passwordCredentials: PasswordCredentials, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<SessionResponse> {
+        let localVariablePath = "/api/v1/auth/password/session"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: passwordCredentials, codableHelper: apiConfiguration.codableHelper)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<SessionResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+     Mail a code to finish signing up with email and password
+     
+     - parameter passwordCredentials: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: Void
+     */
+    open class func signUpWithPassword(passwordCredentials: PasswordCredentials, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) {
+        return try await signUpWithPasswordWithRequestBuilder(passwordCredentials: passwordCredentials, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     Mail a code to finish signing up with email and password
+     - POST /api/v1/auth/password/sign-up
+     - Checks the password (8 or more characters) and mails a six-digit code to the address, in the language of Accept-Language. Answers 202 whether or not the address already has an account.
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter passwordCredentials: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<Void> 
+     */
+    open class func signUpWithPasswordWithRequestBuilder(passwordCredentials: PasswordCredentials, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<Void> {
+        let localVariablePath = "/api/v1/auth/password/sign-up"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: passwordCredentials, codableHelper: apiConfiguration.codableHelper)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<Void>.Type = apiConfiguration.requestBuilderFactory.getNonDecodableBuilder()
+
+        return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+     Finish signing up with the mailed code
+     
+     - parameter verifyEmail: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: SessionResponse
+     */
+    open class func verifyEmail(verifyEmail: VerifyEmail, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> SessionResponse {
+        return try await verifyEmailWithRequestBuilder(verifyEmail: verifyEmail, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     Finish signing up with the mailed code
+     - POST /api/v1/auth/password/verify
+     - Creates the account, or adds the password to an existing account with the same address, and returns a session. The code works for 15 minutes and 5 tries.
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter verifyEmail: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<SessionResponse> 
+     */
+    open class func verifyEmailWithRequestBuilder(verifyEmail: VerifyEmail, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<SessionResponse> {
+        let localVariablePath = "/api/v1/auth/password/verify"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: verifyEmail, codableHelper: apiConfiguration.codableHelper)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<SessionResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "POST", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
 }

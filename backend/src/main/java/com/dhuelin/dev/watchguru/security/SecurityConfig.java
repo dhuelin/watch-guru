@@ -89,7 +89,8 @@ public class SecurityConfig {
                         // otherwise. Requiring a bearer token to obtain a
                         // bearer token would be circular.
                         .requestMatchers(HttpMethod.POST,
-                                "/api/v1/auth/session", "/api/v1/auth/refresh", "/api/v1/auth/logout")
+                                "/api/v1/auth/session", "/api/v1/auth/refresh", "/api/v1/auth/logout",
+                                "/api/v1/auth/password/**")
                             .permitAll()
                         // A media server holds no account token and cannot be
                         // taught to send one. Its credential is the secret in

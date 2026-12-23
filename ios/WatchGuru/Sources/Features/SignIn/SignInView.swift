@@ -3,10 +3,11 @@ import SwiftUI
 
 /// The screen shown when there is no usable token: the app's welcome.
 ///
-/// Deliberately sparse. There is nothing to configure and no account to create
-/// — the first valid token provisions one — so the only thing to do here is
-/// sign in. What it does have is the brand: this is the first screen anyone
-/// sees, so it leads with the logo, not a stock icon.
+/// Deliberately sparse. There is nothing to configure, and Apple and Google
+/// need no account to be created first, so the only thing to do here is sign
+/// in; email and password (#213) opens its own sheet. What it does have is
+/// the brand: this is the first screen anyone sees, so it leads with the
+/// logo, not a stock icon.
 ///
 /// Always dark, whatever the appearance setting (`WatchGuruApp` forces it,
 /// status bar included). The logo is drawn for a dark ground: its "watch" is
@@ -18,11 +19,16 @@ import SwiftUI
 struct SignInView: View {
 
     let model: SignInModel
+    /// Whether the backend offers email sign-in yet (#213, from app-config).
+    var emailSignIn = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Which button was used, so the spinner replaces that one and not both.
     @State private var provider = Provider.apple
+
+    /// The email and password sheet, while open (#213).
+    @State private var emailFlow: EmailSignInModel?
 
     private enum Provider { case apple, google }
 
@@ -70,6 +76,9 @@ struct SignInView: View {
                 .background { Color.screenBackground.ignoresSafeArea(edges: .bottom) }
         }
         .background { WelcomeBackground().ignoresSafeArea() }
+        .sheet(item: $emailFlow) { flow in
+            EmailSignInView(model: flow)
+        }
         .environment(\.colorScheme, .dark)
         .onChange(of: model.state) { _, state in
             // Android announces this through a live region; VoiceOver needs
@@ -155,6 +164,22 @@ struct SignInView: View {
             }
             .padding(.top, 12)
 
+            // For people without Apple or Google, or who would rather not
+            // use them (#213). Quieter than the two above: a text button.
+            if emailSignIn {
+                Button {
+                    emailFlow = model.emailSignIn()
+                } label: {
+                    Text("Continue with email")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.white)
+                .disabled(model.state == .signingIn)
+                .padding(.top, 8)
+            }
+
             #if DEBUG && targetEnvironment(simulator)
             // Sign in with Apple cannot work in the simulator (#206). Debug
             // builds talk to localhost, where tools/dev-backend.sh trusts a
@@ -200,6 +225,10 @@ struct SignInView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
+}
+
+extension EmailSignInModel: Identifiable {
+    nonisolated var id: ObjectIdentifier { ObjectIdentifier(self) }
 }
 
 /// One of the three things the app is for, under the tagline.

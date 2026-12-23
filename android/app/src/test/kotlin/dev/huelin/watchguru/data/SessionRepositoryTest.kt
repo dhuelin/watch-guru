@@ -2,8 +2,12 @@ package dev.huelin.watchguru.data
 
 import dev.huelin.watchguru.api.apis.AuthenticationApi
 import dev.huelin.watchguru.api.models.ExchangeToken
+import dev.huelin.watchguru.api.models.PasswordCredentials
+import dev.huelin.watchguru.api.models.PasswordReset
+import dev.huelin.watchguru.api.models.PasswordResetRequest
 import dev.huelin.watchguru.api.models.RefreshSession
 import dev.huelin.watchguru.api.models.SessionResponse
+import dev.huelin.watchguru.api.models.VerifyEmail
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
@@ -38,6 +42,11 @@ class SessionRepositoryTest {
         override suspend fun createSession(exchangeToken: ExchangeToken) = onCreate(exchangeToken)
         override suspend fun refreshSession(refreshSession: RefreshSession) = onRefresh(refreshSession)
         override suspend fun endSession(refreshSession: RefreshSession) = onEnd(refreshSession)
+        override suspend fun signUpWithPassword(passwordCredentials: PasswordCredentials): Response<Unit> = notUsed()
+        override suspend fun verifyEmail(verifyEmail: VerifyEmail): Response<SessionResponse> = notUsed()
+        override suspend fun signInWithPassword(passwordCredentials: PasswordCredentials): Response<SessionResponse> = notUsed()
+        override suspend fun requestPasswordReset(passwordResetRequest: PasswordResetRequest): Response<Unit> = notUsed()
+        override suspend fun resetPassword(passwordReset: PasswordReset): Response<SessionResponse> = notUsed()
 
         private companion object {
             fun notUsed(): Nothing = throw UnsupportedOperationException("not used in this test")

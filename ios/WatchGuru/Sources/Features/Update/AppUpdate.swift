@@ -38,6 +38,13 @@ final class AppUpdate {
     private(set) var adsEnabled = UserDefaults.standard.bool(forKey: adsKey)
     static let adsKey = "adsEnabled"
 
+    /// Whether the backend can finish an email sign-up (#213): it mails the
+    /// codes. Until it says so the welcome hides "Continue with email", so
+    /// nobody waits for a code that never comes, or meets an older backend
+    /// without the endpoints. Kept like ``adsEnabled``.
+    private(set) var emailSignIn = UserDefaults.standard.bool(forKey: emailSignInKey)
+    static let emailSignInKey = "emailSignInAvailable"
+
     /// The recommended version the user said "Not now" to.
     static let dismissedKey = "updateDismissedVersion"
     private static let interval: TimeInterval = 60 * 60
@@ -69,6 +76,8 @@ final class AppUpdate {
         storeURL = config.ios.storeUrl.flatMap(URL.init(string:))
         adsEnabled = config.ads ?? false
         UserDefaults.standard.set(adsEnabled, forKey: Self.adsKey)
+        emailSignIn = config.emailSignIn ?? false
+        UserDefaults.standard.set(emailSignIn, forKey: Self.emailSignInKey)
         need = Self.need(
             for: config.ios,
             current: currentVersion,
