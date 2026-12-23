@@ -26,7 +26,7 @@ Why this shape:
 
 | File | What |
 |---|---|
-| `Dockerfile` | `postgres:18-alpine` client tools + `age` + `rclone` |
+| `Dockerfile` | `postgres:18-alpine` client tools + `age` 1.4 (built from source, for post-quantum keys) + `rclone` |
 | `backup.sh` | dump → `pg_restore --list` check → encrypt → upload → heartbeat; any failure pings `/fail` |
 | `restore.sh` | download/decrypt → restore into an **empty** database in one transaction → row counts |
 
@@ -43,8 +43,9 @@ Needs `flyctl` (signed in) and `brew install age`.
 age-keygen -o ~/watch-guru-backup.key
 ```
 
-It prints the public key (recent `age` makes a post-quantum key, `age1pq1…`,
-about 2,000 characters; `age-keygen -y ~/watch-guru-backup.key` shows it again). Save the **whole file** in the password manager
+It prints the public key. Recent `age` makes a post-quantum key (`age1pq1…`,
+about 2,000 characters); `age-keygen -y ~/watch-guru-backup.key` shows it
+again. Save the **whole file** in the password manager
 as "Watch Guru backup key", and keep a **second copy** somewhere else (a
 printout in a drawer, or a second vault). Then delete it from the disk. Lose
 both copies and every backup is unreadable; anyone who has it and the bucket
