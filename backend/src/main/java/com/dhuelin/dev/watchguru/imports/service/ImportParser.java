@@ -86,6 +86,11 @@ public final class ImportParser {
      *                 tells "want to watch" from "watched"
      */
     public static Parsed parse(String text, String fileName) {
+        // Some editors and Windows tools write a byte-order mark, which would
+        // otherwise hide the bracket or brace a JSON export starts with.
+        if (text != null && text.startsWith("\uFEFF")) {
+            text = text.substring(1);
+        }
         // Every export this reads is CSV except TV Time's, which is a JSON
         // array. A CSV header never starts with a bracket.
         if (text != null && text.stripLeading().startsWith("[")) {

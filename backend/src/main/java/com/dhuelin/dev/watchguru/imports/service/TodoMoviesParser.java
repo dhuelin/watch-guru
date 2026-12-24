@@ -13,6 +13,8 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +47,9 @@ final class TodoMoviesParser {
     /** Core Data's NSDate counts seconds from 2001-01-01 UTC, not from 1970. */
     private static final long NSDATE_EPOCH = Instant.parse("2001-01-01T00:00:00Z").getEpochSecond();
 
+    /** Twelve hours: from a local midnight to the same day's noon in UTC, anywhere. */
+    private static final long RELEASE_SHIFT = 12 * 60 * 60;
+
     private TodoMoviesParser() {
     }
 
@@ -72,24 +77,82 @@ final class TodoMoviesParser {
         }
 
         Map<String, String> listNames = listNames(root.path("MovieList"));
-        List<ImportRow> rows = new ArrayList<>();
         List<String> problems = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
         Counts counts = new Counts();
+        // The same movie can be in the file twice, once watched and once not.
+        // Merged rather than first-wins, so the order of the file cannot turn
+        // a viewing into a Watchlist entry.
+        Map<String, Movie> movies = new LinkedHashMap<>();
         int index = 0;
-        for (JsonNode movie : root.path("Movie")) {
+        for (JsonNode node : root.path("Movie")) {
             index++;
             try {
-                movie(movie, listNames, rows, seen, counts);
+                Movie movie = movie(node, listNames);
+                Movie earlier = movies.putIfAbsent(movie.ref(), movie);
+                if (earlier != null) {
+                    counts.duplicates++;
+                    movies.put(movie.ref(), earlier.merge(movie));
+                }
             } catch (RuntimeException e) {
                 problems.add("Movie " + index + ": " + e.getMessage());
+            }
+        }
+
+        List<ImportRow> rows = new ArrayList<>();
+        for (Movie movie : movies.values()) {
+            if (movie.watched()) {
+                counts.watched++;
+                if (movie.added() != null) {
+                    counts.watchDays.add(movie.added());
+                }
+                rows.add(new ImportRow(movie.ref(), movie.title(), movie.year(), movie.imdb(), TitleType.MOVIE,
+                        null, null, null, movie.added(), movie.rating(), movie.tmdb()));
+            } else {
+                counts.watchlist++;
+                rows.add(movie.bare().asWatchlist());
+            }
+            for (String list : movie.lists()) {
+                counts.lists.add(list);
+                rows.add(movie.bare().asListEntry(list));
             }
         }
         return new ImportParser.Parsed(ImportSource.TODO_MOVIES, rows, problems, counts.notes());
     }
 
-    private static void movie(JsonNode movie, Map<String, String> listNames, List<ImportRow> rows,
-                              Set<String> seen, Counts counts) {
+    /** One movie of the file, before it becomes rows. */
+    private record Movie(String ref, String title, Integer year, String imdb, Long tmdb, boolean watched,
+                         LocalDate added, BigDecimal rating, Set<String> lists) {
+
+        /**
+         * Two copies of the same movie: watched wins, and so do the watched
+         * copy's date and score. Between two alike, the earlier date and the
+         * first score are kept.
+         */
+        Movie merge(Movie other) {
+            if (watched != other.watched) {
+                Movie seen = watched ? this : other;
+                Movie unseen = watched ? other : this;
+                return seen.withLists(unseen.lists);
+            }
+            LocalDate date = added == null ? other.added
+                    : other.added == null || !other.added.isBefore(added) ? added : other.added;
+            return new Movie(ref, title, year != null ? year : other.year, imdb != null ? imdb : other.imdb,
+                    tmdb, watched, date, rating != null ? rating : other.rating, lists).withLists(other.lists);
+        }
+
+        private Movie withLists(Set<String> more) {
+            Set<String> both = new LinkedHashSet<>(lists);
+            both.addAll(more);
+            return new Movie(ref, title, year, imdb, tmdb, watched, added, rating, both);
+        }
+
+        /** The title alone: no date, no rating. */
+        ImportRow bare() {
+            return new ImportRow(ref, title, year, imdb, TitleType.MOVIE, null, null, null, null, null, tmdb);
+        }
+    }
+
+    private static Movie movie(JsonNode movie, Map<String, String> listNames) {
         JsonNode attrs = movie.path("Attrs");
         String title = text(attrs.path("title"));
         if (title == null) {
@@ -104,36 +167,25 @@ final class TodoMoviesParser {
         if (tmdb == null && imdb == null) {
             throw new IllegalArgumentException("\"" + title + "\" has neither a TMDB nor an IMDb id.");
         }
-        LocalDate released = date(attrs.path("released"));
+        // TodoMovies stores a release date as local midnight, which in UTC is
+        // the evening before east of Greenwich: New Year's Day releases would
+        // land in the year before. Noon is the same day everywhere.
+        LocalDate released = date(attrs.path("released"), RELEASE_SHIFT);
         Integer year = released == null ? null : released.getYear();
 
         // The TMDB id is the movie's identity: the same backup a second time,
         // or a later one, writes nothing it wrote before.
         String ref = "todomovies:movie:" + (tmdb != null ? tmdb : imdb);
-        if (!seen.add(ref)) {
-            counts.duplicates++;
-            return;
-        }
 
-        ImportRow row;
-        if (attrs.path("isWatched").asInt(0) == 1) {
-            row = new ImportRow(ref, title, year, imdb, TitleType.MOVIE, null, null, null,
-                    date(attrs.path("insertionDate")), rating(attrs.path("myScore")), tmdb);
-        } else {
-            counts.watchlist++;
-            row = new ImportRow(ref, title, year, imdb, TitleType.MOVIE, null, null, null,
-                    null, null, tmdb).asWatchlist();
-        }
-        rows.add(row);
-
+        Set<String> lists = new LinkedHashSet<>();
         for (JsonNode list : movie.path("Rels").path("lists").path("Items")) {
             String name = listNames.get(text(list));
             if (name != null) {
-                counts.lists.add(name);
-                rows.add(new ImportRow(ref, title, year, imdb, TitleType.MOVIE, null, null, null,
-                        null, null, tmdb).asListEntry(name));
+                lists.add(name);
             }
         }
+        return new Movie(ref, title, year, imdb, tmdb, attrs.path("isWatched").asInt(0) == 1,
+                date(attrs.path("insertionDate"), 0), rating(attrs.path("myScore")), lists);
     }
 
     /** ObjectID ({@code /MovieList/p1}) to the list's name, for lists that have one. */
@@ -162,13 +214,13 @@ final class TodoMoviesParser {
         return value > 0 && value <= 10 ? BigDecimal.valueOf(value) : null;
     }
 
-    /** {@code {"Value": 4.79e8, "Class": "NSDate"}}, as the UTC date. */
-    private static LocalDate date(JsonNode node) {
+    /** {@code {"Value": 4.79e8, "Class": "NSDate"}}, shifted by {@code shift} seconds, as the UTC date. */
+    private static LocalDate date(JsonNode node, long shift) {
         JsonNode value = node.path("Value");
         if (!value.isNumber()) {
             return null;
         }
-        return Instant.ofEpochSecond(NSDATE_EPOCH + (long) value.doubleValue())
+        return Instant.ofEpochSecond(NSDATE_EPOCH + (long) value.doubleValue() + shift)
                 .atZone(ZoneOffset.UTC).toLocalDate();
     }
 
@@ -182,12 +234,21 @@ final class TodoMoviesParser {
 
     /** What the preview should say about this file. */
     private static final class Counts {
+        int watched;
         int watchlist;
         int duplicates;
         final Set<String> lists = new java.util.TreeSet<>();
+        final Set<LocalDate> watchDays = new HashSet<>();
 
         List<String> notes() {
             List<String> notes = new ArrayList<>();
+            if (watched > 0) {
+                // Movies are usually added in bulk, so the stand-in dates bunch up;
+                // saying how much lets the user decide before statistics fill with it.
+                notes.add("TodoMovies does not record when you watched a movie, so the day you "
+                        + "added it stands in (UTC): " + watched + " viewing(s) fall on "
+                        + watchDays.size() + " day(s).");
+            }
             if (watchlist > 0) {
                 notes.add(watchlist + " movie(s) you had not watched yet go to your Watchlist.");
             }

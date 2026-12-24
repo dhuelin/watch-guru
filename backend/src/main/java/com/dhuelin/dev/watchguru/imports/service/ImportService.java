@@ -239,15 +239,9 @@ public class ImportService {
             case TV_TIME -> warnings.add(
                     "TV Time records watch times in UTC, so a late-evening viewing can show on "
                             + "the next day.");
-            case TODO_MOVIES -> {
-                if (rows.stream().anyMatch(r -> !r.row().recordsNoViewing())) {
-                    warnings.add(
-                    "TodoMovies does not record when you watched a movie. Imported viewings use "
-                            + "the date you added the movie to TodoMovies.");
-                }
-            }
-            case WATCH_GURU, UNKNOWN -> {
-                // Nothing surprising: it is this app's own documented format.
+            case TODO_MOVIES, WATCH_GURU, UNKNOWN -> {
+                // Watch Guru's own documented format holds no surprises, and
+                // TodoMovies' caveat is in the parser's notes, where its counts are.
             }
         }
         long undated = rows.stream()

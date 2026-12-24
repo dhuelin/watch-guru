@@ -308,7 +308,6 @@ private struct PreviewList: View {
         case .netflix: return "Read as a Netflix export"
         case .tvTime: return "Read as a TV Time export"
         case .todoMovies: return "Read as a TodoMovies backup"
-        case .todoMovies: return "Read as a TodoMovies backup"
         case .unknown: return "Read as an unrecognised file"
         }
     }

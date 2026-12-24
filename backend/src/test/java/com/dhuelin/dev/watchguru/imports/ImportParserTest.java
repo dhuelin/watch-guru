@@ -641,24 +641,31 @@ class ImportParserTest {
 
         assertThat(parsed.source()).isEqualTo(ImportSource.TODO_MOVIES);
         assertThat(parsed.problems()).isEmpty();
-        // Deadpool twice in the file, imported once; the unwatched one is on a list too.
+        // Priest and Deadpool are each in the file twice and imported once;
+        // the unwatched movie is on a list too.
         assertThat(parsed.rows()).hasSize(4);
 
-        ImportRow deadpool = parsed.rows().getFirst();
+        // Priest's first copy is unwatched and its second watched: the order
+        // of the file must not turn the viewing into a Watchlist entry.
+        ImportRow priest = parsed.rows().getFirst();
+        assertThat(priest.titleText()).isEqualTo("Priest");
+        assertThat(priest.recordsNoViewing()).isFalse();
+        assertThat(priest.rating()).isEqualByComparingTo("6");
+        // The watched copy's date (insertionDate 478394000), not the unwatched one's.
+        assertThat(priest.watchedAt()).isEqualTo(LocalDate.of(2016, 2, 28));
+        assertThat(priest.year()).isEqualTo(2011);
+
+        ImportRow deadpool = parsed.rows().get(1);
         assertThat(deadpool.titleText()).isEqualTo("Deadpool");
         assertThat(deadpool.tmdbId()).isEqualTo(293660L);
         assertThat(deadpool.imdbId()).isEqualTo("tt1431045");
         assertThat(deadpool.titleType()).isEqualTo(TitleType.MOVIE);
+        // Released at local midnight, 2016-02-09 23:00 UTC.
         assertThat(deadpool.year()).isEqualTo(2016);
         // insertionDate 479419900 s after 2001-01-01 UTC.
         assertThat(deadpool.watchedAt()).isEqualTo(LocalDate.of(2016, 3, 11));
         assertThat(deadpool.rating()).isNull();
-        assertThat(deadpool.recordsNoViewing()).isFalse();
         assertThat(deadpool.sourceRef()).isEqualTo("todomovies:movie:293660");
-
-        ImportRow priest = parsed.rows().get(1);
-        assertThat(priest.rating()).isEqualByComparingTo("6");
-        assertThat(priest.year()).isEqualTo(2011);
 
         ImportRow unwatched = parsed.rows().get(2);
         assertThat(unwatched.titleText()).isEqualTo("Die Unfassbaren 2");
@@ -669,9 +676,18 @@ class ImportParserTest {
         assertThat(listed.listName()).isEqualTo("Kino");
         assertThat(listed.tmdbId()).isEqualTo(291805L);
 
+        assertThat(parsed.notes()).anyMatch(n -> n.contains("2 viewing(s) fall on 2 day(s)"));
         assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 movie(s) you had not watched"));
         assertThat(parsed.notes()).anyMatch(n -> n.contains("Kino"));
-        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 movie(s) appear twice"));
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("2 movie(s) appear twice"));
+    }
+
+    @Test
+    @DisplayName("A byte-order mark does not hide a JSON export")
+    void byteOrderMark() {
+        ImportParser.Parsed parsed = ImportParser.parse("\uFEFF" + resource("todomovies-sample.todomovieslist"));
+
+        assertThat(parsed.source()).isEqualTo(ImportSource.TODO_MOVIES);
     }
 
     @Test

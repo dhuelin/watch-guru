@@ -51,9 +51,13 @@ file does not mean quite what it appears to.
   TV Time's show status (stopped, up to date) are not brought across. Dates are
   UTC, so a late-evening viewing can land on the next day.
 - **TodoMovies does not record when you watched a movie.** The date you added
-  it to TodoMovies is the closest date the file has, and that is what gets
-  imported. Every movie carries its TMDB id, so nothing is matched by name,
-  even when the titles are in German. Its score is out of ten, like this app's.
+  it to TodoMovies (in UTC) is the closest date the file has, and that is what
+  gets imported. Movies are often added in bulk, so the preview says how many
+  days the viewings fall on. Every movie carries its TMDB id, so nothing is
+  matched by name, even when the titles are in German. A movie in the file
+  twice is imported once, as watched if either copy is. Its score is read as
+  out of ten, like this app's (checked on one rated movie only), and lists are
+  read from each list's `name`, which no real backup has shown yet.
 - **Letterboxd is films only**, which is what keeps *Fargo* the film from
   matching *Fargo* the series.
 
