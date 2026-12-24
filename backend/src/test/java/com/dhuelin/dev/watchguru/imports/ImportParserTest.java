@@ -660,7 +660,7 @@ class ImportParserTest {
         assertThat(deadpool.tmdbId()).isEqualTo(293660L);
         assertThat(deadpool.imdbId()).isEqualTo("tt1431045");
         assertThat(deadpool.titleType()).isEqualTo(TitleType.MOVIE);
-        // Released at local midnight, 2016-02-09 23:00 UTC.
+        // Released at local midnight on New Year's Day: 2015-12-31 23:00 UTC.
         assertThat(deadpool.year()).isEqualTo(2016);
         // insertionDate 479419900 s after 2001-01-01 UTC.
         assertThat(deadpool.watchedAt()).isEqualTo(LocalDate.of(2016, 3, 11));

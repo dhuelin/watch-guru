@@ -47,7 +47,7 @@ final class TodoMoviesParser {
     /** Core Data's NSDate counts seconds from 2001-01-01 UTC, not from 1970. */
     private static final long NSDATE_EPOCH = Instant.parse("2001-01-01T00:00:00Z").getEpochSecond();
 
-    /** Twelve hours: from a local midnight to the same day's noon in UTC, anywhere. */
+    /** Twelve hours: a local midnight becomes the same day in UTC for offsets from UTC-11 to UTC+12. */
     private static final long RELEASE_SHIFT = 12 * 60 * 60;
 
     private TodoMoviesParser() {
@@ -169,7 +169,8 @@ final class TodoMoviesParser {
         }
         // TodoMovies stores a release date as local midnight, which in UTC is
         // the evening before east of Greenwich: New Year's Day releases would
-        // land in the year before. Noon is the same day everywhere.
+        // land in the year before. Shifted to noon, it is the same day from
+        // UTC-11 to UTC+12, which no fixed shift can beat.
         LocalDate released = date(attrs.path("released"), RELEASE_SHIFT);
         Integer year = released == null ? null : released.getYear();
 
