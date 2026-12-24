@@ -75,6 +75,7 @@ import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.IconTile
 import dev.huelin.watchguru.ui.components.InitialsAvatar
+import dev.huelin.watchguru.ui.components.ProfileSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.share.ShareCard
 import dev.huelin.watchguru.ui.share.rememberShareCardSharer
@@ -256,6 +257,8 @@ fun ProfileScreen(
                 )
             }
 
+            is UiState.Loading -> ProfileSkeleton(Modifier.padding(padding))
+
             else -> Unit
         }
     }
@@ -432,7 +435,6 @@ internal fun AppearanceSection(
     )
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         ListItem(
-            headlineContent = { Text(stringResource(R.string.appearance_wallpaper_colours)) },
             supportingContent = { Text(stringResource(R.string.appearance_wallpaper_colours_detail)) },
             trailingContent = {
                 // The row toggles, so the switch itself takes no clicks:
@@ -444,6 +446,7 @@ internal fun AppearanceSection(
                 role = Role.Switch,
                 onValueChange = onWallpaperColours,
             ),
+            content = { Text(stringResource(R.string.appearance_wallpaper_colours)) },
         )
     }
 }
@@ -487,7 +490,6 @@ internal fun NavRow(
     tint: Color = TileColors.violet,
 ) {
     ListItem(
-        headlineContent = { Text(title) },
         supportingContent = supporting?.let { { Text(it) } },
         // A coloured tile rather than a bare outline icon, as in the system's
         // own Settings: the colour lets the eye find a row before reading it.
@@ -495,7 +497,8 @@ internal fun NavRow(
         trailingContent = {
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
         },
-        modifier = Modifier.clickable(onClick = onClick),
+        onClick = onClick,
+        content = { Text(title) },
     )
 }
 

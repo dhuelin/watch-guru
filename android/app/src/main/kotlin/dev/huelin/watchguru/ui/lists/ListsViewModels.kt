@@ -111,8 +111,15 @@ class ListDetailViewModel @Inject constructor(
         loading?.cancel()
         loading = viewModelScope.launch {
             val current = _list.value.contentOrNull()
-            if (current != null) _list.value = UiState.Refreshing(current)
-            _list.value = when (val result = repository.list(listId)) {
+            _list.value = current?.let { UiState.Refreshing(it) } ?: UiState.Loading
+            val result = repository.list(listId)
+            // A drag made while this loaded wins over the server's older
+            // order; the drag's own save brings the server up to date.
+            if (orderChanged || sending?.isActive == true) {
+                _list.value.contentOrNull()?.let { _list.value = UiState.Content(it) }
+                return@launch
+            }
+            _list.value = when (result) {
                 is ApiResult.Success -> UiState.Content(result.value)
                 is ApiResult.Failure -> if (current != null) UiState.Content(current) else UiState.Error(result)
             }
@@ -260,14 +267,19 @@ class SharedListViewModel @Inject constructor(
     private val _list = MutableStateFlow<UiState<SharedListResponse>>(UiState.Loading)
     val list: StateFlow<UiState<SharedListResponse>> = _list.asStateFlow()
 
+    // Before init, whose refresh sets it.
+    private var loading: Job? = null
+
     init {
         refresh()
     }
 
+    /** The newest request wins, so two quick pulls cannot answer out of order. */
     fun refresh() {
-        viewModelScope.launch {
+        loading?.cancel()
+        loading = viewModelScope.launch {
             val current = _list.value.contentOrNull()
-            if (current != null) _list.value = UiState.Refreshing(current)
+            _list.value = current?.let { UiState.Refreshing(it) } ?: UiState.Loading
             _list.value = when (val result = repository.shared(token)) {
                 is ApiResult.Success -> UiState.Content(result.value)
                 is ApiResult.Failure -> if (current != null) UiState.Content(current) else UiState.Error(result)

@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.home
 
+import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.automirrored.outlined.ViewList
@@ -33,8 +36,10 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.selected
 import dev.huelin.watchguru.data.ComingUpLayout
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.data.HomeSection
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -74,12 +79,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.MonthlyWrapResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.ui.components.CheckCircleButton
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
+import dev.huelin.watchguru.ui.components.PullScrollable
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
@@ -91,6 +99,7 @@ import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.components.markAction
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.card
+import dev.huelin.watchguru.data.UsageEvent
 import kotlinx.coroutines.delay
 
 /**
@@ -113,6 +122,7 @@ fun HomeScreen(
     val comingUp by comingUpViewModel.state.collectAsStateWithLifecycle()
     val window by comingUpViewModel.window.collectAsStateWithLifecycle()
     val marking by viewModel.marking.collectAsStateWithLifecycle()
+    val wrap by viewModel.wrap.collectAsStateWithLifecycle()
     val lastMarked by viewModel.lastMarked.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -148,7 +158,7 @@ fun HomeScreen(
     }
 
     val markedText = lastMarked?.let {
-        stringResource(R.string.snackbar_marked_watched, it.episodeCode, it.title)
+        stringResource(R.string.snackbar_marked_watched, EpisodePlace.short(it.episodeCode, LocalResources.current), it.title)
     }
     val undoLabel = stringResource(R.string.action_undo)
     LaunchedEffect(lastMarked) {
@@ -201,50 +211,76 @@ fun HomeScreen(
         },
     ) { padding ->
         if (section == HomeSection.COMING_UP) {
-            val days = comingUp.contentOrNull()
-            when {
-                days != null -> ComingUpContent(
-                    byDay = days,
-                    layout = layout,
-                    window = window,
-                    onOpen = { onOpenTitle(TitleId(it.first.titleId)) },
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                )
-                comingUp is UiState.Error -> ErrorView(
-                    failure = (comingUp as UiState.Error).failure,
-                    onRetry = comingUpViewModel::refresh,
-                    modifier = Modifier.padding(padding),
-                )
-                else -> SkeletonList(modifier = Modifier.padding(padding), posterWidth = 42.dp)
+            PullToRefresh(
+                state = comingUp,
+                onRefresh = comingUpViewModel::refresh,
+                modifier = Modifier.fillMaxSize().padding(padding),
+            ) {
+                val days = comingUp.contentOrNull()
+                when {
+                    days != null -> ComingUpContent(
+                        byDay = days,
+                        layout = layout,
+                        window = window,
+                        onOpen = { onOpenTitle(TitleId(it.first.titleId)) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    comingUp is UiState.Error -> PullScrollable {
+                        ErrorView(
+                            failure = (comingUp as UiState.Error).failure,
+                            onRetry = comingUpViewModel::refresh,
+                        )
+                    }
+                    else -> SkeletonList(posterWidth = 42.dp)
+                }
             }
             return@Scaffold
         }
-        val content = upNext.contentOrNull()
-        when {
-            content != null -> UpNextShelves(
-                entries = content,
-                marking = marking,
-                onOpen = { onOpenTitle(TitleId(it.titleId)) },
-                onMarkWatched = viewModel::markWatched,
-                modifier = Modifier.fillMaxSize().padding(padding),
-            )
+        PullToRefresh(
+            state = upNext,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            val content = upNext.contentOrNull()
+            when {
+                content != null -> UpNextShelves(
+                    entries = content,
+                    wrap = wrap,
+                    onDismissWrap = viewModel::dismissWrap,
+                    marking = marking,
+                    onOpen = { onOpenTitle(TitleId(it.titleId)) },
+                    onMarkWatched = viewModel::markWatched,
+                    modifier = Modifier.fillMaxSize(),
+                )
 
-            upNext is UiState.Loading -> SkeletonList(
-                modifier = Modifier.padding(padding),
-                posterWidth = 64.dp,
-            )
+                upNext is UiState.Loading -> SkeletonList(posterWidth = 64.dp)
 
-            upNext is UiState.Error -> ErrorView(
-                failure = (upNext as UiState.Error).failure,
-                onRetry = viewModel::refresh,
-                modifier = Modifier.padding(padding),
-            )
+                upNext is UiState.Error -> PullScrollable {
+                    ErrorView(
+                        failure = (upNext as UiState.Error).failure,
+                        onRetry = viewModel::refresh,
+                    )
+                }
 
-            else -> FullScreenMessage(
-                icon = Icons.Outlined.PlayCircle,
-                message = stringResource(R.string.empty_up_next),
-                modifier = Modifier.padding(padding),
-            )
+                // Last month's wrap still shows with nothing on the go. It
+                // scrolls with the message rather than share a fixed
+                // screen height with it, so landscape and large text
+                // keep the Share button in reach.
+                else -> wrap?.let {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        MonthlyWrapCard(it, onDismiss = viewModel::dismissWrap, modifier = Modifier.padding(16.dp))
+                        FullScreenMessage(
+                            icon = Icons.Outlined.PlayCircle,
+                            message = stringResource(R.string.empty_up_next),
+                        )
+                    }
+                } ?: PullScrollable {
+                    FullScreenMessage(
+                        icon = Icons.Outlined.PlayCircle,
+                        message = stringResource(R.string.empty_up_next),
+                    )
+                }
+            }
         }
     }
 }
@@ -320,9 +356,11 @@ private const val QUIET_REFRESH_MILLIS = 120_000L
 @Composable
 private fun UpNextShelves(
     entries: List<UpNextResponse>,
+    wrap: MonthlyWrapResponse?,
+    onDismissWrap: () -> Unit,
     marking: Set<Long>,
     onOpen: (UpNextResponse) -> Unit,
-    onMarkWatched: (UpNextResponse) -> Unit,
+    onMarkWatched: (UpNextResponse, UsageEvent.EpisodeSource) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val hero = entries.take(HERO_COUNT)
@@ -332,6 +370,12 @@ private fun UpNextShelves(
         modifier = modifier,
         contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
     ) {
+        // Last month in one card, in a month's first week (#257).
+        if (wrap != null) {
+            item(key = "wrap") {
+                MonthlyWrapCard(wrap, onDismiss = onDismissWrap, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+        }
         item(key = "hero-title") {
             ShelfTitle(
                 text = stringResource(R.string.shelf_continue_watching),
@@ -355,7 +399,7 @@ private fun UpNextShelves(
                             entry = entry,
                             busy = entry.titleId in marking,
                             onOpen = { onOpen(entry) },
-                            onMarkWatched = { onMarkWatched(entry) },
+                            onMarkWatched = { onMarkWatched(entry, UsageEvent.EpisodeSource.UP_NEXT) },
                             modifier = Modifier.width(cardWidth),
                         )
                     }
@@ -376,7 +420,8 @@ private fun UpNextShelves(
                     first = index == 0,
                     last = index == queue.lastIndex,
                     onOpen = { onOpen(entry) },
-                    onMarkWatched = { onMarkWatched(entry) },
+                    onMarkWatched = { onMarkWatched(entry, UsageEvent.EpisodeSource.UP_NEXT) },
+                    onSwiped = { onMarkWatched(entry, UsageEvent.EpisodeSource.SWIPE) },
                 )
             }
         }
@@ -396,7 +441,7 @@ private fun UpNextHeroCard(
     onMarkWatched: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val markLabel = stringResource(R.string.cd_mark_next_episode, entry.nextEpisodeCode, entry.primaryTitle)
+    val markLabel = stringResource(R.string.cd_mark_next_episode, EpisodePlace.spoken(entry.nextEpisodeCode, LocalResources.current), entry.primaryTitle)
     val episodeName = entry.nextEpisodeName
     RowCard(
         onClick = onOpen,
@@ -415,7 +460,7 @@ private fun UpNextHeroCard(
                     ),
             )
             Text(
-                text = entry.nextEpisodeCode,
+                text = EpisodePlace.short(entry.nextEpisodeCode, LocalResources.current),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -445,7 +490,7 @@ private fun UpNextHeroCard(
                 // The code is on the badge in the corner, so this line only
                 // names the episode; TalkBack still hears code and name.
                 if (episodeName != null) {
-                    val episodeLine = queueEpisodeLine(entry)
+                    val episodeLine = queueEpisodeLine(entry, LocalResources.current, spoken = true)
                     Text(
                         text = episodeName,
                         style = MaterialTheme.typography.bodyMedium,
@@ -494,8 +539,9 @@ private fun UpNextQueueRow(
     last: Boolean,
     onOpen: () -> Unit,
     onMarkWatched: () -> Unit,
+    onSwiped: () -> Unit,
 ) {
-    val markLabel = stringResource(R.string.cd_mark_next_episode, entry.nextEpisodeCode, entry.primaryTitle)
+    val markLabel = stringResource(R.string.cd_mark_next_episode, EpisodePlace.spoken(entry.nextEpisodeCode, LocalResources.current), entry.primaryTitle)
     val corner = 18.dp
     val shape = RoundedCornerShape(
         topStart = if (first) corner else 0.dp,
@@ -507,7 +553,7 @@ private fun UpNextQueueRow(
     // call as the button, so it gets the same undo snackbar.
     SwipeToMark(
         enabled = !busy,
-        onSwipe = onMarkWatched,
+        onSwipe = onSwiped,
         shape = shape,
         modifier = Modifier.padding(horizontal = 16.dp),
     ) {
@@ -534,8 +580,11 @@ private fun UpNextQueueRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    // Read short, heard in full (#381).
+                    val heard = queueEpisodeLine(entry, LocalResources.current, spoken = true)
                     Text(
-                        text = queueEpisodeLine(entry),
+                        text = queueEpisodeLine(entry, LocalResources.current),
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -577,7 +626,10 @@ private fun UpNextQueueRow(
     }
 }
 
-private fun queueEpisodeLine(entry: UpNextResponse): String = buildString {
-    append(entry.nextEpisodeCode)
+private fun queueEpisodeLine(entry: UpNextResponse, resources: Resources, spoken: Boolean = false): String = buildString {
+    append(
+        if (spoken) EpisodePlace.spoken(entry.nextEpisodeCode, resources)
+        else EpisodePlace.short(entry.nextEpisodeCode, resources),
+    )
     entry.nextEpisodeName?.let { append(" · $it") }
 }

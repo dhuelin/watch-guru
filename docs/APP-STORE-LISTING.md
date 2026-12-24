@@ -178,7 +178,7 @@ tracker,episódios,temporadas,assistir,progresso,streaming,histórico,widget,tv,
 | Primary category | Entertainment |
 | Secondary category | Utilities |
 | Content rights | Answer **yes**, the app shows third-party content (TMDB catalogue data and artwork), and that you have the rights to use it under TMDB's API terms. |
-| Privacy policy URL | `https://dhuelin.github.io/watch-guru/PRIVACY.html` |
+| Privacy policy URL | `https://watchguru.moonwiselabs.com/privacy` (#99; the old GitHub Pages URL forwards there) |
 | Support URL | `https://huelin.dev` — must be a page that shows a way to get in touch; a bare `mailto:` is not accepted |
 | Copyright | `2026 Huelin.dev` |
 
@@ -199,7 +199,7 @@ the two differences explained below the table.
 | Location → Coarse Location | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK and Google Analytics for Firebase, estimated from the IP address) |
 | Usage Data → Product Interaction | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK: app launches, taps on ads; Google Analytics for Firebase: screens opened and a few counted actions) |
 | Usage Data → Advertising Data | No | **Yes** | Third-Party Advertising, Analytics (Google's ads SDK: which ads were seen) |
-| Diagnostics → Crash Data | No | No | Third-Party Advertising, Analytics (Google's ads SDK) |
+| Diagnostics → Crash Data | No | No | Third-Party Advertising, Analytics (Google's ads SDK); **App Functionality** (Firebase Crashlytics, #326: crash reports the user can turn off in Settings) |
 | Diagnostics → Performance Data | No | No | Third-Party Advertising, Analytics (Google's ads SDK: load times, hang rate, energy use) |
 
 The ad rows follow Google's disclosure for the Mobile Ads SDK
@@ -293,7 +293,7 @@ reviewer's own server or account; nothing else depends on them.
 
 Friends (user profiles and following) is opt-in from the Friends tab, and
 needs agreement to our community guidelines first:
-https://dhuelin.github.io/watch-guru/COMMUNITY-GUIDELINES.html
+https://watchguru.moonwiselabs.com/community-guidelines
 Users can recommend a title to their own followers with a short note, and
 write multiple-choice quizzes about a title that others in Friends take.
 Watch Guru's own quizzes (Friends > Take a quiz) need no profile.

@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 import WatchGuruAPI
 
 /// The episode list of a series: a row of season chips, the chosen season's
@@ -23,6 +24,9 @@ struct SeasonEpisodes: View {
     let markUpTo: (EpisodeResponse) -> Void
     let markSeason: (SeasonResponse) -> Void
     let openEpisode: (EpisodeResponse) -> Void
+    /// Whether the one-time tip about swiping and holding an episode shows
+    /// above the episodes (#336).
+    var showsTip = false
 
     @State private var centredChips = false
 
@@ -66,6 +70,13 @@ struct SeasonEpisodes: View {
             if let season {
                 SeasonSummary(season: season, isMarking: isMarking) { markSeason(season) }
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+
+                // Only above a season with an episode the gestures work on.
+                if showsTip && season.episodes.contains(where: \.aired) {
+                    TipView(EpisodeGesturesTip())
+                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                        .onAppear { GestureTips.shown(.episodes) }
+                }
 
                 ForEach(season.episodes, id: \.id) { episode in
                     EpisodeRow(
@@ -185,10 +196,11 @@ private struct EpisodeRow: View {
                         if isNext && typeSize.isAccessibilitySize {
                             upNextBadge
                         }
-                        Text(verbatim: caption)
+                        Text(verbatim: caption(episode.place.short))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
-                        Text(verbatim: episode.name ?? episode.code)
+                            .accessibilityLabel(caption(episode.place.spoken))
+                        Text(verbatim: episode.name ?? episode.place.short)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(2)
                             .foregroundStyle(episode.watched || !episode.aired ? .secondary : .primary)
@@ -226,7 +238,10 @@ private struct EpisodeRow: View {
         // back, before a row's actions ever see it.
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             if episode.aired && !isMarking {
-                Button(action: markWatched) {
+                Button {
+                    Self.gestureUsed()
+                    markWatched()
+                } label: {
                     if episode.watched {
                         Label("Mark unwatched", systemImage: "circle")
                     } else {
@@ -235,7 +250,10 @@ private struct EpisodeRow: View {
                 }
                 .tint(episode.watched ? .gray : .accentColor)
 
-                Button(action: markUpTo) {
+                Button {
+                    Self.gestureUsed()
+                    markUpTo()
+                } label: {
                     Label("Mark all up to here", systemImage: "checkmark.circle.badge.checkmark")
                 }
                 // Grey rather than another violet: beside "Mark watched" the
@@ -247,7 +265,10 @@ private struct EpisodeRow: View {
         // only by someone who was shown them.
         .contextMenu {
             if episode.aired {
-                Button(action: markWatched) {
+                Button {
+                    Self.gestureUsed()
+                    markWatched()
+                } label: {
                     if episode.watched {
                         Label("Mark unwatched", systemImage: "circle")
                     } else {
@@ -255,7 +276,10 @@ private struct EpisodeRow: View {
                     }
                 }
                 .disabled(isMarking)
-                Button(action: markUpTo) {
+                Button {
+                    Self.gestureUsed()
+                    markUpTo()
+                } label: {
                     Label("Mark all up to here", systemImage: "checkmark.circle.badge.checkmark")
                 }
                 .disabled(isMarking)
@@ -263,11 +287,17 @@ private struct EpisodeRow: View {
         }
     }
 
+    /// A swipe or long-press action used: the tip about them is no longer
+    /// needed, here or on any other series (#336).
+    private static func gestureUsed() {
+        EpisodeGesturesTip().invalidate(reason: .actionPerformed)
+    }
+
     private var still: some View {
         StillView(
             url: episode.stillUrl.flatMap(URL.init(string:)),
             fallbackURL: fallbackStillURL,
-            title: episode.name ?? episode.code
+            title: episode.name ?? episode.place.short
         )
         .frame(width: min(stillWidth, 160))
         .opacity(episode.watched ? 0.55 : 1)
@@ -325,15 +355,15 @@ private struct EpisodeRow: View {
         .opacity(episode.aired ? 1 : 0.4)
         .accessibilityLabel(
             episode.watched
-                ? Text("Mark \(episode.code) unwatched")
-                : Text("Mark \(episode.code) watched")
+                ? Text("Mark \(episode.place.spoken) unwatched")
+                : Text("Mark \(episode.place.spoken) watched")
         )
     }
 
-    /// "S02E03 · 47 min".
-    private var caption: String {
-        guard let minutes = episode.runtimeMinutes, minutes > 0 else { return episode.code }
-        return [episode.code, String(localized: "\(minutes) min")].joined(separator: " · ")
+    /// "S2 E3 · 47 min", with the place read short or heard in full (#381).
+    private func caption(_ place: String) -> String {
+        guard let minutes = episode.runtimeMinutes, minutes > 0 else { return place }
+        return [place, String(localized: "\(minutes) min")].joined(separator: " · ")
     }
 
     /// When it airs, or how often it was watched; nil when there is nothing
@@ -373,10 +403,12 @@ struct CatchUpBanner: View {
             : AnyLayout(HStackLayout(spacing: 12))
 
         layout {
-            Text(message)
+            Text(message(offer.episode.place.short))
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // Read short, heard in full (#347).
+                .accessibilityLabel(message(offer.episode.place.spoken))
 
             HStack(spacing: 4) {
                 Button("Mark", action: accept)
@@ -405,7 +437,7 @@ struct CatchUpBanner: View {
         // ticking another episode gives the new question its full time.
         .task(id: TimerKey(offer: offer, voiceOver: voiceOver)) {
             // Said aloud, since VoiceOver would otherwise never find it.
-            if voiceOver { AccessibilityNotification.Announcement(message).post() }
+            if voiceOver { AccessibilityNotification.Announcement(message(offer.episode.place.spoken)).post() }
             guard !voiceOver else { return }
             try? await Task.sleep(for: .seconds(8))
             if !Task.isCancelled { dismiss() }
@@ -417,9 +449,7 @@ struct CatchUpBanner: View {
         let voiceOver: Bool
     }
 
-    private var message: String {
-        offer.earlier == 1
-            ? String(localized: "Also mark the episode before \(offer.episode.code)?")
-            : String(localized: "Also mark the \(offer.earlier) episodes before \(offer.episode.code)?")
+    private func message(_ place: String) -> String {
+        String(localized: "Also mark the \(offer.earlier) episodes before \(place)?")
     }
 }

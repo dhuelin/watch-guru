@@ -22,7 +22,9 @@ NEED = {
     APP: {"com.apple.developer.applesignin": ["Default"],
           "aps-environment": None,
           "com.apple.security.application-groups": GROUP,
-          "keychain-access-groups": KEYCHAIN},
+          "keychain-access-groups": KEYCHAIN,
+          # Shared-list links open the app (#256).
+          "com.apple.developer.associated-domains": ["applinks:watchguru.moonwiselabs.com"]},
     APP + "/PlugIns/WatchGuruWidgets.appex": {"com.apple.security.application-groups": GROUP,
                                              "keychain-access-groups": KEYCHAIN},
 }

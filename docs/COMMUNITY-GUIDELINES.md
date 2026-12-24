@@ -7,8 +7,9 @@ title: Watch Guru — Community Guidelines
 **Version 2 · 3 December 2026**
 
 <!--
-Published at https://dhuelin.github.io/watch-guru/COMMUNITY-GUIDELINES.html,
-which is the URL the apps open and the backend hands out
+Published at https://watchguru.moonwiselabs.com/community-guidelines (website/,
+#99; regenerate with `cd website && node tools/build-pages.js`), which is the
+URL the apps open and the backend hands out
 (watch-guru.social.guidelines-url). Changing what these guidelines ask of
 people means raising watch-guru.social.guidelines-version, so every app asks
 for agreement again; see docs/MODERATION.md. Fixing a typo does not.

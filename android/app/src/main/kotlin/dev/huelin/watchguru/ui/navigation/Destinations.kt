@@ -58,6 +58,7 @@ object Routes {
     const val NOTIFICATIONS = "notifications"
     const val MY_SERVICES = "my-services"
     const val SETTINGS = "settings"
+    const val DIAGNOSTICS = "settings/diagnostics"
 
     /** Custom lists (#256), under Library. */
     const val LISTS = "library/lists"
@@ -65,6 +66,12 @@ object Routes {
     /** A list somebody shared (#295); opened from watchguru://lists/shared/{token}. */
     const val SHARED_LIST = "library/lists/shared/{token}"
     const val SHARED_LIST_DEEP_LINK = "watchguru://lists/shared/{token}"
+
+    /** The same list by its web address, an App Link (#256). */
+    const val SHARED_LIST_WEB_LINK = "https://watchguru.moonwiselabs.com/l/{token}"
+
+    /** And with the trailing slash the page also answers to. */
+    const val SHARED_LIST_WEB_LINK_SLASH = "https://watchguru.moonwiselabs.com/l/{token}/"
     /** A series, from a widget (#226, #281); opens under Home. */
     const val TITLE_DEEP_LINK = "watchguru://titles/{titleId}"
     /** Coming up on Home, from its widget (#281). MainActivity picks the half. */
@@ -125,6 +132,8 @@ object Routes {
     const val SOCIAL_USER = "friends/user/{handle}"
     const val SOCIAL_PEOPLE = "friends/people/{list}?handle={handle}"
     const val SOCIAL_RECOMMENDATIONS = "friends/recommendations"
+    const val SOCIAL_LIKES = "friends/likes"
+    fun socialLikers(viewingId: Long) = "friends/likers/$viewingId"
 
     fun socialUser(handle: String) = "friends/user/$handle"
 
@@ -135,7 +144,11 @@ object Routes {
     const val ARG_QUIZ_ID = "quizId"
     const val ARG_SERVICE = "service"
     const val ARG_HANDLE = "handle"
+    const val ARG_VIEWING_ID = "viewingId"
     const val ARG_LIST = "list"
     const val ARG_LIST_ID = "listId"
     const val ARG_SHARE_TOKEN = "token"
+
+    /** Who liked one of your own viewings (#186); after the ARG_ names it builds on. */
+    const val SOCIAL_LIKERS = "friends/likers/{$ARG_VIEWING_ID}"
 }

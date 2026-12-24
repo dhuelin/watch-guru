@@ -155,6 +155,7 @@ final class TraktModel {
             await load()
         } catch {
             failureMessage = "That sync did not work. Try again."
+            UsageAnalytics.log(.errorShown(.sync))
         }
     }
 

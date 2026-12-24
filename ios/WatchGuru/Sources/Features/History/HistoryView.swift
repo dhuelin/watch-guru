@@ -285,8 +285,9 @@ private struct EditEventView: View {
         Form {
             Section {
                 Text(event.primaryTitle).font(.headline)
-                if let subtitle = episodeLine {
+                if let subtitle = episodeLine(), let heard = episodeLine(EpisodePlace.spoken) {
                     Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                        .accessibilityLabel(heard)
                 }
             }
 
@@ -337,8 +338,9 @@ private struct EditEventView: View {
             of: date)
     }
 
-    private var episodeLine: String? {
-        let parts = [event.episodeCode, event.episodeName].compactMap { $0 }
+    /// The episode's place, read short or heard in full (#381), and its name.
+    private func episodeLine(_ place: (String) -> String = EpisodePlace.short) -> String? {
+        let parts = [event.episodeCode.map(place), event.episodeName].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
@@ -349,18 +351,20 @@ private struct HistoryRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(event.primaryTitle).font(.body).lineLimit(1)
-            if !subtitle.isEmpty {
-                Text(subtitle)
+            if !subtitle().isEmpty {
+                Text(subtitle())
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .accessibilityLabel(subtitle(EpisodePlace.spoken))
             }
         }
     }
 
-    private var subtitle: String {
+    /// The episode's place, read short or heard in full (#381), and the rest.
+    private func subtitle(_ place: (String) -> String = EpisodePlace.short) -> String {
         var parts: [String] = []
-        if let code = event.episodeCode { parts.append(code) }
+        if let code = event.episodeCode { parts.append(place(code)) }
         if let name = event.episodeName { parts.append(name) }
         // A rewatch is marked as such: this is a record of viewings, not of
         // first viewings. Looked up, because a literal joined into this

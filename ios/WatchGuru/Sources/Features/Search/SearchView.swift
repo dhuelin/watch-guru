@@ -29,6 +29,9 @@ struct SearchView: View {
     @AppStorage(RecentSearches.key) private var recentStore = ""
     /// Whether the search field is active, so cancelling it can reset the scope.
     @State private var searchPresented = false
+    /// Whether the keyboard is up. The action bar steps aside while it is,
+    /// or it shows through the glass search box above the keyboard (#355).
+    @State private var keyboardShown = false
 
     var body: some View {
         Group {
@@ -67,7 +70,7 @@ struct SearchView: View {
             } else {
                 List {
                     if showsShelfTitle(model) {
-                        ShelfTitle("Trending this week")
+                        ShelfTitle(model.scope == .anime ? "Popular anime" : "Trending this week")
                             .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
@@ -102,6 +105,9 @@ struct SearchView: View {
                 .contentMargins(.horizontal, sizeClass == .regular ? ListWidth.regularMargin : 0, for: .scrollContent)
             }
         }
+        // A scroll through the results puts the keyboard away, as in Music
+        // and Mail; the query and the scope bar stay.
+        .scrollDismissesKeyboard(.immediately)
         .searchable(text: $model.query, isPresented: $searchPresented, prompt: "Search films and series")
         // The scope bar hides with the search; a scope left on would narrow
         // trending with nothing on screen saying why.
@@ -152,16 +158,44 @@ struct SearchView: View {
             }
         }
         // The selection's actions take the tab bar's place, as in Photos.
-        .toolbar(selecting ? .hidden : .automatic, for: .tabBar)
+        // Not during a search: on iOS 26 the search box lives in the tab bar
+        // and the navigation bar (with Done) hides, so hiding the tab bar
+        // too left no way to change the query or stop selecting (#355).
+        .toolbar(selecting && !searchPresented ? .hidden : .automatic, for: .tabBar)
         .safeAreaInset(edge: .bottom) {
-            if selecting {
-                SelectionActionBar(count: selection.count) { status in
-                    apply(status, to: Array(selection.values), model: model)
-                }
+            if selecting && !keyboardShown {
+                SelectionActionBar(
+                    count: selection.count,
+                    set: { status in apply(status, to: Array(selection.values), model: model) },
+                    // Done in reach while the navigation bar is hidden.
+                    done: searchPresented ? { endSelecting() } : nil
+                )
             }
         }
+        // Selecting is done with the results, not the keyboard: it goes,
+        // so the action bar and the whole list show, as in Photos. The
+        // search itself stays, so the selection can still grow from another
+        // query with a tap in the box.
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardShown = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardShown = false
+        }
+        .onChange(of: selecting) { _, isSelecting in
+            if isSelecting { dismissKeyboard() }
+        }
         .animation(.snappy(duration: 0.2), value: selecting)
+        .animation(.snappy(duration: 0.2), value: keyboardShown)
         .sensoryFeedback(.success, trigger: statusChanges)
+        // A refused add or quick status (#367): the row has gone back, and
+        // this says why, so the user knows to try again.
+        .alert(
+            Text(verbatim: model.actionFailure?.message ?? ""),
+            isPresented: Binding(get: { model.actionFailure != nil }, set: { if !$0 { model.actionFailure = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        }
         // A provider title, never a bare number: a hit's id is TMDB's, and the
         // detail screen takes ours. ProviderTitleView turns one into the other.
         // A tap slides the title in, so it can be swiped back from anywhere
@@ -169,12 +203,18 @@ struct SearchView: View {
         .navigationDestination(for: ProviderTitle.self) { title in
             ProviderTitleView(title: title)
                 // Opening a result counts as a search worth remembering.
-                .onAppear { remember(model.query) }
+                .onAppear {
+                    remember(model.query)
+                    model.opened(title)
+                }
         }
         .navigationDestination(item: $opened) { title in
             ProviderTitleView(title: title)
                 .zoomTransition(from: title, in: zoom, enabled: openedFromPreview)
-                .onAppear { remember(model.query) }
+                .onAppear {
+                    remember(model.query)
+                    model.opened(title)
+                }
         }
     }
 
@@ -200,7 +240,7 @@ struct SearchView: View {
     private func grid(_ model: SearchModel) -> some View {
         ScrollView {
             if showsShelfTitle(model) {
-                ShelfTitle("Trending this week")
+                ShelfTitle(model.scope == .anime ? "Popular anime" : "Trending this week")
                     .padding(.horizontal)
             }
             if let hits = model.visible.value {
@@ -244,6 +284,11 @@ struct SearchView: View {
             case .empty where !model.isSearching:
                 ContentUnavailableView(
                     "Search for something to watch",
+                    systemImage: "magnifyingglass"
+                )
+            case .empty where model.scope == .anime:
+                ContentUnavailableView(
+                    "No anime for “\(model.query)”",
                     systemImage: "magnifyingglass"
                 )
             case .empty:
@@ -438,6 +483,12 @@ struct SearchView: View {
         } else {
             selection[hit.providerTitle] = hit
         }
+    }
+
+    /// Ends editing in the search field without cancelling the search.
+    /// `searchFocused` would do it, but needs iOS 18.
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private func endSelecting() {

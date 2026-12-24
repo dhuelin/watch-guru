@@ -17,7 +17,7 @@ struct StatsView: View {
             if let model {
                 switch model.state {
                 case .loading:
-                    ProgressView()
+                    StatsSkeleton()
                 case .failed(let failure):
                     FailureView(failure: failure) { Task { await model.load() } }
                 case .content(let stats), .refreshing(let stats):
@@ -30,7 +30,7 @@ struct StatsView: View {
                     )
                 }
             } else {
-                ProgressView()
+                StatsSkeleton()
             }
         }
         .navigationTitle("Statistics")
@@ -88,6 +88,10 @@ struct StatsView: View {
 
                     Breakdown(heading: String(localized: "Most watched"), buckets: stats.topTitles)
                     Breakdown(heading: String(localized: "By genre"), buckets: stats.byGenre)
+                    // Only for those who watch any (#263); nil from an older server.
+                    if let anime = stats.anime, anime.viewings > 0 {
+                        AnimeTiles(anime: anime, totalMinutes: stats.totalMinutes)
+                    }
                     Breakdown(heading: String(localized: "By service"), buckets: stats.byService)
                 }
             }
@@ -317,6 +321,33 @@ private struct ActivityGrid: View {
         case 2: AnyShapeStyle(Color.accentColor.opacity(0.65))
         default: AnyShapeStyle(Color.accentColor)
         }
+    }
+}
+
+/// Anime on its own (#263): its hours, and its share of the period's watching.
+private struct AnimeTiles: View {
+    let anime: Bucket
+    let totalMinutes: Int64
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeading(String(localized: "Anime"))
+            HStack(spacing: 12) {
+                StatTile(value: String(localized: "\(anime.minutes / 60) h"),
+                         label: String(localized: "\(anime.viewings) viewings"))
+                StatTile(value: shareText, label: String(localized: "Of your watch time"))
+            }
+        }
+    }
+
+    /// In the locale's own form; a sliver still shows as "< 1 %", not "0 %".
+    private var shareText: String {
+        let fraction = totalMinutes > 0 ? Double(anime.minutes) / Double(totalMinutes) : 0
+        let percent = FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0))
+        if fraction > 0, fraction < 0.01 {
+            return String(localized: "< \(0.01.formatted(percent))")
+        }
+        return fraction.formatted(percent)
     }
 }
 

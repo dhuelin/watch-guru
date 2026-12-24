@@ -22,10 +22,19 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 - **Java 25**, matching what `pom.xml` targets.
 - Dependencies resolved in a separate layer from sources, so a code-only change
   skips the download entirely.
-- The fat jar is **unpacked into layers** (`-Djarmode=tools ... extract --layers --launcher`)
-  so dependencies and application classes are separate image layers. Without
+- The fat jar is **unpacked into layers** (`-Djarmode=tools ... extract --layers`,
+  no `--launcher`: `application.jar` plus `lib/`, a plain class path) so
+  dependencies and application classes are separate image layers. Without
   this, changing one class re-pushes the whole ~70MB jar.
-- Runs as an **unprivileged user**, writing nothing outside `/tmp`.
+- **AOT cache** (#330): a training run at build time builds the Spring context
+  without a database and writes `app.aot` (JDK 25, `-XX:AOTCacheOutput`);
+  every start maps it with `-XX:AOTCache=app.aot`. Both pin `-XX:+UseSerialGC`
+  and must keep matching. The "Image starts" check runs with
+  `-XX:AOTMode=on`, so it fails if the cache is unusable; production stays on
+  the default `auto` and only starts slower. The cache layer (~140MB) changes
+  with every build.
+- Runs as an **unprivileged user**; `/app` stays root-owned, so it writes
+  nothing outside `/tmp`.
 - `MaxRAMPercentage` rather than a fixed heap, so one image behaves sensibly on
   a 512MB and a 4GB allocation.
 
@@ -73,6 +82,8 @@ backups you did not arrange. `fly mpg` is the managed one, with automatic
 backups, failover and support, starting around ten times that. For a prototype
 nobody is relying on yet, unmanaged is the honest choice — but it is a choice,
 and the day somebody's viewing history is in there it should be revisited.
+That day came in December 2026: see [Backups](#backups) for what replaces the
+missing managed backups.
 
 ```bash
 flyctl apps create watch-guru-api
@@ -161,6 +172,13 @@ The Android release build bakes the API URL in, so set
 `https://watch-guru-api.fly.dev/` — with the trailing slash. The release
 workflow refuses to build without it.
 
+### Backups
+
+The database is backed up every night, encrypted, to Cloudflare R2 by a
+scheduled Fly Machine (`watch-guru-backup`), with a heartbeat that alerts when
+a night is missed. Setup, the restore drill and the real-restore runbook are in
+[ops/backup/README.md](../ops/backup/README.md) (#325).
+
 ### Changing the hostname
 
 `WATCH_GURU_PUBLIC_BASE_URL` in `fly.toml` must match wherever the service
@@ -198,6 +216,31 @@ one step in place of the `Roll out` step:
 | `WATCH_GURU_CREDENTIALS_KEY_ID` / `_RETIRED_KEYS` | Which key the secret above is (default `primary`), and older keys kept only to open rows during a rotation, as `id:base64` pairs separated by commas. A malformed entry stops startup, rather than quietly disconnecting everyone whose token it sealed. |
 | `WATCH_GURU_PUBLIC_BASE_URL` | Where this service is reachable from outside, e.g. `https://api.watch-guru.dev`. The media-server webhook URLs and the Trakt OAuth redirect are built from it. Unset, it is derived from the incoming request, which is right in development and wrong behind a proxy that does not forward the original host — and a webhook URL that is wrong in that way fails silently, because Plex reports nothing for a URL that resolves to nothing. |
 | `WATCH_GURU_WEB_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). The same value as the website Worker's `WEB_KEY` secret; with it, public profile pages are rate-limited per visitor instead of all of Cloudflare together. See [`website/README.md`](../website/README.md). |
+| `WATCH_GURU_ADS_ENABLED` | Off by default. `true` lets the apps show their ad banner, read from `/api/v1/app-config` with no release; switch it on by hand once `tools/stats.sh` shows 100 accounts active in 30 days. See [`ADS.md`](ADS.md#switched-on-at-100-users-214). |
+| `WATCH_GURU_MAIL_RESEND_API_KEY` | Needed for email and password sign-in (#213): the Resend API key that sends the sign-up and reset codes. Unset, those mails are only logged (without the code) and nobody can finish signing up. Setup in [`AUTHENTICATION.md`](AUTHENTICATION.md#email-and-password-213). |
+| `WATCH_GURU_MAIL_FROM` | Optional. The sender, default `Watch Guru <no-reply@moonwiselabs.com>`; its domain must be verified in Resend. |
+| `WATCH_GURU_ADMIN_STATS_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). Opens the owner-only usage totals at `/api/v1/admin/stats`, read with `tools/stats.sh`; unset, that endpoint is a 404. See [`ANALYTICS.md`](ANALYTICS.md#reading-the-numbers-322). |
+
+### Retiring old app versions
+
+Both apps read `GET /api/v1/app-config` at launch and whenever they come back
+to the front, at most hourly (#327). Set these on Fly with
+`fly secrets set -a watch-guru-api …`; all are optional and blank means "any
+version is fine".
+
+| Variable | Effect |
+|---|---|
+| `WATCH_GURU_IOS_MINIMUM_VERSION` / `WATCH_GURU_ANDROID_MINIMUM_VERSION` | Apps below it show only "Update Watch Guru" with a store button. |
+| `WATCH_GURU_IOS_RECOMMENDED_VERSION` / `WATCH_GURU_ANDROID_RECOMMENDED_VERSION` | Apps below it suggest updating once per version ("Not now" is remembered). |
+| `WATCH_GURU_IOS_STORE_URL` | The App Store page, e.g. `https://apps.apple.com/app/id<Apple ID>`, once the app is live there. Until then iOS opens an App Store search for "Watch Guru". |
+| `WATCH_GURU_ANDROID_STORE_URL` | Defaults in the app to the Play listing of `dev.huelin.watchguru`. |
+
+Raise a **minimum** only when the backend drops something older apps need, and
+only after the release that no longer needs it has been live in both stores
+for a while (store review and staged rollout take days). Prefer
+**recommended** for everything else. Versions are `MAJOR[.MINOR[.PATCH]]`; a
+value in any other form is ignored rather than sent, so a typo can never lock
+anyone out.
 
 ### Webhook URLs are credentials, and they are in the path
 
@@ -229,8 +272,46 @@ decides correctly and sends nothing.
 `watchguru.moonwiselabs.com` (public profile pages, #258) is a Cloudflare
 Worker in [`website/`](../website/README.md), deployed by the **Website**
 workflow from `main`. `watchguru.huelin.dev` redirects there (301), so links
-from earlier builds keep working. The owner's one-time steps (Cloudflare secrets, `WATCH_GURU_WEB_KEY` /
-`WEB_KEY`, uptime check) are in that README.
+from earlier builds keep working. The owner's one-time steps (Cloudflare secrets,
+`WATCH_GURU_WEB_KEY` / `WEB_KEY`, uptime check) are in that README.
+
+Done on 2026-12-21:
+
+- Cloudflare API token "watch-guru website deploy (GitHub Actions)": Workers
+  Scripts: Edit on the account, Workers Routes: Edit on the zones
+  `moonwiselabs.com` and `huelin.dev`. Stored as the repository secrets
+  `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. To rotate it, create a
+  new token with the same permissions, `gh secret set CLOUDFLARE_API_TOKEN`,
+  then delete the old one in the dashboard.
+- First deploy from `main` created both custom domains with their DNS records
+  and certificates.
+- Shared key: one `openssl rand -base64 36` value set as `WATCH_GURU_WEB_KEY` on
+  Fly (`watch-guru-api`) and as the Worker secret `WEB_KEY`. To rotate it, set
+  a new value on both sides; until both match, profile pages fall back to the
+  per-address rate limit (one shared budget for Cloudflare's addresses), so
+  pages get throttled sooner but nothing breaks.
+- Uptime: `watchguru-api`, `watchguru-web` (the 404 page for the reserved
+  handle `huelin_ops_check`, which goes through the API) and
+  `watchguru-old-host` in `dhuelin/huelin-ops` `src/checks.ts` (dhuelin/huelin-ops#4, PR dhuelin/huelin-ops#5).
+- Not yet: `APP_STORE_URL` in `website/wrangler.toml`, empty until the App
+  Store listing is live.
+
+### When an uptime alert comes
+
+huelin-ops (ops.huelin.dev) probes every 5 minutes and sends a Telegram push
+after 2 failures in a row, and another when the check passes again.
+
+- **`watchguru-api`** (Fly health): `flyctl status -a watch-guru-api` and
+  `flyctl logs -a watch-guru-api`. A machine that stopped: `flyctl machine
+  start <id> -a watch-guru-api`. A failed release: redeploy the last good image
+  (`flyctl releases -a watch-guru-api`, then `flyctl deploy -a watch-guru-api
+  --image <previous image>`). Startup takes up to about 6 minutes, so wait one
+  more round before acting twice.
+- **`watchguru-web`** alone (API fine): the Worker. `cd website && npx wrangler
+  tail` shows its errors; rerun **Website** from `main` to redeploy. A 502 page
+  with a healthy API points at the `WEB_KEY` / rate limit or the API URL.
+- **`watchguru-old-host`**: the `watchguru.huelin.dev` custom domain on the
+  Worker (Cloudflare dashboard → Workers → watch-guru-web → Domains).
 
 ## Android signing
 

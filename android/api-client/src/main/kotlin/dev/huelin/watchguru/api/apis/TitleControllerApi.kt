@@ -13,6 +13,20 @@ import dev.huelin.watchguru.api.models.TitleResponse
 
 interface TitleControllerApi {
     /**
+     * GET api/v1/titles/anime
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param page  (optional, default to 1)
+     * @param language  (optional)
+     * @return [SearchResponse]
+     */
+    @GET("api/v1/titles/anime")
+    suspend fun getPopularAnime(@Query("page") page: kotlin.Int? = 1, @Query("language") language: kotlin.String? = null): Response<SearchResponse>
+
+    /**
      * GET api/v1/titles/{titleId}/seasons
      * 
      * 
@@ -88,9 +102,10 @@ interface TitleControllerApi {
      * @param query 
      * @param page  (optional, default to 1)
      * @param language  (optional)
+     * @param anime  (optional)
      * @return [SearchResponse]
      */
     @GET("api/v1/titles/search")
-    suspend fun searchTitles(@Query("query") query: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("language") language: kotlin.String? = null): Response<SearchResponse>
+    suspend fun searchTitles(@Query("query") query: kotlin.String, @Query("page") page: kotlin.Int? = 1, @Query("language") language: kotlin.String? = null, @Query("anime") anime: kotlin.Boolean? = null): Response<SearchResponse>
 
 }

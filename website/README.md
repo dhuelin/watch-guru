@@ -7,6 +7,9 @@ A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99
 | `/` | Redirects (301) to the app's page on the studio site, https://moonwiselabs.com/watch-guru |
 | `/u/<handle>` | Public profile, rendered by `src/worker.js` from `GET /api/v1/public/profiles/{handle}`; the 404 page unless its owner turned on "Show my profile on the web" |
 | `/l/<token>` | A shared list's link (#295): hands over to the app (`watchguru://lists/shared/<token>`) or the store. Shows nothing of the list, since reading one needs sign-in. `noindex`. |
+| `/.well-known/apple-app-site-association` | iOS Universal Links (#256): `/l/*` opens the app for `P46W22T3X8.dev.huelin.watchguru` |
+| `/.well-known/assetlinks.json` | Android App Links (#256) for the fingerprints in `ANDROID_CERT_SHA256` (`wrangler.toml`); the 404 page while that is empty |
+| `/privacy`, `/community-guidelines`, `/community-guidelines.de` | The privacy policy and community guidelines (#99), generated from `docs/PRIVACY.md` and `docs/COMMUNITY-GUIDELINES*.md` (see below) |
 | everything else | Files in `public/`, `public/404.html` when missing |
 
 ## How it behaves
@@ -15,6 +18,21 @@ A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99
 - **Rate limit.** Every request the Worker makes comes from Cloudflare's addresses, so it sends the secret `WEB_KEY` in `X-Watch-Guru-Web-Key` and the visitor's address in `X-Watch-Guru-Web-Client`. The backend budgets `/api/v1/public/` per visitor (IPv6 by /64) when the key matches its `WATCH_GURU_WEB_KEY` (60 a minute), per address otherwise.
 - **Safety.** Every value is HTML-escaped, posters must be `https://image.tmdb.org/t/p/` URLs, and the CSP allows nothing else (no scripts at all); `public/_headers` gives the static pages the same headers.
 - **Language.** English only for now, so the cached page does not depend on `Accept-Language`.
+
+## Privacy policy and community guidelines (#99)
+
+`docs/` stays the one source. After editing `docs/PRIVACY.md` or `docs/COMMUNITY-GUIDELINES*.md`, run `node tools/build-pages.js` here and commit `public/*.html` with it; the tests fail while they differ. Anchors keep their old ids (`/privacy#deleting-your-account-and-your-data`).
+
+Order: deploy the website from `main` before the backend, so the guidelines link the backend hands out never points at a page that is not there yet. If a Fly secret overrides `watch-guru.social.guidelines-url` (`fly secrets list -a watch-guru-api`), remove it.
+
+The old GitHub Pages URLs (`dhuelin.github.io/watch-guru/PRIVACY.html`, `COMMUNITY-GUIDELINES.html`, `.de.html`) are forwarding pages in `docs/` once this reaches `main`, so earlier builds and store forms keep working. Owner, once the website is deployed from `main`:
+
+1. Play Console: store listing privacy policy, Data safety → account deletion URL `https://watchguru.moonwiselabs.com/privacy#deleting-your-account-and-your-data`.
+2. App Store Connect: App Privacy → privacy policy URL.
+3. Google Cloud (watchguru-5cc22) → OAuth consent screen → branding: add `moonwiselabs.com` to the authorised domains, then the privacy policy link.
+4. AdMob → Privacy & messaging → GDPR message: privacy policy URL.
+5. `dhuelin/huelin-ops` `src/checks.ts`: add `watchguru-privacy` (`/privacy`, 200, contains "Privacy Policy") and `watchguru-guidelines` (`/community-guidelines`, 200, contains "Community Guidelines").
+6. Once no shipped build or form uses the old URLs: GitHub → Settings → Pages → off.
 
 ## Run the tests
 
@@ -30,5 +48,11 @@ cd website && npm test
 4. Generate the shared key: `openssl rand -base64 36`. Set it on both sides (after the first deploy, so the Worker exists; no redeploy needed):
    - `fly secrets set WATCH_GURU_WEB_KEY='<key>' -a watch-guru-api`
    - `cd website && npx --yes wrangler@4.173.1 secret put WEB_KEY` (paste the same key)
-5. Add a check to `dhuelin/huelin-ops` `src/checks.ts`: `watchguru-home` checks `/` returns 200 and contains "Watch Guru".
+5. Uptime checks in `dhuelin/huelin-ops` `src/checks.ts`: `watchguru-web` asks for `/u/huelin_ops_check` (a reserved handle) and expects the Worker's 404 page, which needs a working API (502 otherwise); `watchguru-old-host` expects the 301 from `watchguru.huelin.dev`. `/` only redirects to moonwiselabs.com, so it proves little.
 6. When the App Store listing is live, set `APP_STORE_URL` in `wrangler.toml`.
+
+## Shared-list links open the app (#256, owner, once)
+
+1. Play Console → Test and release → **App integrity** → App signing: copy the **SHA-256** of the app signing key (and of the upload key). Put them, comma-separated, in `ANDROID_CERT_SHA256` in `wrangler.toml`, then deploy the website from `main`. Check with Google's tester: `https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://watchguru.moonwiselabs.com&relation=delegate_permission/common.handle_all_urls`.
+2. iOS should need nothing by hand: CI's automatic signing turns on Associated Domains for the App ID, as it did for push, and iOS reads the file through Apple's CDN within a day of the first install. If the first Release iOS run fails with a profile or capability error, turn on **Associated Domains** for `dev.huelin.watchguru` in the Developer portal (Identifiers) and run it again.
+3. Links open the app only in builds that carry this change. Until then, and on a device that has not verified the site, `/l/` opens the page, which hands over as before.

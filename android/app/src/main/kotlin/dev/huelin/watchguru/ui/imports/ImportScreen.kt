@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -51,6 +52,7 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.ImportPreviewResponse
 import dev.huelin.watchguru.api.models.ImportResultResponse
 import dev.huelin.watchguru.api.models.ImportRowResponse
+import dev.huelin.watchguru.data.EpisodePlace
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -344,6 +346,9 @@ private fun Preview(
                 }
                 if (summary.watchlist > 0) {
                     item { SummaryLine(stringResource(R.string.import_summary_watchlist), summary.watchlist) }
+                }
+                if (summary.lists > 0) {
+                    item { SummaryLine(stringResource(R.string.import_summary_lists), summary.lists) }
                 }
                 item {
                     val state = expandedState(showingMatched)
@@ -639,7 +644,9 @@ private fun rowDetail(row: ImportRowResponse): String? {
     // The server marks a "want to watch" row by its reference: it is added
     // to the Watchlist and records no viewing.
     if (row.sourceRef.startsWith("watchlist:")) parts.add(stringResource(R.string.import_row_watchlist))
-    if (row.episodeCode != null) parts.add(row.episodeCode!!)
+    // And a list entry by its list's name (#256): on that list, no viewing.
+    importListName(row.sourceRef)?.let { parts.add(stringResource(R.string.import_row_list, it)) }
+    row.episodeCode?.let { parts.add(EpisodePlace.short(it, LocalResources.current)) }
     if (watchedAt != null) {
         parts.add(stringResource(R.string.import_row_watched_on, WatchedOnFormat.format(watchedAt)))
     }

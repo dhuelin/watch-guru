@@ -4,14 +4,15 @@ title: Watch Guru — Privacy Policy
 
 # Watch Guru — Privacy Policy
 
-**Last updated: 9 December 2026**
+**Last updated: 22 December 2026**
 
 <!--
-Published at https://dhuelin.github.io/watch-guru/PRIVACY.html, which is the
-URL given to Google Play, to the Play Data safety form, to App Store Connect
-and to the OAuth consent screen. The front matter above is what makes GitHub
-Pages render this as a page rather than serve the Markdown source. This note
-is a comment so that it stays out of the published policy.
+Published at https://watchguru.moonwiselabs.com/privacy (website/, #99;
+regenerate with `cd website && node tools/build-pages.js`), which is the URL
+for Google Play, the Play Data safety form, App Store Connect and the OAuth
+consent screen. The old https://dhuelin.github.io/watch-guru/PRIVACY.html
+forwards there (docs/PRIVACY.html), so earlier builds and forms keep working.
+This note is a comment so that it stays out of the published policy.
 -->
 
 Watch Guru keeps a record of what you have watched. This policy describes what
@@ -39,7 +40,10 @@ Contact: **support@moonwiselabs.com**.
   is marked) through Google Analytics for Firebase, so we can see what to
   improve. Where the law requires it, only if you agree on the same consent
   form as the ads. Never linked to your account or used for advertising.
-- No crash-reporting SDK, no precise location, no contacts.
+- Crash reports through Firebase Crashlytics, so crashes can be fixed: what
+  went wrong, the app version and the device model, never your account or what
+  you watch. You can turn them off in **Settings → Share crash reports**.
+- No precise location, no contacts.
 - Watch Guru does not sell your data, and what you watch is never used for
   advertising.
 - You can delete your account, and everything in it, from inside the app.
@@ -49,7 +53,14 @@ Contact: **support@moonwiselabs.com**.
 **Account details, from your sign-in provider.** When you sign in with Google
 or Apple, Watch Guru receives your email address, your display name, and an
 identifier for your account with that provider. It never receives your
-password. Watch Guru has no password of its own.
+password for Google or Apple.
+
+**Your email address and password, if you sign up with them.** Watch Guru
+stores your email address and a one-way hash of your password (bcrypt), never
+the password itself, so nobody at Watch Guru can read it. To check that the
+address is yours, and when you ask to reset your password, the service mails
+you a six-digit code; the code is kept only as a hash and is deleted once
+used, or within a day.
 
 **Your settings.** Your country (two letters, used to work out which streaming
 services carry a title where you are), your language, and your time zone.
@@ -170,14 +181,50 @@ and keeps it for 2 months, after which only aggregated reports remain. Google
 may process it in the United States, under the EU–US Data Privacy Framework
 and the standard contractual clauses in its data processing terms.
 
+## Crash reports
+
+When the app crashes, or the server sends an answer the app cannot use, the
+app sends a report through **Firebase Crashlytics** so the fault can be found
+and fixed. A report holds where in the app's code it went wrong, the app
+version, the device model, operating system, free memory and disk, whether the
+app was in the foreground, and a random identifier for this installation of
+the app; Google receives the IP address the report comes from. If you allowed
+usage statistics, it also lists the screens you opened just before the crash.
+It does **not** hold your account id, email, name, anything you typed, or
+which titles you watch.
+
+Crash reports are on by default because they hold nothing that identifies you
+directly and are needed to keep the app working; you can turn them off at any time in
+**Settings → Share crash reports**, which also deletes any report not yet sent.
+Google processes them on our behalf and keeps them for 90 days, as described
+in [Firebase privacy and security](https://firebase.google.com/support/privacy).
+
+## Support mails and diagnostics
+
+**Settings → Help & feedback** opens your own mail app with a message to
+support@moonwiselabs.com. Below your text it adds the app version, the
+operating system and the device model; you can delete them before sending.
+Nothing is sent unless you send the mail yourself.
+
+**Settings → Diagnostics** (in test builds, or after tapping the version seven
+times) shows how the app is set up on this device: versions, language and
+time zone, whether the server answers, your account number, region and
+time zone, which
+permissions and privacy choices are on, the state of your connections and the
+last 50 requests the app made (method, path and answer, with other people's
+names and any secret in a path masked). It stays on your device. Only if you
+choose **Send to support** does it go into a mail you send yourself, and we
+use it only to answer you. It never holds your sign-in, your email, the titles
+you watch or the names of your media servers.
+
 ## What is not collected
 
 No location beyond the approximate one Google's software estimates from your
 IP address. No contacts, photos, calendar, or files. No microphone or camera.
-No crash-reporting library is built into either app — the Android build's
-dependencies are listed in `android/app/build.gradle.kts` and contain none
-besides Google's ads, consent and analytics libraries. Nothing you watch is
-used to target advertising.
+The only third-party libraries that send anything are Google's ads, consent,
+analytics and crash-reporting libraries (the Android build's dependencies are
+listed in `android/app/build.gradle.kts`). Nothing you watch is used to target
+advertising.
 
 ## Who else sees it
 
@@ -242,9 +289,13 @@ who blocked you, cannot open it.
 receives what its ads software collects on your device, never anything from
 your Watch Guru account.
 
-**Google (Firebase)**, for the usage statistics described above, as a
+**Google (Firebase)**, for the usage statistics and crash reports described above, as a
 processor working on our behalf. It never receives anything from your Watch
 Guru account.
+
+**Resend**, which delivers the sign-up and password-reset mails, as a
+processor working on our behalf. It receives your email address and the
+mail itself (the code), and nothing else from your account.
 
 **Your hosting and infrastructure providers**, in the ordinary way any online
 service's provider handles data passing through it.
@@ -257,7 +308,9 @@ only what its own software collects for the banner.
 ## Where it is kept, and for how long
 
 Data is held in the service's own PostgreSQL database for as long as your
-account exists. Delete your account and it goes with it.
+account exists. Delete your account and it goes with it. What Google keeps for
+the usage statistics (2 months) and crash reports (90 days) is described in
+those sections.
 
 ## Deleting your account and your data
 
@@ -310,7 +363,12 @@ from a child under 13 (or the equivalent age in your country).
 
 Depending on where you live, you may have the right to see a copy of your data,
 correct it, have it deleted, or object to how it is handled. Deletion is built
-into the app. For anything else, write to **support@moonwiselabs.com**.
+into the app, and so is a copy: **Settings → Export my data** makes a ZIP file
+with your account details, viewing history, episodes, library, lists,
+favourites, taste answers, the titles you recommended, the quizzes you wrote
+and the handles you follow or that follow you, as
+CSV files that Watch Guru and other apps can import. For anything else, write
+to **support@moonwiselabs.com**.
 
 If you are in the EU or the UK: the lawful basis for handling your account and
 viewing history is performance of the contract between you and the service —
@@ -322,7 +380,9 @@ you may object to by writing to support. For
 personalised ads, and for usage statistics in the EEA, the UK and Switzerland,
 it is your consent, which you can withdraw in **Profile → Ad privacy
 settings**. (Outside the EEA, the UK and Switzerland, usage statistics rest
-on legitimate interest in improving the app.) You may complain to your national data protection
+on legitimate interest in improving the app.) For crash reports, it is
+legitimate interest in keeping the app working, which you can object to by
+turning off **Settings → Share crash reports**. You may complain to your national data protection
 authority.
 
 ## Changes

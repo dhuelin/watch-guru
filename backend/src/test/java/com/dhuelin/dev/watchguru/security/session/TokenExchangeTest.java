@@ -193,6 +193,11 @@ class TokenExchangeTest {
                 .count()).isEqualTo(1);
         assertThat(first.refreshToken()).isNotEqualTo(second.refreshToken());
         assertThat(sessions.refresh(first.refreshToken())).isNotNull();
+        // Only the first one made the account, which is what the app counts
+        // as a sign-up; a refresh never is one.
+        assertThat(first.newAccount()).isTrue();
+        assertThat(second.newAccount()).isFalse();
+        assertThat(sessions.refresh(second.refreshToken()).newAccount()).isFalse();
     }
 
     @Test

@@ -8,6 +8,9 @@ import WatchGuruAPI
 final class LibraryModel {
 
     private(set) var state: ViewState<[WatchlistItemResponse]> = .loading
+    /// A status change or removal the server refused (#367): the rows go
+    /// back, and this says why, once per batch.
+    var actionFailure: APIFailure?
     var filter: WatchlistControllerAPI.Status_listWatchlist? {
         didSet {
             guard filter != oldValue else { return }
@@ -28,14 +31,23 @@ final class LibraryModel {
     /// newer one for another filter and show the wrong titles under the chip.
     private var loadGeneration = 0
 
+    /// The filter the titles on screen were loaded for (#369). Titles are
+    /// only kept on screen while their own filter reloads: under a new chip
+    /// they would be the wrong ones.
+    private var shownFilter: WatchlistControllerAPI.Status_listWatchlist?
+
     func load() async {
         loadGeneration += 1
         let generation = loadGeneration
+        let filter = filter
+        let sameFilter = shownFilter == filter
         let before = state
         // Keep showing what is already on screen while the refresh runs.
         // Replacing a populated library with a spinner every time the user
-        // returns to the tab is worse than briefly stale rows.
-        if let current = state.value {
+        // returns to the tab is worse than briefly stale rows. A new filter
+        // starts from the placeholder instead (#369).
+        let keepsRows = sameFilter && before.value != nil
+        if keepsRows, let current = before.value {
             state = .refreshing(current)
         } else {
             state = .loading
@@ -43,36 +55,41 @@ final class LibraryModel {
 
         do {
             let offline = offline
-            let filter = filter
             let items = state.value == nil
                 ? try await FirstLoad.retrying { () async throws(APIFailure) in
                     try await offline.library(status: filter)
                 }
                 : try await offline.library(status: filter)
             guard generation == loadGeneration else { return }
+            shownFilter = filter
             state = items.isEmpty ? .empty : .content(items)
         } catch {
             guard generation == loadGeneration else { return }
-            // Cut short, not failed (#298): see HomeModel.load.
-            if Task.isCancelled {
-                if case .refreshing(let current) = state {
-                    state = .content(current)
-                } else if case .refreshing(let current) = before {
-                    state = .content(current)
-                } else {
-                    state = before
-                }
+            // A refresh of a library on screen that fails or is cut short
+            // (#298) keeps the rows: what was loaded a minute ago is worth
+            // more than an error page in its place. The rows as they are
+            // now, that is: a removal or status change made while it ran
+            // already replaced them and stays (#373).
+            if keepsRows {
+                state = Self.settled(state)
                 return
             }
-            // A failed refresh of a library that is on screen keeps the
-            // library: what was loaded a minute ago is worth more than an
-            // error page in its place.
-            if case .refreshing(let current) = state {
-                state = .content(current)
-            } else {
-                state = .failed(error)
+            if Task.isCancelled {
+                // Left as loading under a new filter, so the tab tries again
+                // on return rather than showing another filter's titles.
+                state = sameFilter ? before : .loading
+                return
             }
+            state = .failed(error)
         }
+    }
+
+    /// What a refresh that kept the rows leaves once it ends without an
+    /// answer: the rows still shown, no longer marked as refreshing. A user
+    /// action during the refresh set them already, and they stay.
+    nonisolated static func settled<Value>(_ state: ViewState<Value>) -> ViewState<Value> {
+        if case .refreshing(let current) = state { return .content(current) }
+        return state
     }
 
     /// Removes an item, optimistically.
@@ -89,7 +106,11 @@ final class LibraryModel {
 
         // Queued counts as done for the undo snackbar: the row is gone locally
         // and the removal will reach the server. Only a refusal puts it back.
-        if case .failed = await offline.removeFromLibrary(itemId: item.id) {
+        if case .failed = await offline.removeFromLibrary(
+            itemId: item.id,
+            mediaType: UsageAnalytics.MediaType(raw: item.title.titleType.rawValue),
+            wasOnWatchlist: item.status == .watchlist
+        ) {
             state = .content(before)
         }
     }
@@ -120,8 +141,12 @@ final class LibraryModel {
         var refused = false
         for item in changing {
             let written = await offline.updateLibraryItem(
-                itemId: item.id, UpdateWatchlistItem(status: status.updateStatus))
-            if case .failed = written { refused = true }
+                itemId: item.id, UpdateWatchlistItem(status: status.updateStatus),
+                mediaType: UsageAnalytics.MediaType(raw: item.title.titleType.rawValue), source: .library)
+            if case .failed(let failure) = written {
+                if !refused { actionFailure = failure }
+                refused = true
+            }
         }
         if refused { await load() }
         return !refused
@@ -134,8 +159,16 @@ final class LibraryModel {
         state = remaining.isEmpty ? .empty : .content(remaining)
 
         var refused = false
-        for id in itemIds {
-            if case .failed = await offline.removeFromLibrary(itemId: id) { refused = true }
+        for item in before where itemIds.contains(item.id) {
+            let written = await offline.removeFromLibrary(
+                itemId: item.id,
+                mediaType: UsageAnalytics.MediaType(raw: item.title.titleType.rawValue),
+                wasOnWatchlist: item.status == .watchlist
+            )
+            if case .failed(let failure) = written {
+                if !refused { actionFailure = failure }
+                refused = true
+            }
         }
         if refused { await load() }
     }
@@ -206,9 +239,11 @@ extension LibrarySort {
     /// What the screen shows of the loaded items: matching the search box,
     /// in this order (#228). Local: the library is already on the phone, so
     /// searching it costs no request and works offline.
-    func arranged(_ items: [WatchlistItemResponse], query: String) -> [WatchlistItemResponse] {
+    /// - Parameter animeOnly: the Anime chip (#263), on top of the status one.
+    func arranged(_ items: [WatchlistItemResponse], query: String, animeOnly: Bool = false) -> [WatchlistItemResponse] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matching = needle.isEmpty ? items : items.filter { item in
+        let scoped = animeOnly ? items.filter { $0.title.anime == true } : items
+        let matching = needle.isEmpty ? scoped : scoped.filter { item in
             item.title.primaryTitle.localizedStandardContains(needle)
                 || (item.title.originalTitle?.localizedStandardContains(needle) ?? false)
         }

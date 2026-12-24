@@ -162,6 +162,10 @@ private fun RatingRow(
             }
         }
 
+        // The value-and-callback overload, deprecated for the SliderState one.
+        // Kept: moving means holding the rating in a SliderState instead of
+        // the plain float above, for no change anyone would see.
+        @Suppress("DEPRECATION")
         Slider(
             value = dragging,
             onValueChange = { dragging = it },

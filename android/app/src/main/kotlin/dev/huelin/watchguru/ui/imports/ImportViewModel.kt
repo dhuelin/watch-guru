@@ -15,6 +15,8 @@ import dev.huelin.watchguru.api.models.ImportSelection
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.ImportFile
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.analytics.Analytics
+import dev.huelin.watchguru.data.UsageEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,9 +49,25 @@ sealed interface ImportStage {
 }
 
 /** What the selected rows add up to, shown in place of a list of them. */
-data class ImportSummary(val episodes: Int, val shows: Int, val titles: Int, val watchlist: Int) {
-    val isEmpty: Boolean get() = episodes == 0 && titles == 0 && watchlist == 0
+data class ImportSummary(val episodes: Int, val shows: Int, val titles: Int, val watchlist: Int, val lists: Int = 0) {
+    val isEmpty: Boolean get() = episodes == 0 && titles == 0 && watchlist == 0 && lists == 0
 }
+
+/**
+ * The list a row goes on (#256), or null for any other row. The server
+ * marks such a row "list:<name, percent-encoded>:<ref>"; it records no
+ * viewing.
+ */
+fun importListName(sourceRef: String): String? {
+    if (!sourceRef.startsWith(LIST_REF_PREFIX)) return null
+    val end = sourceRef.indexOf(':', LIST_REF_PREFIX.length)
+    if (end < 0) return null
+    return runCatching {
+        java.net.URLDecoder.decode(sourceRef.substring(LIST_REF_PREFIX.length, end), "UTF-8").trim()
+    }.getOrNull()?.takeIf { it.isNotEmpty() }
+}
+
+private const val LIST_REF_PREFIX = "list:"
 
 /**
  * Counts only rows still selected, so switching one off in the list shows in
@@ -60,11 +78,13 @@ fun importSummary(rows: List<ImportRowResponse>, chosen: Map<String, Long>): Imp
     var episodes = 0
     var titles = 0
     var watchlist = 0
+    var lists = 0
     val shows = HashSet<Long>()
     for (row in rows) {
         val titleId = chosen[row.sourceRef] ?: continue
         when {
             row.sourceRef.startsWith("watchlist:") -> watchlist++
+            importListName(row.sourceRef) != null -> lists++
             row.episodeId != null -> {
                 episodes++
                 shows += titleId
@@ -72,7 +92,7 @@ fun importSummary(rows: List<ImportRowResponse>, chosen: Map<String, Long>): Imp
             else -> titles++
         }
     }
-    return ImportSummary(episodes = episodes, shows = shows.size, titles = titles, watchlist = watchlist)
+    return ImportSummary(episodes = episodes, shows = shows.size, titles = titles, watchlist = watchlist, lists = lists)
 }
 
 /**
@@ -89,6 +109,7 @@ fun importSummary(rows: List<ImportRowResponse>, chosen: Map<String, Long>): Imp
 class ImportViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
     @ApplicationContext private val context: Context,
+    private val analytics: Analytics,
 ) : ViewModel() {
 
     private val _stage = MutableStateFlow<ImportStage>(ImportStage.Choosing)
@@ -136,6 +157,7 @@ class ImportViewModel @Inject constructor(
                     // Usually a server restart, which loses the kept file.
                     _error.value = ImportError.MATCHING_STOPPED
                     _stage.value = ImportStage.Choosing
+                    analytics.log(UsageEvent.errorShown(UsageEvent.ErrorArea.IMPORT))
                     return@launch
                 }
             }
@@ -145,10 +167,12 @@ class ImportViewModel @Inject constructor(
                         .filter { it.status == ImportRowResponse.Status.MATCHED && it.titleId != null }
                         .associate { it.sourceRef to it.titleId!! }
                     _stage.value = ImportStage.Previewing(result.value)
+                    analytics.log(UsageEvent.importStarted(UsageEvent.ImportSource.of(result.value.source.value)))
                 }
                 is ApiResult.Failure -> {
                     _error.value = ImportError.PREVIEW_FAILED
                     _stage.value = ImportStage.Choosing
+                    analytics.log(UsageEvent.errorShown(UsageEvent.ErrorArea.IMPORT))
                 }
             }
         }
@@ -189,6 +213,7 @@ class ImportViewModel @Inject constructor(
             )
         }
         if (selections.isEmpty()) return
+        val source = UsageEvent.ImportSource.of(previewing.preview.source.value)
 
         viewModelScope.launch {
             _stage.value = ImportStage.Committing(previewing.preview)
@@ -221,6 +246,7 @@ class ImportViewModel @Inject constructor(
                                 ImportResultResponse(failed = failed, imported = imported, problems = problems, skipped = skipped),
                             )
                         }
+                        analytics.log(UsageEvent.importFailed(source))
                         return@launch
                     }
                 }
@@ -228,6 +254,7 @@ class ImportViewModel @Inject constructor(
             _stage.value = ImportStage.Finished(
                 ImportResultResponse(failed = failed, imported = imported, problems = problems, skipped = skipped),
             )
+            analytics.log(UsageEvent.importFinished(source, imported))
         }
     }
 

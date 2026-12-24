@@ -23,6 +23,7 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import dev.huelin.watchguru.ui.detail.TitleDetailScreen
+import dev.huelin.watchguru.ui.diagnostics.DiagnosticsScreen
 import dev.huelin.watchguru.ui.history.HistoryScreen
 import dev.huelin.watchguru.ui.imports.ImportScreen
 import dev.huelin.watchguru.ui.lists.SharedListScreen
@@ -39,6 +40,8 @@ import dev.huelin.watchguru.ui.profile.SettingsScreen
 import dev.huelin.watchguru.ui.services.MyServicesScreen
 import dev.huelin.watchguru.ui.social.EditSocialProfileScreen
 import dev.huelin.watchguru.ui.social.FriendsScreen
+import dev.huelin.watchguru.ui.social.LikersScreen
+import dev.huelin.watchguru.ui.social.LikesScreen
 import dev.huelin.watchguru.ui.social.PeopleList
 import dev.huelin.watchguru.ui.social.PeopleListScreen
 import dev.huelin.watchguru.ui.social.QuizListScreen
@@ -128,7 +131,11 @@ fun WatchGuruNavHost(
             composable(
                 route = Routes.SHARED_LIST,
                 arguments = listOf(navArgument(Routes.ARG_SHARE_TOKEN) { type = NavType.StringType }),
-                deepLinks = listOf(navDeepLink { uriPattern = Routes.SHARED_LIST_DEEP_LINK }),
+                deepLinks = listOf(
+                    navDeepLink { uriPattern = Routes.SHARED_LIST_DEEP_LINK },
+                    navDeepLink { uriPattern = Routes.SHARED_LIST_WEB_LINK },
+                    navDeepLink { uriPattern = Routes.SHARED_LIST_WEB_LINK_SLASH },
+                ),
             ) {
                 SharedListScreen(
                     onBack = { navController.popBackStack() },
@@ -273,6 +280,7 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
             onOpenBlocked = { navController.navigate(Routes.socialPeople(PeopleList.BLOCKED.route)) },
             onOpenTitle = openTitle,
             onOpenRecommendations = { navController.navigate(Routes.SOCIAL_RECOMMENDATIONS) },
+            onOpenLikes = { navController.navigate(Routes.SOCIAL_LIKES) },
             onOpenQuizzes = { navController.navigate(Routes.quizList(TopLevelDestination.FRIENDS)) },
         )
     }
@@ -282,6 +290,19 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
             onOpenTitle = openTitle,
             onOpenUser = openUser,
         )
+    }
+    composable(Routes.SOCIAL_LIKES) {
+        LikesScreen(
+            onBack = { navController.popBackStack() },
+            onOpenTitle = openTitle,
+            onOpenUser = openUser,
+        )
+    }
+    composable(
+        route = Routes.SOCIAL_LIKERS,
+        arguments = listOf(navArgument(Routes.ARG_VIEWING_ID) { type = NavType.LongType }),
+    ) {
+        LikersScreen(onBack = { navController.popBackStack() }, onOpenUser = openUser)
     }
     composable(Routes.SOCIAL_EDIT) {
         EditSocialProfileScreen(onBack = { navController.popBackStack() })
@@ -296,6 +317,7 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
             onOpenFollowers = openFollowers,
             onOpenFollowing = openFollowing,
             onOpenTitle = openTitle,
+            onOpenLikers = { navController.navigate(Routes.socialLikers(it)) },
         )
     }
     composable(
@@ -341,6 +363,7 @@ private fun NavGraphBuilder.profileGraph(
             onOpenImport = { navController.navigate(Routes.IMPORT) },
             onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
             onOpenMyServices = { navController.navigate(Routes.MY_SERVICES) },
+            onOpenDiagnostics = { navController.navigate(Routes.DIAGNOSTICS) },
             signIn = signIn,
             viewModel = hiltViewModel<ProfileViewModel>(profileEntry),
         )
@@ -375,6 +398,9 @@ private fun NavGraphBuilder.profileGraph(
     }
     composable(Routes.MY_SERVICES) {
         MyServicesScreen(onBack = { navController.popBackStack() })
+    }
+    composable(Routes.DIAGNOSTICS) {
+        DiagnosticsScreen(onBack = { navController.popBackStack() })
     }
 }
 

@@ -372,7 +372,7 @@ match something else and it is easier to check against one list.
 
 | Field | Value |
 |---|---|
-| Privacy policy | `https://dhuelin.github.io/watch-guru/PRIVACY.html` — GitHub Pages serving `docs/`, which needs **Settings → Pages → Deploy from a branch → `main` → `/docs`** turned on once, and `docs/PRIVACY.md` merged to `main` first. |
+| Privacy policy | `https://watchguru.moonwiselabs.com/privacy`, served by `website/` (#99) from `docs/PRIVACY.md`. The old `https://dhuelin.github.io/watch-guru/PRIVACY.html` forwards there while GitHub Pages stays on. |
 | Account deletion | The same page's **Deleting your account and your data** section. Play accepts an anchor on the privacy policy when deletion is also available in-app, which it is. |
 | Support email | `support@moonwiselabs.com` — shown publicly on the listing, and the same address the privacy policy gives. The Moonwise Labs address since December 2026; the Play account itself stays on `support@huelin.dev`. |
 
@@ -384,7 +384,7 @@ Derived from what the backend actually stores, not from a template. Sources:
 `LinkedStreamingAccount`, the Friends tables from V13 (`social_profile`,
 `follow`, `user_block`, `user_report`, `recommendation` from V15, and `quiz`, `quiz_question`, `quiz_attempt` from V16), `TitleController.search` / `CatalogService.search`
 for search, and the Android dependency list in
-`android/app/build.gradle.kts`, which contains no crash-reporting library,
+`android/app/build.gradle.kts`,
 Google's own disclosure for the Mobile Ads SDK and its consent tool
 (<https://developers.google.com/admob/android/privacy/play-data-disclosure>),
 which the app has carried since ads were added ([ADS.md](ADS.md)), and
@@ -393,7 +393,9 @@ Google's disclosure for Google Analytics for Firebase
 [ANALYTICS.md](ANALYTICS.md). Compare those pages again whenever either SDK is
 updated.
 
-Analytics changed no answer below, only the reasons: every type it collects
+Crash reports (#326) add one row, **Crash logs** (collected, not shared,
+optional); everything else Crashlytics sends (device model, OS, the Firebase
+installation id) was already declared. Analytics changed no answer below, only the reasons: every type it collects
 (app interactions, the app-instance id, approximate location from the IP
 address) was already declared, for Analytics among other purposes, because of
 the ads SDK. Firebase processes it on Watch Guru's behalf, so it is collected,
@@ -411,9 +413,10 @@ on the device and sends to Google. Nothing from the account is shared.
 | App activity → Other user-generated content | Yes | No | Required | No | App functionality (the watchlist, history and ratings *are* the app; for people who join Friends, their @handle, follows, blocks, the titles and notes they recommend to followers, the quizzes they write, the reports they file, and what they watch if they turn on sharing; for everybody, the score of their first go at a quiz) |
 | App activity → In-app search history | Yes | No | Required | **Yes** | App functionality. Search terms pass through the backend to TMDB. They are kept only in a 60-second in-memory cache keyed by the query, never linked to the account or written to disk |
 | App activity → App interactions | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK: ads shown and tapped, app launches. Analytics: Google Analytics for Firebase, screens opened and a few counted actions, with no title, search or account attached) |
-| Device or other IDs | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK: the advertising ID and the app set ID. Analytics: Firebase's app-instance id; it does not collect the advertising ID). See below for the push token |
+| Device or other IDs | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; App functionality; Fraud prevention, security, and compliance (Google's ads SDK: the advertising ID and the app set ID. Analytics: Firebase's app-instance id; it does not collect the advertising ID. App functionality: Crashlytics' installation id). See below for the push token |
 | Location → Approximate location | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK and Google Analytics for Firebase estimate it from the IP address. The app's own country is a setting, not a location reading: seeded once from the device's locale, changeable in Profile) |
-| App info and performance → Diagnostics | Yes | **Yes** | Required | No | Analytics; Fraud prevention, security, and compliance (Google's ads SDK) |
+| App info and performance → Diagnostics | Yes | **Yes** | Required | No | Analytics; App functionality; Fraud prevention, security, and compliance (Google's ads SDK; Crashlytics: device state with a crash report) |
+| App info and performance → Crash logs | Yes | No | **Optional** | No | Analytics; App functionality (Firebase Crashlytics, #326: crash and unexpected-server-answer reports, not linked to the account; the user can turn them off in Settings) |
 | App info and performance → Other app performance data | Yes | **Yes** | Required | No | Analytics; Fraud prevention, security, and compliance (Google's ads SDK: how ads load and perform) |
 | Location → Precise location | No | — | — | — | Never requested |
 | Financial, Health, Messages, Photos, Contacts, Files, Calendar, Audio | No | — | — | — | None are requested or received |
@@ -547,8 +550,8 @@ verifications, in Google's order, each gating the next:
 ### 4. Publish the privacy policy
 
 [`PRIVACY.md`](PRIVACY.md) names the operator as `Huelin.dev`, which must
-match the developer name Google verified, and is published on GitHub Pages at
-<https://dhuelin.github.io/watch-guru/PRIVACY.html>. Both the Play listing and the
+match the developer name Google verified, and is published by `website/` at
+<https://watchguru.moonwiselabs.com/privacy> (#99). Both the Play listing and the
 OAuth consent screen want it, so it has to exist before either.
 
 ### 5. The upload key

@@ -53,6 +53,77 @@ colour-blind users, and because a coloured dot with no legend is a puzzle.
 | `ON_HOLD` | `pause.circle` | `pause_circle` |
 | `DROPPED` | `xmark.circle` | `cancel` |
 
+**Actions** use the outlined form of their state's icon (the filled form says
+the state is on), so "Mark watched" and a watched title share one shape. Each
+action keeps its icon everywhere it appears: buttons, swipe actions, long-press
+menus and the selection bar (#337).
+
+| Action | SF Symbol (iOS) | Material icon (Android) |
+|---|---|---|
+| Mark watched | `checkmark.circle` | `Outlined.CheckCircle` |
+| Mark all up to here | `checkmark.circle.badge.checkmark` | menu text only |
+| Mark unwatched | `circle` | `Outlined.Circle` |
+| Add to watchlist | `bookmark` | `Outlined.BookmarkAdd` (`BookmarkBorder` in the selection bar and taste setup) |
+| Not interested (taste setup) | `xmark` | `Outlined.Close` |
+| Add to list | `text.badge.plus` | `AutoMirrored.Outlined.PlaylistAdd` |
+| Recommend | `paperplane` | `AutoMirrored.Outlined.Send` |
+| Share | `square.and.arrow.up` | `Outlined.Share` |
+| Remove from library / Delete | `trash` | `Outlined.Delete` |
+| Remove from list (the title stays in the library) | `minus.circle` | `Outlined.RemoveCircleOutline` |
+
+A tick inside a list or a fixed round button (a ticked episode, a chosen
+season, "In your library") is the plain `checkmark` / `Check`, not an action.
+
+Known exceptions, left for now: the iOS selection bar uses the filled
+`checkmark.circle.fill` / `bookmark.fill`, as Photos does for its bar, and
+Search still adds with a plain `plus` (`Outlined.Add`), since there it adds to
+the library before a status is chosen.
+
+**Concepts** have one icon each, wherever they appear: tabs, empty states,
+settings rows and section headers. A concept never borrows another's icon, so
+the icon alone says which part of the app you are in (#337).
+
+| Concept | SF Symbol (iOS) | Material icon (Android) |
+|---|---|---|
+| Home | `house` | `Outlined.Home` |
+| Search | `magnifyingglass` | `Outlined.Search` |
+| Library | `books.vertical` | `Outlined.VideoLibrary` |
+| Friends | `person.2` | `Outlined.Groups` |
+| Profile | `person` | `Outlined.Person` |
+| Up next (what you are in the middle of; WATCHING's shape on purpose) | `play.circle` | `Outlined.PlayCircle` |
+| Coming up, the next air date | `calendar.badge.clock` | `Outlined.Event` |
+| Lists | `list.bullet.rectangle.portrait` | `AutoMirrored.Outlined.ListAlt` |
+| Where to watch, My services | `play.tv` (`.fill` on a settings tile) | `Outlined.LiveTv` |
+| Rating | `star` / `star.fill` | `Outlined.StarOutline` / `Filled.Star` |
+| Like | `heart` / `heart.fill` | `Outlined.FavoriteBorder` / `Filled.Favorite` |
+| Quiz | `questionmark.bubble` | `Outlined.Quiz` |
+| Recommendations | `hand.thumbsup` | `Outlined.Recommend` |
+| Statistics | `chart.bar` | `Outlined.BarChart` |
+| Viewing history, recent searches | `clock.arrow.circlepath` | `Outlined.History` |
+| Sync (Trakt) | `arrow.triangle.2.circlepath` | `Outlined.Sync` |
+| Media server (Plex, Jellyfin, Emby) | `server.rack` | `Outlined.Dns` |
+| Import | `square.and.arrow.down` | `Outlined.FileDownload` |
+| Export | `square.and.arrow.up` | `Outlined.FileUpload` |
+| App language | `character.bubble` | `Outlined.Translate` |
+| Region | `globe.europe.africa` | `Outlined.Public` |
+| Website | `safari` | `Outlined.OpenInBrowser` |
+| Crash reports | `ladybug` | `Outlined.BugReport` |
+| Diagnostics | `stethoscope` | `Outlined.MedicalServices` |
+| Notifications (a series' bell: off / on) | `bell` / `bell.fill` (`bell.badge.fill` on a settings tile) | `Outlined.NotificationsNone` / `Filled.Notifications` (`Outlined.Notifications` in Settings) |
+| Streak | `flame.fill` | `Filled.LocalFireDepartment` |
+
+Layout switches are not concepts: `list.bullet` / `AutoMirrored.Outlined.ViewList`
+means "show as a list", never Lists; `square.grid.2x2` / `Outlined.GridView` a
+grid; `calendar` / `Outlined.CalendarMonth` a month or a span of dates, and
+`calendar.day.timeline.left` / `Outlined.CalendarViewWeek` a week in Coming up. Filled forms appear on iOS
+settings tiles, where a white glyph sits on a coloured square as in Settings
+itself, and in the welcome screen's highlights.
+
+Known overlaps, left for now: Export on iOS is the share glyph, because it
+opens the share sheet; recent searches use the history icon, as Material does;
+`checkmark.circle` also marks a connected service; Android says a shared list
+is gone with `LinkOff` where iOS shows the Lists icon.
+
 ## Colour
 
 Roles, not values. Each platform resolves them its own way, and both must work
@@ -289,6 +360,7 @@ contradicting itself.
 | Mark watched | Mark watched | Als gesehen markieren | Marcar como visto | Marquer comme vu | Marcar como assistido |
 | Save for later | Add to watchlist | Auf die Merkliste | Añadir a pendientes | Ajouter aux « À voir » | Adicionar a Quero ver |
 | Up Next | Up Next | Als Nächstes | A continuación | À suivre | A seguir |
+| Place in a series (#289, #347): every screen and widget, read in full by VoiceOver and TalkBack ("season 2, episode 5"); a range in one season is S2 E1–E8 | S2 E5 | S2 F5 | T2 E5 | S2 É5 | T2 E5 |
 | Streak | Day streak | Strähne | Racha | Jours d'affilée (never "série", which is a TV series) | Sequência |
 | Friends | Friends | Freunde | Amigos | Amis | Amigos |
 | Custom list (#256) | List | Liste | Lista | Liste | Lista |
@@ -297,6 +369,8 @@ contradicting itself.
 | Share the web profile | Share profile | Profil teilen | Compartir perfil | Partager le profil | Compartilhar perfil |
 | Share a list by link (#295) | Share list | Liste teilen | Compartir lista | Partager la liste | Compartilhar lista |
 | Take a list's link back | Stop sharing | Nicht mehr teilen | Dejar de compartir | Ne plus partager | Parar de compartilhar |
+| Japanese animation (#263): TMDB Animation genre, Japanese original language (Chinese and Korean animation deliberately not) | Anime | Anime | Anime | Anime | Anime |
+| Likes on what you watched (#186) | Likes | „Gefällt mir“-Angaben | Me gusta | J'aime | Curtidas |
 | Mark up to here | Mark all up to here |
 | Empty library | Nothing tracked yet. Search for a film or series to get started. |
 | Empty search | No results for "{query}". |
@@ -321,9 +395,33 @@ screen is not a loading state; it is the absence of one.
 - **Empty** — says why it is empty and offers the action that fills it.
 - **Loading** — skeleton rows at the real row height, so nothing jumps when
   data lands. Cached content shows immediately and refreshes underneath.
+  Screens that aren't lists get a placeholder of their own shape: the title
+  screen, Statistics, and profiles (own, a friend's, Friends). A spinner is
+  only for a short action inside a button or a sheet.
+- **Refresh** — the main lists can be pulled to refresh on both platforms,
+  including their empty and error states: Up Next, Coming up, Library,
+  Lists, History and the Friends feed, and also list details, shared lists,
+  recommendations, likes, quizzes and people lists (Android since #343). The indicator
+  shows only for a pull; quiet refreshes (return to the tab, after a sync)
+  never show one.
 - **Error** — says what failed and what still works. Distinguish "we couldn't
   reach the catalogue" from "you're offline".
 - **Populated.**
+
+### Tips for hidden gestures
+
+Swipes and long presses are never the only way to do something, but nothing
+on screen shows them, so each gets one tip (#336): iOS TipKit's `TipView`,
+Android an inline card with the same words (`GestureTipCard`). Rules, the same
+on both: a tip waits for the third day its screen is used with something to
+use it on (a day counts once, however often the screen opens); it stays until closed or until its gesture is used; a gesture found
+first means the tip never shows; and a second tip waits a day after the
+first. Inline, above what it explains, never over it.
+
+| Tip | Where | Gone when |
+|---|---|---|
+| Mark episodes faster | Title screen of a series, above the episodes | An episode is swiped or held |
+| iOS: Touch and hold for more · Android: Change several at once | Library, under the chips | A long-press action is used (iOS) / a title is held (Android) |
 
 ## Motion
 

@@ -83,7 +83,11 @@ public class SessionService {
         Instant now = Instant.now();
         claimNonce(jwt, nonce, now);
         AppUser user = users.resolve(jwt);
-        return start(user, now);
+        // Made by this exchange, not found or linked: its row was written after
+        // the exchange began. Lets the app report a sign-up rather than a
+        // sign-in (docs/ANALYTICS.md); nothing on the server depends on it.
+        boolean newAccount = user.getCreatedAt() != null && !user.getCreatedAt().isBefore(now);
+        return issue(user, UUID.randomUUID(), now, newAccount);
     }
 
     /**
@@ -125,7 +129,13 @@ public class SessionService {
     /** Issues the first token pair of a new session family. */
     @Transactional
     public Session start(AppUser user, Instant now) {
-        return issue(user, UUID.randomUUID(), now);
+        return issue(user, UUID.randomUUID(), now, false);
+    }
+
+    /** As {@link #start}, for the sign-in that made the account (docs/ANALYTICS.md, sign_up). */
+    @Transactional
+    public Session startNew(AppUser user, Instant now) {
+        return issue(user, UUID.randomUUID(), now, true);
     }
 
     /**
@@ -170,7 +180,7 @@ public class SessionService {
         token.setUsedAt(now);
         refreshTokens.save(token);
 
-        return issue(token.getUser(), token.getFamilyId(), now);
+        return issue(token.getUser(), token.getFamilyId(), now, false);
     }
 
     /**
@@ -199,14 +209,14 @@ public class SessionService {
         }
     }
 
-    private Session issue(AppUser user, UUID familyId, Instant now) {
+    private Session issue(AppUser user, UUID familyId, Instant now, boolean newAccount) {
         AccessTokenIssuer.Issued access = accessTokens.issue(user, now);
 
         String refresh = ENCODER.encodeToString(randomBytes());
         Instant refreshExpiresAt = now.plus(accessTokens.refreshTtl());
         refreshTokens.save(new RefreshToken(hash(refresh), user, familyId, now, refreshExpiresAt));
 
-        return new Session(access.token(), access.expiresAt(), refresh, refreshExpiresAt);
+        return new Session(access.token(), access.expiresAt(), refresh, refreshExpiresAt, newAccount);
     }
 
     private static byte[] randomBytes() {
@@ -225,11 +235,16 @@ public class SessionService {
         }
     }
 
-    /** A freshly issued token pair. */
+    /**
+     * A freshly issued token pair.
+     *
+     * @param newAccount true only for the sign-in that created the account
+     */
     public record Session(String accessToken,
                           Instant accessTokenExpiresAt,
                           String refreshToken,
-                          Instant refreshTokenExpiresAt) {
+                          Instant refreshTokenExpiresAt,
+                          boolean newAccount) {
     }
 
     /** A refresh or logout that cannot be honoured. Surfaces as 401. */

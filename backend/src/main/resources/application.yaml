@@ -232,6 +232,35 @@ watch-guru:
     # characters. With it, the Worker's requests are budgeted per visitor
     # rather than all together. Unset: per address, as for anyone else.
     key: ${WATCH_GURU_WEB_KEY:}
+  admin:
+    # Owner-only usage totals at GET /api/v1/admin/stats (#322), sent in the
+    # X-Watch-Guru-Admin-Key header by tools/stats.sh. At least 32 characters;
+    # unset, the endpoint is a 404 for everyone.
+    stats-key: ${WATCH_GURU_ADMIN_STATS_KEY:}
+  ads:
+    # The ad banner (#214): off until 100 monthly active accounts, then on by
+    # hand (docs/ADS.md). The apps read it at launch, no release needed.
+    enabled: ${WATCH_GURU_ADS_ENABLED:false}
+  mail:
+    # Sign-up and password-reset codes (#213), sent through Resend. Without a
+    # key nothing is sent and email sign-up cannot be finished.
+    resend-api-key: ${WATCH_GURU_MAIL_RESEND_API_KEY:}
+    from: ${WATCH_GURU_MAIL_FROM:Watch Guru <no-reply@moonwiselabs.com>}
+    # Local development only: log the codes instead of mailing them.
+    log-codes: ${WATCH_GURU_MAIL_LOG_CODES:false}
+  app-versions:
+    # Update prompt (#327). Below minimum an app shows only "Update Watch
+    # Guru"; below recommended it suggests updating once per version. Blank:
+    # any version is fine. Raise minimum only with a release whose API change
+    # older apps cannot handle (docs/DEPLOYMENT.md "Retiring old app versions").
+    ios:
+      minimum: ${WATCH_GURU_IOS_MINIMUM_VERSION:}
+      recommended: ${WATCH_GURU_IOS_RECOMMENDED_VERSION:}
+      store-url: ${WATCH_GURU_IOS_STORE_URL:}
+    android:
+      minimum: ${WATCH_GURU_ANDROID_MINIMUM_VERSION:}
+      recommended: ${WATCH_GURU_ANDROID_RECOMMENDED_VERSION:}
+      store-url: ${WATCH_GURU_ANDROID_STORE_URL:}
   social:
     # Friends (#90): profiles, following, blocking, reporting. Off hides it in
     # both apps without a new build; see docs/MODERATION.md.
@@ -255,10 +284,16 @@ management:
       show-details: never
 
 springdoc:
+  # Off in production: the contract is committed (openapi/openapi.json) and the
+  # apps are generated from that file, so serving it live only hands a map of
+  # the API to anyone who asks. WATCH_GURU_API_DOCS_ENABLED=true turns both on
+  # for a local run.
   api-docs:
     path: /v3/api-docs
+    enabled: ${WATCH_GURU_API_DOCS_ENABLED:false}
   swagger-ui:
     path: /swagger-ui.html
+    enabled: ${WATCH_GURU_API_DOCS_ENABLED:false}
     # Alphabetical rather than declaration order, so the rendered document is
     # stable across refactors and the committed snapshot does not churn when a
     # method moves within a controller.

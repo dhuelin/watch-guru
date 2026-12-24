@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,22 +16,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -68,8 +69,6 @@ import dev.huelin.watchguru.ui.components.IconTile
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.findActivity
 import dev.huelin.watchguru.ui.signin.SignInViewModel
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.IconButton
 
 /**
  * Everything on the profile that is a setting rather than about what the
@@ -96,6 +95,7 @@ fun SettingsScreen(
     onOpenImport: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenMyServices: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
     signIn: SignInViewModel,
     viewModel: ProfileViewModel,
     ads: AdsViewModel = hiltViewModel(),
@@ -168,7 +168,6 @@ fun SettingsScreen(
                 // app shows, so its value is the supporting line: the row says
                 // which country it is set to without being opened.
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.region_label)) },
                     supportingContent = {
                         Text(
                             stringResource(
@@ -185,10 +184,12 @@ fun SettingsScreen(
                             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
                         }
                     },
-                    modifier = Modifier.clickable(enabled = !savingRegion) { choosingRegion = true },
+                    onClick = { choosingRegion = true },
+                    enabled = !savingRegion,
+                    content = { Text(stringResource(R.string.region_label)) },
                 )
                 NavRow(
-                    icon = Icons.Outlined.Subscriptions,
+                    icon = Icons.Outlined.LiveTv,
                     title = stringResource(R.string.action_my_services),
                     supporting = stringResource(R.string.profile_my_services_detail),
                     onClick = onOpenMyServices,
@@ -233,12 +234,13 @@ fun SettingsScreen(
                 // a file import is what is left for everybody else.
                 GroupHeader(stringResource(R.string.profile_group_data))
                 NavRow(
-                    icon = Icons.Outlined.UploadFile,
+                    icon = Icons.Outlined.FileDownload,
                     title = stringResource(R.string.action_import_history),
                     supporting = stringResource(R.string.profile_import_detail),
                     onClick = onOpenImport,
                     tint = TileColors.teal,
                 )
+                ExportDataRow()
 
                 // Its own row rather than a switch here: there is a global
                 // setting and one per series, and a list of series does not
@@ -260,7 +262,7 @@ fun SettingsScreen(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     GroupHeader(stringResource(R.string.profile_group_language))
                     NavRow(
-                        icon = Icons.Outlined.Language,
+                        icon = Icons.Outlined.Translate,
                         title = stringResource(R.string.profile_app_language),
                         supporting = AppLanguage.name(stringResource(R.string.content_language)),
                         onClick = { openAppLanguageSettings(context) },
@@ -274,6 +276,9 @@ fun SettingsScreen(
                     wallpaperColours = wallpaperColours,
                     onWallpaperColours = viewModel::setWallpaperColours,
                 )
+
+                GroupHeader(stringResource(R.string.profile_group_privacy))
+                CrashReportsRow()
 
                 // Only where the law gives the user a say over ad consent
                 // after the first answer (EEA, UK, Switzerland): Google's
@@ -289,22 +294,18 @@ fun SettingsScreen(
                     )
                 }
 
+                HelpSection(onOpenDiagnostics = onOpenDiagnostics)
+
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.action_sign_out)) },
                     leadingContent = {
                         Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null)
                     },
-                    modifier = Modifier.clickable(onClick = signIn::signOut),
+                    onClick = signIn::signOut,
+                    content = { Text(stringResource(R.string.action_sign_out)) },
                 )
                 ListItem(
-                    headlineContent = {
-                        Text(
-                            text = stringResource(R.string.action_delete_account),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    },
                     supportingContent = { Text(stringResource(R.string.delete_account_footer)) },
                     leadingContent = {
                         Icon(
@@ -313,7 +314,13 @@ fun SettingsScreen(
                             tint = MaterialTheme.colorScheme.error,
                         )
                     },
-                    modifier = Modifier.clickable { confirmingDelete = true },
+                    onClick = { confirmingDelete = true },
+                    content = {
+                        Text(
+                            text = stringResource(R.string.action_delete_account),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    },
                 )
 
                 Text(

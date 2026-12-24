@@ -29,7 +29,7 @@ struct UpNextWidgetView: View {
                 switch family {
                 case .accessoryCircular: CircularGauge(episode: first)
                 case .accessoryRectangular: LockScreen(episode: first)
-                case .accessoryInline: Text(verbatim: "\(first.title) · \(first.episodeCode)")
+                case .accessoryInline: Text(verbatim: "\(first.title) · \(EpisodePlace.short(first.episodeCode))")
                 case .systemLarge, .systemExtraLarge: Stack(feed: feed)
                 case .systemMedium: Medium(episode: first, feed: feed)
                 default: Small(episode: first, feed: feed)
@@ -95,6 +95,7 @@ private struct Small: View {
                 .font(.headline)
                 .lineLimit(2)
             Text(episode.subtitle)
+                .accessibilityLabel(episode.spokenSubtitle)
                 .font(.caption)
                 .opacity(0.85)
                 .lineLimit(1)
@@ -129,6 +130,7 @@ private struct Medium: View {
                     .lineLimit(2)
                     .padding(.top, 2)
                 Text(episode.subtitle)
+                    .accessibilityLabel(episode.spokenSubtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
@@ -171,6 +173,7 @@ private struct Stack: View {
                                     .font(.subheadline.weight(.semibold))
                                     .lineLimit(1)
                                 Text(episode.subtitle)
+                                    .accessibilityLabel(episode.spokenSubtitle)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
@@ -212,6 +215,7 @@ private struct LockScreen: View {
                 .lineLimit(1)
                 .widgetAccentable()
             Text(episode.subtitle)
+                .accessibilityLabel(episode.spokenSubtitle)
                 .font(.caption)
                 .lineLimit(1)
             Gauge(value: episode.progress) { EmptyView() }
@@ -233,14 +237,14 @@ private struct CircularGauge: View {
         Gauge(value: episode.progress) {
             EmptyView()
         } currentValueLabel: {
-            Text(verbatim: episode.episodeCode)
+            Text(verbatim: EpisodePlace.short(episode.episodeCode))
                 .font(.caption2.weight(.semibold))
                 .minimumScaleFactor(0.6)
         }
         .gaugeStyle(.accessoryCircularCapacity)
         .widgetAccentable()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(episode.title), \(episode.episodeCode)"))
+        .accessibilityLabel(Text(verbatim: "\(episode.title), \(EpisodePlace.spoken(episode.episodeCode))"))
         .accessibilityValue(Text("\(episode.watchedEpisodes) of \(episode.airedEpisodes) episodes watched"))
     }
 }
@@ -269,7 +273,7 @@ private struct MarkButton: View {
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(compact ? .circle : .capsule)
         .foregroundStyle(Color.widgetOnAccent)
-        .accessibilityLabel(Text("Mark \(episode.episodeCode) of \(episode.title) watched"))
+        .accessibilityLabel(Text("Mark \(EpisodePlace.spoken(episode.episodeCode)) of \(episode.title) watched"))
     }
 }
 

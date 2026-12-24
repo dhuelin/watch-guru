@@ -17,12 +17,14 @@ public struct OwnSocialProfileResponse: Sendable, Codable, Hashable {
     public var name: String
     public var pendingRequests: Int
     public var shareWatching: Bool
+    /** Likes on the user's viewings since they last opened the list (#186), for a badge. */
+    public var unseenLikes: Int?
     public var unseenRecommendations: Int
     public var visibility: Visibility
     /** Whether the profile has a public web page. */
     public var webProfile: Bool?
 
-    public init(followers: Int, following: Int, guidelinesAccepted: Bool, handle: String, hidden: Bool, name: String, pendingRequests: Int, shareWatching: Bool, unseenRecommendations: Int, visibility: Visibility, webProfile: Bool? = nil) {
+    public init(followers: Int, following: Int, guidelinesAccepted: Bool, handle: String, hidden: Bool, name: String, pendingRequests: Int, shareWatching: Bool, unseenLikes: Int? = nil, unseenRecommendations: Int, visibility: Visibility, webProfile: Bool? = nil) {
         self.followers = followers
         self.following = following
         self.guidelinesAccepted = guidelinesAccepted
@@ -31,6 +33,7 @@ public struct OwnSocialProfileResponse: Sendable, Codable, Hashable {
         self.name = name
         self.pendingRequests = pendingRequests
         self.shareWatching = shareWatching
+        self.unseenLikes = unseenLikes
         self.unseenRecommendations = unseenRecommendations
         self.visibility = visibility
         self.webProfile = webProfile
@@ -45,6 +48,7 @@ public struct OwnSocialProfileResponse: Sendable, Codable, Hashable {
         case name
         case pendingRequests
         case shareWatching
+        case unseenLikes
         case unseenRecommendations
         case visibility
         case webProfile
@@ -62,6 +66,7 @@ public struct OwnSocialProfileResponse: Sendable, Codable, Hashable {
         try container.encode(name, forKey: .name)
         try container.encode(pendingRequests, forKey: .pendingRequests)
         try container.encode(shareWatching, forKey: .shareWatching)
+        try container.encodeIfPresent(unseenLikes, forKey: .unseenLikes)
         try container.encode(unseenRecommendations, forKey: .unseenRecommendations)
         try container.encode(visibility, forKey: .visibility)
         try container.encodeIfPresent(webProfile, forKey: .webProfile)

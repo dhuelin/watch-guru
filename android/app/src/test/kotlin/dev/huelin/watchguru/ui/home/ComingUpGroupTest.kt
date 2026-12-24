@@ -1,6 +1,7 @@
 package dev.huelin.watchguru.ui.home
 
 import dev.huelin.watchguru.api.models.ComingUpResponse
+import dev.huelin.watchguru.data.EpisodePlace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -34,8 +35,8 @@ class ComingUpGroupTest {
         val drop = byDay.getValue(LocalDate.of(2026, 12, 12))
         assertEquals(2, drop.size)
         assertEquals(3, drop[0].episodes.size)
-        assertEquals("S02E01–E08", drop[0].codeRange)
+        assertEquals(EpisodePlace(2, 1) to EpisodePlace(2, 8), drop[0].range)
         assertEquals(ComingUpResponse.Kind.SEASON_PREMIERE, drop[0].kind)
-        assertNull(drop[1].codeRange)
+        assertNull(drop[1].range)
     }
 }

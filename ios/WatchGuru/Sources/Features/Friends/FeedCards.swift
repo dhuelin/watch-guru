@@ -127,11 +127,12 @@ struct FeedCard: View {
                         Text(item.title)
                             .font(.headline)
                             .lineLimit(2)
-                        if let episode {
-                            Text(verbatim: episode)
+                        if let shown = episode(), let heard = episode(EpisodePlace.spoken) {
+                            Text(verbatim: shown)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(2)
+                                .accessibilityLabel(heard)
                         }
                         if item.rewatch {
                             Label("Rewatch", systemImage: "arrow.counterclockwise")
@@ -242,11 +243,12 @@ struct FeedCard: View {
         return String(localized: "watched · \(when)")
     }
 
-    private var episode: String? {
+    /// The episode's place, read short or heard in full (#381), and its name.
+    private func episode(_ place: (String) -> String = EpisodePlace.short) -> String? {
         if item.episodeCount > 1 {
             return String(localized: "\(item.episodeCount) episodes")
         }
-        guard item.episodeCount == 1, let code = item.episodeCode else { return nil }
+        guard item.episodeCount == 1, let code = item.episodeCode.map(place) else { return nil }
         if let name = item.episodeName { return "\(code) · \(name)" }
         return code
     }

@@ -28,6 +28,7 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.analytics.Analytics
+import dev.huelin.watchguru.data.UsageEvent
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -40,10 +41,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Which card was shared, for the `share_card` event. Never which title or whose profile. */
-enum class ShareCardKind(val analyticsName: String) {
-    STATS("stats"),
-    FAVOURITES("favourites"),
-    LOG("log"),
+enum class ShareCardKind(val analyticsType: UsageEvent.CardType) {
+    STATS(UsageEvent.CardType.STATS),
+    FAVOURITES(UsageEvent.CardType.FAVOURITES),
+    LOG(UsageEvent.CardType.LOG),
+    MONTHLY_WRAP(UsageEvent.CardType.MONTHLY_WRAP),
 }
 
 /**
@@ -69,6 +71,17 @@ sealed interface ShareCard {
 
     data class Favourites(val heading: String, val titles: List<Poster>) : ShareCard {
         override val kind get() = ShareCardKind.FAVOURITES
+    }
+
+    /** Last month in one card (#257): hours, counts and the most watched. */
+    data class MonthlyWrap(
+        val heading: String,
+        val hero: String,
+        val detail: String,
+        val topHeading: String,
+        val titles: List<Poster>,
+    ) : ShareCard {
+        override val kind get() = ShareCardKind.MONTHLY_WRAP
     }
 
     /** One viewing. Never the note: the log sheet promises it stays private. */
@@ -128,7 +141,7 @@ class ShareCardSharer internal constructor(
                     context,
                     card.kind.ordinal,
                     Intent(context, ShareCardChosenReceiver::class.java)
-                        .putExtra(ShareCardChosenReceiver.EXTRA_KIND, card.kind.analyticsName),
+                        .putExtra(ShareCardChosenReceiver.EXTRA_KIND, card.kind.analyticsType.name),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
                 context.startActivity(
@@ -153,7 +166,7 @@ class ShareCardSharer internal constructor(
         // draft) keeps it; cards over an hour old go, so the cache never grows.
         val hourAgo = System.currentTimeMillis() - 60 * 60 * 1000L
         directory.listFiles()?.filter { it.lastModified() < hourAgo }?.forEach { it.delete() }
-        val file = File(directory, "watch-guru-${card.kind.analyticsName}-${System.currentTimeMillis()}.png")
+        val file = File(directory, "watch-guru-${card.kind.analyticsType.value}-${System.currentTimeMillis()}.png")
         try {
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         } finally {
@@ -167,6 +180,7 @@ class ShareCardSharer internal constructor(
         val wanted = when (card) {
             is ShareCard.Favourites -> card.titles.mapNotNull { it.url }
             is ShareCard.Log -> listOfNotNull(card.poster.url)
+            is ShareCard.MonthlyWrap -> card.titles.mapNotNull { it.url }
             is ShareCard.Stats -> emptyList()
         }.distinct()
         return coroutineScope {
@@ -202,20 +216,44 @@ fun rememberShareCardSharer(): ShareCardSharer {
 }
 
 /**
- * Told by the share sheet which app was picked; counts `share_card` then.
- * Not exported: only the PendingIntent this app made can reach it.
+ * Told by the share sheet which app was picked; counts `share_card` (or, for
+ * a link, `share`) then. Not exported: only the PendingIntent this app made
+ * can reach it.
  */
 class ShareCardChosenReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val kind = intent.getStringExtra(EXTRA_KIND) ?: return
+        val event = intent.getStringExtra(EXTRA_KIND)
+            ?.let { name -> UsageEvent.CardType.entries.firstOrNull { it.name == name } }
+            ?.let(UsageEvent::shareCard)
+            ?: intent.getStringExtra(EXTRA_CONTENT)
+                ?.let { name -> UsageEvent.ShareContent.entries.firstOrNull { it.name == name } }
+                ?.let(UsageEvent::share)
+            ?: return
         EntryPointAccessors.fromApplication(context.applicationContext, ShareCardDependencies::class.java)
             .analytics()
-            .sharedCard(kind)
+            .log(event)
     }
 
     internal companion object {
         const val EXTRA_KIND = "dev.huelin.watchguru.share_card_kind"
+        const val EXTRA_CONTENT = "dev.huelin.watchguru.share_content"
     }
+}
+
+/**
+ * The share sheet for a link, counting a `share` once a target is picked,
+ * as share cards are counted: a cancelled sheet is not a share.
+ */
+internal fun countedShareChooser(context: Context, send: Intent, content: UsageEvent.ShareContent): Intent {
+    val chosen = PendingIntent.getBroadcast(
+        context,
+        // Clear of the share cards' request codes, which are their kinds' ordinals.
+        100 + content.ordinal,
+        Intent(context, ShareCardChosenReceiver::class.java)
+            .putExtra(ShareCardChosenReceiver.EXTRA_CONTENT, content.name),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    return Intent.createChooser(send, null, chosen.intentSender)
 }
 
 /** Its own class, so no library's FileProvider entry can collide with it in the manifest. */

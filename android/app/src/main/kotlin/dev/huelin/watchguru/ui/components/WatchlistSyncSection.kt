@@ -1,6 +1,7 @@
 package dev.huelin.watchguru.ui.components
 
 import android.text.format.DateUtils
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -27,8 +29,8 @@ import dev.huelin.watchguru.api.models.WatchlistSyncResponse
 /** Which provider a Watchlist sync section speaks of: only the copy differs. */
 enum class WatchlistSyncProvider(
     @StringRes val explainer: Int,
-    @StringRes val addedThere: Int,
-    @StringRes val removedThere: Int,
+    @PluralsRes val addedThere: Int,
+    @PluralsRes val removedThere: Int,
     @StringRes private val heldBack: Int,
     @StringRes private val full: Int,
     @StringRes private val unmatched: Int,
@@ -36,8 +38,8 @@ enum class WatchlistSyncProvider(
 ) {
     TRAKT(
         R.string.trakt_watchlist_sync_explainer,
-        R.string.trakt_watchlist_added_there,
-        R.string.trakt_watchlist_removed_there,
+        R.plurals.trakt_watchlist_added_there,
+        R.plurals.trakt_watchlist_removed_there,
         R.string.trakt_watchlist_notice_held_back,
         R.string.trakt_watchlist_notice_full,
         R.string.trakt_watchlist_notice_unmatched,
@@ -45,8 +47,8 @@ enum class WatchlistSyncProvider(
     ),
     PLEX(
         R.string.plex_watchlist_sync_explainer,
-        R.string.plex_watchlist_added_there,
-        R.string.plex_watchlist_removed_there,
+        R.plurals.plex_watchlist_added_there,
+        R.plurals.plex_watchlist_removed_there,
         R.string.plex_watchlist_notice_held_back,
         R.string.plex_watchlist_notice_full,
         R.string.plex_watchlist_notice_unmatched,
@@ -126,8 +128,8 @@ fun WatchlistSyncSection(
                 modifier = Modifier.padding(top = 12.dp),
             )
             val counts = listOf(
-                R.string.trakt_watchlist_added_here to sync.addedHere,
-                R.string.trakt_watchlist_removed_here to sync.removedHere,
+                R.plurals.trakt_watchlist_added_here to sync.addedHere,
+                R.plurals.trakt_watchlist_removed_here to sync.removedHere,
                 provider.addedThere to sync.addedThere,
                 provider.removedThere to sync.removedThere,
             ).filter { it.second > 0 }
@@ -140,7 +142,7 @@ fun WatchlistSyncSection(
             }
             counts.forEach { (label, count) ->
                 Text(
-                    text = stringResource(label, count),
+                    text = pluralStringResource(label, count, count),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -7,6 +7,7 @@ import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.CollectionLayout
 import dev.huelin.watchguru.data.LayoutStore
 import dev.huelin.watchguru.data.OfflineRepository
@@ -38,8 +39,29 @@ class LibraryViewModel @Inject constructor(
     private val _filter = MutableStateFlow<WatchlistControllerApi.StatusListWatchlist?>(null)
     val filter: StateFlow<WatchlistControllerApi.StatusListWatchlist?> = _filter.asStateFlow()
 
+    /**
+     * The Anime filter (#263), on top of the status one: narrows what is
+     * loaded, so it costs no request.
+     */
+    private val _animeOnly = MutableStateFlow(false)
+    val animeOnly: StateFlow<Boolean> = _animeOnly.asStateFlow()
+
+    fun setAnimeOnly(on: Boolean) {
+        if (_animeOnly.value == on) return
+        _animeOnly.value = on
+        // As with a status filter: ticked titles may be hidden now.
+        _selection.value = null
+    }
+
     private val _items = MutableStateFlow<UiState<List<WatchlistItemResponse>>>(UiState.Loading)
     val items: StateFlow<UiState<List<WatchlistItemResponse>>> = _items.asStateFlow()
+
+    // Before init, whose first refresh sets them: declared below it, their
+    // initialisers would run afterwards and forget the first load's job.
+    private var loading: Job? = null
+
+    /** The filter the titles on screen were loaded for (#345). */
+    private var shownFilter: WatchlistControllerApi.StatusListWatchlist? = null
 
     init {
         refresh()
@@ -58,8 +80,6 @@ class LibraryViewModel @Inject constructor(
         refresh()
     }
 
-    private var loading: Job? = null
-
     fun refresh() {
         // The newest request wins: a sync, a filter change and a return to
         // the tab can all ask at once, and the slower answer must not land
@@ -69,10 +89,12 @@ class LibraryViewModel @Inject constructor(
             // Keep showing what is already on screen while the refresh runs.
             // Replacing a populated library with a spinner every time the user
             // returns to the tab is worse than briefly stale rows.
-            val previous = _items.value.contentOrNull()
+            val filter = _filter.value
+            // Only titles of this filter: a new filter shows the placeholder
+            // rather than the previous filter's titles under its chip (#345).
+            val previous = _items.value.contentOrNull().takeIf { shownFilter == filter }
             _items.value = previous?.let { UiState.Refreshing(it) } ?: UiState.Loading
 
-            val filter = _filter.value
             // A first load is retried quietly before it shows an error (#298).
             val result = if (previous == null) {
                 retryingFirstLoad { repository.library(status = filter) }
@@ -80,10 +102,11 @@ class LibraryViewModel @Inject constructor(
                 repository.library(status = filter)
             }
             _items.value = when (result) {
-                is ApiResult.Success ->
+                is ApiResult.Success -> {
+                    shownFilter = filter
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
-                // A failed refresh keeps the shelf that is on screen.
-                is ApiResult.Failure -> previous?.let { UiState.Content(it) } ?: UiState.Error(result)
+                }
+                is ApiResult.Failure -> afterFailure(previous, sameFilter = shownFilter == filter, result)
             }
         }
     }
@@ -103,8 +126,14 @@ class LibraryViewModel @Inject constructor(
             // Queued is a success for the purposes of the undo snackbar: the
             // row is gone locally and the removal will reach the server. Only a
             // refusal puts it back.
-            if (repository.removeFromLibrary(item.id) is OfflineRepository.Written.Failed) {
+            val written = repository.removeFromLibrary(
+                item.id,
+                UsageEvent.MediaType.of(item.title.titleType.value),
+                wasOnWatchlist = item.status == WatchlistItemResponse.Status.WATCHLIST,
+            )
+            if (written is OfflineRepository.Written.Failed) {
                 _items.value = UiState.Content(before)
+                _actionFailure.value = written.failure
             }
         }
     }
@@ -114,6 +143,17 @@ class LibraryViewModel @Inject constructor(
      * selecting. Held here rather than in the screen so a rotation keeps it.
      */
     private val _selection = MutableStateFlow<Set<Long>?>(null)
+
+    /**
+     * A removal or status change the server refused (#367). The rows go
+     * back, so this is what tells the user to try again; once per batch.
+     */
+    private val _actionFailure = MutableStateFlow<ApiResult.Failure?>(null)
+    val actionFailure: StateFlow<ApiResult.Failure?> = _actionFailure.asStateFlow()
+
+    fun dismissActionFailure() {
+        _actionFailure.value = null
+    }
     val selection: StateFlow<Set<Long>?> = _selection.asStateFlow()
 
     /** A long press: start selecting, with that title ticked. */
@@ -160,9 +200,25 @@ class LibraryViewModel @Inject constructor(
             val update = UpdateWatchlistItem(status = UpdateWatchlistItem.Status.valueOf(status.status.name))
             var refused = false
             for (item in changing) {
-                if (repository.updateLibraryItem(item.id, update) is OfflineRepository.Written.Failed) refused = true
+                val written = repository.updateLibraryItem(
+                    item.id, update, UsageEvent.MediaType.of(item.title.titleType.value), UsageEvent.AddSource.LIBRARY,
+                )
+                if (written is OfflineRepository.Written.Failed) {
+                    if (!refused) _actionFailure.value = written.failure
+                    refused = true
+                }
             }
             if (refused) refresh()
         }
+    }
+
+    internal companion object {
+        /**
+         * What a failed load leaves on screen. A quiet reload of the same
+         * filter keeps the titles already shown; a new filter must not show
+         * the previous filter's titles under its chip, so it shows the error.
+         */
+        fun <T> afterFailure(previous: T?, sameFilter: Boolean, failure: ApiResult.Failure): UiState<T> =
+            if (previous != null && sameFilter) UiState.Content(previous) else UiState.Error(failure)
     }
 }

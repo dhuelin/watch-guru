@@ -12,30 +12,87 @@ platforms: Android derives them from its route patterns (`ScreenNames.kt`),
 iOS lists them in `ScreenName` (`UsageAnalytics.swift`), and both apps' unit
 tests check them against this list: `home`, `search`, `library`, `friends`,
 `profile`, `title`, `quizzes`, `quiz`, `quiz/new`, `friends/user`,
-`friends/people`, `friends/edit`, `friends/recommendations`, `history`,
+`friends/people`, `friends/edit`, `friends/recommendations`, `friends/likes`,
+`friends/likers`, `history`,
 `stats`, `server`, `trakt`, `plex-account`, `import`, `notifications`,
 `my-services`. Never an id, a handle or a title.
 
-**Events**, with no parameters other than the ones named:
+**Events.** The same names and parameters on both apps (`UsageEvent.kt`,
+`UsageAnalytics.Event`); both apps' unit tests check the names against the
+list below. A parameter is only ever a fixed word, a count bucket or a
+rating: never a title, an id, a search term or a handle. Buckets: results
+`0` / `1-5` / `6+`; counts `0` / `1-10` / `11-50` / `51-200` / `200+`.
 
-| Event | When |
-|---|---|
-| `login` (Google's standard event, `method` = `google` or `apple`) | A sign-in that reached the backend |
-| `title_added` | A title added to the library, sent or queued offline |
-| `episode_watched` | One episode marked: Up Next, a title screen, a swipe; on Android also the home-screen widget (on iOS the widget writes without the app, so its marks are not counted) |
-| `episodes_caught_up` | "Mark everything up to here" |
-| `film_watched` | A film logged |
-| `quiz_completed` / `quiz_published` | A quiz answered / written |
-| `recommendation_sent` | A title recommended to followers |
-| `user_followed` | A follow (or follow request) sent |
-| `taste_setup_started` / `taste_setup_finished` / `taste_setup_skipped` | The swipe taste setup opened / closed from its summary / skipped from its welcome screen. No titles or verdicts are sent |
-| `share_card` (`card_type` = `stats`, `favourites` or `log`) | A share card handed to the target picked in the share sheet (#257); a cancelled sheet is not counted, a target that loads the image twice may count twice. Never which title or whose favourites |
+| Event | When | Parameters |
+|---|---|---|
+| `sign_up` (Google's standard) | The sign-in that created the account (the server says so in `newAccount`) | `method` = `google` / `apple` / `email` |
+| `login` (Google's standard) | Any other sign-in that reached the backend | `method` |
+| `title_added` | A title added to the library, sent or queued offline | `media_type` = `tv` / `movie` |
+| `watchlist_added` | A title put on the Watchlist: a plain add, a quick "Watchlist", or a status change to it | `media_type`, `source` = `search` / `details` / `library` / `recommendation` / `friend` |
+| `watchlist_removed` / `title_removed` | A title taken out of the library, from the Watchlist / from any other status | `media_type` |
+| `episode_watched` | One episode marked | `source` = `up_next` (a button), `swipe` (a swipe on an Up Next row), `details` (a title screen), `widget` (Android's widget; on iOS the widget writes without the app, so its marks are not counted) |
+| `episodes_caught_up` | "Mark everything up to here" | – |
+| `season_watched` | "Mark season" | – |
+| `film_watched` | A film logged | – |
+| `episode_unwatched` / `film_unwatched` | An explicit unwatch: an episode unticked on a title screen, or a viewing deleted from History. An undo is not counted | – |
+| `title_rated` | A rating set | `rating` = `1`…`10` |
+| `search` (Google's standard, **without** `search_term`) | A search answered (debounced as the person types) | `results` bucket |
+| `search_result_opened` | A search result opened, once per result per search; not a trending title | `media_type`, `position` = `1`…`9`, `10+` |
+| `where_to_watch_opened` | "See all watch options" tapped | `provider` = `justwatch` (TMDB has one page per title, not a link per service) |
+| `import_started` / `import_finished` / `import_failed` | A file matched / written / refused part-way | `source` = `tv_time` / `letterboxd` / `imdb` / `netflix` / `csv`; `item_count` bucket on finish (not Google's reserved `items`) |
+| `service_connected` / `service_disconnected` | Plex, Plex account, Jellyfin, Emby or Trakt | `service` = `plex` / `plex_account` / `jellyfin` / `emby` / `trakt` |
+| `sync_run` | A sync the person started ("Sync now", "Full sync") finished. Scheduled syncs run on the server and are not counted | `service`, `kind` = `now` / `full`, `added` bucket or `background` |
+| `taste_setup_started` / `taste_setup_finished` / `taste_setup_skipped` | The swipe taste setup opened / closed from its summary / skipped from its welcome screen | – |
+| `taste_swipe` | Each swipe in the taste setup ("Still watching?" is not a second one) | `verdict` = `seen` / `want` / `no` / `skip` |
+| `quiz_completed` / `quiz_published` | A quiz answered / written | – |
+| `recommendation_sent` | A title recommended to followers | – |
+| `recommendation_opened` | A recommendation from someone opened | `source` = `friend` (`app` is kept for suggestions the app makes itself, none yet) |
+| `user_followed` | A follow (or follow request) sent | – |
+| `share` (Google's standard, without an item id) | A link handed to the target picked in the share sheet | `content_type` = `title` / `profile` / `list` (`title` is iOS only for now: Android has no title share yet) |
+| `share_card` | A share card handed to the target picked in the share sheet (#257) | `card_type` = `stats` / `favourites` / `log` / `monthly_wrap` |
+| `notification_opened` | The app opened from a push (iOS only until Android has push, #37) | `type` = `new_episode` / `other` |
+| `settings_changed` | Region, streaming services, notifications changed. The app language is the system's setting, so it is a user property instead | `setting` = `region` / `streaming_services` / `notifications` |
+| `error_shown` | An error the person saw, counted each time it shows (a screen that fails twice counts twice) | `area` = `sign_in`, `sync`, `import`, `network` (a screen that could not load) |
+| `tip_shown` / `tip_closed` | A one-time tip for a hidden gesture (#336) on screen for the first time / gone for good, closed or because its gesture was used while it showed. A gesture found before its tip showed counts nothing | `tip` = `episodes` / `library`; on `tip_closed` also `reason` = `closed` / `used` |
+
+`source` is used by several events with different words; in a GA4
+custom dimension it is one dimension, so read it filtered by event name.
+
+A cancelled share sheet is not a share; a target that loads the item twice
+may count twice.
+
+**Not sent: `logout` and `account_deleted`.** Signing out resets the
+analytics id (below), and Firebase's reset deletes events still waiting on
+the device, so an event logged a moment before would almost never arrive.
+Account deletions can be read from the backend instead.
+
+**User properties**, set whenever the app learns them; Firebase sends the
+last value with every later event:
+
+| Property | Value | Set from |
+|---|---|---|
+| `library_size` | count bucket | the all-time Stats totals, on both |
+| `connected_services` | `none`, the one service, or `several` | every connection status the app reads, kept on the device (cleared on sign-out) so one screen's answer does not overwrite another's |
+| `onboarded` | `yes` / `no` | the taste profile |
+| `friends` | count bucket of the people the user follows | the Friends status |
+| `app_language` | the language the screens are in (`en`, `de`, …) | each launch |
+
+Firebase forgets user properties when its data is reset (consent withdrawn,
+sign-out), so both apps keep this launch's values and set them again once
+consent allows collection; after sign-out only `app_language` is kept.
+
+**Sign-ins wait for consent.** On a fresh install the consent step runs only
+after sign-in, so a `sign_up` or `login` logged at once would land while
+collection is still off. Both apps hold it (and a sign-in error) until this
+launch's consent step answers, then send it if the answer allows analytics
+and drop it if not.
 
 The offline writes are counted where they happen (`OfflineRepository`,
 `OfflineClient`), so a mark from Up Next, a title screen and a swipe all count,
 and a replay of a queued write is not counted twice. The social ones are
 counted in `SocialRepository` / `WatchGuruClient` after the server accepted
-them.
+them; connections, syncs and settings in `WatchGuruRepository` /
+`WatchGuruClient`.
 
 Firebase adds its own automatic events (`first_open`, `session_start`,
 `app_update` and so on). Its automatic screen reporting is off on both
@@ -47,7 +104,7 @@ On iPad, Up Next shows the first series beside the list without being asked,
 so iPad reports a `title` view that phones and Android only report on a tap.
 
 **Never sent:** a user id, the account, an email, search terms, which title or
-episode, a handle. No `setUserId` call exists, and the app-instance id is reset
+episode, a handle, an exact count. No `setUserId` call exists, and the app-instance id is reset
 on sign-out and when a session expires (`resetAnalyticsData`), so on a shared
 device one person's use is not counted as another's.
 
@@ -99,8 +156,8 @@ is Firebase's app-instance id, which the reset above and sign-out delete.
 
 Because of this, people in the EEA who decline are not in the numbers at all,
 and on a fresh install nothing is counted before the consent step, which runs
-after sign-in: a new user's first sign-in is not counted, only later ones. Read the reports
-with that in mind.
+after sign-in. The sign-in itself is held until then (above), so a new user's
+`sign_up` is still counted when they agree. Read the reports with that in mind.
 
 ## Debug builds send nothing
 
@@ -154,6 +211,65 @@ launch arguments. A TestFlight build cannot take launch arguments; the
 
 The same Firebase project is the one #37 (Android push through FCM) needs.
 
+## Reading the numbers (#322)
+
+Three sources, each answering something the others can't:
+
+| Source | Counts | Where |
+|---|---|---|
+| Backend database | **Every** account: sign-ups, active accounts, what gets tracked. The true totals. | `tools/stats.sh` |
+| Firebase / GA4 | Only people who allowed analytics (many EEA users decline), but shows *how* the app is used: screens, funnels, retention, the events above. | [Looker Studio report](#the-looker-studio-report-once) or the [GA4 console](https://analytics.google.com) |
+| Stores | Installs, uninstalls, ratings, crashes and ANRs. | [Play Console](https://play.google.com/console) → Statistics and Android vitals; [App Store Connect](https://appstoreconnect.apple.com) → Analytics |
+
+### Key metrics, weekly
+
+- **Sign-ups** (backend): is anyone arriving? Compare with store installs to
+  see how many install but never sign in.
+- **Active accounts, 7 and 30 days** (backend): the real audience. 7 ÷ 30 is
+  how sticky the app is; under about 20 % means people try it and leave.
+- **Episodes and films marked watched per week, by how** (backend): manual marks are the
+  core habit; imports and syncs show which switcher paths work.
+- **New-user funnel** (GA4: `sign_up` → `taste_setup_finished` →
+  `episode_watched` or `film_watched`): where new people drop out.
+- **Retention D1 / D7 / D30** (GA4 cohort): whether changes make people stay.
+- **Crash-free users** (Crashlytics, vitals): should stay above 99.5 %.
+
+### Backend totals: `tools/stats.sh`
+
+`GET /api/v1/admin/stats` returns totals and an eight-week table, never a row
+about one person. No app account can read it: it needs the key in the
+`X-Watch-Guru-Admin-Key` header, and without it (or with no key configured)
+it is a 404. "Active" means the app renewed its session, which it does at
+every launch.
+
+Once:
+
+1. `openssl rand -base64 36` and set it on Fly:
+   `fly secrets set WATCH_GURU_ADMIN_STATS_KEY='<key>' -a watch-guru-api`
+   (it reaches production with the next deploy from `main`).
+2. On the Mac, keep it in the Keychain:
+   `security add-generic-password -s watch-guru-admin-stats -a "$USER" -w '<key>'`
+
+Then `tools/stats.sh` prints the summary, `tools/stats.sh --json` the JSON.
+
+### The Looker Studio report (once)
+
+GA4's own reports work, but one page with the key charts is quicker to read:
+
+1. [Looker Studio](https://lookerstudio.google.com) → **Create → Report** →
+   **Google Analytics** connector → the Watch Guru property.
+2. Add: a scorecard row (Active users, New users, Engagement rate, Event
+   count), a time series of Active users by day, a table of **Event name ×
+   Event count** filtered to the events above, a bar chart of **Screen
+   class** by views, and a funnel (Explore in GA4 if Looker's free funnel
+   chart is missing) of `sign_up` → `taste_setup_finished` → `episode_watched`.
+3. Set the date range to "Last 28 days" with comparison to the previous period
+   and share it with nobody else.
+
+GA4 keeps event data for 2 months (see "Setting it up"), so the report shows at
+most that far back; BigQuery export (free sandbox) would keep more if that ever
+matters.
+
 ## Store forms
 
 No answer changes, only the reasons, which are in
@@ -163,3 +279,35 @@ the app-instance id (Device or other IDs / Device ID) and approximate location
 were already declared for Analytics because of the ads SDK. Firebase processes
 on Watch Guru's behalf, so on Play it is "collected", not "shared"; on Apple it
 is not linked to the user and not tracking.
+
+## Crash reports
+
+Firebase Crashlytics in both apps (#326), same Firebase project, release builds
+only (debug builds have no Firebase config, as above).
+
+- **On by default, with a way out** (decided 2026-12, #326). A report holds
+  the stack trace, app version, device model, OS and the Firebase installation
+  id, never an account, title or anything typed, so it does not wait for the ad
+  consent form. Legal basis: legitimate interest (GDPR Art. 6(1)(f)). Known
+  residual risk: a strict reading of ePrivacy Art. 5(3) / §25 TDDDG may not
+  count the installation id as strictly necessary; revisit if an authority or
+  a user objects. When Analytics consent is given, Crashlytics also attaches
+  Analytics breadcrumbs (screen and event names, which here carry no titles). Settings → **Share crash reports** turns it off and deletes unsent
+  reports (`CrashReporting` on both platforms; the switch is stored on the
+  device). Collection starts off in the Info.plist / manifest and is switched
+  on from the stored choice at launch, so a person who said no never sends one.
+- **Non-fatal reports** for answers that should never happen: a 5xx from the
+  backend other than 502/503 (`api.server`, with the status) and a response the
+  app could not decode (`api.decoding`, status 0 on both platforms). Custom
+  keys `api_kind` and `api_status`; one issue per kind. Nothing from the
+  request or response body is attached.
+- **Readable stack traces.** Android: the Crashlytics Gradle plugin uploads the
+  R8 mapping file of every release build. iOS: `tools/upload-ios-dsyms.sh`
+  uploads the archive's dSYMs after the archive (Release iOS workflow,
+  `verify-archive`); it never fails a build.
+- **Where to look:** Firebase console → Crashlytics. Turn on the e-mail alerts
+  for new issues and regressions (Project settings → Integrations, or the
+  bell in Crashlytics) once, by hand.
+- **Store forms:** Play Data safety adds *Crash logs* (collected, not shared,
+  optional); App Privacy adds *App Functionality* to Crash Data. See
+  [STORE-LISTING.md](STORE-LISTING.md) and [APP-STORE-LISTING.md](APP-STORE-LISTING.md).

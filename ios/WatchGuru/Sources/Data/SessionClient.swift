@@ -22,12 +22,98 @@ actor SessionClient {
     /// Also the account-creation call: the backend provisions a user the first
     /// time it sees a valid token from a trusted issuer.
     /// - Parameter nonce: the raw nonce whose SHA-256 the token carries.
-    func exchange(providerToken: String, nonce: String) async throws(APIFailure) -> Tokens {
-        try await run {
-            try await AuthenticationAPI.createSession(
+    /// - Returns: the session, and whether this sign-in created the account
+    ///   (analytics counts a sign-up then, docs/ANALYTICS.md). A backend that
+    ///   predates the flag reports no new account.
+    func exchange(providerToken: String, nonce: String) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+        var newAccount = false
+        let tokens = try await run {
+            let response = try await AuthenticationAPI.createSession(
                 exchangeToken: ExchangeToken(nonce: nonce, providerToken: providerToken),
                 apiConfiguration: $0
             )
+            newAccount = response.newAccount ?? false
+            return response
+        }
+        return (tokens, newAccount)
+    }
+
+    // MARK: Email and password (#213)
+
+    /// Starts signing up: the server mails a code, and nothing else happens
+    /// until it comes back through ``verifyEmail(email:code:)``.
+    func signUp(email: String, password: String) async throws(APIFailure) {
+        try await call {
+            try await AuthenticationAPI.signUpWithPassword(
+                passwordCredentials: PasswordCredentials(email: email, password: password),
+                apiConfiguration: $0
+            )
+        }
+    }
+
+    /// Finishes signing up with the mailed code.
+    func verifyEmail(email: String, code: String) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+        try await session {
+            try await AuthenticationAPI.verifyEmail(
+                verifyEmail: VerifyEmail(code: code, email: email),
+                apiConfiguration: $0
+            )
+        }
+    }
+
+    func signIn(email: String, password: String) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+        try await session {
+            try await AuthenticationAPI.signInWithPassword(
+                passwordCredentials: PasswordCredentials(email: email, password: password),
+                apiConfiguration: $0
+            )
+        }
+    }
+
+    /// Mails a code to set a new password, if the address has an account. The
+    /// answer is the same either way.
+    func requestPasswordReset(email: String) async throws(APIFailure) {
+        try await call {
+            try await AuthenticationAPI.requestPasswordReset(
+                passwordResetRequest: PasswordResetRequest(email: email),
+                apiConfiguration: $0
+            )
+        }
+    }
+
+    /// Sets a new password with the mailed code; every other session ends.
+    func resetPassword(email: String, code: String, password: String) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+        try await session {
+            try await AuthenticationAPI.resetPassword(
+                passwordReset: PasswordReset(code: code, email: email, password: password),
+                apiConfiguration: $0
+            )
+        }
+    }
+
+    private func session(
+        _ operation: (WatchGuruAPIAPIConfiguration) async throws -> SessionResponse
+    ) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+        var newAccount = false
+        let tokens = try await run {
+            let response = try await operation($0)
+            newAccount = response.newAccount ?? false
+            return response
+        }
+        return (tokens, newAccount)
+    }
+
+    private func call(
+        _ operation: (WatchGuruAPIAPIConfiguration) async throws -> Void
+    ) async throws(APIFailure) {
+        do {
+            try await operation(configuration)
+        } catch let error as ErrorResponse {
+            throw WatchGuruClient.failure(for: error)
+        } catch let error as URLError {
+            throw WatchGuruClient.failure(for: error)
+        } catch {
+            throw .unexpected(status: nil, message: error.localizedDescription)
         }
     }
 
@@ -42,6 +128,12 @@ actor SessionClient {
                 apiConfiguration: $0
             )
         }
+    }
+
+    /// The app versions the backend still serves (#327); nil when it can't be
+    /// read, which never blocks the app.
+    func appConfig() async -> AppConfigResponse? {
+        try? await AppConfigControllerAPI.getAppConfig(apiConfiguration: configuration)
     }
 
     /// Ends the session server-side.

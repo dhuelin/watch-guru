@@ -17,6 +17,7 @@ import WatchGuruAPI
 struct WhereToWatchView: View {
 
     let offers: [AvailabilityResponse]
+    @Environment(\.openURL) private var openURL
     let checkedAt: Date?
     /// The profile's country code, or nil while it is not known.
     var region: String?
@@ -67,8 +68,14 @@ struct WhereToWatchView: View {
                 }
 
                 if let link = WatchOffers.link(offers) {
-                    Link("See all watch options", destination: link)
-                        .font(.subheadline)
+                    // A button that opens the link, so the tap can be counted.
+                    Button("See all watch options") {
+                        UsageAnalytics.log(.whereToWatchOpened(.justwatch))
+                        openURL(link)
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.subheadline)
+                    .accessibilityAddTraits(.isLink)
                 }
 
                 RegionCaption(region: region)

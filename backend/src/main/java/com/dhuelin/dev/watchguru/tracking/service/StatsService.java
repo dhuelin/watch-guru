@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.tracking.service;
 
+import com.dhuelin.dev.watchguru.catalog.domain.Anime;
 import com.dhuelin.dev.watchguru.catalog.translation.CatalogText;
 import com.dhuelin.dev.watchguru.common.NotFoundException;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
@@ -44,6 +45,32 @@ public class StatsService {
         this.items = items;
         this.users = users;
         this.text = text;
+    }
+
+    /** Titles a monthly wrap names. */
+    private static final int WRAP_TITLES = 3;
+
+    /**
+     * Last calendar month where the user is (#257), whatever today is: the
+     * apps decide when to show it.
+     */
+    @Transactional(readOnly = true)
+    public MonthlyWrap lastMonth(Long userId) {
+        AppUser user = users.findById(userId).orElseThrow(() -> NotFoundException.of("User", userId));
+        LocalDate first = LocalDate.now(user.zone()).withDayOfMonth(1).minusMonths(1);
+        Instant from = first.atStartOfDay(user.zone()).toInstant();
+        Instant to = first.plusMonths(1).atStartOfDay(user.zone()).toInstant();
+
+        List<Object[]> totals = events.totalsBetween(userId, from, to);
+        Object[] row = totals.isEmpty() ? new Object[] {0L, 0L, 0L, 0L} : totals.get(0);
+        List<Object[]> top = events.topTitlesBetween(userId, from, to, PageRequest.of(0, WRAP_TITLES));
+        text.prefetchTitleIds(top.stream().map(r -> asLong(r[0])).toList());
+        List<MonthlyWrap.Title> titles = top.stream()
+                .map(r -> new MonthlyWrap.Title(asLong(r[0]), text.titleName(asLong(r[0]), (String) r[1]),
+                        (String) r[2], asLong(r[3])))
+                .toList();
+        return new MonthlyWrap(first.getYear(), first.getMonthValue(),
+                asLong(row[0]), asLong(row[1]), asLong(row[2]), asLong(row[3]), titles);
     }
 
     /** The profile's figures strip, without the rest of the statistics (#258). */
@@ -119,7 +146,8 @@ public class StatsService {
                 toMonthBuckets(events.monthlyTotals(userId, monthlyFrom)),
                 toDayBuckets(events.dailyTotals(userId, user.getTimeZone(),
                         LocalDate.now(user.zone()).minusDays(DAYS_OF_ACTIVITY - 1L)
-                                .atStartOfDay(user.zone()).toInstant())));
+                                .atStartOfDay(user.zone()).toInstant())),
+                animeBucket(events.animeTotals(userId, from, Anime.ANIMATION_GENRE, Anime.LANGUAGE)));
     }
 
     /**
@@ -192,6 +220,12 @@ public class StatsService {
                 .map(row -> new WatchStats.Bucket(
                         text.genreName(asLong(row[0]), (String) row[1]), asLong(row[2]), asLong(row[3])))
                 .toList();
+    }
+
+    /** The one row of {@code [viewings, minutes]}; none at all reads as zero. */
+    private static WatchStats.Bucket animeBucket(List<Object[]> rows) {
+        Object[] row = rows.isEmpty() ? new Object[] {0L, 0L} : rows.get(0);
+        return new WatchStats.Bucket("anime", asLong(row[0]), asLong(row[1]));
     }
 
     private static List<WatchStats.MonthBucket> toMonthBuckets(List<Object[]> rows) {

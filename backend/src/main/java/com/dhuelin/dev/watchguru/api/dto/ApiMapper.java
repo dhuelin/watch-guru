@@ -1,6 +1,8 @@
 package com.dhuelin.dev.watchguru.api.dto;
 
+import com.dhuelin.dev.watchguru.catalog.domain.Anime;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
+import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.tracking.service.EpisodeListService;
 import com.dhuelin.dev.watchguru.tracking.service.SeriesProgressCounts;
@@ -84,9 +86,20 @@ public class ApiMapper {
                         s.providerId(), s.titleType(), s.title(), s.originalTitle(),
                         s.releaseDate(), s.overview(), images.poster(s.posterPath()),
                         s.voteAverage(), s.voteCount(),
-                        toLibraryEntry(byProviderTitle.get(providerKey(s.titleType(), s.providerId())))))
+                        toLibraryEntry(byProviderTitle.get(providerKey(s.titleType(), s.providerId()))),
+                        Anime.is(s.genreProviderIds(), s.originalLanguage())))
                 .toList();
         return new Responses.SearchResponse(hits, page.page(), page.totalPages(), page.totalResults());
+    }
+
+    /** Last month in one card (#257). */
+    public Responses.MonthlyWrapResponse toMonthlyWrap(com.dhuelin.dev.watchguru.tracking.service.MonthlyWrap wrap) {
+        return new Responses.MonthlyWrapResponse(wrap.year(), wrap.month(), wrap.minutes(), wrap.films(),
+                wrap.episodes(), wrap.titles(),
+                wrap.topTitles().stream()
+                        .map(t -> new Responses.WrapTitleResponse(t.titleId(), t.name(), images.poster(t.posterPath()),
+                                t.minutes()))
+                        .toList());
     }
 
     /** One card of the taste deck. */
@@ -167,7 +180,8 @@ public class ApiMapper {
                 genres,
                 offers,
                 checkedAt,
-                toLibraryEntry(item));
+                toLibraryEntry(item),
+                Anime.is(title));
     }
 
     private static Responses.LibraryEntry toLibraryEntry(WatchlistItem item) {
@@ -215,11 +229,15 @@ public class ApiMapper {
                 progress);
     }
 
-    public Responses.SeriesProgress toSeriesProgress(SeriesProgressCounts counts) {
+    /** @param next the episode to watch next, or null for none */
+    public Responses.SeriesProgress toSeriesProgress(SeriesProgressCounts counts,
+                                                     EpisodeRepository.AiredEpisode next) {
         return new Responses.SeriesProgress(
                 (int) counts.watchedEpisodes(),
                 (int) counts.airedEpisodes(),
-                counts.percentComplete());
+                counts.percentComplete(),
+                next == null ? null : next.seasonNumber(),
+                next == null ? null : next.episodeNumber());
     }
 
     public Responses.EpisodeResponse toEpisode(Episode episode, boolean watched, int watchCount) {
@@ -352,6 +370,22 @@ public class ApiMapper {
                 event.getId(),
                 viewing.likes().count(),
                 viewing.likes().liked());
+    }
+
+    /** A like on one of the caller's viewings. Call {@link #prefetchEvents} first for a list. */
+    public Responses.LikeActivityResponse toLikeActivity(Responses.SocialUserResponse person, WatchEvent event,
+                                                         java.time.Instant likedAt) {
+        Title title = event.getTitle();
+        return new Responses.LikeActivityResponse(
+                person,
+                event.getId(),
+                title.getId(),
+                title.getTitleType(),
+                text.titleName(title),
+                images.poster(title.getPosterPath()),
+                event.getEpisode() == null ? null : event.getEpisode().code(),
+                event.getEpisode() == null ? null : text.episodeName(event.getEpisode()),
+                likedAt);
     }
 
     /** One recommendation. Call {@link CatalogText#prefetch} with the titles first for a list. */

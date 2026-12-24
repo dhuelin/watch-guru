@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -20,15 +20,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,9 +54,9 @@ import dev.huelin.watchguru.ui.theme.WatchGuruTheme
 /**
  * The screen shown when there is no usable token: the app's welcome.
  *
- * Deliberately sparse. There is nothing to configure and no account to create
- * -- the first valid token provisions one -- so the only thing to do here is
- * sign in. What it does have is the brand: this is the first screen anyone
+ * Deliberately sparse. There is nothing to configure, and Apple and Google
+ * need no account to be created first, so the only thing to do here is sign
+ * in; email and password (#213) opens its own dialog. What it does have is the brand: this is the first screen anyone
  * sees, so it leads with the logo, not a stock icon.
  *
  * Always dark, whatever the appearance setting. The logo is drawn for a dark
@@ -71,6 +72,8 @@ fun SignInScreen(
     onSignInWithApple: (() -> Unit)?,
     modifier: Modifier = Modifier,
     appleSigningIn: Boolean = false,
+    /** Opens the email and password dialog (#213). */
+    onSignInWithEmail: (() -> Unit)? = null,
 ) {
     WatchGuruTheme(darkTheme = true, dynamicColor = false) {
         val colors = MaterialTheme.colorScheme
@@ -146,9 +149,9 @@ fun SignInScreen(
                                 .padding(top = 10.dp),
                         )
                         val highlights = listOf(
-                            Icons.Filled.CheckCircle to R.string.welcome_highlight_up_next,
+                            Icons.Filled.PlayCircle to R.string.welcome_highlight_up_next,
                             Icons.Filled.LiveTv to R.string.welcome_highlight_where,
-                            Icons.Filled.Group to R.string.welcome_highlight_friends,
+                            Icons.Filled.Groups to R.string.welcome_highlight_friends,
                         )
                         if (stackHighlights) {
                             Column(
@@ -200,6 +203,25 @@ fun SignInScreen(
                         enabled = state != AuthState.SigningIn,
                         onClick = onSignIn,
                     )
+
+                    // For people without Apple or Google, or who would
+                    // rather not use them (#213). Quieter than the two above.
+                    if (onSignInWithEmail != null) {
+                        TextButton(
+                            onClick = onSignInWithEmail,
+                            enabled = state != AuthState.SigningIn,
+                            colors = ButtonDefaults.textButtonColors(contentColor = colors.onBackground),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                                .heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_continue_with_email),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                    }
 
                     if (state is AuthState.Failed) {
                         Text(

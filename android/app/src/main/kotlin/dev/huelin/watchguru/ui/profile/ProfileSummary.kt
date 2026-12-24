@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.api.models.WatchStats
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.theme.card
 import java.text.NumberFormat
@@ -142,9 +145,9 @@ private fun StripRows(
 @Composable
 fun DiaryRow(event: WatchEventResponse, onOpenTitle: (Long) -> Unit) {
     val local = event.watchedAt.atZoneSameInstant(ZoneId.systemDefault())
-    val month = local.format(DateTimeFormatter.ofPattern("MMM", Locale.getDefault())).uppercase(Locale.getDefault())
+    val month = local.format(DateTimeFormatter.ofPattern("MMM", LocalLocale.current.platformLocale)).uppercase(LocalLocale.current.platformLocale)
     val detail = listOfNotNull(
-        event.episodeCode?.let { code -> listOfNotNull(code, event.episodeName).joinToString(" · ") }
+        event.episodeCode?.let { code -> listOfNotNull(EpisodePlace.short(code, LocalResources.current), event.episodeName).joinToString(" · ") }
             ?: stringResource(R.string.profile_diary_film),
         stringResource(R.string.social_feed_rewatch).takeIf { event.rewatch },
     ).joinToString(" · ")

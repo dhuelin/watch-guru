@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 import WatchGuruAPI
 
 struct LibraryView: View {
@@ -31,9 +32,13 @@ struct LibraryView: View {
     @State private var openedFromPreview = false
     /// The search box's text; filters the loaded library on the phone (#228).
     @State private var query = ""
+    /// The Anime chip (#263): narrows what is loaded, like the search box.
+    @State private var animeOnly = false
     @AppStorage(LibrarySort.storageKey) private var sort = LibrarySort.recentlyAdded
     /// The title whose "Add to list" sheet is open (#256).
     @State private var addingToList: AddToListTarget?
+    /// The one-time tip about touching and holding a title (#336).
+    @State private var holdTipAvailable = false
 
     var body: some View {
         Group {
@@ -64,7 +69,22 @@ struct LibraryView: View {
             seenWatchRevision = session.watchRevision
             await model.load()
         }
+        // A visit towards the tip, once there is a title to hold.
+        .task(id: hasTitles) {
+            if hasTitles { await GestureTips.countVisit(.library) }
+        }
+        .gestureTip(LibraryHoldTip(), name: .library, isShown: $holdTipAvailable)
         .screenView(.library)
+    }
+
+    private var hasTitles: Bool {
+        model?.state.value?.isEmpty == false
+    }
+
+    /// Not while selecting, which is what part of it teaches, and not over
+    /// a search with nothing to hold.
+    private var showsHoldTip: Bool {
+        holdTipAvailable && !selecting && hasTitles && query.isEmpty
     }
 
     @ViewBuilder
@@ -80,13 +100,15 @@ struct LibraryView: View {
         // rows are a List of their own, with the chips as its first row.
         Group {
             if let items = model.state.value, layout == .list {
-                let shown = sort.arranged(items, query: query)
+                let shown = sort.arranged(items, query: query, animeOnly: animeOnly)
                 rows(shown, model: model)
                     // Over the same list, so typing never swaps containers
                     // and the bar keeps its state.
                     .overlay {
                         if shown.isEmpty && !query.isEmpty {
                             ContentUnavailableView.search(text: query)
+                        } else if shown.isEmpty && animeOnly {
+                            noAnime
                         }
                     }
             } else {
@@ -94,10 +116,19 @@ struct LibraryView: View {
                     // Lazy, so the posters below the fold still load as they scroll in.
                     LazyVStack(alignment: .leading, spacing: 0) {
                         filterChips(model)
+                        if showsHoldTip {
+                            TipView(LibraryHoldTip())
+                                .padding(.horizontal)
+                                .padding(.bottom, 8)
+                                .onAppear { GestureTips.shown(.library) }
+                        }
                         if let items = model.state.value {
-                            let shown = sort.arranged(items, query: query)
+                            let shown = sort.arranged(items, query: query, animeOnly: animeOnly)
                             if shown.isEmpty && !query.isEmpty {
                                 ContentUnavailableView.search(text: query)
+                                    .padding(.top, 40)
+                            } else if shown.isEmpty && animeOnly {
+                                noAnime
                                     .padding(.top, 40)
                             } else {
                                 shelf(shown, model: model)
@@ -171,11 +202,21 @@ struct LibraryView: View {
         .animation(.snappy(duration: 0.2), value: selecting)
         .sensoryFeedback(.selection, trigger: model.filter)
         .sensoryFeedback(.success, trigger: statusChanges)
+        // A refused bulk change (#367): the rows have gone back, and this
+        // says why, so the user knows to try again.
+        .alert(
+            Text(verbatim: model.actionFailure?.message ?? ""),
+            isPresented: Binding(get: { model.actionFailure != nil }, set: { if !$0 { model.actionFailure = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        }
         // A filter change hides ticked titles; acting on what cannot be seen
         // surprises, so a new filter starts a new selection, as in Photos.
         .onChange(of: model.filter) { selection = [] }
         // A search hides titles; acting on ticked ones out of sight surprises.
         .onChange(of: query) { selection = [] }
+        .onChange(of: animeOnly) { selection = [] }
+        .sensoryFeedback(.selection, trigger: animeOnly)
         .confirmationDialog(
             bulkRemovalQuestion(selection.count),
             isPresented: $confirmingBulkRemoval,
@@ -338,6 +379,14 @@ struct LibraryView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listSectionSeparator(.hidden)
+            if showsHoldTip {
+                // Like the chips: the section inset lines it up with the cards.
+                TipView(LibraryHoldTip())
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .onAppear { GestureTips.shown(.library) }
+            }
             ForEach(items, id: \.id) { item in
                 CardRow {
                     Button {
@@ -391,13 +440,16 @@ struct LibraryView: View {
     ) -> some ViewModifier {
         TitleContextMenu(isEnabled: !selecting, cornerRadius: cornerRadius) {
             let statuses = quickStatusMenuItems(current: QuickStatus(raw: item.status.rawValue)) { status in
+                holdUsed()
                 apply(status, to: [item.id], model: model)
             }
             return statuses + [
                 TitleMenuItem(title: String(localized: "Add to list"), systemImage: "text.badge.plus") {
+                    holdUsed()
                     addingToList = AddToListTarget(titleId: item.title.id, name: item.title.primaryTitle)
                 },
                 TitleMenuItem(title: String(localized: "Select"), systemImage: "checkmark.circle") {
+                    holdUsed()
                     selection = [item.id]
                     selecting = true
                 },
@@ -405,6 +457,7 @@ struct LibraryView: View {
                     title: String(localized: "Remove from library"), systemImage: "trash",
                     isDestructive: true, startsGroup: true
                 ) {
+                    holdUsed()
                     pendingRemoval = item
                 },
             ]
@@ -419,6 +472,12 @@ struct LibraryView: View {
                 overview: item.title.overview
             )
         }
+    }
+
+    /// A long-press action used: the tip about touching and holding is no
+    /// longer needed (#336).
+    private func holdUsed() {
+        LibraryHoldTip().invalidate(reason: .actionPerformed)
     }
 
     /// VoiceOver reaches what the long press offers directly, and hears
@@ -479,26 +538,56 @@ struct LibraryView: View {
         return Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: count)
     }
 
+    /// The library has titles, just no anime among them (under this status).
+    private var noAnime: some View {
+        ContentUnavailableView {
+            Label("No anime here yet", systemImage: "line.3.horizontal.decrease.circle")
+        } actions: {
+            Button("Show all") { animeOnly = false }
+        }
+    }
+
     private func filterChips(_ model: LibraryModel, margin: CGFloat = 16) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                FilterChip(title: Text("All"), isSelected: model.filter == nil) {
-                    model.filter = nil
-                }
-                ForEach(WatchlistControllerAPI.Status_listWatchlist.allCases, id: \.self) { status in
-                    FilterChip(title: Text(label(for: status)), isSelected: model.filter == status) {
-                        model.filter = status
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    FilterChip(title: Text("All"), isSelected: model.filter == nil) {
+                        model.filter = nil
+                    }
+                    .id(Self.chipId(nil))
+                    ForEach(WatchlistControllerAPI.Status_listWatchlist.allCases, id: \.self) { status in
+                        FilterChip(title: Text(label(for: status)), isSelected: model.filter == status) {
+                            model.filter = status
+                        }
+                        .id(Self.chipId(status))
+                    }
+                    // Not a status but beside them (#263): anime within whichever
+                    // status is chosen, turned on and off on its own.
+                    FilterChip(title: Text("Anime"), isSelected: animeOnly) {
+                        animeOnly.toggle()
                     }
                 }
+                // 4 rather than 8: each chip's tap area already reaches 4 pt
+                // beyond its capsule.
+                .padding(.vertical, 4)
             }
-            // 4 rather than 8: each chip's tap area already reaches 4 pt
-            // beyond its capsule.
-            .padding(.vertical, 4)
+            // Margins on the scroll content rather than padding, so the first
+            // chip lines up with the posters and the title yet still scrolls to
+            // the screen edge.
+            .contentMargins(.horizontal, margin, for: .scrollContent)
+            // The chips are rebuilt when the rows give way to the loading or
+            // empty state and back (a new filter loads from the placeholder,
+            // #369); they come back with the chosen chip in view rather than
+            // scrolled to the start.
+            .onAppear {
+                guard model.filter != nil else { return }
+                proxy.scrollTo(Self.chipId(model.filter), anchor: .center)
+            }
         }
-        // Margins on the scroll content rather than padding, so the first
-        // chip lines up with the posters and the title yet still scrolls to
-        // the screen edge.
-        .contentMargins(.horizontal, margin, for: .scrollContent)
+    }
+
+    private static func chipId(_ status: WatchlistControllerAPI.Status_listWatchlist?) -> String {
+        status.map { "chip-\($0.rawValue)" } ?? "chip-all"
     }
 
     /// One sentence per status rather than "Nothing %@": German declines what
@@ -633,7 +722,18 @@ private struct LibraryRow: View {
     private var middleLine: some View {
         if let progress = openProgress {
             HStack(spacing: 8) {
+                if let next = progress.nextPosition {
+                    Text(next.short)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.tint)
+                        .monospacedDigit()
+                        .fixedSize()
+                        .accessibilityLabel(next.spoken)
+                }
                 ProgressView(value: Double(progress.watchedEpisodes), total: Double(progress.airedEpisodes))
+                    // Room for the bar beside the place and the count at the
+                    // largest text sizes.
+                    .frame(minWidth: 24)
                     // The count beside it says the same in words.
                     .accessibilityHidden(true)
                 Text(verbatim: "\(progress.watchedEpisodes)/\(progress.airedEpisodes)")
@@ -724,11 +824,21 @@ private struct LibraryStatusCaption: View {
             .labelStyle(CompactLabelStyle())
 
             // Nil for films, which have no episode progress.
+            // Where they are, if a series is under way; the strip on the
+            // poster shows how far. Otherwise the count.
             if let progress = item.progress, item.status != .completed {
-                Text("\(progress.watchedEpisodes) of \(progress.airedEpisodes) watched")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                if let next = progress.nextPosition {
+                    Text(next.short)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .accessibilityLabel(next.spoken)
+                } else {
+                    Text("\(progress.watchedEpisodes) of \(progress.airedEpisodes) watched")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
             }
         }
     }
@@ -742,5 +852,18 @@ private struct CompactLabelStyle: LabelStyle {
             configuration.icon
             configuration.title.lineLimit(1)
         }
+    }
+}
+
+extension SeriesProgress {
+    /// Where somebody is in a series, as the episode Up Next offers (#289):
+    /// "S2 E5" to read, "Up Next: season 2, episode 5" to hear. Nil when the
+    /// server sent none (not being watched, caught up, or an older server).
+    var nextPosition: (short: String, spoken: String)? {
+        guard let season = nextSeasonNumber, let episode = nextEpisodeNumber else { return nil }
+        return (
+            String(localized: "S\(season) E\(episode)"),
+            String(localized: "Up Next: season \(season), episode \(episode)")
+        )
     }
 }

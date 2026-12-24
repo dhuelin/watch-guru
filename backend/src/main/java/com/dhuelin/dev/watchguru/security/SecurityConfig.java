@@ -77,6 +77,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         // The spec describes the API; it is not a way into it.
+                        // Served only with WATCH_GURU_API_DOCS_ENABLED=true
+                        // (off in production), so these are 404 there.
                         .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
                             .permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
@@ -87,7 +89,8 @@ public class SecurityConfig {
                         // otherwise. Requiring a bearer token to obtain a
                         // bearer token would be circular.
                         .requestMatchers(HttpMethod.POST,
-                                "/api/v1/auth/session", "/api/v1/auth/refresh", "/api/v1/auth/logout")
+                                "/api/v1/auth/session", "/api/v1/auth/refresh", "/api/v1/auth/logout",
+                                "/api/v1/auth/password/**")
                             .permitAll()
                         // A media server holds no account token and cannot be
                         // taught to send one. Its credential is the secret in
@@ -109,6 +112,13 @@ public class SecurityConfig {
                         // answered; every other handle is a 404, decided in
                         // SocialService.publicProfile. One segment, no more.
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/profiles/*").permitAll()
+                        // Which app versions are still served (#327). Read at
+                        // launch, before sign-in; the same for everyone.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/app-config").permitAll()
+                        // Usage totals for the owner (#322). No app account
+                        // may read them; AdminStatsController checks its own
+                        // key header and answers 404 to everything else.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/stats").permitAll()
                         // Where plex.tv sends the browser after a sign-in. It
                         // takes no parameters and changes nothing: it only
                         // hands the browser back to the app, which finishes

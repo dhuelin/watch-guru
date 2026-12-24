@@ -30,10 +30,17 @@ All URIs are relative to *http://localhost*
 
 Class | Method | HTTP request | Description
 ------------ | ------------- | ------------- | -------------
+*AppConfigControllerAPI* | [**getAppConfig**](docs/AppConfigControllerAPI.md#getappconfig) | **GET** /api/v1/app-config | Oldest and recommended app version per platform, and whether ads are on; public
 *AuthenticationAPI* | [**createSession**](docs/AuthenticationAPI.md#createsession) | **POST** /api/v1/auth/session | Exchange a provider ID token for a session
 *AuthenticationAPI* | [**endSession**](docs/AuthenticationAPI.md#endsession) | **POST** /api/v1/auth/logout | Revoke a session
 *AuthenticationAPI* | [**refreshSession**](docs/AuthenticationAPI.md#refreshsession) | **POST** /api/v1/auth/refresh | Exchange a refresh token for a new session
+*AuthenticationAPI* | [**requestPasswordReset**](docs/AuthenticationAPI.md#requestpasswordreset) | **POST** /api/v1/auth/password/reset | Mail a code to set a new password
+*AuthenticationAPI* | [**resetPassword**](docs/AuthenticationAPI.md#resetpassword) | **POST** /api/v1/auth/password/reset/confirm | Set a new password with the mailed code
+*AuthenticationAPI* | [**signInWithPassword**](docs/AuthenticationAPI.md#signinwithpassword) | **POST** /api/v1/auth/password/session | Sign in with email and password
+*AuthenticationAPI* | [**signUpWithPassword**](docs/AuthenticationAPI.md#signupwithpassword) | **POST** /api/v1/auth/password/sign-up | Mail a code to finish signing up with email and password
+*AuthenticationAPI* | [**verifyEmail**](docs/AuthenticationAPI.md#verifyemail) | **POST** /api/v1/auth/password/verify | Finish signing up with the mailed code
 *CastControllerAPI* | [**getCast**](docs/CastControllerAPI.md#getcast) | **GET** /api/v1/titles/{titleId}/cast | 
+*ExportControllerAPI* | [**exportMyData**](docs/ExportControllerAPI.md#exportmydata) | **GET** /api/v1/me/export | 
 *FavouritesControllerAPI* | [**getFavourites**](docs/FavouritesControllerAPI.md#getfavourites) | **GET** /api/v1/me/favourites | 
 *FavouritesControllerAPI* | [**setFavourites**](docs/FavouritesControllerAPI.md#setfavourites) | **PUT** /api/v1/me/favourites | 
 *ImportControllerAPI* | [**commitImport**](docs/ImportControllerAPI.md#commitimport) | **POST** /api/v1/me/imports | 
@@ -92,9 +99,12 @@ Class | Method | HTTP request | Description
 *SocialControllerAPI* | [**likeViewing**](docs/SocialControllerAPI.md#likeviewing) | **PUT** /api/v1/social/viewings/{viewingId}/like | 
 *SocialControllerAPI* | [**listBlockedUsers**](docs/SocialControllerAPI.md#listblockedusers) | **GET** /api/v1/social/blocks | 
 *SocialControllerAPI* | [**listFollowRequests**](docs/SocialControllerAPI.md#listfollowrequests) | **GET** /api/v1/social/requests | 
+*SocialControllerAPI* | [**listLikes**](docs/SocialControllerAPI.md#listlikes) | **GET** /api/v1/social/likes | 
 *SocialControllerAPI* | [**listRecommendations**](docs/SocialControllerAPI.md#listrecommendations) | **GET** /api/v1/social/recommendations | 
 *SocialControllerAPI* | [**listSocialFollowers**](docs/SocialControllerAPI.md#listsocialfollowers) | **GET** /api/v1/social/users/{handle}/followers | 
 *SocialControllerAPI* | [**listSocialFollowing**](docs/SocialControllerAPI.md#listsocialfollowing) | **GET** /api/v1/social/users/{handle}/following | 
+*SocialControllerAPI* | [**listViewingLikers**](docs/SocialControllerAPI.md#listviewinglikers) | **GET** /api/v1/social/viewings/{viewingId}/likers | 
+*SocialControllerAPI* | [**markLikesSeen**](docs/SocialControllerAPI.md#marklikesseen) | **POST** /api/v1/social/likes/seen | 
 *SocialControllerAPI* | [**markRecommendationsSeen**](docs/SocialControllerAPI.md#markrecommendationsseen) | **POST** /api/v1/social/recommendations/seen | 
 *SocialControllerAPI* | [**recommendTitle**](docs/SocialControllerAPI.md#recommendtitle) | **POST** /api/v1/social/recommendations | 
 *SocialControllerAPI* | [**removeFollower**](docs/SocialControllerAPI.md#removefollower) | **DELETE** /api/v1/social/followers/{handle} | 
@@ -114,6 +124,7 @@ Class | Method | HTTP request | Description
 *TasteControllerAPI* | [**recordTasteSwipe**](docs/TasteControllerAPI.md#recordtasteswipe) | **POST** /api/v1/me/taste/swipes | 
 *TasteControllerAPI* | [**undoTasteSwipe**](docs/TasteControllerAPI.md#undotasteswipe) | **DELETE** /api/v1/me/taste/swipes/{titleType}/{providerId} | 
 *TasteControllerAPI* | [**updateTastePreferences**](docs/TasteControllerAPI.md#updatetastepreferences) | **PUT** /api/v1/me/taste/preferences | 
+*TitleControllerAPI* | [**getPopularAnime**](docs/TitleControllerAPI.md#getpopularanime) | **GET** /api/v1/titles/anime | 
 *TitleControllerAPI* | [**getSeasons**](docs/TitleControllerAPI.md#getseasons) | **GET** /api/v1/titles/{titleId}/seasons | 
 *TitleControllerAPI* | [**getTitle**](docs/TitleControllerAPI.md#gettitle) | **GET** /api/v1/titles/{titleId} | 
 *TitleControllerAPI* | [**getTrending**](docs/TitleControllerAPI.md#gettrending) | **GET** /api/v1/titles/trending | 
@@ -128,6 +139,7 @@ Class | Method | HTTP request | Description
 *WatchHistoryControllerAPI* | [**deleteWatchEvent**](docs/WatchHistoryControllerAPI.md#deletewatchevent) | **DELETE** /api/v1/me/watch-events/{eventId} | 
 *WatchHistoryControllerAPI* | [**getComingUp**](docs/WatchHistoryControllerAPI.md#getcomingup) | **GET** /api/v1/me/coming-up | 
 *WatchHistoryControllerAPI* | [**getHistory**](docs/WatchHistoryControllerAPI.md#gethistory) | **GET** /api/v1/me/history | 
+*WatchHistoryControllerAPI* | [**getMonthlyWrap**](docs/WatchHistoryControllerAPI.md#getmonthlywrap) | **GET** /api/v1/me/stats/wrap | 
 *WatchHistoryControllerAPI* | [**getStats**](docs/WatchHistoryControllerAPI.md#getstats) | **GET** /api/v1/me/stats | 
 *WatchHistoryControllerAPI* | [**getUpNext**](docs/WatchHistoryControllerAPI.md#getupnext) | **GET** /api/v1/me/up-next | 
 *WatchHistoryControllerAPI* | [**logEpisodeWatched**](docs/WatchHistoryControllerAPI.md#logepisodewatched) | **POST** /api/v1/me/watch-events/episode | 
@@ -149,6 +161,8 @@ Class | Method | HTTP request | Description
  - [AddListItem](docs/AddListItem.md)
  - [AddToWatchlist](docs/AddToWatchlist.md)
  - [AnswerQuiz](docs/AnswerQuiz.md)
+ - [AppConfigResponse](docs/AppConfigResponse.md)
+ - [AppVersionResponse](docs/AppVersionResponse.md)
  - [AvailabilityResponse](docs/AvailabilityResponse.md)
  - [Bucket](docs/Bucket.md)
  - [BulkMarkResponse](docs/BulkMarkResponse.md)
@@ -177,6 +191,7 @@ Class | Method | HTTP request | Description
  - [ImportRowResponse](docs/ImportRowResponse.md)
  - [ImportSelection](docs/ImportSelection.md)
  - [LibraryEntry](docs/LibraryEntry.md)
+ - [LikeActivityResponse](docs/LikeActivityResponse.md)
  - [LikesResponse](docs/LikesResponse.md)
  - [LinkedAccountResponse](docs/LinkedAccountResponse.md)
  - [ListDetailResponse](docs/ListDetailResponse.md)
@@ -189,8 +204,12 @@ Class | Method | HTTP request | Description
  - [MediaServerConnectionResponse](docs/MediaServerConnectionResponse.md)
  - [MediaServerStatusResponse](docs/MediaServerStatusResponse.md)
  - [MonthBucket](docs/MonthBucket.md)
+ - [MonthlyWrapResponse](docs/MonthlyWrapResponse.md)
  - [NotificationSettingsResponse](docs/NotificationSettingsResponse.md)
  - [OwnSocialProfileResponse](docs/OwnSocialProfileResponse.md)
+ - [PasswordCredentials](docs/PasswordCredentials.md)
+ - [PasswordReset](docs/PasswordReset.md)
+ - [PasswordResetRequest](docs/PasswordResetRequest.md)
  - [PlexAccountStatusResponse](docs/PlexAccountStatusResponse.md)
  - [PlexAuthorizationResponse](docs/PlexAuthorizationResponse.md)
  - [PreviewImport](docs/PreviewImport.md)
@@ -252,11 +271,13 @@ Class | Method | HTTP request | Description
  - [UpdateWatchEvent](docs/UpdateWatchEvent.md)
  - [UpdateWatchlistItem](docs/UpdateWatchlistItem.md)
  - [UserResponse](docs/UserResponse.md)
+ - [VerifyEmail](docs/VerifyEmail.md)
  - [Visibility](docs/Visibility.md)
  - [WatchEventResponse](docs/WatchEventResponse.md)
  - [WatchStats](docs/WatchStats.md)
  - [WatchlistItemResponse](docs/WatchlistItemResponse.md)
  - [WatchlistSyncResponse](docs/WatchlistSyncResponse.md)
+ - [WrapTitleResponse](docs/WrapTitleResponse.md)
 
 
 <a id="documentation-for-authorization"></a>

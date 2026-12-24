@@ -46,9 +46,9 @@ object HistoryDays {
      * @param rewatchLabel the localised word, passed in so this stays free of
      *   Android resources
      */
-    fun details(event: WatchEventResponse, rewatchLabel: String): String =
+    fun details(event: WatchEventResponse, rewatchLabel: String, place: (String) -> String = { it }): String =
         listOfNotNull(
-            event.episodeCode,
+            event.episodeCode?.let(place),
             event.episodeName,
             // A rewatch is marked as such: the history is a record of
             // viewings, not of first viewings.

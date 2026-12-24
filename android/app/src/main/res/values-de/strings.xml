@@ -268,6 +268,7 @@
     <string name="import_matching">Titel werden zugeordnet… %1$d von %2$d</string>
     <string name="import_source_tv_time">einen TV-Time-Export</string>
     <string name="import_row_watchlist">Kommt auf deine Merkliste</string>
+    <string name="import_row_list">Kommt auf deine Liste „%1$s“</string>
     <string name="error_import_partial">Der Import wurde unterbrochen. Importiere dieselbe Datei noch einmal, um den Rest hinzuzufügen; nichts wird doppelt hinzugefügt.</string>
     <string name="import_committing_progress">Wird importiert… %1$d von %2$d</string>
     <string name="error_import_matching_stopped">Die Zuordnung wurde unterbrochen. Wähle die Datei noch einmal, um fortzufahren; es wurde noch nichts hinzugefügt.</string>
@@ -277,6 +278,7 @@
     <string name="import_summary_shows">Aus Serien</string>
     <string name="import_summary_titles">Titel</string>
     <string name="import_summary_watchlist">Für die Merkliste</string>
+    <string name="import_summary_lists">Für deine Listen</string>
     <string name="import_hide_list">Liste ausblenden</string>
     <string name="import_review_list">Liste ansehen (%1$d)</string>
     <string name="import_show_list">Liste anzeigen</string>
@@ -715,6 +717,10 @@
     <!-- Library row: episodes still to watch. -->
     <string name="library_episodes_left">%1$d offen</string>
     <string name="library_progress_short">%1$d von %2$d gesehen</string>
+    <string name="episode_place">S%1$d F%2$d</string>
+    <string name="episode_place_episode">F%1$d</string>
+    <string name="episode_place_spoken">Staffel %1$d, Folge %2$d</string>
+    <string name="library_next_episode_spoken">Als Nächstes: Staffel %1$d, Folge %2$d</string>
     <string name="region_suggested">Vorschläge</string>
     <string name="region_all">Alle Länder</string>
     <string name="region_no_match">Kein Land passt zu „%1$s“</string>
@@ -993,10 +999,22 @@
     <string name="trakt_watchlist_sync">Merkliste synchronisieren</string>
     <string name="trakt_watchlist_synced">Merkliste synchronisiert %1$s</string>
     <string name="trakt_watchlist_sync_explainer">Hält deine Merkliste und deine Watchlist auf Trakt in beide Richtungen gleich. Beim Einschalten wird auf jeder Seite ergänzt, was fehlt, und nichts entfernt. Titel, die du gerade schaust oder gesehen hast, kommen nie zurück auf die Merkliste.</string>
-    <string name="trakt_watchlist_added_here">Zur Merkliste hinzugefügt: %1$d</string>
-    <string name="trakt_watchlist_removed_here">Von der Merkliste entfernt: %1$d</string>
-    <string name="trakt_watchlist_added_there">Zu Trakt hinzugefügt: %1$d</string>
-    <string name="trakt_watchlist_removed_there">Von Trakt entfernt: %1$d</string>
+    <plurals name="trakt_watchlist_added_here">
+        <item quantity="one">%1$d Titel zur Merkliste hinzugefügt</item>
+        <item quantity="other">%1$d Titel zur Merkliste hinzugefügt</item>
+    </plurals>
+    <plurals name="trakt_watchlist_removed_here">
+        <item quantity="one">%1$d Titel von der Merkliste entfernt</item>
+        <item quantity="other">%1$d Titel von der Merkliste entfernt</item>
+    </plurals>
+    <plurals name="trakt_watchlist_added_there">
+        <item quantity="one">%1$d Titel zu Trakt hinzugefügt</item>
+        <item quantity="other">%1$d Titel zu Trakt hinzugefügt</item>
+    </plurals>
+    <plurals name="trakt_watchlist_removed_there">
+        <item quantity="one">%1$d Titel von Trakt entfernt</item>
+        <item quantity="other">%1$d Titel von Trakt entfernt</item>
+    </plurals>
     <string name="trakt_watchlist_no_changes">Nichts zu ändern</string>
     <string name="trakt_watchlist_syncing">Wird synchronisiert</string>
     <string name="trakt_watchlist_notice_held_back">Der größte Teil deiner Trakt-Watchlist war auf einmal weg, deshalb wurde noch nichts von deiner Merkliste entfernt. Fehlt er bei einer späteren Synchronisierung immer noch, wird er entfernt.</string>
@@ -1007,10 +1025,172 @@
 
     <!-- Plex: two-way Watchlist sync (#307) -->
     <string name="plex_watchlist_sync_explainer">Hält deine Merkliste und deine Watchlist auf Plex in beide Richtungen gleich. Beim Einschalten wird auf jeder Seite ergänzt, was fehlt, und nichts entfernt. Titel, die du gerade schaust oder gesehen hast, kommen nie zurück auf die Merkliste.</string>
-    <string name="plex_watchlist_added_there">Zu Plex hinzugefügt: %1$d</string>
-    <string name="plex_watchlist_removed_there">Von Plex entfernt: %1$d</string>
+    <plurals name="plex_watchlist_added_there">
+        <item quantity="one">%1$d Titel zu Plex hinzugefügt</item>
+        <item quantity="other">%1$d Titel zu Plex hinzugefügt</item>
+    </plurals>
+    <plurals name="plex_watchlist_removed_there">
+        <item quantity="one">%1$d Titel von Plex entfernt</item>
+        <item quantity="other">%1$d Titel von Plex entfernt</item>
+    </plurals>
     <string name="plex_watchlist_notice_held_back">Der größte Teil deiner Plex-Watchlist war auf einmal weg, deshalb wurde noch nichts von deiner Merkliste entfernt. Fehlt er bei einer späteren Synchronisierung immer noch, wird er entfernt.</string>
     <string name="plex_watchlist_notice_full">Deine Plex-Watchlist ist voll, deshalb konnten einige Titel dort nicht hinzugefügt werden. Von deiner Merkliste hier wurde nichts entfernt.</string>
     <string name="plex_watchlist_notice_unmatched">Einige Titel konnten zwischen Plex und Watch Guru nicht zugeordnet werden und wurden ausgelassen.</string>
     <string name="plex_watchlist_notice_failed">Die letzte Synchronisierung der Merkliste mit Plex hat nicht geklappt. Die nächste versucht es erneut.</string>
+    <string name="filter_anime">Anime</string>
+    <string name="search_popular_anime">Beliebte Anime</string>
+    <string name="empty_search_anime">Keine Anime für \"%1$s\".</string>
+    <string name="empty_library_anime">Hier noch keine Anime.</string>
+    <string name="stats_anime">Anime</string>
+    <plurals name="stats_anime_viewings">
+        <item quantity="one">%d Sichtung</item>
+        <item quantity="other">%d Sichtungen</item>
+    </plurals>
+    <string name="stats_anime_share">Deiner gesamten Schauzeit</string>
+    <string name="action_show_all">Alle anzeigen</string>
+    <string name="stats_anime_share_sliver">&lt; %1$s</string>
+    <string name="social_likes">„Gefällt mir“-Angaben</string>
+    <string name="social_likes_open">„Gefällt mir“-Angaben öffnen</string>
+    <plurals name="social_likes_unseen">
+        <item quantity="one">%d neue</item>
+        <item quantity="other">%d neue</item>
+    </plurals>
+    <string name="social_likes_empty">Noch keine „Gefällt mir“-Angaben. Wenn Leuten, die dir folgen, etwas gefällt, das du geschaut hast, erscheint es hier.</string>
+    <string name="social_liked">%2$s gefällt %1$s</string>
+    <string name="social_liked_by">Gefällt diesen Leuten</string>
+    <plurals name="social_liked_by_count">
+        <item quantity="one">Gefällt %d Person</item>
+        <item quantity="other">Gefällt %d Personen</item>
+    </plurals>
+    <string name="social_liked_by_open">Zeigen, wem es gefällt</string>
+    <string name="social_likers_empty">Noch keine „Gefällt mir“-Angaben</string>
+    <string name="crash_reports_title">Absturzberichte senden</string>
+    <string name="crash_reports_detail">Wenn Watch Guru abstürzt oder etwas schiefgeht, hilft ein Bericht, den Fehler zu beheben. Er enthält weder dein Konto noch, was du schaust.</string>
+    <string name="profile_group_privacy">Datenschutz</string>
+    <string name="update_required_title">Watch Guru aktualisieren</string>
+    <string name="update_required_body">Diese Version von Watch Guru funktioniert nicht mehr. Aktualisiere sie, um weiter festzuhalten, was du schaust. Deine Bibliothek bleibt erhalten.</string>
+    <string name="action_update">Aktualisieren</string>
+    <string name="update_available_title">Update verfügbar</string>
+    <string name="update_available_body">Eine neuere Version von Watch Guru ist da, mit Fehlerbehebungen und Verbesserungen.</string>
+    <string name="action_not_now">Nicht jetzt</string>
+    <string name="wrap_title">Dein %1$s</string>
+    <string name="wrap_hide">Ausblenden</string>
+    <string name="wrap_share_heading">Mein %1$s</string>
+    <string name="wrap_share_message">Mein %1$s auf Watch Guru.</string>
+
+    <!-- One-time tips for hidden gestures (#336) -->
+    <string name="tip_episodes_title">Folgen schneller markieren</string>
+    <string name="tip_episodes_message">Wische über eine Folge, um sie als gesehen zu markieren, oder halte sie gedrückt, um alle bis hierhin zu markieren.</string>
+    <string name="tip_library_title">Mehrere auf einmal ändern</string>
+    <string name="tip_library_message">Halte einen Titel gedrückt, um ihn auszuwählen. Tippe dann weitere an und ändere sie gemeinsam.</string>
+    <string name="cd_close_tip">Tipp schließen</string>
+    <!-- Settings: Export my data (#329). -->
+    <string name="export_data">Meine Daten exportieren</string>
+    <string name="export_data_failed">Daten konnten nicht exportiert werden</string>
+    <string name="export_data_too_soon">Du hast deine Daten gerade exportiert. Bitte versuch es in ein paar Minuten noch einmal.</string>
+    <string name="export_data_offline">Prüfe deine Verbindung und versuch es noch einmal.</string>
+    <string name="export_data_detail">Eine ZIP-Datei mit deinem Verlauf, deiner Bibliothek, deinen Listen und Bewertungen, die Watch Guru und andere Apps importieren können.</string>
+    <!-- Settings: Help &amp; feedback (#328) and Diagnostics (#323). -->
+    <string name="help_title">Hilfe &amp; Feedback</string>
+    <string name="help_contact">Support kontaktieren</string>
+    <string name="help_report_problem">Problem melden</string>
+    <string name="help_suggest">Funktion vorschlagen</string>
+    <string name="help_rate">Watch Guru bewerten</string>
+    <string name="help_privacy_policy">Datenschutzerklärung</string>
+    <string name="help_website">Website</string>
+    <string name="help_version">Version</string>
+    <string name="help_footer">Mails gehen an support@moonwiselabs.com, mit der App-Version und deinem Gerätemodell, damit wir schneller helfen können.</string>
+    <string name="help_subject_question">Frage zu Watch Guru</string>
+    <string name="help_subject_problem">Problem mit Watch Guru</string>
+    <string name="help_subject_idea">Idee für Watch Guru</string>
+    <string name="help_no_mail_title">Keine Mail-App</string>
+    <string name="help_no_mail_body">Die Adresse wurde kopiert. Schreib aus einer beliebigen Mail-App an support@moonwiselabs.com.</string>
+    <string name="diagnostics_title">Diagnose</string>
+    <string name="diagnostics_unlocked_title">Diagnose ist jetzt in den Einstellungen</string>
+    <string name="diagnostics_unlocked_body">Sie zeigt, wie Watch Guru auf diesem Gerät eingerichtet ist, damit sich ein Problem finden lässt.</string>
+    <string name="diagnostics_group_app">App</string>
+    <string name="diagnostics_group_server">Server</string>
+    <string name="diagnostics_group_account">Konto</string>
+    <string name="diagnostics_group_privacy">Berechtigungen und Datenschutz</string>
+    <string name="diagnostics_group_connections">Verbindungen</string>
+    <string name="diagnostics_requests_title">Letzte Anfragen</string>
+    <string name="diagnostics_requests_empty">Noch keine Anfragen</string>
+    <string name="diagnostics_requests_footer">Die letzten 50 Anfragen dieses Geräts an den Server: Methode, Pfad, Antwort und Dauer. Gespeichert, bis die App beendet wird.</string>
+    <string name="diagnostics_copy">Bericht kopieren</string>
+    <string name="diagnostics_send">An den Support senden</string>
+    <string name="diagnostics_report_footer">Der Bericht enthält deine Kontonummer und die Einstellungen dieses Geräts, nie deine Anmeldung oder was du schaust.</string>
+    <string name="diagnostics_clear_images">Zwischengespeicherte Bilder löschen</string>
+    <string name="diagnostics_reset_tips">Tipps und Hinweise wieder zeigen</string>
+    <string name="diagnostics_test_crash">Absturz testen</string>
+    <string name="diagnostics_copied">Bericht kopiert</string>
+    <string name="diagnostics_cleared">Zwischengespeicherte Bilder gelöscht</string>
+    <string name="diagnostics_reset_done">Tipps und Hinweise zurückgesetzt</string>
+    <string name="diagnostics_no_mail_report">Der Bericht wurde kopiert. Füge ihn in eine Nachricht an support@moonwiselabs.com ein.</string>
+    <string name="diagnostics_crash_title">Watch Guru jetzt abstürzen lassen?</string>
+    <string name="diagnostics_crash_body">Der Bericht erreicht Crashlytics beim nächsten Start der App.</string>
+    <string name="diagnostics_crash_confirm">Abstürzen</string>
+    <string name="diagnostics_subject">Watch Guru Diagnose</string>
+    <string name="diagnostics_version">Version</string>
+    <string name="diagnostics_build_type">Build-Typ</string>
+    <string name="diagnostics_system">System</string>
+    <string name="diagnostics_device">Gerät</string>
+    <string name="diagnostics_language">Sprache</string>
+    <string name="diagnostics_phone_region">Region des Telefons</string>
+    <string name="diagnostics_time_zone">Zeitzone</string>
+    <string name="diagnostics_address">Adresse</string>
+    <string name="diagnostics_reachable">Erreichbar</string>
+    <string name="diagnostics_response_time">Antwortzeit</string>
+    <string name="diagnostics_account_number">Kontonummer</string>
+    <string name="diagnostics_account_region">Region des Kontos</string>
+    <string name="diagnostics_account_time_zone">Zeitzone des Kontos</string>
+    <string name="diagnostics_session_renews">Sitzung wird erneuert</string>
+    <string name="diagnostics_notifications">Benachrichtigungen</string>
+    <string name="diagnostics_push_token">Push-Token</string>
+    <string name="diagnostics_ads_switch">Werbung eingeschaltet</string>
+    <string name="diagnostics_ads_allowed">Werbung erlaubt</string>
+    <string name="diagnostics_usage_statistics">Nutzungsstatistik</string>
+    <string name="diagnostics_crash_reports">Absturzberichte</string>
+    <string name="diagnostics_connected">Verbunden</string>
+    <string name="diagnostics_yes">Ja</string>
+    <string name="diagnostics_no">Nein</string>
+    <string name="diagnostics_allowed">Erlaubt</string>
+    <string name="diagnostics_not_allowed">Nicht erlaubt</string>
+    <string name="diagnostics_unknown">Unbekannt</string>
+    <string name="diagnostics_none">Keine</string>
+
+    <!-- Countdown on a series' title screen (#384); %s is "today", "tomorrow", "in 3 days" -->
+    <string name="next_airing_episode">Nächste Folge %1$s</string>
+    <string name="next_airing_season">Staffel %1$d startet %2$s</string>
+    <!-- Email and password sign-in (#213) -->
+    <string name="action_continue_with_email">Weiter mit E-Mail</string>
+    <string name="email_signin_email">E-Mail</string>
+    <string name="email_signin_code">6-stelliger Code</string>
+    <string name="email_signin_password">Passwort</string>
+    <string name="email_signin_new_password">Neues Passwort</string>
+    <string name="email_signin_password_hint">Mindestens 8 Zeichen.</string>
+    <string name="email_signin_forgot">Passwort vergessen?</string>
+    <string name="email_signin_to_sign_up">Neu hier? Konto erstellen</string>
+    <string name="email_signin_to_sign_in">Schon ein Konto? Anmelden</string>
+    <string name="email_signin_resend">Neuen Code senden</string>
+    <string name="email_signin_back">Zurück zur Anmeldung</string>
+    <string name="email_signin_title">Mit E-Mail anmelden</string>
+    <string name="email_signin_create">Konto erstellen</string>
+    <string name="email_signin_check_title">Schau in deine E-Mails</string>
+    <string name="email_signin_reset_title">Passwort zurücksetzen</string>
+    <string name="email_signin_sign_in">Anmelden</string>
+    <string name="email_signin_confirm">Bestätigen</string>
+    <string name="email_signin_send_code">Code senden</string>
+    <string name="email_signin_set_password">Passwort festlegen und anmelden</string>
+    <string name="email_signin_verify_explanation">Wir haben eine E-Mail an %1$s geschickt. Gib den 6-stelligen Code daraus innerhalb von 15 Minuten ein.</string>
+    <string name="email_signin_forgot_explanation">Gib deine E-Mail-Adresse ein, dann schicken wir dir einen Code für ein neues Passwort.</string>
+    <string name="email_signin_reset_explanation">Falls es zu %1$s ein Konto gibt, haben wir einen 6-stelligen Code dorthin geschickt.</string>
+    <string name="email_signin_code_resent">Wir haben einen neuen Code geschickt.</string>
+    <string name="email_signin_error_invalid_email">Das sieht nicht nach einer E-Mail-Adresse aus.</string>
+    <string name="email_signin_error_weak_password">Nimm ein Passwort mit 8 bis 64 Zeichen.</string>
+    <string name="email_signin_error_invalid_code">Der Code stimmt nicht oder ist abgelaufen.</string>
+    <string name="email_signin_error_invalid_credentials">E-Mail und Passwort passen nicht zusammen.</string>
+    <string name="email_signin_error_too_many_attempts">Zu viele Versuche. Warte ein paar Minuten oder fordere einen neuen Code an.</string>
+    <string name="email_signin_error_account_conflict">Zu dieser E-Mail gibt es schon ein Konto. Melde dich wie beim ersten Mal mit Apple oder Google an.</string>
+    <string name="email_signin_error_too_many_sign_in">Zu viele Versuche. Warte 15 Minuten oder setze dein Passwort zurück.</string>
+    <string name="email_signin_error_generic">Die Anmeldung hat nicht geklappt. Bitte versuch es noch einmal.</string>
 </resources>

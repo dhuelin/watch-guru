@@ -59,13 +59,13 @@ struct ComingUpEntry: Identifiable, Hashable {
     var watched: Bool { episodes.allSatisfy { $0.watched == true } }
 
     var episodeLine: String {
+        let first = EpisodePlace(season: response.seasonNumber, episode: response.episodeNumber)
         if episodes.count == 1 {
-            return response.episodeName.map { "\(response.code) · \($0)" } ?? response.code
+            return response.episodeName.map { "\(first.short) · \($0)" } ?? first.short
         }
         let last = episodes[episodes.count - 1]
-        // "S02E01–E08", or "S02E09–S03E02" across a season boundary.
-        let lastCode = last.seasonNumber == response.seasonNumber ? String(last.code.dropFirst(3)) : last.code
-        let range = response.code + "–" + lastCode // not copy
+        // "S2 E1–E8", or "S2 E9–S3 E2" across a season boundary.
+        let range = first.range(to: EpisodePlace(season: last.seasonNumber, episode: last.episodeNumber))
         return "\(range) · " + String(localized: "\(episodes.count) episodes")
     }
 

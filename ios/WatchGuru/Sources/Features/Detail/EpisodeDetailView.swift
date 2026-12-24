@@ -30,9 +30,10 @@ struct EpisodeDetailView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(episode.code)
+                        Text(episode.place.short)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
+                            .accessibilityLabel(episode.place.spoken)
                         if let name = episode.name {
                             Text(name)
                                 .font(.title2.bold())

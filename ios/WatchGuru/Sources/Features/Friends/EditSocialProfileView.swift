@@ -26,6 +26,8 @@ struct EditSocialProfileView: View {
     /// The form as loaded, to tell whether closing it would lose anything.
     @State private var original: Snapshot?
     @State private var confirmingDiscard = false
+    /// The profile's web address, while the share sheet is up.
+    @State private var sharing: ShareItem?
 
     private struct Snapshot: Equatable {
         var handle: String
@@ -66,6 +68,7 @@ struct EditSocialProfileView: View {
             }
         }
         .navigationTitle(creating ? Text("Create your profile") : Text("Edit profile"))
+        .shareSheet($sharing, counting: .profile)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -182,7 +185,9 @@ struct EditSocialProfileView: View {
                 // Once the page is saved as on, the link is one tap away.
                 if webProfile, original?.webProfile == true, status.profile?.hidden != true,
                    let own = status.profile, let url = WebProfile.url(handle: own.handle) {
-                    ShareLink(item: url) {
+                    Button {
+                        sharing = ShareItem(url: url)
+                    } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Label("Share profile", systemImage: "square.and.arrow.up")
                             Text(verbatim: url.absoluteString.replacingOccurrences(of: "https://", with: ""))

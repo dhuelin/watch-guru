@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -129,7 +130,7 @@ internal fun DifficultyPill(level: QuizLevel) {
 @Composable
 internal fun StarsSummary(average: Double?, count: Int) {
     if (average == null || count == 0) return
-    val shown = String.format(Locale.getDefault(), "%.1f", average)
+    val shown = String.format(LocalLocale.current.platformLocale, "%.1f", average)
     val spoken = pluralStringResource(R.plurals.social_quiz_rated_spoken, count, shown, count)
     Row(
         verticalAlignment = Alignment.CenterVertically,

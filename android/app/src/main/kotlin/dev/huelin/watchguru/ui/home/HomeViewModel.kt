@@ -3,11 +3,14 @@ package dev.huelin.watchguru.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.huelin.watchguru.api.models.MonthlyWrapResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.data.WrapStore
 import dev.huelin.watchguru.data.retryingFirstLoad
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
@@ -17,14 +20,47 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repository: OfflineRepository,
     private val network: WatchGuruRepository,
+    private val wrapStore: WrapStore,
     profileEvents: ProfileEvents,
 ) : ViewModel() {
+
+    /**
+     * Last month in one card (#257), in a month's first week only; null
+     * otherwise, once hidden, or when nothing was watched.
+     */
+    private val _wrap = MutableStateFlow<MonthlyWrapResponse?>(null)
+    val wrap: StateFlow<MonthlyWrapResponse?> = _wrap.asStateFlow()
+
+    /** A failed fetch keeps what is shown: the card is a bonus, not the screen. */
+    private fun loadWrap() {
+        val today = LocalDate.now()
+        if (!WrapStore.isShown(today)) {
+            _wrap.value = null
+            return
+        }
+        viewModelScope.launch {
+            val fetched = (network.monthlyWrap() as? ApiResult.Success)?.value ?: return@launch
+            val key = WrapStore.key(fetched.year, fetched.month)
+            // The server goes by the account's time zone, the card by this
+            // phone's calendar: show it only when both mean the same month.
+            _wrap.value = fetched.takeIf {
+                it.titles > 0 && key == WrapStore.previousMonthKey(today) && key != wrapStore.dismissed
+            }
+        }
+    }
+
+    fun dismissWrap() {
+        val shown = _wrap.value ?: return
+        wrapStore.dismiss(shown.year, shown.month)
+        _wrap.value = null
+    }
 
     private val _upNext = MutableStateFlow<UiState<List<UpNextResponse>>>(UiState.Loading)
     val upNext: StateFlow<UiState<List<UpNextResponse>>> = _upNext.asStateFlow()
@@ -50,6 +86,7 @@ class HomeViewModel @Inject constructor(
 
     init {
         refresh()
+        loadWrap()
         // The taste setup (and region changes) can add to the library from
         // outside this screen; reload rather than show the old list.
         viewModelScope.launch { profileEvents.changes.drop(1).collect { refresh() } }
@@ -72,6 +109,8 @@ class HomeViewModel @Inject constructor(
             return
         }
         refresh()
+        // A new month may have begun since the app was last in front.
+        loadWrap()
     }
 
     /**
@@ -110,13 +149,14 @@ class HomeViewModel @Inject constructor(
      * anywhere. Progress is re-read afterwards rather than guessed, because the
      * server decides what "next" is and the card must not claim otherwise.
      */
-    fun markWatched(entry: UpNextResponse) {
+    /** @param source a button on Up Next, or a swipe on its row. */
+    fun markWatched(entry: UpNextResponse, source: UsageEvent.EpisodeSource = UsageEvent.EpisodeSource.UP_NEXT) {
         if (entry.titleId in _marking.value) return
 
         viewModelScope.launch {
             _marking.value = _marking.value + entry.titleId
             var eventId: Long? = null
-            val written = repository.markEpisodeWatched(entry.nextEpisodeId, entry.titleId) { eventId = it }
+            val written = repository.markEpisodeWatched(entry.nextEpisodeId, entry.titleId, source) { eventId = it }
             when (written) {
                 OfflineRepository.Written.Sent -> {
                     eventId?.let { _lastMarked.value = Marked(it, entry.nextEpisodeCode, entry.primaryTitle) }

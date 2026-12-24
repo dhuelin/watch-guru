@@ -17,6 +17,26 @@
     "name" : "Authentication"
   } ],
   "paths" : {
+    "/api/v1/app-config" : {
+      "get" : {
+        "operationId" : "getAppConfig",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppConfigResponse"
+                }
+              }
+            },
+            "description" : "The versions; a missing value means any version is fine"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Oldest and recommended app version per platform, and whether ads are on; public",
+        "tags" : [ "app-config-controller" ]
+      }
+    },
     "/api/v1/auth/logout" : {
       "post" : {
         "description" : "Revokes the refresh token and every token descended from the same sign-in. Succeeds even if the token was already invalid.",
@@ -37,6 +57,142 @@
           }
         },
         "summary" : "Revoke a session",
+        "tags" : [ "Authentication" ]
+      }
+    },
+    "/api/v1/auth/password/reset" : {
+      "post" : {
+        "description" : "Mails a six-digit code if the address has an account. Answers 202 either way.",
+        "operationId" : "requestPasswordReset",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Mail a code to set a new password",
+        "tags" : [ "Authentication" ]
+      }
+    },
+    "/api/v1/auth/password/reset/confirm" : {
+      "post" : {
+        "description" : "Sets the password, signs out every other session of the account, and returns a new session. Also how an Apple or Google account adds a password.",
+        "operationId" : "resetPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordReset"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Set a new password with the mailed code",
+        "tags" : [ "Authentication" ]
+      }
+    },
+    "/api/v1/auth/password/session" : {
+      "post" : {
+        "description" : "Returns a session. A wrong password and an unknown address are the same 401 (code invalid_credentials); 10 failures for one address pause it for 15 minutes.",
+        "operationId" : "signInWithPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordCredentials"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Sign in with email and password",
+        "tags" : [ "Authentication" ]
+      }
+    },
+    "/api/v1/auth/password/sign-up" : {
+      "post" : {
+        "description" : "Checks the password (8 or more characters) and mails a six-digit code to the address, in the language of Accept-Language. Answers 202 whether or not the address already has an account.",
+        "operationId" : "signUpWithPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordCredentials"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Mail a code to finish signing up with email and password",
+        "tags" : [ "Authentication" ]
+      }
+    },
+    "/api/v1/auth/password/verify" : {
+      "post" : {
+        "description" : "Creates the account, or adds the password to an existing account with the same address, and returns a session. The code works for 15 minutes and 5 tries.",
+        "operationId" : "verifyEmail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VerifyEmail"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Finish signing up with the mailed code",
         "tags" : [ "Authentication" ]
       }
     },
@@ -255,6 +411,28 @@
           }
         },
         "tags" : [ "notification-controller" ]
+      }
+    },
+    "/api/v1/me/export" : {
+      "get" : {
+        "operationId" : "exportMyData",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/zip" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "429" : {
+            "description" : "An export was made less than five minutes ago"
+          }
+        },
+        "tags" : [ "export-controller" ]
       }
     },
     "/api/v1/me/favourites" : {
@@ -858,6 +1036,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/WatchStats"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "watch-history-controller" ]
+      }
+    },
+    "/api/v1/me/stats/wrap" : {
+      "get" : {
+        "operationId" : "getMonthlyWrap",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MonthlyWrapResponse"
                 }
               }
             },
@@ -1944,6 +2140,57 @@
         "tags" : [ "social-controller" ]
       }
     },
+    "/api/v1/social/likes" : {
+      "get" : {
+        "operationId" : "listLikes",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/LikeActivityResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
+    "/api/v1/social/likes/seen" : {
+      "post" : {
+        "operationId" : "markLikesSeen",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "through",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
     "/api/v1/social/me" : {
       "delete" : {
         "operationId" : "deleteSocialProfile",
@@ -2812,6 +3059,36 @@
         "tags" : [ "social-controller" ]
       }
     },
+    "/api/v1/social/viewings/{viewingId}/likers" : {
+      "get" : {
+        "operationId" : "listViewingLikers",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "viewingId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SocialUserResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "social-controller" ]
+      }
+    },
     "/api/v1/streaming-services" : {
       "get" : {
         "operationId" : "listStreamingServices",
@@ -2858,6 +3135,43 @@
           }
         },
         "tags" : [ "streaming-controller" ]
+      }
+    },
+    "/api/v1/titles/anime" : {
+      "get" : {
+        "operationId" : "getPopularAnime",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1,
+            "maximum" : 500,
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "language",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "title-controller" ]
       }
     },
     "/api/v1/titles/import" : {
@@ -2931,6 +3245,13 @@
           "required" : false,
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "anime",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
           }
         } ],
         "responses" : {
@@ -3136,6 +3457,45 @@
           }
         },
         "required" : [ "answers" ]
+      },
+      "AppConfigResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ads" : {
+            "type" : "boolean",
+            "description" : "Whether the apps may show ads (#214); false starts no ad SDK and no tracking prompt. Absent from older backends, which apps read as false."
+          },
+          "android" : {
+            "$ref" : "#/components/schemas/AppVersionResponse"
+          },
+          "emailSignIn" : {
+            "type" : "boolean",
+            "description" : "Whether sign-in with email and password works (#213): true once the backend can mail its codes. Absent from older backends, which apps read as false and so hide the option."
+          },
+          "ios" : {
+            "$ref" : "#/components/schemas/AppVersionResponse"
+          }
+        },
+        "required" : [ "android", "ios" ]
+      },
+      "AppVersionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "minimumVersion" : {
+            "type" : "string",
+            "description" : "Below this, the app must be updated before it can be used.",
+            "example" : "1.2.0"
+          },
+          "recommendedVersion" : {
+            "type" : "string",
+            "description" : "Below this, the app suggests updating, once per version.",
+            "example" : "1.3.0"
+          },
+          "storeUrl" : {
+            "type" : "string",
+            "description" : "Where to update; absent to use the app's own store link."
+          }
+        }
       },
       "AvailabilityResponse" : {
         "type" : "object",
@@ -3776,7 +4136,7 @@
           },
           "sourceRef" : {
             "type" : "string",
-            "maxLength" : 255,
+            "maxLength" : 1024,
             "minLength" : 0
           },
           "titleId" : {
@@ -3814,6 +4174,43 @@
           }
         },
         "required" : [ "itemId", "status" ]
+      },
+      "LikeActivityResponse" : {
+        "type" : "object",
+        "properties" : {
+          "episodeCode" : {
+            "type" : "string"
+          },
+          "episodeName" : {
+            "type" : "string"
+          },
+          "likedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "person" : {
+            "$ref" : "#/components/schemas/SocialUserResponse"
+          },
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "titleType" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV_SERIES" ]
+          },
+          "viewingId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "likedAt", "person", "title", "titleId", "titleType", "viewingId" ]
       },
       "LikesResponse" : {
         "type" : "object",
@@ -4104,6 +4501,42 @@
         },
         "required" : [ "minutes", "month", "viewings", "year" ]
       },
+      "MonthlyWrapResponse" : {
+        "type" : "object",
+        "properties" : {
+          "episodes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "films" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "month" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "titles" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "topTitles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WrapTitleResponse"
+            }
+          },
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "episodes", "films", "minutes", "month", "titles", "topTitles", "year" ]
+      },
       "NotificationSettingsResponse" : {
         "type" : "object",
         "properties" : {
@@ -4153,6 +4586,11 @@
           "shareWatching" : {
             "type" : "boolean"
           },
+          "unseenLikes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Likes on the user's viewings since they last opened the list (#186), for a badge."
+          },
           "unseenRecommendations" : {
             "type" : "integer",
             "format" : "int32"
@@ -4166,6 +4604,54 @@
           }
         },
         "required" : [ "followers", "following", "guidelinesAccepted", "handle", "hidden", "name", "pendingRequests", "shareWatching", "unseenRecommendations", "visibility" ]
+      },
+      "PasswordCredentials" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "maxLength" : 320,
+            "minLength" : 0
+          },
+          "password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "email", "password" ]
+      },
+      "PasswordReset" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "maxLength" : 16,
+            "minLength" : 0
+          },
+          "email" : {
+            "type" : "string",
+            "maxLength" : 320,
+            "minLength" : 0
+          },
+          "password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "code", "email", "password" ]
+      },
+      "PasswordResetRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "maxLength" : 320,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "email" ]
       },
       "PlexAccountStatusResponse" : {
         "type" : "object",
@@ -4772,6 +5258,9 @@
       "SearchHit" : {
         "type" : "object",
         "properties" : {
+          "anime" : {
+            "type" : "boolean"
+          },
           "library" : {
             "$ref" : "#/components/schemas/LibraryEntry"
           },
@@ -4916,6 +5405,14 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "nextEpisodeNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nextSeasonNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "percentComplete" : {
             "type" : "integer",
             "format" : "int32"
@@ -4936,6 +5433,9 @@
           "expiresIn" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "newAccount" : {
+            "type" : "boolean"
           },
           "refreshToken" : {
             "type" : "string"
@@ -5433,6 +5933,9 @@
       "TitleResponse" : {
         "type" : "object",
         "properties" : {
+          "anime" : {
+            "type" : "boolean"
+          },
           "availability" : {
             "type" : "array",
             "items" : {
@@ -5786,6 +6289,22 @@
         },
         "required" : [ "displayName", "email", "id", "language", "region", "timeZone" ]
       },
+      "VerifyEmail" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "maxLength" : 16,
+            "minLength" : 0
+          },
+          "email" : {
+            "type" : "string",
+            "maxLength" : 320,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "code", "email" ]
+      },
       "Visibility" : {
         "type" : "string",
         "enum" : [ "ONLY_ME", "APPROVED", "EVERYONE" ]
@@ -5852,6 +6371,9 @@
       "WatchStats" : {
         "type" : "object",
         "properties" : {
+          "anime" : {
+            "$ref" : "#/components/schemas/Bucket"
+          },
           "byDay" : {
             "type" : "array",
             "items" : {
@@ -6012,6 +6534,26 @@
           }
         },
         "required" : [ "addedHere", "addedThere", "enabled", "removedHere", "removedThere", "running" ]
+      },
+      "WrapTitleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "minutes", "title", "titleId" ]
       }
     },
     "securitySchemes" : {

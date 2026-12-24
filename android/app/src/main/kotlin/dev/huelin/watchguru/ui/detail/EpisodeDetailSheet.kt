@@ -21,13 +21,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.EpisodeResponse
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.Still
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -72,8 +76,11 @@ fun EpisodeDetailSheet(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val place = EpisodePlace(episode.seasonNumber, episode.episodeNumber)
+                val spoken = place.spoken(LocalResources.current)
                 Text(
-                    text = episode.code,
+                    text = place.short(LocalResources.current),
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

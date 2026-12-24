@@ -19,7 +19,7 @@ struct SharedListView: View {
                 // Taken back or deleted: trying again cannot help.
                 ContentUnavailableView(
                     "This list is no longer shared",
-                    systemImage: "list.bullet",
+                    systemImage: "list.bullet.rectangle.portrait",
                     description: Text("Ask whoever sent it for a new link.")
                 )
             case .failed(let failure):
@@ -55,7 +55,7 @@ struct SharedListView: View {
                 }
             }
             if list.items.isEmpty {
-                ContentUnavailableView("No titles yet", systemImage: "list.bullet")
+                ContentUnavailableView("No titles yet", systemImage: "list.bullet.rectangle.portrait")
                     .listRowSeparator(.hidden)
             } else {
                 ForEach(list.items, id: \.titleId) { item in

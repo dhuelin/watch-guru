@@ -154,7 +154,7 @@ class NewEpisodeNotifierIntegrationTest {
         sender.reset();
 
         user = users.save(new AppUser("notify-" + System.nanoTime() + "@example.com", "Viewer"));
-        series = titles.save(new Title(7_000_000L + System.nanoTime() % 100_000, TitleType.TV_SERIES, "Test Series"));
+        series = titles.save(new Title(7_000_000L + NEXT_SERIES.getAndIncrement() % 100_000, TitleType.TV_SERIES, "Test Series"));
         settings.register(user, "device-" + user.getId(), DevicePlatform.IOS);
         items.save(new WatchlistItem(user, series, WatchStatus.WATCHING));
     }
@@ -173,10 +173,14 @@ class NewEpisodeNotifierIntegrationTest {
     }
 
     /**
-     * Sequential rather than one clock reading per series: dailyCap makes five
+     * Sequential rather than one clock reading per series (the one in setUp
+     * too, made once per test against a database the tests share): dailyCap makes five
      * in a row, and five independent {@code nanoTime() % 100_000} readings
      * could repeat and collide on uq_title_tmdb, which once failed CI.
      */
+    private static final java.util.concurrent.atomic.AtomicLong NEXT_SERIES =
+            new java.util.concurrent.atomic.AtomicLong(System.nanoTime() % 100_000);
+
     private static final java.util.concurrent.atomic.AtomicLong NEXT_OTHER =
             new java.util.concurrent.atomic.AtomicLong(System.nanoTime() % 100_000);
 

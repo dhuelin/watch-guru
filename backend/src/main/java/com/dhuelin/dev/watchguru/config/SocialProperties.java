@@ -25,9 +25,11 @@ import java.util.List;
 public record SocialProperties(
         @DefaultValue("true") boolean enabled,
         @DefaultValue("2") int guidelinesVersion,
-        @DefaultValue("https://dhuelin.github.io/watch-guru/COMMUNITY-GUIDELINES.html") String guidelinesUrl,
+        @DefaultValue("https://watchguru.moonwiselabs.com/community-guidelines") String guidelinesUrl,
         @DefaultValue({"admin", "administrator", "moderator", "mod", "support", "help", "staff", "team",
-                "official", "watchguru", "watch_guru", "system", "root", "me", "null", "undefined"})
+                "official", "watchguru", "watch_guru", "system", "root", "me", "null", "undefined",
+                // The uptime check asks for this profile and expects "not found" (dhuelin/huelin-ops).
+                "huelin_ops_check"})
         List<String> reservedHandles
 ) {
 }

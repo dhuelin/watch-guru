@@ -30,9 +30,10 @@ class WatchGuruRepositoryTest {
     private class StubTitles(
         private val responder: suspend () -> Response<SearchResponse>,
     ) : TitleControllerApi {
-        override suspend fun searchTitles(query: String, page: Int?, language: String?) = responder()
+        override suspend fun searchTitles(query: String, page: Int?, language: String?, anime: Boolean?) = responder()
         override suspend fun getTitle(titleId: Long, region: String?) = notUsed()
         override suspend fun getTrending(page: Int?, language: String?) = responder()
+        override suspend fun getPopularAnime(page: Int?, language: String?) = responder()
         override suspend fun importTitle(
             titleType: TitleControllerApi.TitleTypeImportTitle,
             providerId: Long,
@@ -69,6 +70,7 @@ class WatchGuruRepositoryTest {
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
         history = object : WatchHistoryControllerApi {
+            override suspend fun getMonthlyWrap() = fail()
             override suspend fun getHistory(
                 page: Int?,
                 size: Int?,

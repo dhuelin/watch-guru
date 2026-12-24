@@ -74,6 +74,14 @@
         <meta-data
             android:name="google_analytics_default_allow_ad_personalization_signals"
             android:value="false" />
+        <!--
+          Crash reports (#326): off until CrashReporting.apply() turns them on
+          from the Settings switch, so a person who turned them off never sends
+          one, not even from a crash before that code runs.
+        -->
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
 
         <activity
             android:name=".MainActivity"
@@ -110,6 +118,20 @@
                     android:scheme="watchguru"
                     android:host="lists"
                     android:pathPrefix="/shared/" />
+            </intent-filter>
+            <!--
+              The same list by its web address (#256): opened here straight away
+              once Android has checked website/'s assetlinks.json; until then
+              it opens the page, which hands over as before.
+            -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="watchguru.moonwiselabs.com"
+                    android:pathPrefix="/l/" />
             </intent-filter>
         </activity>
 

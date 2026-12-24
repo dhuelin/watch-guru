@@ -4,62 +4,65 @@ import android.text.format.DateUtils
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.remember
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontStyle
-import dev.huelin.watchguru.api.models.RecommendationResponse
-import dev.huelin.watchguru.ui.theme.card
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.FeedItemResponse
+import dev.huelin.watchguru.api.models.RecommendationResponse
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.theme.card
 
 /**
  * One entry of the feed: who watched what, and when.
@@ -74,11 +77,13 @@ fun FeedRow(
     showPerson: Boolean,
     onOpenTitle: (Long) -> Unit,
     onOpenPerson: ((String) -> Unit)? = null,
+    /** On one's own viewings: opens who liked it (#186). Only the owner may see. */
+    onOpenLikers: ((Long) -> Unit)? = null,
 ) {
     val what = when {
         item.episodeCount > 1 -> pluralStringResource(R.plurals.social_feed_episodes, item.episodeCount,
             item.episodeCount, item.title)
-        item.episodeCount == 1 -> stringResource(R.string.social_feed_episode, item.title, item.episodeCode.orEmpty())
+        item.episodeCount == 1 -> stringResource(R.string.social_feed_episode, item.title, EpisodePlace.short(item.episodeCode.orEmpty(), LocalResources.current))
         else -> item.title
     }
     val headline = if (showPerson) stringResource(R.string.social_feed_watched, item.name, what) else what
@@ -94,15 +99,31 @@ fun FeedRow(
     ).joinToString(" · ")
     val poster = @Composable { Poster(url = item.posterUrl, title = item.title, modifier = Modifier.width(40.dp)) }
     val profileLabel = stringResource(R.string.social_feed_open_profile, item.name)
-    val likeCount: @Composable () -> Unit = { LikeCount(item.likes) }
+    val likersLabel = pluralStringResource(R.plurals.social_liked_by_count, item.likes, item.likes)
+    val likeCount: @Composable () -> Unit = if (onOpenLikers != null) {
+        {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(CircleShape)
+                    .clickable(onClickLabel = stringResource(R.string.social_liked_by_open), role = Role.Button) {
+                        onOpenLikers(item.id)
+                    }
+                    .clearAndSetSemantics { contentDescription = likersLabel },
+            ) { LikeCount(item.likes) }
+        }
+    } else {
+        { LikeCount(item.likes) }
+    }
     val trailing: (@Composable () -> Unit)? = when {
         showPerson && onOpenPerson != null -> poster
         // So the person liked sees it on their own list too.
         item.likes > 0 -> likeCount
         else -> null
     }
+    val openLabel = stringResource(R.string.social_feed_open_title)
     ListItem(
-        headlineContent = { Text(headline, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingContent = if (showPerson && onOpenPerson != null) {
             {
@@ -119,10 +140,13 @@ fun FeedRow(
             poster
         },
         trailingContent = trailing,
-        modifier = Modifier.clickable(
-            onClickLabel = stringResource(R.string.social_feed_open_title),
-            role = Role.Button,
-        ) { onOpenTitle(item.titleId) },
+        onClick = { onOpenTitle(item.titleId) },
+        modifier = Modifier.semantics {
+            // The ListItem's own click has no label or role; these merge into it.
+            role = Role.Button
+            onClick(label = openLabel, action = null)
+        },
+        content = { Text(headline, maxLines = 2, overflow = TextOverflow.Ellipsis) },
     )
 }
 
@@ -212,9 +236,17 @@ fun FeedCard(
     ).toString()
     val episode = when {
         item.episodeCount > 1 -> pluralStringResource(R.plurals.social_feed_card_episodes, item.episodeCount, item.episodeCount)
-        item.episodeCount == 1 && item.episodeCode != null ->
-            listOfNotNull(item.episodeCode, item.episodeName).joinToString(" · ")
+        item.episodeCount == 1 -> item.episodeCode?.let { code ->
+            listOfNotNull(EpisodePlace.short(code, LocalResources.current), item.episodeName).joinToString(" · ")
+        }
         else -> null
+    }
+    // Read short, heard in full (#381).
+    val heardEpisode = when {
+        item.episodeCount == 1 -> item.episodeCode?.let { code ->
+            listOfNotNull(EpisodePlace.spoken(code, LocalResources.current), item.episodeName).joinToString(" · ")
+        }
+        else -> episode
     }
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -272,6 +304,7 @@ fun FeedCard(
                     if (episode != null) {
                         Text(
                             episode,
+                            modifier = Modifier.clearAndSetSemantics { contentDescription = heardEpisode ?: episode },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,

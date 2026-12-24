@@ -94,6 +94,7 @@ final class ImportModel {
                     // Usually a server restart, which loses the kept file.
                     failureMessage = String(localized: "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.")
                     stage = .choosing
+                    UsageAnalytics.log(.errorShown(.import))
                     return
                 }
             }
@@ -104,9 +105,11 @@ final class ImportModel {
                 }
             )
             stage = .previewing(preview)
+            UsageAnalytics.log(.importStarted(UsageAnalytics.ImportSource(preview.source)))
         } catch {
             failureMessage = String(localized: "The file could not be checked. Try again.")
             stage = .choosing
+            UsageAnalytics.log(.errorShown(.import))
         }
     }
 
@@ -116,8 +119,9 @@ final class ImportModel {
         var shows = 0
         var titles = 0
         var watchlist = 0
+        var lists = 0
 
-        var isEmpty: Bool { episodes == 0 && titles == 0 && watchlist == 0 }
+        var isEmpty: Bool { episodes == 0 && titles == 0 && watchlist == 0 && lists == 0 }
     }
 
     /// Counts only what is still selected, so switching a row off in the
@@ -129,6 +133,8 @@ final class ImportModel {
             guard let titleId = chosen[row.sourceRef] else { continue }
             if row.sourceRef.hasPrefix("watchlist:") {
                 summary.watchlist += 1
+            } else if Self.listName(of: row.sourceRef) != nil {
+                summary.lists += 1
             } else if row.episodeId != nil {
                 summary.episodes += 1
                 shows.insert(titleId)
@@ -138,6 +144,20 @@ final class ImportModel {
         }
         summary.shows = shows.count
         return summary
+    }
+
+    /// The list a row goes on (#256), or nil for any other row. The server
+    /// marks such a row "list:<name, percent-encoded>:<ref>"; it records no
+    /// viewing.
+    nonisolated static func listName(of sourceRef: String) -> String? {
+        let prefix = "list:"
+        guard sourceRef.hasPrefix(prefix) else { return nil }
+        let rest = sourceRef.dropFirst(prefix.count)
+        guard let end = rest.firstIndex(of: ":"),
+              let name = String(rest[..<end]).removingPercentEncoding?
+                .trimmingCharacters(in: .whitespaces),
+              !name.isEmpty else { return nil }
+        return name
     }
 
     /// Turns a resolved row off, or back on against the title it resolved to.
@@ -177,6 +197,7 @@ final class ImportModel {
             )
         }
         guard !selections.isEmpty else { return }
+        let source = UsageAnalytics.ImportSource(preview.source)
 
         stage = .committing(preview)
         defer { commitProgress = nil }
@@ -203,10 +224,12 @@ final class ImportModel {
                     : String(localized: "The import stopped part-way. Import the same file again to add the rest; nothing is added twice.")
                 stage = sent == 0 ? .previewing(preview)
                     : .finished(ImportResultResponse(failed: failed, imported: imported, problems: problems, skipped: skipped))
+                UsageAnalytics.log(.importFailed(source))
                 return
             }
         }
         stage = .finished(ImportResultResponse(failed: failed, imported: imported, problems: problems, skipped: skipped))
+        UsageAnalytics.log(.importFinished(source, items: imported))
     }
 
     /// Back to the start, for a second file.

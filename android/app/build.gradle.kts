@@ -1,11 +1,11 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
     alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.crashlytics)
 }
 
 // Google Analytics for Firebase (docs/ANALYTICS.md). The config lives in
@@ -32,7 +32,9 @@ val admobBannerId = "ca-app-pub-1722344576753068/8984466660"
 
 android {
     namespace = "dev.huelin.watchguru"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "dev.huelin.watchguru"
@@ -127,7 +129,9 @@ android {
             }
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Only the default rules: there has never been a proguard-rules.pro,
+            // and AGP 9 fails the build on a missing file where AGP 8 skipped it.
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
 
@@ -144,10 +148,11 @@ android {
 
     kotlin {
         compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        // Annotations on constructor properties (@ApplicationContext,
+        // @StringRes) go to the parameter and the field, the default Kotlin is
+        // moving to. Opting in now silences a warning on every such property.
+        compilerOptions.freeCompilerArgs.add("-Xannotation-default-target=param-property")
     }
-
-    sourceSets["main"].kotlin.srcDir("src/main/kotlin")
-    sourceSets["test"].kotlin.srcDir("src/test/kotlin")
 }
 
 dependencies {
@@ -179,6 +184,7 @@ dependencies {
 
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.analytics)
+    implementation(libs.firebase.crashlytics)
 
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.coroutines)

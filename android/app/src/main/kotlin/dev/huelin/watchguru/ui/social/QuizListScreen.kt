@@ -1,6 +1,5 @@
 package dev.huelin.watchguru.ui.social
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +22,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -31,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -53,6 +55,8 @@ import dev.huelin.watchguru.api.models.QuizSummaryResponse
 import dev.huelin.watchguru.data.QuizLevel
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.PullScrollable
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.UiState
 
 /**
@@ -68,6 +72,7 @@ fun QuizListScreen(
     viewModel: QuizListViewModel = hiltViewModel(),
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val canWrite by viewModel.canWrite.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
     val level by viewModel.level.collectAsStateWithLifecycle()
@@ -99,16 +104,23 @@ fun QuizListScreen(
             if (titleId != null) {
                 SortAndFilter(sort, level, viewModel::setSort, viewModel::setLevel)
             }
-            QuizListContent(
-                items = items,
-                titleId = titleId,
-                canWrite = canWrite,
-                filtered = level != null,
-                onRetry = viewModel::load,
-                onLoadMore = viewModel::loadMore,
-                onOpenQuiz = onOpenQuiz,
+            // Under the chips, so a pull starts from the list (#343).
+            PullToRefresh(
+                busy = items is UiState.Loading || refreshing,
+                onRefresh = viewModel::load,
                 modifier = Modifier.fillMaxWidth().weight(1f),
-            )
+            ) {
+                QuizListContent(
+                    items = items,
+                    titleId = titleId,
+                    canWrite = canWrite,
+                    filtered = level != null,
+                    onRetry = viewModel::load,
+                    onLoadMore = viewModel::loadMore,
+                    onOpenQuiz = onOpenQuiz,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }
@@ -162,7 +174,7 @@ private fun QuizListContent(
 ) {
     when (val state = items) {
         is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        is UiState.Error -> SocialErrorView(state.failure, onRetry = onRetry, modifier = modifier)
+        is UiState.Error -> PullScrollable { SocialErrorView(state.failure, onRetry = onRetry, modifier = modifier) }
         is UiState.Content -> LazyColumn(modifier) {
             itemsIndexed(state.value, key = { _, item -> item.id }) { index, item ->
                 if (index >= state.value.size - 5) {
@@ -171,17 +183,19 @@ private fun QuizListContent(
                 QuizRow(item, showTitle = titleId == null, onClick = { onOpenQuiz(item.id) })
             }
         }
-        else -> FullScreenMessage(
-            icon = Icons.Outlined.Quiz,
-            message = stringResource(
-                when {
-                    filtered -> R.string.social_quizzes_empty_level
-                    titleId != null && canWrite -> R.string.social_quizzes_empty_title
-                    else -> R.string.social_quizzes_empty
-                },
-            ),
-            modifier = modifier,
-        )
+        else -> PullScrollable {
+            FullScreenMessage(
+                icon = Icons.Outlined.Quiz,
+                message = stringResource(
+                    when {
+                        filtered -> R.string.social_quizzes_empty_level
+                        titleId != null && canWrite -> R.string.social_quizzes_empty_title
+                        else -> R.string.social_quizzes_empty
+                    },
+                ),
+                modifier = modifier,
+            )
+        }
     }
 }
 
@@ -201,14 +215,8 @@ internal fun QuizRow(item: QuizSummaryResponse, showTitle: Boolean, onClick: () 
         if (item.takers > 0) add(pluralStringResource(R.plurals.social_quiz_takers, item.takers, item.takers))
         item.averagePercent?.let { add(stringResource(R.string.social_quiz_average, it)) }
     }.joinToString(" · ")
+    val openLabel = stringResource(R.string.social_quiz_open)
     ListItem(
-        headlineContent = {
-            Text(
-                text = if (showTitle) item.year?.let { "${item.title} ($it)" } ?: item.title else by,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
         supportingContent = {
             Column {
                 Text(if (showTitle) "$by · $details" else details, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -229,11 +237,19 @@ internal fun QuizRow(item: QuizSummaryResponse, showTitle: Boolean, onClick: () 
                 )
             }
         },
-        modifier = Modifier.clickable(
-            onClickLabel = stringResource(R.string.social_quiz_open),
-            role = Role.Button,
-            onClick = onClick,
-        ),
+        onClick = onClick,
+        modifier = Modifier.semantics {
+            // The ListItem's own click has no label or role; these merge into it.
+            role = Role.Button
+            onClick(label = openLabel, action = null)
+        },
+        content = {
+            Text(
+                text = if (showTitle) item.year?.let { "${item.title} ($it)" } ?: item.title else by,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
     )
 }
 

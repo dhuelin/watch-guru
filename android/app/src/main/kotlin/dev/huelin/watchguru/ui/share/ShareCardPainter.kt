@@ -41,6 +41,7 @@ internal class ShareCardPainter(private val context: Context) {
             is ShareCard.Stats -> stats(canvas, area, card)
             is ShareCard.Favourites -> favourites(canvas, area, card, posters)
             is ShareCard.Log -> log(canvas, area, card, posters)
+            is ShareCard.MonthlyWrap -> monthlyWrap(canvas, area, card, posters)
         }
         logo(canvas)
         return bitmap
@@ -103,6 +104,25 @@ internal class ShareCardPainter(private val context: Context) {
             val top = y + (index / 2) * (cell * 1.5f + pt(6f) + pt(20f) + gap)
             poster(canvas, RectF(x, top, x + cell, top + cell * 1.5f), poster, posters[poster.url], pt(10f))
             text(canvas, poster.title, x, top + cell * 1.5f + pt(6f), cell, pt(14f), bold = true, color = ON_SURFACE, maxLines = 1)
+        }
+    }
+
+    private fun monthlyWrap(canvas: Canvas, area: RectF, card: ShareCard.MonthlyWrap, posters: Map<String, Bitmap>) {
+        var y = area.top
+        val width = area.width()
+        y += text(canvas, card.heading, area.left, y, width, pt(30f), bold = true, color = ON_SURFACE) + pt(14f)
+        y += text(canvas, card.hero, area.left, y, width, pt(92f), bold = true, color = ON_SURFACE, maxLines = 1, shrink = true) + pt(14f)
+        y += text(canvas, card.detail, area.left, y, width, pt(16f), color = SECONDARY_TEXT)
+        if (card.titles.isNotEmpty()) {
+            y += pt(32f)
+            y += text(canvas, card.topHeading.uppercase(), area.left, y, width, pt(14f), bold = true, color = SECONDARY_TEXT) + pt(8f)
+            val cell = pt(92f)
+            val gap = pt(12f)
+            card.titles.take(3).forEachIndexed { index, poster ->
+                val x = area.left + index * (cell + gap)
+                poster(canvas, RectF(x, y, x + cell, y + cell * 1.5f), poster, posters[poster.url], pt(10f))
+                text(canvas, poster.title, x, y + cell * 1.5f + pt(6f), cell, pt(13f), bold = true, color = ON_SURFACE, maxLines = 2)
+            }
         }
     }
 

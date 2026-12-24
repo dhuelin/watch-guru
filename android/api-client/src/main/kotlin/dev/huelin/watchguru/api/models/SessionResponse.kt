@@ -36,6 +36,7 @@ import kotlinx.serialization.Contextual
  * @param refreshToken 
  * @param refreshTokenExpiresAt 
  * @param tokenType 
+ * @param newAccount 
  */
 @Serializable
 
@@ -54,7 +55,10 @@ data class SessionResponse (
     val refreshTokenExpiresAt: java.time.OffsetDateTime,
 
     @SerialName(value = "tokenType")
-    val tokenType: kotlin.String
+    val tokenType: kotlin.String,
+
+    @SerialName(value = "newAccount")
+    val newAccount: kotlin.Boolean? = null
 
 ) {
 

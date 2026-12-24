@@ -91,7 +91,7 @@ struct DiaryRow: View {
                 Text(event.primaryTitle)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                Text(verbatim: detail(separator: " · "))
+                Text(verbatim: detail(separator: " · ", place: EpisodePlace.short))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -99,13 +99,14 @@ struct DiaryRow: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: [event.primaryTitle, detail(separator: ", "), event.watchedAt.formatted(date: .long, time: .omitted)].joined(separator: ", ")))
+        .accessibilityLabel(Text(verbatim: [event.primaryTitle, detail(separator: ", ", place: EpisodePlace.spoken), event.watchedAt.formatted(date: .long, time: .omitted)].joined(separator: ", ")))
     }
 
-    private func detail(separator: String) -> String {
+    /// The episode's place is read short and heard in full.
+    private func detail(separator: String, place: (String) -> String) -> String {
         var parts: [String] = []
         if let code = event.episodeCode {
-            parts.append([code, event.episodeName].compactMap { $0 }.joined(separator: separator))
+            parts.append([place(code), event.episodeName].compactMap { $0 }.joined(separator: separator))
         } else {
             parts.append(String(localized: "Film"))
         }

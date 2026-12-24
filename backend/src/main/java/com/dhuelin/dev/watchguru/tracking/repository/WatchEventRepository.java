@@ -161,6 +161,21 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
             """)
     List<Object[]> totalsByGenre(@Param("userId") Long userId, @Param("from") Instant from);
 
+    /**
+     * One row of {@code [viewings, minutes]} for anime (#263): titles in the
+     * Animation genre with Japanese as original language; see
+     * {@link com.dhuelin.dev.watchguru.catalog.domain.Anime}.
+     */
+    @Query("""
+            select count(e), coalesce(sum(e.minutesWatched), 0)
+            from WatchEvent e join e.title t
+            where e.user.id = :userId and (cast(:from as Instant) is null or e.watchedAt >= :from)
+              and t.originalLanguage = :language
+              and exists (select 1 from Title t2 join t2.genres g where t2 = t and g.tmdbId = :genre)
+            """)
+    List<Object[]> animeTotals(@Param("userId") Long userId, @Param("from") Instant from,
+                               @Param("genre") long genre, @Param("language") String language);
+
     /** Rows of {@code [serviceName, viewings, minutes]} for events with a known service. */
     @Query("""
             select s.name, count(e), coalesce(sum(e.minutesWatched), 0)
@@ -180,6 +195,31 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
             order by coalesce(sum(e.minutesWatched), 0) desc
             """)
     List<Object[]> topTitles(@Param("userId") Long userId, @Param("from") Instant from, Pageable pageable);
+
+    /**
+     * One row of {@code [minutes, films, episodes, titles]} for {@code [from, to)}:
+     * the monthly wrap (#257), which is a closed month rather than "since".
+     */
+    @Query("""
+            select coalesce(sum(e.minutesWatched), 0),
+                   coalesce(sum(case when e.episode is null then 1 else 0 end), 0),
+                   coalesce(sum(case when e.episode is not null then 1 else 0 end), 0),
+                   count(distinct e.title.id)
+            from WatchEvent e
+            where e.user.id = :userId and e.watchedAt >= :from and e.watchedAt < :to
+            """)
+    List<Object[]> totalsBetween(@Param("userId") Long userId, @Param("from") Instant from, @Param("to") Instant to);
+
+    /** Rows of {@code [titleId, primaryTitle, posterPath, minutes]} for {@code [from, to)}, heaviest first. */
+    @Query("""
+            select t.id, t.primaryTitle, t.posterPath, coalesce(sum(e.minutesWatched), 0)
+            from WatchEvent e join e.title t
+            where e.user.id = :userId and e.watchedAt >= :from and e.watchedAt < :to
+            group by t.id, t.primaryTitle, t.posterPath
+            order by coalesce(sum(e.minutesWatched), 0) desc, t.id
+            """)
+    List<Object[]> topTitlesBetween(@Param("userId") Long userId, @Param("from") Instant from,
+                                    @Param("to") Instant to, Pageable pageable);
 
     /**
      * Distinct local dates on which the user watched something, newest first.

@@ -14,6 +14,8 @@ struct HomeView: View {
     @State private var comingUp: ComingUpModel?
     /// Up next or Coming up, remembered per device like Coming up's layout.
     @AppStorage("home.section") private var section = HomeSection.upNext
+    /// The month whose wrap card was hidden ("2026-11"), so it stays hidden (#257).
+    @AppStorage("home.wrapDismissed") private var wrapDismissed = ""
     /// The series the user chose, the same state at both widths: shown beside
     /// the list at regular width, pushed at compact width. Shared so that
     /// resizing a window across the boundary keeps where the user was instead
@@ -46,7 +48,7 @@ struct HomeView: View {
                     } else {
                         ContentUnavailableView(
                             "Choose a series",
-                            systemImage: "play.tv",
+                            systemImage: "play.circle",
                             description: Text("Pick a series to see its episodes and where to watch it.")
                         )
                     }
@@ -147,7 +149,10 @@ struct HomeView: View {
                     seenWatchRevision = session.watchRevision
                 }
                 model = created
+                let dismissed: @MainActor () -> String = { wrapDismissed }
+                async let wrap: Void = created.loadWrap(dismissed: dismissed)
                 await created.load()
+                await wrap
             } else if let model, case .loading = model.state {
                 // A first load cut short (the screen went away, or the app
                 // went inactive for a launch prompt) is tried again (#298).
@@ -170,7 +175,11 @@ struct HomeView: View {
         // appearance is not loaded twice.
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
-            if let model { Task { await model.load() } }
+            if let model {
+                Task { await model.load() }
+                // A new month may have begun since the app was last in front.
+                Task { await model.loadWrap(dismissed: { wrapDismissed }) }
+            }
             if let comingUp { Task { await comingUp.load() } }
         }
         // Plex, Jellyfin, Emby and Trakt record episodes on the server while
@@ -196,6 +205,23 @@ struct HomeView: View {
     /// place and hid it until a pull to refresh, as it did on Library (#118).
     /// Now the title shows, the switcher sits under it and scrolls away with
     /// the content, and the title collapses into the bar on scroll.
+    /// The switcher, with last month's wrap under it in a month's first week.
+    private func upNextHeader(_ model: HomeModel) -> some View {
+        VStack(spacing: 12) {
+            sectionPicker
+            if let wrap = model.wrap {
+                wrapCard(wrap, model: model)
+            }
+        }
+    }
+
+    private func wrapCard(_ wrap: MonthlyWrapResponse, model: HomeModel) -> some View {
+        MonthlyWrapCard(wrap: wrap) {
+            wrapDismissed = MonthlyWrapCard.key(wrap)
+            withAnimation { model.dismissWrap() }
+        }
+    }
+
     private var sectionPicker: some View {
         Picker("Home", selection: $section) {
             Text("Up Next").tag(HomeSection.upNext)
@@ -219,6 +245,12 @@ struct HomeView: View {
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .listSectionSeparator(.hidden)
+                    if let wrap = model.wrap {
+                        wrapCard(wrap, model: model)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
                     rows(entries, model: model)
                 }
                 .cardList()
@@ -226,11 +258,11 @@ struct HomeView: View {
                 .contentMargins(.top, 8, for: .scrollContent)
                 .pullToRefresh { await model.load() }
             } else {
-                UpNextShelves(entries: entries, model: model, header: sectionPicker)
+                UpNextShelves(entries: entries, model: model, header: upNextHeader(model))
                     .pullToRefresh { await model.load() }
             }
         } else {
-            HomeStateScroll(header: sectionPicker) {
+            HomeStateScroll(header: upNextHeader(model)) {
                 switch model.state {
                 case .loading:
                     SkeletonList()
@@ -239,7 +271,7 @@ struct HomeView: View {
                 default:
                     ContentUnavailableView(
                         "Nothing on the go",
-                        systemImage: "play.tv",
+                        systemImage: "play.circle",
                         description: Text("Start a series and it will show up here.")
                     )
                 }
@@ -282,7 +314,7 @@ struct HomeView: View {
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     if !model.marking.contains(entry.titleId) {
                         Button {
-                            Task { await model.markWatched(entry) }
+                            Task { await model.markWatched(entry, source: .swipe) }
                         } label: {
                             Label("Mark watched", systemImage: "checkmark.circle")
                         }
@@ -363,10 +395,11 @@ private struct UpNextRow: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(entry.primaryTitle).font(.headline).lineLimit(large ? 3 : 1)
 
-                        Text(episodeLabel)
+                        Text(episodeLabel())
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(large ? 3 : 1)
+                            .accessibilityLabel(episodeLabel(EpisodePlace.spoken))
 
                         // Always laid out, hidden when there is nothing to
                         // count, so every queue row is the same height.
@@ -393,7 +426,7 @@ private struct UpNextRow: View {
                 .disabled(busy)
                 // Names the episode and the series, so VoiceOver says which one
                 // is about to be marked rather than just "button".
-                .accessibilityLabel("Mark \(entry.nextEpisodeCode) of \(entry.primaryTitle) watched")
+                .accessibilityLabel("Mark \(EpisodePlace.spoken(entry.nextEpisodeCode)) of \(entry.primaryTitle) watched")
                 .sensoryFeedback(.success, trigger: entry.watchedEpisodes)
             }
         }
@@ -433,11 +466,12 @@ private struct UpNextRow: View {
         }
     }
 
-    private var episodeLabel: String {
+    /// The episode's place, read short or heard in full (#381), and its name.
+    private func episodeLabel(_ place: (String) -> String = EpisodePlace.short) -> String {
         if let name = entry.nextEpisodeName {
-            "\(entry.nextEpisodeCode) · \(name)"
+            "\(place(entry.nextEpisodeCode)) · \(name)"
         } else {
-            entry.nextEpisodeCode
+            place(entry.nextEpisodeCode)
         }
     }
 }
@@ -577,7 +611,7 @@ private struct UpNextHeroCard: View {
                         }
                     }
                     .overlay(alignment: .topLeading) {
-                        Text(entry.nextEpisodeCode)
+                        Text(EpisodePlace.short(entry.nextEpisodeCode))
                             .font(.caption.weight(.bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 8)
@@ -596,7 +630,7 @@ private struct UpNextHeroCard: View {
                 CheckCircleButton(
                     style: .filled,
                     busy: busy,
-                    accessibilityLabel: Text("Mark \(entry.nextEpisodeCode) of \(entry.primaryTitle) watched")
+                    accessibilityLabel: Text("Mark \(EpisodePlace.spoken(entry.nextEpisodeCode)) of \(entry.primaryTitle) watched")
                 ) {
                     markWatched()
                 }
@@ -634,9 +668,10 @@ private struct UpNextHeroCard: View {
         }
     }
 
-    /// Code and name together, for VoiceOver, which skips the badge.
+    /// Place and name together, for VoiceOver, which skips the badge.
     private var episodeLine: String {
-        entry.nextEpisodeName.map { "\(entry.nextEpisodeCode) · \($0)" } ?? entry.nextEpisodeCode
+        let place = EpisodePlace.spoken(entry.nextEpisodeCode)
+        return entry.nextEpisodeName.map { "\(place) · \($0)" } ?? place
     }
 
     private var accessibilityText: Text {
@@ -658,6 +693,11 @@ private struct UpNextQueueRow: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// The episode's place, read short or heard in full (#381), and its name.
+    private func line(_ place: (String) -> String) -> String {
+        entry.nextEpisodeName.map { "\(place(entry.nextEpisodeCode)) · \($0)" } ?? place(entry.nextEpisodeCode)
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             NavigationLink(value: entry.titleId) {
@@ -669,10 +709,11 @@ private struct UpNextQueueRow: View {
                         Text(entry.primaryTitle)
                             .font(.headline)
                             .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                        Text(entry.nextEpisodeName.map { "\(entry.nextEpisodeCode) · \($0)" } ?? entry.nextEpisodeCode)
+                        Text(line(EpisodePlace.short))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                            .accessibilityLabel(line(EpisodePlace.spoken))
                         // Always laid out, hidden when there is nothing to
                         // count, so every queue row is the same height.
                         ProgressView(
@@ -694,7 +735,7 @@ private struct UpNextQueueRow: View {
             CheckCircleButton(
                 style: .outlined,
                 busy: busy,
-                accessibilityLabel: Text("Mark \(entry.nextEpisodeCode) of \(entry.primaryTitle) watched")
+                accessibilityLabel: Text("Mark \(EpisodePlace.spoken(entry.nextEpisodeCode)) of \(entry.primaryTitle) watched")
             ) {
                 markWatched()
             }
@@ -714,7 +755,8 @@ private extension View {
             Button {
                 Task { await model.markWatched(entry) }
             } label: {
-                Label("Mark \(entry.nextEpisodeCode) watched", systemImage: "checkmark.circle")
+                Label("Mark \(EpisodePlace.short(entry.nextEpisodeCode)) watched", systemImage: "checkmark.circle")
+                    .accessibilityLabel(Text("Mark \(EpisodePlace.spoken(entry.nextEpisodeCode)) watched"))
             }
             .disabled(model.marking.contains(entry.titleId))
         }

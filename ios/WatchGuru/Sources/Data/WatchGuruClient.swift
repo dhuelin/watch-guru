@@ -40,6 +40,8 @@ actor WatchGuruClient {
         // Set once: iOS relaunches the app when its language is changed, so
         // there is no running client for a switch to go stale in.
         self.configuration.customHeaders[ContentLanguage.header] = ContentLanguage.current()
+        // Method, path, status and time of the last calls, for Diagnostics (#323).
+        self.configuration.interceptor = APILogInterceptor(log: .shared)
     }
 
     func setOnSessionLost(_ handler: @escaping @Sendable () -> Void) {
@@ -69,12 +71,23 @@ actor WatchGuruClient {
             return try? await existing.value
         }
         if let current = tokens.tokens(), current.refreshToken != presented {
-            // Renewed while this call was in flight.
+            // Renewed while this call was in flight. `renewedSession` already
+            // catches this by the access token sent (#389); kept as a defence,
+            // since spending a rotated refresh token twice revokes the session.
             return current
         }
 
-        let task = Task { [sessions] () throws -> Tokens in
-            try await sessions.refresh(refreshToken: presented)
+        // Saved inside the task, before anyone awaiting it resumes (#389).
+        // Saved after the await instead, a call that joined this renewal could
+        // run first, read the old access token back from the store and retry
+        // with it: a second 401, and at launch, when every screen's first call
+        // is refused at once, Up Next's error page.
+        let task = Task { [sessions, tokens] () throws -> Tokens in
+            let renewed = try await sessions.refresh(refreshToken: presented)
+            // Signed out while the renewal was on the way: the answer must
+            // not sign them back in.
+            if tokens.tokens()?.refreshToken == presented { tokens.save(renewed) }
+            return renewed
         }
         renewal = task
         defer { renewal = nil }
@@ -86,7 +99,6 @@ actor WatchGuruClient {
             onSessionLost?()
             return nil
         }
-        tokens.save(renewed)
         return renewed
     }
 
@@ -95,8 +107,14 @@ actor WatchGuruClient {
     /// Only `.unauthorised`, and only once — a retry that is refused again
     /// means the fresh token was rejected too, and renewing a second time
     /// cannot change that.
-    private func renewedSession(after failure: APIFailure) async -> Tokens? {
+    ///
+    /// A call refused with an access token that has since been replaced (it
+    /// went out before another call's renewal finished) retries with the new
+    /// one rather than spending the refresh token again.
+    /// - Parameter sent: the access token the refused call carried.
+    private func renewedSession(after failure: APIFailure, sent: String?) async -> Tokens? {
         guard case .unauthorised = failure, let current = tokens.tokens() else { return nil }
+        if let sent, current.accessToken != sent { return current }
         return await renewSession(presented: current.refreshToken)
     }
 
@@ -107,7 +125,9 @@ actor WatchGuruClient {
     }
 
     func updateProfile(_ update: UpdateProfile) async throws(APIFailure) -> UserResponse {
-        try await run { try await MeControllerAPI.updateProfile(updateProfile: update, apiConfiguration: $0) }
+        let user = try await run { try await MeControllerAPI.updateProfile(updateProfile: update, apiConfiguration: $0) }
+        if update.region != nil { UsageAnalytics.log(.settingsChanged(.region)) }
+        return user
     }
 
     func deleteAccount() async throws(APIFailure) {
@@ -120,8 +140,11 @@ actor WatchGuruClient {
     /// page rather than an error, so the UI needs no matching rule — but it
     /// debounces anyway, because a request per keystroke is wasteful even when
     /// it is cheap.
-    func search(_ query: String, page: Int = 1) async throws(APIFailure) -> SearchResponse {
-        try await run { try await TitleControllerAPI.searchTitles(query: query, page: page, apiConfiguration: $0) }
+    /// - Parameter anime: only anime (#263); the server reads a few pages to find them.
+    func search(_ query: String, page: Int = 1, anime: Bool = false) async throws(APIFailure) -> SearchResponse {
+        try await run {
+            try await TitleControllerAPI.searchTitles(query: query, page: page, anime: anime ? true : nil, apiConfiguration: $0)
+        }
     }
 
     /// What people are watching this week.
@@ -130,6 +153,11 @@ actor WatchGuruClient {
     /// title is typed asks a new user to already know what they want.
     func trending(page: Int = 1) async throws(APIFailure) -> SearchResponse {
         try await run { try await TitleControllerAPI.getTrending(page: page, apiConfiguration: $0) }
+    }
+
+    /// Popular anime series (#263): the empty box under Search's Anime scope.
+    func popularAnime(page: Int = 1) async throws(APIFailure) -> SearchResponse {
+        try await run { try await TitleControllerAPI.getPopularAnime(page: page, apiConfiguration: $0) }
     }
 
     func title(_ id: Int64) async throws(APIFailure) -> TitleResponse {
@@ -157,7 +185,9 @@ actor WatchGuruClient {
 
     /// What the swipe setup knows so far, and whether it was ever done.
     func tasteProfile() async throws(APIFailure) -> TasteProfileResponse {
-        try await run { try await TasteControllerAPI.getTasteProfile(apiConfiguration: $0) }
+        let profile = try await run { try await TasteControllerAPI.getTasteProfile(apiConfiguration: $0) }
+        UsageAnalytics.set(.onboarded, profile.onboardedAt == nil ? "no" : "yes")
+        return profile
     }
 
     /// The next cards of the taste deck, best first.
@@ -166,7 +196,10 @@ actor WatchGuruClient {
     }
 
     func recordTasteSwipe(_ swipe: TasteSwipe) async throws(APIFailure) -> TasteSwipeResponse {
-        try await run { try await TasteControllerAPI.recordTasteSwipe(tasteSwipe: swipe, apiConfiguration: $0) }
+        let response = try await run { try await TasteControllerAPI.recordTasteSwipe(tasteSwipe: swipe, apiConfiguration: $0) }
+        // "Still watching?" sends the same swipe again with a flag: one swipe.
+        if swipe.stillWatching != true { UsageAnalytics.log(.tasteSwipe(swipe.verdict)) }
+        return response
     }
 
     func undoTasteSwipe(providerId: Int64, titleType: TasteControllerAPI.TitleType_undoTasteSwipe)
@@ -448,6 +481,11 @@ actor WatchGuruClient {
         }
     }
 
+    /// Last calendar month in one card (#257).
+    func monthlyWrap() async throws(APIFailure) -> MonthlyWrapResponse {
+        try await run { try await WatchHistoryControllerAPI.getMonthlyWrap(apiConfiguration: $0) }
+    }
+
     /// The next unwatched episode of every series in progress.
     func upNext(limit: Int = 20) async throws(APIFailure) -> [UpNextResponse] {
         try await run { try await WatchHistoryControllerAPI.getUpNext(limit: limit, apiConfiguration: $0) }
@@ -534,20 +572,37 @@ actor WatchGuruClient {
         months: Int = 12,
         period: WatchHistoryControllerAPI.Period_getStats = .allTime
     ) async throws(APIFailure) -> WatchStats {
-        try await run {
+        let stats = try await run {
             try await WatchHistoryControllerAPI.getStats(
                 months: months, period: period, apiConfiguration: $0)
         }
+        // All time, every status: the size of the library, as Android reads it.
+        if period == .allTime {
+            UsageAnalytics.setLibrarySize(Int(stats.byStatus.values.reduce(0, +)))
+        }
+        return stats
+    }
+
+    // MARK: - Export
+
+    /// The account's data as a ZIP of CSV files (#329), saved in Caches under
+    /// the name the server gives it. 429 when one was made minutes ago.
+    func exportMyData() async throws(APIFailure) -> URL {
+        try await run { try await ExportControllerAPI.exportMyData(apiConfiguration: $0) }
     }
 
     // MARK: - Media servers
 
     /// Whether a media server is connected, and what it has sent lately.
     func mediaServerStatus(service: String) async throws(APIFailure) -> MediaServerStatusResponse {
-        try await run {
+        let status = try await run {
             try await MediaServerControllerAPI.getMediaServerStatus(
                 service: service, apiConfiguration: $0)
         }
+        if let counted = UsageAnalytics.Service(slug: service) {
+            UsageAnalytics.noteConnection(counted, connected: status.connected)
+        }
+        return status
     }
 
     /// Connects, or reconnects, a media server.
@@ -566,10 +621,15 @@ actor WatchGuruClient {
     ) async throws(APIFailure) -> MediaServerConnectionResponse {
         let trimmed = accountName?.trimmingCharacters(in: .whitespacesAndNewlines)
         let request = ConnectMediaServer(accountName: (trimmed?.isEmpty ?? true) ? nil : trimmed)
-        return try await run {
+        let response = try await run {
             try await MediaServerControllerAPI.connectMediaServer(
                 service: service, connectMediaServer: request, apiConfiguration: $0)
         }
+        if let counted = UsageAnalytics.Service(slug: service) {
+            UsageAnalytics.log(.serviceConnected(counted))
+            UsageAnalytics.noteConnection(counted, connected: true)
+        }
+        return response
     }
 
     func disconnectMediaServer(service: String) async throws(APIFailure) {
@@ -577,13 +637,19 @@ actor WatchGuruClient {
             try await MediaServerControllerAPI.disconnectMediaServer(
                 service: service, apiConfiguration: $0)
         }
+        if let counted = UsageAnalytics.Service(slug: service) {
+            UsageAnalytics.log(.serviceDisconnected(counted))
+            UsageAnalytics.noteConnection(counted, connected: false)
+        }
     }
 
     // MARK: - Trakt
 
     /// Whether Trakt is connected, and what its last few syncs did.
     func traktStatus() async throws(APIFailure) -> TraktStatusResponse {
-        try await run { try await TraktControllerAPI.getTraktStatus(apiConfiguration: $0) }
+        let status = try await run { try await TraktControllerAPI.getTraktStatus(apiConfiguration: $0) }
+        UsageAnalytics.noteConnection(.trakt, connected: status.connected)
+        return status
     }
 
     /// Starts an authorisation and returns where to send the user.
@@ -599,17 +665,22 @@ actor WatchGuruClient {
     /// Sent with this app's session, which is the point: the server connects
     /// Trakt only for the account that started the flow.
     func completeTrakt(code: String, state: String) async throws(APIFailure) -> TraktStatusResponse {
-        try await run {
+        let status = try await run {
             try await TraktControllerAPI.completeTrakt(
                 completeTrakt: CompleteTrakt(code: code, state: state),
                 apiConfiguration: $0
             )
         }
+        if status.connected { UsageAnalytics.log(.serviceConnected(.trakt)) }
+        UsageAnalytics.noteConnection(.trakt, connected: status.connected)
+        return status
     }
 
     /// Reads everything watched since the last sync, now.
     func syncTrakt() async throws(APIFailure) -> SyncResultResponse {
-        try await run { try await TraktControllerAPI.syncTrakt(apiConfiguration: $0) }
+        let result = try await run { try await TraktControllerAPI.syncTrakt(apiConfiguration: $0) }
+        UsageAnalytics.log(.syncRun(.trakt, kind: .now, result: result))
+        return result
     }
 
     /// Turns two-way Watchlist sync with Trakt on or off (#305). Turning it
@@ -624,13 +695,17 @@ actor WatchGuruClient {
 
     func disconnectTrakt() async throws(APIFailure) {
         try await runVoid { try await TraktControllerAPI.disconnectTrakt(apiConfiguration: $0) }
+        UsageAnalytics.log(.serviceDisconnected(.trakt))
+        UsageAnalytics.noteConnection(.trakt, connected: false)
     }
 
     // MARK: - Plex sign-in
 
     /// Whether a Plex account is signed in, and what its last few syncs did.
     func plexAccountStatus() async throws(APIFailure) -> PlexAccountStatusResponse {
-        try await run { try await PlexAccountControllerAPI.getPlexAccountStatus(apiConfiguration: $0) }
+        let status = try await run { try await PlexAccountControllerAPI.getPlexAccountStatus(apiConfiguration: $0) }
+        UsageAnalytics.noteConnection(.plexAccount, connected: status.connected)
+        return status
     }
 
     /// Starts a Plex sign-in and returns where to approve it.
@@ -642,16 +717,22 @@ actor WatchGuruClient {
     /// while they have not.
     func completePlexAccount(state: String, pinId: Int64, code: String)
         async throws(APIFailure) -> PlexAccountStatusResponse {
-        try await run {
+        let status = try await run {
             try await PlexAccountControllerAPI.completePlexAccount(
                 completePlex: CompletePlex(code: code, pinId: pinId, state: state),
                 apiConfiguration: $0
             )
         }
+        // Not yet approved comes back as not connected: nothing to count.
+        if status.connected { UsageAnalytics.log(.serviceConnected(.plexAccount)) }
+        UsageAnalytics.noteConnection(.plexAccount, connected: status.connected)
+        return status
     }
 
     func syncPlexAccount() async throws(APIFailure) -> SyncResultResponse {
-        try await run { try await PlexAccountControllerAPI.syncPlexAccount(apiConfiguration: $0) }
+        let result = try await run { try await PlexAccountControllerAPI.syncPlexAccount(apiConfiguration: $0) }
+        UsageAnalytics.log(.syncRun(.plexAccount, kind: .now, result: result))
+        return result
     }
 
     /// Turns two-way Watchlist sync with the Plex account's Watchlist on or
@@ -666,11 +747,15 @@ actor WatchGuruClient {
 
     /// Reads the whole Plex history again, in the background (#187).
     func fullSyncPlexAccount() async throws(APIFailure) -> SyncResultResponse {
-        try await run { try await PlexAccountControllerAPI.fullSyncPlexAccount(apiConfiguration: $0) }
+        let result = try await run { try await PlexAccountControllerAPI.fullSyncPlexAccount(apiConfiguration: $0) }
+        UsageAnalytics.log(.syncRun(.plexAccount, kind: .full, result: result))
+        return result
     }
 
     func disconnectPlexAccount() async throws(APIFailure) {
         try await runVoid { try await PlexAccountControllerAPI.disconnectPlexAccount(apiConfiguration: $0) }
+        UsageAnalytics.log(.serviceDisconnected(.plexAccount))
+        UsageAnalytics.noteConnection(.plexAccount, connected: false)
     }
 
     // MARK: - Import
@@ -758,12 +843,14 @@ actor WatchGuruClient {
     func setNotificationsEnabled(
         _ enabled: Bool
     ) async throws(APIFailure) -> NotificationSettingsResponse {
-        try await run {
+        let settings = try await run {
             try await NotificationControllerAPI.updateNotificationSettings(
                 updateNotificationSettings: UpdateNotificationSettings(enabled: enabled),
                 apiConfiguration: $0
             )
         }
+        UsageAnalytics.log(.settingsChanged(.notifications))
+        return settings
     }
 
     /// Whether one series may produce new-episode notifications.
@@ -774,13 +861,15 @@ actor WatchGuruClient {
         titleId: Int64,
         newEpisodes: Bool
     ) async throws(APIFailure) -> NotificationSettingsResponse {
-        try await run {
+        let settings = try await run {
             try await NotificationControllerAPI.updateSeriesNotification(
                 titleId: titleId,
                 updateSeriesNotification: UpdateSeriesNotification(newEpisodes: newEpisodes),
                 apiConfiguration: $0
             )
         }
+        UsageAnalytics.log(.settingsChanged(.notifications))
+        return settings
     }
 
     // MARK: - Friends (#90)
@@ -798,6 +887,7 @@ actor WatchGuruClient {
     func socialStatus() async throws(APIFailure) -> SocialStatusResponse {
         let epoch = socialStatusEpoch
         let status = try await run { try await SocialControllerAPI.getSocialStatus(apiConfiguration: $0) }
+        UsageAnalytics.set(.friends, UsageAnalytics.Bucket.count(status.profile?.following ?? 0))
         if epoch == socialStatusEpoch {
             socialStatusMemo = (status, ContinuousClock.now)
         }
@@ -919,6 +1009,21 @@ actor WatchGuruClient {
         try await run {
             try await SocialControllerAPI.getSocialWatching(handle: handle, cursor: cursor, apiConfiguration: $0)
         }
+    }
+
+    /// Likes on the caller's own viewings, newest first, 20 a page (#186).
+    func likes(page: Int) async throws(APIFailure) -> [LikeActivityResponse] {
+        try await run { try await SocialControllerAPI.listLikes(page: page, apiConfiguration: $0) }
+    }
+
+    /// Clears the likes badge up to `through`, the newest like shown.
+    func likesSeen(through: Date) async throws(APIFailure) {
+        try await runVoid { try await SocialControllerAPI.markLikesSeen(through: through, apiConfiguration: $0) }
+    }
+
+    /// Who likes one of the caller's own viewings, the whole binge.
+    func likers(viewingId: Int64) async throws(APIFailure) -> [SocialUserResponse] {
+        try await run { try await SocialControllerAPI.listViewingLikers(viewingId: viewingId, apiConfiguration: $0) }
     }
 
     func followRequests(page: Int) async throws(APIFailure) -> [SocialUserResponse] {
@@ -1093,10 +1198,11 @@ actor WatchGuruClient {
     private func run<T: Sendable>(
         _ operation: (WatchGuruAPIAPIConfiguration) async throws -> T
     ) async throws(APIFailure) -> T {
+        let sent = tokens.tokens()?.accessToken
         do {
             return try await attempt(operation)
         } catch let failure {
-            guard await renewedSession(after: failure) != nil else { throw failure }
+            guard await renewedSession(after: failure, sent: sent) != nil else { throw failure }
             return try await attempt(operation)
         }
     }
@@ -1104,10 +1210,11 @@ actor WatchGuruClient {
     private func runVoid(
         _ operation: (WatchGuruAPIAPIConfiguration) async throws -> Void
     ) async throws(APIFailure) {
+        let sent = tokens.tokens()?.accessToken
         do {
             try await attempt(operation)
         } catch let failure {
-            guard await renewedSession(after: failure) != nil else { throw failure }
+            guard await renewedSession(after: failure, sent: sent) != nil else { throw failure }
             try await attempt(operation)
         }
     }
@@ -1123,11 +1230,27 @@ actor WatchGuruClient {
         do {
             return try await operation(configuration)
         } catch let error as ErrorResponse {
+            WatchGuruClient.reportIfUnexpected(error)
             throw WatchGuruClient.failure(for: error)
         } catch let error as URLError {
             throw WatchGuruClient.failure(for: error)
         } catch {
             throw .unexpected(status: nil, message: error.localizedDescription)
+        }
+    }
+
+    /// A crash-report entry (#326) for answers that should never happen: a
+    /// server error, or a response the app could not read (the API and the
+    /// app disagree). Only the kind and the status go out. 502/503 are
+    /// TMDB being down, which the backend already handles, so not reported.
+    static func reportIfUnexpected(_ error: ErrorResponse) {
+        switch error {
+        case .error(let status, _, _, let underlying):
+            if underlying is DecodingError {
+                CrashReporting.recordNonFatal("api.decoding", code: 0)
+            } else if status >= 500, status != 502, status != 503 {
+                CrashReporting.recordNonFatal("api.server", code: status)
+            }
         }
     }
 

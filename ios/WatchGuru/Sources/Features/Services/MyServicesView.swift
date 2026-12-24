@@ -30,7 +30,7 @@ struct MyServicesView: View {
             case .empty:
                 ContentUnavailableView(
                     "No services yet",
-                    systemImage: "tv.slash",
+                    systemImage: "play.tv",
                     description: Text("No streaming services are known for your region yet.")
                 )
             case .content(let services):
@@ -72,6 +72,7 @@ struct MyServicesView: View {
             selected.insert(id)
         }
         session.myServices.save(selected)
+        UsageAnalytics.log(.settingsChanged(.streamingServices))
     }
 
     private func load() async {

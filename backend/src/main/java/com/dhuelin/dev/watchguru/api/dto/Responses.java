@@ -42,13 +42,19 @@ public final class Responses {
      * @param expiresIn seconds until the access token expires, rather than an
      *                  absolute time: a client whose clock is wrong would
      *                  otherwise refresh constantly or not at all
+     * @param newAccount true when this sign-in created the account, so the
+     *                   app can count a sign-up; false on every refresh.
+     *                   Always sent, but optional in the spec, so app builds
+     *                   that predate it and a backend that predates them
+     *                   both keep decoding
      */
     public record SessionResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String accessToken,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String tokenType,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long expiresIn,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String refreshToken,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant refreshTokenExpiresAt
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant refreshTokenExpiresAt,
+            @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) boolean newAccount
     ) {
     }
 
@@ -80,8 +86,32 @@ public final class Responses {
             String posterUrl,
             BigDecimal providerRating,
             Integer providerVoteCount,
-            LibraryEntry library
+            LibraryEntry library,
+            /** Japanese animation (#263), for the apps' Anime filter. Optional for older clients' caches. */
+            Boolean anime
     ) {
+    }
+
+    /**
+     * Last month in one card (#257). Required fields throughout: it is never
+     * cached offline, so no older snapshot has to decode it.
+     */
+    public record MonthlyWrapResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int year,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int month,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long minutes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long films,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long episodes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long titles,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<WrapTitleResponse> topTitles) {
+    }
+
+    /** One of a month's most watched titles. */
+    public record WrapTitleResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            String posterUrl,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long minutes) {
     }
 
     public record SearchResponse(
@@ -165,7 +195,13 @@ public final class Responses {
              * required field added to a response both apps cache offline makes
              * every snapshot written by a previous version undecodable.
              */
-            LibraryEntry library
+            LibraryEntry library,
+
+            /**
+             * Japanese animation (#263): what the Library's Anime filter and
+             * Stats count. Optional for the same reason as the two above.
+             */
+            Boolean anime
     ) {
     }
 
@@ -205,11 +241,20 @@ public final class Responses {
     ) {
     }
 
-    /** The counts a library row needs, and nothing more. */
+    /**
+     * The counts a library row needs, and where the person is (#289).
+     *
+     * <p>The next episode is the one Up Next offers ({@code NextEpisode}),
+     * and only for a series being watched: a finished one says "Watched", and
+     * one not started yet has no place to show. Optional, both numbers, so an
+     * older app's offline snapshot still decodes.
+     */
     public record SeriesProgress(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int watchedEpisodes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int airedEpisodes,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int percentComplete
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int percentComplete,
+            Integer nextSeasonNumber,
+            Integer nextEpisodeNumber
     ) {
     }
 
@@ -706,7 +751,9 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int unseenRecommendations,
             // Optional in the schema, so an app built against it still reads
             // a server that predates it (#258).
-            @Schema(description = "Whether the profile has a public web page.") Boolean webProfile
+            @Schema(description = "Whether the profile has a public web page.") Boolean webProfile,
+            @Schema(description = "Likes on the user's viewings since they last opened the list (#186), for a badge.")
+            Integer unseenLikes
     ) {
     }
 
@@ -817,6 +864,26 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int likes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean liked
+    ) {
+    }
+
+    /**
+     * A like on one of the caller's own viewings (#186). Only the owner sees
+     * these; everybody else sees the count on the feed card.
+     *
+     * @param viewingId   the viewing the like is on, newest of its card
+     * @param episodeCode that viewing's episode, "S01E04"; null for a film
+     */
+    public record LikeActivityResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) SocialUserResponse person,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long viewingId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            String posterUrl,
+            String episodeCode,
+            String episodeName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant likedAt
     ) {
     }
 
@@ -1125,6 +1192,31 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean own,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ListItemResponse> items,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant updatedAt
+    ) {
+    }
+
+    /** The app versions the backend still serves (#327), for each platform. */
+    public record AppConfigResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AppVersionResponse ios,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) AppVersionResponse android,
+            @Schema(description = "Whether the apps may show ads (#214); false starts no ad SDK and no "
+                    + "tracking prompt. Absent from older backends, which apps read as false.")
+            Boolean ads,
+            @Schema(description = "Whether sign-in with email and password works (#213): true once "
+                    + "the backend can mail its codes. Absent from older backends, which apps read as "
+                    + "false and so hide the option.")
+            Boolean emailSignIn
+    ) {
+    }
+
+    /** One platform's versions; a missing value means any version is fine. */
+    public record AppVersionResponse(
+            @Schema(description = "Below this, the app must be updated before it can be used.", example = "1.2.0")
+            String minimumVersion,
+            @Schema(description = "Below this, the app suggests updating, once per version.", example = "1.3.0")
+            String recommendedVersion,
+            @Schema(description = "Where to update; absent to use the app's own store link.")
+            String storeUrl
     ) {
     }
 }

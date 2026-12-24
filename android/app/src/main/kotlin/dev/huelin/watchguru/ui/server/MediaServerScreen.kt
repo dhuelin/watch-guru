@@ -1,5 +1,9 @@
 package dev.huelin.watchguru.ui.server
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.os.Build
+import android.os.PersistableBundle
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,13 +36,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -51,6 +56,7 @@ import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.words
+import kotlinx.coroutines.launch
 
 /**
  * Connecting a media server.
@@ -313,7 +319,8 @@ private fun WebhookUrlCard(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
 
     Surface(
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -340,7 +347,9 @@ private fun WebhookUrlCard(
                 modifier = Modifier.padding(top = 8.dp),
             )
             Row(modifier = Modifier.padding(top = 8.dp)) {
-                Button(onClick = { clipboard.setText(AnnotatedString(url)) }) {
+                Button(onClick = {
+                    scope.launch { clipboard.setClipEntry(ClipEntry(webhookClip(url))) }
+                }) {
                     Text(stringResource(R.string.action_copy))
                 }
                 TextButton(onClick = onDone, modifier = Modifier.padding(start = 8.dp)) {
@@ -376,3 +385,18 @@ private fun relativeTime(epochSeconds: Long): String = DateUtils.getRelativeTime
     System.currentTimeMillis(),
     DateUtils.MINUTE_IN_MILLIS,
 ).toString()
+
+/**
+ * The webhook URL as a clip. The URL is a secret (whoever has it can post
+ * plays to the account), so the label is a fixed word rather than the URL, and
+ * from Android 13 the clip is marked sensitive, which keeps it out of the
+ * clipboard preview the system shows after a copy.
+ */
+private fun webhookClip(url: String): ClipData =
+    ClipData.newPlainText("webhook", url).apply {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            description.extras = PersistableBundle().apply {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        }
+    }

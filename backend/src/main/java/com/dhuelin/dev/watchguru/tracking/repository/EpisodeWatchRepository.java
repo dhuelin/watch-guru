@@ -20,6 +20,16 @@ public interface EpisodeWatchRepository extends JpaRepository<EpisodeWatch, Long
 
     List<EpisodeWatch> findByUserIdAndTitleId(Long userId, Long titleId);
 
+    /**
+     * One user's watches of several series, for a page of library rows:
+     * series id, episode id and when, as rows rather than entities.
+     */
+    @Query("""
+            select ew.title.id, ew.episode.id, ew.watchedAt from EpisodeWatch ew
+            where ew.user.id = :userId and ew.title.id in :titleIds
+            """)
+    List<Object[]> findWatchTimes(@Param("userId") Long userId, @Param("titleIds") Collection<Long> titleIds);
+
     @Query("select ew.episode.id from EpisodeWatch ew where ew.user.id = :userId and ew.title.id = :titleId")
     List<Long> findWatchedEpisodeIds(@Param("userId") Long userId, @Param("titleId") Long titleId);
 

@@ -3,7 +3,29 @@
 Watch Guru is free and shows one small Google AdMob banner. This is how it
 works, where the ids go, and what has to be set up outside the code.
 
-## What the user sees
+## Switched on at 100 users (#214)
+
+Ads are **off** until Watch Guru has **100 monthly active accounts**: accounts
+whose session was renewed in the last 30 days, the "30 days" figure on the
+`Active` line of `tools/stats.sh` (not sign-ups, so test and abandoned accounts
+don't count; Firebase's "Active users" misses people who declined consent).
+
+- **Off (the default):** no banner, no iOS tracking prompt, the ad SDK is
+  never started and makes no request. Google's consent form (UMP) still runs,
+  because analytics reads its answer (`ANALYTICS.md`).
+- **Turning it on**, by hand, once the count is reached:
+  `fly secrets set WATCH_GURU_ADS_ENABLED=true -a watch-guru-api`. The apps
+  read it from `GET /api/v1/app-config` at launch and on each return to the
+  app (at most hourly), so the banner appears without a release; iOS asks
+  the tracking question then. `false` (or unsetting it) turns ads off again
+  the same way.
+- **Offline:** each app keeps the last answer, so a launch without network
+  keeps the previous state; before the first answer ads are off.
+- **Store forms** keep declaring ads (Play "Contains ads", Data safety, App
+  Privacy tracking): the SDK ships in the app either way, and nothing has to
+  change on the day the switch goes on.
+
+## What the user sees (once on)
 
 - **Where:** one standard 320×50 banner along the bottom of the signed-in app,
   above the navigation bar (Android) or tab bar (iOS), separated from the
@@ -87,8 +109,7 @@ the existing `https://huelin.dev/app-ads.txt` already covers Watch Guru.
 3. Repeat 1 and 2 for **iOS**.
 4. **Privacy & messaging → European regulations (GDPR)**: create a message (or
    add the two Watch Guru apps to an existing one), privacy policy
-   `https://dhuelin.github.io/watch-guru/PRIVACY.html` (or its huelin.dev URL
-   once #99 moves it), languages English and German, and **publish** it.
+   `https://watchguru.moonwiselabs.com/privacy` (#99), languages English and German, and **publish** it.
    Without a published message UMP answers "no form(s) configured" and the app
    shows no ads at all in consent regions.
 5. **Privacy & messaging → US state regulations**: recommended. Under
@@ -116,6 +137,6 @@ the existing `https://huelin.dev/app-ads.txt` already covers Watch Guru.
 
 | What | How |
 |---|---|
-| Banner and consent form | Any debug build on an emulator or simulator: the EEA form appears after sign-in, then (iOS) the tracking prompt, then a "Test Ad" banner |
+| Banner and consent form | Any debug build on an emulator or simulator: the EEA form appears after sign-in. The tracking prompt (iOS) and a "Test Ad" banner follow only when the backend the build talks to has `WATCH_GURU_ADS_ENABLED=true` (#214); Settings → Diagnostics shows "Ads switched on" |
 | Again from scratch | Uninstall, or reset the consent: Android clears it with the app's data; iOS by deleting the app |
 | No form, no ads, on one network | A DNS ad blocker (Pi-hole, AdGuard) also blocks Google's consent server. Try another network |

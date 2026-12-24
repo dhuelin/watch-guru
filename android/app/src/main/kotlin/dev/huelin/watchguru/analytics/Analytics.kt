@@ -8,6 +8,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.analytics.FirebaseAnalytics
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.huelin.watchguru.data.UsageEvent
+import dev.huelin.watchguru.data.UsageReporter
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,10 +32,31 @@ import javax.inject.Singleton
 @Singleton
 class Analytics @Inject constructor(
     @ApplicationContext private val context: Context,
-) {
+) : UsageReporter {
     private val firebase: FirebaseAnalytics? by lazy {
         if (FirebaseApp.getApps(context).isEmpty()) null else FirebaseAnalytics.getInstance(context)
     }
+
+    /** Guards [allowed], [waiting] and [properties]. */
+    private val lock = Any()
+
+    /** What the last [applyConsent] decided. */
+    private var allowed = false
+
+    /** Whether usage statistics are being collected now, for Diagnostics (#323). */
+    val isCollecting: Boolean get() = synchronized(lock) { allowed }
+
+    /**
+     * Events from before this launch's consent step has answered, sent once
+     * it allows them and dropped if it does not ([logOnceConsented]).
+     */
+    private val waiting = mutableListOf<UsageEvent>()
+
+    /**
+     * The user properties set this launch. A reset (consent withdrawn, then
+     * given again) clears Firebase's copy, so they are set again from here.
+     */
+    private val properties = mutableMapOf<UsageEvent.UserProperty, String>()
 
     /**
      * From the answer UMP kept from the last launch, before anything can be
@@ -78,6 +100,18 @@ class Analytics @Inject constructor(
         // Consent to keep an identifier on the device is gone (or was never
         // given), so the one Firebase holds goes too.
         if (!allowed) analytics.resetAnalyticsData()
+        // A real answer, either way, settles what was waiting for one.
+        // "Required" is not one yet: the form is about to ask.
+        val unanswered = consent.consentStatus == ConsentInformation.ConsentStatus.REQUIRED ||
+            consent.consentStatus == ConsentInformation.ConsentStatus.UNKNOWN
+        val (settled, known) = synchronized(lock) {
+            this.allowed = allowed
+            val settled = if (!allowed && unanswered) emptyList() else waiting.toList().also { waiting.clear() }
+            settled to properties.toMap()
+        }
+        if (!allowed) return
+        known.forEach { (property, value) -> analytics.setUserProperty(property.value, value) }
+        settled.forEach(::log)
     }
 
     /** A screen_view, named by [ScreenNames] from the route pattern. */
@@ -93,23 +127,57 @@ class Analytics @Inject constructor(
         )
     }
 
-    fun log(event: UsageEvent) {
-        firebase?.logEvent(event.eventName, null)
+    override fun log(event: UsageEvent) {
+        val analytics = firebase ?: return
+        analytics.logEvent(
+            event.eventName,
+            if (event.params.isEmpty()) null else Bundle().apply { event.params.forEach { (key, value) -> putString(key, value) } },
+        )
     }
 
     /**
-     * A share card handed to the share sheet (#257). The kind of card is the
-     * only detail: never which title, or whose favourites.
+     * Logs now if consent already allows it, or holds the event until this
+     * launch's consent step answers. For a sign-in: on a fresh install the
+     * consent step only runs after it, so logged at once it would land while
+     * collection is still off and never be counted.
      */
-    fun sharedCard(kind: String) {
-        firebase?.logEvent("share_card", Bundle().apply { putString("card_type", kind) })
+    fun logOnceConsented(event: UsageEvent) {
+        if (firebase == null) return
+        val now = synchronized(lock) { allowed.also { if (!it) waiting += event } }
+        if (now) log(event)
     }
 
-    /** Google's standard login event; the method is the only detail. */
-    fun signedIn(method: String) {
-        firebase?.logEvent(
-            FirebaseAnalytics.Event.LOGIN,
-            Bundle().apply { putString(FirebaseAnalytics.Param.METHOD, method) },
+    /** `sign_up` for the sign-in that created the account, else `login`. */
+    fun signedIn(method: UsageEvent.SignInMethod, newAccount: Boolean) {
+        logOnceConsented(UsageEvent.signedIn(method, newAccount))
+    }
+
+    override fun setProperty(property: UsageEvent.UserProperty, value: String) {
+        val analytics = firebase ?: return
+        synchronized(lock) { properties[property] = value }
+        analytics.setUserProperty(property.value, value)
+    }
+
+    /**
+     * Records what the app just learnt about one service and sets
+     * `connected_services` from everything known: none, the one service, or
+     * "several". Kept on the device, so one screen's answer about Trakt does
+     * not overwrite what Plex said earlier.
+     */
+    @Synchronized
+    override fun noteConnection(service: UsageEvent.Service, connected: Boolean) {
+        if (firebase == null) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val known = prefs.getStringSet(KEY_CONNECTED, emptySet()).orEmpty().toMutableSet()
+        if (connected) known += service.value else known -= service.value
+        prefs.edit().putStringSet(KEY_CONNECTED, known).apply()
+        setProperty(
+            UsageEvent.UserProperty.CONNECTED_SERVICES,
+            when (known.size) {
+                0 -> "none"
+                1 -> known.first()
+                else -> "several"
+            },
         )
     }
 
@@ -118,12 +186,22 @@ class Analytics @Inject constructor(
      * next person's use is not counted as the previous person's.
      */
     fun signedOut() {
-        firebase?.resetAnalyticsData()
+        val analytics = firebase ?: return
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_CONNECTED).apply()
+        analytics.resetAnalyticsData()
+        // The next person shares only the app's language with the last one.
+        val language = synchronized(lock) {
+            properties.keys.retainAll(setOf(UsageEvent.UserProperty.APP_LANGUAGE))
+            properties[UsageEvent.UserProperty.APP_LANGUAGE]
+        }
+        language?.let { analytics.setUserProperty(UsageEvent.UserProperty.APP_LANGUAGE.value, it) }
     }
 
     private companion object {
         const val TCF_GDPR_APPLIES = "IABTCF_gdprApplies"
         const val TCF_PURPOSE_CONSENTS = "IABTCF_PurposeConsents"
+        const val PREFS = "analytics"
+        const val KEY_CONNECTED = "connected_services"
     }
 }
 

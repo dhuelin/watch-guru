@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
@@ -41,8 +42,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -52,9 +55,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.WatchEventResponse
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.data.HistoryDays
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PullScrollable
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
@@ -134,76 +140,83 @@ fun HistoryScreen(
             )
         },
     ) { padding ->
-        val content = events.contentOrNull()
-        when {
-            content != null -> {
-                // Grouped before emitting, not while emitting. A `var lastDay`
-                // carried through the item lambdas would be wrong: lazy items
-                // compose on demand and out of order, so headers would appear
-                // and vanish as the list scrolled.
-                val days = remember(content) {
-                    HistoryDays.group(content, ZoneId.systemDefault())
+        PullToRefresh(
+            state = events,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            val content = events.contentOrNull()
+            when {
+                content != null -> {
+                    // Grouped before emitting, not while emitting. A `var lastDay`
+                    // carried through the item lambdas would be wrong: lazy items
+                    // compose on demand and out of order, so headers would appear
+                    // and vanish as the list scrolled.
+                    val days = remember(content) {
+                        HistoryDays.group(content, ZoneId.systemDefault())
+                    }
+
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        item(key = "filters") {
+                            Filters(
+                                query = query,
+                                type = type,
+                                serviceId = serviceId,
+                                range = range,
+                                services = services,
+                                onQuery = viewModel::setQuery,
+                                onType = viewModel::setType,
+                                onService = viewModel::setService,
+                                onRange = viewModel::setRange,
+                            )
+                        }
+                        days.forEach { day ->
+                            // "What did I watch last October" is the question this
+                            // screen exists to answer, so the day is the anchor.
+                            stickyHeader(key = "day-${day.date}") {
+                                Text(
+                                    text = day.date.format(DayFormat),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
+                                        .semantics {
+                                            contentDescription = day.date.format(DayFormat) +
+                                                ", " + HistoryDays.spokenSummary(day)
+                                        },
+                                )
+                            }
+                            items(day.events, key = { it.id }) { event ->
+                                HistoryRow(
+                                    event = event,
+                                    onEdit = { editingId = event.id },
+                                    onDelete = { viewModel.delete(event) },
+                                )
+                            }
+                        }
+                    }
                 }
 
-                LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
-                    item(key = "filters") {
-                        Filters(
-                            query = query,
-                            type = type,
-                            serviceId = serviceId,
-                            range = range,
-                            services = services,
-                            onQuery = viewModel::setQuery,
-                            onType = viewModel::setType,
-                            onService = viewModel::setService,
-                            onRange = viewModel::setRange,
-                        )
-                    }
-                    days.forEach { day ->
-                        // "What did I watch last October" is the question this
-                        // screen exists to answer, so the day is the anchor.
-                        stickyHeader(key = "day-${day.date}") {
-                            Text(
-                                text = day.date.format(DayFormat),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surface)
-                                    .padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
-                                    .semantics {
-                                        contentDescription = day.date.format(DayFormat) +
-                                            ", " + HistoryDays.spokenSummary(day)
-                                    },
-                            )
-                        }
-                        items(day.events, key = { it.id }) { event ->
-                            HistoryRow(
-                                event = event,
-                                onEdit = { editingId = event.id },
-                                onDelete = { viewModel.delete(event) },
-                            )
-                        }
-                    }
+                events is UiState.Loading -> SkeletonList(
+                    posterWidth = null,
+                )
+
+                events is UiState.Error -> PullScrollable {
+                    ErrorView(
+                        failure = (events as UiState.Error).failure,
+                        onRetry = viewModel::refresh,
+                    )
+                }
+
+                else -> PullScrollable {
+                    FullScreenMessage(
+                        icon = Icons.Outlined.History,
+                        message = stringResource(R.string.empty_history),
+                    )
                 }
             }
-
-            events is UiState.Loading -> SkeletonList(
-                modifier = Modifier.padding(padding),
-                posterWidth = null,
-            )
-
-            events is UiState.Error -> ErrorView(
-                failure = (events as UiState.Error).failure,
-                modifier = Modifier.padding(padding),
-                onRetry = viewModel::refresh,
-            )
-
-            else -> FullScreenMessage(
-                icon = Icons.Outlined.History,
-                message = stringResource(R.string.empty_history),
-                modifier = Modifier.padding(padding),
-            )
         }
     }
 
@@ -237,14 +250,13 @@ private fun HistoryRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val dismissState = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            if (value == SwipeToDismissBoxValue.EndToStart) onDelete()
-            // The row leaves the list as soon as onDelete runs, so it never
-            // needs to settle in the dismissed position itself.
-            value == SwipeToDismissBoxValue.EndToStart
-        },
-    )
+    val dismissState = rememberSwipeToDismissBoxState()
+    // Remembered, so a recomposition while the row is still dismissed does not
+    // hand SwipeToDismissBox a new callback, which it would run again.
+    val currentOnDelete by rememberUpdatedState(onDelete)
+    val onDismiss = remember {
+        { value: SwipeToDismissBoxValue -> if (value == SwipeToDismissBoxValue.EndToStart) currentOnDelete() }
+    }
     var menuOpen by remember { mutableStateOf(false) }
     val deleteLabel = stringResource(R.string.cd_delete_entry, event.primaryTitle)
 
@@ -253,6 +265,9 @@ private fun HistoryRow(
         // One direction only: a swipe either way that deletes is too easy to
         // set off while scrolling.
         enableDismissFromStartToEnd = false,
+        // The row leaves the list as soon as onDelete runs, so it never needs
+        // to come back from the dismissed position itself.
+        onDismiss = onDismiss,
         backgroundContent = {
             Box(
                 modifier = Modifier
@@ -299,10 +314,14 @@ private fun HistoryRow(
                 )
                 // Hoisted: stringResource is composable, details() is not.
                 val rewatch = stringResource(R.string.history_rewatch)
-                val details = HistoryDays.details(event, rewatch)
+                val resources = LocalResources.current
+                val details = HistoryDays.details(event, rewatch) { EpisodePlace.short(it, resources) }
+                // Read short, heard in full (#381).
+                val heard = HistoryDays.details(event, rewatch) { EpisodePlace.spoken(it, resources) }
                 if (details.isNotEmpty()) {
                     Text(
                         text = details,
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

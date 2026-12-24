@@ -16,6 +16,7 @@ struct SettingsView: View {
     @State private var regionFailed = false
     @State private var isSavingRegion = false
     @State private var choosingRegion = false
+    @AppStorage(CrashReporting.enabledKey) private var crashReportsEnabled = true
 
     init(user: UserResponse, changed: @escaping (UserResponse) -> Void) {
         _user = State(initialValue: user)
@@ -79,12 +80,12 @@ struct SettingsView: View {
                 NavigationLink {
                     MediaServerView(service: "jellyfin")
                 } label: {
-                    SettingsLabel("Connect Jellyfin", systemImage: "externaldrive.connected.to.line.below", tint: .indigo)
+                    SettingsLabel("Connect Jellyfin", systemImage: "server.rack", tint: .indigo)
                 }
                 NavigationLink {
                     MediaServerView(service: "emby")
                 } label: {
-                    SettingsLabel("Connect Emby", systemImage: "externaldrive.fill", tint: .mint)
+                    SettingsLabel("Connect Emby", systemImage: "server.rack", tint: .mint)
                 }
                 NavigationLink {
                     TraktView()
@@ -92,7 +93,7 @@ struct SettingsView: View {
                     SettingsLabel("Connect Trakt", systemImage: "arrow.triangle.2.circlepath", tint: .red) // a11y: glyph on a fill
                 }
             }
-            Section("Data") {
+            Section {
                 // Its own section below the connections: a live
                 // connection is the better answer for anyone who has
                 // one, and a file import is what is left for everybody
@@ -102,6 +103,11 @@ struct SettingsView: View {
                 } label: {
                     SettingsLabel("Import a watch history", systemImage: "square.and.arrow.down.fill", tint: .teal)
                 }
+                ExportDataRow()
+            } header: {
+                Text("Data")
+            } footer: {
+                Text("Export my data: a ZIP file with your history, library, lists and ratings, which Watch Guru and other apps can import.")
             }
             Section {
                 // Its own screen rather than a switch here: there is a
@@ -152,6 +158,17 @@ struct SettingsView: View {
                 // language, so the way to get it is said here.
                 Text("Opens Settings. If Language is missing there, add a second language under General > Language & Region.")
             }
+            // Crash reports (#326): on by default, no consent needed because
+            // a report holds no account and nothing watched; this is the way
+            // out. Turning it off also deletes reports not yet sent.
+            Section {
+                Toggle(isOn: $crashReportsEnabled) {
+                    SettingsLabel("Share crash reports", systemImage: "ladybug.fill", tint: .gray)
+                }
+                .onChange(of: crashReportsEnabled) { CrashReporting.apply() }
+            } footer: {
+                Text("When Watch Guru crashes or something goes wrong, a report helps fix it. It never includes your account or what you watch.")
+            }
             // Only where the law gives the user a say over ad consent
             // after the first answer (EEA, UK, Switzerland): Google's
             // consent tool decides, and elsewhere there is nothing to
@@ -165,6 +182,7 @@ struct SettingsView: View {
                     Text("Change what you agreed to for ads.")
                 }
             }
+            HelpSection(user: user)
             Section {
                 Button("Sign out") { session.signIn.signOut() }
                 Button("Delete account", role: .destructive) {

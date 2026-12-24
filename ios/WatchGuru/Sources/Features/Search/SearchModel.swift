@@ -19,6 +19,10 @@ final class SearchModel {
     /// Quick statuses set from this screen (#159), by title, so a row
     /// says "Watched" at once rather than after the next search.
     private(set) var statuses: [ProviderTitle: QuickStatus] = [:]
+    /// An add or quick status the server refused (#367). The list stays on
+    /// screen and the row goes back, so this is what tells the user to try
+    /// again; Android shows the same line in a snackbar.
+    var actionFailure: APIFailure?
 
     /// What people are watching this week, shown while the box is empty.
     ///
@@ -36,20 +40,23 @@ final class SearchModel {
     /// The list on screen, chosen by the box rather than by whichever load
     /// finished last, narrowed to the scope while searching (#227).
     var visible: ViewState<[SearchHit]> {
-        Self.narrow(isSearching ? state : trending, to: scope)
+        // With nothing typed, the Anime scope (#263) shows popular anime
+        // rather than the week's chart narrowed to the few anime in it.
+        isSearching ? Self.narrow(state, to: scope)
+            : scope == .anime ? anime : Self.narrow(trending, to: scope)
     }
 
     /// A list narrowed to one scope. Trending too, so a scope tapped before
     /// typing visibly does something (a Films or Series shelf).
     nonisolated static func narrow(_ list: ViewState<[SearchHit]>, to scope: SearchScope) -> ViewState<[SearchHit]> {
-        guard let type = scope.titleType else { return list }
+        guard scope != .all else { return list }
         switch list {
         case .content(let hits):
-            let kept = hits.filter { $0.titleType == type }
+            let kept = hits.filter(scope.includes)
             return kept.isEmpty ? .empty : .content(kept)
         case .refreshing(let hits):
             // Still loading: no "No results" flash while typing.
-            let kept = hits.filter { $0.titleType == type }
+            let kept = hits.filter(scope.includes)
             return kept.isEmpty ? .loading : .refreshing(kept)
         default:
             return list
@@ -58,7 +65,30 @@ final class SearchModel {
 
     /// All, Films or Series, under the search box as in Music and TV.
     /// Narrows what is shown, not what is asked: one request covers all three.
-    var scope = SearchScope.all
+    var scope = SearchScope.all {
+        didSet {
+            if scope == .anime, !animeLoaded { Task { await loadAnime() } }
+            // Into or out of Anime, a typed query is asked again: the server
+            // finds anime past the first page of a mixed search.
+            if isSearching, (scope == .anime) != (oldValue == .anime) { scheduleSearch() }
+        }
+    }
+
+    /// Popular anime series, loaded the first time the Anime scope is chosen.
+    private(set) var anime: ViewState<[SearchHit]> = .loading
+    @ObservationIgnored private var animeLoaded = false
+
+    func loadAnime() async {
+        animeLoaded = true
+        anime = .loading
+        do {
+            let page = try await client.popularAnime()
+            anime = page.results.isEmpty ? .empty : .content(page.results)
+        } catch {
+            animeLoaded = false
+            anime = .failed(error)
+        }
+    }
 
     var query: String = "" {
         didSet { scheduleSearch() }
@@ -99,6 +129,8 @@ final class SearchModel {
     func retry() {
         if isSearching {
             scheduleSearch()
+        } else if scope == .anime {
+            Task { await loadAnime() }
         } else {
             Task { await loadTrending() }
         }
@@ -118,7 +150,22 @@ final class SearchModel {
         }
     }
 
+    /// Results opened since the last search, so coming back to one and
+    /// opening it again is not a second `search_result_opened`.
+    @ObservationIgnored private var openedResults: Set<ProviderTitle> = []
+
+    /// Counts a search result opened, with its place in the list as shown.
+    /// Not a trending title: that is not a search.
+    func opened(_ title: ProviderTitle) {
+        guard isSearching, let hits = visible.value,
+              let index = hits.firstIndex(where: { $0.providerTitle == title }),
+              openedResults.insert(title).inserted else { return }
+        UsageAnalytics.log(.searchResultOpened(
+            UsageAnalytics.MediaType(raw: title.titleType.rawValue), position: index + 1))
+    }
+
     private func search(_ text: String) async {
+        openedResults = []
         if let current = state.value {
             state = .refreshing(current)
         } else {
@@ -126,9 +173,10 @@ final class SearchModel {
         }
 
         do {
-            let page = try await client.search(text)
+            let page = try await client.search(text, anime: scope == .anime)
             guard !Task.isCancelled else { return }
             state = page.results.isEmpty ? .empty : .content(page.results)
+            UsageAnalytics.log(.search(results: page.results.count))
         } catch {
             guard !Task.isCancelled else { return }
             state = .failed(error)
@@ -150,7 +198,10 @@ final class SearchModel {
         )
         // Queued counts as added: it is stored and it will be sent. Only a
         // refusal from the server leaves the row untouched.
-        if case .failed = await offline.addToLibrary(request) { return }
+        if case .failed(let failure) = await offline.addToLibrary(request, source: .search) {
+            actionFailure = failure
+            return
+        }
         added.insert(hit.providerTitle)
     }
 
@@ -197,17 +248,20 @@ final class SearchModel {
             let written: OfflineClient.Written
             if let itemId = hit.library?.itemId {
                 written = await offline.updateLibraryItem(
-                    itemId: itemId, UpdateWatchlistItem(status: status.updateStatus))
+                    itemId: itemId, UpdateWatchlistItem(status: status.updateStatus),
+                    mediaType: UsageAnalytics.MediaType(raw: hit.titleType.rawValue), source: .search)
             } else {
                 written = await offline.addToLibrary(AddToWatchlist(
                     providerId: hit.providerId,
                     status: status.addStatus,
                     titleType: AddToWatchlist.TitleType(rawValue: hit.titleType.rawValue) ?? .movie
-                ), forceStatus: true)
+                ), forceStatus: true, source: .search)
             }
-            if case .failed = written {
+            if case .failed(let failure) = written {
                 // Back to what the row showed before, for this one only.
                 statuses[hit.providerTitle] = previous[hit.providerTitle] ?? nil
+                // One message for the lot, not one per title.
+                if !refused { actionFailure = failure }
                 refused = true
             } else {
                 added.insert(hit.providerTitle)
@@ -219,15 +273,17 @@ final class SearchModel {
 
 /// The scopes under the search box (#227).
 enum SearchScope: String, CaseIterable, Identifiable {
-    case all, films, series
+    case all, films, series, anime
 
     var id: Self { self }
 
-    var titleType: SearchHit.TitleType? {
+    /// Whether a hit belongs in this scope; Anime (#263) is the server's flag.
+    func includes(_ hit: SearchHit) -> Bool {
         switch self {
-        case .all: nil
-        case .films: .movie
-        case .series: .tvSeries
+        case .all: true
+        case .films: hit.titleType == .movie
+        case .series: hit.titleType == .tvSeries
+        case .anime: hit.anime == true
         }
     }
 
@@ -236,6 +292,7 @@ enum SearchScope: String, CaseIterable, Identifiable {
         case .all: "All"
         case .films: "Films"
         case .series: "Series"
+        case .anime: "Anime"
         }
     }
 }

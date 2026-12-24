@@ -56,13 +56,16 @@ public class SocialController {
      * The guidelines in the app's language where a translation exists. The
      * language is the request's as ContentLanguage reads it, so it must also
      * be one of watch-guru.catalog.content-languages (it is: de):
-     * {@code COMMUNITY-GUIDELINES.html} becomes {@code COMMUNITY-GUIDELINES.de.html}.
+     * {@code …/community-guidelines} becomes {@code …/community-guidelines.de}
+     * (#99), and an older {@code COMMUNITY-GUIDELINES.html} becomes
+     * {@code COMMUNITY-GUIDELINES.de.html}.
      */
     private String guidelinesUrl(String url) {
         return language.ofCurrentRequest()
                 .filter(GUIDELINE_LANGUAGES::contains)
-                .filter(l -> url.endsWith(".html"))
-                .map(l -> url.substring(0, url.length() - ".html".length()) + "." + l + ".html")
+                .map(l -> url.endsWith(".html")
+                        ? url.substring(0, url.length() - ".html".length()) + "." + l + ".html"
+                        : url + "." + l)
                 .orElse(url);
     }
 
@@ -189,6 +192,36 @@ public class SocialController {
     public Responses.LikesResponse like(@PathVariable long viewingId) {
         var likes = social.like(currentUser.require(), viewingId, true);
         return new Responses.LikesResponse(likes.count(), likes.liked());
+    }
+
+    /**
+     * Likes on the caller's own viewings, newest first, 20 a page (#186).
+     * Only the owner of a viewing learns who liked it.
+     */
+    @GetMapping("/likes")
+    @Operation(operationId = "listLikes")
+    public List<Responses.LikeActivityResponse> likes(@RequestParam(name = "page", defaultValue = "0") int page) {
+        List<SocialService.LikeActivity> likes = social.likes(currentUser.require(), page);
+        mapper.prefetchEvents(likes.stream().map(SocialService.LikeActivity::viewing).toList());
+        return likes.stream().map(l -> mapper.toLikeActivity(user(l.person()), l.viewing(), l.likedAt())).toList();
+    }
+
+    /**
+     * Clears the likes badge up to {@code through}, the newest like the app
+     * showed, so one made meanwhile keeps it. Without it, up to now.
+     */
+    @PostMapping("/likes/seen")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(operationId = "markLikesSeen")
+    public void likesSeen(@RequestParam(name = "through", required = false) java.time.Instant through) {
+        social.likesSeen(currentUser.require(), through);
+    }
+
+    /** Who likes one of the caller's own feed cards, the whole binge; 404 for anybody else's. */
+    @GetMapping("/viewings/{viewingId}/likers")
+    @Operation(operationId = "listViewingLikers")
+    public List<Responses.SocialUserResponse> likers(@PathVariable long viewingId) {
+        return users(social.likers(currentUser.require(), viewingId));
     }
 
     /** Takes a like back; always allowed. */
@@ -324,14 +357,15 @@ public class SocialController {
         return new Responses.OwnSocialProfileResponse(p.handle(), p.name(), p.visibility(),
                 own.counts().followers(), own.counts().following(), own.pendingRequests(),
                 own.guidelinesAccepted(), p.hidden(), p.shareWatching(), own.unseenRecommendations(),
-                p.webProfile());
+                p.webProfile(), own.unseenLikes());
     }
 
     private static List<Responses.SocialUserResponse> users(List<SocialService.Entry> entries) {
-        return entries.stream()
-                .map(e -> new Responses.SocialUserResponse(e.profile().handle(), e.profile().name(),
-                        e.profile().visibility() != Visibility.EVERYONE, e.following(), e.followsYou(),
-                        e.self()))
-                .toList();
+        return entries.stream().map(SocialController::user).toList();
+    }
+
+    private static Responses.SocialUserResponse user(SocialService.Entry e) {
+        return new Responses.SocialUserResponse(e.profile().handle(), e.profile().name(),
+                e.profile().visibility() != Visibility.EVERYONE, e.following(), e.followsYou(), e.self());
     }
 }

@@ -1,5 +1,6 @@
 import StoreKit
 import SwiftUI
+import TipKit
 import WatchGuruAPI
 
 struct TitleDetailView: View {
@@ -16,9 +17,13 @@ struct TitleDetailView: View {
     @State private var askForReview = false
     /// "Add to list" open for this title (#256).
     @State private var addingToList: AddToListTarget?
+    /// The title's link, while the share sheet is up.
+    @State private var sharing: ShareItem?
     /// The last `watchRevision` this screen has caught up with, including the
     /// ones it caused itself, which need no reload.
     @State private var seenWatchRevision = 0
+    /// The one-time tip about swiping and holding an episode (#336).
+    @State private var showsEpisodeTip = false
     /// The caller's Friends handle when they may recommend; nil hides the action.
     @State private var ownHandle: String?
     /// The title's name while the Recommend sheet is up; kept here so a
@@ -54,7 +59,7 @@ struct TitleDetailView: View {
             if let model {
                 switch model.state {
                 case .loading, .refreshing:
-                    ProgressView()
+                    TitleDetailSkeleton()
                 case .failed(let failure):
                     FailureView(failure: failure) { Task { await model.load() } }
                 case .content(let title):
@@ -63,7 +68,7 @@ struct TitleDetailView: View {
                     EmptyView()
                 }
             } else {
-                ProgressView()
+                TitleDetailSkeleton()
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -93,12 +98,13 @@ struct TitleDetailView: View {
             // the one public page every title has. Last, as the HIG places Share.
             if case .content(let title) = model?.state, let url = Self.shareURL(for: title) {
                 ToolbarItem(placement: .primaryAction) {
-                    ShareLink(item: url, subject: Text(verbatim: title.primaryTitle)) {
-                        Label("Share", systemImage: "square.and.arrow.up")
+                    Button("Share", systemImage: "square.and.arrow.up") {
+                        sharing = ShareItem(url: url)
                     }
                 }
             }
         }
+        .shareSheet($sharing, counting: .title)
         .sheet(item: $addingToList) { target in
             AddToListView(target: target)
         }
@@ -254,7 +260,18 @@ struct TitleDetailView: View {
             seenWatchRevision = session.watchRevision
             await model.refreshWatched()
         }
+        // A visit towards the episode tip, once this series has an episode
+        // the gestures work on.
+        .task(id: hasAiredEpisodes) {
+            if hasAiredEpisodes { await GestureTips.countVisit(.episodes) }
+        }
+        .gestureTip(EpisodeGesturesTip(), name: .episodes, isShown: $showsEpisodeTip)
         .screenView(.title)
+    }
+
+    /// Whether the series has an episode to swipe, for its tip.
+    private var hasAiredEpisodes: Bool {
+        model?.seasons?.seasons.contains { $0.episodes.contains(where: \.aired) } == true
     }
 
     private func detail(title: TitleResponse, model: TitleDetailModel) -> some View {
@@ -313,6 +330,11 @@ struct TitleDetailView: View {
                         set: { on in Task { await model.setBell(on) } }
                     ))
                     .font(.subheadline)
+                }
+
+                // When the next episode arrives, for a series still airing (#384).
+                if let next = model.seasons.flatMap({ NextAiring.find(in: $0.seasons) }) {
+                    NextAiringLine(next: next)
                 }
 
                 // Status and rating, for a title already in the library.
@@ -380,7 +402,8 @@ struct TitleDetailView: View {
                         },
                         openEpisode: { episode in
                             openEpisode = EpisodeRoute(snapshot: episode)
-                        }
+                        },
+                        showsTip: showsEpisodeTip
                     )
                 }
 
@@ -561,9 +584,11 @@ private struct EpisodeProgressView: View {
                         // A check, not a play symbol: this records the
                         // episode, it does not play it, and play is the
                         // WATCHING status's.
-                        Label("Mark \(code) watched", systemImage: "checkmark")
+                        Label("Mark \(EpisodePlace.short(code)) watched", systemImage: "checkmark.circle")
                             .font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 34)
+                            // Read short, heard in full (#347).
+                            .accessibilityLabel(Text("Mark \(EpisodePlace.spoken(code)) watched"))
                     }
                     .prominentAction()
                     .controlSize(.large)

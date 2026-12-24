@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
@@ -29,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,10 +61,14 @@ import dev.huelin.watchguru.api.models.SeasonsResponse
 import dev.huelin.watchguru.api.models.TitleProgress
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.UpdateWatchlistItem
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.Backdrop
 import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.GestureTipCard
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.TitleDetailSkeleton
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.rememberGestureTip
 import dev.huelin.watchguru.ui.lists.AddToListAction
 import dev.huelin.watchguru.ui.social.RecommendAction
 import dev.huelin.watchguru.ui.social.FriendsWatched
@@ -76,6 +80,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import dev.huelin.watchguru.data.UsageEvent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,6 +102,11 @@ fun TitleDetailScreen(
     val notifyNewEpisodes by viewModel.notifyNewEpisodes.collectAsStateWithLifecycle()
     val myServices by viewModel.myServices.collectAsStateWithLifecycle()
     val loggedEpisode by viewModel.loggedEpisode.collectAsStateWithLifecycle()
+    // Shown on a series with an episode to swipe (#336).
+    val episodeTip = rememberGestureTip(
+        UsageEvent.Tip.EPISODES,
+        ready = seasons?.seasons.orEmpty().any { season -> season.episodes.any { it.aired } },
+    )
 
     val catchUpOffer by viewModel.catchUpOffer.collectAsStateWithLifecycle()
     // By id, so the sheet reads the current state from the list and a mark
@@ -110,7 +120,7 @@ fun TitleDetailScreen(
     // episode replaces the question rather than queueing a second one.
     val markWatchedLabel = stringResource(R.string.action_mark)
     val catchUpMessage = catchUpOffer?.let {
-        pluralStringResource(R.plurals.catch_up_offer, it.earlier, it.earlier, it.code)
+        pluralStringResource(R.plurals.catch_up_offer, it.earlier, it.earlier, EpisodePlace.short(it.code, LocalResources.current))
     }
     LaunchedEffect(catchUpOffer) {
         val offer = catchUpOffer ?: return@LaunchedEffect
@@ -150,11 +160,7 @@ fun TitleDetailScreen(
         },
     ) { padding ->
         when (val state = title) {
-            is UiState.Loading, is UiState.Refreshing -> Column(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) { CircularProgressIndicator() }
+            is UiState.Loading, is UiState.Refreshing -> TitleDetailSkeleton(Modifier.padding(padding))
 
             is UiState.Error -> ErrorView(
                 failure = state.failure,
@@ -183,6 +189,15 @@ fun TitleDetailScreen(
                 onMarkUpTo = { episode -> viewModel.markUpTo(episode.id) },
                 onMarkSeason = viewModel::markSeason,
                 onOpenEpisode = { episode -> openEpisodeId = episode.id },
+                onEpisodeGesture = episodeTip::used,
+                episodeTip = {
+                    GestureTipCard(
+                        state = episodeTip,
+                        title = stringResource(R.string.tip_episodes_title),
+                        message = stringResource(R.string.tip_episodes_message),
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                },
                 notifyNewEpisodes = notifyNewEpisodes,
                 onNotifyNewEpisodes = viewModel::setNotifyNewEpisodes,
                 myServices = myServices,
@@ -256,6 +271,8 @@ private fun TitleDetailContent(
     onMarkUpTo: (EpisodeResponse) -> Unit,
     onMarkSeason: (Int) -> Unit,
     onOpenEpisode: (EpisodeResponse) -> Unit,
+    onEpisodeGesture: () -> Unit,
+    episodeTip: @Composable () -> Unit,
     notifyNewEpisodes: Boolean?,
     onNotifyNewEpisodes: (Boolean) -> Unit,
     myServices: Set<Long>,
@@ -342,6 +359,12 @@ private fun TitleDetailContent(
                 }
             }
 
+            // When the next episode arrives, for a series still airing (#384).
+            // Read on each pass, so the line moves on after midnight at the next recomposition.
+            val today = LocalDate.now()
+            val nextAiring = remember(seasons, today) { seasons?.seasons?.let { NextAiring.find(it, today) } }
+            nextAiring?.let { NextAiringLine(it, Modifier.padding(top = 12.dp)) }
+
             // Status and rating, for a title already in the library.
             if (title.library != null) libraryEntry(Modifier.padding(top = 24.dp))
 
@@ -397,6 +420,8 @@ private fun TitleDetailContent(
                     onMarkUpTo = onMarkUpTo,
                     onMarkSeason = onMarkSeason,
                     onOpenEpisode = onOpenEpisode,
+                    onEpisodeGesture = onEpisodeGesture,
+                    tip = episodeTip,
                 )
             }
 
@@ -549,10 +574,14 @@ private fun EpisodeProgress(
                 ) {
                     // A check, as on Up Next: this records a viewing, it does not play one.
                     Icon(Icons.Filled.Check, contentDescription = null)
+                    // Read short, heard in full (#347).
+                    val heard = stringResource(R.string.cd_mark_episode_watched, EpisodePlace.spoken(nextCode, LocalResources.current))
                     Text(
-                        text = stringResource(R.string.cd_mark_episode_watched, nextCode),
+                        text = stringResource(R.string.cd_mark_episode_watched, EpisodePlace.short(nextCode, LocalResources.current)),
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 8.dp),
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .semantics { contentDescription = heard },
                     )
                 }
             } else {

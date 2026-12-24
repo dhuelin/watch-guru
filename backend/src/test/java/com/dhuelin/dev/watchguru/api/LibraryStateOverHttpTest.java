@@ -32,6 +32,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -149,5 +150,38 @@ class LibraryStateOverHttpTest {
         mvc.perform(get("/api/v1/titles/trending").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results[0].library.itemId").value(item.getId()));
+    }
+
+    @Test
+    @DisplayName("popular anime is a search page, each hit flagged as anime (#263)")
+    void popularAnime() throws Exception {
+        ProviderTitleSummary frieren = new ProviderTitleSummary(209867L, TitleType.TV_SERIES, "Frieren", null, null,
+                null, null, null, "ja", null, null, null, false, List.of(16L, 10765L));
+        when(catalog.popularAnime(anyInt(), any())).thenReturn(new ProviderSearchPage(
+                List.of(frieren, hit(1L, TitleType.TV_SERIES)), 1, 1, 2));
+
+        mvc.perform(get("/api/v1/titles/anime").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[0].anime").value(true))
+                .andExpect(jsonPath("$.results[1].anime").value(false));
+    }
+
+    @Test
+    @DisplayName("an anime search reads on past a page without anime and keeps only anime (#263)")
+    void animeSearch() throws Exception {
+        ProviderTitleSummary monster = new ProviderTitleSummary(30981L, TitleType.TV_SERIES, "Monster", null, null,
+                null, null, null, "ja", null, null, null, false, List.of(16L, 9648L));
+        when(catalog.search(eq("monster"), eq(1), any())).thenReturn(new ProviderSearchPage(
+                List.of(hit(1L, TitleType.MOVIE), hit(2L, TitleType.MOVIE)), 1, 2, 3));
+        when(catalog.search(eq("monster"), eq(2), any())).thenReturn(new ProviderSearchPage(
+                List.of(monster), 2, 2, 3));
+
+        mvc.perform(get("/api/v1/titles/search").param("query", "monster").param("anime", "true")
+                        .header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.results[0].title").value("Monster"))
+                .andExpect(jsonPath("$.results[0].anime").value(true))
+                .andExpect(jsonPath("$.totalPages").value(1));
     }
 }

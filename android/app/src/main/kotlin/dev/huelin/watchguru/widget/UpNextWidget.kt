@@ -37,11 +37,14 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import dev.huelin.watchguru.MainActivity
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.data.EpisodePlace
 
 /**
  * What to watch next, on the home screen.
@@ -194,6 +197,8 @@ class UpNextWidget : GlanceAppWidget() {
         )
         Text(
             text = episodeLine(context, entry),
+            // Read short, heard in full (#381).
+            modifier = GlanceModifier.semantics { contentDescription = episodeLine(context, entry, spoken = true) },
             maxLines = 1,
             style = TextStyle(
                 color = if (onStill) OnImageSecondary else GlanceTheme.colors.onSurfaceVariant,
@@ -224,6 +229,8 @@ class UpNextWidget : GlanceAppWidget() {
                 )
                 Text(
                     text = episodeLine(context, entry),
+                    // Read short, heard in full (#381).
+                    modifier = GlanceModifier.semantics { contentDescription = episodeLine(context, entry, spoken = true) },
                     maxLines = 1,
                     style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
                 )
@@ -284,6 +291,8 @@ class UpNextWidget : GlanceAppWidget() {
                     )
                     Text(
                         text = episodeLine(context, entry),
+                        // Read short, heard in full (#381).
+                        modifier = GlanceModifier.semantics { contentDescription = episodeLine(context, entry, spoken = true) },
                         maxLines = 1,
                         style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
                     )
@@ -320,7 +329,7 @@ class UpNextWidget : GlanceAppWidget() {
                 Image(
                     provider = ImageProvider(R.drawable.ic_widget_check),
                     contentDescription = context.getString(
-                        R.string.widget_cd_mark_watched, entry.episodeCode, entry.title,
+                        R.string.widget_cd_mark_watched, EpisodePlace.spoken(entry.episodeCode, context.resources), entry.title,
                     ),
                     colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary),
                     modifier = GlanceModifier.size(18.dp),
@@ -353,8 +362,14 @@ class UpNextWidget : GlanceAppWidget() {
     }
 }
 
-/** `S2E5 · Episode name`, or just the code when the name is unknown. */
-internal fun episodeLine(context: Context, entry: UpNextWidgetEntry): String =
-    entry.episodeName
-        ?.let { context.getString(R.string.widget_episode_named, entry.episodeCode, it) }
-        ?: entry.episodeCode
+/** `S2 E5 · Episode name`, or just the place when the name is unknown. */
+internal fun episodeLine(context: Context, entry: UpNextWidgetEntry, spoken: Boolean = false): String {
+    val place = if (spoken) {
+        EpisodePlace.spoken(entry.episodeCode, context.resources)
+    } else {
+        EpisodePlace.short(entry.episodeCode, context.resources)
+    }
+    return entry.episodeName
+        ?.let { context.getString(R.string.widget_episode_named, place, it) }
+        ?: place
+}

@@ -199,19 +199,35 @@ struct SelectionActionBar: View {
     let set: (QuickStatus) -> Void
     /// Library only: take the selected titles out of the library.
     var remove: (() -> Void)?
+    /// Stops selecting, for when the navigation bar and its Done are hidden
+    /// (Search while the search is active).
+    var done: (() -> Void)?
 
     var body: some View {
         // Side by side when the words fit; stacked full width when they do
         // not (accessibility text sizes, a narrow phone, German).
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { buttons(stacked: false) }
-            VStack(spacing: 8) { buttons(stacked: true) }
+        // Top-aligned, so the close button sits by the first row when the
+        // actions stack.
+        HStack(alignment: .top, spacing: 10) {
+            if let done {
+                // Never disabled: leaving works with nothing ticked.
+                Button(action: done) {
+                    Image(systemName: "xmark")
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(Text("Done"))
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { buttons(stacked: false) }
+                VStack(spacing: 8) { buttons(stacked: true) }
+            }
+            .buttonBorderShape(.capsule)
+            .disabled(count == 0)
         }
         .labelStyle(.titleAndIcon)
         .font(.body.weight(.semibold))
         .controlSize(.large)
-        .buttonBorderShape(.capsule)
-        .disabled(count == 0)
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 8)

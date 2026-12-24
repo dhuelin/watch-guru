@@ -10,6 +10,10 @@ final class HomeModel {
     /// Title ids with a mark in flight, so one card can be busy without the rest.
     private(set) var marking: Set<Int64> = []
 
+    /// Last month in one card (#257), early in a month only; nil otherwise,
+    /// once dismissed, or when nothing was watched.
+    private(set) var wrap: MonthlyWrapResponse?
+
     private let client: WatchGuruClient
     private let offline: OfflineClient
     /// Called after a mark the server accepted, so other screens can catch up.
@@ -74,18 +78,43 @@ final class HomeModel {
         }
     }
 
+    /// Fetches last month's wrap in the first week of a month, unless that
+    /// month's card was dismissed. A failed fetch keeps what is shown: the
+    /// card is a bonus, not the screen.
+    /// - Parameter dismissed: read after the fetch, so a card hidden while
+    ///   it was on the way stays hidden.
+    func loadWrap(dismissed: @MainActor () -> String, today: Date = .now, calendar: Calendar = .current) async {
+        guard MonthlyWrapCard.isShown(on: today, calendar: calendar) else {
+            wrap = nil
+            return
+        }
+        guard let fetched = try? await client.monthlyWrap() else { return }
+        // The server goes by the account's time zone, the card by this
+        // phone's calendar: show it only when both mean the same month.
+        let shown = fetched.titles > 0
+            && MonthlyWrapCard.key(fetched) == MonthlyWrapCard.previousMonthKey(today, calendar: calendar)
+            && MonthlyWrapCard.key(fetched) != dismissed()
+        wrap = shown ? fetched : nil
+    }
+
+    func dismissWrap() {
+        wrap = nil
+    }
+
     /// Marks the shown episode watched and advances the card.
     ///
     /// The point of this screen: record an episode without navigating anywhere.
     /// Progress is re-read afterwards rather than guessed, because the server
     /// decides what "next" is and the card must not claim otherwise.
-    func markWatched(_ entry: UpNextResponse) async {
+    /// - Parameter source: a button on Up Next, or a swipe on its row.
+    func markWatched(_ entry: UpNextResponse, source: UsageAnalytics.EpisodeSource = .upNext) async {
         guard !marking.contains(entry.titleId) else { return }
 
         marking.insert(entry.titleId)
         defer { marking.remove(entry.titleId) }
 
-        let written = await offline.markEpisodeWatched(episodeId: entry.nextEpisodeId, titleId: entry.titleId)
+        let written = await offline.markEpisodeWatched(
+            episodeId: entry.nextEpisodeId, titleId: entry.titleId, source: source)
         if case .failed = written { return }
         // Queued counts too: the mark will reach the server, and the undo
         // flushes the queue first so the unmark lands after it.

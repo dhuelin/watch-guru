@@ -102,6 +102,8 @@ struct FeedRow: View {
     let openTitle: () -> Void
     /// Nil on a person's own profile.
     var openPerson: (() -> Void)?
+    /// On one's own cards: opens who liked it (#186). Only the owner may see.
+    var openLikers: (() -> Void)?
 
     private var showPerson: Bool { openPerson != nil }
 
@@ -125,7 +127,7 @@ struct FeedRow: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // So the person liked sees it on their own list too.
-                    if item.likes > 0 {
+                    if item.likes > 0, openLikers == nil {
                         HStack(spacing: 3) {
                             Image(systemName: "heart.fill").foregroundStyle(.pink)
                             Text(verbatim: item.likes.formatted()).monospacedDigit()
@@ -141,6 +143,21 @@ struct FeedRow: View {
                 .accessibilityElement(children: .combine)
             }
             .buttonStyle(.plain)
+            if let openLikers, item.likes > 0 {
+                Button(action: openLikers) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "heart.fill").foregroundStyle(.pink)
+                        Text(verbatim: item.likes.formatted()).monospacedDigit()
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text("Liked by \(item.likes)"))
+                .accessibilityHint(Text("Shows who liked it"))
+            }
         }
     }
 
@@ -154,7 +171,7 @@ struct FeedRow: View {
         if item.episodeCount > 1 {
             String(localized: "\(item.episodeCount) episodes of \(item.title)")
         } else if item.episodeCount == 1, let code = item.episodeCode {
-            "\(item.title), \(code)"
+            "\(item.title), \(EpisodePlace.short(code))"
         } else {
             item.title
         }

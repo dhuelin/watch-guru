@@ -13,9 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,8 +40,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -61,12 +61,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -78,13 +80,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.FeedItemResponse
-import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
+import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.api.models.Visibility
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.ProfileSkeleton
+import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 
@@ -107,11 +111,13 @@ fun FriendsScreen(
     onOpenBlocked: () -> Unit,
     onOpenTitle: (Long) -> Unit,
     onOpenRecommendations: () -> Unit,
+    onOpenLikes: () -> Unit,
     onOpenQuizzes: () -> Unit,
     viewModel: FriendsViewModel = hiltViewModel(),
 ) {
     val status by viewModel.status.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val loadsInFlight by viewModel.loadsInFlight.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val feed by viewModel.feed.collectAsStateWithLifecycle()
     val feedMore by viewModel.feedMore.collectAsStateWithLifecycle()
@@ -198,7 +204,7 @@ fun FriendsScreen(
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding)
         when (val state = status) {
-            is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            is UiState.Loading -> ProfileSkeleton(modifier)
             is UiState.Error -> ErrorView(failure = state.failure, onRetry = viewModel::load, modifier = modifier)
             else -> when {
                 current == null -> Unit
@@ -208,31 +214,41 @@ fun FriendsScreen(
                     modifier = modifier,
                 )
                 own == null -> Intro(current, onCreate = onEditProfile, onOpenQuizzes = onOpenQuizzes, modifier = modifier)
-                else -> ProfileAndSearch(
-                    own = own,
-                    query = query,
-                    onQuery = viewModel::setQuery,
-                    results = results,
-                    onRetrySearch = viewModel::retrySearch,
-                    feed = feed,
-                    feedMore = feedMore,
-                    onMoreFeed = viewModel::loadMoreFeed,
-                    onRetryFeed = viewModel::retryFeed,
-                    newestRecommendation = newestRecommendation,
-                    wanted = wanted,
-                    onWantToWatch = viewModel::wantToWatch,
-                    likes = likes,
-                    onToggleLike = viewModel::toggleLike,
-                    onOpenTitle = onOpenTitle,
-                    onEditProfile = onEditProfile,
-                    onOpenUser = onOpenUser,
-                    onOpenFollowers = { onOpenFollowers(own.handle) },
-                    onOpenFollowing = { onOpenFollowing(own.handle) },
-                    onOpenRequests = onOpenRequests,
-                    onOpenRecommendations = onOpenRecommendations,
-                    onOpenQuizzes = onOpenQuizzes,
+                // Pull to refresh over the profile and feed only (#334): the other
+                // states are short and have their own way forward.
+                else -> PullToRefresh(
+                    busy = loadsInFlight > 0,
+                    // While searching, a pull asks the search again, as on iOS.
+                    onRefresh = { if (query.isNotBlank()) viewModel.retrySearch() else viewModel.load() },
                     modifier = modifier,
-                )
+                ) {
+                    ProfileAndSearch(
+                        own = own,
+                        query = query,
+                        onQuery = viewModel::setQuery,
+                        results = results,
+                        onRetrySearch = viewModel::retrySearch,
+                        feed = feed,
+                        feedMore = feedMore,
+                        onMoreFeed = viewModel::loadMoreFeed,
+                        onRetryFeed = viewModel::retryFeed,
+                        newestRecommendation = newestRecommendation,
+                        wanted = wanted,
+                        onWantToWatch = viewModel::wantToWatch,
+                        likes = likes,
+                        onToggleLike = viewModel::toggleLike,
+                        onOpenTitle = onOpenTitle,
+                        onEditProfile = onEditProfile,
+                        onOpenUser = onOpenUser,
+                        onOpenFollowers = { onOpenFollowers(own.handle) },
+                        onOpenFollowing = { onOpenFollowing(own.handle) },
+                        onOpenRequests = onOpenRequests,
+                        onOpenRecommendations = onOpenRecommendations,
+                        onOpenLikes = onOpenLikes,
+                        onOpenQuizzes = onOpenQuizzes,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }
@@ -328,6 +344,7 @@ private fun ProfileAndSearch(
     onOpenFollowing: () -> Unit,
     onOpenRequests: () -> Unit,
     onOpenRecommendations: () -> Unit,
+    onOpenLikes: () -> Unit,
     onOpenQuizzes: () -> Unit,
     modifier: Modifier,
 ) {
@@ -354,6 +371,7 @@ private fun ProfileAndSearch(
             onOpenFollowing = onOpenFollowing,
             onOpenRequests = onOpenRequests,
             onOpenRecommendations = onOpenRecommendations,
+            onOpenLikes = onOpenLikes,
             onOpenQuizzes = onOpenQuizzes,
         )
         item(key = "search") {
@@ -435,6 +453,7 @@ private fun LazyListScope.profileItems(
     onOpenFollowing: () -> Unit,
     onOpenRequests: () -> Unit,
     onOpenRecommendations: () -> Unit,
+    onOpenLikes: () -> Unit,
     onOpenQuizzes: () -> Unit,
 ) {
     item(key = "header") {
@@ -457,7 +476,6 @@ private fun LazyListScope.profileItems(
     if (own.pendingRequests > 0 || own.visibility == Visibility.APPROVED) {
         item(key = "requests") {
             ListItem(
-                headlineContent = { Text(stringResource(R.string.social_requests)) },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (own.pendingRequests > 0) {
@@ -467,7 +485,8 @@ private fun LazyListScope.profileItems(
                         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
                     }
                 },
-                modifier = Modifier.clickable(onClick = onOpenRequests),
+                onClick = onOpenRequests,
+                content = { Text(stringResource(R.string.social_requests)) },
             )
         }
     }
@@ -481,8 +500,34 @@ private fun LazyListScope.profileItems(
             } else {
                 null
             }
+            val recommendationsLabel = stringResource(R.string.social_recommendations_open)
             ListItem(
-                headlineContent = { Text(stringResource(R.string.social_recommendations)) },
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (unseen > 0) {
+                            Badge { Text(unseen.toString()) }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                    }
+                },
+                onClick = onOpenRecommendations,
+                modifier = Modifier.semantics {
+                    // The ListItem's own click has no label or role; these merge into it.
+                    role = Role.Button
+                    onClick(label = recommendationsLabel, action = null)
+                    if (unseenText != null) stateDescription = unseenText
+                },
+                content = { Text(stringResource(R.string.social_recommendations)) },
+            )
+        }
+    }
+    // Who liked what you watched (#186).
+    if (own.guidelinesAccepted) {
+        item(key = "likes") {
+            val unseen = own.unseenLikes ?: 0
+            val unseenText = if (unseen > 0) pluralStringResource(R.plurals.social_likes_unseen, unseen, unseen) else null
+            ListItem(
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (unseen > 0) {
@@ -494,25 +539,27 @@ private fun LazyListScope.profileItems(
                 },
                 modifier = Modifier
                     .clickable(
-                        onClickLabel = stringResource(R.string.social_recommendations_open),
+                        onClickLabel = stringResource(R.string.social_likes_open),
                         role = Role.Button,
-                        onClick = onOpenRecommendations,
+                        onClick = onOpenLikes,
                     )
                     .semantics { if (unseenText != null) stateDescription = unseenText },
-            )
+            ) { Text(stringResource(R.string.social_likes)) }
         }
     }
     item(key = "quizzes") {
+        val quizzesLabel = stringResource(R.string.social_quizzes_open)
         ListItem(
-            headlineContent = { Text(stringResource(R.string.social_quizzes)) },
             supportingContent = { Text(stringResource(R.string.social_quizzes_subtitle)) },
             leadingContent = { Icon(Icons.Outlined.Quiz, contentDescription = null) },
             trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
-            modifier = Modifier.clickable(
-                onClickLabel = stringResource(R.string.social_quizzes_open),
-                role = Role.Button,
-                onClick = onOpenQuizzes,
-            ),
+            onClick = onOpenQuizzes,
+            modifier = Modifier.semantics {
+                // The ListItem's own click has no label or role; these merge into it.
+                role = Role.Button
+                onClick(label = quizzesLabel, action = null)
+            },
+            content = { Text(stringResource(R.string.social_quizzes)) },
         )
     }
 }

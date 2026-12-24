@@ -45,7 +45,10 @@ struct RecommendationsView: View {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         RecommendationRow(
                             item: item,
-                            openTitle: { openTitle = item.titleId },
+                            openTitle: {
+                                UsageAnalytics.log(.recommendationOpened(.friend))
+                                openTitle = item.titleId
+                            },
                             openPerson: { openUser = item.handle },
                             dismiss: { Task { await dismiss(item) } },
                             report: { reporting = item },
@@ -60,7 +63,7 @@ struct RecommendationsView: View {
                         }
                         .contextMenu {
                             if case .canAdd = libraryState(of: item) {
-                                Button("Add to watchlist", systemImage: "plus") {
+                                Button("Add to watchlist", systemImage: "bookmark") {
                                     Task { await addToWatchlist(item) }
                                 }
                             }
@@ -148,7 +151,7 @@ struct RecommendationsView: View {
         let written = await session.offline.addToLibrary(AddToWatchlist(
             providerId: providerId,
             titleType: AddToWatchlist.TitleType(rawValue: item.titleType.rawValue) ?? .movie
-        ))
+        ), source: .recommendation)
         if case .failed(let failure) = written {
             notice = failure.socialMessage
             return
@@ -254,7 +257,7 @@ private struct RecommendationRow: View {
             EmptyView()
         case .canAdd:
             Button(action: add) {
-                Label("Add to watchlist", systemImage: "plus")
+                Label("Add to watchlist", systemImage: "bookmark")
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: 44)
             }

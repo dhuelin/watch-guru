@@ -47,9 +47,11 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.EpisodeResponse
 import dev.huelin.watchguru.api.models.SeasonResponse
+import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.Still
 import dev.huelin.watchguru.ui.components.SwipeToMark
 
@@ -84,6 +87,10 @@ fun SeasonEpisodes(
     onMarkUpTo: (EpisodeResponse) -> Unit,
     onMarkSeason: (Int) -> Unit,
     onOpenEpisode: (EpisodeResponse) -> Unit,
+    /** A swipe or long press on an episode, for its one-time tip. */
+    onEpisodeGesture: () -> Unit = {},
+    /** Shown above the episodes: the tip about those gestures. */
+    tip: @Composable () -> Unit = {},
 ) {
     val ordered = remember(seasons) { orderedSeasons(seasons) }
     val season = ordered.firstOrNull { it.seasonNumber == selected } ?: ordered.firstOrNull() ?: return
@@ -96,6 +103,9 @@ fun SeasonEpisodes(
 
         SeasonSummary(season = season, marking = marking, onMarkSeason = { onMarkSeason(season.seasonNumber) })
 
+        // Only above a season with an episode the gestures work on.
+        if (season.episodes.any { it.aired }) tip()
+
         season.episodes.forEach { episode ->
             EpisodeRow(
                 episode = episode,
@@ -105,6 +115,7 @@ fun SeasonEpisodes(
                 onToggle = { onToggleEpisode(episode) },
                 onMarkUpTo = { onMarkUpTo(episode) },
                 onOpen = { onOpenEpisode(episode) },
+                onGesture = onEpisodeGesture,
             )
         }
     }
@@ -257,6 +268,7 @@ private fun EpisodeRow(
     onToggle: () -> Unit,
     onMarkUpTo: () -> Unit,
     onOpen: () -> Unit,
+    onGesture: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
@@ -264,16 +276,20 @@ private fun EpisodeRow(
     // Hoisted: stringResource is composable and the semantics lambda is not.
     val openLabel = stringResource(R.string.action_episode_details)
     val markUpToLabel = stringResource(R.string.action_mark_up_to_here)
+    val place = EpisodePlace(episode.seasonNumber, episode.episodeNumber)
     val toggleLabel = if (episode.watched) {
-        stringResource(R.string.cd_mark_episode_unwatched, episode.code)
+        stringResource(R.string.cd_mark_episode_unwatched, place.spoken(LocalResources.current))
     } else {
-        stringResource(R.string.cd_mark_episode_watched, episode.code)
+        stringResource(R.string.cd_mark_episode_watched, place.spoken(LocalResources.current))
     }
     val rowShape = RoundedCornerShape(14.dp)
 
     SwipeToMark(
         enabled = canMark,
-        onSwipe = onToggle,
+        onSwipe = {
+            onGesture()
+            onToggle()
+        },
         undo = episode.watched,
         shape = rowShape,
     ) {
@@ -308,6 +324,7 @@ private fun EpisodeRow(
                         onLongClick = if (canMark) {
                             {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onGesture()
                                 menuOpen = true
                             }
                         } else {
@@ -326,7 +343,7 @@ private fun EpisodeRow(
                     Still(
                         url = episode.stillUrl,
                         fallbackUrl = fallbackStillUrl,
-                        title = episode.name ?: episode.code,
+                        title = episode.name ?: place.short(LocalResources.current),
                         modifier = Modifier.alpha(if (episode.watched) 0.55f else 1f),
                     )
                     if (isNext) {
@@ -349,18 +366,19 @@ private fun EpisodeRow(
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
+                    // Read short, heard in full (#381).
+                    val runtime = episode.runtimeMinutes?.takeIf { it > 0 }
+                        ?.let { stringResource(R.string.detail_runtime_minutes, it) }
+                    val heard = listOfNotNull(place.spoken(LocalResources.current), runtime).joinToString(" · ")
                     Text(
-                        text = listOfNotNull(
-                            episode.code,
-                            episode.runtimeMinutes?.takeIf { it > 0 }
-                                ?.let { stringResource(R.string.detail_runtime_minutes, it) },
-                        ).joinToString(" · "),
+                        text = listOfNotNull(place.short(LocalResources.current), runtime).joinToString(" · "),
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = episode.name ?: episode.code,
+                        text = episode.name ?: place.short(LocalResources.current),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
