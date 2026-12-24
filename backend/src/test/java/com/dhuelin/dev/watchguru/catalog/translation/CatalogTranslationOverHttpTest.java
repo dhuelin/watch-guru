@@ -227,7 +227,7 @@ class CatalogTranslationOverHttpTest {
     @Test
     @DisplayName("a name TMDB only has in the original script is not shown in place of the English one")
     void untranslatedOriginalNameIsSkipped() throws Exception {
-        Title squid = new Title(series.getTmdbId() + 1, TitleType.MOVIE, "Squid Game " + System.nanoTime());
+        Title squid = new Title(TestIds.next(), TitleType.MOVIE, "Squid Game " + System.nanoTime());
         squid.setOriginalTitle("오징어 게임");
         squid = titles.save(squid);
         ProviderTitleSummary summary = new ProviderTitleSummary(squid.getTmdbId(), TitleType.MOVIE,

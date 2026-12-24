@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -30,7 +31,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -64,9 +64,6 @@ class LibraryNextEpisodeOverHttpTest {
     @Autowired
     private WatchlistService watchlist;
 
-    /** TMDB ids for the made-up series, distinct across this run. */
-    private static final AtomicLong IDS = new AtomicLong(9_600_000L + System.nanoTime() % 100_000 * 10);
-
     private AppUser user;
     private String bearer;
 
@@ -82,7 +79,7 @@ class LibraryNextEpisodeOverHttpTest {
      * (returned last) and one episode not aired yet.
      */
     private List<Episode> series(String name, WatchStatus status) {
-        Title title = titles.save(new Title(IDS.incrementAndGet(), TitleType.TV_SERIES, name));
+        Title title = titles.save(new Title(TestIds.next(), TitleType.TV_SERIES, name));
         List<Episode> aired = new ArrayList<>();
         for (int s = 1; s <= 2; s++) {
             Season season = seasons.save(new Season(title, s));
