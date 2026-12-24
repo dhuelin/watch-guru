@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.trakt;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
@@ -91,9 +92,9 @@ class TraktWatchlistSyncIntegrationTest {
     void setUp() {
         long seed = System.nanoTime();
         user = users.save(new AppUser("wl-" + seed + "@example.com", "Watchlist syncer"));
-        film = titles.save(new Title(8_000_000L + seed % 100_000, TitleType.MOVIE, "Arrival " + seed));
-        series = titles.save(new Title(8_100_000L + seed % 100_000, TitleType.TV_SERIES, "Dark " + seed));
-        watched = titles.save(new Title(8_200_000L + seed % 100_000, TitleType.MOVIE, "Heat " + seed));
+        film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Arrival " + seed));
+        series = titles.save(new Title(TestIds.next(), TitleType.TV_SERIES, "Dark " + seed));
+        watched = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Heat " + seed));
 
         watchlistSync.setWriteIntervalForTests(Duration.ZERO);
         when(trakt.history(any(), any(), anyInt()))

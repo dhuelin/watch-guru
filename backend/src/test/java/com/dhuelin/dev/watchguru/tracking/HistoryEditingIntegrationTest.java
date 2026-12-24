@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.tracking;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -80,11 +81,11 @@ class HistoryEditingIntegrationTest {
         user.setTimeZone(ZURICH.getId());
         user = users.save(user);
 
-        film = new Title(9_000_000L + seed % 100_000, TitleType.MOVIE, "Heat " + seed);
+        film = new Title(TestIds.next(), TitleType.MOVIE, "Heat " + seed);
         film.setRuntimeMinutes(170);
         film = titles.save(film);
 
-        series = titles.save(new Title(9_100_000L + seed % 100_000, TitleType.TV_SERIES,
+        series = titles.save(new Title(TestIds.next(), TitleType.TV_SERIES,
                 "Severance " + seed));
         Season season = seasons.save(new Season(series, 1));
         Episode created = new Episode(season, 3);

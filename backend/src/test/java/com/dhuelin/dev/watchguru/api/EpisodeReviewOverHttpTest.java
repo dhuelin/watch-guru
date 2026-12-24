@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -62,7 +63,7 @@ class EpisodeReviewOverHttpTest {
         AppUser other = users.save(new AppUser("review-other-" + seed + "@example.com", "Other"));
         bearer = "Bearer " + tokens.issue(user, Instant.now()).token();
         otherBearer = "Bearer " + tokens.issue(other, Instant.now()).token();
-        Title series = titles.save(new Title(9_500_000L + seed % 100_000, TitleType.TV_SERIES, "Review show " + seed));
+        Title series = titles.save(new Title(TestIds.next(), TitleType.TV_SERIES, "Review show " + seed));
         Season one = seasons.save(new Season(series, 1));
         Episode episode = new Episode(one, 1);
         episode.setName("Pilot");

@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.social;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
@@ -85,7 +86,7 @@ class PublicProfileOverHttpTest {
         return jdbc.queryForObject("""
                         INSERT INTO title (tmdb_id, title_type, primary_title, adult)
                         VALUES (?, ?, ?, ?) RETURNING id""",
-                Long.class, System.nanoTime() % 1_000_000_000L, type, name, adult);
+                Long.class, TestIds.next(), type, name, adult);
     }
 
     private void watched(long titleId, Duration ago) {
