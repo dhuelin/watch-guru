@@ -39,7 +39,7 @@ rating: never a title, an id, a search term or a handle. Buckets: results
 | `search` (Google's standard, **without** `search_term`) | A search answered (debounced as the person types) | `results` bucket |
 | `search_result_opened` | A search result opened, once per result per search; not a trending title | `media_type`, `position` = `1`…`9`, `10+` |
 | `where_to_watch_opened` | "See all watch options" tapped | `provider` = `justwatch` (TMDB has one page per title, not a link per service) |
-| `import_started` / `import_finished` / `import_failed` | A file matched / written / refused part-way | `source` = `tv_time` / `letterboxd` / `imdb` / `netflix` / `csv`; `item_count` bucket on finish (not Google's reserved `items`) |
+| `import_started` / `import_finished` / `import_failed` | A file matched / written / refused part-way | `source` = `tv_time` / `todo_movies` / `letterboxd` / `imdb` / `netflix` / `csv`; `item_count` bucket on finish (not Google's reserved `items`) |
 | `service_connected` / `service_disconnected` | Plex, Plex account, Jellyfin, Emby or Trakt | `service` = `plex` / `plex_account` / `jellyfin` / `emby` / `trakt` |
 | `sync_run` | A sync the person started ("Sync now", "Full sync") finished. Scheduled syncs run on the server and are not counted | `service`, `kind` = `now` / `full`, `added` bucket or `background` |
 | `taste_setup_started` / `taste_setup_finished` / `taste_setup_skipped` | The swipe taste setup opened / closed from its summary / skipped from its welcome screen | – |

@@ -632,4 +632,55 @@ class ImportParserTest {
         assertThat(row.titleText()).isEqualTo("+1");
         assertThat(row.watchedAt()).isEqualTo(LocalDate.of(2024, 1, 15));
     }
+
+    @Test
+    @DisplayName("TodoMovies backup: watched movies are viewings on the day added, the rest Watchlist, lists kept")
+    void todoMovies() {
+        ImportParser.Parsed parsed = ImportParser.parse(resource("todomovies-sample.todomovieslist"),
+                "TodoMovies_4.1_DB.todomovieslist");
+
+        assertThat(parsed.source()).isEqualTo(ImportSource.TODO_MOVIES);
+        assertThat(parsed.problems()).isEmpty();
+        // Deadpool twice in the file, imported once; the unwatched one is on a list too.
+        assertThat(parsed.rows()).hasSize(4);
+
+        ImportRow deadpool = parsed.rows().getFirst();
+        assertThat(deadpool.titleText()).isEqualTo("Deadpool");
+        assertThat(deadpool.tmdbId()).isEqualTo(293660L);
+        assertThat(deadpool.imdbId()).isEqualTo("tt1431045");
+        assertThat(deadpool.titleType()).isEqualTo(TitleType.MOVIE);
+        assertThat(deadpool.year()).isEqualTo(2016);
+        // insertionDate 479419900 s after 2001-01-01 UTC.
+        assertThat(deadpool.watchedAt()).isEqualTo(LocalDate.of(2016, 3, 11));
+        assertThat(deadpool.rating()).isNull();
+        assertThat(deadpool.recordsNoViewing()).isFalse();
+        assertThat(deadpool.sourceRef()).isEqualTo("todomovies:movie:293660");
+
+        ImportRow priest = parsed.rows().get(1);
+        assertThat(priest.rating()).isEqualByComparingTo("6");
+        assertThat(priest.year()).isEqualTo(2011);
+
+        ImportRow unwatched = parsed.rows().get(2);
+        assertThat(unwatched.titleText()).isEqualTo("Die Unfassbaren 2");
+        assertThat(unwatched.isWatchlistOnly()).isTrue();
+        assertThat(unwatched.watchedAt()).isNull();
+
+        ImportRow listed = parsed.rows().get(3);
+        assertThat(listed.listName()).isEqualTo("Kino");
+        assertThat(listed.tmdbId()).isEqualTo(291805L);
+
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 movie(s) you had not watched"));
+        assertThat(parsed.notes()).anyMatch(n -> n.contains("Kino"));
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 movie(s) appear twice"));
+    }
+
+    @Test
+    @DisplayName("A JSON object that is not a TodoMovies backup is reported, not guessed at")
+    void jsonObjectNotTodoMovies() {
+        ImportParser.Parsed parsed = ImportParser.parse("{\"Movie\": 3}");
+
+        assertThat(parsed.source()).isEqualTo(ImportSource.UNKNOWN);
+        assertThat(parsed.rows()).isEmpty();
+        assertThat(parsed.problems()).singleElement().asString().startsWith("Unrecognised JSON");
+    }
 }

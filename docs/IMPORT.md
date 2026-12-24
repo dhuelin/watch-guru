@@ -1,7 +1,7 @@
 # Importing an existing viewing history
 
 Nobody starts from zero, and an empty library is the most common reason a
-tracking app gets deleted on day one. Watch Guru reads five kinds of file.
+tracking app gets deleted on day one. Watch Guru reads six kinds of file.
 
 Every import happens in two steps: a **preview** that adds nothing to your
 library, and a **commit** that writes only the rows you accepted. An import
@@ -28,6 +28,7 @@ of four radio buttons matches its columns.
 | **Letterboxd** | Settings → Import & Export → Export. Pick the ZIP as it is, or one CSV from it | ZIP: diary viewings, watched films without a diary entry (dated when logged), ratings joined in by name and year, watchlist to your Watchlist. `watchlist.csv` alone goes to your Watchlist (told apart from `watched.csv` by its name). Lists (the ZIP's `lists/` folder, or one list's own export) go to lists of the same names, in their order, without marking anything watched (#256) |
 | **Netflix** | Account → Profile → Viewing activity → Download all | Titles and dates; episodes by name |
 | **TV Time** | The `tvtime-movies-….json` and `tvtime-series-….json` files that [TV Time Out](https://refract.tv) writes from a TV Time account. Import each file on its own | Watched movies and episodes with dates; unwatched movies and unstarted series go to your Watchlist |
+| **TodoMovies** | The backup file `TodoMovies_<version>_DB.todomovieslist` (#396) | Watched movies, your score, unwatched movies to your Watchlist, your lists to lists of the same names |
 
 ### Where each source is less than it looks
 
@@ -49,6 +50,10 @@ file does not mean quite what it appears to.
   TMDB number them differently. Rewatches are imported once. Favourites and
   TV Time's show status (stopped, up to date) are not brought across. Dates are
   UTC, so a late-evening viewing can land on the next day.
+- **TodoMovies does not record when you watched a movie.** The date you added
+  it to TodoMovies is the closest date the file has, and that is what gets
+  imported. Every movie carries its TMDB id, so nothing is matched by name,
+  even when the titles are in German. Its score is out of ten, like this app's.
 - **Letterboxd is films only**, which is what keeps *Fargo* the film from
   matching *Fargo* the series.
 

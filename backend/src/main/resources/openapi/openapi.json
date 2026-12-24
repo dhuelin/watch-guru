@@ -4019,7 +4019,7 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "WATCH_GURU", "IMDB", "LETTERBOXD", "NETFLIX", "TV_TIME", "UNKNOWN" ]
+            "enum" : [ "WATCH_GURU", "IMDB", "LETTERBOXD", "NETFLIX", "TV_TIME", "TODO_MOVIES", "UNKNOWN" ]
           },
           "totalRows" : {
             "type" : "integer",

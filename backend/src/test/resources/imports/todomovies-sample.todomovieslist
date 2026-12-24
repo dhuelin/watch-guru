@@ -1,0 +1,148 @@
+{
+ "_Version": "3.0",
+ "Movie": [
+  {
+   "Attrs": {
+    "title": "Deadpool",
+    "tmdbID": 293660,
+    "imdbID": "tt1431045",
+    "isWatched": 1,
+    "myScore": 0,
+    "released": {
+     "Value": 476751600.0,
+     "Class": "NSDate"
+    },
+    "insertionDate": {
+     "Value": 479419900.0,
+     "Class": "NSDate"
+    },
+    "genre": "Action, Abenteuer",
+    "runtime": 108,
+    "overview": "Basierend auf Marvels unkonventionellstem Anti-Helden, erzäh"
+   },
+   "Rels": {
+    "score": {
+     "Item": "\/MovieScore\/p1",
+     "Entity": "MovieScore"
+    },
+    "lists": {
+     "Items": [],
+     "Entity": "MovieList"
+    }
+   },
+   "ObjectID": "\/Movie\/p1"
+  },
+  {
+   "Attrs": {
+    "title": "Priest",
+    "tmdbID": 38321,
+    "imdbID": "tt0822847",
+    "isWatched": 1,
+    "myScore": 6,
+    "released": {
+     "Value": 326930400.0,
+     "Class": "NSDate"
+    },
+    "insertionDate": {
+     "Value": 478394000.0,
+     "Class": "NSDate"
+    },
+    "genre": "Horror, Action",
+    "runtime": 87,
+    "overview": "Seit Jahrhunderten tobt eine erbitterte Schlacht zwischen Me"
+   },
+   "Rels": {
+    "score": {
+     "Item": "\/MovieScore\/p2",
+     "Entity": "MovieScore"
+    },
+    "lists": {
+     "Items": [],
+     "Entity": "MovieList"
+    }
+   },
+   "ObjectID": "\/Movie\/p2"
+  },
+  {
+   "Attrs": {
+    "title": "Die Unfassbaren 2",
+    "tmdbID": 291805,
+    "imdbID": "tt3110958",
+    "isWatched": 0,
+    "myScore": 0,
+    "released": {
+     "Value": 490658400.0,
+     "Class": "NSDate"
+    },
+    "insertionDate": {
+     "Value": 477959800.0,
+     "Class": "NSDate"
+    },
+    "genre": "Thriller, Action",
+    "runtime": 0,
+    "overview": "One year after outwitting the FBI and winning the public’s a"
+   },
+   "Rels": {
+    "score": {
+     "Item": "\/MovieScore\/p3",
+     "Entity": "MovieScore"
+    },
+    "lists": {
+     "Items": [
+      "\/MovieList\/p1"
+     ],
+     "Entity": "MovieList"
+    }
+   },
+   "ObjectID": "\/Movie\/p3"
+  },
+  {
+   "Attrs": {
+    "title": "Deadpool",
+    "tmdbID": 293660,
+    "imdbID": "tt1431045",
+    "isWatched": 1,
+    "myScore": 0,
+    "released": {
+     "Value": 476751600.0,
+     "Class": "NSDate"
+    },
+    "insertionDate": {
+     "Value": 479419900.0,
+     "Class": "NSDate"
+    },
+    "genre": "Action, Abenteuer",
+    "runtime": 108,
+    "overview": "Basierend auf Marvels unkonventionellstem Anti-Helden, erzäh"
+   },
+   "Rels": {
+    "score": {
+     "Item": "\/MovieScore\/p1",
+     "Entity": "MovieScore"
+    },
+    "lists": {
+     "Items": [],
+     "Entity": "MovieList"
+    }
+   },
+   "ObjectID": "\/Movie\/p4"
+  }
+ ],
+ "MovieList": [
+  {
+   "Attrs": {
+    "name": "Kino"
+   },
+   "Rels": {
+    "movies": {
+     "Items": [
+      "\/Movie\/p3"
+     ],
+     "Entity": "Movie"
+    }
+   },
+   "ObjectID": "\/MovieList\/p1"
+  }
+ ],
+ "MovieScore": []
+}

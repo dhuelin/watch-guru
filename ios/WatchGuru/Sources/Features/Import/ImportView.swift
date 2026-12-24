@@ -88,7 +88,7 @@ struct ImportView: View {
                 Button("Choose a file") { picking = true }
             }
             Section("Files this reads") {
-                Text("IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick.")
+                Text("IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), TodoMovies (the .todomovieslist backup file), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -299,7 +299,7 @@ private struct PreviewList: View {
 
     /// One key per source rather than a name substituted into a sentence:
     /// "Read as %@" reads badly in a language that declines the noun, and
-    /// there are only five of them.
+    /// there are only a handful of them.
     static func sourceDescription(_ source: ImportPreviewResponse.Source) -> LocalizedStringKey {
         switch source {
         case .watchGuru: return "Read as a Watch Guru export"
@@ -307,6 +307,8 @@ private struct PreviewList: View {
         case .letterboxd: return "Read as a Letterboxd export"
         case .netflix: return "Read as a Netflix export"
         case .tvTime: return "Read as a TV Time export"
+        case .todoMovies: return "Read as a TodoMovies backup"
+        case .todoMovies: return "Read as a TodoMovies backup"
         case .unknown: return "Read as an unrecognised file"
         }
     }

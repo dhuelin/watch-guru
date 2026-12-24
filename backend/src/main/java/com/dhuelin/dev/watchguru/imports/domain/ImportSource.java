@@ -19,6 +19,8 @@ public enum ImportSource {
     NETFLIX,
     /** The JSON files "TV Time Out" writes from a TV Time account. */
     TV_TIME,
+    /** The backup file of the iOS app TodoMovies ({@code .todomovieslist}). */
+    TODO_MOVIES,
     /** Nothing recognised. */
     UNKNOWN
 }

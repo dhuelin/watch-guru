@@ -199,11 +199,12 @@ enum UsageAnalytics {
     }
 
     enum ImportSource: String, Sendable {
-        case tvTime = "tv_time", letterboxd, imdb, netflix, csv
+        case tvTime = "tv_time", todoMovies = "todo_movies", letterboxd, imdb, netflix, csv
 
         init(_ source: ImportPreviewResponse.Source) {
             self = switch source {
             case .tvTime: .tvTime
+            case .todoMovies: .todoMovies
             case .letterboxd: .letterboxd
             case .imdb: .imdb
             case .netflix: .netflix

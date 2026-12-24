@@ -91,6 +91,9 @@ public final class ImportParser {
         if (text != null && text.stripLeading().startsWith("[")) {
             return TvTimeParser.parse(text);
         }
+        if (TodoMoviesParser.is(text)) {
+            return TodoMoviesParser.parse(text);
+        }
         if (LetterboxdList.is(text)) {
             return LetterboxdList.parse(text, fileName == null ? null : listName(fileName));
         }
@@ -120,7 +123,7 @@ public final class ImportParser {
                     case IMDB -> imdb(columns, row);
                     case LETTERBOXD -> letterboxd(columns, row);
                     case NETFLIX -> netflix(columns, row);
-                    case TV_TIME, UNKNOWN -> null;
+                    case TV_TIME, TODO_MOVIES, UNKNOWN -> null;
                 };
                 if (parsed != null) {
                     rows.add(wantsToWatch(source, columns, fileName) ? parsed.asWatchlist()

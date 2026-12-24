@@ -74,7 +74,7 @@ data class ImportPreviewResponse (
     /**
      * 
      *
-     * Values: WATCH_GURU,IMDB,LETTERBOXD,NETFLIX,TV_TIME,UNKNOWN
+     * Values: WATCH_GURU,IMDB,LETTERBOXD,NETFLIX,TV_TIME,TODO_MOVIES,UNKNOWN
      */
     @Serializable
     enum class Source(val value: kotlin.String) {
@@ -83,6 +83,7 @@ data class ImportPreviewResponse (
         @SerialName(value = "LETTERBOXD") LETTERBOXD("LETTERBOXD"),
         @SerialName(value = "NETFLIX") NETFLIX("NETFLIX"),
         @SerialName(value = "TV_TIME") TV_TIME("TV_TIME"),
+        @SerialName(value = "TODO_MOVIES") TODO_MOVIES("TODO_MOVIES"),
         @SerialName(value = "UNKNOWN") UNKNOWN("UNKNOWN");
     }
 
