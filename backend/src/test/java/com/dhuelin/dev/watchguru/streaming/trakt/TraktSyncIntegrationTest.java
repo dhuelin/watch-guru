@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.trakt;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -99,13 +100,13 @@ class TraktSyncIntegrationTest {
         seed = System.nanoTime();
         user = users.save(new AppUser("trakt-" + seed + "@example.com", "Trakt watcher"));
 
-        film = new Title(7_000_000L + seed % 100_000, TitleType.MOVIE, "Heat " + seed);
+        film = new Title(TestIds.next(), TitleType.MOVIE, "Heat " + seed);
         film.setImdbId("tt" + seed);
         film.setReleaseDate(LocalDate.of(1995, 12, 15));
         film.setRuntimeMinutes(170);
         film = titles.save(film);
 
-        series = new Title(7_100_000L + seed % 100_000, TitleType.TV_SERIES, "Severance " + seed);
+        series = new Title(TestIds.next(), TitleType.TV_SERIES, "Severance " + seed);
         series.setImdbId("tt1" + seed);
         series = titles.save(series);
         Season season = seasons.save(new Season(series, 1));

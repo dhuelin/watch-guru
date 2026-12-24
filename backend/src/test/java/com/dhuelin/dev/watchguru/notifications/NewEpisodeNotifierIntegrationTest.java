@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.notifications;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -410,7 +411,7 @@ class NewEpisodeNotifierIntegrationTest {
     @DisplayName("a series in the library but not followed does not notify")
     void onlyFollowedSeries() {
         Title dropped = titles.save(
-                new Title(7_900_000L + System.nanoTime() % 100_000, TitleType.TV_SERIES, "Dropped Series"));
+                new Title(TestIds.next(), TitleType.TV_SERIES, "Dropped Series"));
         items.save(new WatchlistItem(user, dropped, WatchStatus.DROPPED));
         episode(dropped, 1, 1, today());
 

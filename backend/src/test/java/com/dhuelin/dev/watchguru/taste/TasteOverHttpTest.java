@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.taste;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
@@ -83,9 +84,7 @@ class TasteOverHttpTest {
     @BeforeEach
     void setUp() {
         long seed = System.nanoTime();
-        // Above every other test's made-up ids (they use 7 to 9 million), so
-        // the titles this test imports cannot collide with theirs.
-        base = 60_000_000L + (seed % 1_000_000) * 50;
+        base = TestIds.block(50);
         user = users.save(new AppUser("taste-" + seed + "@example.com", "Taste"));
         bearer = "Bearer " + tokens.issue(user, Instant.now()).token();
 

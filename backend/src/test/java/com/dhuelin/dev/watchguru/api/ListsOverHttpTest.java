@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
@@ -65,9 +66,9 @@ class ListsOverHttpTest {
         long seed = System.nanoTime();
         user = users.save(new AppUser("list-" + seed + "@example.com", "Lister"));
         other = users.save(new AppUser("list-other-" + seed + "@example.com", "Other"));
-        a = titles.save(new Title(9_600_000L + seed % 100_000, TitleType.MOVIE, "Alpha " + seed));
-        b = titles.save(new Title(9_500_000L + seed % 100_000, TitleType.TV_SERIES, "Beta " + seed));
-        c = titles.save(new Title(9_400_000L + seed % 100_000, TitleType.MOVIE, "Gamma " + seed));
+        a = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Alpha " + seed));
+        b = titles.save(new Title(TestIds.next(), TitleType.TV_SERIES, "Beta " + seed));
+        c = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Gamma " + seed));
         bearer = "Bearer " + tokens.issue(user, Instant.now()).token();
         otherBearer = "Bearer " + tokens.issue(other, Instant.now()).token();
     }

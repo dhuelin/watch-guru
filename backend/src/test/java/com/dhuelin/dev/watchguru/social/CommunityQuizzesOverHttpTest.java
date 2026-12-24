@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.social;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
@@ -105,7 +106,7 @@ class CommunityQuizzesOverHttpTest {
         return jdbc.queryForObject("""
                         INSERT INTO title (tmdb_id, title_type, primary_title, adult)
                         VALUES (?, ?, ?, false) RETURNING id""",
-                Long.class, 2_000_000_000L + System.nanoTime() % 1_000_000_000L, type, "T " + seed);
+                Long.class, TestIds.next(), type, "T " + seed);
     }
 
     private long quiz(long titleId, String extra) throws Exception {

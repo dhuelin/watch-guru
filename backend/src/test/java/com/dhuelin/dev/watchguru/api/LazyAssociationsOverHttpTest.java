@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
@@ -62,7 +63,7 @@ class LazyAssociationsOverHttpTest {
     void setUp() {
         long seed = System.nanoTime();
         AppUser user = users.save(new AppUser("lazy-" + seed + "@example.com", "Lazy"));
-        film = titles.save(new Title(9_500_000L + seed % 100_000, TitleType.MOVIE, "Arrival " + seed));
+        film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Arrival " + seed));
         items.save(new WatchlistItem(user, film, WatchStatus.WATCHLIST));
         bearer = "Bearer " + tokens.issue(user, Instant.now()).token();
     }

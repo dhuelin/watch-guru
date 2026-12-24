@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -54,7 +55,7 @@ class TitleLibraryEntryTest {
     void setUp() {
         long seed = System.nanoTime();
         user = users.save(new AppUser("entry-" + seed + "@example.com", "Entry"));
-        film = titles.save(new Title(9_400_000L + seed % 100_000, TitleType.MOVIE, "Arrival " + seed));
+        film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Arrival " + seed));
     }
 
     private Responses.TitleResponse renderedFor(WatchlistItem item) {
