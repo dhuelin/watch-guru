@@ -122,7 +122,7 @@ public class UpNextService {
      * for nearly everybody nearly always, at the cost of one query.
      */
     private Map<Long, Episode> newEpisodesOfWatchedSeries(Long userId) {
-        // In broadcast order per series, so the first row of each is its next.
+        // One row per series: its first new episode in broadcast order.
         Map<Long, Long> firstByTitle = new LinkedHashMap<>();
         for (EpisodeRepository.NewEpisode row : episodes.findNewEpisodesOfWatchedSeries(userId)) {
             firstByTitle.putIfAbsent(row.getTitleId(), row.getEpisodeId());

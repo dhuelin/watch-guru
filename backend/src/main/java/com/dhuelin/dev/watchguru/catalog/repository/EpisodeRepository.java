@@ -53,9 +53,9 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
     }
 
     /**
-     * New episodes of the series somebody has as Watched (#401): per series,
-     * the main-run episodes that aired after it was finished and that they
-     * have not watched, in broadcast order.
+     * The new episode of each series somebody has as Watched (#401): per
+     * series, the first main-run episode in broadcast order that aired after
+     * it was finished and that they have not watched.
      *
      * <p>Watched means "finished everything aired", so it stops being the
      * whole truth the day another episode airs: a weekly series somebody is
@@ -77,7 +77,8 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
      * turn an instant into a date in a zone of its choosing.
      */
     @Query(value = """
-            select wi.title_id as titleId, e.id as episodeId,
+            select distinct on (wi.title_id)
+                   wi.title_id as titleId, e.id as episodeId,
                    e.season_number as seasonNumber, e.episode_number as episodeNumber
             from watchlist_item wi
             join title t on t.id = wi.title_id

@@ -137,7 +137,7 @@ public class WatchlistController {
         boolean anyWatched = items.stream().anyMatch(item -> item.getStatus() == WatchStatus.COMPLETED
                 && item.getTitle().getTitleType() == TitleType.TV_SERIES);
         if (anyWatched) {
-            // In broadcast order per series: the first row of each is its next.
+            // One row per series: its first new episode in broadcast order.
             for (EpisodeRepository.NewEpisode row : episodes.findNewEpisodesOfWatchedSeries(userId)) {
                 next.putIfAbsent(row.getTitleId(), new AiredEpisode(
                         row.getEpisodeId(), row.getTitleId(), row.getSeasonNumber(), row.getEpisodeNumber()));

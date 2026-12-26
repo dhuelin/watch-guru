@@ -222,16 +222,16 @@ public class WatchlistService {
         watchEvents.save(event);
 
         WatchlistItem item = items.findByUserIdAndTitleId(userId, titleId).orElse(null);
-        if (item == null) {
+        if (item == null && origin == WatchOrigin.MANUAL && title.getTitleType() == TitleType.MOVIE) {
             // Somebody who logs a film by hand means to keep track of it: it
             // belongs under Watched, not only in History (#407). A sync or an
-            // import decides this for itself before it gets here.
-            if (origin == WatchOrigin.MANUAL) {
-                WatchlistItem fresh = new WatchlistItem(user, title, WatchStatus.COMPLETED);
-                fresh.transitionTo(WatchStatus.COMPLETED);
-                items.save(fresh);
-            }
-        } else if (origin == WatchOrigin.MANUAL || item.getStatus() != WatchStatus.COMPLETED) {
+            // import makes its own entry before it gets here.
+            item = entryFor(userId, title, WatchStatus.COMPLETED);
+        }
+        if (item == null) {
+            return event;
+        }
+        if (item.getId() == null || origin == WatchOrigin.MANUAL || item.getStatus() != WatchStatus.COMPLETED) {
             // A sync replaying a film already Watched leaves it as it is, so
             // the date it was finished stays the person's own (#187).
             item.transitionTo(WatchStatus.COMPLETED);
@@ -335,9 +335,8 @@ public class WatchlistService {
      * episode somebody marks by hand (#407). Marking an episode is the most
      * natural way to start tracking a series found in Search, and without an
      * entry the viewing reached History and Statistics while Up Next and the
-     * Library knew nothing of the series. A sync adds its own entry before it
-     * gets here; an import that brings history for a title outside the library
-     * leaves it outside, as before.
+     * Library knew nothing of the series. A sync or an import makes its own
+     * entry before it gets here, so for those nothing changes.
      *
      * <p>"Every aired episode" is the main run: specials are optional
      * viewing, so they neither hold a series back from Watched nor complete
@@ -351,7 +350,7 @@ public class WatchlistService {
             if (origin != WatchOrigin.MANUAL) {
                 return;
             }
-            item = new WatchlistItem(requireUser(userId), title, WatchStatus.WATCHING);
+            item = entryFor(userId, title, WatchStatus.WATCHING);
         } else if (origin != WatchOrigin.MANUAL && item.getStatus() == WatchStatus.COMPLETED
                 && !airedAfterFinishing(episode, item)) {
             return;
@@ -362,7 +361,27 @@ public class WatchlistService {
         if (item.getId() == null || item.getStatus() != next) {
             item.transitionTo(next);
             items.save(item);
+        } else if (item.getStartedAt() == null) {
+            // An entry made straight as Watching (a sync, "still watching")
+            // starts with its first episode.
+            item.setStartedAt(Instant.now());
+            items.save(item);
         }
+    }
+
+    /**
+     * The library entry for a title, new and unsaved if there is none.
+     *
+     * <p>Under the person's row lock, and read again inside it: two first
+     * marks of one title arriving together (two devices, a sync beside a
+     * tap) would otherwise both find nothing and both insert, and the loser
+     * would fail on the unique key and take its viewing with it.
+     */
+    private WatchlistItem entryFor(Long userId, Title title, WatchStatus status) {
+        AppUser user = users.findByIdForUpdate(userId)
+                .orElseThrow(() -> NotFoundException.of("User", userId));
+        return items.findByUserIdAndTitleId(userId, title.getId())
+                .orElseGet(() -> new WatchlistItem(user, title, status));
     }
 
     /** Aired and watched episodes of a series' main run; zeroes when nothing has aired. */
@@ -521,7 +540,12 @@ public class WatchlistService {
             newlyMarked++;
         }
 
-        advanceSeriesStatus(userId, title, WatchOrigin.MANUAL, null);
+        // A mark that had nothing to mark (up to a special, a season with
+        // nothing aired) says nothing about the series: it neither adds it
+        // to the library nor starts it.
+        if (!upTo.isEmpty()) {
+            advanceSeriesStatus(userId, title, WatchOrigin.MANUAL, null);
+        }
 
         SeriesProgressCounts run = mainRun(userId, title.getId());
         return new BulkMarkResult(title.getId(), newlyMarked, skipped,
@@ -655,7 +679,9 @@ public class WatchlistService {
      * <p>A film goes by its own history, not by episodes it does not have: it
      * stays Watched while any viewing of it is left, so deleting one of two
      * entries (the routine correction of a duplicate) no longer sends a
-     * watched film back to the Watchlist (#411).
+     * watched film back to the Watchlist (#411). For a film this only ever
+     * goes down: one somebody put back on the Watchlist by hand is not made
+     * Watched again by deleting a viewing.
      *
      * <p>ON_HOLD and DROPPED are left alone. Those are statements the user made
      * about their intent, and unmarking an episode is not a reason to overrule
@@ -670,9 +696,8 @@ public class WatchlistService {
 
             WatchStatus next;
             if (title.getTitleType() != TitleType.TV_SERIES) {
-                next = watchEvents.existsByUserIdAndTitleIdAndEpisodeIsNull(userId, title.getId())
-                        ? WatchStatus.COMPLETED
-                        : WatchStatus.WATCHLIST;
+                boolean viewingLeft = watchEvents.existsByUserIdAndTitleIdAndEpisodeIsNull(userId, title.getId());
+                next = viewingLeft ? item.getStatus() : WatchStatus.WATCHLIST;
             } else if (episodeWatches.countByUserIdAndTitleId(userId, title.getId()) == 0) {
                 // Nothing at all, specials included.
                 next = WatchStatus.WATCHLIST;
