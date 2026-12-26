@@ -185,6 +185,12 @@ watch-guru:
     # user has already authorised -- the worst place to find out.
     client-id: ${WATCH_GURU_TRAKT_CLIENT_ID:}
     client-secret: ${WATCH_GURU_TRAKT_CLIENT_SECRET:}
+    # Trakt's two hosts (#489): every OAuth route is on auth.trakt.tv, the
+    # data on api.trakt.tv. Settings, so that the next time Trakt moves one
+    # it is a `fly secrets set` and not a release.
+    base-url: ${WATCH_GURU_TRAKT_BASE_URL:https://api.trakt.tv}
+    auth-base-url: ${WATCH_GURU_TRAKT_AUTH_BASE_URL:https://auth.trakt.tv}
+    authorize-url: ${WATCH_GURU_TRAKT_AUTHORIZE_URL:https://auth.trakt.tv/oauth/authorize}
     # Must match the registration exactly. Empty means public-base-url above
     # plus /api/v1/streaming/trakt/callback.
     redirect-uri: ${WATCH_GURU_TRAKT_REDIRECT_URI:}

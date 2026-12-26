@@ -18,14 +18,20 @@ public final class TraktResponses {
      * @param expiresIn seconds, as OAuth defines it. Turned into an instant on
      *                  arrival: an expiry stored as a duration is only
      *                  meaningful next to the moment it was issued, and that
-     *                  moment is exactly what gets lost in a database
+     *                  moment is exactly what gets lost in a database.
+     *                  Optional in OAuth, so it may be absent
+     * @param createdAt Trakt's own addition, read nowhere. Nullable like
+     *                  {@code expiresIn}: an answer without it is still a
+     *                  token pair, and Trakt has by then spent the refresh
+     *                  token that asked for it. Failing to read the answer
+     *                  would throw the only working pair away
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Token(
             @JsonProperty("access_token") String accessToken,
             @JsonProperty("refresh_token") String refreshToken,
-            @JsonProperty("expires_in") long expiresIn,
-            @JsonProperty("created_at") long createdAt,
+            @JsonProperty("expires_in") Long expiresIn,
+            @JsonProperty("created_at") Long createdAt,
             String scope,
             @JsonProperty("token_type") String tokenType
     ) {
