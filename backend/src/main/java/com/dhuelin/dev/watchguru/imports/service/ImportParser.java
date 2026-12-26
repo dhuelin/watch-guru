@@ -86,10 +86,18 @@ public final class ImportParser {
      *                 tells "want to watch" from "watched"
      */
     public static Parsed parse(String text, String fileName) {
+        // Some editors and Windows tools write a byte-order mark, which would
+        // otherwise hide the bracket or brace a JSON export starts with.
+        if (text != null && text.startsWith("\uFEFF")) {
+            text = text.substring(1);
+        }
         // Every export this reads is CSV except TV Time's, which is a JSON
         // array. A CSV header never starts with a bracket.
         if (text != null && text.stripLeading().startsWith("[")) {
             return TvTimeParser.parse(text);
+        }
+        if (TodoMoviesParser.is(text)) {
+            return TodoMoviesParser.parse(text);
         }
         if (LetterboxdList.is(text)) {
             return LetterboxdList.parse(text, fileName == null ? null : listName(fileName));
@@ -120,7 +128,7 @@ public final class ImportParser {
                     case IMDB -> imdb(columns, row);
                     case LETTERBOXD -> letterboxd(columns, row);
                     case NETFLIX -> netflix(columns, row);
-                    case TV_TIME, UNKNOWN -> null;
+                    case TV_TIME, TODO_MOVIES, UNKNOWN -> null;
                 };
                 if (parsed != null) {
                     rows.add(wantsToWatch(source, columns, fileName) ? parsed.asWatchlist()

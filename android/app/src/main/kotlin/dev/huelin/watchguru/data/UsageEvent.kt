@@ -34,12 +34,13 @@ data class UsageEvent private constructor(val eventName: String, val params: Map
     }
 
     enum class ImportSource(val value: String) {
-        TV_TIME("tv_time"), LETTERBOXD("letterboxd"), IMDB("imdb"), NETFLIX("netflix"), CSV("csv");
+        TV_TIME("tv_time"), TODO_MOVIES("todo_movies"), LETTERBOXD("letterboxd"), IMDB("imdb"), NETFLIX("netflix"), CSV("csv");
 
         companion object {
             /** From the preview's detected source; Watch Guru's own CSV and unknown files are "csv". */
             fun of(raw: String?): ImportSource = when (raw) {
                 "TV_TIME" -> TV_TIME
+                "TODO_MOVIES" -> TODO_MOVIES
                 "LETTERBOXD" -> LETTERBOXD
                 "IMDB" -> IMDB
                 "NETFLIX" -> NETFLIX
