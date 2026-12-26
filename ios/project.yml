@@ -176,8 +176,12 @@ targets:
         # settings below, so a Debug build can never carry the real ones.
         GADApplicationIdentifier: $(ADMOB_APP_ID)
         WatchGuruAdMobBannerID: $(ADMOB_BANNER_ID)
-        # Shown by Apple's tracking prompt. Translated in InfoPlist.strings.
+        # Shown by Apple's tracking prompt. Translated in InfoPlist.xcstrings.
         NSUserTrackingUsageDescription: Allowing this lets the ads that keep Watch Guru free be more relevant to you. You'll see the same number of ads either way.
+        # "Save Image" in the share sheet of a share card (#420): without this
+        # text iOS ends the app the moment it is chosen. Add-only access; the
+        # app never reads the photo library.
+        NSPhotoLibraryAddUsageDescription: Lets you save images you share from Watch Guru to your photos.
         # Google's own SKAdNetwork id, so Google can attribute installs from
         # its ads without the advertising identifier.
         SKAdNetworkItems:

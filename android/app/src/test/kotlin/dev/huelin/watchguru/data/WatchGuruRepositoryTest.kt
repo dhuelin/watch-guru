@@ -5,7 +5,14 @@ import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.models.SearchResponse
+import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.UserResponse
+import dev.huelin.watchguru.api.models.WatchlistItemResponse
+import dev.huelin.watchguru.data.offline.FileStore
+import dev.huelin.watchguru.data.offline.InMemoryFileStore
+import dev.huelin.watchguru.data.offline.MutationQueue
+import dev.huelin.watchguru.data.offline.SnapshotCache
+import dev.huelin.watchguru.di.NetworkModule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
@@ -14,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import retrofit2.Response
 import java.io.IOException
+import java.time.OffsetDateTime
 import org.junit.Test
 
 /**
@@ -49,26 +57,32 @@ class WatchGuruRepositoryTest {
         override suspend fun deleteAccount(): Response<Unit> = Response.success(Unit)
     }
 
+    /** The library list, answered by the test; nothing else of it is used. */
+    private class StubWatchlist(
+        private val pages: suspend (page: Int?, size: Int?) -> Response<List<WatchlistItemResponse>>,
+    ) : WatchlistControllerApi {
+        override suspend fun addToWatchlist(addToWatchlist: dev.huelin.watchguru.api.models.AddToWatchlist) = notUsed()
+        override suspend fun getTitleProgress(titleId: Long) = notUsed()
+        override suspend fun listWatchlist(
+            status: WatchlistControllerApi.StatusListWatchlist?,
+            page: Int?,
+            size: Int?,
+        ) = pages(page, size)
+        override suspend fun removeFromWatchlist(itemId: Long) = notUsed()
+        override suspend fun updateWatchlistItem(
+            itemId: Long,
+            updateWatchlistItem: dev.huelin.watchguru.api.models.UpdateWatchlistItem,
+        ) = notUsed()
+        private fun notUsed(): Nothing = throw UnsupportedOperationException("not used in this test")
+    }
+
     private fun repositoryWith(
         titles: TitleControllerApi = StubTitles { Response.success(emptyPage()) },
         me: MeControllerApi = StubMe { Response.success(user()) },
+        watchlist: WatchlistControllerApi = StubWatchlist { _, _ -> throw UnsupportedOperationException() },
     ) = WatchGuruRepository(
         titles = titles,
-        watchlist = object : WatchlistControllerApi {
-            override suspend fun addToWatchlist(addToWatchlist: dev.huelin.watchguru.api.models.AddToWatchlist) = fail()
-            override suspend fun getTitleProgress(titleId: Long) = fail()
-            override suspend fun listWatchlist(
-                status: WatchlistControllerApi.StatusListWatchlist?,
-                page: Int?,
-                size: Int?,
-            ) = fail()
-            override suspend fun removeFromWatchlist(itemId: Long) = fail()
-            override suspend fun updateWatchlistItem(
-                itemId: Long,
-                updateWatchlistItem: dev.huelin.watchguru.api.models.UpdateWatchlistItem,
-            ) = fail()
-            private fun fail(): Nothing = throw UnsupportedOperationException()
-        },
+        watchlist = watchlist,
         history = object : WatchHistoryControllerApi {
             override suspend fun getMonthlyWrap() = fail()
             override suspend fun getHistory(
@@ -279,5 +293,109 @@ class WatchGuruRepositoryTest {
         ).trending()
 
         assertEquals(ApiResult.Failure.Offline, result)
+    }
+
+    // MARK: - The whole library (#400)
+
+    private val json = NetworkModule.json()
+
+    private fun item(id: Long) = WatchlistItemResponse(
+        addedAt = OffsetDateTime.parse("2026-01-01T12:00:00Z"),
+        favorite = false,
+        id = id,
+        priority = 0,
+        status = WatchlistItemResponse.Status.WATCHLIST,
+        title = TitleResponse(
+            availability = emptyList(),
+            genres = emptyList(),
+            id = id,
+            primaryTitle = "Title $id",
+            providerId = id,
+            titleType = TitleResponse.TitleType.MOVIE,
+        ),
+    )
+
+    private fun items(ids: LongRange) = ids.map { item(it) }
+
+    /** The offline layer over a server that answers the library list as the test says. */
+    private fun offlineWith(
+        files: FileStore,
+        pages: suspend (page: Int?, size: Int?) -> Response<List<WatchlistItemResponse>>,
+    ) = OfflineRepository(
+        network = repositoryWith(watchlist = StubWatchlist(pages)),
+        cache = SnapshotCache(files, json),
+        queue = MutationQueue(InMemoryFileStore(), json),
+        io = Dispatchers.Unconfined,
+    )
+
+    private fun ids(result: ApiResult<List<WatchlistItemResponse>>) =
+        (result as ApiResult.Success).value.map { it.id }
+
+    @Test
+    fun `the library is read to its last page and kept whole for offline`() = runTest {
+        val files = InMemoryFileStore()
+        val asked = mutableListOf<Pair<Int?, Int?>>()
+        val online = offlineWith(files) { page, size ->
+            asked += page to size
+            Response.success(if (page == 0) items(1L..100L) else items(101L..130L))
+        }
+
+        assertEquals((1L..130L).toList(), ids(online.library()))
+        assertEquals(listOf<Pair<Int?, Int?>>(0 to 100, 1 to 100), asked)
+
+        // No signal the next time: the whole list comes back, not its first page.
+        val offline = offlineWith(files) { _, _ -> throw IOException("no route to host") }
+        assertEquals((1L..130L).toList(), ids(offline.library()))
+    }
+
+    @Test
+    fun `a page that fails gives the last whole library, never half of this one`() = runTest {
+        val files = InMemoryFileStore()
+        offlineWith(files) { page, _ ->
+            Response.success(if (page == 0) items(1L..100L) else items(101L..101L))
+        }.library()
+
+        // The signal goes between the first page and the second.
+        val result = offlineWith(files) { page, _ ->
+            if (page == 0) Response.success(items(200L..299L)) else throw IOException("no route to host")
+        }.library()
+
+        assertEquals((1L..101L).toList(), ids(result))
+    }
+
+    @Test
+    fun `a filtered list is read whole too, and is not what offline shows`() = runTest {
+        val files = InMemoryFileStore()
+        val asked = mutableListOf<Int?>()
+        val result = offlineWith(files) { page, _ ->
+            asked += page
+            Response.success(if (page == 0) items(1L..100L) else items(101L..101L))
+        }.library(WatchlistControllerApi.StatusListWatchlist.WATCHLIST)
+
+        assertEquals(101, ids(result).size)
+        assertEquals(listOf<Int?>(0, 1), asked)
+        assertEquals(
+            ApiResult.Failure.Offline,
+            offlineWith(files) { _, _ -> throw IOException("no route to host") }.library(),
+        )
+    }
+
+    @Test
+    fun `a library read that outlives a sign-out is not kept`() = runTest {
+        val files = InMemoryFileStore()
+        val signedIn = arrayOfNulls<OfflineRepository>(1)
+        val repository = offlineWith(files) { _, _ ->
+            // Signed out while the answer was on its way.
+            signedIn[0]?.clearLocalData()
+            Response.success(items(1L..1L))
+        }
+        signedIn[0] = repository
+
+        repository.library()
+
+        assertEquals(
+            ApiResult.Failure.Offline,
+            offlineWith(files) { _, _ -> throw IOException("no route to host") }.library(),
+        )
     }
 }

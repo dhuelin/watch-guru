@@ -12,6 +12,10 @@ import dev.huelin.watchguru.data.offline.MutationQueue
 import dev.huelin.watchguru.data.offline.PendingMutation
 import dev.huelin.watchguru.data.offline.SnapshotCache
 import dev.huelin.watchguru.data.offline.SyncEngine
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import java.time.Instant
 import java.time.LocalDate
@@ -39,6 +43,12 @@ class OfflineRepository(
     private val queue: MutationQueue,
     private val clock: () -> Instant = Instant::now,
     /**
+     * Where the library snapshot is written and read. The whole library is
+     * megabytes of JSON for a large one, and the Library asks from the main
+     * thread.
+     */
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    /**
      * Told what the user did, once a write has been sent or queued, for
      * analytics. Not on a replay from the queue: that is the same action,
      * reported once already.
@@ -59,7 +69,10 @@ class OfflineRepository(
     private val sync = SyncEngine(queue) { mutation -> replay(mutation) }
 
     /**
-     * The library, from the network when possible.
+     * The whole library, from the network when possible.
+     *
+     * Every page, not only the first (#400): the Library filters and selects
+     * from what it holds, so a title on a later page would look lost.
      *
      * A cached answer is returned only for [ApiResult.Failure.Offline]. An
      * upstream error means the backend is up and answering, so its answer --
@@ -68,30 +81,34 @@ class OfflineRepository(
      */
     suspend fun library(
         status: WatchlistControllerApi.StatusListWatchlist? = null,
-        page: Int = 0,
-        size: Int = 20,
     ): ApiResult<List<WatchlistItemResponse>> {
-        val result = network.library(status, page, size)
+        val started = generation
+        val result = everyPage(LIBRARY_PAGE_SIZE, LIBRARY_MAX_PAGES, WatchlistItemResponse::id) { page ->
+            network.library(status, page, LIBRARY_PAGE_SIZE)
+        }
         if (result is ApiResult.Success) {
-            // Only the unfiltered first page is worth caching: it is what the
-            // app opens on, and caching every filter combination would store
-            // several overlapping copies of the same rows.
-            if (status == null && page == 0) {
-                cache.put(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer()), result.value)
+            // Only the unfiltered list is worth caching: it is what the app
+            // opens on, and caching every filter would store several
+            // overlapping copies of the same rows.
+            if (status == null) {
+                withContext(io) {
+                    keep(started, SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer()), result.value)
+                }
             }
             return result
         }
-        if (result is ApiResult.Failure.Offline && status == null && page == 0) {
-            cached(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer()))
+        if (result is ApiResult.Failure.Offline && status == null) {
+            withContext(io) { cached(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer())) }
                 ?.let { return ApiResult.Success(it) }
         }
         return result
     }
 
     suspend fun upNext(limit: Int = 20): ApiResult<List<UpNextResponse>> {
+        val started = generation
         val result = network.upNext(limit)
         if (result is ApiResult.Success) {
-            cache.put(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()), result.value)
+            keep(started, SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()), result.value)
             return result
         }
         if (result is ApiResult.Failure.Offline) {
@@ -109,9 +126,10 @@ class OfflineRepository(
      * days that have passed.
      */
     suspend fun comingUp(from: LocalDate, to: LocalDate): ApiResult<List<ComingUpResponse>> {
+        val started = generation
         val result = network.comingUp(from, to)
         if (result is ApiResult.Success) {
-            cache.put(SnapshotCache.COMING_UP, ListSerializer(ComingUpResponse.serializer()), result.value)
+            keep(started, SnapshotCache.COMING_UP, ListSerializer(ComingUpResponse.serializer()), result.value)
             return result
         }
         if (result is ApiResult.Failure.Offline) {
@@ -278,18 +296,37 @@ class OfflineRepository(
      */
     suspend fun sync(): SyncEngine.Outcome = sync.sync()
 
+    /**
+     * Bumped on sign-out. A read that was in flight then must not keep its
+     * answer: written after the snapshots were cleared, it would be the
+     * previous user's library on the next person's offline screen.
+     */
+    @Volatile
+    private var generation = 0
+    private val snapshots = Any()
+
+    /** Keeps a snapshot, unless the user signed out since the read began. */
+    private fun <T> keep(started: Int, key: String, serializer: KSerializer<T>, value: T) {
+        synchronized(snapshots) {
+            if (generation == started) cache.put(key, serializer, value)
+        }
+    }
+
     /** Signing out must leave nothing of the previous user behind. */
     fun clearLocalData() {
-        cache.evict(SnapshotCache.LIBRARY)
-        cache.evict(SnapshotCache.UP_NEXT)
-        cache.evict(SnapshotCache.COMING_UP)
+        synchronized(snapshots) {
+            generation += 1
+            cache.evict(SnapshotCache.LIBRARY)
+            cache.evict(SnapshotCache.UP_NEXT)
+            cache.evict(SnapshotCache.COMING_UP)
+        }
         queue.clear()
     }
 
     /** Long enough that two phones cannot collide, short enough for the field. */
     private fun newClientRef(): String = java.util.UUID.randomUUID().toString()
 
-    private fun <T> cached(key: String, serializer: kotlinx.serialization.KSerializer<T>): T? =
+    private fun <T> cached(key: String, serializer: KSerializer<T>): T? =
         // No maxAge: a library the user last saw a week ago still beats an
         // empty screen on a train, and the UI says how old it is.
         cache.get(key, serializer)?.value
@@ -375,3 +412,9 @@ class OfflineRepository(
         data class Failed(val failure: ApiResult.Failure) : Written
     }
 }
+
+/** The server's largest page of the library. */
+private const val LIBRARY_PAGE_SIZE = 100
+
+/** How many pages of it are read: 5,000 titles, well past any import seen so far. */
+private const val LIBRARY_MAX_PAGES = 50

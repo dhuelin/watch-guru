@@ -205,6 +205,7 @@ final class TitleDetailModel {
             onWatched?()
             await refreshProgress()
             await refreshSeasons()
+            await refreshEntry()
         }
         // Only now, with the write finished, so the offer never shows while
         // its button would be disabled.
@@ -233,6 +234,7 @@ final class TitleDetailModel {
             onWatched?()
             await refreshProgress()
             await refreshSeasons()
+            await refreshEntry()
         }
     }
 
@@ -260,6 +262,7 @@ final class TitleDetailModel {
             onWatched?()
             await refreshProgress()
             await refreshSeasons()
+            await refreshEntry()
         }
         if case .failed = written {} else if let first, earlier > 0 {
             catchUpOffer = CatchUpOffer(episode: first, earlier: earlier)
@@ -527,6 +530,8 @@ final class TitleDetailModel {
         }
         isMarking = false
         await refreshSeasons()
+        // Before the streak: the status row should not wait on statistics.
+        await refreshEntry()
         if let streak = await streak() { loggedEpisode?.streak = streak }
     }
 
@@ -615,6 +620,37 @@ final class TitleDetailModel {
     func refreshWatched() async {
         await refreshProgress()
         await refreshSeasons()
+        await refreshEntry()
+    }
+
+    /// Re-reads the title for its library entry after episodes were marked
+    /// (#407). The server moves a series between Watchlist, Watching and
+    /// Watched as episodes are ticked, and from #487 adds it to the library
+    /// with its first mark; without this the screen went on saying "You are
+    /// not tracking this yet." above "1 of 10 episodes".
+    ///
+    /// Quiet: a read that fails leaves the screen as it is. And only if
+    /// nothing else wrote the title meanwhile: a status change, a rating or
+    /// a removal made while this was in flight reloads the title itself, and
+    /// this answer would be the older of the two.
+    private func refreshEntry() async {
+        guard let shown = state.value,
+              Self.entryMayHaveMoved(status: shown.library?.status, progress: progress),
+              let title = try? await client.title(titleId),
+              state.value == shown else { return }
+        state = .content(title)
+    }
+
+    /// Whether marking episodes can have changed the library entry. Not for
+    /// a series being watched with episodes both ticked and left: that is
+    /// Watching before and after, and ticking through a season should not
+    /// cost a request per episode to learn it.
+    nonisolated static func entryMayHaveMoved(
+        status: LibraryEntry.Status?,
+        progress: TitleProgress?
+    ) -> Bool {
+        guard status == .watching, let progress else { return true }
+        return progress.nextEpisodeId == nil || progress.watchedEpisodes == 0
     }
 
     private func refreshProgress() async {
