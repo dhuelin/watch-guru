@@ -1,0 +1,382 @@
+package com.dhuelin.dev.watchguru.tracking;
+
+import com.dhuelin.dev.watchguru.catalog.domain.Episode;
+import com.dhuelin.dev.watchguru.catalog.domain.Season;
+import com.dhuelin.dev.watchguru.catalog.domain.Title;
+import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
+import com.dhuelin.dev.watchguru.catalog.repository.SeasonRepository;
+import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
+import com.dhuelin.dev.watchguru.support.TestIds;
+import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
+import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
+import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
+import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
+import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
+import com.dhuelin.dev.watchguru.tracking.service.UpNextService;
+import com.dhuelin.dev.watchguru.tracking.service.UpNextService.UpNext;
+import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The loop a tracker is for: watch, catch up, and be told what is next when
+ * the series comes back (#401), from the first episode somebody marks (#407),
+ * with a film that stays Watched when a duplicate viewing is deleted (#411).
+ *
+ * <p>Watched means "finished everything aired". These tests are about the
+ * day that stops being everything.
+ */
+@SpringBootTest
+@Testcontainers
+@Import(PostgresTestConfig.class)
+class ReturningSeriesTest {
+
+    @Autowired private WatchlistService watchlist;
+    @Autowired private UpNextService upNext;
+    @Autowired private AppUserRepository users;
+    @Autowired private TitleRepository titles;
+    @Autowired private SeasonRepository seasons;
+    @Autowired private EpisodeRepository episodes;
+    @Autowired private WatchEventRepository watchEvents;
+    @Autowired private WatchlistItemRepository items;
+    @Autowired private JdbcTemplate jdbc;
+
+    private AppUser user;
+
+    @BeforeEach
+    void setUp() {
+        user = users.save(new AppUser("returning-" + System.nanoTime() + "@example.com", "Viewer"));
+    }
+
+    private Title series(String name) {
+        return titles.save(new Title(TestIds.next(), TitleType.TV_SERIES, name));
+    }
+
+    private Episode episode(Title series, int seasonNumber, int number, LocalDate airDate) {
+        Season season = seasons.findByTitleIdAndSeasonNumber(series.getId(), seasonNumber)
+                .orElseGet(() -> seasons.save(new Season(series, seasonNumber)));
+        Episode episode = new Episode(season, number);
+        episode.setAirDate(airDate);
+        episode.setRuntimeMinutes(45);
+        return episodes.save(episode);
+    }
+
+    private void inLibrary(Title title, WatchStatus status) {
+        items.save(new WatchlistItem(user, title, status));
+    }
+
+    private WatchlistItem item(Title title) {
+        return items.findByUserIdAndTitleId(user.getId(), title.getId()).orElseThrow();
+    }
+
+    /** Moves the day a series was finished (or added) into the past, as time would. */
+    private void finishedDaysAgo(Title title, int days) {
+        Timestamp then = Timestamp.from(Instant.now().minus(days, ChronoUnit.DAYS));
+        jdbc.update("update watchlist_item set completed_at = ?, added_at = ? where user_id = ? and title_id = ?",
+                then, then, user.getId(), title.getId());
+    }
+
+    private List<UpNext> upNext() {
+        return upNext.forUser(user.getId(), 50);
+    }
+
+    private LocalDate daysAgo(int days) {
+        return LocalDate.now().minusDays(days);
+    }
+
+    // --- a series that comes back (#401) ------------------------------------
+
+    @Test
+    @DisplayName("a caught-up series returns to Up Next when its next episode airs, and leaves when that is watched")
+    void caughtUpSeriesReturns() {
+        Title show = series("Weekly");
+        Episode first = episode(show, 1, 1, daysAgo(30));
+        Episode second = episode(show, 1, 2, daysAgo(23));
+        inLibrary(show, WatchStatus.WATCHING);
+        watchlist.logEpisodeWatched(user.getId(), first.getId(), Instant.now(), null);
+        watchlist.logEpisodeWatched(user.getId(), second.getId(), Instant.now(), null);
+
+        assertThat(item(show).getStatus()).isEqualTo(WatchStatus.COMPLETED);
+        assertThat(upNext()).isEmpty();
+
+        finishedDaysAgo(show, 10);
+        Episode third = episode(show, 1, 3, daysAgo(1));
+        episode(show, 1, 4, LocalDate.now().plusDays(6));
+
+        List<UpNext> now = upNext();
+        assertThat(now).hasSize(1);
+        assertThat(now.getFirst().title().getId()).isEqualTo(show.getId());
+        assertThat(now.getFirst().nextEpisode().getId()).isEqualTo(third.getId());
+        assertThat(now.getFirst().watchedEpisodes()).isEqualTo(2);
+        assertThat(now.getFirst().airedEpisodes()).isEqualTo(3);
+        // Read, not written: it is still under Watched until they act on it.
+        assertThat(item(show).getStatus()).isEqualTo(WatchStatus.COMPLETED);
+
+        watchlist.logEpisodeWatched(user.getId(), third.getId(), Instant.now(), null);
+
+        assertThat(upNext()).isEmpty();
+        assertThat(item(show).getStatus()).isEqualTo(WatchStatus.COMPLETED);
+    }
+
+    @Test
+    @DisplayName("with two new episodes, the first is next and watching it leaves the series Watching")
+    void newSeasonIsWatchedInOrder() {
+        Title show = series("New season");
+        Episode old = episode(show, 1, 1, daysAgo(400));
+        inLibrary(show, WatchStatus.WATCHING);
+        watchlist.logEpisodeWatched(user.getId(), old.getId(), Instant.now().minus(390, ChronoUnit.DAYS), null);
+        finishedDaysAgo(show, 390);
+        Episode newFirst = episode(show, 2, 1, daysAgo(8));
+        Episode newSecond = episode(show, 2, 2, daysAgo(1));
+
+        assertThat(upNext()).singleElement()
+                .satisfies(entry -> assertThat(entry.nextEpisode().getId()).isEqualTo(newFirst.getId()));
+
+        watchlist.logEpisodeWatched(user.getId(), newFirst.getId(), Instant.now(), null);
+
+        assertThat(item(show).getStatus()).isEqualTo(WatchStatus.WATCHING);
+        assertThat(upNext()).singleElement()
+                .satisfies(entry -> assertThat(entry.nextEpisode().getId()).isEqualTo(newSecond.getId()));
+    }
+
+    @Test
+    @DisplayName("a returned series ranks by the day its episode aired, above one last watched before that")
+    void returnedSeriesRanksByAirDate() {
+        Title binge = series("Binge");
+        Episode bingeFirst = episode(binge, 1, 1, daysAgo(60));
+        episode(binge, 1, 2, daysAgo(59));
+        inLibrary(binge, WatchStatus.WATCHING);
+        watchlist.logEpisodeWatched(user.getId(), bingeFirst.getId(), Instant.now().minus(5, ChronoUnit.DAYS), null);
+
+        Title back = series("Back");
+        Episode backFirst = episode(back, 1, 1, daysAgo(300));
+        inLibrary(back, WatchStatus.WATCHING);
+        watchlist.logEpisodeWatched(user.getId(), backFirst.getId(), Instant.now().minus(290, ChronoUnit.DAYS), null);
+        finishedDaysAgo(back, 290);
+        episode(back, 2, 1, daysAgo(2));
+
+        assertThat(upNext()).extracting(entry -> entry.title().getId())
+                .containsExactly(back.getId(), binge.getId());
+    }
+
+    @Test
+    @DisplayName("a series added straight as Watched, with nothing ticked, stays where it was put")
+    void seenSeriesWithNoTicksStaysOut() {
+        Title seen = series("Seen years ago");
+        episode(seen, 1, 1, daysAgo(900));
+        episode(seen, 1, 2, daysAgo(893));
+        inLibrary(seen, WatchStatus.COMPLETED);
+
+        // Not its first episode: they said they have seen it.
+        assertThat(upNext()).isEmpty();
+
+        // Nor a revival: a swipe is not following a series. Coming up has it.
+        finishedDaysAgo(seen, 5);
+        Episode revival = episode(seen, 2, 1, daysAgo(1));
+
+        assertThat(upNext()).isEmpty();
+
+        // Until they pick it up: then it is a series like any other.
+        watchlist.logEpisodeWatched(user.getId(), revival.getId(), Instant.now(), null);
+        episode(seen, 2, 2, LocalDate.now());
+
+        assertThat(item(seen).getStatus()).isEqualTo(WatchStatus.WATCHING);
+        assertThat(upNext()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("a new special, or an episode that has not aired, brings nothing back")
+    void specialsAndUnairedBringNothingBack() {
+        Title show = series("Specials");
+        Episode only = episode(show, 1, 1, daysAgo(40));
+        inLibrary(show, WatchStatus.WATCHING);
+        watchlist.logEpisodeWatched(user.getId(), only.getId(), Instant.now(), null);
+        finishedDaysAgo(show, 20);
+        episode(show, 0, 1, daysAgo(2));
+        episode(show, 2, 1, LocalDate.now().plusDays(3));
+
+        assertThat(upNext()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a series on hold or dropped stays out, whatever has aired")
+    void onHoldAndDroppedStayOut() {
+        Title paused = series("Paused");
+        episode(paused, 1, 1, daysAgo(40));
+        inLibrary(paused, WatchStatus.ON_HOLD);
+        Title dropped = series("Dropped");
+        episode(dropped, 1, 1, daysAgo(40));
+        inLibrary(dropped, WatchStatus.DROPPED);
+        finishedDaysAgo(paused, 60);
+        finishedDaysAgo(dropped, 60);
+
+        assertThat(upNext()).isEmpty();
+    }
+
+    // --- specials and the status (#401) -------------------------------------
+
+    @Test
+    @DisplayName("the last episode of the main run finishes a series although a special is unwatched")
+    void unwatchedSpecialDoesNotHoldBackWatched() {
+        Title show = series("With special");
+        Episode first = episode(show, 1, 1, daysAgo(30));
+        Episode second = episode(show, 1, 2, daysAgo(23));
+        episode(show, 0, 1, daysAgo(25));
+        inLibrary(show, WatchStatus.WATCHING);
+
+        watchlist.logEpisodeWatched(user.getId(), first.getId(), Instant.now(), null);
+        watchlist.logEpisodeWatched(user.getId(), second.getId(), Instant.now(), null);
+
+        assertThat(item(show).getStatus()).isEqualTo(WatchStatus.COMPLETED);
+    }
+
+    @Test
+    @DisplayName("a watched special does not finish a series one episode early")
+    void watchedSpecialDoesNotFinishEarly() {
+        Title show = series("Special first");
+        Episode first = episode(show, 1, 1, daysAgo(30));
+        episode(show, 1, 2, daysAgo(23));
+        Episode special = episode(show, 0, 1, daysAgo(25));
+        inLibrary(show, WatchStatus.WATCHING);
+
+        watchlist.logEpisodeWatched(user.getId(), special.getId(), Instant.now(), null);
+        watchlist.logEpisodeWatched(user.getId(), first.getId(), Instant.now(), null);
+
+        assertThat(item(show).getStatus()).isEqualTo(WatchStatus.WATCHING);
+        assertThat(upNext()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("rewatching an episode of a finished series does not move the day it was finished")
+    void rewatchKeepsFinishedDay() {
+        Title show = series("Rewatched");
+        Episode only = episode(show, 1, 1, daysAgo(60));
+        inLibrary(show, WatchStatus.WATCHING);
+        watchlist.logEpisodeWatched(user.getId(), only.getId(), Instant.now(), null);
+        finishedDaysAgo(show, 30);
+        Instant finished = item(show).getCompletedAt();
+
+        watchlist.logEpisodeWatched(user.getId(), only.getId(), Instant.now(), null);
+
+        assertThat(item(show).getStatus()).isEqualTo(WatchStatus.COMPLETED);
+        assertThat(item(show).getCompletedAt()).isEqualTo(finished);
+    }
+
+    // --- the first mark adds the title (#407) --------------------------------
+
+    @Test
+    @DisplayName("marking an episode of a series that is not in the library adds it as Watching")
+    void firstEpisodeMarkAddsSeries() {
+        Title found = series("Found in Search");
+        Episode first = episode(found, 1, 1, daysAgo(30));
+        Episode second = episode(found, 1, 2, daysAgo(23));
+
+        watchlist.logEpisodeWatched(user.getId(), first.getId(), Instant.now(), null, "ref-" + System.nanoTime());
+
+        WatchlistItem added = item(found);
+        assertThat(added.getStatus()).isEqualTo(WatchStatus.WATCHING);
+        assertThat(added.getStartedAt()).isNotNull();
+        assertThat(upNext()).singleElement()
+                .satisfies(entry -> assertThat(entry.nextEpisode().getId()).isEqualTo(second.getId()));
+    }
+
+    @Test
+    @DisplayName("marking all up to the last episode of an unlisted series adds it as Watched")
+    void bulkMarkAddsSeries() {
+        Title found = series("Marked in one go");
+        episode(found, 1, 1, daysAgo(30));
+        Episode last = episode(found, 1, 2, daysAgo(23));
+
+        watchlist.markWatchedUpTo(user.getId(), last.getId(), null);
+
+        assertThat(item(found).getStatus()).isEqualTo(WatchStatus.COMPLETED);
+        assertThat(item(found).getCompletedAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("logging a film that is not in the library adds it as Watched")
+    void firstFilmLogAddsFilm() {
+        Title film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Found film"));
+
+        watchlist.logMovieWatched(user.getId(), film.getId(), Instant.now(), null, "ref-" + System.nanoTime());
+
+        assertThat(item(film).getStatus()).isEqualTo(WatchStatus.COMPLETED);
+        assertThat(item(film).getCompletedAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("a sync or an import that logs a title outside the library leaves it outside")
+    void otherOriginsDoNotAdd() {
+        Title show = series("Synced");
+        Episode first = episode(show, 1, 1, daysAgo(30));
+        Title film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Imported film"));
+
+        watchlist.logEpisodeWatched(user.getId(), first.getId(), Instant.now(), null,
+                WatchOrigin.STREAMING_SYNC, "sync-" + System.nanoTime());
+        watchlist.logMovieWatched(user.getId(), film.getId(), Instant.now(), null,
+                WatchOrigin.FILE_IMPORT, "import-" + System.nanoTime());
+
+        assertThat(items.findByUserIdAndTitleId(user.getId(), show.getId())).isEmpty();
+        assertThat(items.findByUserIdAndTitleId(user.getId(), film.getId())).isEmpty();
+    }
+
+    // --- deleting a viewing of a film (#411) ---------------------------------
+
+    @Test
+    @DisplayName("deleting one of two viewings leaves a film Watched; deleting the last returns it to the Watchlist")
+    void filmStaysWatchedWhileAViewingIsLeft() {
+        Title film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Logged twice"));
+        inLibrary(film, WatchStatus.WATCHLIST);
+        WatchEvent first = watchlist.logMovieWatched(user.getId(), film.getId(),
+                Instant.now().minus(2, ChronoUnit.DAYS), null, "a-" + System.nanoTime());
+        WatchEvent second = watchlist.logMovieWatched(user.getId(), film.getId(),
+                Instant.now().minus(1, ChronoUnit.DAYS), null, "b-" + System.nanoTime());
+        assertThat(second.isRewatch()).isTrue();
+        finishedDaysAgo(film, 1);
+        Instant finished = item(film).getCompletedAt();
+
+        watchlist.deleteWatchEvent(user.getId(), first.getId());
+
+        assertThat(item(film).getStatus()).isEqualTo(WatchStatus.COMPLETED);
+        assertThat(item(film).getCompletedAt()).isEqualTo(finished);
+        // The one left is the first viewing now, not a rewatch of nothing.
+        assertThat(watchEvents.findById(second.getId()).orElseThrow().isRewatch()).isFalse();
+
+        watchlist.deleteWatchEvent(user.getId(), second.getId());
+
+        assertThat(item(film).getStatus()).isEqualTo(WatchStatus.WATCHLIST);
+    }
+
+    @Test
+    @DisplayName("deleting a viewing does not take a film off hold")
+    void filmOnHoldIsLeftAlone() {
+        Title film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Half watched"));
+        inLibrary(film, WatchStatus.WATCHLIST);
+        WatchEvent only = watchlist.logMovieWatched(user.getId(), film.getId(), Instant.now(), null,
+                "c-" + System.nanoTime());
+        watchlist.updateStatus(user.getId(), item(film).getId(), WatchStatus.ON_HOLD);
+
+        watchlist.deleteWatchEvent(user.getId(), only.getId());
+
+        assertThat(item(film).getStatus()).isEqualTo(WatchStatus.ON_HOLD);
+    }
+}

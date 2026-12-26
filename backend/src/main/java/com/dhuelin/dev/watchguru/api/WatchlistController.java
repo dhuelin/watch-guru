@@ -124,12 +124,25 @@ public class WatchlistController {
             return Map.of();
         }
 
-        Map<Long, AiredEpisode> next = nextEpisodes(userId, items.stream()
+        Map<Long, AiredEpisode> next = new HashMap<>(nextEpisodes(userId, items.stream()
                 .filter(item -> item.getStatus() == WatchStatus.WATCHING)
                 .map(WatchlistItem::getTitle)
                 .filter(title -> title.getTitleType() == TitleType.TV_SERIES)
                 .map(Title::getId)
-                .toList());
+                .toList()));
+
+        // A Watched series that has aired something since goes on with that
+        // episode, here as on Up Next (#401). Asked only when the page holds
+        // a Watched series at all.
+        boolean anyWatched = items.stream().anyMatch(item -> item.getStatus() == WatchStatus.COMPLETED
+                && item.getTitle().getTitleType() == TitleType.TV_SERIES);
+        if (anyWatched) {
+            // In broadcast order per series: the first row of each is its next.
+            for (EpisodeRepository.NewEpisode row : episodes.findNewEpisodesOfWatchedSeries(userId)) {
+                next.putIfAbsent(row.getTitleId(), new AiredEpisode(
+                        row.getEpisodeId(), row.getTitleId(), row.getSeasonNumber(), row.getEpisodeNumber()));
+            }
+        }
 
         Map<Long, Responses.SeriesProgress> byTitle = new HashMap<>();
         for (SeriesProgressCounts counts : episodes.progressForTitles(userId, seriesIds)) {
@@ -141,8 +154,9 @@ public class WatchlistController {
     /**
      * The episode each series being watched goes on with (#289), by the rule
      * Up Next uses, in two queries for the page. Series not being watched are
-     * left out: a finished one shows "Watched", and one not started yet has
-     * no place to show.
+     * left out: a finished one shows "Watched" (and its new episode, once one
+     * airs: see {@link #progressFor}), and one not started yet has no place
+     * to show.
      */
     private Map<Long, AiredEpisode> nextEpisodes(Long userId, List<Long> watchingIds) {
         if (watchingIds.isEmpty()) {

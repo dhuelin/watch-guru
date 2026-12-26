@@ -52,13 +52,65 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
     record AiredEpisode(Long id, Long titleId, Integer seasonNumber, Integer episodeNumber) {
     }
 
-    @Query("""
-            select count(e) from Episode e
-            where e.title.id = :titleId
-              and e.airDate is not null
-              and e.airDate <= current_date
-            """)
-    long countAiredByTitleId(@Param("titleId") Long titleId);
+    /**
+     * New episodes of the series somebody has as Watched (#401): per series,
+     * the main-run episodes that aired after it was finished and that they
+     * have not watched, in broadcast order.
+     *
+     * <p>Watched means "finished everything aired", so it stops being the
+     * whole truth the day another episode airs: a weekly series somebody is
+     * caught up on, or the new season of one they finished last year. Those
+     * episodes are what to watch next, although the entry is not Watching.
+     *
+     * <p>"After it was finished" rather than "any unwatched episode": a
+     * series set to Watched years after it was seen must not be offered
+     * whatever the catalogue learns about later. When it was added stands in
+     * for a missing finished date, as it does for syncs. The date is cut in
+     * UTC, the way {@code WatchlistService} compares it.
+     *
+     * <p>Only series somebody has ticked an episode of. An entry added
+     * straight as Watched (a taste swipe) says "I have seen this" about a
+     * series they never tracked here; it stays where they put it, and on
+     * Coming up, until they pick it up themselves.
+     *
+     * <p>Native, because the cut-off is a column of each row and JPQL cannot
+     * turn an instant into a date in a zone of its choosing.
+     */
+    @Query(value = """
+            select wi.title_id as titleId, e.id as episodeId,
+                   e.season_number as seasonNumber, e.episode_number as episodeNumber
+            from watchlist_item wi
+            join title t on t.id = wi.title_id
+            join episode e on e.title_id = wi.title_id
+            where wi.user_id = :userId
+              and wi.status = 'COMPLETED'
+              and t.title_type = 'TV_SERIES'
+              and e.season_number > 0
+              and e.air_date is not null
+              and e.air_date <= current_date
+              and e.air_date > cast((coalesce(wi.completed_at, wi.added_at) at time zone 'UTC') as date)
+              and exists (select 1 from episode_watch tracked
+                          where tracked.user_id = wi.user_id and tracked.title_id = wi.title_id)
+              and not exists (select 1 from episode_watch ew
+                              where ew.user_id = wi.user_id and ew.episode_id = e.id)
+            order by wi.title_id, e.season_number, e.episode_number
+            """, nativeQuery = true)
+    List<NewEpisode> findNewEpisodesOfWatchedSeries(@Param("userId") Long userId);
+
+    /** Episodes by id with their series loaded, for {@link #findNewEpisodesOfWatchedSeries}. */
+    @Query("select e from Episode e join fetch e.title where e.id in :ids")
+    List<Episode> findWithTitleByIdIn(@Param("ids") Collection<Long> ids);
+
+    /** One row of {@link #findNewEpisodesOfWatchedSeries}. */
+    interface NewEpisode {
+        Long getTitleId();
+
+        Long getEpisodeId();
+
+        Integer getSeasonNumber();
+
+        Integer getEpisodeNumber();
+    }
 
     /**
      * Aired and watched counts for several series in one query.
