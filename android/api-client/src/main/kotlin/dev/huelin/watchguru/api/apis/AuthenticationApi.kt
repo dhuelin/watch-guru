@@ -110,7 +110,7 @@ interface AuthenticationApi {
     /**
      * POST api/v1/auth/password/verify
      * Finish signing up with the mailed code
-     * Creates the account, or adds the password to an existing account with the same address, and returns a session. The code works for 15 minutes and 5 tries.
+     * Creates the account, or adds the password to an existing account with the same address, and returns a session. Send the password the sign-up was started with: the code is checked together with it. The code works for 15 minutes and 5 tries; wrong codes are limited per address.
      * Responses:
      *  - 200: OK
      *

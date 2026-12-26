@@ -33,6 +33,7 @@ import kotlinx.serialization.Contextual
  *
  * @param code 
  * @param email 
+ * @param password 
  */
 @Serializable
 
@@ -42,7 +43,10 @@ data class VerifyEmail (
     val code: kotlin.String,
 
     @SerialName(value = "email")
-    val email: kotlin.String
+    val email: kotlin.String,
+
+    @SerialName(value = "password")
+    val password: kotlin.String
 
 ) {
 

@@ -238,4 +238,14 @@ class StatsPeriodIntegrationTest {
                 .containsExactly(today.minusDays(40), today);
         assertThat(all.byDay().getLast().minutes()).isEqualTo(90);
     }
+
+    @Test
+    @DisplayName("a monthly series of any length asked for is answered, with ten years at most")
+    void monthsAreBounded() {
+        WatchStats huge = stats.forUser(user.getId(), Integer.MAX_VALUE, StatsPeriod.ALL_TIME);
+        WatchStats none = stats.forUser(user.getId(), -5, StatsPeriod.ALL_TIME);
+
+        assertThat(huge.totalMinutes()).isEqualTo(210);
+        assertThat(none.totalMinutes()).isEqualTo(210);
+    }
 }

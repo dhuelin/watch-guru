@@ -65,10 +65,15 @@ public final class Requests {
             @NotBlank @Size(max = 256) String password) {
     }
 
-    /** The six-digit code mailed to finish signing up (#213). */
+    /**
+     * The six-digit code mailed to finish signing up (#213), with the
+     * password the sign-up was started with: the code counts only together
+     * with it.
+     */
     public record VerifyEmail(
             @NotBlank @Size(max = 320) String email,
-            @NotBlank @Size(max = 16) String code) {
+            @NotBlank @Size(max = 16) String code,
+            @NotBlank @Size(max = 200) String password) {
     }
 
     /** An address that forgot its password (#213). */

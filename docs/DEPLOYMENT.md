@@ -200,6 +200,11 @@ one step in place of the `Roll out` step:
 - run: gcloud run deploy watch-guru --image $IMAGE
 ```
 
+One setting is the host's to give: `WATCH_GURU_RATE_LIMIT_CLIENT_HEADER`, the
+header in which its proxy reports the client's address (`backend/fly.toml`
+sets Fly's). Name one only if the proxy sets it on every request; otherwise
+leave it empty.
+
 ### Required configuration
 
 | Variable | Why |
@@ -218,8 +223,11 @@ one step in place of the `Roll out` step:
 | `WATCH_GURU_PUBLIC_BASE_URL` | Where this service is reachable from outside, e.g. `https://api.watch-guru.dev`. The media-server webhook URLs and the Trakt OAuth redirect are built from it. Unset, it is derived from the incoming request, which is right in development and wrong behind a proxy that does not forward the original host — and a webhook URL that is wrong in that way fails silently, because Plex reports nothing for a URL that resolves to nothing. |
 | `WATCH_GURU_WEB_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). The same value as the website Worker's `WEB_KEY` secret; with it, public profile pages are rate-limited per visitor instead of all of Cloudflare together. See [`website/README.md`](../website/README.md). |
 | `WATCH_GURU_ADS_ENABLED` | Off by default. `true` lets the apps show their ad banner, read from `/api/v1/app-config` with no release; switch it on by hand once `tools/stats.sh` shows 100 accounts active in 30 days. See [`ADS.md`](ADS.md#switched-on-at-100-users-214). |
-| `WATCH_GURU_MAIL_RESEND_API_KEY` | Needed for email and password sign-in (#213): the Resend API key that sends the sign-up and reset codes. Unset, those mails are only logged (without the code) and nobody can finish signing up. Setup in [`AUTHENTICATION.md`](AUTHENTICATION.md#email-and-password-213). |
+| `WATCH_GURU_MAIL_RESEND_API_KEY` | Needed for email and password sign-in (#213): the Resend API key that sends the sign-up and reset codes. Unset, the sign-up and reset routes answer 404 and the apps hide the option; nothing is mailed or logged. Setup in [`AUTHENTICATION.md`](AUTHENTICATION.md#email-and-password-213). |
 | `WATCH_GURU_MAIL_FROM` | Optional. The sender, default `Watch Guru <no-reply@moonwiselabs.com>`; its domain must be verified in Resend. |
+| `WATCH_GURU_MAIL_CODES_PER_HOUR` / `_PER_DAY` | Optional, at least 1. A ceiling on sign-in mails per hour and per day (UTC); the log has an ERROR line when it is reached. Set both on Fly to fit the Resend plan in use, under its daily quota, and write the plan down here when you do. |
+| `WATCH_GURU_RATE_LIMIT_CLIENT_HEADER` | The header in which the hosting proxy reports the client's address; request budgets for callers without a token are kept per that address. `backend/fly.toml` sets it to `Fly-Client-IP`. Empty (the default), the connection's address is used. Name a header only where the proxy in front sets it on every request. |
+| `WATCH_GURU_RATE_LIMIT_MAIL_PER_HOUR` / `_PER_DAY` | Optional, default 10 and 30: how often one client may ask for a sign-up or reset mail. |
 | `WATCH_GURU_ADMIN_STATS_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). Opens the owner-only usage totals at `/api/v1/admin/stats`, read with `tools/stats.sh`; unset, that endpoint is a 404. See [`ANALYTICS.md`](ANALYTICS.md#reading-the-numbers-322). |
 
 ### Retiring old app versions
