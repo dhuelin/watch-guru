@@ -23,11 +23,15 @@ final class EmailSignInModel {
 
     private(set) var step = Step.signIn
     // Editing a field clears the last refusal, which was about the old text.
-    var email = "" { didSet { error = nil } }
-    var password = "" { didSet { error = nil } }
-    var code = "" { didSet { error = nil } }
+    // Not while codes are refused: that reason is why the buttons rest.
+    var email = "" { didSet { if !codesRefused { error = nil } } }
+    var password = "" { didSet { if !codesRefused { error = nil } } }
+    var code = "" { didSet { if !codesRefused { error = nil } } }
     private(set) var busy = false
     private(set) var error: String?
+    /// The server takes no more codes for this address for now, so neither
+    /// this code nor a new one can work: both buttons rest.
+    private(set) var codesRefused = false
     /// A quiet confirmation, such as a code sent again.
     private(set) var notice: String?
 
@@ -52,13 +56,18 @@ final class EmailSignInModel {
         switch step {
         case .signIn: return !password.isEmpty
         case .signUp: return password.count >= Self.minimumLength
-        case .verify: return code.filter(\.isNumber).count == 6
+        case .verify: return code.filter(\.isNumber).count == 6 && !codesRefused
         case .forgot: return true
-        case .reset: return code.filter(\.isNumber).count == 6 && password.count >= Self.minimumLength
+        case .reset:
+            return code.filter(\.isNumber).count == 6 && !codesRefused && password.count >= Self.minimumLength
         }
     }
 
+    /// Whether asking for another code can do anything.
+    var canResend: Bool { !busy && !codesRefused }
+
     func show(_ next: Step) {
+        codesRefused = false
         error = nil
         notice = nil
         if next == .signUp || next == .forgot { password = "" }
@@ -80,6 +89,7 @@ final class EmailSignInModel {
                 await finish(session.tokens, session.newAccount)
             case .signUp:
                 try await sessions.signUp(email: email, password: password)
+                codesRefused = false
                 self.code = ""
                 step = .verify
             case .verify:
@@ -87,6 +97,7 @@ final class EmailSignInModel {
                 await finish(session.tokens, session.newAccount)
             case .forgot:
                 try await sessions.requestPasswordReset(email: email)
+                codesRefused = false
                 self.code = ""
                 password = ""
                 step = .reset
@@ -95,14 +106,27 @@ final class EmailSignInModel {
                 await finish(session.tokens, session.newAccount)
             }
         } catch {
-            self.error = Self.message(for: error, step: step)
+            refused(error)
         }
+    }
+
+    /// Shows a refusal in the app's words, and rests the code buttons when
+    /// the server takes no more codes for the address.
+    func refused(_ failure: APIFailure) {
+        if Self.refusesCodes(failure) { codesRefused = true }
+        error = Self.message(for: failure, step: step)
+    }
+
+    /// Whether the server takes no more codes for the address for now.
+    nonisolated static func refusesCodes(_ failure: APIFailure) -> Bool {
+        if case .unexpected(_, let code?) = failure { return code == "too_many_wrong_codes" }
+        return false
     }
 
     /// Mails the code again: for signing up with the password still in hand,
     /// or for a reset.
     func resendCode() async {
-        guard !busy else { return }
+        guard canResend else { return }
         busy = true
         error = nil
         notice = nil
@@ -115,7 +139,7 @@ final class EmailSignInModel {
             }
             notice = String(localized: "We sent a new code.")
         } catch {
-            self.error = Self.message(for: error, step: step)
+            refused(error)
         }
     }
 
@@ -141,7 +165,7 @@ final class EmailSignInModel {
                     ? String(localized: "Too many tries. Wait 15 minutes, or reset your password.")
                     : String(localized: "Too many tries. Wait a few minutes, or ask for a new code.")
             case "too_many_wrong_codes":
-                // Ten wrong codes in a day: a new code would not help.
+                // A new code would not help.
                 return String(localized: "Too many wrong codes today. Try again tomorrow.")
             case "account_conflict":
                 return String(localized: "This email already has an account. Sign in with Apple or Google, the way you first did.")

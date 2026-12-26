@@ -104,7 +104,8 @@ provider sign-in.
 Errors are problem details with a `code` the apps map to their own words:
 `invalid_email`, `weak_password`, `invalid_code`, `invalid_credentials`,
 `too_many_attempts` (this code has had its tries, or the password is paused),
-`too_many_wrong_codes` (the address has had its ten for the day),
+`too_many_wrong_codes` (too many wrong codes for this address; the answer
+carries `Retry-After`),
 `account_conflict`, and `not_available` (404: the backend cannot send mail,
 so the four code routes are closed; signing in with a password still works).
 
@@ -126,35 +127,31 @@ Why it is built this way:
   `password_credential`, one per account. No other rules: length matters,
   composition rules do not (NIST SP 800-63B).
 - **Codes**: six digits from `SecureRandom`, stored as a salted SHA-256 hash
-  in `email_code`, 15 minutes, 5 tries, one use. Every live code for the
-  address counts, not only the newest, and the right one takes the others
-  with it. Verifying an older sign-up code on an account that has a password
+  in `email_code`, 15 minutes, 5 tries, one use. A code stays valid until
+  it expires or one of the address's codes is used. Verifying an older sign-up code on an account that has a password
   by then replaces it and ends every other session, as a reset does. An
   address gets at most 5 mails an hour. Spent and old codes are deleted
   nightly.
-- **A sign-up code belongs to its sign-up.** It comes back together with the
-  password chosen when it was asked for, and counts only with that password.
-  A code that somebody else had mailed to the address therefore finishes
-  nothing, whoever types it.
-- **Wrong codes**: a wrong try costs every live code one of its five tries
-  and the address one of ten a day (`email_code_guard`, keyed by a hash of
-  the address, cleared by the right code and nightly). After ten, codes for
-  that address are refused until the day is over, however many new ones are
-  asked for. This is counted whether or not a code was ever mailed, and an
-  address without an account gets a stand-in where its code would be, so the
-  answers to wrong codes do not tell who has an account.
+- **A sign-up code belongs to its sign-up.** It is checked together with the
+  password the sign-up was started with.
+- **Wrong codes** are counted per code and per address (`email_code_guard`,
+  keyed by a hash of the address, cleared by the right code and nightly).
+  The answers to wrong codes are the same for every address: one without an
+  account gets a stand-in where its code would be.
 - **Guessing**: 10 wrong passwords for one address pause it for 15 minutes
-  (in memory, per machine). The rate limits apply on top, per client: 20 a
-  minute on `/api/v1/auth/`, 5 a minute for the two routes that send a mail,
-  and a separate 60 a minute for renewing or ending a session.
-- **A ceiling on mails**: at most `WATCH_GURU_MAIL_CODES_PER_HOUR` (100) and
-  `WATCH_GURU_MAIL_CODES_PER_DAY` (500) sign-in mails go out to all addresses
-  together. Past it nothing is mailed until the hour or the day (UTC) turns,
-  and the log says so at ERROR.
+  (in memory, per machine). The rate limits apply on top, per client: a
+  budget a minute on `/api/v1/auth/`, a smaller one a minute, an hour and a
+  day for the two routes that send a mail, and a separate one for renewing
+  or ending a session (`RateLimitFilter`).
+- **A ceiling on mails** per hour and per day
+  (`WATCH_GURU_MAIL_CODES_PER_HOUR`, `WATCH_GURU_MAIL_CODES_PER_DAY`), with a
+  share kept for addresses that have an account. The log has an ERROR line
+  when it is reached.
 - **Mail** is sent after the code is stored, off the request, so the answer
-  is the same 202 at the same speed whether or not the address has an
-  account or the mail provider is up (a failed send is only logged). Sign-up
-  hashes the password on every path for the same reason.
+  is the same 202 at the same speed for every address and whether or not the
+  mail provider is up. Only a code that was mailed can be redeemed: where no
+  mail goes out, a stand-in is stored. Sign-up hashes the password on every
+  path for the same reason.
 - **Mail** goes through [Resend](https://resend.com) behind the small
   `Mailer` interface, so changing provider is one class. Texts in the five app
   languages, picked from `Accept-Language`, in `CodeMails`.

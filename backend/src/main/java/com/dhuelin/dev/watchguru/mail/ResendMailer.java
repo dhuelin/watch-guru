@@ -52,7 +52,7 @@ public class ResendMailer implements Mailer {
             if (properties.logCodes()) {
                 log.info("Mail not sent (no Resend key) to {}: {}\n{}", to, subject, text);
             } else {
-                // Not the subject: a code mail carries its code there.
+                // A fixed text.
                 log.warn("Mail not sent: WATCH_GURU_MAIL_RESEND_API_KEY is not set");
             }
             return;

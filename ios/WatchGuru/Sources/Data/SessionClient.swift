@@ -52,9 +52,8 @@ actor SessionClient {
     }
 
     /// Finishes signing up with the mailed code. The password goes along:
-    /// the server takes the code only together with the password the
-    /// sign-up was started with, so a code somebody else had mailed to the
-    /// address finishes nothing.
+    /// the server checks the code together with the password the sign-up
+    /// was started with.
     func verifyEmail(
         email: String, code: String, password: String
     ) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {

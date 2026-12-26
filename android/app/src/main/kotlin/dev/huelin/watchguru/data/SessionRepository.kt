@@ -55,9 +55,8 @@ class SessionRepository(
     }
 
     /**
-     * Finishes signing up with the mailed code. The password goes along: the server takes the
-     * code only together with the password the sign-up was started with, so a code somebody
-     * else had mailed to the address finishes nothing.
+     * Finishes signing up with the mailed code. The password goes along: the server checks the
+     * code together with the password the sign-up was started with.
      */
     suspend fun verifyEmail(email: String, code: String, password: String): ApiResult<SignedIn> =
         withContext(io) {

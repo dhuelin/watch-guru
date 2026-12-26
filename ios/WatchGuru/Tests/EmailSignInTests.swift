@@ -39,7 +39,7 @@ struct EmailSignInTests {
 
     @Test func everyServerCodeHasItsOwnWords() {
         let codes = ["invalid_email", "weak_password", "invalid_code", "invalid_credentials",
-                     "too_many_attempts", "account_conflict"]
+                     "too_many_attempts", "too_many_wrong_codes", "account_conflict"]
         let generic = EmailSignInModel.message(for: .unexpected(status: 500, message: nil))
         let messages = codes.map { EmailSignInModel.message(for: .unexpected(status: 400, message: $0)) }
         #expect(!messages.contains(generic))
@@ -48,5 +48,35 @@ struct EmailSignInTests {
         // A paused sign-in points at a reset, not at a code there is none of.
         #expect(EmailSignInModel.message(for: .unexpected(status: 429, message: "too_many_attempts"), step: .signIn)
             != EmailSignInModel.message(for: .unexpected(status: 429, message: "too_many_attempts"), step: .verify))
+    }
+
+    @Test func whenTheServerTakesNoMoreCodesConfirmingAndAskingAgainBothRest() {
+        let flow = model()
+        flow.show(.verify)
+        flow.email = "someone@example.com"
+        flow.code = "123456"
+        #expect(flow.canSubmit)
+        #expect(flow.canResend)
+
+        // A wrong code is an ordinary refusal: both stay available.
+        flow.refused(.unexpected(status: 400, message: "invalid_code"))
+        #expect(flow.canSubmit)
+        #expect(flow.canResend)
+        flow.code = "234567"
+        #expect(flow.error == nil)
+
+        let refusal = APIFailure.unexpected(status: 429, message: "too_many_wrong_codes")
+        flow.refused(refusal)
+        #expect(!flow.canSubmit)
+        #expect(!flow.canResend)
+        // Typing another code changes neither, and the reason stays in view.
+        flow.code = "654321"
+        #expect(!flow.canSubmit)
+        #expect(flow.error == EmailSignInModel.message(for: refusal))
+
+        // Starting over is a new start.
+        flow.show(.signIn)
+        #expect(!flow.codesRefused)
+        #expect(flow.error == nil)
     }
 }

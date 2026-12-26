@@ -64,8 +64,8 @@ public class AuthController {
             summary = "Finish signing up with the mailed code",
             description = "Creates the account, or adds the password to an existing account with the "
                     + "same address, and returns a session. Send the password the sign-up was started "
-                    + "with: the code counts only together with it. The code works for 15 minutes and "
-                    + "5 tries; an address is allowed 10 wrong codes a day.")
+                    + "with: the code is checked together with it. The code works for 15 minutes and "
+                    + "5 tries; wrong codes are limited per address.")
     public ResponseEntity<Responses.SessionResponse> verify(@Valid @RequestBody Requests.VerifyEmail request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(toResponse(passwords.verify(request.email(), request.code(), request.password())));

@@ -230,10 +230,12 @@ watch-guru:
   rate-limit:
     # The header in which the hosting proxy reports the client's address;
     # request budgets for callers without a token are kept per that address.
-    # On Fly every request arrives from the proxy, so the connection's own
-    # address is the same for everybody. Set it empty where no proxy in front
-    # sets such a header: a client could then choose its own.
-    client-header: ${WATCH_GURU_RATE_LIMIT_CLIENT_HEADER:Fly-Client-IP}
+    # Empty: the connection's address is used. Name one only where the proxy
+    # in front sets it on every request (fly.toml does, for Fly).
+    client-header: ${WATCH_GURU_RATE_LIMIT_CLIENT_HEADER:}
+    # How often one client may ask for a sign-up or reset mail.
+    mail-per-hour: ${WATCH_GURU_RATE_LIMIT_MAIL_PER_HOUR:10}
+    mail-per-day: ${WATCH_GURU_RATE_LIMIT_MAIL_PER_DAY:30}
   web:
     # Shared with the public web page's Worker (website/, #258), at least 32
     # characters. With it, the Worker's requests are budgeted per visitor
@@ -255,10 +257,8 @@ watch-guru:
     from: ${WATCH_GURU_MAIL_FROM:Watch Guru <no-reply@moonwiselabs.com>}
     # Local development only: log the codes instead of mailing them.
     log-codes: ${WATCH_GURU_MAIL_LOG_CODES:false}
-    # A ceiling on sign-in mails to all addresses together. Sign-up mails
-    # whatever address it is given, so this is what keeps a stranger from
-    # spending the mail quota. Past it nothing is mailed until the hour or
-    # the day (UTC) turns, and an ERROR line says so.
+    # A ceiling on sign-in mails per hour and per day (UTC). The log has an
+    # ERROR line when it is reached.
     codes-per-hour: ${WATCH_GURU_MAIL_CODES_PER_HOUR:100}
     codes-per-day: ${WATCH_GURU_MAIL_CODES_PER_DAY:500}
   app-versions:
