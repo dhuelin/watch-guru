@@ -37,7 +37,29 @@ class SessionAuthenticator(
     private val tokens: TokenStore,
     private val refresh: suspend (String) -> Renewal,
     private val onSessionLost: () -> Unit,
+    private val now: () -> Long = System::currentTimeMillis,
 ) : Authenticator {
+
+    /**
+     * The last renewal that could not be made: the token it presented, when it
+     * ended, and what stopped it. Calls refused before it ended share its
+     * outcome instead of each sending a refresh of their own, one after the
+     * other, into the same outage. Guarded by the lock in [authenticate].
+     */
+    private var lastFailed: FailedRenewal? = null
+
+    private class FailedRenewal(val refreshToken: String, val endedAtMillis: Long, val failure: ApiResult.Failure)
+
+    /**
+     * Whether [response] was refused while this renewal was still running, so
+     * that its outcome is that call's too. Only for a moment afterwards: the
+     * calls it is meant for were already waiting, and the bound keeps a clock
+     * that was set back from handing an old failure to every new call.
+     */
+    private fun FailedRenewal.covers(refreshToken: String, response: Response): Boolean =
+        this.refreshToken == refreshToken &&
+            response.receivedResponseAtMillis <= endedAtMillis &&
+            now() - endedAtMillis in 0..SHARED_FOR_MS
 
     /**
      * @throws SessionRenewalUnavailable when the renewal could not be made.
@@ -68,7 +90,26 @@ class SessionAuthenticator(
                 return retryWith(response.request, current.accessToken)
             }
 
-            return when (val renewal = runBlocking { refresh(current.refreshToken) }) {
+            // Refused together with a call whose renewal has just failed:
+            // that outcome is this call's too. A call refused after it ended
+            // tries afresh.
+            lastFailed?.let { failed ->
+                if (failed.covers(current.refreshToken, response)) {
+                    throw SessionRenewalUnavailable(failed.failure)
+                }
+            }
+
+            val renewal = runBlocking { refresh(current.refreshToken) }
+            val stoppedBy = when (renewal) {
+                is Renewal.Renewed -> null
+                Renewal.Refused -> null
+                // No answer came, so to the user it is the connection.
+                Renewal.Unanswered -> ApiResult.Failure.Offline
+                is Renewal.Unavailable -> renewal.failure
+            }
+            lastFailed = stoppedBy?.let { FailedRenewal(current.refreshToken, now(), it) }
+
+            return when (renewal) {
                 is Renewal.Renewed -> {
                     // Signed out, or in again, while the renewal was on its
                     // way: the answer must not put this session back.
@@ -84,7 +125,7 @@ class SessionAuthenticator(
                     null
                 }
 
-                is Renewal.Unavailable -> throw SessionRenewalUnavailable(renewal.failure)
+                Renewal.Unanswered, is Renewal.Unavailable -> throw SessionRenewalUnavailable(stoppedBy!!)
             }
         }
     }
@@ -98,6 +139,9 @@ class SessionAuthenticator(
     private companion object {
         const val HEADER = "Authorization"
         fun bearer(token: String) = "Bearer $token"
+
+        /** How long after a failed renewal the calls that waited for it still share its outcome. */
+        const val SHARED_FOR_MS = 10_000L
     }
 }
 
@@ -120,6 +164,14 @@ sealed interface Renewal {
      * expired, or presented twice. The user has to sign in again.
      */
     data object Refused : Renewal
+
+    /**
+     * The request may have reached the server, but no answer came back: a
+     * timeout, a connection that dropped. The server may have rotated the
+     * token all the same, which is why this one is repeated soon (the server
+     * answers a repeat for a short while). The session stays.
+     */
+    data object Unanswered : Renewal
 
     /**
      * No answer about the token: no connection, a server error, an answer

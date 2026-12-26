@@ -121,6 +121,13 @@ actor SessionClient {
         }
     }
 
+    /// How long a refresh may take. Well inside the server's grace window for
+    /// a repeated refresh, so the repeat still lands in it.
+    static let refreshTimeLimit: Duration = .seconds(15)
+
+    /// How long after a refresh that got no answer it is repeated.
+    static let repeatAfter: Duration = .milliseconds(1500)
+
     /// Rotates a refresh token.
     ///
     /// The presented token is spent the moment this succeeds, so the result
@@ -130,7 +137,26 @@ actor SessionClient {
     /// must tell two things apart that a failure blurs: the server refusing the
     /// token, which ends the session, and everything else, which does not
     /// (#406).
+    ///
+    /// A refresh that may have arrived without its answer coming back
+    /// (``Renewal/unanswered``) is repeated once, soon. The server answers
+    /// such a repeat only for a short while, so waiting for the user's next
+    /// tap could be too late; that is also why the refresh has its own,
+    /// shorter time limit.
     func refresh(refreshToken: String) async -> Renewal {
+        let configuration = configuration
+        return await SessionClient.renewal(repeatedAfter: SessionClient.repeatAfter) {
+            let answer = await SessionClient.answer(within: SessionClient.refreshTimeLimit) {
+                await SessionClient.refreshOnce(refreshToken: refreshToken, configuration: configuration)
+            }
+            // Nothing in time: the request may have arrived all the same.
+            return answer ?? Renewal.unanswered
+        }
+    }
+
+    private static func refreshOnce(
+        refreshToken: String, configuration: WatchGuruAPIAPIConfiguration
+    ) async -> Renewal {
         do {
             let response = try await AuthenticationAPI.refreshSession(
                 refreshSession: RefreshSession(refreshToken: refreshToken),
@@ -150,23 +176,73 @@ actor SessionClient {
         }
     }
 
+    /// One refresh, and one more if the first got no answer.
+    ///
+    /// - Parameter once: sends the refresh. Called a second time, after
+    ///   `pause`, only when the first came to ``Renewal/unanswered``.
+    static func renewal(
+        repeatedAfter pause: Duration,
+        once: @Sendable () async -> Renewal
+    ) async -> Renewal {
+        let first = await once()
+        guard first == .unanswered else { return first }
+        try? await Task.sleep(for: pause)
+        return await once()
+    }
+
+    /// What `operation` came to, or nil if it took longer than `limit`; it is
+    /// cancelled then.
+    static func answer<T: Sendable>(
+        within limit: Duration,
+        of operation: @escaping @Sendable () async -> T
+    ) async -> T? {
+        await withTaskGroup(of: T?.self, returning: T?.self) { group in
+            group.addTask { await operation() }
+            group.addTask {
+                try? await Task.sleep(for: limit)
+                return nil
+            }
+            var first: T?
+            if let finished = await group.next() { first = finished }
+            // Whichever is still going: the request, or the clock.
+            group.cancelAll()
+            return first
+        }
+    }
+
     /// What a failed refresh says about the session.
     ///
     /// Refused means a 401 and nothing else. Any other status (a 5xx while the
     /// server restarts, a 429, a 403 or 404 from something in between) is an
-    /// answer nobody expected, not the server judging the token. It is never
-    /// ``APIFailure/upstream`` either: that is about the catalogue, which a
-    /// refresh does not touch.
+    /// answer nobody expected, not the server judging the token.
+    ///
+    /// The refresh's own status goes no further unless it is a server error.
+    /// A caller reads a 4xx as the server's answer to *its* request: the
+    /// offline queue would drop a mark for good because the refresh, not the
+    /// mark, was answered 429. It is never ``APIFailure/upstream`` either:
+    /// that is about the catalogue, which a refresh does not touch.
     static func renewal(for error: ErrorResponse) -> Renewal {
         switch error {
         case .error(let status, _, _, let underlying):
             // A transport failure arrives wrapped, with a status that means
             // nothing.
             if let transport = underlying as? URLError {
+                if mayHaveArrived(transport) { return .unanswered }
                 return .unavailable(WatchGuruClient.failure(for: transport))
             }
             if status == 401 { return .refused }
-            return .unavailable(.unexpected(status: status, message: nil))
+            if status >= 500 { return .unavailable(.unexpected(status: status, message: nil)) }
+            return .unavailable(.unexpected(status: nil, message: "session renewal answered \(status)")) // not copy
+        }
+    }
+
+    /// Whether a request that failed in transport may have reached the server.
+    /// Not when no connection was made at all: then there is nothing to repeat
+    /// for, and the screen should show its offline state without a wait.
+    static func mayHaveArrived(_ error: URLError) -> Bool {
+        switch error.code {
+        case .timedOut, .networkConnectionLost: true
+        default: false
         }
     }
 
@@ -218,6 +294,11 @@ enum Renewal: Equatable, Sendable {
     /// The server said no to the refresh token itself (a 401): revoked,
     /// expired, or presented twice. The user has to sign in again.
     case refused
+    /// The request may have reached the server, but no answer came back: a
+    /// timeout, a connection that dropped. The server may have rotated the
+    /// token all the same, which is why this one is repeated soon (the server
+    /// answers a repeat for a short while). The session stays.
+    case unanswered
     /// No answer about the token: no connection, a server error, an answer
     /// that could not be read. The session stays, and the next call tries
     /// again.

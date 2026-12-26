@@ -135,6 +135,23 @@ class SessionRotationTest {
     }
 
     @Test
+    @DisplayName("a spent token is answered three more times, and the next repeat ends the session")
+    void repeatsAreCounted() {
+        SessionService.Session first = sessions.start(user, Instant.now());
+        sessions.refresh(first.refreshToken());
+        SessionService.Session last = null;
+        for (int repeat = 1; repeat <= SessionService.MAX_REPEATS; repeat++) {
+            last = sessions.refresh(first.refreshToken());
+        }
+
+        // An app repeats once or twice. This is something else.
+        assertRefused(first);
+        assertRefused(last);
+        assertThat(refreshTokens.findAll()).allSatisfy(token ->
+                assertThat(token.getRevokedAt()).isNotNull());
+    }
+
+    @Test
     @DisplayName("the grace window is counted from the first exchange, not from the last repeat")
     void repeatsDoNotStretchTheWindow() {
         SessionService.Session first = sessions.start(user, Instant.now());
@@ -176,8 +193,25 @@ class SessionRotationTest {
     }
 
     @Test
+    @DisplayName("a copy used once inside the window, and never again, is retired without a trace")
+    void aCopyThatNeverComesBackIsNotFoundOut() {
+        // The price of the window, stated rather than hidden: before it, this
+        // second use ended the session at once.
+        SessionService.Session first = sessions.start(user, Instant.now());
+        SessionService.Session apps = sessions.refresh(first.refreshToken());
+        SessionService.Session copys = sessions.refresh(first.refreshToken());
+
+        SessionService.Session appsNext = sessions.refresh(apps.refreshToken());
+
+        // The copy got one access token. Its refresh token is dead, and the
+        // app's session goes on.
+        assertThat(stored(copys).getRevokedReason()).isEqualTo("superseded");
+        assertThat(sessions.refresh(appsNext.refreshToken())).isNotNull();
+    }
+
+    @Test
     @DisplayName("of the two answers to a repeated refresh, only the first one used goes on")
-    void aCopiedTokenUsedInsideTheWindowIsStillFoundOut() {
+    void aCopyUsedInsideTheWindowIsFoundOutWhenItComesBack() {
         SessionService.Session first = sessions.start(user, Instant.now());
         // The app refreshes and gets its answer; a copy of the same token is
         // presented a moment later by somebody else.
@@ -377,6 +411,41 @@ class SessionRotationTest {
                 }, pool);
                 go.countDown();
                 CompletableFuture.allOf(refresh, signOut).join();
+            }
+
+            assertThat(refreshTokens.findAll()).noneSatisfy(token ->
+                    assertThat(token.isUsable(Instant.now())).isTrue());
+        }
+    }
+
+    @Test
+    @DisplayName("revoking all of a user's sessions during a refresh leaves no usable token, and neither fails")
+    void refreshRacingRevokeAll() throws Exception {
+        for (int round = 0; round < 40; round++) {
+            SessionService.Session first = sessions.start(user, Instant.now());
+            // An answer that was lost and its repeat: the family now has an
+            // unused sibling, which the refresh below retires. Going by rows
+            // alone, that and the revocation took the rows in opposite order.
+            sessions.refresh(first.refreshToken());
+            SessionService.Session kept = sessions.refresh(first.refreshToken());
+            CountDownLatch go = new CountDownLatch(1);
+
+            try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+                CompletableFuture<Void> refresh = CompletableFuture.runAsync(() -> {
+                    await(go);
+                    try {
+                        sessions.refresh(kept.refreshToken());
+                    } catch (SessionService.InvalidSessionException revokedFirst) {
+                        // Fine: the revocation won.
+                    }
+                }, pool);
+                CompletableFuture<Void> revokeAll = CompletableFuture.runAsync(() -> {
+                    await(go);
+                    sessions.revokeAllFor(user.getId(), "password reset");
+                }, pool);
+                go.countDown();
+                // Either of them failing (a deadlock, say) fails here.
+                CompletableFuture.allOf(refresh, revokeAll).join();
             }
 
             assertThat(refreshTokens.findAll()).noneSatisfy(token ->

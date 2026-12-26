@@ -152,6 +152,8 @@ actor WatchGuruClient {
         switch renewal {
         case .renewed: return nil
         case .refused: return refused
+        // No answer came, so to the user it is the connection.
+        case .unanswered: return .offline
         case .unavailable(let stoppedBy): return stoppedBy
         }
     }

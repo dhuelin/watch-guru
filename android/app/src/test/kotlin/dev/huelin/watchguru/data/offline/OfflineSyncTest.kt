@@ -177,6 +177,44 @@ class OfflineSyncTest {
     }
 
     @Test
+    fun `not now is not no`() = runTest {
+        // 408, 425 and 429 are the server (or something in front of it) asking
+        // for the same request again later. Dropping a mark on one of them
+        // would lose it without a word.
+        for (status in listOf(408, 425, 429)) {
+            val queue = queue()
+            queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 1) }
+            queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 2) }
+
+            val outcome = engine(queue, mutableListOf(
+                ApiResult.Failure.Unexpected(status = status, message = null),
+            )).sync()
+
+            assertEquals("status $status", 0, outcome.dropped)
+            assertTrue("status $status", outcome.stoppedTransient)
+            // In order, too: the one behind it waits rather than overtaking.
+            assertEquals("status $status", listOf(1L, 2L), queue.pending().map { it.id })
+        }
+    }
+
+    @Test
+    fun `a session that could not be renewed keeps the change for later`() = runTest {
+        // What a call fails as when its session could not be renewed just now
+        // (SessionRepository.refresh): never a status of the refresh's own
+        // that would read as the server's answer to the mark.
+        val queue = queue()
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 1) }
+
+        val outcome = engine(queue, mutableListOf(
+            ApiResult.Failure.Unexpected(status = null, message = "session renewal answered 429"),
+        )).sync()
+
+        assertEquals(0, outcome.dropped)
+        assertTrue(outcome.stoppedTransient)
+        assertEquals(1, queue.pending().size)
+    }
+
+    @Test
     fun `an expired session stops the drain instead of burning the queue`() = runTest {
         // Nothing queued can succeed until the user signs in again. Continuing
         // would collect 401s for every entry and achieve nothing.

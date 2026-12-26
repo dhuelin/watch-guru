@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -23,20 +24,31 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     Optional<UUID> findFamilyIdByTokenHash(@Param("tokenHash") String tokenHash);
 
     /**
-     * The same lookup, holding the row until the transaction ends, so a
-     * sign-out or an account deletion that touches the row waits for a
-     * rotation in progress.
+     * The same lookup, holding the row until the transaction ends. Rotation
+     * is put in order by the family's lock, not by this one; the row lock
+     * only makes a writer that goes by rows (the cleanup) wait.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from RefreshToken t where t.tokenHash = :tokenHash")
     Optional<RefreshToken> findByTokenHashForUpdate(@Param("tokenHash") String tokenHash);
 
     /**
-     * Whether a token issued after this one has been exchanged. Tokens of a
-     * family are issued one after another, so for a spent token this asks
-     * whether the session has moved on past it.
+     * Whether a token issued after this one has been exchanged, which for a
+     * spent token means the session has moved on past it.
+     *
+     * <p>Ids stand for the order of issue here: every token of a family is
+     * issued under the family's lock, from an identity column that hands out
+     * one id at a time. A sequence that hands out ids in blocks would break
+     * that.
      */
     boolean existsByFamilyIdAndIdGreaterThanAndUsedAtIsNotNull(UUID familyId, Long id);
+
+    /** How many tokens of the family were issued after this one. */
+    long countByFamilyIdAndIdGreaterThan(UUID familyId, Long id);
+
+    /** The families in which a user still has a token that is not revoked. */
+    @Query("select distinct t.familyId from RefreshToken t where t.user.id = :userId and t.revokedAt is null")
+    List<UUID> findLiveFamilyIdsByUser(@Param("userId") Long userId);
 
     /**
      * Retires the family's other tokens that were issued and never exchanged:

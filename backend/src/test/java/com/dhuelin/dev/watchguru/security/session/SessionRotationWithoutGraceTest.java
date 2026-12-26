@@ -55,12 +55,22 @@ class SessionRotationWithoutGraceTest {
     }
 
     @Test
-    @DisplayName("a grace window below zero is refused at start-up")
-    void aNegativeWindowIsRefused() {
-        assertThatThrownBy(() -> new AuthProperties.Session(
+    @DisplayName("a grace window below zero or above five minutes is refused at start-up")
+    void aWindowOutOfBoundsIsRefused() {
+        // A long window would switch reuse detection off for the token spent
+        // last, so it cannot be set by a slip of the keyboard (30d for 30s).
+        for (Duration grace : new Duration[] {Duration.ofSeconds(-1), Duration.ofMinutes(5).plusSeconds(1), Duration.ofDays(30)}) {
+            assertThatThrownBy(() -> session(grace))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("refresh-grace");
+        }
+        assertThat(session(Duration.ZERO).refreshGrace()).isZero();
+        assertThat(session(Duration.ofMinutes(5)).refreshGrace()).isEqualTo(Duration.ofMinutes(5));
+    }
+
+    private static AuthProperties.Session session(Duration grace) {
+        return new AuthProperties.Session(
                 "secret", "https://watch-guru.test", "watch-guru-api",
-                Duration.ofMinutes(15), Duration.ofDays(30), Duration.ofSeconds(-1)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("refresh-grace");
+                Duration.ofMinutes(15), Duration.ofDays(30), grace);
     }
 }
