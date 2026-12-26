@@ -41,7 +41,7 @@ actor SessionClient {
     // MARK: Email and password (#213)
 
     /// Starts signing up: the server mails a code, and nothing else happens
-    /// until it comes back through ``verifyEmail(email:code:)``.
+    /// until it comes back through ``verifyEmail(email:code:password:)``.
     func signUp(email: String, password: String) async throws(APIFailure) {
         try await call {
             try await AuthenticationAPI.signUpWithPassword(
@@ -51,11 +51,16 @@ actor SessionClient {
         }
     }
 
-    /// Finishes signing up with the mailed code.
-    func verifyEmail(email: String, code: String) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+    /// Finishes signing up with the mailed code. The password goes along:
+    /// the server takes the code only together with the password the
+    /// sign-up was started with, so a code somebody else had mailed to the
+    /// address finishes nothing.
+    func verifyEmail(
+        email: String, code: String, password: String
+    ) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
         try await session {
             try await AuthenticationAPI.verifyEmail(
-                verifyEmail: VerifyEmail(code: code, email: email),
+                verifyEmail: VerifyEmail(code: code, email: email, password: password),
                 apiConfiguration: $0
             )
         }

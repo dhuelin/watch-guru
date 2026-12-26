@@ -84,6 +84,75 @@ class RateLimitFilterTest {
         assertThat(send("POST", "/api/v1/auth/session", "203.0.113.10", passed)).isEqualTo(200);
     }
 
+    private int viaProxy(String uri, String client, AtomicInteger passed) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", uri);
+        // What the container sees behind the platform's proxy: one address
+        // for everybody, the app's own.
+        request.setRemoteAddr("66.241.124.10");
+        request.addHeader("X-Forwarded-For", client + ", 66.241.124.10");
+        request.addHeader("Fly-Client-IP", client);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request, response, (req, res) -> passed.incrementAndGet());
+        return response.getStatus();
+    }
+
+    @Test
+    @DisplayName("behind the proxy each client has its own budget, by the address the proxy reports")
+    void clientsBehindTheProxyAreBudgetedApart() throws Exception {
+        AtomicInteger passed = new AtomicInteger();
+        for (int i = 0; i < 20; i++) {
+            assertThat(viaProxy("/api/v1/auth/session", "203.0.113.9", passed)).isEqualTo(200);
+        }
+
+        assertThat(viaProxy("/api/v1/auth/session", "203.0.113.9", passed)).isEqualTo(429);
+        // One client's loop is not everybody's lockout.
+        assertThat(viaProxy("/api/v1/auth/session", "198.51.100.7", passed)).isEqualTo(200);
+        // One household's IPv6 addresses are one caller.
+        for (int i = 0; i < 20; i++) {
+            viaProxy("/api/v1/auth/session", "2001:db8:1:2::" + (i + 1), passed);
+        }
+        assertThat(viaProxy("/api/v1/auth/session", "2001:db8:1:2::ffff", passed)).isEqualTo(429);
+        assertThat(viaProxy("/api/v1/auth/session", "2001:db8:1:3::1", passed)).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("a header that is not an address is ignored, and so is any header when none is configured")
+    void oddClientHeaderFallsBack() throws Exception {
+        AtomicInteger passed = new AtomicInteger();
+        for (int i = 0; i < 20; i++) {
+            viaProxy("/api/v1/auth/session", "not-an-address-" + i, passed);
+        }
+        assertThat(viaProxy("/api/v1/auth/session", "not-an-address", passed)).isEqualTo(429);
+
+        RateLimitFilter noHeader = new RateLimitFilter(Clock.fixed(NOW, ZoneOffset.UTC), true, "", "");
+        AtomicInteger direct = new AtomicInteger();
+        for (int i = 0; i < 21; i++) {
+            MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/auth/session");
+            request.setRemoteAddr("192.0.2.1");
+            request.addHeader("Fly-Client-IP", "203.0.113." + i);
+            noHeader.doFilter(request, new MockHttpServletResponse(), (req, res) -> direct.incrementAndGet());
+        }
+        assertThat(direct).hasValue(20);
+    }
+
+    @Test
+    @DisplayName("renewing a session does not draw on the sign-in budget, and asking for a code has a small one")
+    void sessionAndMailBudgetsAreSeparate() throws Exception {
+        AtomicInteger passed = new AtomicInteger();
+        for (int i = 0; i < 20; i++) {
+            send("POST", "/api/v1/auth/session", "203.0.113.9", passed);
+        }
+        assertThat(send("POST", "/api/v1/auth/session", "203.0.113.9", passed)).isEqualTo(429);
+        assertThat(send("POST", "/api/v1/auth/refresh", "203.0.113.9", passed)).isEqualTo(200);
+        assertThat(send("POST", "/api/v1/auth/logout", "203.0.113.9", passed)).isEqualTo(200);
+
+        assertThat(RateLimitFilter.ruleFor("POST", "/api/v1/auth/password/sign-up").perMinute()).isEqualTo(5);
+        assertThat(RateLimitFilter.ruleFor("POST", "/api/v1/auth/password/reset").name()).isEqualTo("auth-mail");
+        assertThat(RateLimitFilter.ruleFor("POST", "/api/v1/auth/password/reset/confirm").name()).isEqualTo("auth");
+        assertThat(RateLimitFilter.ruleFor("POST", "/api/v1/auth/password/verify").name()).isEqualTo("auth");
+        assertThat(RateLimitFilter.ruleFor("POST", "/api/v1/auth/password/session").name()).isEqualTo("auth");
+    }
+
     @Test
     @DisplayName("health checks are never counted")
     void actuatorIsNotLimited() {

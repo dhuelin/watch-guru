@@ -83,7 +83,7 @@ final class EmailSignInModel {
                 self.code = ""
                 step = .verify
             case .verify:
-                let session = try await sessions.verifyEmail(email: email, code: code)
+                let session = try await sessions.verifyEmail(email: email, code: code, password: password)
                 await finish(session.tokens, session.newAccount)
             case .forgot:
                 try await sessions.requestPasswordReset(email: email)
@@ -140,6 +140,9 @@ final class EmailSignInModel {
                 return step == .signIn
                     ? String(localized: "Too many tries. Wait 15 minutes, or reset your password.")
                     : String(localized: "Too many tries. Wait a few minutes, or ask for a new code.")
+            case "too_many_wrong_codes":
+                // Ten wrong codes in a day: a new code would not help.
+                return String(localized: "Too many wrong codes today. Try again tomorrow.")
             case "account_conflict":
                 return String(localized: "This email already has an account. Sign in with Apple or Google, the way you first did.")
             default:

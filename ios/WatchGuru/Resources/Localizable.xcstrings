@@ -32442,6 +32442,40 @@
         }
       }
     },
+    "Too many wrong codes today. Try again tomorrow." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many wrong codes today. Try again tomorrow."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute zu viele falsche Codes. Versuch es morgen noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados códigos incorrectos hoy. Inténtalo de nuevo mañana."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop de codes incorrects aujourd'hui. Réessayez demain."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muitos códigos incorretos hoje. Tente novamente amanhã."
+          }
+        }
+      }
+    },
     "Took %lld titles off Plex" : {
       "extractionState" : "manual",
       "localizations" : {

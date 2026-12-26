@@ -93,7 +93,7 @@ class EmailSignIn(
             when (current.step) {
                 Step.SIGN_IN -> session(sessions.signIn(email, current.password))
                 Step.SIGN_UP -> moveOn(sessions.signUp(email, current.password), Step.VERIFY)
-                Step.VERIFY -> session(sessions.verifyEmail(email, current.code))
+                Step.VERIFY -> session(sessions.verifyEmail(email, current.code, current.password))
                 Step.FORGOT -> moveOn(sessions.requestPasswordReset(email), Step.RESET, clearPassword = true)
                 Step.RESET -> session(sessions.resetPassword(email, current.code, current.password))
             }
@@ -166,6 +166,8 @@ class EmailSignIn(
                 } else {
                     R.string.email_signin_error_too_many_attempts
                 }
+                // Ten wrong codes in a day: a new code would not help.
+                "too_many_wrong_codes" -> R.string.email_signin_error_too_many_wrong_codes
                 "account_conflict" -> R.string.email_signin_error_account_conflict
                 else -> R.string.email_signin_error_generic
             }

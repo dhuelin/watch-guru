@@ -40,13 +40,20 @@ public class ResendMailer implements Mailer {
                 .build();
     }
 
+    /** With a key, or in local development where the mail is logged instead. */
+    @Override
+    public boolean available() {
+        return properties.configured() || properties.logCodes();
+    }
+
     @Override
     public void send(String to, String subject, String text) {
         if (!properties.configured()) {
             if (properties.logCodes()) {
                 log.info("Mail not sent (no Resend key) to {}: {}\n{}", to, subject, text);
             } else {
-                log.warn("Mail not sent: WATCH_GURU_MAIL_RESEND_API_KEY is not set ({})", subject);
+                // Not the subject: a code mail carries its code there.
+                log.warn("Mail not sent: WATCH_GURU_MAIL_RESEND_API_KEY is not set");
             }
             return;
         }

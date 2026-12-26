@@ -217,9 +217,25 @@ one step in place of the `Roll out` step:
 | `WATCH_GURU_PUBLIC_BASE_URL` | Where this service is reachable from outside, e.g. `https://api.watch-guru.dev`. The media-server webhook URLs and the Trakt OAuth redirect are built from it. Unset, it is derived from the incoming request, which is right in development and wrong behind a proxy that does not forward the original host — and a webhook URL that is wrong in that way fails silently, because Plex reports nothing for a URL that resolves to nothing. |
 | `WATCH_GURU_WEB_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). The same value as the website Worker's `WEB_KEY` secret; with it, public profile pages are rate-limited per visitor instead of all of Cloudflare together. See [`website/README.md`](../website/README.md). |
 | `WATCH_GURU_ADS_ENABLED` | Off by default. `true` lets the apps show their ad banner, read from `/api/v1/app-config` with no release; switch it on by hand once `tools/stats.sh` shows 100 accounts active in 30 days. See [`ADS.md`](ADS.md#switched-on-at-100-users-214). |
-| `WATCH_GURU_MAIL_RESEND_API_KEY` | Needed for email and password sign-in (#213): the Resend API key that sends the sign-up and reset codes. Unset, those mails are only logged (without the code) and nobody can finish signing up. Setup in [`AUTHENTICATION.md`](AUTHENTICATION.md#email-and-password-213). |
+| `WATCH_GURU_MAIL_RESEND_API_KEY` | Needed for email and password sign-in (#213): the Resend API key that sends the sign-up and reset codes. Unset, the sign-up and reset routes answer 404 and the apps hide the option; nothing is mailed or logged. Setup in [`AUTHENTICATION.md`](AUTHENTICATION.md#email-and-password-213). |
 | `WATCH_GURU_MAIL_FROM` | Optional. The sender, default `Watch Guru <no-reply@moonwiselabs.com>`; its domain must be verified in Resend. |
+| `WATCH_GURU_MAIL_CODES_PER_HOUR` / `_PER_DAY` | Optional, default 100 and 500. A ceiling on sign-in mails to all addresses together; keep it under the Resend plan's quota. Past it nothing is mailed until the hour or the day (UTC) turns, and the log has an ERROR line. |
+| `WATCH_GURU_RATE_LIMIT_CLIENT_HEADER` | Optional, default `Fly-Client-IP`: the header in which the hosting proxy reports the client's address. Request budgets for sign-in and webhooks are kept per that address. Set it for another host's header, or empty where no proxy sets one. To check it after a deploy, see below. |
 | `WATCH_GURU_ADMIN_STATS_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). Opens the owner-only usage totals at `/api/v1/admin/stats`, read with `tools/stats.sh`; unset, that endpoint is a 404. See [`ANALYTICS.md`](ANALYTICS.md#reading-the-numbers-322). |
+
+### Checking that request budgets are per client
+
+Behind Fly every request reaches the app from Fly's proxy, so the limiter
+goes by the `Fly-Client-IP` header. To see that two networks do not share a
+budget, at a quiet time run this 21 times from one network:
+
+```
+curl -4 -s -o /dev/null -w '%{http_code}\n' -X POST https://watch-guru-api.fly.dev/api/v1/auth/session \
+  -H 'Content-Type: application/json' -d '{}'
+```
+
+The 21st answers 429. Within the same minute, run it once from another
+network (a phone hotspot): it must not answer 429.
 
 ### Retiring old app versions
 

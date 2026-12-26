@@ -1284,6 +1284,7 @@
     <string name="email_signin_error_invalid_code">Ce code est incorrect ou a expiré.</string>
     <string name="email_signin_error_invalid_credentials">L\'e-mail et le mot de passe ne correspondent pas.</string>
     <string name="email_signin_error_too_many_attempts">Trop de tentatives. Patientez quelques minutes ou demandez un nouveau code.</string>
+    <string name="email_signin_error_too_many_wrong_codes">Trop de codes incorrects aujourd\'hui. Réessayez demain.</string>
     <string name="email_signin_error_account_conflict">Cet e-mail a déjà un compte. Connectez-vous avec Apple ou Google, comme la première fois.</string>
     <string name="email_signin_error_too_many_sign_in">Trop de tentatives. Patientez 15 minutes ou réinitialisez votre mot de passe.</string>
     <string name="email_signin_error_generic">Impossible de se connecter. Veuillez réessayer.</string>

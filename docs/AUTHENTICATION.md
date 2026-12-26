@@ -96,14 +96,17 @@ provider sign-in.
 | Step | Endpoint | Answer |
 |---|---|---|
 | Sign up | `POST sign-up {email, password}` | Always 202. Mails a six-digit code, or, if the address already has a password, a note saying so to the owner. No account yet. |
-| Finish signing up | `POST verify {email, code}` | 201 session. Makes the account, or adds the password to the Apple or Google account with that address. |
+| Finish signing up | `POST verify {email, code, password}` | 201 session. Makes the account, or adds the password to the Apple or Google account with that address. The password is the one the sign-up was started with; the code counts only together with it. |
 | Sign in | `POST session {email, password}` | 201 session, or 401 `invalid_credentials` for a wrong password and an unknown address alike. |
-| Forgot password | `POST reset {email}` | Always 202. Mails a code if the address has an account. |
+| Forgot password | `POST reset {email}` | Always 202. Mails a code if the address has an account; wrong codes are answered the same if it has none. |
 | New password | `POST reset/confirm {email, code, password}` | 201 session; every other session of the account ends. |
 
 Errors are problem details with a `code` the apps map to their own words:
 `invalid_email`, `weak_password`, `invalid_code`, `invalid_credentials`,
-`too_many_attempts`, `account_conflict`.
+`too_many_attempts` (this code has had its tries, or the password is paused),
+`too_many_wrong_codes` (the address has had its ten for the day),
+`account_conflict`, and `not_available` (404: the backend cannot send mail,
+so the four code routes are closed; signing in with a password still works).
 
 Why it is built this way:
 
@@ -123,13 +126,31 @@ Why it is built this way:
   `password_credential`, one per account. No other rules: length matters,
   composition rules do not (NIST SP 800-63B).
 - **Codes**: six digits from `SecureRandom`, stored as a salted SHA-256 hash
-  in `email_code`, 15 minutes, 5 tries, one use, and a new one replaces the
-  old. Verifying an older sign-up code on an account that has a password by
-  then replaces it and ends every other session, as a reset does. An address gets at most 5 mails an hour. Spent and old codes are
-  deleted nightly.
+  in `email_code`, 15 minutes, 5 tries, one use. Every live code for the
+  address counts, not only the newest, and the right one takes the others
+  with it. Verifying an older sign-up code on an account that has a password
+  by then replaces it and ends every other session, as a reset does. An
+  address gets at most 5 mails an hour. Spent and old codes are deleted
+  nightly.
+- **A sign-up code belongs to its sign-up.** It comes back together with the
+  password chosen when it was asked for, and counts only with that password.
+  A code that somebody else had mailed to the address therefore finishes
+  nothing, whoever types it.
+- **Wrong codes**: a wrong try costs every live code one of its five tries
+  and the address one of ten a day (`email_code_guard`, keyed by a hash of
+  the address, cleared by the right code and nightly). After ten, codes for
+  that address are refused until the day is over, however many new ones are
+  asked for. This is counted whether or not a code was ever mailed, and an
+  address without an account gets a stand-in where its code would be, so the
+  answers to wrong codes do not tell who has an account.
 - **Guessing**: 10 wrong passwords for one address pause it for 15 minutes
-  (in memory, per machine); the rate limit on `/api/v1/auth/` (20 a minute per
-  address) applies on top.
+  (in memory, per machine). The rate limits apply on top, per client: 20 a
+  minute on `/api/v1/auth/`, 5 a minute for the two routes that send a mail,
+  and a separate 60 a minute for renewing or ending a session.
+- **A ceiling on mails**: at most `WATCH_GURU_MAIL_CODES_PER_HOUR` (100) and
+  `WATCH_GURU_MAIL_CODES_PER_DAY` (500) sign-in mails go out to all addresses
+  together. Past it nothing is mailed until the hour or the day (UTC) turns,
+  and the log says so at ERROR.
 - **Mail** is sent after the code is stored, off the request, so the answer
   is the same 202 at the same speed whether or not the address has an
   account or the mail provider is up (a failed send is only logged). Sign-up

@@ -61,6 +61,17 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     /** First match wins, so the specific rules come before the catch-all. */
     private static final List<Rule> RULES = List.of(
+            // Keeping a session alive has its own budget, apart from signing
+            // in: every device renews four times an hour, and a household or
+            // an office shares one address.
+            new Rule("auth-session", HttpMethod.POST, "/api/v1/auth/refresh", 60),
+            new Rule("auth-session", HttpMethod.POST, "/api/v1/auth/logout", 60),
+            // The two routes that send a mail. A person asks for a code once
+            // or twice; the confirm route below them shares the sign-in
+            // budget, and is listed first because its path starts the same.
+            new Rule("auth", HttpMethod.POST, "/api/v1/auth/password/reset/confirm", 20),
+            new Rule("auth-mail", HttpMethod.POST, "/api/v1/auth/password/sign-up", 5),
+            new Rule("auth-mail", HttpMethod.POST, "/api/v1/auth/password/reset", 5),
             new Rule("auth", HttpMethod.POST, "/api/v1/auth/", 20),
             new Rule("webhook", HttpMethod.POST, "/api/v1/webhooks/", 120),
             new Rule("import-preview", HttpMethod.POST, "/api/v1/me/imports/preview", 5),
@@ -93,10 +104,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
     /** The visitor's address as Cloudflare saw it, believed only with the key. */
     static final String WEB_CLIENT_HEADER = "X-Watch-Guru-Web-Client";
     private static final String PUBLIC_PREFIX = "/api/v1/public/";
+    static final String DEFAULT_CLIENT_HEADER = "Fly-Client-IP";
 
     private final Clock clock;
     private final boolean enabled;
     private final byte[] webKey;
+    /** The header the platform's proxy puts the client's address in, or null. */
+    private final String clientHeader;
     private final Cache<String, AtomicInteger> counters = Caffeine.newBuilder()
             .expireAfterWrite(WINDOW.multipliedBy(2))
             .maximumSize(100_000)
@@ -105,10 +119,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Autowired
     public RateLimitFilter(ObjectProvider<Clock> clock,
                            @Value("${watch-guru.rate-limit.enabled:true}") boolean enabled,
-                           @Value("${watch-guru.web.key:}") String webKey) {
+                           @Value("${watch-guru.web.key:}") String webKey,
+                           @Value("${watch-guru.rate-limit.client-header:Fly-Client-IP}") String clientHeader) {
         // Optional because web-layer test slices load filters without the
         // application's configuration classes.
-        this(clock.getIfAvailable(Clock::systemUTC), enabled, webKey);
+        this(clock.getIfAvailable(Clock::systemUTC), enabled, webKey, clientHeader);
     }
 
     RateLimitFilter(Clock clock, boolean enabled) {
@@ -116,11 +131,16 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     RateLimitFilter(Clock clock, boolean enabled, String webKey) {
+        this(clock, enabled, webKey, DEFAULT_CLIENT_HEADER);
+    }
+
+    RateLimitFilter(Clock clock, boolean enabled, String webKey, String clientHeader) {
         this.clock = clock;
         this.enabled = enabled;
         // Shorter than 32 characters counts as unset: a guessable key would
         // let anyone pick their own budget.
         this.webKey = webKey == null || webKey.length() < 32 ? null : webKey.getBytes(StandardCharsets.UTF_8);
+        this.clientHeader = clientHeader == null || clientHeader.isBlank() ? null : clientHeader.strip();
     }
 
     @Override
@@ -167,9 +187,16 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     /**
      * The verified token's subject when there is one, the client address
-     * otherwise. The address is the forwarded one: Fly's proxy sets it, and
-     * {@code server.forward-headers-strategy} makes the container believe it
-     * only from Fly's own private addresses.
+     * otherwise.
+     *
+     * <p>The address comes from the header the platform's proxy sets for it
+     * ({@code Fly-Client-IP} on Fly). The connection's own address will not
+     * do there: every request arrives from the proxy, and the last entry of
+     * {@code X-Forwarded-For}, which the container takes for the caller, is
+     * an address of the app, so all callers would share one budget. The
+     * machine is reachable only through the proxy, which sets the header on
+     * every request. Without the header (a local run) the connection's
+     * address is used.
      *
      * <p>The public web pages are fetched by their Worker, so every visitor
      * arrives from Cloudflare's addresses. When the request carries the
@@ -189,6 +216,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 String visitor = visitorKey(client.strip());
                 if (visitor != null) {
                     return "web:" + visitor;
+                }
+            }
+        }
+        if (clientHeader != null) {
+            String client = request.getHeader(clientHeader);
+            if (client != null && !client.isBlank() && client.length() <= 64) {
+                String address = visitorKey(client.strip());
+                if (address != null) {
+                    return "ip:" + address;
                 }
             }
         }

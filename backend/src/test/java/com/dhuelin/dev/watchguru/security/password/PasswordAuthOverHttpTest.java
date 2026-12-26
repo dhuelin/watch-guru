@@ -16,11 +16,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -54,10 +56,16 @@ class PasswordAuthOverHttpTest {
 
     static class CapturingMailer implements Mailer {
         final List<Sent> sent = new CopyOnWriteArrayList<>();
+        volatile boolean available = true;
 
         @Override
         public void send(String to, String subject, String text) {
             sent.add(new Sent(to, subject, text));
+        }
+
+        @Override
+        public boolean available() {
+            return available;
         }
     }
 
@@ -69,12 +77,14 @@ class PasswordAuthOverHttpTest {
     @Autowired private AppUserRepository users;
     @Autowired private SessionService sessions;
     @Autowired private PasswordAuthService passwordAuth;
+    @Autowired private JdbcTemplate jdbc;
 
     private String email;
 
     @BeforeEach
     void setUp() {
         mailer.sent.clear();
+        mailer.available = true;
         passwordAuth.useMailExecutor(Runnable::run);
         email = "pw-" + UUID.randomUUID() + "@example.test";
     }
@@ -109,7 +119,7 @@ class PasswordAuthOverHttpTest {
 
     private void signUp() throws Exception {
         call("sign-up", body("email", email, "password", PASSWORD)).andExpect(status().isAccepted());
-        call("verify", body("email", email, "code", lastCode())).andExpect(status().isCreated());
+        call("verify", body("email", email, "code", lastCode(), "password", PASSWORD)).andExpect(status().isCreated());
     }
 
     @Test
@@ -123,7 +133,7 @@ class PasswordAuthOverHttpTest {
             assertThat(m.text()).contains("Code");
         });
 
-        call("verify", body("email", email, "code", lastCode()))
+        call("verify", body("email", email, "code", lastCode(), "password", PASSWORD))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.newAccount").value(true));
@@ -156,11 +166,11 @@ class PasswordAuthOverHttpTest {
         String right = lastCode();
         String wrong = right.equals("000000") ? "111111" : "000000";
         for (int i = 0; i < PasswordAuthService.CODE_ATTEMPTS; i++) {
-            call("verify", body("email", email, "code", wrong))
+            call("verify", body("email", email, "code", wrong, "password", PASSWORD))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("invalid_code"));
         }
-        call("verify", body("email", email, "code", right))
+        call("verify", body("email", email, "code", right, "password", PASSWORD))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("too_many_attempts"));
         assertThat(users.findByEmail(email)).isEmpty();
@@ -171,8 +181,8 @@ class PasswordAuthOverHttpTest {
     void codeIsSpent() throws Exception {
         call("sign-up", body("email", email, "password", PASSWORD)).andExpect(status().isAccepted());
         String code = lastCode();
-        call("verify", body("email", email, "code", code)).andExpect(status().isCreated());
-        call("verify", body("email", email, "code", code)).andExpect(status().isBadRequest());
+        call("verify", body("email", email, "code", code, "password", PASSWORD)).andExpect(status().isCreated());
+        call("verify", body("email", email, "code", code, "password", PASSWORD)).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -198,7 +208,7 @@ class PasswordAuthOverHttpTest {
         existing = users.save(existing);
 
         call("sign-up", body("email", email, "password", PASSWORD)).andExpect(status().isAccepted());
-        call("verify", body("email", email, "code", lastCode()))
+        call("verify", body("email", email, "code", lastCode(), "password", PASSWORD))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.newAccount").value(false));
 
@@ -217,7 +227,7 @@ class PasswordAuthOverHttpTest {
         users.save(existing);
 
         call("sign-up", body("email", email, "password", PASSWORD)).andExpect(status().isAccepted());
-        call("verify", body("email", email, "code", lastCode()))
+        call("verify", body("email", email, "code", lastCode(), "password", PASSWORD))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("account_conflict"));
         call("session", body("email", email, "password", PASSWORD)).andExpect(status().isUnauthorized());
@@ -258,7 +268,7 @@ class PasswordAuthOverHttpTest {
                 .andExpect(status().isCreated());
         SessionService.Session other = sessions.start(google, Instant.now());
 
-        call("verify", body("email", email, "code", first)).andExpect(status().isCreated());
+        call("verify", body("email", email, "code", first, "password", PASSWORD)).andExpect(status().isCreated());
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> sessions.refresh(other.refreshToken()))
                 .isInstanceOf(SessionService.InvalidSessionException.class);
         call("session", body("email", email, "password", PASSWORD)).andExpect(status().isCreated());
@@ -284,6 +294,182 @@ class PasswordAuthOverHttpTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("weak_password"));
         assertThat(mailer.sent).isEmpty();
+    }
+
+    // --- hardening (#404) ---------------------------------------------------
+
+    private String wrongCode() {
+        return "abcdef";
+    }
+
+    @Test
+    @DisplayName("a code finishes only the sign-up it was mailed for")
+    void codeCountsOnlyWithItsOwnPassword() throws Exception {
+        // Somebody else starts a sign-up for the address, with their password.
+        call("sign-up", body("email", email, "password", "somebody else's password"))
+                .andExpect(status().isAccepted());
+        String theirs = lastCode();
+        // The owner signs up too. Both mails are in the owner's inbox.
+        call("sign-up", body("email", email, "password", PASSWORD)).andExpect(status().isAccepted());
+        String own = lastCode();
+
+        // The other party's code, typed by the owner, sets nothing.
+        if (!theirs.equals(own)) {
+            call("verify", body("email", email, "code", theirs, "password", PASSWORD))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("invalid_code"));
+            assertThat(users.findByEmail(email)).isEmpty();
+        }
+
+        call("verify", body("email", email, "code", own, "password", PASSWORD))
+                .andExpect(status().isCreated());
+
+        call("session", body("email", email, "password", "somebody else's password"))
+                .andExpect(status().isUnauthorized());
+        call("session", body("email", email, "password", PASSWORD)).andExpect(status().isCreated());
+        // And the other code is gone with the one that was used.
+        call("verify", body("email", email, "code", theirs, "password", "somebody else's password"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("an older code still works after a newer one was asked for")
+    void olderCodeStillWorks() throws Exception {
+        call("sign-up", body("email", email, "password", PASSWORD)).andExpect(status().isAccepted());
+        String first = lastCode();
+        call("sign-up", body("email", email, "password", PASSWORD)).andExpect(status().isAccepted());
+
+        call("verify", body("email", email, "code", first, "password", PASSWORD))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("verifying without the password is refused")
+    void verifyNeedsThePassword() throws Exception {
+        call("sign-up", body("email", email, "password", PASSWORD)).andExpect(status().isAccepted());
+
+        call("verify", body("email", email, "code", lastCode())).andExpect(status().isBadRequest());
+        assertThat(users.findByEmail(email)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("ten wrong codes in a day close the address until the day is over, whatever codes are asked for")
+    void wrongCodesPerDay() throws Exception {
+        for (int round = 0; round < 2; round++) {
+            call("sign-up", body("email", email, "password", PASSWORD)).andExpect(status().isAccepted());
+            for (int i = 0; i < PasswordAuthService.CODE_ATTEMPTS; i++) {
+                call("verify", body("email", email, "code", wrongCode(), "password", PASSWORD))
+                        .andExpect(status().isBadRequest());
+            }
+        }
+
+        // A fresh code is no fresh start.
+        call("sign-up", body("email", email, "password", PASSWORD)).andExpect(status().isAccepted());
+        call("verify", body("email", email, "code", lastCode(), "password", PASSWORD))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("too_many_wrong_codes"));
+        assertThat(users.findByEmail(email)).isEmpty();
+
+        // The next day it works again.
+        jdbc.update("UPDATE email_code_guard SET window_start = window_start - interval '25 hours'");
+        call("verify", body("email", email, "code", lastCode(), "password", PASSWORD))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("the right code clears the count of wrong ones")
+    void rightCodeClearsTheCount() throws Exception {
+        call("sign-up", body("email", email, "password", PASSWORD)).andExpect(status().isAccepted());
+        for (int i = 0; i < 4; i++) {
+            call("verify", body("email", email, "code", wrongCode(), "password", PASSWORD))
+                    .andExpect(status().isBadRequest());
+        }
+        call("verify", body("email", email, "code", lastCode(), "password", PASSWORD))
+                .andExpect(status().isCreated());
+
+        // Nine more wrong ones would make thirteen with the four above.
+        String newPassword = "a whole new password";
+        call("reset", body("email", email)).andExpect(status().isAccepted());
+        for (int i = 0; i < 5; i++) {
+            call("reset/confirm", body("email", email, "code", wrongCode(), "password", newPassword))
+                    .andExpect(status().isBadRequest());
+        }
+        call("reset", body("email", email)).andExpect(status().isAccepted());
+        for (int i = 0; i < 4; i++) {
+            call("reset/confirm", body("email", email, "code", wrongCode(), "password", newPassword))
+                    .andExpect(status().isBadRequest());
+        }
+        call("reset/confirm", body("email", email, "code", lastCode(), "password", newPassword))
+                .andExpect(status().isCreated());
+    }
+
+    /** The statuses of six wrong tries on one route, after asking for a code on another. */
+    private List<Integer> wrongTries(String ask, String askBody, String confirm, String address) throws Exception {
+        call(ask, askBody).andExpect(status().isAccepted());
+        List<Integer> statuses = new ArrayList<>();
+        for (int i = 0; i < PasswordAuthService.CODE_ATTEMPTS + 1; i++) {
+            statuses.add(call(confirm, body("email", address, "code", wrongCode(), "password", PASSWORD))
+                    .andReturn().getResponse().getStatus());
+        }
+        return statuses;
+    }
+
+    @Test
+    @DisplayName("wrong codes are answered the same for an address with an account and one without")
+    void wrongCodesDoNotTellWhoHasAnAccount() throws Exception {
+        signUp();
+        String known = email;
+        String unknown = "nobody-" + UUID.randomUUID() + "@example.test";
+        List<Integer> expected = List.of(400, 400, 400, 400, 400, 429);
+
+        // Forgot password: a code exists only for the address with an account.
+        assertThat(wrongTries("reset", body("email", known), "reset/confirm", known)).isEqualTo(expected);
+        assertThat(wrongTries("reset", body("email", unknown), "reset/confirm", unknown)).isEqualTo(expected);
+
+        // Sign-up: a code exists only for the address without a password.
+        String fresh = "fresh-" + UUID.randomUUID() + "@example.test";
+        jdbc.update("DELETE FROM email_code_guard");
+        assertThat(wrongTries("sign-up", body("email", known, "password", PASSWORD), "verify", known))
+                .isEqualTo(expected);
+        assertThat(wrongTries("sign-up", body("email", fresh, "password", PASSWORD), "verify", fresh))
+                .isEqualTo(expected);
+
+        // And with no code asked for at all, both are the same too.
+        String never = "never-" + UUID.randomUUID() + "@example.test";
+        call("reset/confirm", body("email", never, "code", wrongCode(), "password", PASSWORD))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("without a way to send mail the code routes are closed; signing in still works")
+    void codeRoutesNeedMail() throws Exception {
+        signUp();
+        mailer.available = false;
+
+        for (String[] route : new String[][] {
+                {"sign-up", body("email", email, "password", PASSWORD)},
+                {"verify", body("email", email, "code", "123456", "password", PASSWORD)},
+                {"reset", body("email", email)},
+                {"reset/confirm", body("email", email, "code", "123456", "password", PASSWORD)}}) {
+            call(route[0], route[1])
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("not_available"));
+        }
+        call("session", body("email", email, "password", PASSWORD)).andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("the ceiling on mails holds for the hour and the day, and renews")
+    void mailBudget() {
+        PasswordAuthService.MailBudget budget = new PasswordAuthService.MailBudget(2, 3);
+        Instant start = Instant.parse("2026-12-26T10:00:00Z");
+
+        assertThat(budget.take(start)).isTrue();
+        assertThat(budget.take(start.plusSeconds(60))).isTrue();
+        assertThat(budget.take(start.plusSeconds(120))).as("third in the hour").isFalse();
+        assertThat(budget.take(start.plusSeconds(3600))).as("next hour").isTrue();
+        assertThat(budget.take(start.plusSeconds(3700))).as("fourth of the day").isFalse();
+        assertThat(budget.take(start.plusSeconds(86_400))).as("next day").isTrue();
     }
 
     @Test

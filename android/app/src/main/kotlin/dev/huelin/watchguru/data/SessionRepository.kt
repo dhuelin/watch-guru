@@ -54,10 +54,15 @@ class SessionRepository(
         refusable { auth.signUpWithPassword(PasswordCredentials(email = email, password = password)) }
     }
 
-    /** Finishes signing up with the mailed code. */
-    suspend fun verifyEmail(email: String, code: String): ApiResult<SignedIn> = withContext(io) {
-        signedIn { auth.verifyEmail(VerifyEmail(code = code, email = email)) }
-    }
+    /**
+     * Finishes signing up with the mailed code. The password goes along: the server takes the
+     * code only together with the password the sign-up was started with, so a code somebody
+     * else had mailed to the address finishes nothing.
+     */
+    suspend fun verifyEmail(email: String, code: String, password: String): ApiResult<SignedIn> =
+        withContext(io) {
+            signedIn { auth.verifyEmail(VerifyEmail(code = code, email = email, password = password)) }
+        }
 
     suspend fun signIn(email: String, password: String): ApiResult<SignedIn> = withContext(io) {
         signedIn { auth.signInWithPassword(PasswordCredentials(email = email, password = password)) }
