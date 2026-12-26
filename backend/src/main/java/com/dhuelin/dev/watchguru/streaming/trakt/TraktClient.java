@@ -228,12 +228,22 @@ public class TraktClient {
                     .retrieve()
                     .body(TraktResponses.Token.class);
 
-            if (token == null || token.accessToken() == null) {
-                throw new TraktException("Trakt returned no access token", true);
+            if (token == null || token.accessToken() == null || token.accessToken().isBlank()) {
+                // Not a refusal: Trakt said 200. The next run asks again, and
+                // if the refresh token was spent on this, Trakt says so then.
+                throw new TraktException("Trakt answered a token call without an access token", false);
             }
             return token;
         } catch (RestClientException e) {
-            throw TraktException.fromTokenCall(e);
+            TraktException failure = TraktException.fromTokenCall(e);
+            if (failure.isApplicationRefused()) {
+                // Every connection fails the same way until this is fixed,
+                // and no user can fix it: make it findable in the log.
+                log.error("{}. Check the Trakt application: client id and secret, the redirect URI "
+                        + "registered for it, and that Trakt still lists it as approved "
+                        + "(docs/TRAKT.md).", failure.getMessage());
+            }
+            throw failure;
         }
     }
 
@@ -242,8 +252,8 @@ public class TraktClient {
      * address (the API host) is not put in front of it.
      */
     private URI authUri(String path) {
-        String base = properties.authBaseUrl();
-        return URI.create((base.endsWith("/") ? base.substring(0, base.length() - 1) : base) + path);
+        // No trailing slash to mind: TraktProperties hands the address out without one.
+        return URI.create(properties.authBaseUrl() + path);
     }
 
     /**

@@ -203,9 +203,10 @@ public class TraktSyncService {
         } catch (TraktException e) {
             log.warn("Could not renew Trakt access for link {}: {}", account.getId(), e.toString());
             if (!e.isAuthFailure()) {
-                // Trakt did not answer, or answered 429 or 5xx. The refresh
-                // token was not spent: sending the user to reconnect for
-                // this would be asking them to fix Trakt's bad minute.
+                // Trakt did not answer, answered 429 or 5xx, or refused this
+                // deployment's application. Reconnecting fixes none of those,
+                // so nobody is asked to. Whether the refresh token survived
+                // shows at the next run: Trakt refuses a spent one by name.
                 markBroken(account, "Trakt could not be reached. The next sync will try again.");
                 watchlistSync.noteFailure(account);
                 return Optional.empty();

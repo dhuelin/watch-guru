@@ -129,6 +129,11 @@ Trakt's authorisations expire, and a token that can no longer be renewed shows
 as *Trakt access has expired* with a Connect button — reconnecting keeps the
 cursor, so it resumes rather than re-reading everything.
 
+Anybody who connected before Trakt moved its sign-in sees this once: Trakt's
+guide says "Refresh tokens issued before the recent authentication migration
+can no longer be exchanged", so their next renewal is refused (`invalid_grant`,
+"session not found") and they connect again.
+
 ## What this needs from a deployment
 
 Two settings, both in [`DEPLOYMENT.md`](DEPLOYMENT.md):
@@ -158,15 +163,42 @@ read on 26 December 2026:
   move needs no release.
 - **PKCE** is recommended by Trakt for apps that sign in on the device. Here
   the code is exchanged on the server with the client secret, which never
-  reaches the apps; Trakt has said rules on PKCE and client secrets will
-  follow, so read the announcement again when they do.
-- Trakt limits how many community apps one account can connect. Somebody at
-  that limit is refused on Trakt's page, before they come back to the app.
+  reaches the apps. Trakt's guide: "The Client Secret is deprecated for user
+  sign-in and should only be used server to server", which is this case. Its
+  page on creating an app adds "Apps get no Client Secret by default", and
+  that a server which exchanges and renews tokens itself asks for one. Trakt
+  has said rules on PKCE and client secrets will follow, so read the
+  announcement again when they do.
+- **Development or Production.** From Trakt's page on creating an app: "Every
+  app starts as a Development app: you and up to 16 people you invite can sign
+  in". Anybody else can connect only once the application has Production
+  access, which the owner requests under My Apps. Production has a Client ID
+  of its own, so `WATCH_GURU_TRAKT_CLIENT_ID` and `_SECRET` change when it is
+  granted. "Production apps don't accept localhost or custom app schemes" as
+  redirect URIs; the one used here is an https address on the API.
+- **A `User-Agent` that names the application.** The server sends
+  `WatchGuru-Server/<n>` with the web page's address.
+- Trakt limits how many community apps one account can connect. What somebody
+  at that limit sees is not documented.
 
-A renewal that Trakt refuses shows as *Trakt access has expired*. One that
-fails because Trakt did not answer (a timeout, 429, a 5xx) shows as *Trakt
-could not be reached* and is tried again on the next sync; nobody is asked to
-reconnect for it.
+Whether the GitHub account is linked and which kind of access the application
+has are not recorded here yet (26 December 2026). Write both down, with the
+date, when they are checked.
+
+### Renewal
+
+An access token is "valid for 7 days" and each renewal issues a new refresh
+token, spending the old one. The server renews from six hours before the end,
+which leaves several syncs to get it done, and writes the new pair down before
+using it (three attempts, since no other copy exists).
+
+What a failed renewal shows as depends on what Trakt said:
+
+| Trakt's answer | Shown on the link | What happens next |
+|---|---|---|
+| `invalid_grant`, or a 401 that names no error | *Trakt access has expired* | The user connects again. |
+| No answer, 408, 429, a 5xx, or an answer that cannot be read | *Trakt could not be reached*, and only once the token in hand has ended; until then the sync runs with it | The next sync asks again. |
+| Any other refusal (`invalid_client`, `invalid_request`, 403) | As the row above | Logged at ERROR with what to check: the secret, the registered redirect URI, whether the application is still approved. Reconnecting would not help, so nobody is asked to. |
 
 ### Rotating the key
 

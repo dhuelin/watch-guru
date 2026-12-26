@@ -27,10 +27,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.web.client.HttpClientErrorException;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -264,9 +268,39 @@ class TraktSyncIntegrationTest {
     }
 
     @Test
-    @DisplayName("a renewal Trakt could not serve is tried again, not reported as expired")
+    @DisplayName("a renewal Trakt cannot serve just now does not stop the sync while the token still works")
+    void unservedRenewalUsesTheTokenInHand() {
+        LinkedStreamingAccount account = connect(Duration.ofHours(1));
+        when(trakt.refresh(any(), any()))
+                .thenThrow(new TraktException("Trakt could not be reached while exchanging a token", false));
+        givenHistory();
+
+        assertThat(sync.sync(account)).isPresent();
+
+        verify(trakt).history(eq("access-token-1"), any(), eq(1));
+        assertThat(reload(account).getStatus()).isEqualTo(LinkStatus.CONNECTED);
+        assertThat(reload(account).getLastSyncError()).isNull();
+    }
+
+    @Test
+    @DisplayName("a refused application is not the user's to fix: nobody is asked to reconnect")
+    void refusedApplicationIsNotAReconnect() {
+        LinkedStreamingAccount account = connect(Duration.ZERO);
+        when(trakt.refresh(any(), any())).thenThrow(TraktException.fromTokenCall(HttpClientErrorException.create(
+                HttpStatus.BAD_REQUEST, "Bad Request", HttpHeaders.EMPTY,
+                "{\"error\":\"invalid_client\"}".getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8)));
+
+        assertThat(sync.sync(account)).isEmpty();
+
+        assertThat(reload(account).getLastSyncError())
+                .contains("could not be reached").doesNotContain("Connect Trakt again");
+        verify(trakt, never()).history(any(), any(), anyInt());
+    }
+
+    @Test
+    @DisplayName("a renewal Trakt could not serve, the token already dead, is tried again and not reported as expired")
     void renewalThatCouldNotReachTraktIsNotAnExpiry() {
-        LinkedStreamingAccount account = connect(Duration.ofMinutes(1));
+        LinkedStreamingAccount account = connect(Duration.ZERO);
         when(trakt.refresh(any(), any()))
                 .thenThrow(new TraktException("Trakt could not be reached while exchanging a token", false));
 

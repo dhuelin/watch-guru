@@ -3,6 +3,8 @@ package com.dhuelin.dev.watchguru.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Duration;
 
 /**
@@ -19,7 +21,9 @@ import java.time.Duration;
  * is on {@code auth.trakt.tv}, everything else on {@code api.trakt.tv}. From
  * 1 February 2027 Trakt may refuse sign-ins that still go through the old
  * hosts. All three addresses are settings, so the next move is a change of
- * configuration.
+ * configuration. An address left empty counts as not set: an environment
+ * variable that exists but is empty would otherwise send the token calls to
+ * whatever the data host is, with no error anywhere.
  *
  * @param clientId     from the Trakt application registration
  * @param clientSecret likewise. Never leaves this service: the apps do not see
@@ -62,6 +66,41 @@ public record TraktProperties(
         @DefaultValue("15s") Duration readTimeout,
         @DefaultValue("watchguru://trakt/callback") String appCallbackUri
 ) {
+
+    public TraktProperties {
+        baseUrl = address("base-url", baseUrl, "https://api.trakt.tv");
+        authBaseUrl = address("auth-base-url", authBaseUrl, "https://auth.trakt.tv");
+        authorizeUrl = address("authorize-url", authorizeUrl, "https://auth.trakt.tv/oauth/authorize");
+    }
+
+    /**
+     * One of the three addresses, without surrounding spaces or a trailing
+     * slash, or the default when nothing was given. Anything that is not an
+     * http(s) address stops the start-up with the setting's name, rather than
+     * failing every Trakt call later with an error about a URI.
+     */
+    private static String address(String setting, String value, String fallback) {
+        String given = value == null ? "" : value.strip();
+        while (given.endsWith("/")) {
+            given = given.substring(0, given.length() - 1);
+        }
+        if (given.isEmpty()) {
+            return fallback;
+        }
+        URI uri;
+        try {
+            uri = new URI(given);
+        } catch (URISyntaxException e) {
+            throw new IllegalArgumentException(
+                    "watch-guru.trakt." + setting + " is not an address: " + given, e);
+        }
+        boolean web = "https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme());
+        if (!web || uri.getHost() == null) {
+            throw new IllegalArgumentException(
+                    "watch-guru.trakt." + setting + " must be an http(s) address, but is: " + given);
+        }
+        return given;
+    }
 
     /** Whether this deployment has been given a Trakt application to act as. */
     public boolean isConfigured() {
