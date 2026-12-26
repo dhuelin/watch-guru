@@ -24,11 +24,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -63,6 +66,8 @@ class LibraryNextEpisodeOverHttpTest {
     private WatchlistItemRepository items;
     @Autowired
     private WatchlistService watchlist;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private AppUser user;
     private String bearer;
@@ -137,6 +142,38 @@ class LibraryNextEpisodeOverHttpTest {
                 .andExpect(jsonPath("$[?(@.title.primaryTitle == '" + second + "')].progress.nextSeasonNumber").value(2))
                 .andExpect(jsonPath("$[?(@.title.primaryTitle == '" + second + "')].progress.nextEpisodeNumber").value(3))
                 .andExpect(jsonPath("$[?(@.title.primaryTitle == '" + caughtUp + "')].progress.nextSeasonNumber").isEmpty());
+    }
+
+    @Test
+    @DisplayName("a Watched series shows the episode that aired since it was finished (#401)")
+    void watchedShowsWhatAiredSince() throws Exception {
+        List<Episode> aired = series("Returned " + System.nanoTime(), WatchStatus.WATCHING);
+        Long titleId = aired.getFirst().getTitle().getId();
+        watchlist.markWatched(user.getId(),
+                items.findByUserIdAndTitleId(user.getId(), titleId).orElseThrow().getId());
+
+        // Just finished: everything aired is ticked, so there is no place.
+        mvc.perform(get("/api/v1/me/watchlist").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("COMPLETED"))
+                .andExpect(jsonPath("$[0].progress.nextSeasonNumber").doesNotExist());
+
+        // Ten days on, the third season has started.
+        jdbc.update("update watchlist_item set completed_at = ? where user_id = ? and title_id = ?",
+                Timestamp.from(Instant.now().minus(10, ChronoUnit.DAYS)), user.getId(), titleId);
+        Episode premiere = episodes.findByTitleIdOrderBySeasonNumberAscEpisodeNumberAsc(titleId).stream()
+                .filter(e -> e.getSeasonNumber() == 3)
+                .findFirst().orElseThrow();
+        premiere.setAirDate(LocalDate.now().minusDays(1));
+        episodes.save(premiere);
+
+        mvc.perform(get("/api/v1/me/watchlist").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("COMPLETED"))
+                .andExpect(jsonPath("$[0].progress.watchedEpisodes").value(6))
+                .andExpect(jsonPath("$[0].progress.airedEpisodes").value(7))
+                .andExpect(jsonPath("$[0].progress.nextSeasonNumber").value(3))
+                .andExpect(jsonPath("$[0].progress.nextEpisodeNumber").value(1));
     }
 
     @Test

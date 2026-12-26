@@ -42,6 +42,17 @@ the library, and every title detail screen.
 statuses compete for attention tells the user nothing; the point of the screen
 is *what am I in the middle of*.
 
+**Watched is not the end of a running series (#401).** `COMPLETED` means
+everything aired so far, so a weekly series somebody is caught up on is
+Watched until its next episode airs. An episode airing does not change the
+status: the series stays under Watched, and the episode that aired since it
+was finished appears in Up Next, on its library row (in place of the check)
+and in a new-episode notification. Watching it leaves the series Watched if
+that was all of it, and moves it to Watching if more is out. Only a series
+with ticked episodes comes back this way; one added straight as Watched by a
+taste swipe stays put. Specials (season 0) never count, for the status as for
+progress.
+
 **Never colour alone.** Every status carries an icon or text label too — for
 colour-blind users, and because a coloured dot with no legend is a puzzle.
 
