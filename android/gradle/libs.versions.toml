@@ -61,7 +61,7 @@ playReview = "2.0.2"
 # 2.4, whose metadata this project's Kotlin 2.1 compiler refuses ("Module was
 # compiled with an incompatible version of Kotlin"). 34.10.0 maps to analytics
 # 23.0.0. Move up together with Kotlin.
-firebaseBom = "34.10.0"
+firebaseBom = "35.3.0"
 # Turns google-services.json into the resources Firebase reads at start-up.
 googleServices = "4.6.0"
 # Crash reports (#326): uploads R8 mapping files of release builds so stack
