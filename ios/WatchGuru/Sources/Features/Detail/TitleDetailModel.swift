@@ -530,8 +530,9 @@ final class TitleDetailModel {
         }
         isMarking = false
         await refreshSeasons()
-        if let streak = await streak() { loggedEpisode?.streak = streak }
+        // Before the streak: the status row should not wait on statistics.
         await refreshEntry()
+        if let streak = await streak() { loggedEpisode?.streak = streak }
     }
 
     /// Whether reviews are being sent; one write at a time.
@@ -623,16 +624,20 @@ final class TitleDetailModel {
     }
 
     /// Re-reads the title for its library entry after episodes were marked
-    /// (#407). The server adds a series to the library with its first mark
-    /// and moves it between Watchlist, Watching and Watched as episodes are
-    /// ticked; without this the screen went on saying "You are not tracking
-    /// this yet." above "1 of 10 episodes".
+    /// (#407). The server moves a series between Watchlist, Watching and
+    /// Watched as episodes are ticked, and from #487 adds it to the library
+    /// with its first mark; without this the screen went on saying "You are
+    /// not tracking this yet." above "1 of 10 episodes".
     ///
-    /// Quiet: a read that fails leaves the screen as it is.
+    /// Quiet: a read that fails leaves the screen as it is. And only if
+    /// nothing else wrote the title meanwhile: a status change, a rating or
+    /// a removal made while this was in flight reloads the title itself, and
+    /// this answer would be the older of the two.
     private func refreshEntry() async {
         guard let shown = state.value,
               Self.entryMayHaveMoved(status: shown.library?.status, progress: progress),
-              let title = try? await client.title(titleId) else { return }
+              let title = try? await client.title(titleId),
+              state.value == shown else { return }
         state = .content(title)
     }
 

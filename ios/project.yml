@@ -181,7 +181,7 @@ targets:
         # "Save Image" in the share sheet of a share card (#420): without this
         # text iOS ends the app the moment it is chosen. Add-only access; the
         # app never reads the photo library.
-        NSPhotoLibraryAddUsageDescription: Watch Guru saves an image you share to your photos only when you choose to.
+        NSPhotoLibraryAddUsageDescription: Lets you save images you share from Watch Guru to your photos.
         # Google's own SKAdNetwork id, so Google can attribute installs from
         # its ads without the advertising identifier.
         SKAdNetworkItems:

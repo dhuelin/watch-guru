@@ -45,7 +45,7 @@ class TitleDetailViewModel @Inject constructor(
     private val offline: OfflineRepository,
     private val services: MyServices,
     private val castRepository: CastRepository,
-    profileEvents: ProfileEvents,
+    private val profileEvents: ProfileEvents,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -224,6 +224,7 @@ class TitleDetailViewModel @Inject constructor(
             // network to refresh from, and the local state already reflects
             // what the user asked for.
             if (result is OfflineRepository.Written.Sent) {
+                libraryChanged()
                 refreshProgress()
                 refreshSeasons()
                 refreshEntry()
@@ -250,6 +251,7 @@ class TitleDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _marking.value = true
             if (offline.markWatchedUpTo(episodeId) is OfflineRepository.Written.Sent) {
+                libraryChanged()
                 refreshProgress()
                 refreshSeasons()
                 refreshEntry()
@@ -278,6 +280,7 @@ class TitleDetailViewModel @Inject constructor(
             val earlier = first?.let { earlierUnwatched(it, all) } ?: 0
             val written = offline.markSeasonWatched(titleId, seasonNumber)
             if (written is OfflineRepository.Written.Sent) {
+                libraryChanged()
                 refreshProgress()
                 refreshSeasons()
                 refreshEntry()
@@ -325,7 +328,10 @@ class TitleDetailViewModel @Inject constructor(
             // The server moved the library entry to Completed with this
             // viewing; re-read it so the status row says so now, not on the
             // next visit.
-            if (_filmLog.value is FilmLog.Logged) load()
+            if (_filmLog.value is FilmLog.Logged) {
+                libraryChanged()
+                load()
+            }
             _marking.value = false
         }
     }
@@ -345,7 +351,10 @@ class TitleDetailViewModel @Inject constructor(
                 providerId = title.providerId,
                 titleType = AddToWatchlist.TitleType.valueOf(title.titleType.value),
             )
-            if (offline.addToLibrary(request, UsageEvent.AddSource.DETAILS) !is OfflineRepository.Written.Failed) load()
+            if (offline.addToLibrary(request, UsageEvent.AddSource.DETAILS) !is OfflineRepository.Written.Failed) {
+                libraryChanged()
+                load()
+            }
             _marking.value = false
         }
     }
@@ -377,7 +386,10 @@ class TitleDetailViewModel @Inject constructor(
                 UsageEvent.MediaType.of(shown?.titleType?.value),
                 wasOnWatchlist = shown?.library?.status?.value == "WATCHLIST",
             )
-            if (written !is OfflineRepository.Written.Failed) load()
+            if (written !is OfflineRepository.Written.Failed) {
+                libraryChanged()
+                load()
+            }
             _marking.value = false
         }
     }
@@ -388,7 +400,10 @@ class TitleDetailViewModel @Inject constructor(
             _marking.value = true
             val type = (_title.value as? UiState.Content)?.value?.let { UsageEvent.MediaType.of(it.titleType.value) }
             val written = offline.updateLibraryItem(itemId, update, type, UsageEvent.AddSource.DETAILS)
-            if (written !is OfflineRepository.Written.Failed) load()
+            if (written !is OfflineRepository.Written.Failed) {
+                libraryChanged()
+                load()
+            }
             _marking.value = false
         }
     }
@@ -471,6 +486,7 @@ class TitleDetailViewModel @Inject constructor(
                 return@launch
             }
 
+            libraryChanged()
             refreshProgress()
             val after = _progress.value
             _loggedEpisode.update { logged ->
@@ -482,8 +498,9 @@ class TitleDetailViewModel @Inject constructor(
             // The episode list as well: its row and its season's "5 of 6"
             // went stale otherwise, beside a progress bar that had moved on.
             refreshSeasons()
-            streak()?.let { streak -> _loggedEpisode.update { it?.copy(streak = streak) } }
+            // Before the streak: the status row should not wait on statistics.
             refreshEntry()
+            streak()?.let { streak -> _loggedEpisode.update { it?.copy(streak = streak) } }
         }
     }
 
@@ -591,19 +608,33 @@ class TitleDetailViewModel @Inject constructor(
     }
 
     /**
+     * Tells the Library and Up Next behind this screen that what they show
+     * has changed. They keep their rows while this screen is open and the
+     * Library has no reload of its own on return, so without this a series
+     * just added, finished or removed here kept its old row there until a
+     * pull to refresh.
+     */
+    private fun libraryChanged() = profileEvents.watchesChanged()
+
+    /**
      * Re-reads the title for its library entry after episodes were marked
-     * (#407). The server adds a series to the library with its first mark and
-     * moves it between Watchlist, Watching and Watched as episodes are
-     * ticked; without this the screen went on offering "Add to library" above
-     * "1 of 10 episodes".
+     * (#407). The server moves a series between Watchlist, Watching and
+     * Watched as episodes are ticked, and from #487 adds it to the library
+     * with its first mark; without this the screen went on offering "Add to
+     * library" above "1 of 10 episodes".
      *
-     * Quiet: a read that fails leaves the screen as it is.
+     * Quiet: a read that fails leaves the screen as it is. And only if
+     * nothing else wrote the title meanwhile: a status change, a rating or a
+     * removal made while this was in flight reloads the title itself, and
+     * this answer would be the older of the two.
      */
     private suspend fun refreshEntry() {
         val shown = _title.value.contentOrNull() ?: return
         if (!entryMayHaveMoved(shown.library?.status, _progress.value)) return
         val result = repository.title(titleId)
-        if (result is ApiResult.Success) _title.value = UiState.Content(result.value)
+        if (result is ApiResult.Success && _title.value.contentOrNull() === shown) {
+            _title.value = UiState.Content(result.value)
+        }
     }
 
     /** An episode just ticked, and how many before it are still unwatched. */

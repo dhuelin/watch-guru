@@ -26,3 +26,24 @@ struct PagedRows<Row> {
         return page.count >= pageSize
     }
 }
+
+extension PagedRows where Row: Sendable {
+    /// Reads a paged list to its end: page 0, then the next, until one is
+    /// not full or `maxPages` have been read.
+    ///
+    /// A page that fails fails the read: half a list is not handed back as
+    /// all of it.
+    static func readAll(
+        pageSize: Int,
+        maxPages: Int,
+        id: (Row) -> Int64,
+        page: (Int) async throws(APIFailure) -> [Row]
+    ) async throws(APIFailure) -> [Row] {
+        var read = PagedRows(pageSize: pageSize)
+        for index in 0..<maxPages {
+            let batch = try await page(index)
+            guard read.add(batch, id: id) else { break }
+        }
+        return read.rows
+    }
+}

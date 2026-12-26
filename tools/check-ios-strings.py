@@ -18,6 +18,11 @@ So this checks the two directions that matter:
 Entries with no literal are reported too, but only as a note: a string may
 legitimately be looked up at runtime by a key the source does not spell out.
 
+It also checks that the texts iOS shows before handing the app something
+private (`USAGE_TEXTS`) are in `ios/project.yml` and in `InfoPlist.xcstrings`.
+Their languages are checked with every other catalogue, by app-ci's
+`check-translations.py`.
+
     python3 tools/check-ios-strings.py
 """
 

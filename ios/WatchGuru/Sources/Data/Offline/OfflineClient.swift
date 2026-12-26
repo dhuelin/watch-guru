@@ -89,12 +89,14 @@ actor OfflineClient {
     ) async throws(APIFailure) -> [WatchlistItemResponse] {
         do {
             let started = generation
-            var read = PagedRows<WatchlistItemResponse>(pageSize: Self.libraryPageSize)
-            for page in 0..<Self.libraryMaxPages {
-                let batch = try await client.library(status: status, page: page, size: Self.libraryPageSize)
-                guard read.add(batch, id: \.id) else { break }
+            // Locals, so the closure below takes nothing of the actor with it.
+            let client = client
+            let size = Self.libraryPageSize
+            let items = try await PagedRows<WatchlistItemResponse>.readAll(
+                pageSize: size, maxPages: Self.libraryMaxPages, id: { $0.id }
+            ) { (page: Int) async throws(APIFailure) -> [WatchlistItemResponse] in
+                try await client.library(status: status, page: page, size: size)
             }
-            let items = read.rows
             // Signed out while this was in flight: hand it back, keep nothing.
             guard generation == started else { return items }
             // Only the unfiltered list is cached: it is what the app opens on,

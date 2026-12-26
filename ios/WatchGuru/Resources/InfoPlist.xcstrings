@@ -8,31 +8,31 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Watch Guru saves an image you share to your photos only when you choose to."
+            "value" : "Lets you save images you share from Watch Guru to your photos."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Watch Guru sichert ein geteiltes Bild nur dann in deinen Fotos, wenn du das wählst."
+            "value" : "Damit kannst du Bilder, die du aus Watch Guru teilst, in deinen Fotos sichern."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Watch Guru guarda una imagen que compartes en tus fotos solo cuando tú lo eliges."
+            "value" : "Te permite guardar en tus fotos las imágenes que compartes desde Watch Guru."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Watch Guru n'enregistre une image partagée dans vos photos que si vous le choisissez."
+            "value" : "Vous permet d'enregistrer dans vos photos les images que vous partagez depuis Watch Guru."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Watch Guru só salva uma imagem compartilhada nas suas fotos quando você escolhe."
+            "value" : "Permite salvar nas suas fotos as imagens que você compartilha do Watch Guru."
           }
         }
       }

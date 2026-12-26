@@ -6,40 +6,72 @@ import WatchGuruAPI
 /// The library is read to its last page, not only its first (#400).
 struct PagedRowsTests {
 
-    /// Reads the pages in turn, as the client does, and says how many were
-    /// asked for.
-    private func read(_ pages: [[Int64]], pageSize: Int = 2) -> (rows: [Int64], asked: Int) {
-        var read = PagedRows<Int64>(pageSize: pageSize)
-        var asked = 0
-        for page in pages {
-            asked += 1
-            let more = read.add(page, id: { $0 })
-            if !more { break }
+    /// Which pages a read asked for, in order.
+    private final class Asked: @unchecked Sendable {
+        var pages: [Int] = []
+    }
+
+    /// Reads `pages` as the server would hand them out, two rows to a page.
+    private func read(
+        _ pages: [[Int64]],
+        maxPages: Int = 10,
+        failingAt failing: Int? = nil,
+        asked: Asked = Asked()
+    ) async throws(APIFailure) -> [Int64] {
+        try await PagedRows<Int64>.readAll(pageSize: 2, maxPages: maxPages, id: { $0 }) {
+            (index: Int) async throws(APIFailure) -> [Int64] in
+            asked.pages.append(index)
+            if index == failing { throw APIFailure.offline }
+            return index < pages.count ? pages[index] : []
         }
-        return (read.rows, asked)
     }
 
-    @Test func aFullPageAsksForTheNext() {
-        let result = read([[1, 2], [3], [9]])
+    @Test func aFullPageAsksForTheNext() async throws {
+        let asked = Asked()
 
-        #expect(result.rows == [1, 2, 3])
-        #expect(result.asked == 2)
+        let rows = try await read([[1, 2], [3], [9]], asked: asked)
+
+        #expect(rows == [1, 2, 3])
+        #expect(asked.pages == [0, 1])
     }
 
-    @Test func anEmptyPageEndsIt() {
+    @Test func anEmptyPageEndsIt() async throws {
         // A library of exactly two full pages: the third comes back empty.
-        let result = read([[1, 2], [3, 4], [], [9]])
+        let asked = Asked()
 
-        #expect(result.rows == [1, 2, 3, 4])
-        #expect(result.asked == 3)
+        let rows = try await read([[1, 2], [3, 4]], asked: asked)
+
+        #expect(rows == [1, 2, 3, 4])
+        #expect(asked.pages == [0, 1, 2])
     }
 
-    @Test func aRowOnTwoPagesIsKeptOnce() {
+    @Test func aRowOnTwoPagesIsKeptOnce() async throws {
         // A title added between two requests moves every row down by one,
         // so the second page starts with the row the first ended on.
-        let result = read([[1, 2], [2, 3], []])
+        let rows = try await read([[1, 2], [2, 3], []])
 
-        #expect(result.rows == [1, 2, 3])
+        #expect(rows == [1, 2, 3])
+    }
+
+    @Test func aPageThatFailsFailsTheRead() async {
+        // Never the first page alone, handed back as the whole library.
+        var failure: APIFailure?
+        do {
+            _ = try await read([[1, 2], [3, 4]], failingAt: 1)
+        } catch {
+            failure = error
+        }
+
+        #expect(failure == .offline)
+    }
+
+    @Test func itStopsAtTheLastPageAllowed() async throws {
+        let asked = Asked()
+
+        let rows = try await read([[1, 2], [3, 4], [5, 6]], maxPages: 2, asked: asked)
+
+        #expect(rows == [1, 2, 3, 4])
+        #expect(asked.pages == [0, 1])
     }
 }
 
