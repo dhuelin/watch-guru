@@ -213,6 +213,7 @@ leave it empty.
 | `TMDB_API_TOKEN` | Without it, search and title detail return 503. The user's own library still works. |
 | `WATCH_GURU_AUTH_AUDIENCES` | **Required.** The OAuth client ids of the apps. Startup fails without it: an empty list would accept any token from Apple or Google, including one minted for a different application. |
 | `WATCH_GURU_AUTH_SESSION_SECRET` | **Required.** At least 32 random bytes, the HMAC key for the access tokens this service signs. Startup fails without it. There is no generated fallback on purpose — one would appear to work, then sign every user out on each restart and reject its own tokens across instances behind a load balancer. Rotating it invalidates every live access token, which is the intended emergency lever; refresh tokens survive, so clients recover on their next refresh. |
+| `WATCH_GURU_AUTH_SESSION_REFRESH_GRACE` | Optional, default `60s`. How long after a refresh the same refresh token is answered once more, for an app that never got the first answer. `0s` turns it off: every repeat then ends the session. See [AUTHENTICATION.md](AUTHENTICATION.md), "A refresh whose answer was lost". |
 | `WATCH_GURU_IMDB_ENABLED` | Off by default, for licensing reasons — see the roadmap. |
 | `WATCH_GURU_NOTIFICATIONS_ENABLED` | On by default, but nothing is delivered — see below. |
 | `WATCH_GURU_PUSH_PROVIDER` | `log` is the only value that exists today. |

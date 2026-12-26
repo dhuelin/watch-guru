@@ -107,14 +107,28 @@ class SessionRepository(
     /**
      * Rotates a refresh token.
      *
-     * Returns null rather than an [ApiResult] because the only caller is
-     * [SessionAuthenticator], which has exactly two outcomes to act on: a new
-     * session, or none.
+     * A [Renewal] rather than an [ApiResult], because the caller,
+     * [SessionAuthenticator], must tell two things apart that an [ApiResult]
+     * blurs: the server refusing the token, which ends the session, and
+     * everything else, which does not (#406).
+     *
+     * Refused means a 401 and nothing else. A 403 or a 404 here would come
+     * from something in between or a wrong address, not from the token being
+     * judged, so they keep the session like any other unexpected answer.
      */
-    suspend fun refresh(refreshToken: String): Tokens? = withContext(io) {
-        when (val result = callForTokens { auth.refreshSession(RefreshSession(refreshToken)) }) {
-            is ApiResult.Success -> result.value
-            is ApiResult.Failure -> null
+    suspend fun refresh(refreshToken: String): Renewal = withContext(io) {
+        var status: Int? = null
+        val result = callForTokens {
+            auth.refreshSession(RefreshSession(refreshToken)).also { status = it.code() }
+        }
+        when (result) {
+            is ApiResult.Success -> Renewal.Renewed(result.value)
+            is ApiResult.Failure -> when {
+                status == 401 -> Renewal.Refused
+                result is ApiResult.Failure.Unauthorised || result is ApiResult.Failure.NotFound ->
+                    Renewal.Unavailable(ApiResult.Failure.Unexpected(status, null))
+                else -> Renewal.Unavailable(result)
+            }
         }
     }
 

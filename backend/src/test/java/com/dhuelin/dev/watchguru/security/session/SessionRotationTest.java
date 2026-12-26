@@ -31,6 +31,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * can never be stolen, but that using a stolen one is detectable and costs the
  * attacker the session. These tests are what make that true rather than
  * intended.
+ *
+ * <p>The other half is the case that is not theft: a refresh whose answer
+ * never reached the app, repeated a moment later (#406). That one keeps the
+ * session, for the grace window and no longer.
  */
 @SpringBootTest
 @Testcontainers
@@ -70,8 +74,8 @@ class SessionRotationTest {
         assertThat(second.accessToken()).isNotBlank();
 
         // The old one is spent, not merely superseded.
-        assertThatThrownBy(() -> sessions.refresh(first.refreshToken()))
-                .isInstanceOf(SessionService.InvalidSessionException.class);
+        assertThat(stored(first).getUsedAt()).isNotNull();
+        assertThat(stored(second).isUsable(Instant.now())).isTrue();
     }
 
     @Test
@@ -79,17 +83,16 @@ class SessionRotationTest {
     void reuseRevokesTheFamily() {
         SessionService.Session first = sessions.start(user, Instant.now());
         SessionService.Session second = sessions.refresh(first.refreshToken());
+        usedLongAgo(first);
 
         // An attacker replays the token they stole before the legitimate client
         // rotated it.
-        assertThatThrownBy(() -> sessions.refresh(first.refreshToken()))
-                .isInstanceOf(SessionService.InvalidSessionException.class);
+        assertRefused(first);
 
         // The legitimate client's current token dies with it. That is the
         // intended trade: both parties are signed out, because there is no way
         // to tell which of them is the thief.
-        assertThatThrownBy(() -> sessions.refresh(second.refreshToken()))
-                .isInstanceOf(SessionService.InvalidSessionException.class);
+        assertRefused(second);
 
         List<RefreshToken> family = refreshTokens.findAll();
         assertThat(family).isNotEmpty();
@@ -97,6 +100,135 @@ class SessionRotationTest {
                 assertThat(token.getRevokedAt()).isNotNull());
         assertThat(family).anySatisfy(token ->
                 assertThat(token.getRevokedReason()).isEqualTo("reuse_detected"));
+    }
+
+    @Test
+    @DisplayName("a refresh repeated right away, because its answer was lost, gets a new pair")
+    void aLostAnswerDoesNotEndTheSession() {
+        SessionService.Session first = sessions.start(user, Instant.now());
+        // Rotated here, but this answer never reaches the app.
+        SessionService.Session lost = sessions.refresh(first.refreshToken());
+
+        // The app still holds the first token and tries again.
+        SessionService.Session again = sessions.refresh(first.refreshToken());
+
+        assertThat(again.refreshToken()).isNotEqualTo(lost.refreshToken());
+        assertThat(again.accessToken()).isNotBlank();
+        assertThat(again.newAccount()).isFalse();
+        // And the session simply goes on from the answer that did arrive.
+        SessionService.Session next = sessions.refresh(again.refreshToken());
+        assertThat(sessions.refresh(next.refreshToken())).isNotNull();
+        assertThat(refreshTokens.findAll()).noneSatisfy(token ->
+                assertThat(token.getRevokedReason()).isEqualTo("reuse_detected"));
+    }
+
+    @Test
+    @DisplayName("a repeat is answered each time while the session has not moved on")
+    void aRepeatIsAnsweredMoreThanOnce() {
+        SessionService.Session first = sessions.start(user, Instant.now());
+        sessions.refresh(first.refreshToken());
+        sessions.refresh(first.refreshToken());
+
+        SessionService.Session third = sessions.refresh(first.refreshToken());
+
+        assertThat(sessions.refresh(third.refreshToken())).isNotNull();
+    }
+
+    @Test
+    @DisplayName("the grace window is counted from the first exchange, not from the last repeat")
+    void repeatsDoNotStretchTheWindow() {
+        SessionService.Session first = sessions.start(user, Instant.now());
+        sessions.refresh(first.refreshToken());
+        sessions.refresh(first.refreshToken());
+
+        // Still the time of the first exchange: a repeat did not move it.
+        // Fifty seconds on, a repeat is answered; twenty more, it is reuse.
+        RefreshToken spent = stored(first);
+        spent.setUsedAt(spent.getUsedAt().minus(50, ChronoUnit.SECONDS));
+        refreshTokens.save(spent);
+        assertThat(sessions.refresh(first.refreshToken())).isNotNull();
+
+        spent = stored(first);
+        spent.setUsedAt(spent.getUsedAt().minus(20, ChronoUnit.SECONDS));
+        refreshTokens.save(spent);
+        assertRefused(first);
+    }
+
+    @Test
+    @DisplayName("the token of the lost answer ends the session if it turns up later")
+    void theLostAnswerIsDeadOnceTheSessionWentOn() {
+        SessionService.Session first = sessions.start(user, Instant.now());
+        SessionService.Session lost = sessions.refresh(first.refreshToken());
+        SessionService.Session again = sessions.refresh(first.refreshToken());
+
+        // Both are good until one is used; the app only ever had `again`.
+        assertThat(stored(lost).isUsable(Instant.now())).isTrue();
+        SessionService.Session next = sessions.refresh(again.refreshToken());
+
+        // Going on with one retires the other...
+        assertThat(stored(lost).getRevokedReason()).isEqualTo("superseded");
+        // ...and whoever presents it now is not the app.
+        assertRefused(lost);
+        assertRefused(next);
+        assertThat(refreshTokens.findAll()).allSatisfy(token ->
+                assertThat(token.getRevokedAt()).isNotNull());
+        assertThat(stored(next).getRevokedReason()).isEqualTo("reuse_detected");
+    }
+
+    @Test
+    @DisplayName("of the two answers to a repeated refresh, only the first one used goes on")
+    void aCopiedTokenUsedInsideTheWindowIsStillFoundOut() {
+        SessionService.Session first = sessions.start(user, Instant.now());
+        // The app refreshes and gets its answer; a copy of the same token is
+        // presented a moment later by somebody else.
+        SessionService.Session apps = sessions.refresh(first.refreshToken());
+        SessionService.Session copys = sessions.refresh(first.refreshToken());
+
+        // Whoever refreshes next goes on...
+        SessionService.Session appsNext = sessions.refresh(apps.refreshToken());
+
+        // ...and the other one's next refresh gives the copy away: both out.
+        assertRefused(copys);
+        assertRefused(appsNext);
+        assertThat(refreshTokens.findAll()).allSatisfy(token ->
+                assertThat(token.getRevokedAt()).isNotNull());
+    }
+
+    @Test
+    @DisplayName("a repeat after the session has moved on is reuse, even inside the window")
+    void aRepeatAfterTheNextRefreshIsReuse() {
+        SessionService.Session first = sessions.start(user, Instant.now());
+        SessionService.Session second = sessions.refresh(first.refreshToken());
+        // The app got its answer and has already used it.
+        SessionService.Session third = sessions.refresh(second.refreshToken());
+
+        assertRefused(first);
+
+        assertRefused(third);
+        assertThat(refreshTokens.findAll()).allSatisfy(token ->
+                assertThat(token.getRevokedAt()).isNotNull());
+    }
+
+    @Test
+    @DisplayName("a repeat does not bring back a session that was signed out")
+    void aRepeatAfterSignOutIsRefused() {
+        SessionService.Session first = sessions.start(user, Instant.now());
+        SessionService.Session second = sessions.refresh(first.refreshToken());
+        sessions.logout(second.refreshToken());
+
+        assertRefused(first);
+        assertThat(refreshTokens.findAll()).noneSatisfy(token ->
+                assertThat(token.isUsable(Instant.now())).isTrue());
+    }
+
+    @Test
+    @DisplayName("a spent token past its own expiry is not answered again")
+    void aRepeatOfAnExpiredTokenIsRefused() {
+        SessionService.Session first = sessions.start(user, Instant.now());
+        sessions.refresh(first.refreshToken());
+        expire(first, Instant.now().minus(1, ChronoUnit.SECONDS));
+
+        assertRefused(first);
     }
 
     @Test
@@ -135,8 +267,7 @@ class SessionRotationTest {
 
         sessions.logout(second.refreshToken());
 
-        assertThatThrownBy(() -> sessions.refresh(second.refreshToken()))
-                .isInstanceOf(SessionService.InvalidSessionException.class);
+        assertRefused(second);
         assertThat(refreshTokens.findAll()).allSatisfy(token ->
                 assertThat(token.getRevokedAt()).isNotNull());
     }
@@ -188,34 +319,97 @@ class SessionRotationTest {
     }
 
     @Test
-    @DisplayName("two refreshes racing with one token never both succeed")
+    @DisplayName("two refreshes racing with one token both get an answer, and only one answer goes on")
     void concurrentRefreshIsSerialised() throws Exception {
         SessionService.Session first = sessions.start(user, Instant.now());
-        CountDownLatch go = new CountDownLatch(1);
 
-        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
-            List<CompletableFuture<Boolean>> attempts = List.of(1, 2).stream()
-                    .map(i -> CompletableFuture.supplyAsync(() -> {
+        // One is the refresh, the other its repeat inside the grace window:
+        // which is which does not matter, and neither ends the session.
+        List<SessionService.Session> answers = race(first.refreshToken(), first.refreshToken());
+        assertThat(answers).hasSize(2);
+        assertThat(answers.get(0).refreshToken()).isNotEqualTo(answers.get(1).refreshToken());
+
+        // Two holders of one token end up with one answer each. The first to
+        // refresh again goes on; the other's next refresh ends the session.
+        SessionService.Session next = sessions.refresh(answers.get(0).refreshToken());
+        assertRefused(answers.get(1));
+        assertRefused(next);
+        assertThat(refreshTokens.findAll()).allSatisfy(token ->
+                assertThat(token.getRevokedAt()).isNotNull());
+    }
+
+    @Test
+    @DisplayName("the two answers of a repeated refresh, raced against each other, never both go on")
+    void concurrentAnswersOfOneRefreshAreSerialised() throws Exception {
+        SessionService.Session first = sessions.start(user, Instant.now());
+        SessionService.Session one = sessions.refresh(first.refreshToken());
+        SessionService.Session two = sessions.refresh(first.refreshToken());
+
+        // Without one refresh at a time per family, both would read the other
+        // as unused and both would go on: two live sessions from one sign-in.
+        List<SessionService.Session> answers = race(one.refreshToken(), two.refreshToken());
+
+        assertThat(answers).hasSize(1);
+        // The loser's attempt is reuse, so the winner's new token goes too.
+        assertThat(refreshTokens.findAll()).allSatisfy(token ->
+                assertThat(token.getRevokedAt()).isNotNull());
+    }
+
+    @Test
+    @DisplayName("a refresh racing a sign-out never leaves a usable token behind")
+    void refreshRacingSignOut() throws Exception {
+        for (int round = 0; round < 5; round++) {
+            SessionService.Session session = sessions.start(user, Instant.now());
+            CountDownLatch go = new CountDownLatch(1);
+
+            try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+                CompletableFuture<Void> refresh = CompletableFuture.runAsync(() -> {
+                    await(go);
+                    try {
+                        sessions.refresh(session.refreshToken());
+                    } catch (SessionService.InvalidSessionException signedOutFirst) {
+                        // Fine: the sign-out won.
+                    }
+                }, pool);
+                CompletableFuture<Void> signOut = CompletableFuture.runAsync(() -> {
+                    await(go);
+                    sessions.logout(session.refreshToken());
+                }, pool);
+                go.countDown();
+                CompletableFuture.allOf(refresh, signOut).join();
+            }
+
+            assertThat(refreshTokens.findAll()).noneSatisfy(token ->
+                    assertThat(token.isUsable(Instant.now())).isTrue());
+        }
+    }
+
+    /** Presents the tokens at the same moment and returns the answers of those that got one. */
+    private List<SessionService.Session> race(String... presented) {
+        CountDownLatch go = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(presented.length)) {
+            List<CompletableFuture<SessionService.Session>> attempts = List.of(presented).stream()
+                    .map(token -> CompletableFuture.supplyAsync(() -> {
+                        await(go);
                         try {
-                            go.await();
-                            sessions.refresh(first.refreshToken());
-                            return true;
+                            return sessions.refresh(token);
                         } catch (SessionService.InvalidSessionException e) {
-                            return false;
-                        } catch (InterruptedException e) {
-                            throw new IllegalStateException(e);
+                            return null;
                         }
                     }, pool))
                     .toList();
             go.countDown();
-
-            long succeeded = attempts.stream().map(CompletableFuture::join).filter(ok -> ok).count();
-            // Without the row lock both read the token as unused and both win.
-            assertThat(succeeded).isEqualTo(1);
+            return attempts.stream().map(CompletableFuture::join).filter(java.util.Objects::nonNull).toList();
         }
-        // And the loser's attempt is what it looks like: reuse, so the family goes.
-        assertThat(refreshTokens.findAll()).allSatisfy(token ->
-                assertThat(token.getRevokedAt()).isNotNull());
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test
@@ -235,9 +429,24 @@ class SessionRotationTest {
     }
 
     private void expire(SessionService.Session session, Instant at) {
-        RefreshToken stored = refreshTokens.findByTokenHash(SessionService.hash(session.refreshToken()))
-                .orElseThrow();
+        RefreshToken stored = stored(session);
         stored.setExpiresAt(at);
         refreshTokens.save(stored);
+    }
+
+    private RefreshToken stored(SessionService.Session session) {
+        return refreshTokens.findByTokenHash(SessionService.hash(session.refreshToken())).orElseThrow();
+    }
+
+    /** Moves the token's exchange out of the grace window, as if time had passed. */
+    private void usedLongAgo(SessionService.Session session) {
+        RefreshToken stored = stored(session);
+        stored.setUsedAt(Instant.now().minus(5, ChronoUnit.MINUTES));
+        refreshTokens.save(stored);
+    }
+
+    private void assertRefused(SessionService.Session session) {
+        assertThatThrownBy(() -> sessions.refresh(session.refreshToken()))
+                .isInstanceOf(SessionService.InvalidSessionException.class);
     }
 }

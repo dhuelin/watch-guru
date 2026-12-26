@@ -45,7 +45,7 @@ interface AuthenticationApi {
     /**
      * POST api/v1/auth/refresh
      * Exchange a refresh token for a new session
-     * Rotates the refresh token. The presented token is invalidated, and presenting it a second time revokes the entire session.
+     * Rotates the refresh token. The presented token is invalidated. Presenting it again within a short time, for an answer that was lost, returns a new pair; presenting it later, or after the session has moved on, revokes the entire session. Only a 401 means the session has ended.
      * Responses:
      *  - 200: OK
      *

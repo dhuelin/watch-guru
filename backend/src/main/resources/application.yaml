@@ -102,6 +102,10 @@ watch-guru:
       access-ttl: 15m
       # The session length as the user experiences it.
       refresh-ttl: 30d
+      # How long after a refresh the same token is answered once more, for an
+      # app that never got the first answer (connection lost, app closed).
+      # 0s turns it off: every repeat then ends the session.
+      refresh-grace: ${WATCH_GURU_AUTH_SESSION_REFRESH_GRACE:60s}
   tmdb:
     base-url: https://api.themoviedb.org/3
     image-base-url: https://image.tmdb.org/t/p

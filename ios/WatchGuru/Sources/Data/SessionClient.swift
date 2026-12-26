@@ -123,14 +123,52 @@ actor SessionClient {
 
     /// Rotates a refresh token.
     ///
-    /// The presented token stops working the moment this succeeds, so the
-    /// result must be stored before the next call goes out.
-    func refresh(refreshToken: String) async throws(APIFailure) -> Tokens {
-        try await run {
-            try await AuthenticationAPI.refreshSession(
+    /// The presented token is spent the moment this succeeds, so the result
+    /// must be stored before the next call goes out.
+    ///
+    /// A ``Renewal`` rather than a thrown ``APIFailure``, because the caller
+    /// must tell two things apart that a failure blurs: the server refusing the
+    /// token, which ends the session, and everything else, which does not
+    /// (#406).
+    func refresh(refreshToken: String) async -> Renewal {
+        do {
+            let response = try await AuthenticationAPI.refreshSession(
                 refreshSession: RefreshSession(refreshToken: refreshToken),
-                apiConfiguration: $0
+                apiConfiguration: configuration
             )
+            // expiresIn is converted here, against the moment the response
+            // arrived; see `run`.
+            return .renewed(Tokens(
+                accessToken: response.accessToken,
+                refreshToken: response.refreshToken,
+                expiresIn: response.expiresIn
+            ))
+        } catch let error as ErrorResponse {
+            return SessionClient.renewal(for: error)
+        } catch let error as URLError {
+            return .unavailable(WatchGuruClient.failure(for: error))
+        } catch {
+            return .unavailable(.unexpected(status: nil, message: error.localizedDescription))
+        }
+    }
+
+    /// What a failed refresh says about the session.
+    ///
+    /// Refused means a 401 and nothing else. Any other status (a 5xx while the
+    /// server restarts, a 429, a 403 or 404 from something in between) is an
+    /// answer nobody expected, not the server judging the token. It is never
+    /// ``APIFailure/upstream`` either: that is about the catalogue, which a
+    /// refresh does not touch.
+    static func renewal(for error: ErrorResponse) -> Renewal {
+        switch error {
+        case .error(let status, _, _, let underlying):
+            // A transport failure arrives wrapped, with a status that means
+            // nothing.
+            if let transport = underlying as? URLError {
+                return .unavailable(WatchGuruClient.failure(for: transport))
+            }
+            if status == 401 { return .refused }
+            return .unavailable(.unexpected(status: status, message: nil))
         }
     }
 
@@ -174,4 +212,16 @@ actor SessionClient {
             throw .unexpected(status: nil, message: error.localizedDescription)
         }
     }
+}
+
+/// What a renewal of the session came to.
+enum Renewal: Equatable, Sendable {
+    case renewed(Tokens)
+    /// The server said no to the refresh token itself (a 401): revoked,
+    /// expired, or presented twice. The user has to sign in again.
+    case refused
+    /// No answer about the token: no connection, a server error, an answer
+    /// that could not be read. The session stays, and the next call tries
+    /// again.
+    case unavailable(APIFailure)
 }

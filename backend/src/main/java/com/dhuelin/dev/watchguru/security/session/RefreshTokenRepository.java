@@ -16,17 +16,49 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
     /**
-     * The same lookup, holding the row until the transaction ends.
-     *
-     * <p>Used by rotation. Without the lock, two refreshes racing with the
-     * same token both read {@code usedAt == null} and both succeed -- a
-     * stolen token raced against its owner yields a working session and the
-     * reuse detection never fires. With it, the second waits, then sees the
-     * token spent and revokes the family.
+     * The family a token belongs to, without loading the token: rotation
+     * takes the family's lock first and reads the token only after that.
+     */
+    @Query("select t.familyId from RefreshToken t where t.tokenHash = :tokenHash")
+    Optional<UUID> findFamilyIdByTokenHash(@Param("tokenHash") String tokenHash);
+
+    /**
+     * The same lookup, holding the row until the transaction ends, so a
+     * sign-out or an account deletion that touches the row waits for a
+     * rotation in progress.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from RefreshToken t where t.tokenHash = :tokenHash")
     Optional<RefreshToken> findByTokenHashForUpdate(@Param("tokenHash") String tokenHash);
+
+    /**
+     * Whether a token issued after this one has been exchanged. Tokens of a
+     * family are issued one after another, so for a spent token this asks
+     * whether the session has moved on past it.
+     */
+    boolean existsByFamilyIdAndIdGreaterThanAndUsedAtIsNotNull(UUID familyId, Long id);
+
+    /**
+     * Retires the family's other tokens that were issued and never exchanged:
+     * the answers of a repeated refresh that did not arrive, or were not kept.
+     * One of them turning up later is treated as reuse.
+     *
+     * <p>Does not clear the persistence context: the caller goes on with the
+     * token it holds, and the rows changed here are never loaded by it.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            update RefreshToken t
+               set t.revokedAt = :now, t.revokedReason = :reason
+             where t.familyId = :familyId
+               and t.id <> :keep
+               and t.usedAt is null
+               and t.revokedAt is null
+            """)
+    int supersedeUnused(@Param("familyId") UUID familyId,
+                        @Param("keep") Long keep,
+                        @Param("now") Instant now,
+                        @Param("reason") String reason);
 
     /**
      * Revokes every unrevoked token in a family.

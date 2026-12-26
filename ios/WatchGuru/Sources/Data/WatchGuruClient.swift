@@ -12,27 +12,38 @@ import WatchGuruAPI
 actor WatchGuruClient {
 
     private let tokens: TokenStore
-    private let sessions: SessionClient
+
+    /// Exchanges a refresh token for a new session. ``SessionClient/refresh``
+    /// in the app; a closure so a test can answer in its place.
+    private let renew: @Sendable (String) async -> Renewal
     private let configuration: WatchGuruAPIAPIConfiguration
 
     /// The renewal in progress, if any.
     ///
-    /// Refresh tokens rotate, and the backend treats a token presented twice as
-    /// theft and revokes the whole session. Two calls that 401 at the same
-    /// moment must therefore produce one renewal, not two — so the second joins
-    /// the first rather than starting its own. The check-and-set is safe
-    /// because it runs without an `await` between reading and writing, so the
-    /// actor cannot interleave another task in the middle.
-    private var renewal: Task<Tokens, Error>?
+    /// Refresh tokens rotate, and two renewals with one token get two answers
+    /// of which only one can go on: the other ends the session at its next
+    /// renewal. Two calls that 401 at the same moment must therefore produce
+    /// one renewal, not two — so the second joins the first rather than
+    /// starting its own. The check-and-set is safe because it runs without an
+    /// `await` between reading and writing, so the actor cannot interleave
+    /// another task in the middle.
+    private var renewal: Task<Renewal, Never>?
 
     /// Called when the refresh token is refused. Not transient: it means
     /// revoked, expired, or detected as reused, and the user must sign in
     /// again.
     private var onSessionLost: (@Sendable () -> Void)?
 
-    init(baseURL: URL, tokens: TokenStore, sessions: SessionClient? = nil) {
+    /// - Parameter renew: answers a renewal in place of `sessions`; for tests.
+    init(
+        baseURL: URL,
+        tokens: TokenStore,
+        sessions: SessionClient? = nil,
+        renew: (@Sendable (String) async -> Renewal)? = nil
+    ) {
         self.tokens = tokens
-        self.sessions = sessions ?? SessionClient(baseURL: baseURL)
+        let sessions = sessions ?? SessionClient(baseURL: baseURL)
+        self.renew = renew ?? { await sessions.refresh(refreshToken: $0) }
         // A configuration of our own rather than the shared singleton, so tests
         // and previews can hold several clients without fighting over global
         // state.
@@ -63,18 +74,23 @@ actor WatchGuruClient {
 
     /// Renews the session, joining a renewal already under way.
     ///
+    /// Only a refusal ends the session (#406). A renewal that could not be
+    /// made (no connection, a server error, an answer that cannot be read)
+    /// says nothing about the token: the session is kept, so a deploy or a
+    /// short outage does not sign out everyone who opens the app just then.
+    ///
     /// - Parameter presented: the refresh token the caller believes is current.
     ///   If the store has moved on, another call already renewed and this one
     ///   takes that result instead of spending a second, rotated token.
-    private func renewSession(presented: String) async -> Tokens? {
+    private func renewSession(presented: String) async -> Renewal {
         if let existing = renewal {
-            return try? await existing.value
+            return await existing.value
         }
         if let current = tokens.tokens(), current.refreshToken != presented {
-            // Renewed while this call was in flight. `renewedSession` already
-            // catches this by the access token sent (#389); kept as a defence,
-            // since spending a rotated refresh token twice revokes the session.
-            return current
+            // Renewed while this call was in flight. `recover` already catches
+            // this by the access token sent (#389); kept as a defence, since
+            // spending a rotated refresh token twice can end the session.
+            return .renewed(current)
         }
 
         // Saved inside the task, before anyone awaiting it resumes (#389).
@@ -82,40 +98,62 @@ actor WatchGuruClient {
         // run first, read the old access token back from the store and retry
         // with it: a second 401, and at launch, when every screen's first call
         // is refused at once, Up Next's error page.
-        let task = Task { [sessions, tokens] () throws -> Tokens in
-            let renewed = try await sessions.refresh(refreshToken: presented)
+        let task = Task { [renew, tokens] () -> Renewal in
+            let outcome = await renew(presented)
             // Signed out while the renewal was on the way: the answer must
             // not sign them back in.
-            if tokens.tokens()?.refreshToken == presented { tokens.save(renewed) }
-            return renewed
+            if case .renewed(let renewed) = outcome, tokens.tokens()?.refreshToken == presented {
+                tokens.save(renewed)
+            }
+            return outcome
         }
         renewal = task
         defer { renewal = nil }
 
-        guard let renewed = try? await task.value else {
+        let outcome = await task.value
+        // Only the session that was refused is lost, not one the user started
+        // while the renewal was on its way.
+        if outcome == .refused, tokens.tokens()?.refreshToken == presented {
             tokens.clear()
             // Whoever signs in next must not inherit this user's Friends status.
             forgetSocialStatus()
             onSessionLost?()
-            return nil
         }
-        return renewed
+        return outcome
     }
 
-    /// Whether a failed call is worth retrying after a renewal, and with what.
+    /// What a failed call does next: nil to try it once more, with a session
+    /// that is good again, or the failure to report.
     ///
-    /// Only `.unauthorised`, and only once — a retry that is refused again
-    /// means the fresh token was rejected too, and renewing a second time
-    /// cannot change that.
+    /// Only `.unauthorised` is worth a renewal, and only once — a retry that
+    /// is refused again means the fresh token was rejected too, and renewing a
+    /// second time cannot change that.
     ///
     /// A call refused with an access token that has since been replaced (it
     /// went out before another call's renewal finished) retries with the new
     /// one rather than spending the refresh token again.
+    ///
+    /// Not private, so a test can drive a renewal without a server.
     /// - Parameter sent: the access token the refused call carried.
-    private func renewedSession(after failure: APIFailure, sent: String?) async -> Tokens? {
-        guard case .unauthorised = failure, let current = tokens.tokens() else { return nil }
-        if let sent, current.accessToken != sent { return current }
-        return await renewSession(presented: current.refreshToken)
+    func recover(from failure: APIFailure, sent: String?) async -> APIFailure? {
+        guard case .unauthorised = failure, let current = tokens.tokens() else { return failure }
+        if let sent, current.accessToken != sent { return nil }
+        let outcome = await renewSession(presented: current.refreshToken)
+        return WatchGuruClient.failure(after: outcome, of: failure)
+    }
+
+    /// What a refused call reports once its renewal has answered; nil when it
+    /// can be tried again.
+    ///
+    /// A renewal that could not be made fails the call as what stopped it
+    /// (offline, a server error) and not as a refused session: the screen then
+    /// shows its offline state or tries again, and nothing says "sign in".
+    static func failure(after renewal: Renewal, of refused: APIFailure) -> APIFailure? {
+        switch renewal {
+        case .renewed: return nil
+        case .refused: return refused
+        case .unavailable(let stoppedBy): return stoppedBy
+        }
     }
 
     // MARK: - Profile
@@ -1202,7 +1240,7 @@ actor WatchGuruClient {
         do {
             return try await attempt(operation)
         } catch let failure {
-            guard await renewedSession(after: failure, sent: sent) != nil else { throw failure }
+            if let reported = await recover(from: failure, sent: sent) { throw reported }
             return try await attempt(operation)
         }
     }
@@ -1214,7 +1252,7 @@ actor WatchGuruClient {
         do {
             try await attempt(operation)
         } catch let failure {
-            guard await renewedSession(after: failure, sent: sent) != nil else { throw failure }
+            if let reported = await recover(from: failure, sent: sent) { throw reported }
             try await attempt(operation)
         }
     }

@@ -108,6 +108,6 @@ class FailClosedConfigTest {
                 List.of("app"),
                 true,
                 new AuthProperties.Session(secret, "https://watch-guru.test", "watch-guru-api",
-                        Duration.ofMinutes(15), Duration.ofDays(30)));
+                        Duration.ofMinutes(15), Duration.ofDays(30), Duration.ofSeconds(60)));
     }
 }

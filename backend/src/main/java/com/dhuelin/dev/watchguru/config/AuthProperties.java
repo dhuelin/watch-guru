@@ -61,13 +61,25 @@ public record AuthProperties(
      *                     a stolen access token still works.
      * @param refreshTtl   how long a refresh token is good for; this is the
      *                     real session length as the user experiences it
+     * @param refreshGrace how long after a refresh the same token may be
+     *                     presented once more, for a client that never got the
+     *                     answer. Zero turns that off: every repeat then ends
+     *                     the session.
      */
     public record Session(
             String secret,
             @DefaultValue("https://watch-guru.dev") String issuer,
             @DefaultValue("watch-guru-api") String audience,
             @DefaultValue("15m") Duration accessTtl,
-            @DefaultValue("30d") Duration refreshTtl) {
+            @DefaultValue("30d") Duration refreshTtl,
+            @DefaultValue("60s") Duration refreshGrace) {
+
+        public Session {
+            if (refreshGrace == null || refreshGrace.isNegative()) {
+                throw new IllegalArgumentException(
+                        "watch-guru.auth.session.refresh-grace must be zero or more");
+            }
+        }
     }
 
     /**

@@ -13,7 +13,6 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
@@ -113,24 +112,66 @@ class SessionRepositoryTest {
             Response.success(session("access-2", "refresh-2", expiresIn = 900))
         }))
 
-        val tokens = repository.refresh("refresh-1")
+        val renewal = repository.refresh("refresh-1")
 
         assertEquals("refresh-1", presented)
-        assertEquals("access-2", tokens?.accessToken)
+        val tokens = (renewal as Renewal.Renewed).tokens
+        assertEquals("access-2", tokens.accessToken)
         // The rotated token, not the one presented: storing the old one would
         // spend it twice on the next renewal, which the server reads as theft.
-        assertEquals("refresh-2", tokens?.refreshToken)
+        assertEquals("refresh-2", tokens.refreshToken)
     }
 
     @Test
-    fun `a refused refresh returns null rather than a failure to interpret`() = runTest {
-        // Its only caller is the authenticator, which has two outcomes to act
-        // on: a new session, or none.
+    fun `a 401 from the refresh is the refusal that ends the session`() = runTest {
         val repository = repository(StubAuth(onRefresh = {
             Response.error(401, "".toResponseBody("application/json".toMediaType()))
         }))
 
-        assertNull(repository.refresh("revoked"))
+        assertEquals(Renewal.Refused, repository.refresh("revoked"))
+    }
+
+    @Test
+    fun `no connection during the refresh is not a refusal`() = runTest {
+        // #406: the request may even have arrived and only the answer was
+        // lost. Either way nothing was said about the token.
+        val repository = repository(StubAuth(onRefresh = { throw IOException("timeout") }))
+
+        assertEquals(Renewal.Unavailable(ApiResult.Failure.Offline), repository.refresh("refresh-1"))
+    }
+
+    @Test
+    fun `a server error or a busy server during the refresh is not a refusal`() = runTest {
+        for (status in listOf(500, 502, 503, 429)) {
+            val repository = repository(StubAuth(onRefresh = {
+                Response.error(status, "".toResponseBody("application/json".toMediaType()))
+            }))
+
+            val failure = (repository.refresh("refresh-1") as Renewal.Unavailable).failure
+
+            when (status) {
+                // What the Fly proxy answers while the machine restarts.
+                502, 503 -> assertEquals(ApiResult.Failure.Upstream, failure)
+                else -> assertEquals(status, (failure as ApiResult.Failure.Unexpected).status)
+            }
+        }
+    }
+
+    @Test
+    fun `only a 401 is a refusal, a 403 or a 404 keeps the session`() = runTest {
+        // Neither is the server judging the token: a 403 comes from something
+        // in between, a 404 from a wrong address.
+        for (status in listOf(403, 404)) {
+            val repository = repository(StubAuth(onRefresh = {
+                Response.error(status, "".toResponseBody("application/json".toMediaType()))
+            }))
+
+            assertEquals(
+                "status $status",
+                Renewal.Unavailable(ApiResult.Failure.Unexpected(status, null)),
+                repository.refresh("refresh-1"),
+            )
+        }
     }
 
     @Test

@@ -196,10 +196,18 @@ user per app, and is treated like any other verified address.
 - Send the access token on every request; read it per request rather than
   capturing once, so a sign-in, sign-out or renewal takes effect immediately.
 - On 401, refresh once and retry. Refresh tokens rotate, so **serialise
-  renewals** — two concurrent refreshes spend the same token twice, which is
-  indistinguishable from theft and costs the user their session.
-- If the refresh is itself refused, stop. It is not transient, and the user has
-  to sign in again.
+  renewals** — two concurrent refreshes spend the same token twice, and only
+  one of the two answers can go on (see "A refresh whose answer was lost").
+- If the refresh is itself refused (**401**), stop. It is not transient, and the
+  user has to sign in again.
+- **Only a 401 from the refresh ends the session.** No connection, a timeout, a
+  5xx, a 429 or an answer that cannot be read say nothing about the token: keep
+  both tokens, let the call fail as offline or as an error, and refresh again on
+  the next call. Otherwise a deploy or a database blip signs out everyone who
+  opens the app in that window (#406).
+- Clear the stored session after a refused refresh only if the store still holds
+  the token that was presented: the user may have signed out, or in again, while
+  the refresh was on its way.
 - On sign-out, clear the token **and** the local cache. A shared device must not
   leak the previous user's watch history.
 - Offer account deletion (`DELETE /api/v1/me`) — both app stores require it for
@@ -257,6 +265,32 @@ Presenting a token that has already been exchanged means two parties hold it.
 There is no way to tell which one is legitimate, so the entire family is
 revoked and both are signed out. That is the intended outcome: a stolen refresh
 token is worth at most one refresh, and using it is what reveals the theft.
+
+### A refresh whose answer was lost
+
+One repeat is not theft, and on a phone it is common: the refresh arrived at
+the server, which rotated the token, but the answer never reached the app (the
+connection dropped, or the app was closed before it landed). The app still
+holds the spent token and presents it again.
+
+For `watch-guru.auth.session.refresh-grace` (60 seconds, env
+`WATCH_GURU_AUTH_SESSION_REFRESH_GRACE`; `0s` turns it off) after a token was
+first exchanged, presenting it again is answered with a new pair instead of
+ending the session, as long as nothing issued since has been exchanged. This is
+what Okta calls the grace period for token rotation (0 to 60 seconds there) and
+Auth0 the rotation overlap period.
+
+That leaves more than one unspent token in the family: the one whose answer was
+lost and the one just issued. Only one can go on. The first to be exchanged
+retires the others (`revoked_reason = 'superseded'`), and a superseded token
+presented later is reuse like any other: the family is revoked. So a copied
+token that is used inside the window is still found out, at the next refresh of
+either holder rather than at once. A repeat after the window, or after the
+session has moved on, ends the session as before.
+
+Refreshes of one family run one after another (a Postgres advisory lock on the
+family for the length of the transaction), because these rules read and change
+several rows of a family.
 
 Sign-out revokes the family too, not just the presented token — but families
 are per sign-in, so signing out on the phone leaves the tablet alone.
