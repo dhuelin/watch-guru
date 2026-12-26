@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.tracking;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -71,11 +72,11 @@ class ManualLogReplayTest {
         long seed = System.nanoTime();
         user = users.save(new AppUser("replay-" + seed + "@example.com", "Replay"));
 
-        film = new Title(9_200_000L + seed % 100_000, TitleType.MOVIE, "Sicario " + seed);
+        film = new Title(TestIds.next(), TitleType.MOVIE, "Sicario " + seed);
         film.setRuntimeMinutes(121);
         film = titles.save(film);
 
-        Title series = titles.save(new Title(9_300_000L + seed % 100_000, TitleType.TV_SERIES,
+        Title series = titles.save(new Title(TestIds.next(), TitleType.TV_SERIES,
                 "Andor " + seed));
         Season season = seasons.save(new Season(series, 1));
         Episode created = new Episode(season, 5);

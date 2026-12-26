@@ -43,6 +43,7 @@ class WatchGuruApplicationTests {
                 "availability_check",
                 "device_token",
                 "email_code",
+                "email_code_guard",
                 "episode",
                 "episode_translation",
                 "episode_watch",

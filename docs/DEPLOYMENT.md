@@ -200,6 +200,11 @@ one step in place of the `Roll out` step:
 - run: gcloud run deploy watch-guru --image $IMAGE
 ```
 
+One setting is the host's to give: `WATCH_GURU_RATE_LIMIT_CLIENT_HEADER`, the
+header in which its proxy reports the client's address (`backend/fly.toml`
+sets Fly's). Name one only if the proxy sets it on every request; otherwise
+leave it empty.
+
 ### Required configuration
 
 | Variable | Why |
@@ -211,14 +216,18 @@ one step in place of the `Roll out` step:
 | `WATCH_GURU_IMDB_ENABLED` | Off by default, for licensing reasons — see the roadmap. |
 | `WATCH_GURU_NOTIFICATIONS_ENABLED` | On by default, but nothing is delivered — see below. |
 | `WATCH_GURU_PUSH_PROVIDER` | `log` is the only value that exists today. |
-| `WATCH_GURU_TRAKT_CLIENT_ID` / `_SECRET` | A free [Trakt application](https://trakt.tv/oauth/applications), whose redirect URI must be `<public base url>/api/v1/streaming/trakt/callback`. Without both, connecting Trakt is refused up front rather than after the user has approved — see [`TRAKT.md`](TRAKT.md). |
+| `WATCH_GURU_TRAKT_CLIENT_ID` / `_SECRET` | A free Trakt application ([My Apps](https://developer.trakt.tv/apps)), whose redirect URI must be `<public base url>/api/v1/streaming/trakt/callback`. Without both, connecting Trakt is refused up front rather than after the user has approved — see [`TRAKT.md`](TRAKT.md). The application needs a GitHub account linked to it under My Apps, or Trakt unapproves it. |
+| `WATCH_GURU_TRAKT_AUTHORIZE_URL` / `_AUTH_BASE_URL` / `_BASE_URL` | Optional. Trakt's sign-in page (default `https://auth.trakt.tv/oauth/authorize`), the host of its token calls (default `https://auth.trakt.tv`) and the host of its data calls (default `https://api.trakt.tv`). Set one only when Trakt moves it; see [`TRAKT.md`](TRAKT.md#what-trakt-asks-of-the-application). An empty value counts as not set; anything that is not an http(s) address stops the start-up. The sign-in page has to stay on `trakt.tv` or a host under it: the released apps open nothing else. |
 | `WATCH_GURU_CREDENTIALS_SECRET` | Base64 of at least 32 random bytes (`openssl rand -base64 32`): the AES-GCM key that seals third-party access tokens. No generated fallback, for the same reason as the session secret — a key invented at boot would lose every connection on the next restart, and every user would have to reconnect without being told why. Needed for Trakt and for signing in with Plex; without it both are refused up front. To rotate it, see [`TRAKT.md`](TRAKT.md#rotating-the-key). |
 | `WATCH_GURU_CREDENTIALS_KEY_ID` / `_RETIRED_KEYS` | Which key the secret above is (default `primary`), and older keys kept only to open rows during a rotation, as `id:base64` pairs separated by commas. A malformed entry stops startup, rather than quietly disconnecting everyone whose token it sealed. |
 | `WATCH_GURU_PUBLIC_BASE_URL` | Where this service is reachable from outside, e.g. `https://api.watch-guru.dev`. The media-server webhook URLs and the Trakt OAuth redirect are built from it. Unset, it is derived from the incoming request, which is right in development and wrong behind a proxy that does not forward the original host — and a webhook URL that is wrong in that way fails silently, because Plex reports nothing for a URL that resolves to nothing. |
 | `WATCH_GURU_WEB_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). The same value as the website Worker's `WEB_KEY` secret; with it, public profile pages are rate-limited per visitor instead of all of Cloudflare together. See [`website/README.md`](../website/README.md). |
 | `WATCH_GURU_ADS_ENABLED` | Off by default. `true` lets the apps show their ad banner, read from `/api/v1/app-config` with no release; switch it on by hand once `tools/stats.sh` shows 100 accounts active in 30 days. See [`ADS.md`](ADS.md#switched-on-at-100-users-214). |
-| `WATCH_GURU_MAIL_RESEND_API_KEY` | Needed for email and password sign-in (#213): the Resend API key that sends the sign-up and reset codes. Unset, those mails are only logged (without the code) and nobody can finish signing up. Setup in [`AUTHENTICATION.md`](AUTHENTICATION.md#email-and-password-213). |
+| `WATCH_GURU_MAIL_RESEND_API_KEY` | Needed for email and password sign-in (#213): the Resend API key that sends the sign-up and reset codes. Unset, the sign-up and reset routes answer 404 and the apps hide the option; nothing is mailed or logged. Setup in [`AUTHENTICATION.md`](AUTHENTICATION.md#email-and-password-213). |
 | `WATCH_GURU_MAIL_FROM` | Optional. The sender, default `Watch Guru <no-reply@moonwiselabs.com>`; its domain must be verified in Resend. |
+| `WATCH_GURU_MAIL_CODES_PER_HOUR` / `_PER_DAY` | Optional, at least 1. A ceiling on sign-in mails per hour and per day (UTC); the log has an ERROR line when it is reached. Set both on Fly to fit the Resend plan in use, under its daily quota, and write the plan down here when you do. |
+| `WATCH_GURU_RATE_LIMIT_CLIENT_HEADER` | The header in which the hosting proxy reports the client's address; request budgets for callers without a token are kept per that address. `backend/fly.toml` sets it to `Fly-Client-IP`. Empty (the default), the connection's address is used. Name a header only where the proxy in front sets it on every request. |
+| `WATCH_GURU_RATE_LIMIT_MAIL_PER_HOUR` / `_PER_DAY` | Optional, default 10 and 30: how often one client may ask for a sign-up or reset mail. |
 | `WATCH_GURU_ADMIN_STATS_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). Opens the owner-only usage totals at `/api/v1/admin/stats`, read with `tools/stats.sh`; unset, that endpoint is a 404. See [`ANALYTICS.md`](ANALYTICS.md#reading-the-numbers-322). |
 
 ### Retiring old app versions

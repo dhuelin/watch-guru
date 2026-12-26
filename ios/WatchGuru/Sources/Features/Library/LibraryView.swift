@@ -625,12 +625,14 @@ private struct LibraryPosterCell: View {
                 title: item.title.primaryTitle
             )
             .overlay(alignment: .bottom) {
-                if let progress = item.progress, progress.airedEpisodes > 0, item.status != .completed {
+                if let progress = item.openProgress {
                     ProgressStrip(fraction: Double(progress.watchedEpisodes) / Double(progress.airedEpisodes))
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if item.status == .completed {
+                // Not while a new episode waits (#401): then the strip and
+                // the episode under the poster say where it stands.
+                if item.status == .completed, item.openProgress == nil {
                     Image(systemName: "checkmark.circle.fill")
                         .symbolRenderingMode(.palette)
                         .foregroundStyle(.white, .green) // a11y: glyph on artwork
@@ -713,10 +715,7 @@ private struct LibraryRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var openProgress: SeriesProgress? {
-        guard let progress = item.progress, progress.airedEpisodes > 0, item.status != .completed else { return nil }
-        return progress
-    }
+    private var openProgress: SeriesProgress? { item.openProgress }
 
     @ViewBuilder
     private var middleLine: some View {
@@ -751,7 +750,7 @@ private struct LibraryRow: View {
 
     @ViewBuilder
     private var trailingFact: some View {
-        if item.status == .completed {
+        if item.status == .completed, openProgress == nil {
             Image(systemName: "checkmark.circle.fill")
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(.white, Color.positive)
@@ -826,7 +825,7 @@ private struct LibraryStatusCaption: View {
             // Nil for films, which have no episode progress.
             // Where they are, if a series is under way; the strip on the
             // poster shows how far. Otherwise the count.
-            if let progress = item.progress, item.status != .completed {
+            if let progress = item.progress, item.status != .completed || progress.hasNext {
                 if let next = progress.nextPosition {
                     Text(next.short)
                         .font(.caption2.weight(.semibold))
@@ -855,7 +854,22 @@ private struct CompactLabelStyle: LabelStyle {
     }
 }
 
+extension WatchlistItemResponse {
+    /// The episode progress a row draws: that of a series with something
+    /// aired, unless it is Watched and nothing has aired since. A Watched
+    /// series with a new episode shows it again (#401), in place of its check.
+    /// Nil for a film.
+    var openProgress: SeriesProgress? {
+        guard let progress, progress.airedEpisodes > 0 else { return nil }
+        if status == .completed, !progress.hasNext { return nil }
+        return progress
+    }
+}
+
 extension SeriesProgress {
+    /// Whether the server named an episode to watch next.
+    var hasNext: Bool { nextSeasonNumber != nil && nextEpisodeNumber != nil }
+
     /// Where somebody is in a series, as the episode Up Next offers (#289):
     /// "S2 E5" to read, "Up Next: season 2, episode 5" to hear. Nil when the
     /// server sent none (not being watched, caught up, or an older server).

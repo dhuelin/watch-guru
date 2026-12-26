@@ -14,9 +14,14 @@ final class LibraryModel {
     var filter: WatchlistControllerAPI.Status_listWatchlist? {
         didSet {
             guard filter != oldValue else { return }
-            Task { await load() }
+            // The read for the chip just left stops here: for a large
+            // library it is several requests nobody is waiting for.
+            filterLoad?.cancel()
+            filterLoad = Task { await load() }
         }
     }
+
+    @ObservationIgnored private var filterLoad: Task<Void, Never>?
 
     private let client: WatchGuruClient
     private let offline: OfflineClient
@@ -84,6 +89,14 @@ final class LibraryModel {
         }
     }
 
+    /// Makes a reload still reading pages keep its answer to itself (#400).
+    /// It asked before the change about to be made, so landing after it
+    /// would put a removed row back or undo a new status until the next
+    /// load. The rows on screen are set by the change itself.
+    private func dropLoadInFlight() {
+        loadGeneration += 1
+    }
+
     /// What a refresh that kept the rows leaves once it ends without an
     /// answer: the rows still shown, no longer marked as refreshing. A user
     /// action during the refresh set them already, and they stay.
@@ -99,6 +112,7 @@ final class LibraryModel {
     /// there.
     func remove(_ item: WatchlistItemResponse) async {
         guard let before = state.value else { return }
+        dropLoadInFlight()
         let remaining = before.filter { $0.id != item.id }
         // Empty rather than an empty list, so the screen says the library
         // is empty instead of showing nothing under the chips.
@@ -128,6 +142,7 @@ final class LibraryModel {
         guard let before = state.value, !itemIds.isEmpty else { return false }
         let changing = before.filter { itemIds.contains($0.id) && $0.status != status.itemStatus }
         guard !changing.isEmpty else { return false }
+        dropLoadInFlight()
 
         let after: [WatchlistItemResponse] = before.compactMap { item in
             guard itemIds.contains(item.id) else { return item }
@@ -155,6 +170,7 @@ final class LibraryModel {
     /// Takes several titles out of the library at once.
     func remove(itemIds: Set<Int64>) async {
         guard let before = state.value, !itemIds.isEmpty else { return }
+        dropLoadInFlight()
         let remaining = before.filter { !itemIds.contains($0.id) }
         state = remaining.isEmpty ? .empty : .content(remaining)
 

@@ -11,6 +11,7 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,10 @@ import java.util.Map;
 
 /**
  * Trakt's HTTP API, in the calls this service makes.
+ *
+ * <p>Two hosts (#489): the token calls go to Trakt's sign-in host, the data
+ * calls to its API host. One client serves both, so both carry the headers
+ * that name this application.
  *
  * <p>Everything here is a network call to somebody else's service, so every
  * failure arrives as {@link TraktException} -- one type, whether Trakt was
@@ -77,7 +82,7 @@ public class TraktClient {
     public void revoke(String accessToken) {
         try {
             client.post()
-                    .uri("/oauth/revoke")
+                    .uri(authUri("/oauth/revoke"))
                     .body(Map.of(
                             "token", accessToken,
                             "client_id", properties.clientId(),
@@ -218,18 +223,37 @@ public class TraktClient {
     private TraktResponses.Token token(Map<String, String> body) {
         try {
             TraktResponses.Token token = client.post()
-                    .uri("/oauth/token")
+                    .uri(authUri("/oauth/token"))
                     .body(body)
                     .retrieve()
                     .body(TraktResponses.Token.class);
 
-            if (token == null || token.accessToken() == null) {
-                throw new TraktException("Trakt returned no access token", true);
+            if (token == null || token.accessToken() == null || token.accessToken().isBlank()) {
+                // Not a refusal: Trakt said 200. The next run asks again, and
+                // if the refresh token was spent on this, Trakt says so then.
+                throw new TraktException("Trakt answered a token call without an access token", false);
             }
             return token;
         } catch (RestClientException e) {
-            throw TraktException.from("exchanging a token", e);
+            TraktException failure = TraktException.fromTokenCall(e);
+            if (failure.isApplicationRefused()) {
+                // Every connection fails the same way until this is fixed,
+                // and no user can fix it: make it findable in the log.
+                log.error("{}. Check the Trakt application: client id and secret, the redirect URI "
+                        + "registered for it, and that Trakt still lists it as approved "
+                        + "(docs/TRAKT.md).", failure.getMessage());
+            }
+            throw failure;
         }
+    }
+
+    /**
+     * An address on Trakt's sign-in host. Absolute, so the client's base
+     * address (the API host) is not put in front of it.
+     */
+    private URI authUri(String path) {
+        // No trailing slash to mind: TraktProperties hands the address out without one.
+        return URI.create(properties.authBaseUrl() + path);
     }
 
     /**

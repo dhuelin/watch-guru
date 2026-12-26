@@ -50,6 +50,11 @@ class EmailSignIn(
         @StringRes val notice: Int? = null,
         /** Set once a session arrived, just before the dialog closes. */
         val signedIn: Boolean = false,
+        /**
+         * The server takes no more codes for this address for now, so
+         * neither this code nor a new one can work: both buttons rest.
+         */
+        val codesRefused: Boolean = false,
     ) {
         val trimmedEmail: String get() = email.trim()
         private val digits: String get() = code.filter(Char::isDigit)
@@ -59,10 +64,14 @@ class EmailSignIn(
             get() = !busy && '@' in trimmedEmail && when (step) {
                 Step.SIGN_IN -> password.isNotEmpty()
                 Step.SIGN_UP -> password.codePointCount(0, password.length) >= MIN_LENGTH
-                Step.VERIFY -> digits.length == 6
+                Step.VERIFY -> digits.length == 6 && !codesRefused
                 Step.FORGOT -> true
-                Step.RESET -> digits.length == 6 && password.codePointCount(0, password.length) >= MIN_LENGTH
+                Step.RESET -> digits.length == 6 && !codesRefused &&
+                    password.codePointCount(0, password.length) >= MIN_LENGTH
             }
+
+        /** Whether asking for another code can do anything. */
+        val canResend: Boolean get() = !busy && !codesRefused
     }
 
     private val _state = MutableStateFlow(State())
@@ -70,10 +79,14 @@ class EmailSignIn(
 
     fun onEmail(value: String) = _state.update { it.copy(email = value, error = null) }
 
-    fun onPassword(value: String) = _state.update { it.copy(password = value, error = null) }
+    fun onPassword(value: String) = _state.update {
+        it.copy(password = value, error = if (it.codesRefused) it.error else null)
+    }
 
     /** Digits only, at most six: what a pasted or autofilled code reduces to. */
-    fun onCode(value: String) = _state.update { it.copy(code = value.filter(Char::isDigit).take(6), error = null) }
+    fun onCode(value: String) = _state.update {
+        it.copy(code = value.filter(Char::isDigit).take(6), error = if (it.codesRefused) it.error else null)
+    }
 
     fun show(step: Step) = _state.update {
         it.copy(
@@ -81,6 +94,7 @@ class EmailSignIn(
             password = if (step == Step.SIGN_UP || step == Step.FORGOT) "" else it.password,
             error = null,
             notice = null,
+            codesRefused = false,
         )
     }
 
@@ -93,7 +107,7 @@ class EmailSignIn(
             when (current.step) {
                 Step.SIGN_IN -> session(sessions.signIn(email, current.password))
                 Step.SIGN_UP -> moveOn(sessions.signUp(email, current.password), Step.VERIFY)
-                Step.VERIFY -> session(sessions.verifyEmail(email, current.code))
+                Step.VERIFY -> session(sessions.verifyEmail(email, current.code, current.password))
                 Step.FORGOT -> moveOn(sessions.requestPasswordReset(email), Step.RESET, clearPassword = true)
                 Step.RESET -> session(sessions.resetPassword(email, current.code, current.password))
             }
@@ -103,7 +117,7 @@ class EmailSignIn(
     /** Mails the code again: for signing up with the password still in hand, or for a reset. */
     fun resendCode() {
         val current = _state.value
-        if (current.busy) return
+        if (!current.canResend) return
         _state.update { it.copy(busy = true, error = null, notice = null) }
         scope.launch {
             val result = if (current.step == Step.VERIFY) {
@@ -129,7 +143,14 @@ class EmailSignIn(
                 finish(result.value)
                 _state.update { it.copy(busy = false) }
             }
-            is ApiResult.Failure -> _state.update { it.copy(busy = false, error = message(result, it.step)) }
+            is ApiResult.Failure -> _state.update {
+                it.copy(
+                    busy = false,
+                    error = message(result, it.step),
+                    // Keeps the message up while typing: it is why the buttons rest.
+                    codesRefused = it.codesRefused || refusesCodes(result),
+                )
+            }
         }
     }
 
@@ -141,6 +162,7 @@ class EmailSignIn(
                     step = next,
                     code = "",
                     password = if (clearPassword) "" else it.password,
+                    codesRefused = false,
                 )
                 is ApiResult.Failure -> it.copy(busy = false, error = message(result, it.step))
             }
@@ -166,10 +188,16 @@ class EmailSignIn(
                 } else {
                     R.string.email_signin_error_too_many_attempts
                 }
+                // A new code would not help.
+                "too_many_wrong_codes" -> R.string.email_signin_error_too_many_wrong_codes
                 "account_conflict" -> R.string.email_signin_error_account_conflict
                 else -> R.string.email_signin_error_generic
             }
             else -> R.string.email_signin_error_generic
         }
+
+        /** Whether the server takes no more codes for the address for now. */
+        fun refusesCodes(failure: ApiResult.Failure): Boolean =
+            failure is ApiResult.Failure.Unexpected && failure.message == "too_many_wrong_codes"
     }
 }

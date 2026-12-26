@@ -185,6 +185,12 @@ watch-guru:
     # user has already authorised -- the worst place to find out.
     client-id: ${WATCH_GURU_TRAKT_CLIENT_ID:}
     client-secret: ${WATCH_GURU_TRAKT_CLIENT_SECRET:}
+    # Trakt's two hosts (#489): every OAuth route is on auth.trakt.tv, the
+    # data on api.trakt.tv. Settings, so that the next time Trakt moves one
+    # it is a `fly secrets set` and not a release.
+    base-url: ${WATCH_GURU_TRAKT_BASE_URL:https://api.trakt.tv}
+    auth-base-url: ${WATCH_GURU_TRAKT_AUTH_BASE_URL:https://auth.trakt.tv}
+    authorize-url: ${WATCH_GURU_TRAKT_AUTHORIZE_URL:https://auth.trakt.tv/oauth/authorize}
     # Must match the registration exactly. Empty means public-base-url above
     # plus /api/v1/streaming/trakt/callback.
     redirect-uri: ${WATCH_GURU_TRAKT_REDIRECT_URI:}
@@ -227,6 +233,15 @@ watch-guru:
     # translated into for apps running in them. Matches the languages both
     # apps ship; add one here when an app gains it (docs/LOCALISATION.md).
     content-languages: ${WATCH_GURU_CONTENT_LANGUAGES:de,es,fr,pt}
+  rate-limit:
+    # The header in which the hosting proxy reports the client's address;
+    # request budgets for callers without a token are kept per that address.
+    # Empty: the connection's address is used. Name one only where the proxy
+    # in front sets it on every request (fly.toml does, for Fly).
+    client-header: ${WATCH_GURU_RATE_LIMIT_CLIENT_HEADER:}
+    # How often one client may ask for a sign-up or reset mail.
+    mail-per-hour: ${WATCH_GURU_RATE_LIMIT_MAIL_PER_HOUR:10}
+    mail-per-day: ${WATCH_GURU_RATE_LIMIT_MAIL_PER_DAY:30}
   web:
     # Shared with the public web page's Worker (website/, #258), at least 32
     # characters. With it, the Worker's requests are budgeted per visitor
@@ -248,6 +263,10 @@ watch-guru:
     from: ${WATCH_GURU_MAIL_FROM:Watch Guru <no-reply@moonwiselabs.com>}
     # Local development only: log the codes instead of mailing them.
     log-codes: ${WATCH_GURU_MAIL_LOG_CODES:false}
+    # A ceiling on sign-in mails per hour and per day (UTC). The log has an
+    # ERROR line when it is reached.
+    codes-per-hour: ${WATCH_GURU_MAIL_CODES_PER_HOUR:100}
+    codes-per-day: ${WATCH_GURU_MAIL_CODES_PER_DAY:500}
   app-versions:
     # Update prompt (#327). Below minimum an app shows only "Update Watch
     # Guru"; below recommended it suggests updating once per version. Blank:

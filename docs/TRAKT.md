@@ -35,8 +35,9 @@ ever stored, so it is stored the way one should be:
 
 ## Setting it up
 
-1. **Profile → Connect Trakt.** The app opens trakt.tv in a browser rather than
-   a web view, so you can see whose address bar you are typing a password into.
+1. **Profile → Connect Trakt.** The app opens Trakt's sign-in page
+   (auth.trakt.tv) in a browser rather than a web view, so you can see whose
+   address bar you are typing a password into.
 2. Approve. Trakt sends you straight back to the app, which finishes connecting.
 3. History starts arriving within a couple of hours, or immediately if you tap
    **Sync now**.
@@ -128,14 +129,76 @@ Trakt's authorisations expire, and a token that can no longer be renewed shows
 as *Trakt access has expired* with a Connect button — reconnecting keeps the
 cursor, so it resumes rather than re-reading everything.
 
+Anybody who connected before Trakt moved its sign-in sees this once: Trakt's
+guide says "Refresh tokens issued before the recent authentication migration
+can no longer be exchanged", so their next renewal is refused (`invalid_grant`,
+"session not found") and they connect again.
+
 ## What this needs from a deployment
 
 Two settings, both in [`DEPLOYMENT.md`](DEPLOYMENT.md):
 
 - `WATCH_GURU_TRAKT_CLIENT_ID` and `WATCH_GURU_TRAKT_CLIENT_SECRET` from a
-  free [Trakt application registration](https://trakt.tv/oauth/applications),
+  free Trakt application registration ([My Apps](https://developer.trakt.tv/apps)),
   whose redirect URI must be `<public base url>/api/v1/streaming/trakt/callback`.
 - `WATCH_GURU_CREDENTIALS_SECRET`, the key that seals the tokens.
+
+### What Trakt asks of the application
+
+From Trakt's announcement of 19 October 2026
+([trakt-api discussion 1031](https://github.com/trakt/trakt-api/discussions/1031))
+and its [OAuth guide](https://developer.trakt.tv/docs/authentication-oauth),
+read on 26 December 2026:
+
+- **A linked GitHub account, by 1 January 2027.** The owner of the Trakt
+  application links one under My Apps. Without it the application becomes
+  unapproved: its users are logged out of Trakt here and cannot connect again
+  until it is linked.
+- **Sign-in through `auth.trakt.tv`, by 1 February 2027.** Every OAuth route
+  (the page the user approves on, `/oauth/token` for the exchange and the
+  renewal, `/oauth/revoke`) is on `https://auth.trakt.tv`; the data calls stay
+  on `https://api.trakt.tv`. The server uses both since #489. All three
+  addresses are settings (`WATCH_GURU_TRAKT_AUTHORIZE_URL`,
+  `WATCH_GURU_TRAKT_AUTH_BASE_URL`, `WATCH_GURU_TRAKT_BASE_URL`), so a later
+  move needs no release.
+- **PKCE** is recommended by Trakt for apps that sign in on the device. Here
+  the code is exchanged on the server with the client secret, which never
+  reaches the apps. Trakt's guide: "The Client Secret is deprecated for user
+  sign-in and should only be used server to server", which is this case. Its
+  page on creating an app adds "Apps get no Client Secret by default", and
+  that a server which exchanges and renews tokens itself asks for one. Trakt
+  has said rules on PKCE and client secrets will follow, so read the
+  announcement again when they do.
+- **Development or Production.** From Trakt's page on creating an app: "Every
+  app starts as a Development app: you and up to 16 people you invite can sign
+  in". Anybody else can connect only once the application has Production
+  access, which the owner requests under My Apps. Production has a Client ID
+  of its own, so `WATCH_GURU_TRAKT_CLIENT_ID` and `_SECRET` change when it is
+  granted. "Production apps don't accept localhost or custom app schemes" as
+  redirect URIs; the one used here is an https address on the API.
+- **A `User-Agent` that names the application.** The server sends
+  `WatchGuru-Server/<n>` with the web page's address.
+- Trakt limits how many community apps one account can connect. What somebody
+  at that limit sees is not documented.
+
+Whether the GitHub account is linked and which kind of access the application
+has are not recorded here yet (26 December 2026). Write both down, with the
+date, when they are checked.
+
+### Renewal
+
+An access token is "valid for 7 days" and each renewal issues a new refresh
+token, spending the old one. The server renews from six hours before the end,
+which leaves several syncs to get it done, and writes the new pair down before
+using it (three attempts, since no other copy exists).
+
+What a failed renewal shows as depends on what Trakt said:
+
+| Trakt's answer | Shown on the link | What happens next |
+|---|---|---|
+| `invalid_grant`, or a 401 that names no error | *Trakt access has expired* | The user connects again. |
+| No answer, 408, 429, a 5xx, or an answer that cannot be read | *Trakt could not be reached*, and only once the token in hand has ended; until then the sync runs with it | The next sync asks again. |
+| Any other refusal (`invalid_client`, `invalid_request`, 403) | As the row above | Logged at ERROR with what to check: the secret, the registered redirect URI, whether the application is still approved. Reconnecting would not help, so nobody is asked to. |
 
 ### Rotating the key
 

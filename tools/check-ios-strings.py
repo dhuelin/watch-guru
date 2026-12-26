@@ -18,6 +18,11 @@ So this checks the two directions that matter:
 Entries with no literal are reported too, but only as a note: a string may
 legitimately be looked up at runtime by a key the source does not spell out.
 
+It also checks that the texts iOS shows before handing the app something
+private (`USAGE_TEXTS`) are in `ios/project.yml` and in `InfoPlist.xcstrings`.
+Their languages are checked with every other catalogue, by app-ci's
+`check-translations.py`.
+
     python3 tools/check-ios-strings.py
 """
 
@@ -390,8 +395,32 @@ def copy_without_entry(bundle: Bundle, keys: set[str]) -> list[str]:
     return found
 
 
+# Texts iOS shows before it hands the app something private. Without the key
+# in Info.plist the system ends the app at that moment rather than asking, and
+# no build says so: "Save Image" on a share card crashed for this reason (#420).
+USAGE_TEXTS = {
+    "NSUserTrackingUsageDescription": "Apple's tracking prompt before personalised ads",
+    "NSPhotoLibraryAddUsageDescription": "Save Image in the share sheet of a share card",
+}
+PROJECT = ROOT / "ios" / "project.yml"
+INFO_PLIST_CATALOGUE = ROOT / "ios" / "WatchGuru" / "Resources" / "InfoPlist.xcstrings"
+
+
+def missing_usage_texts() -> list[str]:
+    """Usage texts the app needs that the project or its catalogue lacks."""
+    project = PROJECT.read_text(encoding="utf-8")
+    translated = json.loads(INFO_PLIST_CATALOGUE.read_text(encoding="utf-8"))["strings"]
+    problems = []
+    for key, why in USAGE_TEXTS.items():
+        if not re.search(rf"^\s+{key}:\s*\S", project, re.M):
+            problems.append(f"ios/project.yml: no {key} under info.properties ({why}); iOS ends the app without it")
+        if key not in translated:
+            problems.append(f"{INFO_PLIST_CATALOGUE.relative_to(ROOT)}: no entry for {key} ({why})")
+    return problems
+
+
 def main() -> int:
-    problems: list[str] = []
+    problems: list[str] = missing_usage_texts()
     notes: list[str] = []
     summary: list[str] = []
 

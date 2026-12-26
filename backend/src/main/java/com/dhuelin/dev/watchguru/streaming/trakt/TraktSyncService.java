@@ -197,7 +197,22 @@ public class TraktSyncService {
         if (!account.isSyncable()) {
             return Optional.empty();
         }
-        String token = accessToken(account).orElse(null);
+        String token;
+        try {
+            token = connections.accessTokenFor(account).orElse(null);
+        } catch (TraktException e) {
+            log.warn("Could not renew Trakt access for link {}: {}", account.getId(), e.toString());
+            if (!e.isAuthFailure()) {
+                // Trakt did not answer, answered 429 or 5xx, or refused this
+                // deployment's application. Reconnecting fixes none of those,
+                // so nobody is asked to. Whether the refresh token survived
+                // shows at the next run: Trakt refuses a spent one by name.
+                markBroken(account, "Trakt could not be reached. The next sync will try again.");
+                watchlistSync.noteFailure(account);
+                return Optional.empty();
+            }
+            token = null;
+        }
         if (token == null) {
             // The refresh token is spent, revoked, or sealed under a key this
             // deployment no longer holds. All of them mean the same to the
@@ -346,15 +361,6 @@ public class TraktSyncService {
             log.warn("Link {} has an unreadable sync cursor '{}'; reading from the start",
                     account.getId(), cursor);
             return null;
-        }
-    }
-
-    private Optional<String> accessToken(LinkedStreamingAccount account) {
-        try {
-            return connections.accessTokenFor(account);
-        } catch (TraktException e) {
-            log.warn("Could not renew Trakt access for link {}: {}", account.getId(), e.toString());
-            return Optional.empty();
         }
     }
 

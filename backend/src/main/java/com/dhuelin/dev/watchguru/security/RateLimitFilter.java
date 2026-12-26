@@ -18,6 +18,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UriUtils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -61,6 +62,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     /** First match wins, so the specific rules come before the catch-all. */
     private static final List<Rule> RULES = List.of(
+            // Keeping a session alive has its own budget, apart from signing
+            // in: every device renews four times an hour, and a household or
+            // an office shares one address.
+            new Rule("auth-session", HttpMethod.POST, "/api/v1/auth/refresh", 60),
+            new Rule("auth-session", HttpMethod.POST, "/api/v1/auth/logout", 60),
+            // The two routes that send a mail. A person asks for a code once
+            // or twice, so these also have an hour's and a day's budget
+            // (mailBudgets). The confirm route shares the sign-in budget, and
+            // is listed first because its path starts the same.
+            new Rule("auth", HttpMethod.POST, "/api/v1/auth/password/reset/confirm", 20),
+            new Rule("auth-mail", HttpMethod.POST, "/api/v1/auth/password/sign-up", 5),
+            new Rule("auth-mail", HttpMethod.POST, "/api/v1/auth/password/reset", 5),
             new Rule("auth", HttpMethod.POST, "/api/v1/auth/", 20),
             new Rule("webhook", HttpMethod.POST, "/api/v1/webhooks/", 120),
             new Rule("import-preview", HttpMethod.POST, "/api/v1/me/imports/preview", 5),
@@ -93,22 +106,37 @@ public class RateLimitFilter extends OncePerRequestFilter {
     /** The visitor's address as Cloudflare saw it, believed only with the key. */
     static final String WEB_CLIENT_HEADER = "X-Watch-Guru-Web-Client";
     private static final String PUBLIC_PREFIX = "/api/v1/public/";
+    /** The rule whose callers also have budgets over an hour and a day. */
+    private static final String MAIL_RULE = "auth-mail";
+    static final int DEFAULT_MAIL_PER_HOUR = 10;
+    static final int DEFAULT_MAIL_PER_DAY = 30;
 
     private final Clock clock;
     private final boolean enabled;
     private final byte[] webKey;
+    /** The header the platform's proxy puts the client's address in, or null. */
+    private final String clientHeader;
     private final Cache<String, AtomicInteger> counters = Caffeine.newBuilder()
             .expireAfterWrite(WINDOW.multipliedBy(2))
+            .maximumSize(100_000)
+            .build();
+    /** What one caller may ask of the mail routes in an hour and in a day. */
+    private final List<Budget> mailBudgets;
+    private final Cache<String, AtomicInteger> longCounters = Caffeine.newBuilder()
+            .expireAfterWrite(Duration.ofDays(2))
             .maximumSize(100_000)
             .build();
 
     @Autowired
     public RateLimitFilter(ObjectProvider<Clock> clock,
                            @Value("${watch-guru.rate-limit.enabled:true}") boolean enabled,
-                           @Value("${watch-guru.web.key:}") String webKey) {
+                           @Value("${watch-guru.web.key:}") String webKey,
+                           @Value("${watch-guru.rate-limit.client-header:}") String clientHeader,
+                           @Value("${watch-guru.rate-limit.mail-per-hour:10}") int mailPerHour,
+                           @Value("${watch-guru.rate-limit.mail-per-day:30}") int mailPerDay) {
         // Optional because web-layer test slices load filters without the
         // application's configuration classes.
-        this(clock.getIfAvailable(Clock::systemUTC), enabled, webKey);
+        this(clock.getIfAvailable(Clock::systemUTC), enabled, webKey, clientHeader, mailPerHour, mailPerDay);
     }
 
     RateLimitFilter(Clock clock, boolean enabled) {
@@ -116,11 +144,27 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     RateLimitFilter(Clock clock, boolean enabled, String webKey) {
+        this(clock, enabled, webKey, "");
+    }
+
+    RateLimitFilter(Clock clock, boolean enabled, String webKey, String clientHeader) {
+        this(clock, enabled, webKey, clientHeader, DEFAULT_MAIL_PER_HOUR, DEFAULT_MAIL_PER_DAY);
+    }
+
+    RateLimitFilter(Clock clock, boolean enabled, String webKey, String clientHeader,
+                    int mailPerHour, int mailPerDay) {
+        if (mailPerHour < 1 || mailPerDay < 1) {
+            throw new IllegalArgumentException(
+                    "watch-guru.rate-limit.mail-per-hour and mail-per-day must be at least 1");
+        }
+        this.mailBudgets = List.of(
+                new Budget(Duration.ofHours(1), mailPerHour), new Budget(Duration.ofDays(1), mailPerDay));
         this.clock = clock;
         this.enabled = enabled;
         // Shorter than 32 characters counts as unset: a guessable key would
         // let anyone pick their own budget.
         this.webKey = webKey == null || webKey.length() < 32 ? null : webKey.getBytes(StandardCharsets.UTF_8);
+        this.clientHeader = clientHeader == null || clientHeader.isBlank() ? null : clientHeader.strip();
     }
 
     @Override
@@ -132,28 +176,58 @@ public class RateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
-        Rule rule = ruleFor(request.getMethod(), request.getRequestURI());
+        String path = pathOf(request);
+        Rule rule = ruleFor(request.getMethod(), path);
         if (rule == null) {
             chain.doFilter(request, response);
             return;
         }
 
         long nowMillis = clock.millis();
-        long window = nowMillis / WINDOW.toMillis();
-        String key = rule.name() + "|" + callerKey(request) + "|" + window;
-        int count = counters.get(key, k -> new AtomicInteger()).incrementAndGet();
-
-        if (count > rule.perMinute()) {
-            long retryAfter = Math.max(1, ((window + 1) * WINDOW.toMillis() - nowMillis + 999) / 1000);
-            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-            response.setHeader("Retry-After", Long.toString(retryAfter));
-            response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-            response.getWriter().write("""
-                    {"type":"about:blank","title":"Too Many Requests","status":429,\
-                    "detail":"Too many requests. Please wait a moment and try again."}""");
+        String caller = callerKey(request, path);
+        if (isOver(counters, rule.name(), caller, WINDOW, rule.perMinute(), nowMillis, response)) {
             return;
         }
+        if (MAIL_RULE.equals(rule.name())) {
+            for (Budget budget : mailBudgets) {
+                if (isOver(longCounters, rule.name(), caller, budget.window(), budget.limit(), nowMillis, response)) {
+                    return;
+                }
+            }
+        }
         chain.doFilter(request, response);
+    }
+
+    /** Counts this request in the caller's window, and answers 429 when that is one too many. */
+    private static boolean isOver(Cache<String, AtomicInteger> counters, String rule, String caller,
+                                  Duration length, int limit, long nowMillis,
+                                  HttpServletResponse response) throws IOException {
+        long window = nowMillis / length.toMillis();
+        String key = rule + "|" + caller + "|" + length.toMillis() + "|" + window;
+        if (counters.get(key, k -> new AtomicInteger()).incrementAndGet() <= limit) {
+            return false;
+        }
+        long retryAfter = Math.max(1, ((window + 1) * length.toMillis() - nowMillis + 999) / 1000);
+        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+        response.setHeader("Retry-After", Long.toString(retryAfter));
+        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        response.getWriter().write("""
+                {"type":"about:blank","title":"Too Many Requests","status":429,\
+                "detail":"Too many requests. Please wait a moment and try again."}""");
+        return true;
+    }
+
+    /**
+     * The path as routing reads it: decoded once. The rules are matched on
+     * this, so a path means the same here as it does to the controllers.
+     */
+    private static String pathOf(HttpServletRequest request) {
+        String raw = request.getRequestURI();
+        try {
+            return UriUtils.decode(raw, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return raw;
+        }
     }
 
     static Rule ruleFor(String method, String path) {
@@ -167,21 +241,26 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     /**
      * The verified token's subject when there is one, the client address
-     * otherwise. The address is the forwarded one: Fly's proxy sets it, and
-     * {@code server.forward-headers-strategy} makes the container believe it
-     * only from Fly's own private addresses.
+     * otherwise.
+     *
+     * <p>The address is read from the header named by
+     * {@code watch-guru.rate-limit.client-header}, which the hosting proxy
+     * sets ({@code Fly-Client-IP} on Fly, set in {@code fly.toml}). Name one
+     * only where a proxy in front sets it on every request; elsewhere a
+     * caller could send it. Without the header the connection's address is
+     * used.
      *
      * <p>The public web pages are fetched by their Worker, so every visitor
      * arrives from Cloudflare's addresses. When the request carries the
      * Worker's key, the visitor address it names is used instead; without the
      * key that header is ignored, so nobody else can choose their own budget.
      */
-    private String callerKey(HttpServletRequest request) {
+    private String callerKey(HttpServletRequest request, String path) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth instanceof JwtAuthenticationToken jwt && auth.isAuthenticated()) {
             return "u:" + CurrentUserService.namespacedSubject(jwt.getToken());
         }
-        if (webKey != null && request.getRequestURI().startsWith(PUBLIC_PREFIX)) {
+        if (webKey != null && path.startsWith(PUBLIC_PREFIX)) {
             String key = request.getHeader(WEB_KEY_HEADER);
             String client = request.getHeader(WEB_CLIENT_HEADER);
             if (key != null && client != null && !client.isBlank() && client.length() <= 64
@@ -192,25 +271,27 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 }
             }
         }
+        if (clientHeader != null) {
+            String client = request.getHeader(clientHeader);
+            if (client != null && !client.isBlank() && client.length() <= 64) {
+                String address = visitorKey(client.strip());
+                if (address != null) {
+                    return "ip:" + address;
+                }
+            }
+        }
         return "ip:" + request.getRemoteAddr();
     }
-
-    /** A dotted quad, or anything with a colon (Java parses those as IPv6 and never resolves them). */
-    private static final java.util.regex.Pattern IP_LITERAL =
-            java.util.regex.Pattern.compile("(\\d{1,3}\\.){3}\\d{1,3}|[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*");
 
     /**
      * An IPv4 address as is; an IPv6 one by its /64, the block one household
      * or server usually gets, so walking its addresses buys no extra budget.
-     * Null for anything that is not an address literal (checked first, so the
-     * parse never looks a name up).
+     * Null for anything that is not an address literal. Parsed as a literal
+     * only, so no text from a header is ever looked up as a name.
      */
     static String visitorKey(String client) {
-        if (!IP_LITERAL.matcher(client).matches()) {
-            return null;
-        }
         try {
-            java.net.InetAddress address = java.net.InetAddress.getByName(client);
+            java.net.InetAddress address = java.net.InetAddress.ofLiteral(client);
             byte[] bytes = address.getAddress();
             if (bytes.length == 16) {
                 StringBuilder prefix = new StringBuilder("v6:");
@@ -220,11 +301,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 return prefix.toString();
             }
             return address.getHostAddress();
-        } catch (java.net.UnknownHostException e) {
+        } catch (IllegalArgumentException e) {
             return null;
         }
     }
 
     record Rule(String name, HttpMethod method, String pathPrefix, int perMinute) {
+    }
+
+    private record Budget(Duration window, int limit) {
     }
 }

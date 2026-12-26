@@ -37,6 +37,9 @@ public class TraktConnectionService {
 
     private static final Logger log = LoggerFactory.getLogger(TraktConnectionService.class);
 
+    /** How often a renewed pair is written before giving up; see {@link #keep}. */
+    private static final int STORE_ATTEMPTS = 3;
+
     public static final String TRAKT_SLUG = "trakt";
     public static final String CALLBACK_PATH = "/api/v1/streaming/trakt/callback";
 
@@ -221,25 +224,80 @@ public class TraktConnectionService {
      * issues a new refresh token each time, and a refresh whose result was not
      * stored leaves the connection holding a refresh token that has already
      * been spent.
+     *
+     * <p>Not in a transaction of its own, on purpose. The read and the write
+     * each have theirs in the credential store, and the call to Trakt sits
+     * between them: inside one transaction it held a database connection for
+     * as long as Trakt took to answer, and a commit that failed afterwards
+     * lost a pair Trakt had already issued. What is left of that risk is the
+     * write itself failing, which {@link #keep} tries more than once.
+     *
+     * <p>Renewal starts hours before the token ends, so a renewal Trakt
+     * cannot serve just now costs nothing: the token in hand is used for as
+     * long as it is valid, and the next run asks again.
+     *
+     * @throws TraktException when Trakt did not renew it and the token in
+     *                        hand is no use any more; whether to reconnect or
+     *                        to try later is in
+     *                        {@link TraktException#isAuthFailure()}
      */
-    @Transactional
     public Optional<String> accessTokenFor(LinkedStreamingAccount account) {
         Optional<TraktTokens> stored = tokensFor(account);
         if (stored.isEmpty()) {
             return Optional.empty();
         }
         TraktTokens tokens = stored.get();
-        if (!tokens.needsRenewal(clock.instant())) {
+        Instant now = clock.instant();
+        if (!tokens.needsRenewal(now)) {
             return Optional.of(tokens.accessToken());
         }
+        boolean stillValid = tokens.accessToken() != null && !tokens.isExpired(now);
         if (tokens.refreshToken() == null) {
-            return Optional.empty();
+            return stillValid ? Optional.of(tokens.accessToken()) : Optional.empty();
         }
 
-        TraktTokens renewed = TraktTokens.from(
-                trakt.refresh(tokens.refreshToken(), redirectUri(null)), clock.instant());
-        credentials.replace(account.getCredentialRef(), write(renewed));
+        TraktTokens renewed;
+        try {
+            renewed = TraktTokens.from(trakt.refresh(tokens.refreshToken(), redirectUri(null)), clock.instant());
+        } catch (TraktException e) {
+            if (stillValid && !e.isAuthFailure()) {
+                log.info("Trakt did not renew the access of link {} just now ({}); "
+                        + "using the token it has, valid until {}",
+                        account.getId(), e.getMessage(), tokens.expiresAt());
+                return Optional.of(tokens.accessToken());
+            }
+            throw e;
+        }
+        keep(account, renewed);
         return Optional.of(renewed.accessToken());
+    }
+
+    /**
+     * Stores a renewed pair, trying again when the write fails.
+     *
+     * <p>By now Trakt has spent the old refresh token, so this pair is the
+     * only one that works. A database that hiccups once must not cost the
+     * user their connection; one that stays down does, and that is said
+     * loudly, because the next renewal will be refused and the user asked to
+     * connect again.
+     */
+    private void keep(LinkedStreamingAccount account, TraktTokens renewed) {
+        String sealed = write(renewed);
+        for (int attempt = 1; ; attempt++) {
+            try {
+                credentials.replace(account.getCredentialRef(), sealed);
+                return;
+            } catch (RuntimeException e) {
+                if (attempt == STORE_ATTEMPTS) {
+                    log.error("Trakt renewed the access of link {}, but the new tokens could not be "
+                            + "stored after {} attempts. Its old refresh token is spent, so this link "
+                            + "will need connecting again.", account.getId(), attempt, e);
+                    throw e;
+                }
+                log.warn("Could not store the renewed Trakt tokens of link {} (attempt {}): {}",
+                        account.getId(), attempt, e.toString());
+            }
+        }
     }
 
     private Optional<TraktTokens> tokensFor(LinkedStreamingAccount account) {

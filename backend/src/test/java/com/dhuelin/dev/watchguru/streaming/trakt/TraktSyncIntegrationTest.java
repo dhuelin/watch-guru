@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.trakt;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -26,10 +27,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.web.client.HttpClientErrorException;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -41,6 +46,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -99,13 +106,13 @@ class TraktSyncIntegrationTest {
         seed = System.nanoTime();
         user = users.save(new AppUser("trakt-" + seed + "@example.com", "Trakt watcher"));
 
-        film = new Title(7_000_000L + seed % 100_000, TitleType.MOVIE, "Heat " + seed);
+        film = new Title(TestIds.next(), TitleType.MOVIE, "Heat " + seed);
         film.setImdbId("tt" + seed);
         film.setReleaseDate(LocalDate.of(1995, 12, 15));
         film.setRuntimeMinutes(170);
         film = titles.save(film);
 
-        series = new Title(7_100_000L + seed % 100_000, TitleType.TV_SERIES, "Severance " + seed);
+        series = new Title(TestIds.next(), TitleType.TV_SERIES, "Severance " + seed);
         series.setImdbId("tt1" + seed);
         series = titles.save(series);
         Season season = seasons.save(new Season(series, 1));
@@ -244,6 +251,90 @@ class TraktSyncIntegrationTest {
     }
 
     @Test
+    @DisplayName("a token about to expire is renewed, and the new pair is what is kept")
+    void renewsAnExpiringToken() {
+        LinkedStreamingAccount account = connect(Duration.ofMinutes(1));
+        when(trakt.refresh(eq("refresh-token-1"), any()))
+                .thenReturn(new TraktResponses.Token("access-token-2", "refresh-token-2",
+                        Duration.ofDays(7).toSeconds(), 0L, "public", "Bearer"));
+        givenHistory();
+
+        assertThat(sync.sync(account)).isPresent();
+
+        verify(trakt).history(eq("access-token-2"), any(), eq(1));
+        // The pair Trakt issued is the one stored: the old refresh token is spent.
+        assertThat(connections.accessTokenFor(reload(account))).contains("access-token-2");
+        verify(trakt, times(1)).refresh(any(), any());
+    }
+
+    @Test
+    @DisplayName("a renewal Trakt cannot serve just now does not stop the sync while the token still works")
+    void unservedRenewalUsesTheTokenInHand() {
+        LinkedStreamingAccount account = connect(Duration.ofHours(1));
+        when(trakt.refresh(any(), any()))
+                .thenThrow(new TraktException("Trakt could not be reached while exchanging a token", false));
+        givenHistory();
+
+        assertThat(sync.sync(account)).isPresent();
+
+        verify(trakt).history(eq("access-token-1"), any(), eq(1));
+        assertThat(reload(account).getStatus()).isEqualTo(LinkStatus.CONNECTED);
+        assertThat(reload(account).getLastSyncError()).isNull();
+    }
+
+    @Test
+    @DisplayName("a refused application is not the user's to fix: nobody is asked to reconnect")
+    void refusedApplicationIsNotAReconnect() {
+        LinkedStreamingAccount account = connect(Duration.ZERO);
+        when(trakt.refresh(any(), any())).thenThrow(TraktException.fromTokenCall(HttpClientErrorException.create(
+                HttpStatus.BAD_REQUEST, "Bad Request", HttpHeaders.EMPTY,
+                "{\"error\":\"invalid_client\"}".getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8)));
+
+        assertThat(sync.sync(account)).isEmpty();
+
+        assertThat(reload(account).getLastSyncError())
+                .contains("could not be reached").doesNotContain("Connect Trakt again");
+        verify(trakt, never()).history(any(), any(), anyInt());
+    }
+
+    @Test
+    @DisplayName("a renewal Trakt could not serve, the token already dead, is tried again and not reported as expired")
+    void renewalThatCouldNotReachTraktIsNotAnExpiry() {
+        LinkedStreamingAccount account = connect(Duration.ZERO);
+        when(trakt.refresh(any(), any()))
+                .thenThrow(new TraktException("Trakt could not be reached while exchanging a token", false));
+
+        assertThat(sync.sync(account)).isEmpty();
+
+        LinkedStreamingAccount after = reload(account);
+        assertThat(after.getStatus()).isEqualTo(LinkStatus.ERROR);
+        assertThat(after.getLastSyncError()).contains("could not be reached").doesNotContain("Connect Trakt again");
+        verify(trakt, never()).history(any(), any(), anyInt());
+
+        // Trakt is back: the same refresh token still renews, with no reconnect.
+        reset(trakt);
+        when(trakt.refresh(eq("refresh-token-1"), any()))
+                .thenReturn(new TraktResponses.Token("access-token-2", "refresh-token-2",
+                        Duration.ofDays(7).toSeconds(), 0L, "public", "Bearer"));
+        givenHistory();
+
+        assertThat(sync.sync(reload(account))).isPresent();
+        assertThat(reload(account).getStatus()).isEqualTo(LinkStatus.CONNECTED);
+    }
+
+    @Test
+    @DisplayName("a renewal Trakt refuses is reported as needing a reconnect")
+    void refusedRenewalNeedsAReconnect() {
+        LinkedStreamingAccount account = connect(Duration.ofMinutes(1));
+        when(trakt.refresh(any(), any()))
+                .thenThrow(new TraktException("Trakt refused exchanging a token with 400", true));
+
+        assertThat(sync.sync(account)).isEmpty();
+
+        assertThat(reload(account).getLastSyncError()).contains("Connect Trakt again");
+    }
+
+    @Test
     @DisplayName("disconnecting revokes at Trakt first, then forgets the token")
     void disconnectRevokes() {
         LinkedStreamingAccount account = connect();
@@ -272,9 +363,14 @@ class TraktSyncIntegrationTest {
 
     /** Authorises through the real state and credential paths, with Trakt stubbed. */
     private LinkedStreamingAccount connect() {
+        return connect(Duration.ofDays(90));
+    }
+
+    /** As {@link #connect()}, with an access token good for this long. */
+    private LinkedStreamingAccount connect(Duration accessTokenLife) {
         when(trakt.exchange(eq("the-code"), any()))
                 .thenReturn(new TraktResponses.Token("access-token-1", "refresh-token-1",
-                        Duration.ofDays(90).toSeconds(), 0L, "public", "Bearer"));
+                        accessTokenLife.toSeconds(), 0L, "public", "Bearer"));
 
         String state = states.issue(user.getId(), "trakt", Duration.ofMinutes(10));
         return connections.complete(user, state, "the-code", null);

@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.notifications;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
@@ -105,7 +106,7 @@ class NotificationSettingsServiceTest {
     @DisplayName("muting a series is stored; un-muting removes the row rather than storing a yes")
     void mutingAndUnmuting() {
         Title series = titles.save(
-                new Title(6_000_000L + System.nanoTime() % 100_000, TitleType.TV_SERIES, "Muted Series"));
+                new Title(TestIds.next(), TitleType.TV_SERIES, "Muted Series"));
 
         Responses.NotificationSettingsResponse muted = settings.setSeries(alice, series.getId(), false);
         assertThat(muted.series()).singleElement()

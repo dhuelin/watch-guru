@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.imports;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -86,7 +87,7 @@ class TvTimeImportIntegrationTest {
     void setUp() {
         long seed = System.nanoTime();
         user = users.save(new AppUser("tvtime-" + seed + "@example.com", "TV Time"));
-        long base = 7_000_000L + (seed % 100_000) * 10;
+        long base = TestIds.block(10);
 
         // Names made unique per run: matching here must come from the ids,
         // never from a name that happens to be in a shared test database.

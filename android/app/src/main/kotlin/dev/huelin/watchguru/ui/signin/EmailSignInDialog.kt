@@ -232,7 +232,7 @@ private fun Form(state: EmailSignIn.State, flow: EmailSignIn) {
                 Link(R.string.email_signin_to_sign_up) { flow.show(Step.SIGN_UP) }
             }
             Step.SIGN_UP -> Link(R.string.email_signin_to_sign_in) { flow.show(Step.SIGN_IN) }
-            Step.VERIFY, Step.RESET -> Link(R.string.email_signin_resend, enabled = !state.busy) { flow.resendCode() }
+            Step.VERIFY, Step.RESET -> Link(R.string.email_signin_resend, enabled = state.canResend) { flow.resendCode() }
             Step.FORGOT -> Link(R.string.email_signin_back) { flow.show(Step.SIGN_IN) }
         }
     }

@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.notifications;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -17,9 +18,11 @@ import com.dhuelin.dev.watchguru.notifications.service.PushMessage;
 import com.dhuelin.dev.watchguru.notifications.service.PushSender;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.domain.EpisodeWatch;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -30,9 +33,12 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -141,6 +147,10 @@ class NewEpisodeNotifierIntegrationTest {
     private DeviceTokenRepository devices;
     @Autowired
     private NotificationDeliveryRepository deliveries;
+    @Autowired
+    private EpisodeWatchRepository episodeWatches;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private AppUser user;
     private Title series;
@@ -217,6 +227,49 @@ class NewEpisodeNotifierIntegrationTest {
         assertThat(notifier.scanUser(user.getId())).isEqualTo(1);
         assertThat(sender.sent).hasSize(1);
         assertThat(sender.sent.getFirst().body()).isEqualTo("2 new episodes, from S01E01");
+    }
+
+    @Test
+    @DisplayName("a series under Watched announces what aired after it was finished, and nothing from before")
+    void watchedSeriesAnnouncesItsReturn() {
+        // Caught up two days ago: Watched until the next episode airs (#401).
+        finishedTwoDaysAgo();
+        episodeWatches.save(new EpisodeWatch(user, episode(series, 1, 1, today().minusDays(9)), NOW.get()));
+        // Aired on the day it was finished, inside the lookback window: part
+        // of what "Watched" covered, ticked or not.
+        episode(series, 1, 2, today().minusDays(2));
+        episode(series, 1, 3, today());
+
+        assertThat(notifier.scanUser(user.getId())).isEqualTo(1);
+        assertThat(sender.sent).hasSize(1);
+        assertThat(sender.sent.getFirst().body()).isEqualTo("S01E03 · Episode 3");
+    }
+
+    @Test
+    @DisplayName("a series under Watched with nothing ticked stays quiet")
+    void seenButNeverTrackedIsNotAnnounced() {
+        // A taste swipe: "I have seen this", about a series never tracked here.
+        finishedTwoDaysAgo();
+        episode(series, 1, 1, today());
+
+        assertThat(notifier.scanUser(user.getId())).isZero();
+        assertThat(sender.sent).isEmpty();
+    }
+
+    private void finishedTwoDaysAgo() {
+        jdbc.update("update watchlist_item set status = 'COMPLETED', completed_at = ? where user_id = ? and title_id = ?",
+                Timestamp.from(NOW.get().minus(Duration.ofDays(2))), user.getId(), series.getId());
+    }
+
+    @Test
+    @DisplayName("an episode already watched is not news")
+    void watchedEpisodeIsNotAnnounced() {
+        // A media server sync can tick an episode before the hourly scan runs.
+        Episode watched = episode(series, 1, 1, today());
+        episodeWatches.save(new EpisodeWatch(user, watched, NOW.get()));
+
+        assertThat(notifier.scanUser(user.getId())).isZero();
+        assertThat(sender.sent).isEmpty();
     }
 
     @Test
@@ -410,7 +463,7 @@ class NewEpisodeNotifierIntegrationTest {
     @DisplayName("a series in the library but not followed does not notify")
     void onlyFollowedSeries() {
         Title dropped = titles.save(
-                new Title(7_900_000L + System.nanoTime() % 100_000, TitleType.TV_SERIES, "Dropped Series"));
+                new Title(TestIds.next(), TitleType.TV_SERIES, "Dropped Series"));
         items.save(new WatchlistItem(user, dropped, WatchStatus.DROPPED));
         episode(dropped, 1, 1, today());
 

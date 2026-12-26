@@ -1,6 +1,42 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "NSPhotoLibraryAddUsageDescription" : {
+      "comment" : "Shown by iOS the first time someone chooses Save Image in the share sheet of a share card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lets you save images you share from Watch Guru to your photos."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit kannst du Bilder, die du aus Watch Guru teilst, in deinen Fotos sichern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te permite guardar en tus fotos las imágenes que compartes desde Watch Guru."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous permet d'enregistrer dans vos photos les images que vous partagez depuis Watch Guru."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite salvar nas suas fotos as imagens que você compartilha do Watch Guru."
+          }
+        }
+      }
+    },
     "NSUserTrackingUsageDescription" : {
       "comment" : "Apple's tracking prompt (App Tracking Transparency), shown once after Google's consent step.",
       "extractionState" : "manual",

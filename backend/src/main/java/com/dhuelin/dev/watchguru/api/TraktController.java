@@ -35,9 +35,10 @@ import java.util.Optional;
  * reaches either app -- which is also why the OAuth exchange happens on the
  * server: a client secret shipped in two app binaries is not a secret.
  *
- * <p>The flow is: {@code authorize} returns a trakt.tv URL; the app opens it
- * in a browser session; Trakt redirects to the callback, which redirects to
- * the app's own scheme; the app posts the code and state to {@code complete}.
+ * <p>The flow is: {@code authorize} returns a Trakt URL (on auth.trakt.tv);
+ * the app opens it in a browser session; Trakt redirects to the callback,
+ * which redirects to the app's own scheme; the app posts the code and state
+ * to {@code complete}.
  * The last hop is what makes it safe -- see {@link #complete}.
  *
  * <p>Trakt is the integration worth having, because other people solved the
