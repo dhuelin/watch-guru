@@ -35,8 +35,9 @@ ever stored, so it is stored the way one should be:
 
 ## Setting it up
 
-1. **Profile → Connect Trakt.** The app opens trakt.tv in a browser rather than
-   a web view, so you can see whose address bar you are typing a password into.
+1. **Profile → Connect Trakt.** The app opens Trakt's sign-in page
+   (auth.trakt.tv) in a browser rather than a web view, so you can see whose
+   address bar you are typing a password into.
 2. Approve. Trakt sends you straight back to the app, which finishes connecting.
 3. History starts arriving within a couple of hours, or immediately if you tap
    **Sync now**.
@@ -133,9 +134,39 @@ cursor, so it resumes rather than re-reading everything.
 Two settings, both in [`DEPLOYMENT.md`](DEPLOYMENT.md):
 
 - `WATCH_GURU_TRAKT_CLIENT_ID` and `WATCH_GURU_TRAKT_CLIENT_SECRET` from a
-  free [Trakt application registration](https://trakt.tv/oauth/applications),
+  free Trakt application registration ([My Apps](https://developer.trakt.tv/apps)),
   whose redirect URI must be `<public base url>/api/v1/streaming/trakt/callback`.
 - `WATCH_GURU_CREDENTIALS_SECRET`, the key that seals the tokens.
+
+### What Trakt asks of the application
+
+From Trakt's announcement of 19 October 2026
+([trakt-api discussion 1031](https://github.com/trakt/trakt-api/discussions/1031))
+and its [OAuth guide](https://developer.trakt.tv/docs/authentication-oauth),
+read on 26 December 2026:
+
+- **A linked GitHub account, by 1 January 2027.** The owner of the Trakt
+  application links one under My Apps. Without it the application becomes
+  unapproved: its users are logged out of Trakt here and cannot connect again
+  until it is linked.
+- **Sign-in through `auth.trakt.tv`, by 1 February 2027.** Every OAuth route
+  (the page the user approves on, `/oauth/token` for the exchange and the
+  renewal, `/oauth/revoke`) is on `https://auth.trakt.tv`; the data calls stay
+  on `https://api.trakt.tv`. The server uses both since #489. All three
+  addresses are settings (`WATCH_GURU_TRAKT_AUTHORIZE_URL`,
+  `WATCH_GURU_TRAKT_AUTH_BASE_URL`, `WATCH_GURU_TRAKT_BASE_URL`), so a later
+  move needs no release.
+- **PKCE** is recommended by Trakt for apps that sign in on the device. Here
+  the code is exchanged on the server with the client secret, which never
+  reaches the apps; Trakt has said rules on PKCE and client secrets will
+  follow, so read the announcement again when they do.
+- Trakt limits how many community apps one account can connect. Somebody at
+  that limit is refused on Trakt's page, before they come back to the app.
+
+A renewal that Trakt refuses shows as *Trakt access has expired*. One that
+fails because Trakt did not answer (a timeout, 429, a 5xx) shows as *Trakt
+could not be reached* and is tried again on the next sync; nobody is asked to
+reconnect for it.
 
 ### Rotating the key
 

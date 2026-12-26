@@ -221,8 +221,17 @@ public class TraktConnectionService {
      * issues a new refresh token each time, and a refresh whose result was not
      * stored leaves the connection holding a refresh token that has already
      * been spent.
+     *
+     * <p>Not in a transaction of its own, on purpose. The read and the write
+     * each have theirs in the credential store, and the call to Trakt sits
+     * between them: inside one transaction it held a database connection for
+     * as long as Trakt took to answer, and a commit that failed afterwards
+     * lost a pair Trakt had already issued.
+     *
+     * @throws TraktException when Trakt did not renew it; whether to
+     *                        reconnect or to try later is in
+     *                        {@link TraktException#isAuthFailure()}
      */
-    @Transactional
     public Optional<String> accessTokenFor(LinkedStreamingAccount account) {
         Optional<TraktTokens> stored = tokensFor(account);
         if (stored.isEmpty()) {

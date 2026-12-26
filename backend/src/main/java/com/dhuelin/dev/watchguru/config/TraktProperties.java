@@ -14,10 +14,21 @@ import java.time.Duration;
  * already authorised -- the worst place to discover a deployment is not
  * configured.
  *
+ * <p>Trakt serves sign-in and data from two hosts (#489): every OAuth route
+ * (the page the user approves on, the token exchange and renewal, the revoke)
+ * is on {@code auth.trakt.tv}, everything else on {@code api.trakt.tv}. From
+ * 1 February 2027 Trakt may refuse sign-ins that still go through the old
+ * hosts. All three addresses are settings, so the next move is a change of
+ * configuration.
+ *
  * @param clientId     from the Trakt application registration
  * @param clientSecret likewise. Never leaves this service: the apps do not see
  *                     it, which is why the OAuth code is exchanged here rather
  *                     than on the phone
+ * @param baseUrl      where the data calls go (history, watchlist)
+ * @param authBaseUrl  where the token calls go: {@code /oauth/token} and
+ *                     {@code /oauth/revoke} are appended to it
+ * @param authorizeUrl the page the user is sent to, to approve
  * @param redirectUri  where Trakt sends the user back. Must match the
  *                     registration exactly. Left empty it is built from
  *                     {@code watch-guru.plex.public-base-url}, which is the
@@ -41,7 +52,8 @@ public record TraktProperties(
         String clientId,
         String clientSecret,
         @DefaultValue("https://api.trakt.tv") String baseUrl,
-        @DefaultValue("https://trakt.tv/oauth/authorize") String authorizeUrl,
+        @DefaultValue("https://auth.trakt.tv") String authBaseUrl,
+        @DefaultValue("https://auth.trakt.tv/oauth/authorize") String authorizeUrl,
         @DefaultValue("") String redirectUri,
         @DefaultValue("100") int pageSize,
         @DefaultValue("20") int maxPages,

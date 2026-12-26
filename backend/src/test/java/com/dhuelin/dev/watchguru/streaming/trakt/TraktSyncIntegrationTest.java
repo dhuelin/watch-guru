@@ -42,6 +42,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -245,6 +247,60 @@ class TraktSyncIntegrationTest {
     }
 
     @Test
+    @DisplayName("a token about to expire is renewed, and the new pair is what is kept")
+    void renewsAnExpiringToken() {
+        LinkedStreamingAccount account = connect(Duration.ofMinutes(1));
+        when(trakt.refresh(eq("refresh-token-1"), any()))
+                .thenReturn(new TraktResponses.Token("access-token-2", "refresh-token-2",
+                        Duration.ofDays(7).toSeconds(), 0L, "public", "Bearer"));
+        givenHistory();
+
+        assertThat(sync.sync(account)).isPresent();
+
+        verify(trakt).history(eq("access-token-2"), any(), eq(1));
+        // The pair Trakt issued is the one stored: the old refresh token is spent.
+        assertThat(connections.accessTokenFor(reload(account))).contains("access-token-2");
+        verify(trakt, times(1)).refresh(any(), any());
+    }
+
+    @Test
+    @DisplayName("a renewal Trakt could not serve is tried again, not reported as expired")
+    void renewalThatCouldNotReachTraktIsNotAnExpiry() {
+        LinkedStreamingAccount account = connect(Duration.ofMinutes(1));
+        when(trakt.refresh(any(), any()))
+                .thenThrow(new TraktException("Trakt could not be reached while exchanging a token", false));
+
+        assertThat(sync.sync(account)).isEmpty();
+
+        LinkedStreamingAccount after = reload(account);
+        assertThat(after.getStatus()).isEqualTo(LinkStatus.ERROR);
+        assertThat(after.getLastSyncError()).contains("could not be reached").doesNotContain("Connect Trakt again");
+        verify(trakt, never()).history(any(), any(), anyInt());
+
+        // Trakt is back: the same refresh token still renews, with no reconnect.
+        reset(trakt);
+        when(trakt.refresh(eq("refresh-token-1"), any()))
+                .thenReturn(new TraktResponses.Token("access-token-2", "refresh-token-2",
+                        Duration.ofDays(7).toSeconds(), 0L, "public", "Bearer"));
+        givenHistory();
+
+        assertThat(sync.sync(reload(account))).isPresent();
+        assertThat(reload(account).getStatus()).isEqualTo(LinkStatus.CONNECTED);
+    }
+
+    @Test
+    @DisplayName("a renewal Trakt refuses is reported as needing a reconnect")
+    void refusedRenewalNeedsAReconnect() {
+        LinkedStreamingAccount account = connect(Duration.ofMinutes(1));
+        when(trakt.refresh(any(), any()))
+                .thenThrow(new TraktException("Trakt refused exchanging a token with 400", true));
+
+        assertThat(sync.sync(account)).isEmpty();
+
+        assertThat(reload(account).getLastSyncError()).contains("Connect Trakt again");
+    }
+
+    @Test
     @DisplayName("disconnecting revokes at Trakt first, then forgets the token")
     void disconnectRevokes() {
         LinkedStreamingAccount account = connect();
@@ -273,9 +329,14 @@ class TraktSyncIntegrationTest {
 
     /** Authorises through the real state and credential paths, with Trakt stubbed. */
     private LinkedStreamingAccount connect() {
+        return connect(Duration.ofDays(90));
+    }
+
+    /** As {@link #connect()}, with an access token good for this long. */
+    private LinkedStreamingAccount connect(Duration accessTokenLife) {
         when(trakt.exchange(eq("the-code"), any()))
                 .thenReturn(new TraktResponses.Token("access-token-1", "refresh-token-1",
-                        Duration.ofDays(90).toSeconds(), 0L, "public", "Bearer"));
+                        accessTokenLife.toSeconds(), 0L, "public", "Bearer"));
 
         String state = states.issue(user.getId(), "trakt", Duration.ofMinutes(10));
         return connections.complete(user, state, "the-code", null);

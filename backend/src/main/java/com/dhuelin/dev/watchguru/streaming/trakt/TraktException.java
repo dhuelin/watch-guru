@@ -44,6 +44,23 @@ public class TraktException extends RuntimeException {
         return status == LIMIT_REACHED;
     }
 
+    /**
+     * A token exchange or renewal that failed. OAuth refuses a code or a
+     * refresh token that is spent, revoked or unknown with 400
+     * ({@code invalid_grant}), so here that means reconnect, as 401 and 403
+     * do. Anything else (no answer, 429, a 5xx) is Trakt having a bad
+     * moment: the token is as good as it was, and the next run tries again.
+     */
+    static TraktException fromTokenCall(RestClientException cause) {
+        if (cause instanceof RestClientResponseException status) {
+            int code = status.getStatusCode().value();
+            boolean refused = code == 400 || code == 401 || code == 403;
+            return new TraktException(
+                    "Trakt refused exchanging a token with " + code, refused, code, cause);
+        }
+        return new TraktException("Trakt could not be reached while exchanging a token", false, cause);
+    }
+
     static TraktException from(String what, RestClientException cause) {
         if (cause instanceof RestClientResponseException status) {
             int code = status.getStatusCode().value();
