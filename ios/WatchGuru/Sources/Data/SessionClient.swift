@@ -143,12 +143,10 @@ actor SessionClient {
                 refreshToken: response.refreshToken,
                 expiresIn: response.expiresIn
             ))
-        } catch let error as ErrorResponse {
-            return SessionClient.renewal(for: error)
-        } catch let error as URLError {
-            return .unavailable(WatchGuruClient.failure(for: error))
         } catch {
-            return .unavailable(.unexpected(status: nil, message: error.localizedDescription))
+            // The generated call throws `ErrorResponse` and nothing else; a
+            // transport failure arrives wrapped in one.
+            return SessionClient.renewal(for: error)
         }
     }
 
