@@ -9,6 +9,7 @@ import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.CastMemberResponse
 import dev.huelin.watchguru.api.models.EpisodeResponse
+import dev.huelin.watchguru.api.models.LibraryEntry
 import dev.huelin.watchguru.api.models.SeasonResponse
 import dev.huelin.watchguru.api.models.SeasonsResponse
 import dev.huelin.watchguru.api.models.TitleProgress
@@ -225,6 +226,7 @@ class TitleDetailViewModel @Inject constructor(
             if (result is OfflineRepository.Written.Sent) {
                 refreshProgress()
                 refreshSeasons()
+                refreshEntry()
             }
             // Only now, with the write finished: offered any earlier, a quick
             // tap on it would find the screen still busy and mark nothing.
@@ -250,6 +252,7 @@ class TitleDetailViewModel @Inject constructor(
             if (offline.markWatchedUpTo(episodeId) is OfflineRepository.Written.Sent) {
                 refreshProgress()
                 refreshSeasons()
+                refreshEntry()
             }
             _marking.value = false
         }
@@ -277,6 +280,7 @@ class TitleDetailViewModel @Inject constructor(
             if (written is OfflineRepository.Written.Sent) {
                 refreshProgress()
                 refreshSeasons()
+                refreshEntry()
             }
             if (written !is OfflineRepository.Written.Failed && first != null && earlier > 0) {
                 _catchUpOffer.value = CatchUpOffer(episodeId = first.id, code = first.code, earlier = earlier)
@@ -475,7 +479,11 @@ class TitleDetailViewModel @Inject constructor(
                 )
             }
             _marking.value = false
+            // The episode list as well: its row and its season's "5 of 6"
+            // went stale otherwise, beside a progress bar that had moved on.
+            refreshSeasons()
             streak()?.let { streak -> _loggedEpisode.update { it?.copy(streak = streak) } }
+            refreshEntry()
         }
     }
 
@@ -582,10 +590,37 @@ class TitleDetailViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Re-reads the title for its library entry after episodes were marked
+     * (#407). The server adds a series to the library with its first mark and
+     * moves it between Watchlist, Watching and Watched as episodes are
+     * ticked; without this the screen went on offering "Add to library" above
+     * "1 of 10 episodes".
+     *
+     * Quiet: a read that fails leaves the screen as it is.
+     */
+    private suspend fun refreshEntry() {
+        val shown = _title.value.contentOrNull() ?: return
+        if (!entryMayHaveMoved(shown.library?.status, _progress.value)) return
+        val result = repository.title(titleId)
+        if (result is ApiResult.Success) _title.value = UiState.Content(result.value)
+    }
+
     /** An episode just ticked, and how many before it are still unwatched. */
     data class CatchUpOffer(val episodeId: Long, val code: String, val earlier: Int)
 
     companion object {
+        /**
+         * Whether marking episodes can have changed the library entry. Not
+         * for a series being watched with episodes both ticked and left: that
+         * is Watching before and after, and ticking through a season should
+         * not cost a request per episode to learn it.
+         */
+        fun entryMayHaveMoved(status: LibraryEntry.Status?, progress: TitleProgress?): Boolean {
+            if (status != LibraryEntry.Status.WATCHING || progress == null) return true
+            return progress.nextEpisodeId == null || progress.watchedEpisodes == 0
+        }
+
         /**
          * How many aired, unwatched episodes of the main run come before this one.
          *

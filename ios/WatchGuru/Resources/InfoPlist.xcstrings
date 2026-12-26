@@ -1,6 +1,42 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "NSPhotoLibraryAddUsageDescription" : {
+      "comment" : "Shown by iOS the first time someone chooses Save Image in the share sheet of a share card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru saves an image you share to your photos only when you choose to."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru sichert ein geteiltes Bild nur dann in deinen Fotos, wenn du das wählst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru guarda una imagen que compartes en tus fotos solo cuando tú lo eliges."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru n'enregistre une image partagée dans vos photos que si vous le choisissez."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Watch Guru só salva uma imagem compartilhada nas suas fotos quando você escolhe."
+          }
+        }
+      }
+    },
     "NSUserTrackingUsageDescription" : {
       "comment" : "Apple's tracking prompt (App Tracking Transparency), shown once after Google's consent step.",
       "extractionState" : "manual",

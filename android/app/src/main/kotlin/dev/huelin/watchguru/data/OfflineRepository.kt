@@ -59,7 +59,10 @@ class OfflineRepository(
     private val sync = SyncEngine(queue) { mutation -> replay(mutation) }
 
     /**
-     * The library, from the network when possible.
+     * The whole library, from the network when possible.
+     *
+     * Every page, not only the first (#400): the Library filters and selects
+     * from what it holds, so a title on a later page would look lost.
      *
      * A cached answer is returned only for [ApiResult.Failure.Offline]. An
      * upstream error means the backend is up and answering, so its answer --
@@ -68,20 +71,20 @@ class OfflineRepository(
      */
     suspend fun library(
         status: WatchlistControllerApi.StatusListWatchlist? = null,
-        page: Int = 0,
-        size: Int = 20,
     ): ApiResult<List<WatchlistItemResponse>> {
-        val result = network.library(status, page, size)
+        val result = everyPage(LIBRARY_PAGE_SIZE, LIBRARY_MAX_PAGES, WatchlistItemResponse::id) { page ->
+            network.library(status, page, LIBRARY_PAGE_SIZE)
+        }
         if (result is ApiResult.Success) {
-            // Only the unfiltered first page is worth caching: it is what the
-            // app opens on, and caching every filter combination would store
-            // several overlapping copies of the same rows.
-            if (status == null && page == 0) {
+            // Only the unfiltered list is worth caching: it is what the app
+            // opens on, and caching every filter would store several
+            // overlapping copies of the same rows.
+            if (status == null) {
                 cache.put(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer()), result.value)
             }
             return result
         }
-        if (result is ApiResult.Failure.Offline && status == null && page == 0) {
+        if (result is ApiResult.Failure.Offline && status == null) {
             cached(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer()))
                 ?.let { return ApiResult.Success(it) }
         }
@@ -375,3 +378,9 @@ class OfflineRepository(
         data class Failed(val failure: ApiResult.Failure) : Written
     }
 }
+
+/** The server's largest page of the library. */
+private const val LIBRARY_PAGE_SIZE = 100
+
+/** How many pages of it are read: 5,000 titles, well past any import seen so far. */
+private const val LIBRARY_MAX_PAGES = 50
