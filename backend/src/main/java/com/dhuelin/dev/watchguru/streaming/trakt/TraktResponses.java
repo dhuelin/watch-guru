@@ -88,12 +88,16 @@ public final class TraktResponses {
     public record Ids(Long trakt, String slug, String imdb, Long tmdb) {
     }
 
-    /** A page of history, with what the response headers said about paging. */
+    /**
+     * A page of history, with what the response headers said about paging.
+     *
+     * @param pageCount how many pages Trakt said there are for the same
+     *                  question, or 0 when it did not say. For the record
+     *                  only: Trakt's counts are placeholders on some
+     *                  endpoints, so the end of a history is an empty page
+     *                  and nothing else
+     */
     public record HistoryPage(List<HistoryItem> items, int page, int pageCount) {
-
-        public boolean hasMore() {
-            return page < pageCount;
-        }
     }
 
     /**

@@ -37,14 +37,27 @@ import java.time.Duration;
  *                     registration exactly. Left empty it is built from
  *                     {@code watch-guru.plex.public-base-url}, which is the
  *                     same address the Plex webhook uses
- * @param pageSize     history items per request. Trakt's maximum is 1000; 100
- *                     keeps one page small enough that a failure loses little
- *                     and the cursor moves often
- * @param maxPages     pages one sync may read. A first sync of a decade of
- *                     history is tens of thousands of items, and reading it in
- *                     bounded runs means no single run holds a connection open
- *                     for minutes -- the cursor makes the next run continue
- *                     where this one stopped
+ * @param pageSize     history items per request. Trakt's maximum is 250
+ *                     (since June 2026; it returns its own number when asked
+ *                     for more). 100 keeps one page small enough that a
+ *                     failure loses little and the cursor moves often
+ * @param maxPages     pages one round of a sync may read, before it writes
+ *                     down how far it got
+ * @param maxRounds    rounds one sync may run. A first sync of a decade of
+ *                     history is tens of thousands of items and hundreds of
+ *                     titles the catalogue has never held; it is read in
+ *                     rounds with a pause between them, and what the last
+ *                     round did not reach is where the next sync carries on.
+ *                     Sync now runs one round and leaves the rest to a run
+ *                     in the background
+ * @param roundPause   the breath between two rounds, which is what keeps a
+ *                     long history from being one unbroken burst of lookups
+ *                     at the catalogue provider
+ * @param catalogueWait how long a sync waits at a title the catalogue
+ *                     provider cannot be reached for, before it reports the
+ *                     title as not matched and reads on. An outage shorter
+ *                     than this loses nothing; a title the provider fails on
+ *                     for good holds the history up for this long, once
  * @param stateTtl     how long an authorisation started in a browser stays
  *                     redeemable
  * @param appCallbackUri where the callback hands the code and state on to, so
@@ -64,13 +77,21 @@ public record TraktProperties(
         @DefaultValue("10m") Duration stateTtl,
         @DefaultValue("5s") Duration connectTimeout,
         @DefaultValue("15s") Duration readTimeout,
-        @DefaultValue("watchguru://trakt/callback") String appCallbackUri
+        @DefaultValue("watchguru://trakt/callback") String appCallbackUri,
+        @DefaultValue("200") int maxRounds,
+        @DefaultValue("1s") Duration roundPause,
+        @DefaultValue("24h") Duration catalogueWait
 ) {
 
     public TraktProperties {
         baseUrl = address("base-url", baseUrl, "https://api.trakt.tv");
         authBaseUrl = address("auth-base-url", authBaseUrl, "https://auth.trakt.tv");
         authorizeUrl = address("authorize-url", authorizeUrl, "https://auth.trakt.tv/oauth/authorize");
+        if (pageSize < 1 || maxPages < 1 || maxRounds < 1) {
+            // Zero of any of them is a sync that reads nothing and says it is done.
+            throw new IllegalArgumentException("watch-guru.trakt.page-size, max-pages and max-rounds must be "
+                    + "at least 1, but are " + pageSize + ", " + maxPages + " and " + maxRounds);
+        }
     }
 
     /**

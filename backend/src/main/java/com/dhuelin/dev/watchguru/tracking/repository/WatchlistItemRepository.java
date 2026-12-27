@@ -15,7 +15,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-public interface WatchlistItemRepository extends JpaRepository<WatchlistItem, Long> {
+public interface WatchlistItemRepository extends JpaRepository<WatchlistItem, Long>, WatchlistItemLocking {
 
     Optional<WatchlistItem> findByUserIdAndTitleId(Long userId, Long titleId);
 

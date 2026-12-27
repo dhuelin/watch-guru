@@ -97,11 +97,20 @@ public class TraktClient {
     /**
      * One page of watched history, newest first.
      *
-     * @param startAt only viewings at or after this instant, which is how a
-     *                sync continues from where the last one stopped rather
-     *                than re-reading a decade every time
+     * <p>Trakt has no other order, and its pages are counted from the newest
+     * entry, so a page number means something else as soon as a viewing is
+     * added or removed. A caller that reads a long history therefore moves
+     * {@code endAt} down as it goes and asks for the first page again,
+     * rather than asking for page after page.
+     *
+     * @param startAt only viewings at or after this instant, or null for no
+     *                lower limit: how a sync asks for what is new since the
+     *                last one
+     * @param endAt   only viewings up to this instant, or null for no upper
+     *                limit: how a sync reads on, backwards, from where it
+     *                stopped
      */
-    public TraktResponses.HistoryPage history(String accessToken, Instant startAt, int page) {
+    public TraktResponses.HistoryPage history(String accessToken, Instant startAt, Instant endAt, int page) {
         try {
             ResponseEntity<List<TraktResponses.HistoryItem>> response = client.get()
                     .uri(uri -> {
@@ -110,6 +119,9 @@ public class TraktClient {
                                 .queryParam("limit", properties.pageSize());
                         if (startAt != null) {
                             uri.queryParam("start_at", startAt.toString());
+                        }
+                        if (endAt != null) {
+                            uri.queryParam("end_at", endAt.toString());
                         }
                         return uri.build();
                     })
@@ -257,18 +269,19 @@ public class TraktClient {
     }
 
     /**
-     * How many pages there are, from Trakt's own header.
+     * How many pages Trakt says there are, or 0 when it does not say.
      *
-     * <p>One page when the header is missing rather than none: a response
-     * without paging headers is a single page of results, and treating it as
-     * zero would silently drop everything in it.
+     * <p>Not 1 for a missing header: that would read as "this was the last
+     * page", and a long history would end after its first hundred viewings
+     * with nothing to show for it. Unknown, the caller reads on until a page
+     * comes back empty.
      */
     private static int pageCount(HttpHeaders headers) {
         String value = headers.getFirst("X-Pagination-Page-Count");
         try {
-            return value == null ? 1 : Math.max(Integer.parseInt(value.trim()), 1);
+            return value == null ? 0 : Math.max(Integer.parseInt(value.trim()), 1);
         } catch (NumberFormatException e) {
-            return 1;
+            return 0;
         }
     }
 }

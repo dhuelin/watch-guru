@@ -10,6 +10,6 @@ package com.dhuelin.dev.watchguru.provider;
 public class UpstreamUnavailableException extends MetadataProviderException {
 
     public UpstreamUnavailableException(String message) {
-        super(message);
+        super(message, null, true);
     }
 }

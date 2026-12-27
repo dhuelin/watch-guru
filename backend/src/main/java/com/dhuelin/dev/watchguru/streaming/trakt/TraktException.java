@@ -66,6 +66,11 @@ public class TraktException extends RuntimeException {
         return status == LIMIT_REACHED;
     }
 
+    /** Trakt answered 429: this person's requests for the time being are used up. */
+    public boolean isRateLimited() {
+        return status == 429;
+    }
+
     /**
      * A token exchange or renewal that failed.
      *
