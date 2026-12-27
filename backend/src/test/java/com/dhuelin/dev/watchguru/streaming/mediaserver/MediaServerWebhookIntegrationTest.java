@@ -21,6 +21,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
+import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,9 +31,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -79,9 +84,14 @@ class MediaServerWebhookIntegrationTest {
     private SyncRunRepository syncRuns;
     @Autowired
     private StreamingServiceRepository services;
+    @Autowired
+    private WatchlistService watchlist;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private AppUser user;
     private Title series;
+    private Episode inPerpetuity;
     private String seriesName;
 
     /**
@@ -105,7 +115,7 @@ class MediaServerWebhookIntegrationTest {
         Episode episode = new Episode(season, 3);
         episode.setName("In Perpetuity");
         episode.setAirDate(LocalDate.of(2022, 2, 25));
-        episodes.save(episode);
+        inPerpetuity = episodes.save(episode);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -139,6 +149,46 @@ class MediaServerWebhookIntegrationTest {
         assertThat(webhooks.receive(service, token, episodePayload(service, "denis")))
                 .isEqualTo(MediaServerWebhookService.Outcome.DUPLICATE);
         assertThat(eventsOf(user)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("an evening another service already reported is one viewing, not a rewatch")
+    void anotherServiceWasFirst() {
+        String token = connect("plex");
+        // Plex scrobbles to Trakt, and Trakt's sync got here first (#409).
+        watchlist.logEpisodeWatched(user.getId(), inPerpetuity.getId(),
+                Instant.now().minus(40, ChronoUnit.MINUTES), serviceId("trakt"),
+                WatchOrigin.STREAMING_SYNC, "trakt:" + System.nanoTime());
+
+        assertThat(webhooks.receive("plex", token, episodePayload("plex", "denis")))
+                .isEqualTo(MediaServerWebhookService.Outcome.DUPLICATE);
+
+        assertThat(eventsOf(user)).singleElement().satisfies(event -> {
+            assertThat(event.isRewatch()).isFalse();
+            assertThat(event.getStreamingService().getId()).isEqualTo(serviceId("trakt"));
+        });
+        assertThat(runs("plex")).first().satisfies(run -> assertThat(run.getItemsSkipped()).isEqualTo(1));
+    }
+
+    @Test
+    @DisplayName("an episode ticked by hand tonight is that viewing; ticked last week, tonight is a rewatch")
+    void tickedByHandBefore() {
+        String token = connect("plex");
+        watchlist.logEpisodeWatched(user.getId(), inPerpetuity.getId(), null, null, "tick-" + System.nanoTime());
+
+        assertThat(webhooks.receive("plex", token, episodePayload("plex", "denis")))
+                .isEqualTo(MediaServerWebhookService.Outcome.DUPLICATE);
+        assertThat(eventsOf(user)).hasSize(1);
+
+        // The same tick, a week old.
+        Timestamp lastWeek = Timestamp.from(Instant.now().minus(7, ChronoUnit.DAYS));
+        jdbc.update("UPDATE watch_event SET watched_at = ?, created_at = ? WHERE user_id = ?",
+                lastWeek, lastWeek, user.getId());
+
+        assertThat(webhooks.receive("plex", token, episodePayload("plex", "denis")))
+                .isEqualTo(MediaServerWebhookService.Outcome.RECORDED);
+        assertThat(eventsOf(user)).hasSize(2).first()
+                .satisfies(event -> assertThat(event.isRewatch()).isTrue());
     }
 
     @ParameterizedTest(name = "{0}")

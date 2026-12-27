@@ -53,7 +53,8 @@ This is the opposite direction, and the trade is stated plainly in the app:
   episode unmarked, a viewing deleted) is remembered, so no sync, not even a
   full one, brings it back; watching it again on Plex afterwards does count.
   A full sync leaves what is already watched as it is instead of counting it
-  again as a rewatch.
+  again as a rewatch. Every other sync records a viewing once, however many
+  sources report it: see [One viewing, recorded once](#one-viewing-recorded-once).
   Only your own account's viewing is read: on a server you own you are always
   account 1, and a Plex Home member or a friend you share with is not.
   Servers shared *with* you by friends cannot be read; Plex does not let a
@@ -149,6 +150,44 @@ sent them. A media server's `year` on an episode is that episode's air year —
 Breaking Bad's *Ozymandias* says 2013, and the series began in 2008 — and its
 IMDb id is the episode's, where this catalogue holds the series'. Both would
 turn a good match into a wrong one.
+
+## One viewing, recorded once
+
+One evening can reach Watch Guru several times: from Plex, from Trakt because
+Plex scrobbles there, from a file exported by another tracker, and from you
+ticking the episode. Each source names a viewing in its own way, so what a
+sync or an import brings is compared with what is already here on what was
+watched and when (#409):
+
+- **The same viewing, reported twice.** A viewing of the same episode or film
+  within 12 hours of one already recorded is that viewing, whoever recorded
+  it. A row in a file has a day and no time, and the day can be one off (TV
+  Time's dates are UTC, and an episode that ends near midnight is ticked the
+  next day), so for a row it is anything from the day before to the day after.
+- **History about what is already marked.** When another source (you by hand,
+  a file, another linked service) marked the episode or film watched here at
+  or after the time now reported, the report is history about something
+  already marked and adds nothing. People tick an episode after watching it,
+  often days later, and a first sync or an import replays years that were
+  marked long ago under dates of their own. A viewing reported for a time
+  *after* the mark was made is news, and counts as the rewatch it is.
+
+What you log by hand is always recorded. And one source's own history keeps
+its rewatches: two viewings of an episode a year apart in Trakt are two
+viewings here.
+
+So history from a second source fills gaps, as *Full sync* does. What that
+gives up is a rewatch from before the second source was connected, which only
+that source knows: if a file has an episode in 2021 and Trakt has it again in
+2024, and both are brought in today, the one brought in first stands. The two
+cannot be told apart from one viewing noted twice under different dates
+(ticked late, marked "on release day", shifted by a time zone), and doubled
+statistics are the worse mistake. A rewatch you miss can be logged by hand.
+
+Two limits: two files that hold the same viewing under dates more than a day
+apart are still two viewings, since nothing tells one file from another; and
+viewings that were doubled before this rule existed stay until they are
+deleted (#508).
 
 ## Disconnecting
 

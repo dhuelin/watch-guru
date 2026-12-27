@@ -12,6 +12,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.lists.ListStore;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
+import com.dhuelin.dev.watchguru.tracking.service.SameViewing;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -52,6 +53,7 @@ public class ImportWriter {
     private final TitleRepository titles;
     private final EpisodeRepository episodes;
     private final ListStore lists;
+    private final SameViewing sameViewing;
     private final Clock clock;
 
     public ImportWriter(WatchlistService watchlist,
@@ -59,7 +61,9 @@ public class ImportWriter {
                         TitleRepository titles,
                         EpisodeRepository episodes,
                         ListStore lists,
+                        SameViewing sameViewing,
                         Clock clock) {
+        this.sameViewing = sameViewing;
         this.watchlist = watchlist;
         this.items = items;
         this.titles = titles;
@@ -143,6 +147,14 @@ public class ImportWriter {
                 ? LocalDate.now(clock.withZone(user.zone()))
                 : row.row().watchedAt();
         Instant watchedAt = watchedOn.atTime(IMPORTED_TIME_OF_DAY).atZone(user.zone()).toInstant();
+
+        // A file is history, and most of it is often here already: synced
+        // from a service, or ticked by hand since. The same viewing is not
+        // recorded a second time (#409). The rating above still counts.
+        if (sameViewing.inAFile(user.getId(), title.getId(), episode == null ? null : episode.getId(),
+                watchedAt)) {
+            return false;
+        }
 
         if (episode != null) {
             watchlist.logEpisodeWatched(user.getId(), episode.getId(), watchedAt, null,

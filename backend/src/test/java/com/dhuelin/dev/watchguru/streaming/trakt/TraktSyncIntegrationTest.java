@@ -20,6 +20,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
+import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -95,10 +96,13 @@ class TraktSyncIntegrationTest {
     private LinkedStreamingAccountRepository accounts;
     @Autowired
     private StoredCredentialRepository credentials;
+    @Autowired
+    private WatchlistService watchlist;
 
     private AppUser user;
     private Title film;
     private Title series;
+    private Episode inPerpetuity;
     private long seed;
 
     @BeforeEach
@@ -121,7 +125,7 @@ class TraktSyncIntegrationTest {
         Episode episode = new Episode(season, 3);
         episode.setName("In Perpetuity");
         episode.setAirDate(LocalDate.of(2022, 2, 25));
-        episodes.save(episode);
+        inPerpetuity = episodes.save(episode);
     }
 
     @Test
@@ -202,6 +206,29 @@ class TraktSyncIntegrationTest {
         assertThat(second.imported()).isZero();
         assertThat(second.skipped()).isEqualTo(2);
         assertThat(eventsOf(user)).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("history that meets what was ticked by hand adds no rewatch")
+    void historyMeetsWhatWasTickedByHand() {
+        // Tracked by hand for a while, each a few days after the evening
+        // itself; then Trakt is connected and replays the same evenings (#409).
+        watchlist.logEpisodeWatched(user.getId(), inPerpetuity.getId(),
+                Instant.parse("2026-09-14T07:30:00Z"), null, "tick-" + seed);
+        watchlist.logMovieWatched(user.getId(), film.getId(),
+                Instant.parse("2026-09-13T10:00:00Z"), null, "film-" + seed);
+        LinkedStreamingAccount account = connect();
+        givenHistory(movie(11L), episode(12L));
+
+        TraktSyncService.Result result = sync.sync(account).orElseThrow();
+
+        assertThat(result.imported()).isZero();
+        assertThat(result.skipped()).isEqualTo(2);
+        assertThat(result.problems()).isEmpty();
+        assertThat(eventsOf(user)).hasSize(2).allSatisfy(event -> {
+            assertThat(event.getOrigin()).isEqualTo(WatchOrigin.MANUAL);
+            assertThat(event.isRewatch()).isFalse();
+        });
     }
 
     @Test

@@ -149,9 +149,12 @@ public class MediaServerWebhookService {
             StreamingWatchWriter.Outcome outcome = writer.write(account.getUser(), match,
                     account.getStreamingService().getId(), watchedAt);
             if (outcome == StreamingWatchWriter.Outcome.UNWATCHED_BY_USER
-                    || outcome == StreamingWatchWriter.Outcome.ALREADY_WATCHED) {
-                // Cannot happen for a viewing that is happening now, but a
-                // delivery is not the place to argue with the person's choice.
+                    || outcome == StreamingWatchWriter.Outcome.ALREADY_WATCHED
+                    || outcome == StreamingWatchWriter.Outcome.SAME_VIEWING) {
+                // The viewing is already here: another service reported it
+                // first, or the person ticked it (#409). The other two cannot
+                // happen for a viewing that is happening now, but a delivery
+                // is not the place to argue with the person's choice.
                 run.setItemsSkipped(1);
                 run.finish();
                 syncRuns.save(run);

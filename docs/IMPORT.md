@@ -157,6 +157,17 @@ it registers for notifications. Midnight would land on the previous evening for
 anyone west of Greenwich; midday UTC lands on the next day for anyone at
 UTC+13.
 
+## What is already here
+
+A row for a viewing that is already recorded, by a linked service or ticked by
+hand, writes no second viewing: the same day, the day before or the day after
+is the same viewing, and so is any row for an episode or film that another
+source marked watched here on or after the row's day. The same holds inside one file: two
+rows for one episode on adjoining days are one viewing. The row's rating still
+counts, and the import reports the row as skipped. The rule, and what it gives
+up, is in
+[One viewing, recorded once](MEDIA-SERVERS.md#one-viewing-recorded-once).
+
 ## What is not here yet
 
 **Trakt.** It is the highest-value source, and it needs OAuth credentials and

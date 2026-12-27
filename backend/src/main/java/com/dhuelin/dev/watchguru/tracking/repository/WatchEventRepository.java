@@ -272,6 +272,50 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
                                        @Param("refs") Collection<String> refs);
 
     /**
+     * Whether a reported viewing of an episode is already recorded (#409):
+     * one within the window, or a mark by another source made at or after
+     * it. See {@code SameViewing} for the two rules.
+     *
+     * <p>Another source is another kind of source, or another linked
+     * service: a viewing with no service (by hand, from a file) never equals
+     * {@code serviceId}, and is told apart by its kind.
+     *
+     * <p>The title is named beside the episode so that the index on (user,
+     * title) serves this: the one on the episode alone holds everybody's
+     * viewings of it, and a sync asks once for every play it reads.
+     *
+     * @param at        when the reported viewing happened
+     * @param origin    the kind of source that reports it
+     * @param serviceId the linked service that reports it, or an id no
+     *                  service has
+     */
+    @Query("""
+            select count(e) > 0 from WatchEvent e
+            where e.user.id = :userId and e.title.id = :titleId and e.episode.id = :episodeId
+              and (e.watchedAt between :from and :to
+                   or ((e.origin <> :origin or e.streamingService.id <> :serviceId)
+                       and e.createdAt >= :at))
+            """)
+    boolean episodeViewingRecorded(@Param("userId") Long userId, @Param("titleId") Long titleId,
+                                   @Param("episodeId") Long episodeId,
+                                   @Param("from") Instant from, @Param("to") Instant to,
+                                   @Param("at") Instant at, @Param("origin") WatchOrigin origin,
+                                   @Param("serviceId") long serviceId);
+
+    /** As {@link #episodeViewingRecorded}, for a film. */
+    @Query("""
+            select count(e) > 0 from WatchEvent e
+            where e.user.id = :userId and e.title.id = :titleId and e.episode is null
+              and (e.watchedAt between :from and :to
+                   or ((e.origin <> :origin or e.streamingService.id <> :serviceId)
+                       and e.createdAt >= :at))
+            """)
+    boolean filmViewingRecorded(@Param("userId") Long userId, @Param("titleId") Long titleId,
+                                @Param("from") Instant from, @Param("to") Instant to,
+                                @Param("at") Instant at, @Param("origin") WatchOrigin origin,
+                                @Param("serviceId") long serviceId);
+
+    /**
      * The event a client already filed under this reference, if any.
      *
      * <p>The single-row counterpart of {@link #findExistingOriginRefs}, for the

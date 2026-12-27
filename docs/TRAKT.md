@@ -111,6 +111,10 @@ How the history is read, for whoever changes it (#410):
 - **Every viewing, including rewatches.** A viewing is identified by Trakt's own
   history id, which is unique for ever, so re-reading an overlapping window
   writes nothing twice while a genuine second viewing still counts.
+- **Not what is already here.** A viewing that Plex reported the same evening,
+  or an episode you ticked by hand or imported before Trakt's history reached
+  it, is not written a second time as a rewatch. The rule is in
+  [One viewing, recorded once](MEDIA-SERVERS.md#one-viewing-recorded-once).
 - **Nothing is guessed at.** A title this catalogue has never held is looked up
   once with the metadata provider, and if it still cannot be placed it is named
   on the connection rather than dropped. If the provider cannot be reached,
