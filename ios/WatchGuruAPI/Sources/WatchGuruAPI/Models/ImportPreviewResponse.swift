@@ -15,6 +15,7 @@ public struct ImportPreviewResponse: Sendable, Codable, Hashable {
         case letterboxd = "LETTERBOXD"
         case netflix = "NETFLIX"
         case tvTime = "TV_TIME"
+        case todoMovies = "TODO_MOVIES"
         case unknown = "UNKNOWN"
     }
     public var alreadyImported: Int

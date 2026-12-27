@@ -288,7 +288,7 @@
     <string name="import_title">Importar</string>
     <string name="import_intro">Traga o que você já assistiu. Nada é adicionado à sua biblioteca até você ver o conteúdo do arquivo e dizer sim.</string>
     <string name="import_sources_title">Arquivos aceitos</string>
-    <string name="import_sources_body">IMDb (Ratings, Watchlist ou uma lista → Export), Letterboxd (Settings → Import &amp; Export, o ZIP como está), Netflix (Atividade de exibição → Baixar tudo), TV Time (os arquivos tvtime-movies e tvtime-series do TV Time Out) e o CSV do próprio Watch Guru. O formato é identificado pelo arquivo, então não há nada para escolher.</string>
+    <string name="import_sources_body">IMDb (Ratings, Watchlist ou uma lista → Export), Letterboxd (Settings → Import &amp; Export, o ZIP como está), Netflix (Atividade de exibição → Baixar tudo), TV Time (os arquivos tvtime-movies e tvtime-series do TV Time Out), TodoMovies (o arquivo de backup .todomovieslist) e o CSV do próprio Watch Guru. O formato é identificado pelo arquivo, então não há nada para escolher.</string>
     <string name="action_choose_file">Escolher um arquivo</string>
     <string name="import_reading">Lendo o arquivo…</string>
     <string name="import_source_label">Lido como %1$s</string>
@@ -319,6 +319,7 @@
     <string name="import_none_selected">Nada selecionado</string>
     <string name="import_matching">Associando títulos… %1$d de %2$d</string>
     <string name="import_source_tv_time">uma exportação do TV Time</string>
+    <string name="import_source_todo_movies">um backup do TodoMovies</string>
     <string name="import_row_watchlist">Vai para Quero ver</string>
     <string name="import_row_list">Vai para sua lista “%1$s”</string>
     <string name="error_import_partial">A importação parou no meio. Importe o mesmo arquivo de novo para adicionar o resto; nada é adicionado duas vezes.</string>

@@ -239,8 +239,9 @@ public class ImportService {
             case TV_TIME -> warnings.add(
                     "TV Time records watch times in UTC, so a late-evening viewing can show on "
                             + "the next day.");
-            case WATCH_GURU, UNKNOWN -> {
-                // Nothing surprising: it is this app's own documented format.
+            case TODO_MOVIES, WATCH_GURU, UNKNOWN -> {
+                // Watch Guru's own documented format holds no surprises, and
+                // TodoMovies' caveat is in the parser's notes, where its counts are.
             }
         }
         long undated = rows.stream()
