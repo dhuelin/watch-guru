@@ -44,11 +44,12 @@ ever stored, so it is stored the way one should be:
 
 The first sync brings the whole history, newest first, however long it is.
 It is read in rounds rather than as one enormous read: a round reads up to
-twenty pages and looks up to 25 titles up that the catalogue has never held,
-writes down how far it got, pauses a second and goes on. **Sync now** answers
-after the first round and leaves the rest to a run in the background, which
-the screen shows as syncing; the library fills from the most recent viewing
-backwards.
+twenty pages of a hundred and looks up at most 25 titles that the catalogue
+has never held, writes down how far it got, pauses a second and goes on, for
+up to 200 rounds a run (`watch-guru.trakt.max-pages`, `page-size`,
+`round-pause`, `max-rounds`). **Sync now** answers after the first round and
+leaves the rest to a run in the background, which the screen shows as
+syncing; the library fills from the most recent viewing backwards.
 
 How the history is read, for whoever changes it (#410):
 
@@ -57,14 +58,23 @@ How the history is read, for whoever changes it (#410):
   as soon as a viewing is added or removed. The sync asks for the first page
   up to an instant (`end_at`) and moves that instant down. Only when more
   viewings share one second than fit on a page (a whole series ticked at once)
-  does it count pages, within that second. The instant asked for is one second
-  past the oldest viewing read, so nothing is missed whether Trakt counts its
-  upper limit in or out; what is read twice is recognised by its Trakt id.
+  does it count pages, within that second and within one run: no page number
+  is kept, and the next run reads such a second from its first page. The
+  instant asked for is one second past the oldest viewing read, so nothing is
+  missed whether Trakt counts its upper limit in or out; what is read twice is
+  recognised by its Trakt id.
+- **The end is an empty page.** Trakt's own advice: its page counts are
+  placeholders on some endpoints, and a page shorter than the limit need not
+  be the last. So a sync that found something new asks twice more to see that
+  nothing is left. A page past the first that only repeats the one before
+  counts as empty.
 - **Two places are kept**, in `linked_streaming_account.last_sync_cursor`:
   where the next sync asks for what is new (a minute before the newest viewing
   read), and the older stretch that is still to read, if a run stopped
   part-way. A run that is cut off (a deploy, Trakt's rate limit) is carried on
-  from there. A link from before this (a bare instant in that column) reads
+  from there. The cursor never moves past a minute ago, so a viewing dated
+  ahead of now cannot take it along. A link from before this (a bare instant
+  in that column) reads
   the older part of its history once more, because those links read at most
   their newest 2,000 viewings; what they had is recognised and not written
   twice.
@@ -72,14 +82,21 @@ How the history is read, for whoever changes it (#410):
   and the next round reads from there. One budget a round, not one a viewing.
 - **The catalogue provider down** is not "this title does not exist". The
   sync stops at the first viewing whose title could not be looked up because
-  the provider gave no answer (no connection, a time-out, a 429, a 5xx), says
-  so on the connection, and tries again with the next sync. What is newer has
-  been read by then, and new viewings keep arriving; only what is older waits.
+  the provider said nothing about it (no connection, a time-out, an answer
+  that broke off, a 429, a 5xx, this deployment's token refused), says so on
+  the connection, and tries again with the next sync. What is newer has been
+  read by then, and new viewings keep arriving; only what is older waits.
   After 24 hours (`watch-guru.trakt.catalogue-wait`) the title is reported as
-  not matched and the sync reads on. An answer that is a failure (a 404) is
-  reported at once and not waited for.
-- **Limits** (Trakt, June 2026): at most 250 entries a page, whatever is asked
-  for, and 1,000 reads per user in five minutes. A round is twenty reads.
+  not matched and the sync reads on; the last five titles given up are
+  remembered, so one of them met again further down is not waited for a
+  second time. Each title has its own 24 hours: a provider that is down for
+  days costs one title a day. An answer about the title (a 404) is reported
+  at once and not waited for.
+- **Limits** (Trakt's rate-limiting and pagination pages, read December
+  2026): at most 250 entries a page, whatever is asked for, and 500 reads per
+  person in five minutes. A round is at most twenty reads. When Trakt answers
+  429 the run ends where it is, nothing is said on the connection, and the
+  next sync carries on from the place the last round kept.
 
 ## What gets recorded
 
@@ -165,9 +182,10 @@ as *Trakt access has expired* with a Connect button — reconnecting keeps the
 cursor, so it resumes rather than re-reading everything.
 
 *There is more history to read; the next sync carries on* means a run used all
-its rounds (200) on a very long history. *The catalogue could not be reached
-for …* means the sync is waiting at that title, as described under Setting it
-up; nothing needs doing.
+its rounds (200) on a very long history. It is not shown after **Sync now**'s
+own first round, when the rest is being read in the background at that
+moment. *The catalogue could not be reached for …* means the sync is waiting
+at that title, as described under Setting it up; nothing needs doing.
 
 Anybody who connected before Trakt moved its sign-in sees this once: Trakt's
 guide says "Refresh tokens issued before the recent authentication migration

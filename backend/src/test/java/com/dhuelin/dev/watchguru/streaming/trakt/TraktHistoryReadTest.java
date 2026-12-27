@@ -7,10 +7,12 @@ import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.SeasonRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.imports.service.ImportMatcher;
 import com.dhuelin.dev.watchguru.provider.MetadataProvider;
 import com.dhuelin.dev.watchguru.provider.MetadataProviderException;
 import com.dhuelin.dev.watchguru.provider.model.ProviderSearchPage;
 import com.dhuelin.dev.watchguru.security.oauth.OAuthStateService;
+import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
 import com.dhuelin.dev.watchguru.streaming.repository.LinkedStreamingAccountRepository;
@@ -28,10 +30,16 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.client.HttpClientErrorException;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Duration;
@@ -42,8 +50,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntConsumer;
+import java.util.function.IntUnaryOperator;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,8 +63,16 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * Reading a Trakt history that is longer than one round, or that meets a
@@ -64,6 +84,7 @@ import static org.mockito.Mockito.when;
  * long history. Everything on this side is real.
  */
 @SpringBootTest
+@AutoConfigureMockMvc
 @Testcontainers
 @Import(PostgresTestConfig.class)
 @TestPropertySource(properties = {
@@ -84,7 +105,16 @@ class TraktHistoryReadTest {
     private TraktClient trakt;
     @MockitoBean
     private MetadataProvider provider;
+    /** The real one, watched: what is recorded already must not reach it. */
+    @MockitoSpyBean
+    private ImportMatcher matcher;
 
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private AccessTokenIssuer tokens;
+    @Autowired
+    private TraktWatchlistSync watchlistSync;
     @Autowired
     private TraktConnectionService connections;
     @Autowired
@@ -115,7 +145,10 @@ class TraktHistoryReadTest {
     private final List<Asked> asked = new CopyOnWriteArrayList<>();
     private int pageSize;
     private boolean endInclusive;
-    private boolean saysPageCount;
+    /** What Trakt says the page count is, given what it is: the truth, nothing (0), or a placeholder. */
+    private IntUnaryOperator pageCountSaid;
+    /** Whether a page past the last one repeats the last one, as one Trakt endpoint was seen to. */
+    private boolean repeatsPastTheEnd;
     /** Called before each answer with the number of the call, from 1. */
     private IntConsumer beforeAnswer;
     /** Calls made to the catalogue provider. */
@@ -126,7 +159,9 @@ class TraktHistoryReadTest {
 
     @BeforeEach
     void setUp() {
-        seed = System.nanoTime();
+        // Not the clock: it goes into an IMDb id, a column of sixteen
+        // characters, and nanoTime outgrows that on a machine up for long.
+        seed = TestIds.next();
         user = users.save(new AppUser("trakt-long-" + seed + "@example.com", "Trakt watcher"));
 
         series = new Title(TestIds.next(), TitleType.TV_SERIES, "Long Runner " + seed);
@@ -142,7 +177,8 @@ class TraktHistoryReadTest {
         lookups.set(0);
         pageSize = 3;
         endInclusive = true;
-        saysPageCount = true;
+        pageCountSaid = pages -> pages;
+        repeatsPastTheEnd = false;
         beforeAnswer = call -> { };
         when(trakt.exchange(eq("the-code"), any()))
                 .thenReturn(new TraktResponses.Token("access-token-1", "refresh-token-1",
@@ -182,7 +218,12 @@ class TraktHistoryReadTest {
         assertThat(asked.size()).isGreaterThan(6);
         // Read by moving the upper limit down, never by counting pages: a
         // page number means something else once a viewing is added or removed.
-        assertThat(asked).allSatisfy(question -> assertThat(question.page()).isEqualTo(1));
+        // Only the last question asks for a second page, below the oldest
+        // viewing, and gets none: that is what says the history has ended.
+        assertThat(asked.subList(0, asked.size() - 1))
+                .allSatisfy(question -> assertThat(question.page()).isEqualTo(1));
+        assertThat(asked.getLast().page()).isEqualTo(2);
+        assertThat(asked.getLast().endAt()).isEqualTo(NEWEST.minus(Duration.ofHours(19)).plusSeconds(1));
         assertThat(asked.get(0).endAt()).isNull();
         assertThat(asked.get(1).endAt()).isEqualTo(NEWEST.minus(Duration.ofHours(2)).plusSeconds(1));
 
@@ -207,10 +248,11 @@ class TraktHistoryReadTest {
         assertThat(second.imported()).isZero();
         // The minute before the cursor is read again, and holds the newest viewing.
         assertThat(second.skipped()).isEqualTo(1);
-        assertThat(asked).singleElement().satisfies(question -> {
-            assertThat(question.startAt()).isEqualTo(NEWEST.minusSeconds(60));
-            assertThat(question.endAt()).isNull();
-        });
+        assertThat(asked.getFirst().endAt()).isNull();
+        // Nothing from before the cursor is asked for, and no more than it
+        // takes to see an empty page.
+        assertThat(asked).hasSize(3).allSatisfy(question ->
+                assertThat(question.startAt()).isEqualTo(NEWEST.minusSeconds(60)));
         assertThat(recorded()).hasSize(20);
     }
 
@@ -252,7 +294,7 @@ class TraktHistoryReadTest {
         TraktCursor kept = TraktCursor.parse(failed.getLastSyncCursor());
         assertThat(kept.from()).isEqualTo(NEWEST.minusSeconds(60));
         assertThat(kept.older()).isEqualTo(
-                new TraktCursor.Older(null, NEWEST.minus(Duration.ofHours(4)).plusSeconds(1), 1));
+                new TraktCursor.Older(null, NEWEST.minus(Duration.ofHours(4)).plusSeconds(1)));
 
         // Trakt is back.
         beforeAnswer = call -> { };
@@ -312,25 +354,47 @@ class TraktHistoryReadTest {
 
         assertThat(result.imported()).isEqualTo(20);
         assertThat(recorded()).isEqualTo(refs(1, 20));
-        // Within that second, and only there, pages are counted.
-        assertThat(asked).anySatisfy(question -> assertThat(question.page()).isGreaterThan(1));
-        assertThat(asked).filteredOn(question -> question.page() > 1).allSatisfy(question ->
-                assertThat(question.endAt()).isEqualTo(Instant.parse("2026-09-10T20:00:01Z")));
+        // Within that second, and only there, pages are counted (the second
+        // page asked for at the very end is the look for an empty one).
+        assertThat(asked).anySatisfy(question -> assertThat(question.page()).isGreaterThan(2));
+        assertThat(asked.subList(0, asked.size() - 1)).filteredOn(question -> question.page() > 1)
+                .allSatisfy(question ->
+                        assertThat(question.endAt()).isEqualTo(Instant.parse("2026-09-10T20:00:01Z")));
         assertThat(TraktCursor.parse(reload(account).getLastSyncCursor()).older()).isNull();
     }
 
-    @Test
-    @DisplayName("Trakt not saying how many pages there are does not end the history early")
-    void noPageCount() {
-        saysPageCount = false;
+    @ParameterizedTest(name = "Trakt says there are {0} page(s)")
+    @ValueSource(ints = {0, 1, 1000})
+    @DisplayName("what Trakt says about the number of pages neither ends the history early nor keeps it going")
+    void pageCountIsNotGoneBy(int said) {
+        // Not said at all, or a placeholder: Trakt's counts are that on some
+        // endpoints, and its advice is to read until a page comes back empty.
+        pageCountSaid = pages -> said;
         LinkedStreamingAccount account = connect();
         twentyEpisodes();
 
         TraktSyncService.Result result = sync.sync(account).orElseThrow();
 
         assertThat(result.imported()).isEqualTo(20);
+        assertThat(result.more()).isFalse();
         assertThat(recorded()).isEqualTo(refs(1, 20));
         assertThat(TraktCursor.parse(reload(account).getLastSyncCursor()).older()).isNull();
+    }
+
+    @Test
+    @DisplayName("a page past the end that repeats the last one ends the history all the same")
+    void pagePastTheEndRepeats() {
+        repeatsPastTheEnd = true;
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+
+        TraktSyncService.Result result = sync.sync(account).orElseThrow();
+
+        assertThat(result.imported()).isEqualTo(20);
+        assertThat(result.more()).isFalse();
+        assertThat(TraktCursor.parse(reload(account).getLastSyncCursor()).older()).isNull();
+        // Ten pages of viewings, and the two questions that find the end.
+        assertThat(asked.size()).isLessThanOrEqualTo(13);
     }
 
     @Test
@@ -361,7 +425,47 @@ class TraktHistoryReadTest {
         // And only once: the run after it asks for what is new, nothing else.
         asked.clear();
         sync.sync(reload(account)).orElseThrow();
-        assertThat(asked).hasSize(1);
+        assertThat(asked).isNotEmpty().allSatisfy(question ->
+                assertThat(question.startAt()).isEqualTo(NEWEST.minusSeconds(60)));
+    }
+
+    @Test
+    @DisplayName("what is recorded already is passed over without being matched again")
+    void recordedIsNotMatchedAgain() {
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        sync.sync(account).orElseThrow();
+        LinkedStreamingAccount old = reload(account);
+        old.setLastSyncCursor(NEWEST.minusSeconds(60).toString());
+        accounts.save(old);
+        clearInvocations(matcher);
+
+        // The whole history again, as every link from before reads it once.
+        TraktSyncService.Result result = sync.sync(reload(account)).orElseThrow();
+
+        assertThat(result.imported()).isZero();
+        assertThat(result.failed()).isZero();
+        assertThat(asked.size()).isGreaterThan(6);
+        verify(matcher, never()).matchCounting(anyList(), anyInt());
+    }
+
+    @Test
+    @DisplayName("a cursor that cannot be read: the history is read from the start, and nothing is written twice")
+    void unreadableCursor() {
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        sync.sync(account).orElseThrow();
+        LinkedStreamingAccount broken = reload(account);
+        broken.setLastSyncCursor("v2;from=yesterday;before=");
+        accounts.save(broken);
+
+        TraktSyncService.Result result = sync.sync(reload(account)).orElseThrow();
+
+        assertThat(result.imported()).isZero();
+        assertThat(recorded()).isEqualTo(refs(1, 20));
+        TraktCursor cursor = TraktCursor.parse(reload(account).getLastSyncCursor());
+        assertThat(cursor.from()).isEqualTo(NEWEST.minusSeconds(60));
+        assertThat(cursor.older()).isNull();
     }
 
     @Test
@@ -389,7 +493,7 @@ class TraktHistoryReadTest {
                 .contains("catalogue could not be reached").contains(series.getPrimaryTitle());
         TraktCursor kept = TraktCursor.parse(waiting.getLastSyncCursor());
         assertThat(kept.older()).isEqualTo(
-                new TraktCursor.Older(null, NEWEST.minus(Duration.ofHours(3)).plusSeconds(1), 1));
+                new TraktCursor.Older(null, NEWEST.minus(Duration.ofHours(3)).plusSeconds(1)));
         assertThat(kept.held()).isNotNull();
 
         // The provider is back, and the catalogue has the episode.
@@ -439,11 +543,7 @@ class TraktHistoryReadTest {
         assertThat(recorded()).isEqualTo(refs(1, 3));
 
         // A day and an hour after the sync first stopped there.
-        LinkedStreamingAccount waiting = reload(account);
-        TraktCursor kept = TraktCursor.parse(waiting.getLastSyncCursor());
-        waiting.setLastSyncCursor(new TraktCursor(kept.from(), kept.older(),
-                new TraktCursor.Held(kept.held().title(), Instant.now().minus(Duration.ofHours(25)))).write());
-        accounts.save(waiting);
+        aDayLater(account);
 
         TraktSyncService.Result result = sync.sync(reload(account)).orElseThrow();
 
@@ -455,9 +555,62 @@ class TraktHistoryReadTest {
         assertThat(after.getLastSyncError()).contains("could not be matched");
         TraktCursor cursor = TraktCursor.parse(after.getLastSyncCursor());
         assertThat(cursor.older()).isNull();
-        // Still marked: the next viewing of that title does not hold the
-        // history up for another day.
-        assertThat(cursor.held()).isNotNull();
+        // No longer waited for, and remembered as given up: another viewing
+        // of that title does not hold the history up for another day.
+        assertThat(cursor.held()).isNull();
+        assertThat(cursor.gaveUp()).hasSize(1);
+
+        // A run that reads everything there is and does not meet the title
+        // again has nothing left to remember.
+        sync.sync(reload(account)).orElseThrow();
+        assertThat(TraktCursor.parse(reload(account).getLastSyncCursor()).gaveUp()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a title given up is not waited for again after another title was waited for in between")
+    void givenUpIsNotWaitedForAgain() {
+        LinkedStreamingAccount account = connect();
+        // An episode the catalogue has, one it has not, a film it has not,
+        // another episode it has not, and one it has.
+        onTrakt.add(episode(1, NEWEST));
+        onTrakt.add(episode(51, NEWEST.minus(Duration.ofHours(1))));
+        onTrakt.add(new TraktResponses.HistoryItem(
+                900, NEWEST.minus(Duration.ofHours(2)), "watch", "movie",
+                new TraktResponses.Movie("Unheard Of " + seed, 1977,
+                        new TraktResponses.Ids(900L, null, "tt9" + seed, null)),
+                null, null));
+        onTrakt.add(episode(52, NEWEST.minus(Duration.ofHours(3))));
+        onTrakt.add(episode(2, NEWEST.minus(Duration.ofHours(4))));
+        // The provider gives no answer for either: the series' episodes, the film's id.
+        when(provider.fetchDetail(any(), anyLong(), any()))
+                .thenThrow(new MetadataProviderException("TMDB detail request failed", null, true));
+        when(provider.findByExternalId(eq(TitleType.MOVIE), any(), anyString()))
+                .thenThrow(new MetadataProviderException("TMDB find request failed", null, true));
+
+        // Waits at the series (episode 51).
+        sync.sync(account).orElseThrow();
+        assertThat(recorded()).containsExactly("trakt:1");
+        // A day on: gives the series up, and waits at the film.
+        aDayLater(account);
+        sync.sync(reload(account)).orElseThrow();
+        TraktCursor second = TraktCursor.parse(reload(account).getLastSyncCursor());
+        assertThat(second.held()).isNotNull();
+        assertThat(second.gaveUp()).hasSize(1);
+        assertThat(recorded()).containsExactly("trakt:1");
+        // Another day on: gives the film up. Episode 52 is of the series
+        // that had its day already, so what lies behind it arrives now and
+        // not a day later.
+        aDayLater(account);
+        TraktSyncService.Result third = sync.sync(reload(account)).orElseThrow();
+
+        assertThat(third.more()).isFalse();
+        assertThat(recorded()).containsExactlyInAnyOrder("trakt:1", "trakt:2");
+        TraktCursor cursor = TraktCursor.parse(reload(account).getLastSyncCursor());
+        assertThat(cursor.older()).isNull();
+        assertThat(cursor.held()).isNull();
+        assertThat(cursor.gaveUp()).hasSize(2);
+        // All of it fits the column, with every part there can be.
+        assertThat(second.write().length()).isLessThan(200);
     }
 
     @Test
@@ -512,6 +665,262 @@ class TraktHistoryReadTest {
         assertThat(recorded().size()).isLessThan(20);
     }
 
+    @Test
+    @DisplayName("while Sync now's history is read on in the background, the link says nothing needs attention")
+    void syncNowSaysNothingWhileItReadsOn() throws Exception {
+        LinkedStreamingAccount account = connect();
+        watchlistSync.setEnabled(account, true);
+        twentyEpisodes();
+        // Sync now's own round asks twice; the third question is the first
+        // of the run in the background, which is held there.
+        CountDownLatch reached = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        beforeAnswer = call -> {
+            if (call == 3) {
+                reached.countDown();
+                try {
+                    release.await(30, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        };
+
+        try {
+            TraktSyncService.NowResult now = sync.syncNow(reload(account));
+
+            assertThat(now.queued()).isTrue();
+            assertThat(reached.await(30, TimeUnit.SECONDS)).isTrue();
+            assertThat(sync.isRunning(account.getId())).isTrue();
+            // Both apps show this text as it is, as something to attend to.
+            assertThat(reload(account).getLastSyncError()).isNull();
+            // The Watchlist is compared once the history is in, not after
+            // its first round: until then titles watched on Trakt are not
+            // Watched here yet.
+            verify(trakt, never()).watchlist(any());
+        } finally {
+            release.countDown();
+            awaitIdle(account);
+        }
+
+        assertThat(recorded()).isEqualTo(refs(1, 20));
+        assertThat(reload(account).getLastSyncError()).isNull();
+        verify(trakt, atLeastOnce()).watchlist(any());
+    }
+
+    @Test
+    @DisplayName("Sync now over HTTP answers that the sync carries on, and it does")
+    void syncNowOverHttp() throws Exception {
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+
+        mvc.perform(post("/api/v1/me/streaming-accounts/trakt/sync")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.issue(user, Instant.now()).token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.running").value(true));
+
+        awaitIdle(account);
+        assertThat(recorded()).isEqualTo(refs(1, 20));
+    }
+
+    @Test
+    @DisplayName("a run that used all its rounds says there is more, and the next one carries on")
+    void outOfRounds() {
+        LinkedStreamingAccount account = connect();
+        // More than fifty rounds of two pages of three can read.
+        for (int number = 21; number <= 230; number++) {
+            episodes.save(new Episode(season, number));
+        }
+        for (int number = 1; number <= 230; number++) {
+            onTrakt.add(episode(number, NEWEST.minus(Duration.ofMinutes(number))));
+        }
+
+        TraktSyncService.Result first = sync.sync(account).orElseThrow();
+
+        assertThat(first.more()).isTrue();
+        LinkedStreamingAccount stopped = reload(account);
+        assertThat(stopped.getLastSyncError()).contains("more history to read");
+        assertThat(stopped.getStatus()).isEqualTo(LinkStatus.CONNECTED);
+
+        sync.sync(reload(account)).orElseThrow();
+
+        assertThat(watchEvents.findByUserIdOrderByWatchedAtDesc(user.getId(), PageRequest.of(0, 400))
+                .getContent()).hasSize(230);
+        assertThat(reload(account).getLastSyncError()).isNull();
+    }
+
+    @Test
+    @DisplayName("Trakt asking for a pause is not a fault of the link: the place is kept and the next sync carries on")
+    void rateLimited() {
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        beforeAnswer = call -> {
+            if (call == 3) {
+                throw answered(HttpStatus.TOO_MANY_REQUESTS);
+            }
+        };
+
+        TraktSyncService.Result first = sync.sync(account).orElseThrow();
+
+        assertThat(first.imported()).isEqualTo(5);
+        // Not "more": another run straight away would be refused as well.
+        assertThat(first.more()).isFalse();
+        LinkedStreamingAccount paused = reload(account);
+        assertThat(paused.getStatus()).isEqualTo(LinkStatus.CONNECTED);
+        assertThat(paused.getLastSyncError()).isNull();
+        assertThat(TraktCursor.parse(paused.getLastSyncCursor()).older()).isNotNull();
+
+        beforeAnswer = call -> { };
+        sync.sync(reload(account)).orElseThrow();
+        assertThat(recorded()).isEqualTo(refs(1, 20));
+    }
+
+    @Test
+    @DisplayName("a second crowded with viewings is read from its first page by the next run, so one removed in between skips none")
+    void crowdedSecondAcrossRuns() {
+        LinkedStreamingAccount account = connect();
+        // Three recent ones, seven ticked at once a day earlier, three older.
+        for (int number = 1; number <= 3; number++) {
+            onTrakt.add(episode(number, NEWEST.minus(Duration.ofHours(number - 1))));
+        }
+        Instant atOnce = NEWEST.minus(Duration.ofDays(1));
+        for (int number = 11; number <= 17; number++) {
+            onTrakt.add(episode(number, atOnce));
+        }
+        for (int number = 18; number <= 20; number++) {
+            onTrakt.add(episode(number, NEWEST.minus(Duration.ofDays(2)).minus(Duration.ofHours(number))));
+        }
+        // Two rounds go through, the second ending two pages into that
+        // second; the third round's first question gets no answer.
+        beforeAnswer = call -> {
+            if (call == 5) {
+                throw new TraktException("Trakt could not be reached while reading history", false);
+            }
+        };
+        assertThat(sync.sync(account)).isEmpty();
+        assertThat(recorded()).contains("trakt:11", "trakt:16").doesNotContain("trakt:17");
+        assertThat(TraktCursor.parse(reload(account).getLastSyncCursor()).older())
+                .isEqualTo(new TraktCursor.Older(null, atOnce.plusSeconds(1)));
+
+        // Before the next sync, three of those plays are removed on Trakt:
+        // what was the third page of that second is now its second.
+        onTrakt.removeIf(item -> item.id() >= 11 && item.id() <= 13);
+        beforeAnswer = call -> { };
+        sync.sync(reload(account)).orElseThrow();
+
+        Set<String> stillOnTrakt = onTrakt.stream().map(item -> "trakt:" + item.id()).collect(Collectors.toSet());
+        assertThat(recorded()).containsAll(stillOnTrakt);
+    }
+
+    @Test
+    @DisplayName("a run that stops inside what is new, with an older stretch still unread, loses neither")
+    void stopsInWhatIsNewWithOlderUnread() {
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        // First run: one round, then Trakt gives no answer. The older part is left.
+        beforeAnswer = call -> {
+            if (call == 3) {
+                throw new TraktException("Trakt could not be reached while reading history", false);
+            }
+        };
+        assertThat(sync.sync(account)).isEmpty();
+        // Six newer viewings arrive on Trakt.
+        for (int number = 31; number <= 36; number++) {
+            episodes.save(new Episode(season, number));
+            onTrakt.add(episode(number, NEWEST.plus(Duration.ofHours(number - 30))));
+        }
+        // Second run: again one round, which stays inside what is new.
+        asked.clear();
+        assertThat(sync.sync(reload(account))).isEmpty();
+        TraktCursor kept = TraktCursor.parse(reload(account).getLastSyncCursor());
+        assertThat(kept.older().since()).as("down to the beginning, not to the old cursor").isNull();
+
+        // Third run: Trakt answers.
+        beforeAnswer = call -> { };
+        sync.sync(reload(account)).orElseThrow();
+
+        Set<String> all = onTrakt.stream().map(item -> "trakt:" + item.id()).collect(Collectors.toSet());
+        assertThat(recorded()).isEqualTo(all);
+        assertThat(TraktCursor.parse(reload(account).getLastSyncCursor()).older()).isNull();
+    }
+
+    @Test
+    @DisplayName("a viewing dated ahead of now does not take the cursor with it")
+    void datedAheadOfNow() {
+        LinkedStreamingAccount account = connect();
+        onTrakt.add(episode(1, NEWEST));
+        // A slip in a date typed by hand: next month.
+        onTrakt.add(episode(2, Instant.now().plus(Duration.ofDays(30))));
+
+        sync.sync(account).orElseThrow();
+
+        assertThat(TraktCursor.parse(reload(account).getLastSyncCursor()).from())
+                .isBeforeOrEqualTo(Instant.now().minusSeconds(60));
+
+        // Something watched just now is asked for by the next sync.
+        onTrakt.add(episode(3, Instant.now().minusSeconds(20)));
+        sync.sync(reload(account)).orElseThrow();
+        assertThat(recorded()).isEqualTo(refs(1, 3));
+    }
+
+    @Test
+    @DisplayName("a link connected again while its history is read is not told its access has expired")
+    void connectedAgainWhileReading() {
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        AtomicBoolean revoked = new AtomicBoolean();
+        beforeAnswer = call -> {
+            if (call == 3) {
+                // Disconnected and connected again while the second round is
+                // under way. Disconnecting revokes the first token at Trakt.
+                connections.disconnect(user);
+                connectAgain();
+                revoked.set(true);
+            } else if (revoked.get()) {
+                throw answered(HttpStatus.UNAUTHORIZED);
+            }
+        };
+
+        assertThat(sync.sync(account)).isEmpty();
+
+        LinkedStreamingAccount after = reload(account);
+        assertThat(after.getStatus()).isEqualTo(LinkStatus.CONNECTED);
+        assertThat(after.getLastSyncError()).isNull();
+    }
+
+    @Test
+    @DisplayName("a copy of the link read before it was disconnected leaves it disconnected")
+    void copyFromBeforeADisconnect() {
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        LinkedStreamingAccount readByTheSchedule = reload(account);
+        connections.disconnect(user);
+
+        assertThat(sync.sync(readByTheSchedule)).isEmpty();
+
+        LinkedStreamingAccount after = reload(account);
+        assertThat(after.getStatus()).isEqualTo(LinkStatus.DISCONNECTED);
+        assertThat(after.getLastSyncError()).isNull();
+        assertThat(asked).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a copy of the link read before it was connected again syncs the new connection")
+    void copyFromBeforeAReconnect() {
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        LinkedStreamingAccount readByTheSchedule = reload(account);
+        connections.disconnect(user);
+        connectAgain();
+
+        TraktSyncService.Result result = sync.sync(readByTheSchedule).orElseThrow();
+
+        assertThat(result.imported()).isEqualTo(20);
+        LinkedStreamingAccount after = reload(account);
+        assertThat(after.getStatus()).isEqualTo(LinkStatus.CONNECTED);
+        assertThat(after.getLastSyncError()).isNull();
+    }
+
     /** Episodes 1 to 20, one an hour, the first the newest. */
     private void twentyEpisodes() {
         for (int number = 1; number <= 20; number++) {
@@ -551,11 +960,36 @@ class TraktHistoryReadTest {
                 .sorted(Comparator.comparing(TraktResponses.HistoryItem::watchedAt).reversed()
                         .thenComparing(TraktResponses.HistoryItem::id))
                 .toList();
-        int from = (page - 1) * pageSize;
+        int pages = Math.max(1, (stretch.size() + pageSize - 1) / pageSize);
+        int from = (Math.min(page, repeatsPastTheEnd ? pages : page) - 1) * pageSize;
         List<TraktResponses.HistoryItem> items = from >= stretch.size()
                 ? List.of() : List.copyOf(stretch.subList(from, Math.min(stretch.size(), from + pageSize)));
-        int pages = Math.max(1, (stretch.size() + pageSize - 1) / pageSize);
-        return new TraktResponses.HistoryPage(items, page, saysPageCount ? pages : 0);
+        return new TraktResponses.HistoryPage(items, page, pageCountSaid.applyAsInt(pages));
+    }
+
+    /** Moves the start of the wait a day and an hour back, as if that long had passed. */
+    private void aDayLater(LinkedStreamingAccount account) {
+        LinkedStreamingAccount waiting = reload(account);
+        TraktCursor kept = TraktCursor.parse(waiting.getLastSyncCursor());
+        assertThat(kept.held()).as("waiting at a title").isNotNull();
+        waiting.setLastSyncCursor(new TraktCursor(kept.from(), kept.older(),
+                new TraktCursor.Held(kept.held().title(), Instant.now().minus(Duration.ofHours(25))),
+                kept.gaveUp()).write());
+        accounts.save(waiting);
+    }
+
+    /** A second authorisation of the same person, with a token of its own. */
+    private void connectAgain() {
+        when(trakt.exchange(eq("the-code-2"), any()))
+                .thenReturn(new TraktResponses.Token("access-token-2", "refresh-token-2",
+                        Duration.ofDays(90).toSeconds(), 0L, "public", "Bearer"));
+        String state = states.issue(user.getId(), "trakt", Duration.ofMinutes(10));
+        connections.complete(user, state, "the-code-2", null);
+    }
+
+    private static TraktException answered(HttpStatus status) {
+        return TraktException.from("reading history", HttpClientErrorException.create(
+                status, status.getReasonPhrase(), new HttpHeaders(), new byte[0], null));
     }
 
     private LinkedStreamingAccount connect() {

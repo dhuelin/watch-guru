@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -146,7 +147,7 @@ public class TraktSyncService {
         Thread.ofVirtual().name("trakt-sync-" + accountId).start(() -> {
             try {
                 accounts.findWithUserAndServiceById(accountId)
-                        .ifPresent(account -> syncAlone(account, properties.maxRounds()));
+                        .ifPresent(account -> syncAlone(account, properties.maxRounds(), false));
             } catch (RuntimeException e) {
                 log.warn("Background Trakt sync failed for link {}: {}", accountId, e.toString());
             } finally {
@@ -176,7 +177,7 @@ public class TraktSyncService {
             return Optional.empty();
         }
         try {
-            return syncAlone(account, properties.maxRounds());
+            return syncAlone(account, properties.maxRounds(), false);
         } finally {
             running.remove(accountId);
             startWanted(accountId);
@@ -204,7 +205,7 @@ public class TraktSyncService {
             return new NowResult(Optional.empty(), true);
         }
         try {
-            Optional<Result> result = syncAlone(account, 1);
+            Optional<Result> result = syncAlone(account, 1, true);
             boolean more = result.map(Result::more).orElse(false);
             if (more) {
                 // Started by the finally below, once this run has let go.
@@ -217,10 +218,27 @@ public class TraktSyncService {
         }
     }
 
-    private Optional<Result> syncAlone(LinkedStreamingAccount account, int rounds) {
-        if (!account.isSyncable()) {
+    /**
+     * @param asRead       the link as the caller read it, which may be a
+     *                     while ago: the schedule reads its links once and
+     *                     syncs them one after the other
+     * @param rounds       how many rounds this run may read
+     * @param readOnAtOnce whether a run that stops with more to read is
+     *                     followed by another straight away (Sync now)
+     */
+    private Optional<Result> syncAlone(LinkedStreamingAccount asRead, int rounds, boolean readOnAtOnce) {
+        // The link as it is now. Since the caller read it, it may have been
+        // disconnected, connected again, or read on by a run in the
+        // background; a run on the old copy would use credentials that are
+        // gone and tell a link that was just connected that its access expired.
+        LinkedStreamingAccount account = accounts.findWithUserAndServiceById(asRead.getId()).orElse(null);
+        if (account == null || !account.isSyncable()) {
             return Optional.empty();
         }
+        // Which connection this run is for. A reconnect after a disconnect
+        // stores its credentials anew, and what this run finds out about its
+        // own token then says nothing about the link any more.
+        String connection = account.getCredentialRef();
         String token;
         try {
             token = connections.accessTokenFor(account).orElse(null);
@@ -231,8 +249,9 @@ public class TraktSyncService {
                 // deployment's application. Reconnecting fixes none of those,
                 // so nobody is asked to. Whether the refresh token survived
                 // shows at the next run: Trakt refuses a spent one by name.
-                markBroken(account, "Trakt could not be reached. The next sync will try again.");
-                watchlistSync.noteFailure(account);
+                if (markBroken(account, connection, "Trakt could not be reached. The next sync will try again.")) {
+                    watchlistSync.noteFailure(account);
+                }
                 return Optional.empty();
             }
             token = null;
@@ -241,22 +260,22 @@ public class TraktSyncService {
             // The refresh token is spent, revoked, or sealed under a key this
             // deployment no longer holds. All of them mean the same to the
             // user: authorise again.
-            markBroken(account, "Trakt access has expired. Connect Trakt again to resume syncing.");
-            watchlistSync.noteFailure(account);
+            if (markBroken(account, connection, "Trakt access has expired. Connect Trakt again to resume syncing.")) {
+                watchlistSync.noteFailure(account);
+            }
             return Optional.empty();
         }
 
-        // The cursor as it is stored now, not as the caller read it: the
-        // schedule reads its links once and syncs them one after the other,
-        // and a run in the background may have moved this one since.
-        TraktCursor cursor = cursorOf(accounts.findById(account.getId()).orElse(account));
-        Reading reading = new Reading(account, token, syncRuns.save(new SyncRun(account)), cursor);
+        Reading reading = new Reading(account, connection, token,
+                syncRuns.save(new SyncRun(account)), cursorOf(account), readOnAtOnce);
         try {
             Result result = read(reading, rounds);
             if (!result.more() && !reading.gone) {
                 // After the history, so whatever was watched on Trakt is already
-                // Watching or Watched here when the watchlists are compared (#305):
-                // a run that stopped part-way leaves that to the one that goes on.
+                // Watching or Watched here when the watchlists are compared (#305).
+                // A run with rounds still to come leaves it to the run that reads
+                // on; one that waits for the catalogue provider does not, since
+                // that wait can last a day and the Watchlist need not.
                 // With this run's own token: a reconnect in between gets its own run.
                 watchlistSync.sync(account, token);
             }
@@ -264,20 +283,35 @@ public class TraktSyncService {
         } catch (TraktException e) {
             // What the rounds before this one read is kept: each wrote down
             // how far it got.
+            reading.count();
+            if (e.isRateLimited()) {
+                // Trakt allows one person a number of reads in five minutes
+                // and this run has used them. Nothing is wrong with the link,
+                // so nothing is said on it; the next sync carries on from
+                // the place the last round kept.
+                reading.run.finish();
+                syncRuns.save(reading.run);
+                log.info("Trakt asked link {} to slow down; the next sync carries on", account.getId());
+                return Optional.of(reading.result(false));
+            }
             reading.run.fail(e.getMessage());
             syncRuns.save(reading.run);
-            markBroken(account, e.isAuthFailure()
+            if (markBroken(account, connection, e.isAuthFailure()
                     ? "Trakt access has expired. Connect Trakt again to resume syncing."
-                    : "Trakt could not be reached. The next sync will try again.");
-            watchlistSync.noteFailure(account);
+                    : "Trakt could not be reached. The next sync will try again.")) {
+                watchlistSync.noteFailure(account);
+            }
             log.warn("Trakt sync failed for link {}: {}", account.getId(), e.toString());
             return Optional.empty();
         } catch (RuntimeException e) {
             // Say, the link changed under this run (disconnected meanwhile).
             // The run is closed rather than left showing as running for good.
+            reading.count();
             reading.run.fail("Sync stopped: " + e.getClass().getSimpleName());
             syncRuns.save(reading.run);
-            watchlistSync.noteFailure(account);
+            if (stillThisConnection(account.getId(), connection)) {
+                watchlistSync.noteFailure(account);
+            }
             log.warn("Trakt sync stopped for link {}: {}", account.getId(), e.toString());
             return Optional.empty();
         }
@@ -309,8 +343,9 @@ public class TraktSyncService {
             reading.lookupsLeft = PROVIDER_LOOKUPS_PER_ROUND;
             round = readRound(reading);
             if (!keep(reading)) {
-                // Disconnected while this was reading: nothing more to do,
-                // and nothing to say on a link that is no longer ours.
+                // Disconnected while this was reading, or connected anew:
+                // nothing more to do, and nothing to say on a link that is
+                // no longer this run's.
                 reading.gone = true;
                 reading.run.finish();
                 reading.saveProgress();
@@ -342,7 +377,14 @@ public class TraktSyncService {
                 return stop.waiting() ? Round.WAITING : Round.MORE;
             }
             Instant oldest = oldestOf(page.items());
-            if (page.items().isEmpty() || !page.hasMore()) {
+            if (page.items().isEmpty() || (stretch.page > 1 && !reading.broughtNew)) {
+                // Only an empty page says a stretch is read to its end. Trakt
+                // tells clients not to go by its page counts, which are
+                // placeholders on some endpoints, and that a page shorter
+                // than the limit need not be the last. A page after the
+                // first that holds nothing but the page before counts as
+                // empty: one endpoint was seen to repeat its last page
+                // instead, and reading that again would never end.
                 if (stretch == reading.fresh) {
                     reading.fresh = null;
                 } else {
@@ -382,6 +424,7 @@ public class TraktSyncService {
         // this run dealt with on the page before is passed over, uncounted.
         Set<Long> dealtWith = reading.justRead;
         reading.justRead = new HashSet<>();
+        reading.broughtNew = items.stream().anyMatch(item -> !dealtWith.contains(item.id()));
 
         List<ImportRow> pageRows = new ArrayList<>(items.size());
         List<String> refs = new ArrayList<>();
@@ -476,18 +519,31 @@ public class TraktSyncService {
     /**
      * Writes down how far the run has got.
      *
-     * @return whether the link still wants syncing; a disconnect while the
+     * @return whether the link is still this run's; a disconnect while the
      *         run was reading ends it after this round
      */
     private boolean keep(Reading reading) {
         reading.saveProgress();
         LinkedStreamingAccount current = accounts.findById(reading.account.getId()).orElse(null);
-        if (current == null || !current.isSyncable()) {
+        if (current == null || !sameConnection(current, reading.connection)) {
             return false;
         }
         current.setLastSyncCursor(reading.cursor().write());
         accounts.save(current);
         return true;
+    }
+
+    /**
+     * Whether the link is still the connection a run started with: not
+     * disconnected, and not connected anew since. A run writes to the link
+     * only while that holds.
+     */
+    private static boolean sameConnection(LinkedStreamingAccount current, String connection) {
+        return current.isSyncable() && Objects.equals(current.getCredentialRef(), connection);
+    }
+
+    private boolean stillThisConnection(Long accountId, String connection) {
+        return accounts.findById(accountId).filter(current -> sameConnection(current, connection)).isPresent();
     }
 
     private Result finish(Reading reading, Round round) {
@@ -499,7 +555,10 @@ public class TraktSyncService {
         if (round == Round.WAITING) {
             messages.add("The catalogue could not be reached for \"" + reading.waitingFor
                     + "\"; the next sync carries on from there.");
-        } else if (round == Round.MORE) {
+        } else if (round == Round.MORE && !reading.readOnAtOnce) {
+            // Not after Sync now's one round: the run that reads on has
+            // started by the time anybody could read this, and the apps show
+            // whatever is written here as something that needs attention.
             messages.add("There is more history to read; the next sync carries on.");
         }
         if (!reading.problems.isEmpty()) {
@@ -513,7 +572,8 @@ public class TraktSyncService {
 
         // Reloaded, as after every round: the link may have changed while the
         // run was reading, and the run writes only its own fields.
-        accounts.findById(reading.account.getId()).filter(LinkedStreamingAccount::isSyncable).ifPresent(current -> {
+        accounts.findById(reading.account.getId())
+                .filter(current -> sameConnection(current, reading.connection)).ifPresent(current -> {
             current.setLastSyncCursor(reading.cursor().write());
             current.setLastSyncAt(clock.instant());
             current.setLastSyncError(error);
@@ -531,25 +591,27 @@ public class TraktSyncService {
      * newest entry, so a viewing added or removed while a long history is
      * read would shift every page, and one would be read twice or not at all.
      * Only when more viewings share one second than fit on a page (a whole
-     * series ticked at once) are pages counted, within that second.
+     * series ticked at once) are pages counted, within that second and
+     * within one run.
      */
     private static final class Stretch {
         final Instant since;
         Instant before;
         int page;
 
-        Stretch(Instant since, Instant before, int page) {
+        /** Starts at the first page: see {@link TraktCursor.Older} for why no page is kept. */
+        Stretch(Instant since, Instant before) {
             this.since = since;
             this.before = before;
-            this.page = Math.max(page, 1);
+            this.page = 1;
         }
 
         static Stretch of(TraktCursor.Older older) {
-            return older == null ? null : new Stretch(older.since(), older.before(), older.page());
+            return older == null ? null : new Stretch(older.since(), older.before());
         }
 
         TraktCursor.Older asOlder() {
-            return new TraktCursor.Older(since, before, page);
+            return new TraktCursor.Older(since, before);
         }
 
         /** The page is dealt with down to its oldest viewing: read on below it. */
@@ -586,8 +648,15 @@ public class TraktSyncService {
 
     /** One run's place in the history, and what it has done so far. */
     private final class Reading {
+        /** How many titles given up are remembered; the oldest goes first. */
+        private static final int GIVEN_UP_KEPT = 5;
+
         final LinkedStreamingAccount account;
+        /** The link's credentials when the run started: see {@link #sameConnection}. */
+        final String connection;
         final String token;
+        /** Whether another run follows at once when this one stops with more to read. */
+        final boolean readOnAtOnce;
         SyncRun run;
 
         /** Where the next sync asks for what is new. */
@@ -599,6 +668,10 @@ public class TraktSyncService {
         TraktCursor.Held held;
         /** Whether this run met a viewing of that title that could not be looked up. */
         boolean heldMet;
+        /** The titles given up after their wait, oldest first. */
+        final LinkedHashSet<String> gaveUp = new LinkedHashSet<>();
+        /** Those of them this run met again, still not to be looked up. */
+        final Set<String> gaveUpMet = new HashSet<>();
         /** The title the run stopped at, by name, for the message. */
         String waitingFor;
         /** Whether the link was disconnected while the run was reading. */
@@ -611,17 +684,23 @@ public class TraktSyncService {
         int lookupsLeft = PROVIDER_LOOKUPS_PER_ROUND;
         /** The viewings of the page before, by Trakt's id: see {@link #settle}. */
         Set<Long> justRead = new HashSet<>();
+        /** Whether the page read last held a viewing the page before it did not. */
+        boolean broughtNew;
         /** Distinct titles, so a series with forty unknown episodes is named once. */
         final Set<String> problems = new LinkedHashSet<>();
 
-        Reading(LinkedStreamingAccount account, String token, SyncRun run, TraktCursor cursor) {
+        Reading(LinkedStreamingAccount account, String connection, String token, SyncRun run,
+                TraktCursor cursor, boolean readOnAtOnce) {
             this.account = account;
+            this.connection = connection;
             this.token = token;
+            this.readOnAtOnce = readOnAtOnce;
             this.run = run;
             this.from = cursor.from();
-            this.fresh = new Stretch(cursor.from(), null, 1);
+            this.fresh = new Stretch(cursor.from(), null);
             this.older = Stretch.of(cursor.older());
             this.held = cursor.held();
+            this.gaveUp.addAll(cursor.gaveUp());
         }
 
         /**
@@ -631,16 +710,24 @@ public class TraktSyncService {
          * {@code start_at} is inclusive, two viewings can share a second, and
          * one recorded a moment late must still be asked for. What the
          * overlap reads twice is recognised by its Trakt id.
+         *
+         * <p>Never past a minute ago: a viewing dated ahead of now (a slip
+         * in a date typed by hand) would take the cursor with it, and what
+         * is watched until that date would not be asked for.
          */
         void sawNewest(List<TraktResponses.HistoryItem> firstPage) {
             if (fresh.before != null || fresh.page != 1) {
                 return;
             }
+            Instant latest = TraktCursor.seconds(clock.instant().minusSeconds(60));
             for (TraktResponses.HistoryItem item : firstPage) {
                 if (item.watchedAt() == null) {
                     continue;
                 }
                 Instant candidate = TraktCursor.seconds(item.watchedAt().minusSeconds(60));
+                if (candidate.isAfter(latest)) {
+                    candidate = latest;
+                }
                 if (from == null || candidate.isAfter(from)) {
                     from = candidate;
                 }
@@ -656,20 +743,38 @@ public class TraktSyncService {
             TraktCursor.Older rest = fresh != null
                     ? fresh.asOlder().joinedWith(older == null ? null : older.asOlder())
                     : older == null ? null : older.asOlder();
-            return new TraktCursor(from, rest, held);
+            return new TraktCursor(from, rest, held, List.copyOf(gaveUp));
         }
 
         /**
          * Whether the title a viewing could not be looked up for has been
          * waited for since longer than the limit. Then it is given up, and
-         * so is every other viewing of it the run meets: a series the
-         * provider fails on for good holds the history up once, not once an
-         * episode.
+         * so is every other viewing of it, in this run and in the next ones:
+         * a series the provider fails on for good holds the history up once,
+         * not once an episode, and not once more after another title was
+         * waited for in between.
+         *
+         * <p>Each title is waited for by itself. While the provider is down
+         * for longer than the limit, one title is given up for each limit
+         * that passes; the last few given up are remembered, not all.
          */
         boolean waitedLongEnoughFor(String title) {
+            if (gaveUp.contains(title)) {
+                gaveUpMet.add(title);
+                return true;
+            }
             boolean same = held != null && held.title().equals(title);
             heldMet |= same;
-            return same && !clock.instant().isBefore(held.since().plus(properties.catalogueWait()));
+            if (!same || clock.instant().isBefore(held.since().plus(properties.catalogueWait()))) {
+                return false;
+            }
+            held = null;
+            gaveUp.add(title);
+            gaveUpMet.add(title);
+            while (gaveUp.size() > GIVEN_UP_KEPT) {
+                gaveUp.remove(gaveUp.getFirst());
+            }
+            return true;
         }
 
         void waitAt(String title, String name) {
@@ -683,12 +788,14 @@ public class TraktSyncService {
         /**
          * A run that read everything and did not meet the title it had
          * waited for has nothing to wait for any more: the provider was
-         * reached for it, or its viewings are gone from Trakt.
+         * reached for it, or its viewings are gone from Trakt. The same
+         * goes for the titles given up.
          */
         void readEverything() {
             if (!heldMet) {
                 held = null;
             }
+            gaveUp.retainAll(gaveUpMet);
         }
 
         void unmatched(ImportRow row) {
@@ -698,12 +805,17 @@ public class TraktSyncService {
             }
         }
 
-        /** Writes how far the run has got, for the status the apps show. */
-        void saveProgress() {
+        /** Puts what the run has done so far on its record. */
+        void count() {
             run.setItemsImported(imported);
             run.setItemsSkipped(skipped);
             run.setItemsFailed(failed);
             run.setItemsProcessed(processed);
+        }
+
+        /** Writes how far the run has got, for the status the apps show. */
+        void saveProgress() {
+            count();
             run = syncRuns.save(run);
         }
 
@@ -727,15 +839,22 @@ public class TraktSyncService {
 
     /**
      * Marks the link as failing, on the row as it is now: a run that got some
-     * rounds in has written to it since the caller's copy was read.
+     * rounds in has written to it since its copy was read.
+     *
+     * @return false, with nothing written, when the link is no longer the
+     *         connection the run started with: what went wrong with that
+     *         one is not this one's fault
      */
-    private void markBroken(LinkedStreamingAccount account, String message) {
-        accounts.findById(account.getId()).ifPresent(current -> {
-            current.setStatus(LinkStatus.ERROR);
-            current.setLastSyncError(message);
-            current.setLastSyncAt(clock.instant());
-            accounts.save(current);
-        });
+    private boolean markBroken(LinkedStreamingAccount account, String connection, String message) {
+        LinkedStreamingAccount current = accounts.findById(account.getId()).orElse(null);
+        if (current == null || !sameConnection(current, connection)) {
+            return false;
+        }
+        current.setStatus(LinkStatus.ERROR);
+        current.setLastSyncError(message);
+        current.setLastSyncAt(clock.instant());
+        accounts.save(current);
+        return true;
     }
 
     private void pause() {

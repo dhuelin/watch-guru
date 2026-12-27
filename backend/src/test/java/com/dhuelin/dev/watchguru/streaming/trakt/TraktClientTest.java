@@ -133,13 +133,12 @@ class TraktClientTest {
                 Instant.parse("2020-01-01T00:00:00Z"), Instant.parse("2024-05-01T10:00:01Z"), 2);
 
         assertThat(page.pageCount()).isEqualTo(7);
-        assertThat(page.hasMore()).isTrue();
         server.verify();
     }
 
     @Test
-    @DisplayName("an answer without a page count is not taken for the last page")
-    void missingPageCountIsNotTheLastPage() {
+    @DisplayName("an answer without a page count is read all the same, the count as not said")
+    void missingPageCount() {
         server.expect(requestTo(API + "/sync/history?page=1&limit=100"))
                 .andRespond(withSuccess("""
                         [{"id": 1, "watched_at": "2024-05-01T10:00:00.000Z", "action": "scrobble",
@@ -148,11 +147,10 @@ class TraktClientTest {
 
         TraktResponses.HistoryPage page = client.history("access-1", null, null, 1);
 
-        // A long history must not end after its first page because a header
-        // went missing; the sync reads on until a page comes back empty.
+        // The sync does not go by the count: it reads on until a page comes
+        // back empty (TraktHistoryReadTest).
         assertThat(page.items()).hasSize(1);
-        assertThat(page.hasMore()).isTrue();
-        assertThat(new TraktResponses.HistoryPage(List.of(), 2, 0).hasMore()).isFalse();
+        assertThat(page.pageCount()).isZero();
         server.verify();
     }
 

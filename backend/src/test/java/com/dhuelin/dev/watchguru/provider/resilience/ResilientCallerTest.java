@@ -9,8 +9,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.mock.http.client.MockClientHttpResponse;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.RestClientException;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -144,6 +147,44 @@ class ResilientCallerTest {
         assertThatThrownBy(() -> caller.call("detail", () -> "never asked"))
                 .isInstanceOfSatisfying(MetadataProviderException.class,
                         e -> assertThat(e.isTemporary()).isTrue());
+    }
+
+    @Test
+    @DisplayName("an answer that broke off, or could not be read, says nothing about what was asked for")
+    void brokenAnswerIsTemporary() {
+        // How Spring's RestClient reports a body that broke off or stalled
+        // while it was read: not a ResourceAccessException, and no status.
+        AtomicInteger attempts = new AtomicInteger();
+        assertThatThrownBy(() -> caller.call("detail", () -> {
+            attempts.incrementAndGet();
+            throw new RestClientException("Error while extracting response for type [TitleDetail]",
+                    new HttpMessageNotReadableException("I/O error while reading input message",
+                            new MockClientHttpResponse(new byte[0], HttpStatus.OK)));
+        })).isInstanceOfSatisfying(MetadataProviderException.class,
+                e -> assertThat(e.isTemporary()).isTrue());
+        // Not retried here, and not a mark against the upstream either.
+        assertThat(attempts).hasValue(1);
+        assertThat(breaker.state()).isEqualTo(CircuitBreaker.State.CLOSED);
+    }
+
+    @Test
+    @DisplayName("only an answer about what was asked for is final: a refused token is not \"no such title\"")
+    void onlyAnAnswerAboutTheRequestIsFinal() {
+        for (HttpStatus status : List.of(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, HttpStatus.REQUEST_TIMEOUT)) {
+            assertThatThrownBy(() -> caller.call("detail", () -> {
+                throw HttpClientErrorException.create(status, status.getReasonPhrase(), new HttpHeaders(), new byte[0], null);
+            })).as("%s", status).isInstanceOfSatisfying(MetadataProviderException.class,
+                    e -> assertThat(e.isTemporary()).isTrue());
+        }
+        for (HttpStatus status : List.of(HttpStatus.BAD_REQUEST, HttpStatus.NOT_FOUND, HttpStatus.GONE,
+                HttpStatus.UNPROCESSABLE_ENTITY)) {
+            assertThatThrownBy(() -> caller.call("detail", () -> {
+                throw HttpClientErrorException.create(status, status.getReasonPhrase(), new HttpHeaders(), new byte[0], null);
+            })).as("%s", status).isInstanceOfSatisfying(MetadataProviderException.class,
+                    e -> assertThat(e.isTemporary()).isFalse());
+        }
+        // None of these says the upstream is down.
+        assertThat(breaker.state()).isEqualTo(CircuitBreaker.State.CLOSED);
     }
 
     @Test

@@ -348,4 +348,45 @@ class TvTimeImportIntegrationTest {
         assertThat(titles.findByTmdbIdAndTitleType(tmdbId, TitleType.TV_SERIES).orElseThrow()
                 .needsDetailRefresh(java.time.Duration.ofDays(365))).isTrue();
     }
+
+    @Test
+    @DisplayName("an episode brought by a refresh that missed another season is matched")
+    void episodeBroughtByAHalfRefresh() {
+        // A series the catalogue knows from a search result only: no
+        // episodes yet. The Plex sync and the media-server webhooks do not
+        // come back to a row, so "could not be reached" would lose it.
+        long tmdbId = TestIds.next();
+        String name = "Known By Name " + tmdbId;
+        Title known = titles.save(new Title(tmdbId, TitleType.TV_SERIES, name));
+        var summary = new com.dhuelin.dev.watchguru.provider.model.ProviderTitleSummary(
+                tmdbId, TitleType.TV_SERIES, name, name, null, null, null, null, "en",
+                null, null, null, false, List.of());
+        when(provider.fetchDetail(eq(TitleType.TV_SERIES), eq(tmdbId), any()))
+                .thenReturn(new com.dhuelin.dev.watchguru.provider.model.ProviderTitleDetail(
+                        summary, null, null, null, null, null, 2, 2, null, List.of(), List.of(
+                        new com.dhuelin.dev.watchguru.provider.model.ProviderSeasonSummary(
+                                tmdbId * 10 + 1, 1, "Season 1", null, null, 1, null),
+                        new com.dhuelin.dev.watchguru.provider.model.ProviderSeasonSummary(
+                                tmdbId * 10 + 2, 2, "Season 2", null, null, 1, null))));
+        when(provider.fetchSeason(eq(tmdbId), eq(1), any())).thenReturn(
+                new com.dhuelin.dev.watchguru.provider.model.ProviderSeasonDetail(null, List.of(
+                        new com.dhuelin.dev.watchguru.provider.model.ProviderEpisode(
+                                tmdbId * 100 + 1, 1, 1, "Pilot", null, null, null, null, null, null))));
+        when(provider.fetchSeason(eq(tmdbId), eq(2), any()))
+                .thenThrow(new com.dhuelin.dev.watchguru.provider.MetadataProviderException(
+                        "TMDB season request failed", null, true));
+        var pilot = new com.dhuelin.dev.watchguru.imports.domain.ImportRow("plex:5", name, null, null,
+                TitleType.TV_SERIES, 1, 1, null, null, null, tmdbId);
+        var lacking = new com.dhuelin.dev.watchguru.imports.domain.ImportRow("plex:6", name, null, null,
+                TitleType.TV_SERIES, 2, 1, null, null, null, tmdbId);
+
+        var counted = matcher.matchCounting(List.of(pilot, lacking), 5);
+
+        assertThat(counted.rows().get(0).status()).isEqualTo(MatchStatus.MATCHED);
+        assertThat(counted.rows().get(0).titleId()).isEqualTo(known.getId());
+        // Only the episode of the season that did not come is in doubt.
+        assertThat(counted.rows().get(1).status()).isEqualTo(MatchStatus.UNMATCHED);
+        assertThat(counted.unreachable()).containsExactly(1);
+        assertThat(counted.lookupsSpent()).isEqualTo(1);
+    }
 }

@@ -23,13 +23,15 @@ public class MetadataProviderException extends RuntimeException {
     }
 
     /**
-     * Whether the provider could not be reached, as opposed to having given
-     * an answer: no connection, a time-out, a 429, a server error, or a call
-     * not made because the circuit is open.
+     * Whether the provider said nothing about what was asked for: no
+     * connection, a time-out, an answer that broke off or could not be read,
+     * a 429, a server error, this deployment's token refused (401, 403), or
+     * a call not made because the circuit is open.
      *
-     * <p>False for a real answer (a 404, a refused token, an empty body):
-     * asking again gets the same. A caller that reads a history in order
-     * waits at a temporary failure and passes over the other kind.
+     * <p>False for an answer about it (a 404, a 400, an empty body), and for
+     * a deployment set up without a provider: asking again gets the same. A
+     * caller that reads a history in order waits at a temporary failure and
+     * passes over the other kind.
      */
     public boolean isTemporary() {
         return temporary;

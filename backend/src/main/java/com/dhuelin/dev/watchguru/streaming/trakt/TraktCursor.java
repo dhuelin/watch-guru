@@ -3,6 +3,7 @@ package com.dhuelin.dev.watchguru.streaming.trakt;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -16,24 +17,34 @@ import java.util.Map;
  * parts: where the next sync asks for what is new, and the older stretch
  * that is still to read, if there is one (#410).
  *
- * <p>Written as {@code v2;from=…;since=…;before=…;page=…;held=…@…}, with what
- * is absent left out. A value from before this format is a bare instant, the
- * newest viewing read at the time: those links read at most their newest
+ * <p>Written as {@code v2;from=…;since=…;before=…;held=…@…;gave=…,…}, with
+ * what is absent left out. A value from before this format is a bare instant,
+ * the newest viewing read at the time: those links read at most their newest
  * 2,000 viewings, so what is older than it counts as not read.
  *
- * @param from  where the next sync asks for what is new ({@code start_at}),
- *              or null before anything was read
- * @param older the stretch below {@code from} that is still to read, or null
- *              when the history has been read to its beginning
- * @param held  the title a sync is waiting at because the catalogue provider
- *              could not be reached for it, or null
+ * @param from   where the next sync asks for what is new ({@code start_at}),
+ *               or null before anything was read
+ * @param older  the stretch below {@code from} that is still to read, or null
+ *               when the history has been read to its beginning
+ * @param held   the title a sync is waiting at because the catalogue provider
+ *               could not be reached for it, or null
+ * @param gaveUp the titles given up after their wait, as {@link #keyOf},
+ *               oldest first: one of them met again is not waited for again
  */
-record TraktCursor(Instant from, Older older, Held held) {
+record TraktCursor(Instant from, Older older, Held held, List<String> gaveUp) {
 
     private static final String VERSION = "v2";
 
     /** A link that has read nothing yet. */
-    static final TraktCursor NOTHING_READ = new TraktCursor(null, null, null);
+    static final TraktCursor NOTHING_READ = new TraktCursor(null, null, null, List.of());
+
+    TraktCursor {
+        gaveUp = gaveUp == null ? List.of() : List.copyOf(gaveUp);
+    }
+
+    TraktCursor(Instant from, Older older, Held held) {
+        this(from, older, held, List.of());
+    }
 
     /**
      * A stretch of history still to read, from its newest end down.
@@ -42,14 +53,14 @@ record TraktCursor(Instant from, Older older, Held held) {
      *               beginning of the history
      * @param before its newer end ({@code end_at}), which moves down as the
      *               stretch is read; or null for no upper limit
-     * @param page   which page to ask for at {@code before}: 1, unless more
-     *               viewings share that second than fit on a page
      */
-    record Older(Instant since, Instant before, int page) {
+    record Older(Instant since, Instant before) {
 
-        Older {
-            page = Math.max(page, 1);
-        }
+        // No page number is kept. Pages are counted only inside one second
+        // that holds more viewings than a page, and only within a run: by
+        // the next run a viewing of that second may have been removed on
+        // Trakt, and the page kept would then skip one. That run reads the
+        // second from its first page; what it has is recognised by Trakt's id.
 
         /**
          * This stretch and an older one as a single stretch. What lies
@@ -57,7 +68,7 @@ record TraktCursor(Instant from, Older older, Held held) {
          * recognised by their Trakt ids and written once.
          */
         Older joinedWith(Older below) {
-            return below == null ? this : new Older(below.since(), before, page);
+            return below == null ? this : new Older(below.since(), before);
         }
     }
 
@@ -78,7 +89,7 @@ record TraktCursor(Instant from, Older older, Held held) {
         if (!value.startsWith(VERSION + ";") && !value.equals(VERSION)) {
             // The format before #410: the newest viewing read, less a minute.
             Instant newest = Instant.parse(value);
-            return new TraktCursor(newest, new Older(null, newest.plusSeconds(1), 1), null);
+            return new TraktCursor(newest, new Older(null, newest.plusSeconds(1)), null);
         }
         Map<String, String> fields = new LinkedHashMap<>();
         for (String field : value.substring(VERSION.length()).split(";")) {
@@ -89,8 +100,8 @@ record TraktCursor(Instant from, Older older, Held held) {
         }
         Instant since = instant(fields.get("since"));
         Instant before = instant(fields.get("before"));
-        Older older = fields.containsKey("before") || fields.containsKey("since") || fields.containsKey("page")
-                ? new Older(since, before, fields.containsKey("page") ? Integer.parseInt(fields.get("page")) : 1)
+        Older older = fields.containsKey("before") || fields.containsKey("since")
+                ? new Older(since, before)
                 : null;
         Held held = null;
         String heldField = fields.get("held");
@@ -98,12 +109,14 @@ record TraktCursor(Instant from, Older older, Held held) {
             int at = heldField.lastIndexOf('@');
             held = new Held(heldField.substring(0, at), Instant.parse(heldField.substring(at + 1)));
         }
-        return new TraktCursor(instant(fields.get("from")), older, held);
+        String gave = fields.get("gave");
+        List<String> gaveUp = gave == null || gave.isBlank() ? List.of() : List.of(gave.split(","));
+        return new TraktCursor(instant(fields.get("from")), older, held, gaveUp);
     }
 
     /** The value to store, or null when there is nothing to say yet. */
     String write() {
-        if (from == null && older == null && held == null) {
+        if (from == null && older == null && held == null && gaveUp.isEmpty()) {
             return null;
         }
         StringBuilder out = new StringBuilder(VERSION);
@@ -117,10 +130,17 @@ record TraktCursor(Instant from, Older older, Held held) {
             if (older.before() != null) {
                 out.append(";before=").append(older.before());
             }
-            out.append(";page=").append(older.page());
+            if (older.since() == null && older.before() == null) {
+                // The whole history is still to read, with nothing to bound
+                // it: said, since leaving both out would read as "all read".
+                out.append(";since=");
+            }
         }
         if (held != null) {
             out.append(";held=").append(held.title()).append('@').append(held.since());
+        }
+        if (!gaveUp.isEmpty()) {
+            out.append(";gave=").append(String.join(",", gaveUp));
         }
         return out.toString();
     }

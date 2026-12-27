@@ -83,7 +83,9 @@ class ImportIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        long seed = System.nanoTime();
+        // Not the clock: it goes into an IMDb id, a column of sixteen
+        // characters, and nanoTime outgrows that on a machine up for long.
+        long seed = TestIds.next();
         user = users.save(new AppUser("importer-" + seed + "@example.com", "Importer"));
         filmName = "Fargo " + seed;
         seriesName = "Breaking Bad " + seed;

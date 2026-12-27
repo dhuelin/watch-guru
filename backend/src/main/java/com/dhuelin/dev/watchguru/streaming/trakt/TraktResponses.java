@@ -91,15 +91,13 @@ public final class TraktResponses {
     /**
      * A page of history, with what the response headers said about paging.
      *
-     * @param pageCount how many pages there are for the same question, or 0
-     *                  when Trakt did not say
+     * @param pageCount how many pages Trakt said there are for the same
+     *                  question, or 0 when it did not say. For the record
+     *                  only: Trakt's counts are placeholders on some
+     *                  endpoints, so the end of a history is an empty page
+     *                  and nothing else
      */
     public record HistoryPage(List<HistoryItem> items, int page, int pageCount) {
-
-        /** Whether there may be more below this page. Not knowing, a page with anything on it counts as not the last. */
-        public boolean hasMore() {
-            return pageCount > 0 ? page < pageCount : !items.isEmpty();
-        }
     }
 
     /**

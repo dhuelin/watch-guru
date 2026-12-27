@@ -6,6 +6,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Duration;
 import java.util.function.Supplier;
@@ -71,12 +72,12 @@ public class ResilientCaller {
                 boolean lastAttempt = attempt == retryPolicy.maxAttempts();
 
                 if (!retryPolicy.isRetryable(e)) {
-                    // A 404 or a bad token is a real answer; recording it as a
-                    // circuit failure would open the breaker on entirely
-                    // healthy upstream behaviour.
+                    // A 404 or a refused token comes from an upstream that is
+                    // up; recording it as a circuit failure would open the
+                    // breaker on entirely healthy upstream behaviour.
                     sample.stop(timer(operation, "error"));
                     count(operation, "not_retryable");
-                    throw wrap(operation, e, false);
+                    throw wrap(operation, e, !isAboutTheRequest(e));
                 }
                 if (lastAttempt) {
                     break;
@@ -104,8 +105,27 @@ public class ResilientCaller {
     }
 
     /**
-     * @param temporary whether the upstream gave no answer, as opposed to one
-     *                  that asking again will not change
+     * Whether the upstream answered about what was asked for: it does not
+     * have it, or cannot make sense of the question.
+     *
+     * <p>Everything else says nothing about it. A body that broke off or
+     * stalled while it was read, or that could not be read, arrives as a
+     * plain {@code RestClientException}; a 401 or 403 is about this
+     * deployment's token. Neither is retried here, and neither is "there is
+     * no such title".
+     */
+    private static boolean isAboutTheRequest(Throwable error) {
+        return error instanceof RestClientResponseException response
+                && switch (response.getStatusCode().value()) {
+                    case 400, 404, 410, 422 -> true;
+                    default -> false;
+                };
+    }
+
+    /**
+     * @param temporary whether the upstream said nothing about what was asked
+     *                  for, as opposed to an answer that asking again will
+     *                  not change
      */
     private static MetadataProviderException wrap(String operation, Throwable error, boolean temporary) {
         if (error instanceof MetadataProviderException already) {

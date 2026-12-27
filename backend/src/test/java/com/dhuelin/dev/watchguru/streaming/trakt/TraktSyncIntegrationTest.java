@@ -103,7 +103,9 @@ class TraktSyncIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        seed = System.nanoTime();
+        // Not the clock: it goes into an IMDb id, a column of sixteen
+        // characters, and nanoTime outgrows that on a machine up for long.
+        seed = TestIds.next();
         user = users.save(new AppUser("trakt-" + seed + "@example.com", "Trakt watcher"));
 
         film = new Title(TestIds.next(), TitleType.MOVIE, "Heat " + seed);
@@ -378,9 +380,12 @@ class TraktSyncIntegrationTest {
         return connections.complete(user, state, "the-code", null);
     }
 
+    /** One page of history; any page after the first is empty, as Trakt answers. */
     private void givenHistory(TraktResponses.HistoryItem... items) {
-        when(trakt.history(any(), any(), any(), eq(1)))
-                .thenReturn(new TraktResponses.HistoryPage(List.of(items), 1, 1));
+        when(trakt.history(any(), any(), any(), anyInt())).thenAnswer(invocation -> {
+            int page = invocation.getArgument(3);
+            return new TraktResponses.HistoryPage(page == 1 ? List.of(items) : List.of(), page, 1);
+        });
     }
 
     private TraktResponses.HistoryItem movie(long id) {

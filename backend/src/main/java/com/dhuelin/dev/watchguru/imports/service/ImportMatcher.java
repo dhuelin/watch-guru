@@ -385,14 +385,16 @@ public class ImportMatcher {
             pass.refreshed.add(title.getId());
             try {
                 catalog.importTitleOrFail(title.getTitleType(), title.getTmdbId(), EPISODE_LIST_MAX_AGE);
-                pass.episodesByTitle.remove(title.getId());
-                episode = findEpisode(row, title, pass);
             } catch (MetadataProviderException e) {
                 log.warn("Could not refresh the episodes of \"{}\": {}", title.getPrimaryTitle(), e.getMessage());
                 if (e.isTemporary()) {
                     pass.unreachableSeries.add(title.getId());
                 }
             }
+            // Looked for again either way: a refresh that missed one season
+            // has still brought the others, and this episode may be in them.
+            pass.episodesByTitle.remove(title.getId());
+            episode = findEpisode(row, title, pass);
         }
         if (episode == null && pass.unreachableSeries.contains(title.getId())) {
             // Whether the series has this episode is not known: its list
@@ -574,9 +576,9 @@ public class ImportMatcher {
             // An upstream that is down must not turn into "this title does not
             // exist", which is what a caught-and-ignored exception would say.
             log.warn("Provider lookup failed while importing \"{}\": {}", row.titleText(), e.getMessage());
-            // Not reached is said as such. An answer that was a failure (a
-            // deployment without a provider, a refused token) stays "nothing
-            // found", as it always was here.
+            // Not reached is said as such. A deployment without a provider
+            // stays "nothing found", as it always was here: that is how it
+            // is set up, not something that passes.
             return e.isTemporary() ? ProviderMatch.couldNotAsk() : ProviderMatch.nothing();
         }
     }
