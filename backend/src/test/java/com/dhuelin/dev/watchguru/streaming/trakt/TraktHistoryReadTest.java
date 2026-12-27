@@ -15,7 +15,9 @@ import com.dhuelin.dev.watchguru.security.oauth.OAuthStateService;
 import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
+import com.dhuelin.dev.watchguru.streaming.domain.SyncRun;
 import com.dhuelin.dev.watchguru.streaming.repository.LinkedStreamingAccountRepository;
+import com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
@@ -44,6 +46,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -133,6 +136,8 @@ class TraktHistoryReadTest {
     private WatchEventRepository watchEvents;
     @Autowired
     private LinkedStreamingAccountRepository accounts;
+    @Autowired
+    private SyncRunRepository syncRuns;
 
     private AppUser user;
     private Title series;
@@ -280,7 +285,7 @@ class TraktHistoryReadTest {
         // The first round reads two pages; the second gets no answer.
         beforeAnswer = call -> {
             if (call == 3) {
-                throw new TraktException("Trakt answered reading history with 429", false);
+                throw new TraktException("Trakt could not be reached while reading history", false);
             }
         };
 
@@ -439,12 +444,15 @@ class TraktHistoryReadTest {
         old.setLastSyncCursor(NEWEST.minusSeconds(60).toString());
         accounts.save(old);
         clearInvocations(matcher);
+        asked.clear();
 
         // The whole history again, as every link from before reads it once.
         TraktSyncService.Result result = sync.sync(reload(account)).orElseThrow();
 
         assertThat(result.imported()).isZero();
         assertThat(result.failed()).isZero();
+        // All twenty went past, and not one of them to the matcher.
+        assertThat(result.skipped()).isEqualTo(20);
         assertThat(asked.size()).isGreaterThan(6);
         verify(matcher, never()).matchCounting(anyList(), anyInt());
     }
@@ -611,6 +619,42 @@ class TraktHistoryReadTest {
         assertThat(cursor.gaveUp()).hasSize(2);
         // All of it fits the column, with every part there can be.
         assertThat(second.write().length()).isLessThan(200);
+    }
+
+    @Test
+    @DisplayName("of the titles given up, the last five are remembered, and the cursor still fits its column")
+    void sevenGivenUp() {
+        LinkedStreamingAccount account = connect();
+        onTrakt.add(episode(1, NEWEST));
+        for (int number = 1; number <= 7; number++) {
+            onTrakt.add(new TraktResponses.HistoryItem(
+                    900 + number, NEWEST.minus(Duration.ofHours(number)), "watch", "movie",
+                    new TraktResponses.Movie("Unheard Of " + seed + " " + number, 1977,
+                            new TraktResponses.Ids(900L + number, null, "tt9" + seed + number, null)),
+                    null, null));
+        }
+        onTrakt.add(episode(2, NEWEST.minus(Duration.ofHours(9))));
+        when(provider.findByExternalId(eq(TitleType.MOVIE), any(), anyString()))
+                .thenThrow(new MetadataProviderException("TMDB find request failed", null, true));
+
+        // Waits at the first film, and gives one up a day.
+        sync.sync(account).orElseThrow();
+        int most = 0;
+        for (int day = 1; day <= 7; day++) {
+            aDayLater(account);
+            sync.sync(reload(account)).orElseThrow();
+            String stored = reload(account).getLastSyncCursor();
+            most = Math.max(most, TraktCursor.parse(stored).gaveUp().size());
+            assertThat(stored.length()).isLessThan(255);
+        }
+
+        assertThat(most).isEqualTo(5);
+        TraktCursor cursor = TraktCursor.parse(reload(account).getLastSyncCursor());
+        // The run that read to the end keeps only what it met again itself.
+        assertThat(cursor.gaveUp()).containsExactly(
+                TraktCursor.keyOf("tt9" + seed + 7, "MOVIE", "Unheard Of " + seed + " 7", 1977));
+        assertThat(cursor.older()).isNull();
+        assertThat(recorded()).contains("trakt:2");
     }
 
     @Test
@@ -845,6 +889,70 @@ class TraktHistoryReadTest {
     }
 
     @Test
+    @DisplayName("the newest viewings ticked at once, more than a page of them: the history behind them is read")
+    void newestSecondCrowded() {
+        LinkedStreamingAccount account = connect();
+        // The first page lies wholly in one second, and asking again up to
+        // that second brings the same page: nothing new, and not the end.
+        for (int number = 1; number <= 5; number++) {
+            onTrakt.add(episode(number, NEWEST));
+        }
+        for (int number = 6; number <= 20; number++) {
+            onTrakt.add(episode(number, NEWEST.minus(Duration.ofHours(number))));
+        }
+
+        TraktSyncService.Result result = sync.sync(account).orElseThrow();
+
+        assertThat(result.imported()).isEqualTo(20);
+        assertThat(recorded()).isEqualTo(refs(1, 20));
+        assertThat(TraktCursor.parse(reload(account).getLastSyncCursor()).older()).isNull();
+    }
+
+    @Test
+    @DisplayName("a run that fails part-way says on its record what it had done by then")
+    void failedRunSaysWhatItDid() {
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        // One page is in; the second question of the first round gets no answer.
+        beforeAnswer = call -> {
+            if (call == 2) {
+                throw new TraktException("Trakt could not be reached while reading history", false);
+            }
+        };
+
+        assertThat(sync.sync(account)).isEmpty();
+
+        SyncRun run = syncRuns.findTop10ByLinkedAccountIdOrderByStartedAtDesc(account.getId()).getFirst();
+        assertThat(run.getItemsImported()).isEqualTo(3);
+        assertThat(run.getErrorMessage()).contains("could not be reached");
+    }
+
+    @Test
+    @DisplayName("a cursor that a viewing dated ahead of now took along before comes back to now")
+    void cursorAlreadyAheadOfNow() {
+        LinkedStreamingAccount account = connect();
+        Instant nextMonth = Instant.now().plus(Duration.ofDays(30)).truncatedTo(ChronoUnit.SECONDS);
+        onTrakt.add(episode(1, NEWEST));
+        onTrakt.add(episode(2, nextMonth));
+        sync.sync(account).orElseThrow();
+        // As an earlier version left such a link: a bare instant, a minute
+        // before its newest viewing, which is next month.
+        LinkedStreamingAccount old = reload(account);
+        old.setLastSyncCursor(nextMonth.minusSeconds(60).toString());
+        accounts.save(old);
+
+        onTrakt.add(episode(3, Instant.now().minusSeconds(20)));
+        sync.sync(reload(account)).orElseThrow();
+        assertThat(TraktCursor.parse(reload(account).getLastSyncCursor()).from())
+                .isBeforeOrEqualTo(Instant.now().minusSeconds(60));
+
+        // Not only the run that reads the older history again: the ones after it too.
+        onTrakt.add(episode(4, Instant.now().minusSeconds(10)));
+        sync.sync(reload(account)).orElseThrow();
+        assertThat(recorded()).isEqualTo(refs(1, 4));
+    }
+
+    @Test
     @DisplayName("a viewing dated ahead of now does not take the cursor with it")
     void datedAheadOfNow() {
         LinkedStreamingAccount account = connect();
@@ -883,6 +991,29 @@ class TraktHistoryReadTest {
 
         assertThat(sync.sync(account)).isEmpty();
 
+        LinkedStreamingAccount after = reload(account);
+        assertThat(after.getStatus()).isEqualTo(LinkStatus.CONNECTED);
+        assertThat(after.getLastSyncError()).isNull();
+    }
+
+    @Test
+    @DisplayName("a run whose link was connected again stops after its round, even while its old token still works")
+    void connectedAgainWhileReadingAndTheOldTokenWorks() {
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        // Revoking at Trakt is best effort, so the first token may go on working.
+        beforeAnswer = call -> {
+            if (call == 3) {
+                connections.disconnect(user);
+                connectAgain();
+            }
+        };
+
+        sync.sync(account);
+
+        // The link changed in the second round; nothing is asked after it,
+        // and the run leaves the new connection as it found it.
+        assertThat(asked).hasSize(4);
         LinkedStreamingAccount after = reload(account);
         assertThat(after.getStatus()).isEqualTo(LinkStatus.CONNECTED);
         assertThat(after.getLastSyncError()).isNull();

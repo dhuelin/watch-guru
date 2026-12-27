@@ -56,28 +56,30 @@ How the history is read, for whoever changes it (#410):
 - **Backwards in time, not by page number.** Trakt gives history newest first
   and counts its pages from the newest entry, so "page 7" means something else
   as soon as a viewing is added or removed. The sync asks for the first page
-  up to an instant (`end_at`) and moves that instant down. Only when more
-  viewings share one second than fit on a page (a whole series ticked at once)
-  does it count pages, within that second and within one run: no page number
-  is kept, and the next run reads such a second from its first page. The
-  instant asked for is one second past the oldest viewing read, so nothing is
-  missed whether Trakt counts its upper limit in or out; what is read twice is
-  recognised by its Trakt id.
+  up to an instant (`end_at`) and moves that instant down. The instant asked
+  for is one second past the oldest viewing read, so nothing is missed whether
+  Trakt counts its upper limit in or out; what is read twice is recognised by
+  its Trakt id.
+- **Pages are counted only inside one second**, when more viewings share it
+  than fit on a page (a whole series ticked at once), and only within one
+  run: no page number is kept, and the next run reads such a second from its
+  first page, so a viewing removed in between skips none. A second with more
+  viewings in it than one run reads (400,000 as shipped) would never be read
+  past.
 - **The end is an empty page.** Trakt's own advice: its page counts are
   placeholders on some endpoints, and a page shorter than the limit need not
-  be the last. So a sync that found something new asks twice more to see that
-  nothing is left. A page past the first that only repeats the one before
-  counts as empty.
+  be the last. So a sync that found anything, new or not, asks twice more to
+  see that nothing is left. A page past the first that only repeats the one
+  before counts as empty.
 - **Two places are kept**, in `linked_streaming_account.last_sync_cursor`:
   where the next sync asks for what is new (a minute before the newest viewing
   read), and the older stretch that is still to read, if a run stopped
   part-way. A run that is cut off (a deploy, Trakt's rate limit) is carried on
-  from there. The cursor never moves past a minute ago, so a viewing dated
+  from there. The cursor is never later than a minute ago, so a viewing dated
   ahead of now cannot take it along. A link from before this (a bare instant
-  in that column) reads
-  the older part of its history once more, because those links read at most
-  their newest 2,000 viewings; what they had is recognised and not written
-  twice.
+  in that column) reads the older part of its history once more, because
+  those links read at most their newest 2,000 viewings; what they had is
+  recognised and not written twice.
 - **Out of lookups** a round stops at the first title it could not look up,
   and the next round reads from there. One budget a round, not one a viewing.
 - **The catalogue provider down** is not "this title does not exist". The

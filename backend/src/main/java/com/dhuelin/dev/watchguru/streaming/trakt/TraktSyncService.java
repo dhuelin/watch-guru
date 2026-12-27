@@ -674,7 +674,7 @@ public class TraktSyncService {
         final Set<String> gaveUpMet = new HashSet<>();
         /** The title the run stopped at, by name, for the message. */
         String waitingFor;
-        /** Whether the link was disconnected while the run was reading. */
+        /** Whether the link was disconnected, or connected anew, while the run was reading. */
         boolean gone;
 
         int imported;
@@ -696,8 +696,13 @@ public class TraktSyncService {
             this.token = token;
             this.readOnAtOnce = readOnAtOnce;
             this.run = run;
-            this.from = cursor.from();
-            this.fresh = new Stretch(cursor.from(), null);
+            // A cursor that is ahead of now already (a viewing dated ahead
+            // took it there before the cursor was held back, see sawNewest)
+            // comes back to a minute ago, or what is watched until that
+            // date would not be asked for.
+            Instant latest = TraktCursor.seconds(clock.instant().minusSeconds(60));
+            this.from = cursor.from() != null && cursor.from().isAfter(latest) ? latest : cursor.from();
+            this.fresh = new Stretch(this.from, null);
             this.older = Stretch.of(cursor.older());
             this.held = cursor.held();
             this.gaveUp.addAll(cursor.gaveUp());
