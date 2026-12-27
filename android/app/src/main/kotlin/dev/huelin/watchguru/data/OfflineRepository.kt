@@ -14,7 +14,14 @@ import dev.huelin.watchguru.data.offline.SnapshotCache
 import dev.huelin.watchguru.data.offline.SyncEngine
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import java.time.Instant
@@ -36,6 +43,12 @@ import java.time.ZoneOffset
  * - **Writes** go to the network first and fall back to the queue, and the
  *   caller is told it succeeded. That is the point -- marking an episode on a
  *   train has to feel like it worked, because it did.
+ *
+ * And one rule over both (#412): **changes reach the server in the order they
+ * were made.** One change is sent at a time, and never past one that still
+ * waits: what waits is sent first, and if it cannot be, the new change waits
+ * behind it. A status set once the signal is back would otherwise be undone
+ * by the older one from the tunnel, replayed after it.
  */
 class OfflineRepository(
     private val network: WatchGuruRepository,
@@ -55,6 +68,13 @@ class OfflineRepository(
      */
     private val onUsage: (UsageEvent) -> Unit = {},
     /**
+     * Told how each run through the queue ended, whoever started it: the
+     * return to the foreground, the network coming back, or a change that
+     * found others waiting. What was sent changes what the screens should
+     * show, and what was lost is something the user is owed a word about.
+     */
+    private val onSynced: (SyncEngine.Outcome) -> Unit = {},
+    /**
      * Called after any write, sent or queued.
      *
      * The home-screen widget draws the same Up Next this repository serves, and
@@ -66,7 +86,35 @@ class OfflineRepository(
     private val onWrite: () -> Unit = {},
 ) {
 
-    private val sync = SyncEngine(queue) { mutation -> replay(mutation) }
+    private val engine = SyncEngine(queue, clock) { mutation -> patient { replay(mutation) } }
+
+    /**
+     * Whose turn it is to talk to the server about a change: one write or
+     * one run through the queue at a time, in the order they asked.
+     */
+    private val turn = Mutex()
+
+    private val _pending = MutableStateFlow(queue.pending().size)
+
+    /**
+     * How many changes wait, for the UI to show honestly. Moves the moment a
+     * change is queued or sent, not on the next return to the foreground.
+     */
+    val pending: StateFlow<Int> = _pending.asStateFlow()
+
+    private val _lost = MutableStateFlow(0)
+
+    /**
+     * Changes the server would not take and the user has not been told about
+     * yet: refused outright, or given up after a day of server failures.
+     * Rare, and never silent: something they did is not going to happen.
+     */
+    val lost: StateFlow<Int> = _lost.asStateFlow()
+
+    /** The user has been told. */
+    fun lostShown() {
+        _lost.value = 0
+    }
 
     /**
      * The whole library, from the network when possible.
@@ -109,13 +157,33 @@ class OfflineRepository(
         val result = network.upNext(limit)
         if (result is ApiResult.Success) {
             keep(started, SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()), result.value)
-            return result
+            return ApiResult.Success(withoutWaiting(result.value))
         }
         if (result is ApiResult.Failure.Offline) {
             cached(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()))
-                ?.let { return ApiResult.Success(it) }
+                ?.let { return ApiResult.Success(withoutWaiting(it)) }
         }
         return result
+    }
+
+    /**
+     * Up Next without the episodes whose mark waits in the queue (#412).
+     *
+     * The server does not know about those marks yet, and the last snapshot
+     * is older still, so both go on offering an episode the user has already
+     * marked. Tapping it again was how a tunnel turned into rewatches. Which
+     * episode comes after it only the server can say, so the card goes and
+     * comes back with the next episode once the mark has been sent.
+     */
+    private fun withoutWaiting(entries: List<UpNextResponse>): List<UpNextResponse> {
+        val waiting = queue.pending().mapNotNullTo(HashSet()) { mutation ->
+            when (mutation) {
+                is PendingMutation.MarkEpisodeWatched -> mutation.episodeId
+                is PendingMutation.MarkWatchedUpTo -> mutation.episodeId
+                else -> null
+            }
+        }
+        return if (waiting.isEmpty()) entries else entries.filterNot { it.nextEpisodeId in waiting }
     }
 
     /**
@@ -160,27 +228,35 @@ class OfflineRepository(
         source: UsageEvent.EpisodeSource,
         onSent: (eventId: Long) -> Unit = {},
     ): Written {
-        val watchedAt = clock()
+        // A mark of this episode that still waits is this same viewing (a
+        // card that still offered it, a second tap on the widget): its time
+        // and its reference are used again, so the server files one viewing
+        // whichever of the two arrives, or both (#412).
+        val waiting = queue.waitingMark(episodeId)
+        val watchedAt = waiting?.let { Instant.ofEpochSecond(it.watchedAtEpochSecond) } ?: clock()
         // Minted here, before the first attempt, and reused by every replay of
         // it: a reference made at send time would be a new one each try, which
         // is the same as having none.
-        val clientRef = newClientRef()
-        val result = network.markEpisodeWatched(
-            LogEpisodeWatched(
-                clientRef = clientRef,
-                episodeId = episodeId,
-                watchedAt = watchedAt.atOffset(ZoneOffset.UTC),
-            )
-        )
-        if (result is ApiResult.Success) onSent(result.value.id)
-        return write(result, UsageEvent.episodeWatched(source)) { id ->
-            PendingMutation.MarkEpisodeWatched(
-                id = id,
-                episodeId = episodeId,
-                titleId = titleId,
-                watchedAtEpochSecond = watchedAt.epochSecond,
-                clientRef = clientRef,
-            )
+        val clientRef = waiting?.clientRef ?: newClientRef()
+        return write(
+            UsageEvent.episodeWatched(source),
+            build = { id ->
+                PendingMutation.MarkEpisodeWatched(
+                    id = id,
+                    episodeId = episodeId,
+                    titleId = titleId,
+                    watchedAtEpochSecond = watchedAt.epochSecond,
+                    clientRef = clientRef,
+                )
+            },
+        ) {
+            network.markEpisodeWatched(
+                LogEpisodeWatched(
+                    clientRef = clientRef,
+                    episodeId = episodeId,
+                    watchedAt = watchedAt.atOffset(ZoneOffset.UTC),
+                )
+            ).also { result -> if (result is ApiResult.Success) onSent(result.value.id) }
         }
     }
 
@@ -195,39 +271,44 @@ class OfflineRepository(
     suspend fun logFilmWatched(titleId: Long, watchedAt: Instant): Written {
         val clientRef = newClientRef()
         return write(
+            UsageEvent.FILM_WATCHED,
+            build = { id ->
+                PendingMutation.LogFilmWatched(
+                    id = id,
+                    titleId = titleId,
+                    watchedAtEpochSecond = watchedAt.epochSecond,
+                    clientRef = clientRef,
+                )
+            },
+        ) {
             network.logFilmWatched(
                 LogMovieWatched(
                     clientRef = clientRef,
                     titleId = titleId,
                     watchedAt = watchedAt.atOffset(ZoneOffset.UTC),
                 )
-            ),
-            UsageEvent.FILM_WATCHED,
-        ) { id ->
-            PendingMutation.LogFilmWatched(
-                id = id,
-                titleId = titleId,
-                watchedAtEpochSecond = watchedAt.epochSecond,
-                clientRef = clientRef,
             )
         }
     }
 
     /** @param counted false for an undo, which takes back a mark rather than unwatching. */
     suspend fun unmarkEpisode(episodeId: Long, counted: Boolean = false): Written =
-        write(network.unmarkEpisode(episodeId), if (counted) UsageEvent.EPISODE_UNWATCHED else null) { id ->
-            PendingMutation.UnmarkEpisode(id, episodeId)
-        }
+        write(
+            if (counted) UsageEvent.EPISODE_UNWATCHED else null,
+            build = { id -> PendingMutation.UnmarkEpisode(id, episodeId) },
+        ) { network.unmarkEpisode(episodeId) }
 
     suspend fun markWatchedUpTo(episodeId: Long): Written =
-        write(network.markWatchedUpTo(episodeId), UsageEvent.EPISODES_CAUGHT_UP) { id ->
-            PendingMutation.MarkWatchedUpTo(id, episodeId)
-        }
+        write(
+            UsageEvent.EPISODES_CAUGHT_UP,
+            build = { id -> PendingMutation.MarkWatchedUpTo(id, episodeId) },
+        ) { network.markWatchedUpTo(episodeId) }
 
     suspend fun markSeasonWatched(titleId: Long, seasonNumber: Int): Written =
-        write(network.markSeasonWatched(titleId, seasonNumber), UsageEvent.SEASON_WATCHED) { id ->
-            PendingMutation.MarkSeasonWatched(id, titleId, seasonNumber)
-        }
+        write(
+            UsageEvent.SEASON_WATCHED,
+            build = { id -> PendingMutation.MarkSeasonWatched(id, titleId, seasonNumber) },
+        ) { network.markSeasonWatched(titleId, seasonNumber) }
 
     /** @param source where the add was made, for analytics. */
     suspend fun addToLibrary(request: AddToWatchlist, source: UsageEvent.AddSource): Written {
@@ -235,16 +316,16 @@ class OfflineRepository(
         // A plain add lands on the Watchlist; so does a quick "Watchlist".
         val onWatchlist = request.status == null || request.status == AddToWatchlist.Status.WATCHLIST
         return write(
-            network.addToLibrary(request),
             listOfNotNull(
                 UsageEvent.titleAdded(type),
                 if (onWatchlist) UsageEvent.watchlistAdded(type, source) else null,
             ),
-        ) { id ->
-            PendingMutation.AddToLibrary(
-                id, request.providerId, request.titleType.name, request.status?.name,
-            )
-        }
+            build = { id ->
+                PendingMutation.AddToLibrary(
+                    id, request.providerId, request.titleType.name, request.status?.name,
+                )
+            },
+        ) { network.addToLibrary(request) }
     }
 
     /**
@@ -258,7 +339,6 @@ class OfflineRepository(
         source: UsageEvent.AddSource? = null,
     ): Written =
         write(
-            network.updateLibraryItem(itemId, update),
             listOfNotNull(
                 update.rating?.let { UsageEvent.titleRated(it.toDouble()) },
                 if (update.status == UpdateWatchlistItem.Status.WATCHLIST && mediaType != null && source != null) {
@@ -267,34 +347,41 @@ class OfflineRepository(
                     null
                 },
             ),
-        ) { id ->
-            PendingMutation.UpdateLibraryItem(
-                id = id,
-                itemId = itemId,
-                status = update.status?.name,
-                rating = update.rating?.toDouble(),
-                clearRating = update.clearRating,
-            )
-        }
+            build = { id ->
+                PendingMutation.UpdateLibraryItem(
+                    id = id,
+                    itemId = itemId,
+                    status = update.status?.name,
+                    rating = update.rating?.toDouble(),
+                    clearRating = update.clearRating,
+                )
+            },
+        ) { network.updateLibraryItem(itemId, update) }
 
     /** @param wasOnWatchlist counted as a Watchlist removal rather than a title removal. */
     suspend fun removeFromLibrary(itemId: Long, mediaType: UsageEvent.MediaType, wasOnWatchlist: Boolean): Written =
         write(
-            network.removeFromLibrary(itemId),
             if (wasOnWatchlist) UsageEvent.watchlistRemoved(mediaType) else UsageEvent.titleRemoved(mediaType),
-        ) { id -> PendingMutation.RemoveFromLibrary(id, itemId) }
-
-    /** How many changes are still waiting, for the UI to show honestly. */
-    fun pendingCount(): Int = queue.pending().size
+            build = { id -> PendingMutation.RemoveFromLibrary(id, itemId) },
+        ) { network.removeFromLibrary(itemId) }
 
     /**
      * Sends whatever is queued.
      *
-     * Called when the app comes to the foreground and after a successful call
-     * proves the network is back, not on a timer -- a timer would either be too
-     * slow to feel immediate or too fast to be polite.
+     * Called when the app comes to the foreground, when the network comes
+     * back, and before any new change is sent, not on a timer -- a timer
+     * would either be too slow to feel immediate or too fast to be polite.
      */
-    suspend fun sync(): SyncEngine.Outcome = sync.sync()
+    suspend fun sync(): SyncEngine.Outcome = turn.withLock { drain() }
+
+    /** One run through the queue. Only ever called by whoever holds [turn]. */
+    private suspend fun drain(): SyncEngine.Outcome {
+        val outcome = engine.sync()
+        _pending.value = queue.pending().size
+        if (outcome.lost > 0) _lost.update { it + outcome.lost }
+        onSynced(outcome)
+        return outcome
+    }
 
     /**
      * Bumped on sign-out. A read that was in flight then must not keep its
@@ -321,6 +408,8 @@ class OfflineRepository(
             cache.evict(SnapshotCache.COMING_UP)
         }
         queue.clear()
+        _pending.value = 0
+        _lost.value = 0
     }
 
     /** Long enough that two phones cannot collide, short enough for the field. */
@@ -331,34 +420,59 @@ class OfflineRepository(
         // empty screen on a train, and the UI says how old it is.
         cache.get(key, serializer)?.value
 
-    private fun write(
-        result: ApiResult<*>,
-        usage: UsageEvent? = null,
+    private suspend fun write(
+        usage: UsageEvent?,
         build: (Long) -> PendingMutation,
-    ): Written = write(result, listOfNotNull(usage), build)
+        send: suspend () -> ApiResult<*>,
+    ): Written = write(listOfNotNull(usage), build, send)
 
-    private fun write(
-        result: ApiResult<*>,
+    /**
+     * One change, in its turn.
+     *
+     * @param build the change as the queue keeps it, should it have to wait
+     * @param send the call that makes it. Not made at all while older changes
+     *   wait and cannot be sent: this one then waits behind them.
+     */
+    private suspend fun write(
         usage: List<UsageEvent>,
         build: (Long) -> PendingMutation,
-    ): Written =
-        when (result) {
+        send: suspend () -> ApiResult<*>,
+    ): Written = turn.withLock {
+        if (queue.pending().isNotEmpty()) {
+            drain()
+            if (queue.pending().isNotEmpty()) return@withLock queued(usage, build)
+        }
+        when (val result = patient(send)) {
             is ApiResult.Success -> {
                 onWrite()
                 usage.forEach(onUsage)
                 Written.Sent
             }
-            is ApiResult.Failure.Offline -> {
-                queue.enqueue(build)
-                onWrite()
-                usage.forEach(onUsage)
-                Written.Queued
-            }
+            is ApiResult.Failure.Offline -> queued(usage, build)
             // Anything the server actually answered is a real failure. Queueing
             // a rejected change would replay it later and reject it again, and
             // nothing local changed, so nothing needs redrawing.
             is ApiResult.Failure -> Written.Failed(result)
         }
+    }
+
+    private fun queued(usage: List<UsageEvent>, build: (Long) -> PendingMutation): Written {
+        queue.enqueue(build)
+        _pending.value = queue.pending().size
+        onWrite()
+        usage.forEach(onUsage)
+        return Written.Queued
+    }
+
+    /**
+     * A change that has had no answer after [WRITE_PATIENCE_MS] is treated
+     * like one that could not be sent: it is queued, and the user is not left
+     * watching a spinner for as long as the connection cares to stall. Safe
+     * because every change can be sent twice to the same end, which is what
+     * the queue relies on anyway.
+     */
+    private suspend fun <T> patient(call: suspend () -> ApiResult<T>): ApiResult<T> =
+        withTimeoutOrNull(WRITE_PATIENCE_MS) { call() } ?: ApiResult.Failure.Offline
 
     private suspend fun replay(mutation: PendingMutation): ApiResult<*> = when (mutation) {
         // The stored timestamp, not "now": replaying with the current time
@@ -412,6 +526,9 @@ class OfflineRepository(
         data class Failed(val failure: ApiResult.Failure) : Written
     }
 }
+
+/** How long a change waits for the server's answer before it is queued instead. */
+const val WRITE_PATIENCE_MS = 15_000L
 
 /** The server's largest page of the library. */
 private const val LIBRARY_PAGE_SIZE = 100

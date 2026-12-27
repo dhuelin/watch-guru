@@ -30,6 +30,16 @@ sealed interface PendingMutation {
     val target: String
 
     /**
+     * This change, with whatever an earlier one on the same target said that
+     * this one leaves alone.
+     *
+     * Only a change to a library entry has such parts (a status, a rating);
+     * every other change says everything about its target and simply
+     * replaces what waited.
+     */
+    fun carrying(earlier: PendingMutation): PendingMutation = this
+
+    /**
      * @param watchedAtEpochSecond when the user actually watched it.
      *
      * Carried rather than recomputed on replay. Sending "now" when the train
@@ -137,6 +147,18 @@ sealed interface PendingMutation {
         val clearRating: Boolean? = null,
     ) : PendingMutation {
         override val target: String get() = "item:$itemId"
+
+        override fun carrying(earlier: PendingMutation): PendingMutation {
+            if (earlier !is UpdateLibraryItem) return this
+            // A rating and taking a rating back are one answer to "what is the
+            // rating": whichever this change says, or else what waited.
+            val saysRating = rating != null || clearRating == true
+            return copy(
+                status = status ?: earlier.status,
+                rating = if (saysRating) rating else earlier.rating,
+                clearRating = if (saysRating) clearRating else earlier.clearRating,
+            )
+        }
     }
 
     @Serializable

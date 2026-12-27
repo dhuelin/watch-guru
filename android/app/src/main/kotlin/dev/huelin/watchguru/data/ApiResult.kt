@@ -32,8 +32,19 @@ sealed interface ApiResult<out T> {
          */
         data object Upstream : Failure
 
-        /** Anything else, including malformed responses. */
-        data class Unexpected(val status: Int?, val message: String?) : Failure
+        /**
+         * Anything else, including malformed responses.
+         *
+         * @param unreadable the server answered with success and the app could
+         *   not read the answer. For a change that was sent this means it
+         *   arrived: the offline queue counts it as sent instead of sending it
+         *   again to the same end (#412).
+         */
+        data class Unexpected(
+            val status: Int?,
+            val message: String?,
+            val unreadable: Boolean = false,
+        ) : Failure
     }
 }
 
@@ -72,9 +83,13 @@ suspend fun <T> apiCall(block: suspend () -> retrofit2.Response<T>): ApiResult<T
             failureFor(status, response.message())
         }
     } catch (e: kotlinx.serialization.SerializationException) {
-        // The API and the app disagree about a response's shape.
+        // The API and the app disagree about a response's shape. Retrofit
+        // only decodes the body of a successful response, so the server has
+        // done what was asked. (A request this app could not write fails the
+        // same way before it is sent; the generated models leave no room for
+        // that, and it could never be sent on a later try either.)
         ApiFailureReporter.report("api.decoding", 0)
-        ApiResult.Failure.Unexpected(null, e.message)
+        ApiResult.Failure.Unexpected(null, e.message, unreadable = true)
     } catch (e: java.io.IOException) {
         failureOf(e)
     } catch (e: Exception) {

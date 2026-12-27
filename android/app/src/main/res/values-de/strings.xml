@@ -213,6 +213,11 @@
         <item quantity="other">%1$d Änderungen warten auf Synchronisierung</item>
     </plurals>
 
+    <plurals name="lost_changes">
+        <item quantity="one">%1$d Änderung konnte nicht synchronisiert werden</item>
+        <item quantity="other">%1$d Änderungen konnten nicht synchronisiert werden</item>
+    </plurals>
+
     <string name="cd_mark_episode_watched">%1$s als gesehen markieren</string>
     <string name="cd_mark_episode_unwatched">%1$s als ungesehen markieren</string>
     <string name="cd_poster">Poster zu %1$s</string>

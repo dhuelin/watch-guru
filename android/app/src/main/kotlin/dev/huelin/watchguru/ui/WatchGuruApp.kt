@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +31,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +42,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.util.Consumer
@@ -64,6 +69,7 @@ import dev.huelin.watchguru.ui.social.FriendsBadgeViewModel
 import dev.huelin.watchguru.ui.signin.EmailSignInDialog
 import dev.huelin.watchguru.ui.signin.SignInScreen
 import dev.huelin.watchguru.ui.signin.SignInViewModel
+import dev.huelin.watchguru.ui.sync.OnNetworkReturn
 import dev.huelin.watchguru.ui.sync.SyncViewModel
 import dev.huelin.watchguru.ui.taste.TasteSetupOverlay
 import dev.huelin.watchguru.ui.taste.TasteViewModel
@@ -138,6 +144,7 @@ internal tailrec fun Context.findActivity(): Activity = when (this) {
 private fun SignedInScaffold(signIn: SignInViewModel) {
     val sync: SyncViewModel = hiltViewModel()
     val pending by sync.pending.collectAsStateWithLifecycle()
+    val lost by sync.lost.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val ads: AdsViewModel = hiltViewModel()
     val adsState by ads.state.collectAsStateWithLifecycle()
@@ -165,6 +172,8 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    // And when the connection comes back with the app still open (#412).
+    OnNetworkReturn(sync::syncNow)
 
     // The swipe taste setup (#120): a new account sees it once after
     // signing in, asked of the server so it is once per account rather than
@@ -283,16 +292,20 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
                 // Only when there is something to say. A permanent "synced" badge
                 // is noise; "3 changes waiting" is information, and it is the
                 // honest answer to "did my taps on the train count?".
+                if (lost > 0) {
+                    LostChangesBanner(count = lost, onDismiss = sync::lostShown)
+                }
                 if (pending > 0) {
-                    PendingChangesBanner(count = pending)
+                    // Whichever banner is on top clears the status bar.
+                    PendingChangesBanner(count = pending, top = lost == 0)
                 }
                 WatchGuruNavHost(
                     navController = navController,
                     signIn = signIn,
                     onOpenTaste = taste::openFromProfile,
-                    // With the banner on top it has already cleared the status bar,
+                    // With a banner on top it has already cleared the status bar,
                     // so the screen below must not clear it again.
-                    modifier = if (pending > 0) {
+                    modifier = if (pending > 0 || lost > 0) {
                         Modifier.consumeWindowInsets(WindowInsets.statusBars)
                     } else {
                         Modifier
@@ -318,7 +331,7 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
  * see that the app knows about them.
  */
 @Composable
-private fun PendingChangesBanner(count: Int) {
+private fun PendingChangesBanner(count: Int, top: Boolean) {
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -328,10 +341,54 @@ private fun PendingChangesBanner(count: Int) {
             text = pluralStringResource(R.plurals.pending_changes, count, count),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier
-                // The banner is the top of the screen when it shows, so it is
-                // the one that clears the status bar.
-                .statusBarsPadding()
+                // The banner at the top of the screen is the one that clears
+                // the status bar.
+                .then(if (top) Modifier.statusBarsPadding() else Modifier)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
+    }
+}
+
+/**
+ * "Some of what you did will not happen."
+ *
+ * The other banner's opposite, and rare: the server refused a change that
+ * waited, or kept failing on it for a day. It is an error, it is said aloud
+ * once, and it stays until the person has seen it: a message that left by
+ * itself after a few seconds would mostly be shown to nobody, since the queue
+ * is usually sent as the app opens.
+ */
+@Composable
+private fun LostChangesBanner(count: Int, onDismiss: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .statusBarsPadding()
+                .padding(start = 16.dp, end = 4.dp),
+        ) {
+            Text(
+                text = pluralStringResource(R.plurals.lost_changes, count, count),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 8.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            TextButton(
+                onClick = onDismiss,
+                // The button's own colour is the theme's primary, which is not
+                // chosen to be read on an error container.
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ),
+            ) {
+                Text(stringResource(R.string.action_ok))
+            }
+        }
     }
 }

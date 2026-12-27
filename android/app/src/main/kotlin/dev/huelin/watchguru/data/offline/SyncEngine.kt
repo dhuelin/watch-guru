@@ -1,6 +1,8 @@
 package dev.huelin.watchguru.data.offline
 
 import dev.huelin.watchguru.data.ApiResult
+import java.time.Duration
+import java.time.Instant
 
 /**
  * Sends queued changes to the server, oldest first.
@@ -18,18 +20,33 @@ import dev.huelin.watchguru.data.ApiResult
  * - **A server error is transient; keep it.** 5xx and offline both mean try
  *   again later. So do 408, 425 and 429: the server did not say no to the
  *   change, it said not now.
+ * - **But not for ever (#412).** A change the server has failed on for a day,
+ *   over several tries, no longer holds up the ones behind it: they are tried,
+ *   and when one of them is accepted the server evidently works, so the
+ *   failure belongs to that one change and it is given up. While nothing gets
+ *   through, nothing is given up: an outage costs no one their changes.
+ * - **An answer the app cannot read is still an answer.** The server said yes
+ *   and did the work; only this version of the app cannot decode what came
+ *   back, and sending the change again would get the same reply every time.
  *
  * Plain Kotlin with the actual API calls injected, so all of that is testable
  * without a network or a device.
  */
 class SyncEngine(
     private val queue: MutationQueue,
+    private val clock: () -> Instant = Instant::now,
     private val send: suspend (PendingMutation) -> ApiResult<*>,
 ) {
 
-    private companion object {
+    companion object {
         /** Request timeout, too early, too many requests: 4xx that mean "later", not "no". */
-        val NOT_NOW = setOf(408, 425, 429)
+        private val NOT_NOW = setOf(408, 425, 429)
+
+        /** How many runs must have ended on a server failure for one change... */
+        const val STUCK_AFTER_TRIES = 5
+
+        /** ...and for how long, before the changes behind it are tried. */
+        val STUCK_AFTER: Duration = Duration.ofHours(24)
     }
 
     /**
@@ -41,57 +58,133 @@ class SyncEngine(
     suspend fun sync(): Outcome {
         var sent = 0
         var dropped = 0
+        var lost = 0
+        // Changes the server keeps failing on, passed over in this run. They
+        // are given up only once something behind them is accepted.
+        val passedOver = mutableListOf<PendingMutation>()
+        val tried = HashSet<Long>()
 
-        for (mutation in queue.pending()) {
-            when (val result = send(mutation)) {
-                is ApiResult.Success -> {
-                    queue.remove(mutation.id)
-                    sent++
-                }
+        // Again from the top while there is something new: a change queued
+        // while this run was sending must not wait for the next foreground.
+        while (true) {
+            val batch = queue.pending().filterNot { it.id in tried }
+            if (batch.isEmpty()) break
 
-                // Still no network. Everything after this one has to wait its
-                // turn, so stop rather than reorder.
-                is ApiResult.Failure.Offline -> return Outcome(sent, dropped, stoppedOffline = true)
+            for (mutation in batch) {
+                tried += mutation.id
+                when (answer(send(mutation))) {
+                    Answer.ACCEPTED -> {
+                        queue.remove(mutation.id)
+                        sent++
+                        // The server works, so what it kept failing on is not
+                        // coming back.
+                        passedOver.forEach { queue.remove(it.id) }
+                        dropped += passedOver.size
+                        lost += passedOver.size
+                        passedOver.clear()
+                    }
 
-                // The session died mid-sync. Nothing queued can succeed until
-                // the user signs in again, and burning through the queue
-                // collecting 401s would drop nothing and achieve nothing.
-                is ApiResult.Failure.Unauthorised -> return Outcome(sent, dropped, stoppedUnauthorised = true)
+                    // Done, as far as anyone can tell. Not taken as proof
+                    // that the server works, though: the one other way to get
+                    // here is a request this app could not write, which says
+                    // nothing about the server.
+                    Answer.UNREADABLE -> {
+                        queue.remove(mutation.id)
+                        sent++
+                    }
 
-                // The server understood and said no. Retrying cannot change
-                // that, and keeping it blocks the queue.
-                is ApiResult.Failure.NotFound -> {
-                    queue.remove(mutation.id)
-                    dropped++
-                }
-
-                is ApiResult.Failure.Unexpected -> {
-                    if (result.status != null && result.status in 400..499 && result.status !in NOT_NOW) {
+                    // Not counted as lost: what a 404 says is that the thing
+                    // is gone, which for an unmark or a removal is the state
+                    // the user asked for.
+                    Answer.GONE -> {
                         queue.remove(mutation.id)
                         dropped++
+                    }
+
+                    Answer.REFUSED -> {
+                        queue.remove(mutation.id)
+                        dropped++
+                        lost++
+                    }
+
+                    // Still no network. Everything after this one has to wait
+                    // its turn, so stop rather than reorder.
+                    Answer.OFFLINE -> return Outcome(sent, dropped, lost, stoppedOffline = true)
+
+                    // The session died mid-sync. Nothing queued can succeed
+                    // until the user signs in again, and burning through the
+                    // queue collecting 401s would drop nothing and achieve
+                    // nothing.
+                    Answer.UNAUTHORISED -> return Outcome(sent, dropped, lost, stoppedUnauthorised = true)
+
+                    Answer.NOT_NOW -> return Outcome(sent, dropped, lost, stoppedTransient = true)
+
+                    // Transient until proven otherwise: the user's work is not
+                    // thrown away on a server having a bad minute, or a bad
+                    // afternoon.
+                    Answer.FAILED -> if (stuck(mutation)) {
+                        passedOver += mutation
                     } else {
-                        // 5xx, "not now", or a failure with no status at all.
-                        // Transient until proven otherwise; the user's work is
-                        // not thrown away on a server having a bad minute.
-                        return Outcome(sent, dropped, stoppedTransient = true)
+                        return Outcome(sent, dropped, lost, stoppedTransient = true)
                     }
                 }
-
-                is ApiResult.Failure.Upstream -> return Outcome(sent, dropped, stoppedTransient = true)
             }
         }
-        return Outcome(sent, dropped)
+        // Passed over, and nothing behind them got through: they wait, so the
+        // run did not finish.
+        return Outcome(sent, dropped, lost, stoppedTransient = passedOver.isNotEmpty())
+    }
+
+    /** What an answer means for the change it answers. */
+    private enum class Answer { ACCEPTED, UNREADABLE, GONE, REFUSED, OFFLINE, UNAUTHORISED, NOT_NOW, FAILED }
+
+    private fun answer(result: ApiResult<*>): Answer = when (result) {
+        is ApiResult.Success -> Answer.ACCEPTED
+        is ApiResult.Failure.Offline -> Answer.OFFLINE
+        is ApiResult.Failure.Unauthorised -> Answer.UNAUTHORISED
+        // The server understood and said no. Retrying cannot change that, and
+        // keeping it blocks the queue.
+        is ApiResult.Failure.NotFound -> Answer.GONE
+        is ApiResult.Failure.Upstream -> Answer.FAILED
+        is ApiResult.Failure.Unexpected -> {
+            val status = result.status
+            when {
+                // The server did it; the app could not read the reply.
+                result.unreadable -> Answer.UNREADABLE
+                // No answer to this change at all: a session that could not
+                // be renewed just then, or something that went wrong here.
+                status == null -> Answer.FAILED
+                status in NOT_NOW -> Answer.NOT_NOW
+                status in 400..499 -> Answer.REFUSED
+                // 5xx.
+                else -> Answer.FAILED
+            }
+        }
+    }
+
+    /**
+     * Notes one more failed run for this change, and says whether the changes
+     * behind it may now be tried.
+     */
+    private fun stuck(mutation: PendingMutation): Boolean {
+        val now = clock()
+        val attempts = queue.failed(mutation.id, now)
+        val since = Duration.between(Instant.ofEpochSecond(attempts.firstFailedAtEpochSecond), now)
+        return attempts.count >= STUCK_AFTER_TRIES && since >= STUCK_AFTER
     }
 
     /**
      * @param sent mutations the server accepted
-     * @param dropped mutations the server rejected permanently. Worth surfacing
-     *   if it is ever non-zero: it means something the user did was silently
-     *   discarded.
+     * @param dropped mutations removed without the server accepting them:
+     *   refused, or given up.
+     * @param lost those of [dropped] the user should hear about: refused with
+     *   something other than "not found", or given up after a day of server
+     *   failures. Something they did was discarded.
      */
     data class Outcome(
         val sent: Int,
         val dropped: Int,
+        val lost: Int = 0,
         val stoppedOffline: Boolean = false,
         val stoppedUnauthorised: Boolean = false,
         val stoppedTransient: Boolean = false,

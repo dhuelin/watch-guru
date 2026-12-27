@@ -91,10 +91,101 @@ class OfflineSyncTest {
         assertTrue(queue(files).pending().isEmpty())
     }
 
+    @Test
+    fun `a rating that waits is carried into the status change that replaces it`() {
+        // A change to a library entry says only what it changes. Rated in the
+        // tunnel, then moved to Watched: replacing one with the other used to
+        // lose the rating without a word (#412).
+        val queue = queue()
+        queue.enqueue { PendingMutation.UpdateLibraryItem(it, itemId = 7, rating = 8.0) }
+        queue.enqueue { PendingMutation.UpdateLibraryItem(it, itemId = 7, status = "COMPLETED") }
+
+        val update = queue.pending().single() as PendingMutation.UpdateLibraryItem
+        assertEquals("COMPLETED", update.status)
+        assertEquals(8.0, update.rating!!, 0.0)
+    }
+
+    @Test
+    fun `a status that waits is carried into the rating that replaces it`() {
+        val queue = queue()
+        queue.enqueue { PendingMutation.UpdateLibraryItem(it, itemId = 7, status = "COMPLETED") }
+        queue.enqueue { PendingMutation.UpdateLibraryItem(it, itemId = 7, clearRating = true) }
+
+        val update = queue.pending().single() as PendingMutation.UpdateLibraryItem
+        assertEquals("COMPLETED", update.status)
+        assertEquals(true, update.clearRating)
+        assertNull(update.rating)
+    }
+
+    @Test
+    fun `the later of two ratings is the rating`() {
+        // A rating and taking it back are one answer to one question, so the
+        // later one wins whole: a cleared rating does not come back as the
+        // score it cleared, and a new score does not stay cleared.
+        val queue = queue()
+        queue.enqueue { PendingMutation.UpdateLibraryItem(it, itemId = 7, rating = 8.0) }
+        queue.enqueue { PendingMutation.UpdateLibraryItem(it, itemId = 7, clearRating = true) }
+        val cleared = queue.pending().single() as PendingMutation.UpdateLibraryItem
+        assertNull(cleared.rating)
+        assertEquals(true, cleared.clearRating)
+
+        queue.enqueue { PendingMutation.UpdateLibraryItem(it, itemId = 7, rating = 6.0) }
+        val rated = queue.pending().single() as PendingMutation.UpdateLibraryItem
+        assertEquals(6.0, rated.rating!!, 0.0)
+        assertTrue(rated.clearRating != true)
+    }
+
+    @Test
+    fun `a change to another entry carries nothing over`() {
+        val queue = queue()
+        queue.enqueue { PendingMutation.UpdateLibraryItem(it, itemId = 7, rating = 8.0) }
+        queue.enqueue { PendingMutation.UpdateLibraryItem(it, itemId = 8, status = "COMPLETED") }
+
+        val other = queue.pending().last() as PendingMutation.UpdateLibraryItem
+        assertEquals(2, queue.pending().size)
+        assertNull(other.rating)
+    }
+
+    @Test
+    fun `the same viewing asked for again keeps its place in the order`() {
+        // A second tap on an episode whose mark waits is that same viewing
+        // (#412). Moved to the back of the queue it would be sent after the
+        // changes made after it.
+        val queue = queue()
+        queue.enqueue {
+            PendingMutation.MarkEpisodeWatched(it, episodeId = 5, titleId = 9, watchedAtEpochSecond = 100, clientRef = "a")
+        }
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 7) }
+        val again = queue.enqueue {
+            PendingMutation.MarkEpisodeWatched(it, episodeId = 5, titleId = 9, watchedAtEpochSecond = 100, clientRef = "a")
+        }
+
+        assertEquals(1L, again.id)
+        assertEquals(listOf(1L, 2L), queue.pending().map { it.id })
+    }
+
+    @Test
+    fun `the mark that waits for an episode can be asked for`() {
+        val queue = queue()
+        assertNull(queue.waitingMark(5))
+
+        queue.enqueue {
+            PendingMutation.MarkEpisodeWatched(it, episodeId = 5, titleId = 9, watchedAtEpochSecond = 100, clientRef = "a")
+        }
+        assertEquals("a", queue.waitingMark(5)?.clientRef)
+        assertNull(queue.waitingMark(6))
+
+        // Unmarked since: nothing of it waits to be sent as watched.
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 5) }
+        assertNull(queue.waitingMark(5))
+    }
+
     // MARK: - Sync
 
     private fun engine(queue: MutationQueue, responses: MutableList<ApiResult<*>>) =
-        SyncEngine(queue) { responses.removeAt(0) }
+        SyncEngine(queue, clock = { now }) { responses.removeAt(0) }
+
+    private val serverError = ApiResult.Failure.Unexpected(status = 500, message = "boom")
 
     @Test
     fun `a successful drain empties the queue`() = runTest {
@@ -153,9 +244,7 @@ class OfflineSyncTest {
         val queue = queue()
         queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 1) }
 
-        val outcome = engine(queue, mutableListOf(
-            ApiResult.Failure.Unexpected(status = 500, message = "boom"),
-        )).sync()
+        val outcome = engine(queue, mutableListOf(serverError)).sync()
 
         assertEquals(0, outcome.sent)
         assertEquals(0, outcome.dropped)
@@ -212,6 +301,216 @@ class OfflineSyncTest {
         assertEquals(0, outcome.dropped)
         assertTrue(outcome.stoppedTransient)
         assertEquals(1, queue.pending().size)
+    }
+
+    @Test
+    fun `what was thrown away is told apart from what was only gone`() = runTest {
+        // "Not found" for an unmark or a removal is the state the user asked
+        // for. Any other refusal is something they did that will not happen,
+        // and that they are owed a word about.
+        val queue = queue()
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 1) }
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 2) }
+
+        val outcome = engine(queue, mutableListOf(
+            ApiResult.Failure.NotFound,
+            ApiResult.Failure.Unexpected(status = 422, message = "no"),
+        )).sync()
+
+        assertEquals(2, outcome.dropped)
+        assertEquals(1, outcome.lost)
+        assertTrue(queue.pending().isEmpty())
+    }
+
+    @Test
+    fun `an answer the app cannot read is still an answer`() = runTest {
+        // The server did what was asked; only this build cannot decode the
+        // reply. Kept, it would be sent again on every sync for ever, each
+        // time to the same end.
+        val queue = queue()
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 1) }
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 2) }
+
+        val outcome = engine(queue, mutableListOf(
+            ApiResult.Failure.Unexpected(status = null, message = "unexpected token", unreadable = true),
+            ApiResult.Success(Unit),
+        )).sync()
+
+        assertEquals(2, outcome.sent)
+        assertEquals(0, outcome.lost)
+        assertTrue(outcome.finished)
+        assertTrue(queue.pending().isEmpty())
+    }
+
+    @Test
+    fun `a change queued while a run is sending goes out in the same run`() = runTest {
+        val queue = queue()
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 1) }
+        val sent = mutableListOf<Long>()
+
+        val outcome = SyncEngine(queue, clock = { now }) { mutation ->
+            sent += (mutation as PendingMutation.UnmarkEpisode).episodeId
+            if (sent.size == 1) queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 2) }
+            ApiResult.Success(Unit)
+        }.sync()
+
+        assertEquals(listOf(1L, 2L), sent)
+        assertEquals(2, outcome.sent)
+        assertTrue(queue.pending().isEmpty())
+    }
+
+    // MARK: - A change the server keeps failing on (#412)
+
+    /** Runs the engine once, with one answer per change it will try. */
+    private suspend fun run(queue: MutationQueue, vararg answers: ApiResult<*>): SyncEngine.Outcome {
+        val left = answers.toMutableList()
+        return engine(queue, left).sync().also { assertTrue("answers not asked for: $left", left.isEmpty()) }
+    }
+
+    /** Two changes, the first of which the server has failed on [tries] times over [hours]. */
+    private suspend fun queueWithAFailing(tries: Int, hours: Long): MutationQueue {
+        val queue = queue()
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 1) }
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 2) }
+        repeat(tries) { i ->
+            // The second change is never tried: one answer is all that is asked.
+            val outcome = run(queue, serverError)
+            assertTrue(outcome.stoppedTransient)
+            if (i == 0) now = now.plus(Duration.ofHours(hours))
+        }
+        return queue
+    }
+
+    @Test
+    fun `a change the server fails on for a day stops holding up the rest`() = runTest {
+        // One change the server cannot take used to block every change behind
+        // it for good, with nobody the wiser. After a day and several tries
+        // the ones behind it are tried, and when one gets through the server
+        // evidently works: the failure belongs to that change, and it goes.
+        val queue = queueWithAFailing(tries = SyncEngine.STUCK_AFTER_TRIES - 1, hours = 24)
+
+        val outcome = run(queue, serverError, ApiResult.Success(Unit))
+
+        assertEquals(1, outcome.sent)
+        assertEquals(1, outcome.dropped)
+        assertEquals(1, outcome.lost)
+        assertTrue(outcome.finished)
+        assertTrue(queue.pending().isEmpty())
+    }
+
+    @Test
+    fun `while nothing gets through nothing is given up`() = runTest {
+        // An outage of a day and more: every change fails, so none of them is
+        // the problem, and none is thrown away.
+        val queue = queueWithAFailing(tries = SyncEngine.STUCK_AFTER_TRIES - 1, hours = 24)
+
+        val outcome = run(queue, serverError, serverError)
+
+        assertEquals(0, outcome.dropped)
+        assertEquals(0, outcome.lost)
+        assertTrue(outcome.stoppedTransient)
+        assertEquals(listOf(1L, 2L), queue.pending().map { it.id })
+    }
+
+    @Test
+    fun `several failures within the day are not enough`() = runTest {
+        // A bad afternoon: many tries, all of them today.
+        val queue = queueWithAFailing(tries = SyncEngine.STUCK_AFTER_TRIES + 3, hours = 23)
+
+        val outcome = run(queue, serverError)
+
+        assertTrue(outcome.stoppedTransient)
+        assertEquals(listOf(1L, 2L), queue.pending().map { it.id })
+    }
+
+    @Test
+    fun `a day with too few tries is not enough`() = runTest {
+        // The app opened once before the weekend and once after it.
+        val queue = queueWithAFailing(tries = SyncEngine.STUCK_AFTER_TRIES - 2, hours = 72)
+
+        val outcome = run(queue, serverError)
+
+        assertTrue(outcome.stoppedTransient)
+        assertEquals(listOf(1L, 2L), queue.pending().map { it.id })
+    }
+
+    @Test
+    fun `an answer that could not be read is no proof that the server works`() = runTest {
+        // The one other way to that answer is a request this build could not
+        // write, which says nothing about the server. So the change that
+        // keeps failing stays, for a real success to decide.
+        val queue = queueWithAFailing(tries = SyncEngine.STUCK_AFTER_TRIES - 1, hours = 24)
+
+        val outcome = run(
+            queue,
+            serverError,
+            ApiResult.Failure.Unexpected(status = null, message = "unexpected token", unreadable = true),
+        )
+
+        assertEquals(1, outcome.sent)
+        assertEquals(0, outcome.lost)
+        assertEquals(listOf(1L), queue.pending().map { it.id })
+    }
+
+    @Test
+    fun `a change that waits behind a refusal later in the run is still kept`() = runTest {
+        // Passed over, and the next change is refused rather than accepted:
+        // a refusal says the server is answering, but it is the acceptance
+        // of a change that shows it can take one.
+        val queue = queueWithAFailing(tries = SyncEngine.STUCK_AFTER_TRIES - 1, hours = 24)
+
+        val outcome = run(queue, serverError, ApiResult.Failure.Unexpected(status = 422, message = "no"))
+
+        assertEquals(1, outcome.lost)
+        assertEquals(listOf(1L), queue.pending().map { it.id })
+        assertTrue(outcome.stoppedTransient)
+    }
+
+    @Test
+    fun `the count of failures does not outlive its change`() = runTest {
+        // Ids start again at 1 once the queue has emptied. A new change must
+        // not inherit the failures of the one that had its number.
+        val queue = queue()
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 1) }
+        run(queue, serverError)
+        assertEquals(1, queue.attemptsOf(1)?.count)
+
+        run(queue, ApiResult.Success(Unit))
+        assertNull(queue.attemptsOf(1))
+
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 2) }
+        assertEquals(1L, queue.pending().single().id)
+        assertNull(queue.attemptsOf(1))
+    }
+
+    @Test
+    fun `the count of failures survives a restart and goes with the queue`() = runTest {
+        val files = InMemoryFileStore()
+        val queue = queue(files)
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 1) }
+        run(queue, serverError)
+        run(queue, serverError)
+
+        assertEquals(2, queue(files).attemptsOf(1)?.count)
+
+        // Signing out leaves nothing behind, the counts included.
+        queue(files).clear()
+        assertNull(queue(files).attemptsOf(1))
+    }
+
+    @Test
+    fun `no network is not a failure of the server`() = runTest {
+        // Weeks in a drawer without signal must not count against a change.
+        val queue = queue()
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 1) }
+        repeat(SyncEngine.STUCK_AFTER_TRIES + 1) {
+            run(queue, ApiResult.Failure.Offline)
+            run(queue, ApiResult.Failure.Unexpected(status = 429, message = null))
+            run(queue, ApiResult.Failure.Unauthorised)
+            now = now.plus(Duration.ofDays(1))
+        }
+
+        assertNull(queue.attemptsOf(1))
     }
 
     @Test
