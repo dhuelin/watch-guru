@@ -39,9 +39,9 @@ iOS, since macOS runner minutes cost several times a Linux minute.
   build the same holds.
 - *Deploy backend* does not ask for that cache. It uses its own (the
   default scope), which only its runs on `main` and on release tags write,
-  and which now holds the dependencies too. A run for a release tag cannot read what runs on
-  `main` wrote (a tag reads its own caches and the default branch's), so a
-  tag build still downloads everything.
+  and which now holds the dependencies too. A run for a release tag cannot
+  read what runs on `main` wrote (a tag reads its own caches and the
+  default branch's), so a tag build still downloads everything.
 - The fat jar is **unpacked into layers** (`-Djarmode=tools ... extract --layers`,
   no `--launcher`: `application.jar` plus `lib/`, a plain class path) so
   dependencies and application classes are separate image layers. Without
