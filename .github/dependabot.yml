@@ -2,6 +2,10 @@
 # slot (Saturday 05:00 in Zurich) so that their builds do not land in the
 # middle of a working session. What has to move together is one group, so
 # that a pull request can build (#433).
+#
+# Not here: the backend image's base images. Named by tag alone, they have
+# nothing for Dependabot to raise (the only newer tag is another Java), and
+# every image build takes the base of that day.
 version: 2
 updates:
   # Keeps the commit-pinned actions in the workflows current. Pinning by SHA
@@ -26,11 +30,20 @@ updates:
   #
   # "toolchain" is everything that is tied to the Kotlin version, one way or
   # the other: AGP, the Gradle wrapper it needs, Kotlin and its plugins, KSP,
-  # Compose, kotlinx (each release is built with one Kotlin and needs a
-  # compiler that reads it), and Hilt (which reads Kotlin's metadata and only
-  # up to the version it knows). Apart, each of them proposed a version the
-  # others could not build with. A dependency goes to the first group it
-  # matches, so "libraries" is the rest.
+  # Compose, kotlinx and Firebase (each release is built with one Kotlin and
+  # needs a compiler that reads it), and Hilt (which reads Kotlin's metadata
+  # and only up to the version it knows). Apart, each of them proposed a
+  # version the others could not build with. A dependency goes to the first
+  # group it matches, so "libraries" is the rest.
+  #
+  # Major versions stay out of the weekly groups: they change APIs (AGP 9,
+  # Retrofit 3, OkHttp 5), so each comes as a PR of its own. Not ignored:
+  # the Compose BOM is versioned by date, so every new year looks "major".
+  #
+  # The limit: the groups are what comes each week, two pull requests at the
+  # most. The limit only has to leave room for them beside the major updates
+  # that wait for a migration, each of which holds a place for as long as it
+  # is open.
   - package-ecosystem: gradle
     directory: /android
     schedule:
@@ -39,7 +52,7 @@ updates:
       time: "05:00"
       timezone: Europe/Zurich
     target-branch: dev
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 10
     groups:
       toolchain:
         patterns:
@@ -52,14 +65,12 @@ updates:
           - "com.google.dagger*"
           - "androidx.hilt*"
           - "androidx.compose*"
+          - "com.google.firebase:*"
         update-types: ["minor", "patch"]
       libraries:
         patterns:
           - "*"
         update-types: ["minor", "patch"]
-    # Major versions stay out of the weekly groups: they change APIs (AGP 9,
-    # Retrofit 3, OkHttp 5), so each comes as a PR of its own. Not ignored:
-    # the Compose BOM is versioned by date, so every new year looks "major".
     ignore:
       # Hilt 2.61 reads Kotlin metadata up to 2.4 ("Provided Metadata
       # instance has version 2.5.0, while maximum supported version is
@@ -81,7 +92,6 @@ updates:
       time: "05:00"
       timezone: Europe/Zurich
     target-branch: dev
-    open-pull-requests-limit: 3
     groups:
       spring:
         patterns:
@@ -91,23 +101,3 @@ updates:
         patterns:
           - "*"
         update-types: ["minor", "patch"]
-
-  # The backend image's two base images (backend/Dockerfile), named there by
-  # digest: this is how a patched base arrives, tested by "Image starts"
-  # before it ships. Monthly, as each one is a build of its own.
-  - package-ecosystem: docker
-    directory: /backend
-    schedule:
-      interval: monthly
-      time: "05:00"
-      timezone: Europe/Zurich
-    target-branch: dev
-    groups:
-      base-images:
-        patterns:
-          - "*"
-    ignore:
-      # Java 25 is the LTS the POM targets; another Java is a decision, not
-      # an update.
-      - dependency-name: "eclipse-temurin"
-        update-types: ["version-update:semver-major"]

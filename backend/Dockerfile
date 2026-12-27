@@ -3,11 +3,7 @@
 # ---- dependencies ---------------------------------------------------------
 # Java 25 is the current LTS and what pom.xml targets; see the note there on
 # why this is not 26.
-#
-# Both base images are named by digest as well as by tag: what CI tested is
-# what ships, and a new base arrives as a pull request from Dependabot
-# (.github/dependabot.yml) instead of with whichever build comes next.
-FROM eclipse-temurin:25-jdk-noble@sha256:4b8048a40721206a8880e8cd3a6a699fb3d94be4afb5c8ff587bbd8b303149a1 AS deps
+FROM eclipse-temurin:25-jdk-noble AS deps
 WORKDIR /build
 
 # Maven itself and everything the build downloads, about 1,260 files, as a
@@ -39,7 +35,7 @@ RUN cp target/*.jar application.jar \
  && java -Djarmode=tools -jar application.jar extract --layers --destination extracted
 
 # ---- run ------------------------------------------------------------------
-FROM eclipse-temurin:25-jre-noble@sha256:e1f573688f5faf6da5726c0edc3a52bfd8b160f512532ba3aa5a37a79d5c9ffb AS runtime
+FROM eclipse-temurin:25-jre-noble AS runtime
 WORKDIR /app
 
 # The app runs as an unprivileged user (USER below). Everything in /app stays

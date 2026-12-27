@@ -19,20 +19,27 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 
 `backend/Dockerfile` is a multi-stage build:
 
-- **Java 25**, matching what `pom.xml` targets. Both base images are named
-  by digest as well as by tag, so what CI tested is what ships; a newer base
-  arrives as a pull request from Dependabot, once a month.
+- **Java 25**, matching what `pom.xml` targets. The base images are named
+  by tag, so every image build takes the base of that day.
 - **Maven and every dependency are a layer of their own** (stage `deps`,
   #432), about 1,260 files that change only with the wrapper, the POM or the
   base image. In the layer, not in a cache mount: no layer cache carries a
   mount, and a CI runner starts with an empty one. *Backend* keeps the layer
   in the GitHub Actions cache (scope `backend-deps`), written by pushes to
   `dev` only and read by every pull request, so a pull request that leaves
-  the POM alone builds its image without asking Maven Central for anything.
-  A pull request that changes the POM downloads once more, as does the
-  first build after a new base image. *Deploy backend* does not read that
-  cache: it has its own, which only runs on `main` and on release tags
-  write.
+  the three alone builds its image without asking Maven Central for
+  anything. A pull request that changes the POM or the wrapper downloads
+  everything on each of its runs (pull request runs do not write the
+  cache), and so does the first push to `dev` after it, which then keeps
+  the new layer. The same happens once after the base image's tag has
+  moved, about once a month. GitHub removes a cache entry nobody has read
+  for seven days, so after a week without a backend build the next one
+  downloads again.
+- *Deploy backend* does not ask for that cache. It names its own, which
+  only its runs on `main` and on release tags write, and which now holds
+  the dependencies too. A run for a release tag cannot read what runs on
+  `main` wrote (a tag reads its own caches and the default branch's), so a
+  tag build still downloads everything.
 - The fat jar is **unpacked into layers** (`-Djarmode=tools ... extract --layers`,
   no `--launcher`: `application.jar` plus `lib/`, a plain class path) so
   dependencies and application classes are separate image layers. Without
@@ -528,10 +535,11 @@ bugfix/<topic>  ─┴─▶ dev ──(release PR)──▶ main ──(tag v1.
   there.
 - **Update pull requests come in one slot**, Saturday 05:00 in Zurich
   (`.github/dependabot.yml`): the actions, the Android app's Gradle
-  dependencies, the backend's Maven dependencies, and once a month the
-  backend's base images. What has to move together is one group (on Android
-  everything tied to the Kotlin version), so that one pull request can
-  build; a new major version comes on its own.
+  dependencies and the backend's Maven dependencies. What has to move
+  together is one group (on Android everything tied to the Kotlin version),
+  so that one pull request can build; a new major version comes on its own.
+  A major update that is not wanted yet is better closed with
+  `@dependabot ignore this major version` than left open.
 - No status check is required besides *Branch name*. A path-filtered
   workflow that does not run never reports, so making one of them required
   would leave PRs that don't touch it waiting forever.
