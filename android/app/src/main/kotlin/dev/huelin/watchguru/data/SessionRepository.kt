@@ -5,6 +5,7 @@ import dev.huelin.watchguru.api.models.ExchangeToken
 import dev.huelin.watchguru.api.models.PasswordCredentials
 import dev.huelin.watchguru.api.models.PasswordReset
 import dev.huelin.watchguru.api.models.PasswordResetRequest
+import dev.huelin.watchguru.api.models.PasswordSignUp
 import dev.huelin.watchguru.api.models.RefreshSession
 import dev.huelin.watchguru.api.models.SessionResponse
 import dev.huelin.watchguru.api.models.VerifyEmail
@@ -62,33 +63,52 @@ class SessionRepository(
     // Unexpected failure's message, as the social routes do; the codes are in
     // docs/AUTHENTICATION.md.
 
-    /** Starts signing up: the server mails a code, and nothing else happens until [verifyEmail]. */
-    suspend fun signUp(email: String, password: String): ApiResult<Unit> = withContext(io) {
-        refusable { auth.signUpWithPassword(PasswordCredentials(email = email, password = password)) }
+    /**
+     * Starts signing up: the server mails a code, and nothing else happens until [verifyEmail].
+     *
+     * @param proof ties the code to this app; the same one goes to [verifyEmail]
+     */
+    suspend fun signUp(email: String, password: String, proof: DeviceProof): ApiResult<Unit> = withContext(io) {
+        refusable {
+            auth.signUpWithPassword(PasswordSignUp(challenge = proof.challenge, email = email, password = password))
+        }
     }
 
     /**
-     * Finishes signing up with the mailed code. The password goes along: the server checks the
-     * code together with the password the sign-up was started with.
+     * Finishes signing up with the mailed code. The password and the proof go along: the server
+     * checks the code together with the password the sign-up was started with, and only for the
+     * app that asked for it.
      */
-    suspend fun verifyEmail(email: String, code: String, password: String): ApiResult<SignedIn> =
+    suspend fun verifyEmail(email: String, code: String, password: String, proof: DeviceProof): ApiResult<SignedIn> =
         withContext(io) {
-            signedIn { auth.verifyEmail(VerifyEmail(code = code, email = email, password = password)) }
+            signedIn {
+                auth.verifyEmail(
+                    VerifyEmail(code = code, email = email, password = password, verifier = proof.verifier),
+                )
+            }
         }
 
     suspend fun signIn(email: String, password: String): ApiResult<SignedIn> = withContext(io) {
         signedIn { auth.signInWithPassword(PasswordCredentials(email = email, password = password)) }
     }
 
-    /** Mails a code for a new password, if the address has an account; the answer is the same either way. */
-    suspend fun requestPasswordReset(email: String): ApiResult<Unit> = withContext(io) {
-        refusable { auth.requestPasswordReset(PasswordResetRequest(email = email)) }
+    /**
+     * Mails a code for a new password, if the address has an account; the answer is the same either way.
+     *
+     * @param proof ties the code to this app; the same one goes to [resetPassword]
+     */
+    suspend fun requestPasswordReset(email: String, proof: DeviceProof): ApiResult<Unit> = withContext(io) {
+        refusable { auth.requestPasswordReset(PasswordResetRequest(challenge = proof.challenge, email = email)) }
     }
 
     /** Sets a new password with the mailed code; every other session of the account ends. */
-    suspend fun resetPassword(email: String, code: String, password: String): ApiResult<SignedIn> =
+    suspend fun resetPassword(email: String, code: String, password: String, proof: DeviceProof): ApiResult<SignedIn> =
         withContext(io) {
-            signedIn { auth.resetPassword(PasswordReset(code = code, email = email, password = password)) }
+            signedIn {
+                auth.resetPassword(
+                    PasswordReset(code = code, email = email, password = password, verifier = proof.verifier),
+                )
+            }
         }
 
     private suspend fun signedIn(block: suspend () -> retrofit2.Response<SessionResponse>): ApiResult<SignedIn> {

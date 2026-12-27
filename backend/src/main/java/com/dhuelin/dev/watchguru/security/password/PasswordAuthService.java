@@ -2,21 +2,22 @@ package com.dhuelin.dev.watchguru.security.password;
 
 import com.dhuelin.dev.watchguru.mail.MailProperties;
 import com.dhuelin.dev.watchguru.mail.Mailer;
+import com.dhuelin.dev.watchguru.security.ClientAddress;
 import com.dhuelin.dev.watchguru.security.DeviceRegion;
 import com.dhuelin.dev.watchguru.security.session.SessionService;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -31,26 +32,35 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 /**
  * Sign up and sign in with an email address and a password (#213).
  *
  * <p>An address is proven before it counts for anything: signing up only
- * mails a six-digit code, and the account (or the password on an existing
- * Apple or Google account with that address) comes into being when the code
+ * mails a six-digit code, and the account comes into being when the code
  * comes back. So nobody can park a password on somebody else's address and
  * wait for them to arrive with Apple or Google, and every account keeps the
  * one verified address that provider sign-in links on (docs/AUTHENTICATION.md).
+ * Signing up never touches an account that exists: an Apple or Google
+ * account gets a password through "forgot password", which ends its other
+ * sessions and tells its owner by mail.
  *
- * <p>A sign-up code is checked together with the password the sign-up was
- * started with.
+ * <p>A code belongs to the app that asked for it ({@link DeviceProof}): it
+ * is compared only for whoever brings the value its request was made with,
+ * and only that app's tries are counted against it. A sign-up code is also
+ * checked together with the password the sign-up was started with.
+ *
+ * <p>Everything that reads or changes what one address has (codes, the
+ * password, the counts) takes that address's turn first, so a sign-in and a
+ * reset of one account run one after the other (#504) and the counts are
+ * exact.
  *
  * <p>Answers never say whether an address has an account: sign-up and
- * "forgot password" always answer 202 and leave the same trace, wrong codes
- * are answered the same for every address, and a wrong password and an
- * unknown address are the same 401, after the same bcrypt work.
+ * "forgot password" answer the same for every address and leave the same
+ * trace, wrong codes are answered the same for every address, and a wrong
+ * password and an unknown address are the same 401, after the same bcrypt
+ * work.
  */
 @Service
 public class PasswordAuthService {
@@ -60,14 +70,40 @@ public class PasswordAuthService {
     static final String SIGN_UP = "SIGN_UP";
     static final String RESET = "RESET";
     static final Duration CODE_TTL = Duration.ofMinutes(15);
-    static final int CODE_ATTEMPTS = 5;
-    /** Codes one address may be sent per hour, whatever asks. */
+    /** Wrong tries one code takes; only the app that asked for it can make them. */
+    static final int CODE_ATTEMPTS = 3;
+    /** Codes one address may be sent in an hour and in a day, whoever asks. */
     static final int CODES_PER_HOUR = 5;
-    /** Wrong tries one address may collect in a day; a try counts once for every code it is compared with. */
-    static final int WRONG_CODES_PER_DAY = 20;
-    static final Duration WRONG_CODE_WINDOW = Duration.ofHours(24);
-    /** Failed password sign-ins per address before a 15-minute pause. */
+    static final int CODES_PER_DAY = 10;
+    /** Of those, what one client may ask for, so that it takes more than one to use an address's codes up. */
+    static final int CODES_PER_HOUR_AND_CLIENT = 3;
+    static final int CODES_PER_DAY_AND_CLIENT = 5;
+    /** Failed password sign-ins of one client for one address before a pause. */
     static final int FAILURES_BEFORE_PAUSE = 10;
+    static final Duration PAUSE = Duration.ofMinutes(15);
+    /** Failed password sign-ins for one address in a day, whoever makes them, with none that worked in between. */
+    static final int FAILURES_PER_DAY = 100;
+    private static final Duration HOUR = Duration.ofHours(1);
+    private static final Duration DAY = Duration.ofHours(24);
+    /** First key of the advisory lock that gives one address its turn. */
+    private static final int ADDRESS_LOCK = 9603;
+
+    /**
+     * Something counted for an address over a window.
+     *
+     * @param perClient whether it is counted for the address and the client together
+     */
+    private record Limit(String name, Duration window, int max, boolean perClient) {
+    }
+
+    private static final List<Limit> CODE_LIMITS = List.of(
+            new Limit("codes-hour", HOUR, CODES_PER_HOUR, false),
+            new Limit("codes-day", DAY, CODES_PER_DAY, false),
+            new Limit("codes-hour-client", HOUR, CODES_PER_HOUR_AND_CLIENT, true),
+            new Limit("codes-day-client", DAY, CODES_PER_DAY_AND_CLIENT, true));
+    private static final List<Limit> PASSWORD_LIMITS = List.of(
+            new Limit("password-client", PAUSE, FAILURES_BEFORE_PAUSE, true),
+            new Limit("password-day", DAY, FAILURES_PER_DAY, false));
     static final int MIN_LENGTH = 8;
     /** bcrypt reads 72 bytes; more would be cut silently, so it is refused. */
     static final int MAX_BYTES = 72;
@@ -84,84 +120,95 @@ public class PasswordAuthService {
     /** Compared against when the address is unknown, so both cases cost the same. */
     private final String dummyHash = encoder.encode("not a password anyone has");
     private Executor mailExecutor = Executors.newVirtualThreadPerTaskExecutor();
-    private final Cache<String, AtomicInteger> failures = Caffeine.newBuilder()
-            .expireAfterWrite(Duration.ofMinutes(15)).maximumSize(100_000).build();
+    private final SignInCounters counters;
+    private final ClientAddress clients;
+    private final TransactionTemplate transactions;
 
     private MailBudget mailBudget;
+    private Runnable beforeSettling = () -> { };
 
     public PasswordAuthService(JdbcClient jdbc, AppUserRepository users, SessionService sessions, Mailer mailer,
-                               MailProperties mail) {
+                               MailProperties mail, SignInCounters counters, ClientAddress clients,
+                               PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
         this.users = users;
         this.sessions = sessions;
         this.mailer = mailer;
         this.mailBudget = new MailBudget(mail.codesPerHour(), mail.codesPerDay());
+        this.counters = counters;
+        this.clients = clients;
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
-    /** Mails a code that finishes signing up; nothing else happens until it comes back. */
+    /**
+     * Mails a code that finishes signing up; nothing else happens until it comes back.
+     *
+     * @param challenge what ties the code to the app that asks, see {@link DeviceProof}
+     */
     @Transactional
-    public void signUp(String rawEmail, String password, String language) {
+    public void signUp(String rawEmail, String password, String challenge, String language) {
         requireMail();
         String email = normalise(rawEmail);
         checkPassword(password);
-        Instant now = Instant.now();
         // Hashed on every path, so every address is answered at the same speed.
         String passwordHash = encoder.encode(password);
+        Instant now = Instant.now();
+        takeTurn(email);
+        countCode(email, now);
         Optional<AppUser> existing = users.findByEmail(email);
         boolean hasAccount = existing.isPresent() && existing.get().isEmailVerified();
-        boolean registered = hasAccount && hasPassword(existing.get().getId());
-        boolean mailable = !closedForToday(email, now);
-        if (!canSend(email, now)) {
-            return;
-        }
-        if (registered) {
+        if (hasAccount) {
             // Says so to the owner of the address only, never to the caller.
             // A stand-in is stored where no code is mailed.
-            record(email, SIGN_UP, standIn(), null, now);
-            if (mailable && takeMail(now, true)) {
+            record(email, SIGN_UP, standIn(), null, challenge, now);
+            if (takeMail(now, true)) {
                 send(null, email, CodeMails.alreadyRegistered(language));
             }
             return;
         }
-        if (!mailable || !takeMail(now, hasAccount)) {
+        if (!takeMail(now, false)) {
             // No mail, so no code either: only what was mailed can be redeemed.
-            record(email, SIGN_UP, standIn(), null, now);
+            record(email, SIGN_UP, standIn(), null, challenge, now);
             return;
         }
         String code = newCode();
-        long id = record(email, SIGN_UP, code, passwordHash, now);
+        long id = record(email, SIGN_UP, code, passwordHash, challenge, now);
         send(id, email, CodeMails.signUp(language, code));
     }
 
     /**
-     * Finishes signing up with the mailed code: makes the account, or adds the password to one.
+     * Finishes signing up with the mailed code: makes the account.
      *
      * @param password the password the sign-up was started with; the code
      *                 counts only together with it
+     * @param verifier the value the sign-up's challenge was made from
      */
     @Transactional(noRollbackFor = PasswordAuthException.class)
-    public SessionService.Session verify(String rawEmail, String code, String password) {
+    public SessionService.Session verify(String rawEmail, String code, String password, String verifier) {
         requireMail();
         String email = normalise(rawEmail);
         Instant now = Instant.now();
-        PendingCode pending = claim(email, SIGN_UP, code, password, now);
+        takeTurn(email);
+        PendingCode pending = claim(email, SIGN_UP, code, password, verifier, now);
         Optional<AppUser> existing = users.findByEmail(email);
         AppUser user;
         boolean created = false;
         if (existing.isPresent()) {
             user = existing.get();
-            if (user.getAuthSubject() == null) {
-                // A row from before sign-in existed: the proven address claims it.
-                user.setAuthSubject(subject(email));
-                user.setAuthIssuer(ISSUER);
-                user.setEmailVerified(true);
-            } else if (!user.isEmailVerified()) {
-                // Made by a provider that never checked the address. As with
-                // provider sign-in (CurrentUserService), it is not handed over
-                // on an address match; the person signs in the way they began.
+            if (user.getAuthSubject() != null) {
+                // An account that came into being since the code was asked
+                // for, or one made by a provider that never checked the
+                // address. Signing up does not put a password on an account
+                // that exists, and does not hand one over on an address
+                // match (CurrentUserService); the person signs in the way
+                // they began.
                 throw new PasswordAuthException(HttpStatus.CONFLICT, "account_conflict",
                         "An account already uses this address. Sign in the way you first did.");
             }
+            // A row from before sign-in existed: the proven address claims it.
+            user.setAuthSubject(subject(email));
+            user.setAuthIssuer(ISSUER);
+            user.setEmailVerified(true);
         } else {
             user = new AppUser(email, displayName(email));
             user.setAuthSubject(subject(email));
@@ -172,76 +219,110 @@ public class PasswordAuthService {
         }
         user.setLastLoginAt(now);
         user = users.saveAndFlush(user);
-        boolean replacing = hasPassword(user.getId());
         setPassword(user.getId(), pending.passwordHash(), now);
-        if (replacing) {
-            // An older sign-up code, used after a password was set: it is a
-            // new password all the same, so whoever knew the old one is out.
-            sessions.revokeAllFor(user.getId(), "password replaced");
-        }
         return created ? sessions.startNew(user, now) : sessions.start(user, now);
     }
 
-    /** Signs in with an address and its password. */
-    @Transactional
-    public SessionService.Session signIn(String rawEmail, String password) {
-        String email = normalise(rawEmail);
-        AtomicInteger failed = failures.get(email, key -> new AtomicInteger());
-        // Counted before the check, so parallel guesses cannot slip past it.
-        if (failed.incrementAndGet() > FAILURES_BEFORE_PAUSE) {
-            throw new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts",
-                    "Too many tries. Wait 15 minutes, or reset your password.");
-        }
-        Optional<AppUser> user = users.findByEmail(email).filter(AppUser::isEmailVerified);
-        String hash = user.flatMap(u -> passwordHash(u.getId())).orElse(null);
-        boolean matches = encoder.matches(password == null ? "" : password, hash != null ? hash : dummyHash);
-        if (hash == null || !matches) {
-            throw invalidCredentials();
-        }
-        failures.invalidate(email);
-        AppUser account = user.get();
-        account.setLastLoginAt(Instant.now());
-        return sessions.start(users.save(account), Instant.now());
+    /** An account's password as it stood when it was read; no hash for an address without one. */
+    private record Credential(Long userId, String hash) {
     }
 
-    /** Mails a code to set a new password, if the address has an account. Always quiet about which. */
+    /** How a sign-in ended, kept until its transaction has committed what it counted. */
+    private record SignedIn(SessionService.Session session, PasswordAuthException refusal) {
+    }
+
+    /**
+     * Signs in with an address and its password.
+     *
+     * <p>In three steps, so that the hashing holds neither a database
+     * connection nor the address's turn: read what to compare with, compare,
+     * and then settle the outcome in the address's turn. There the password
+     * is read once more: one that was replaced while this sign-in was on its
+     * way no longer signs anybody in (#504).
+     */
+    public SessionService.Session signIn(String rawEmail, String password) {
+        String email = normalise(rawEmail);
+        String client = client();
+        Credential credential = transactions.execute(status -> {
+            passwordPause(email, client, Instant.now()).ifPresent(pause -> {
+                throw pause;
+            });
+            return credential(email);
+        });
+        boolean matches = encoder.matches(password == null ? "" : password,
+                credential.hash() != null ? credential.hash() : dummyHash);
+        beforeSettling.run();
+        SignedIn outcome = transactions.execute(status -> {
+            Instant now = Instant.now();
+            takeTurn(email);
+            // Counted in the address's turn, so tries made at once cannot slip past the pause.
+            Optional<PasswordAuthException> pause = passwordPause(email, client, now);
+            if (pause.isPresent()) {
+                return new SignedIn(null, pause.get());
+            }
+            if (credential.hash() == null || !matches || !credential.equals(credential(email))) {
+                count(PASSWORD_LIMITS, email, client, now);
+                return new SignedIn(null, invalidCredentials());
+            }
+            counters.clear(keys(PASSWORD_LIMITS, email, client));
+            AppUser account = users.findById(credential.userId()).orElseThrow(PasswordAuthService::invalidCredentials);
+            account.setLastLoginAt(now);
+            return new SignedIn(sessions.start(users.save(account), now), null);
+        });
+        if (outcome.refusal() != null) {
+            throw outcome.refusal();
+        }
+        return outcome.session();
+    }
+
+    /**
+     * Mails a code to set a new password, if the address has an account. Always quiet about which.
+     *
+     * @param challenge what ties the code to the app that asks, see {@link DeviceProof}
+     */
     @Transactional
-    public void requestReset(String rawEmail, String language) {
+    public void requestReset(String rawEmail, String challenge, String language) {
         requireMail();
         String email = normalise(rawEmail);
         Instant now = Instant.now();
+        takeTurn(email);
+        countCode(email, now);
         Optional<AppUser> user = users.findByEmail(email).filter(AppUser::isEmailVerified);
-        boolean mailable = !closedForToday(email, now);
-        if (!canSend(email, now)) {
-            return;
-        }
-        if (user.isEmpty() || !mailable || !takeMail(now, true)) {
+        if (user.isEmpty() || !takeMail(now, true)) {
             // A stand-in is stored where no code is mailed.
-            record(email, RESET, standIn(), null, now);
+            record(email, RESET, standIn(), null, challenge, now);
             return;
         }
         String code = newCode();
-        long id = record(email, RESET, code, null, now);
+        long id = record(email, RESET, code, null, challenge, now);
         send(id, email, CodeMails.reset(language, code));
     }
 
     /**
      * Sets a new password with the mailed code and signs in. Every other
-     * session of the account ends: whoever knew the old password is out.
-     * Also how an Apple or Google account gets a password.
+     * session of the account ends: whoever knew the old password is out. The
+     * owner of the address is told by mail. Also how an Apple or Google
+     * account gets a password.
+     *
+     * @param verifier the value the request's challenge was made from
      */
     @Transactional(noRollbackFor = PasswordAuthException.class)
-    public SessionService.Session reset(String rawEmail, String code, String password) {
+    public SessionService.Session reset(String rawEmail, String code, String password, String verifier,
+                                        String language) {
         requireMail();
         String email = normalise(rawEmail);
         checkPassword(password);
         Instant now = Instant.now();
-        claim(email, RESET, code, null, now);
+        takeTurn(email);
+        claim(email, RESET, code, null, verifier, now);
         AppUser user = users.findByEmail(email).filter(AppUser::isEmailVerified)
                 .orElseThrow(PasswordAuthService::invalidCode);
         setPassword(user.getId(), encoder.encode(password), now);
         sessions.revokeAllFor(user.getId(), "password reset");
-        failures.invalidate(email);
+        counters.clear(keys(PASSWORD_LIMITS, email, client()));
+        // Told whatever the ceiling on mails says: it is the owner's only way to learn of it.
+        mailBudget.take(now, true);
+        send(null, email, CodeMails.passwordChanged(language));
         user.setLastLoginAt(now);
         return sessions.start(users.save(user), now);
     }
@@ -251,64 +332,51 @@ public class PasswordAuthService {
     @Transactional
     public int purgeExpiredCodes() {
         Instant now = Instant.now();
-        jdbc.sql("DELETE FROM email_code_guard WHERE window_start < ?")
-                .param(Timestamp.from(now.minus(WRONG_CODE_WINDOW))).update();
+        counters.purge(now);
         return jdbc.sql("DELETE FROM email_code WHERE expires_at < ?")
                 .param(Timestamp.from(now.minus(Duration.ofHours(1)))).update();
     }
 
     // -- codes --------------------------------------------------------------
 
-    private record PendingCode(long id, String purpose, String salt, String codeHash, String passwordHash,
-                               int attempts) {
-    }
-
-    /** The day's wrong tries of an address, and when that day began. */
-    private record Guard(int failures, Instant windowStart) {
+    private record PendingCode(long id, String salt, String codeHash, String passwordHash, int attempts) {
     }
 
     /**
-     * The live code for the address and purpose that this is, spent once
-     * right, and every other code of that purpose with it.
+     * The code this is, among those the presenting app asked for; spent once
+     * right, and every other code of that purpose for the address with it.
      *
-     * <p>A code stays valid until it expires or one of the address's codes is
-     * used. A sign-up code is checked together with the password the sign-up
-     * was started with.
-     *
-     * <p>A wrong try is counted against every live code it was compared with
-     * and against the address. Every live code of the address is locked
-     * first, whatever it is for, so tries for one address take turns and the
-     * count is exact. Where no code is waiting there is nothing to compare
-     * and nothing is counted.
+     * <p>Only the codes whose challenge fits the verifier are looked at. An
+     * app that asked more than once may bring any of its codes that are
+     * still good. A wrong try is counted against each of them it was
+     * compared with. Where the app has no code waiting there is nothing to
+     * compare and nothing is counted, so nobody can use up the tries of a
+     * code somebody else asked for.
      *
      * @param password the sign-up's password; null for a reset, which brings
      *                 its own new one
      */
-    private PendingCode claim(String email, String purpose, String code, String password, Instant now) {
-        List<PendingCode> waiting = jdbc.sql("""
-                        SELECT id, purpose, salt, code_hash, password_hash, attempts FROM email_code
-                        WHERE email = ? AND expires_at > ?
-                        ORDER BY created_at DESC, id DESC FOR UPDATE""")
-                .params(email, Timestamp.from(now))
-                .query((rs, i) -> new PendingCode(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                        rs.getString(5), rs.getInt(6)))
-                .list();
-        List<PendingCode> live = waiting.stream().filter(pending -> purpose.equals(pending.purpose())).toList();
-        if (live.isEmpty()) {
+    private PendingCode claim(String email, String purpose, String code, String password, String verifier,
+                              Instant now) {
+        if (verifier == null || !verifier.matches(DeviceProof.VERIFIER_PATTERN)) {
             throw invalidCode();
         }
-        String guard = guardKey(email);
-        Guard today = guardOf(guard, now);
-        if (today.failures() >= WRONG_CODES_PER_DAY) {
-            throw tooManyWrongCodes(today, now);
+        List<PendingCode> mine = jdbc.sql("""
+                        SELECT id, salt, code_hash, password_hash, attempts FROM email_code
+                        WHERE email = ? AND purpose = ? AND challenge = ? AND expires_at > ?
+                        ORDER BY created_at DESC, id DESC FOR UPDATE""")
+                .params(email, purpose, DeviceProof.challengeOf(verifier), Timestamp.from(now))
+                .query((rs, i) -> new PendingCode(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getInt(5)))
+                .list();
+        if (mine.isEmpty()) {
+            throw invalidCode();
         }
-        List<PendingCode> open = live.stream().filter(pending -> pending.attempts() < CODE_ATTEMPTS).toList();
+        List<PendingCode> open = mine.stream().filter(pending -> pending.attempts() < CODE_ATTEMPTS).toList();
         if (open.isEmpty()) {
             throw new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts",
                     "Too many wrong codes. Ask for a new one.");
         }
-        // Newest first, and only as many as the day still has tries for.
-        open = open.subList(0, Math.min(open.size(), WRONG_CODES_PER_DAY - today.failures()));
         String presented = code == null ? "" : code.trim();
         for (PendingCode pending : open) {
             boolean right = MessageDigest.isEqual(
@@ -320,75 +388,90 @@ public class PasswordAuthService {
             }
             if (right) {
                 jdbc.sql("DELETE FROM email_code WHERE email = ? AND purpose = ?").params(email, purpose).update();
-                jdbc.sql("DELETE FROM email_code_guard WHERE email_hash = ?").param(guard).update();
                 return pending;
             }
         }
         for (PendingCode pending : open) {
             jdbc.sql("UPDATE email_code SET attempts = attempts + 1 WHERE id = ?").param(pending.id()).update();
         }
-        int wrong = countWrongCodes(guard, open.size(), now);
-        if (wrong >= WRONG_CODES_PER_DAY) {
-            log.warn("An address has collected {} wrong codes in a day; codes for it are refused for now", wrong);
-        }
         throw invalidCode();
     }
 
-    private static PasswordAuthException tooManyWrongCodes(Guard today, Instant now) {
-        Duration left = Duration.between(now, today.windowStart().plus(WRONG_CODE_WINDOW));
-        return new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, "too_many_wrong_codes",
-                "Too many wrong codes today. Try again tomorrow.", left.isNegative() ? Duration.ZERO : left);
-    }
-
-    /** The address as the wrong-code count keeps it: hashed, since many of them have no account. */
-    static String guardKey(String email) {
-        return hash("guard", email);
-    }
-
-    private Guard guardOf(String guard, Instant now) {
-        return jdbc.sql("SELECT failures, window_start FROM email_code_guard WHERE email_hash = ? AND window_start > ?")
-                .params(guard, Timestamp.from(now.minus(WRONG_CODE_WINDOW)))
-                .query((rs, i) -> new Guard(rs.getInt(1), rs.getTimestamp(2).toInstant()))
-                .optional().orElseGet(() -> new Guard(0, now));
-    }
-
-    /** Whether codes for the address are refused for now: one mailed then could not be used. */
-    private boolean closedForToday(String email, Instant now) {
-        return guardOf(guardKey(email), now).failures() >= WRONG_CODES_PER_DAY;
-    }
-
-    /** Counts wrong tries; the day starts with the first. */
-    private int countWrongCodes(String guard, int tries, Instant now) {
-        Timestamp dayAgo = Timestamp.from(now.minus(WRONG_CODE_WINDOW));
-        return jdbc.sql("""
-                        INSERT INTO email_code_guard AS g (email_hash, failures, window_start) VALUES (?, ?, ?)
-                        ON CONFLICT (email_hash) DO UPDATE SET
-                            failures = CASE WHEN g.window_start > ? THEN g.failures + EXCLUDED.failures
-                                            ELSE EXCLUDED.failures END,
-                            window_start = CASE WHEN g.window_start > ? THEN g.window_start
-                                                ELSE EXCLUDED.window_start END
-                        RETURNING failures""")
-                .params(guard, tries, Timestamp.from(now), dayAgo, dayAgo)
-                .query(Integer.class).single();
-    }
-
-    private boolean canSend(String email, Instant now) {
-        Integer sent = jdbc.sql("SELECT count(*) FROM email_code WHERE email = ? AND created_at > ?")
-                .params(email, Timestamp.from(now.minus(Duration.ofHours(1))))
-                .query(Integer.class).single();
-        if (sent >= CODES_PER_HOUR) {
-            log.info("Not mailing another code to an address that had {} this hour", sent);
-            return false;
+    /**
+     * Counts a code for the address, or refuses when it has had its share:
+     * for the hour or the day, from anybody or from this client. The same for
+     * every address, with or without an account.
+     */
+    private void countCode(String email, Instant now) {
+        String client = client();
+        Optional<Duration> wait = waitFor(CODE_LIMITS, email, client, now);
+        if (wait.isPresent()) {
+            log.info("Not mailing another code to an address that has had its share");
+            throw new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, "too_many_codes",
+                    "Too many codes were sent to this address. Try again later.", wait.get());
         }
-        return true;
+        count(CODE_LIMITS, email, client, now);
     }
 
-    private long record(String email, String purpose, String code, String passwordHash, Instant now) {
+    // -- counts -------------------------------------------------------------
+
+    /**
+     * Gives the address its turn: whatever else reads or changes what the
+     * address has waits until this transaction ends. Taken before anything
+     * else is locked, in every path, so the order is always the same.
+     */
+    private void takeTurn(String email) {
+        jdbc.sql("SELECT pg_advisory_xact_lock(?, hashtext(?))").params(ADDRESS_LOCK, email)
+                .query((rs, i) -> 0).list();
+    }
+
+    /** Who asks, as far as an address tells: callers without a request share one. */
+    private String client() {
+        return clients.ofCurrentRequest().orElse("none");
+    }
+
+    private static String key(Limit limit, String email, String client) {
+        return hash(limit.name(), limit.perClient() ? email + "|" + client : email);
+    }
+
+    private static List<String> keys(List<Limit> limits, String email, String client) {
+        return limits.stream().map(limit -> key(limit, email, client)).toList();
+    }
+
+    /** How long until all of the limits have room again; empty when they have it now. */
+    private Optional<Duration> waitFor(List<Limit> limits, String email, String client, Instant now) {
+        Duration longest = null;
+        for (Limit limit : limits) {
+            SignInCounters.Count count = counters.read(key(limit, email, client), limit.window(), now);
+            if (count.hits() >= limit.max()) {
+                Duration left = count.left(limit.window(), now);
+                longest = longest == null || left.compareTo(longest) > 0 ? left : longest;
+            }
+        }
+        return Optional.ofNullable(longest);
+    }
+
+    private void count(List<Limit> limits, String email, String client, Instant now) {
+        for (Limit limit : limits) {
+            counters.hit(key(limit, email, client), limit.window(), now);
+        }
+    }
+
+    /** The refusal for a password sign-in while this client, or the address, is paused. */
+    private Optional<PasswordAuthException> passwordPause(String email, String client, Instant now) {
+        return waitFor(PASSWORD_LIMITS, email, client, now)
+                .map(wait -> new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts",
+                        "Too many tries. Try again later, or reset your password.", wait));
+    }
+
+    private long record(String email, String purpose, String code, String passwordHash, String challenge,
+                        Instant now) {
         String salt = HexFormat.of().formatHex(randomBytes(16));
         return jdbc.sql("""
-                        INSERT INTO email_code (email, purpose, code_hash, salt, password_hash, expires_at, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id""")
-                .params(email, purpose, hash(salt, code), salt, passwordHash,
+                        INSERT INTO email_code
+                            (email, purpose, code_hash, salt, password_hash, challenge, expires_at, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""")
+                .params(email, purpose, hash(salt, code), salt, passwordHash, challenge,
                         Timestamp.from(now.plus(CODE_TTL)), Timestamp.from(now))
                 .query(Long.class).single();
     }
@@ -452,6 +535,11 @@ public class PasswordAuthService {
         this.mailBudget = budget;
     }
 
+    /** Tests put something between a password being found right and the sign-in being settled. */
+    void beforeSettling(Runnable hook) {
+        this.beforeSettling = hook;
+    }
+
     /** Tests send in line, to read the mail at once. */
     void useMailExecutor(Executor executor) {
         this.mailExecutor = executor;
@@ -459,13 +547,15 @@ public class PasswordAuthService {
 
     // -- passwords ----------------------------------------------------------
 
-    private boolean hasPassword(long userId) {
-        return passwordHash(userId).isPresent();
-    }
-
-    private Optional<String> passwordHash(long userId) {
-        return jdbc.sql("SELECT password_hash FROM password_credential WHERE user_id = ?")
-                .param(userId).query(String.class).optional();
+    /** What a sign-in for the address is compared with. */
+    private Credential credential(String email) {
+        return jdbc.sql("""
+                        SELECT u.id, c.password_hash FROM app_user u
+                        JOIN password_credential c ON c.user_id = u.id
+                        WHERE u.email = ? AND u.email_verified""")
+                .param(email)
+                .query((rs, i) -> new Credential(rs.getLong(1), rs.getString(2)))
+                .optional().orElseGet(() -> new Credential(null, null));
     }
 
     private void setPassword(long userId, String passwordHash, Instant now) {

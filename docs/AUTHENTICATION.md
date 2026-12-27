@@ -95,19 +95,22 @@ provider sign-in.
 
 | Step | Endpoint | Answer |
 |---|---|---|
-| Sign up | `POST sign-up {email, password}` | Always 202. Mails a six-digit code, or, if the address already has a password, a note saying so to the owner. No account yet. |
-| Finish signing up | `POST verify {email, code, password}` | 201 session. Makes the account, or adds the password to the Apple or Google account with that address. The password is the one the sign-up was started with; the code counts only together with it. |
+| Sign up | `POST sign-up {email, password, challenge}` | 202. Mails a six-digit code, or, if the address already has an account, a note saying so to the owner. No account yet. |
+| Finish signing up | `POST verify {email, code, password, verifier}` | 201 session. Makes the account. The password is the one the sign-up was started with and the verifier the one its challenge was made from; the code counts only together with both. |
 | Sign in | `POST session {email, password}` | 201 session, or 401 `invalid_credentials` for a wrong password and an unknown address alike. |
-| Forgot password | `POST reset {email}` | Always 202. Mails a code if the address has an account; wrong codes are answered the same if it has none. |
-| New password | `POST reset/confirm {email, code, password}` | 201 session; every other session of the account ends. |
+| Forgot password | `POST reset {email, challenge}` | 202. Mails a code if the address has an account; wrong codes are answered the same if it has none. |
+| New password | `POST reset/confirm {email, code, password, verifier}` | 201 session; every other session of the account ends, and the owner of the address gets a mail saying the password was set. Also how an Apple or Google account gets a password. |
 
 Errors are problem details with a `code` the apps map to their own words:
 `invalid_email`, `weak_password`, `invalid_code`, `invalid_credentials`,
-`too_many_attempts` (this code has had its tries, or the password is paused),
-`too_many_wrong_codes` (too many wrong codes for this address; the answer
-carries `Retry-After`),
+`too_many_attempts` (this code has had its tries, or the password is paused;
+for the password the answer carries `Retry-After`),
+`too_many_codes` (the address has been sent its share of codes for now; the
+answer carries `Retry-After`),
 `account_conflict`, and `not_available` (404: the backend cannot send mail,
 so the four code routes are closed; signing in with a password still works).
+A request without `challenge` or `verifier` is a plain 400: a build from
+before them cannot sign up or reset with email, and has to be updated.
 
 Why it is built this way:
 
@@ -120,29 +123,67 @@ Why it is built this way:
 - **An account whose address was never verified is not handed over** (409
   `account_conflict`), the same rule as provider linking.
 - **Answers never say whether an address has an account.** Sign-up and reset
-  are always 202, and an unknown address costs the same bcrypt work as a wrong
-  password.
+  answer the same for every address, an unknown address costs the same bcrypt
+  work as a wrong password, and every limit below counts the same with and
+  without an account.
+- **Signing up never touches an account that exists.** An address that has
+  an account, with or without a password, gets the note and no code. A code
+  that was asked for before the account came into being (the person signed
+  in with Google in between) answers 409 `account_conflict`. An Apple or
+  Google account gets a password through "forgot password", which ends its
+  other sessions and tells its owner.
 - **Passwords**: at least 8 characters, at most 72 bytes (bcrypt reads no
   more, and would cut silently), hashed with bcrypt cost 12, in
   `password_credential`, one per account. No other rules: length matters,
   composition rules do not (NIST SP 800-63B).
 - **Codes**: six digits from `SecureRandom`, stored as a salted SHA-256 hash
-  in `email_code`, 15 minutes, 5 tries, one use. A code stays valid until
-  it expires or one of the address's codes is used. Verifying an older sign-up code on an account that has a password
-  by then replaces it and ends every other session, as a reset does. An
-  address gets at most 5 mails an hour. Spent and old codes are deleted
-  nightly.
-- **A sign-up code belongs to its sign-up.** It is checked together with the
-  password the sign-up was started with.
-- **Wrong codes** are counted per code and per address (`email_code_guard`,
-  keyed by a hash of the address, cleared by the right code and nightly).
-  The answers to wrong codes are the same for every address: one without an
-  account gets a stand-in where its code would be.
-- **Guessing**: 10 wrong passwords for one address pause it for 15 minutes
-  (in memory, per machine). The rate limits apply on top, per client: a
-  budget a minute on `/api/v1/auth/`, a smaller one a minute, an hour and a
-  day for the two routes that send a mail, and a separate one for renewing
-  or ending a session (`RateLimitFilter`).
+  in `email_code`, 15 minutes, 3 tries, one use. A code stays valid until
+  it expires or one of the address's codes of that kind is used. Spent and
+  old codes are deleted nightly.
+- **A code belongs to the app that asked for it**, the way PKCE (RFC 7636,
+  S256) ties an authorization code to its client. The app makes up a random
+  value, the verifier, and keeps it. With the request for a code it sends
+  the challenge: the SHA-256 of the verifier, base64url without padding.
+  With the code it sends the verifier. A code is compared only for the app
+  whose verifier fits its challenge, and only that app's tries are counted
+  against it. So a code read over somebody's shoulder is of no use on
+  another device, and nobody can use up the tries of a code somebody else
+  asked for. An app that asked more than once may bring any of its codes
+  that are still good. Both apps keep the verifier in memory only, for as
+  long as the email sheet is open (`DeviceProof` in each app): a code is
+  entered where it was asked for, and closing the sheet and starting again
+  asks for a new one.
+- **A sign-up code belongs to its sign-up**, too: it is checked together
+  with the password the sign-up was started with.
+- **How many codes an address is sent**: 5 an hour and 10 a day, whoever
+  asks, and of those 3 an hour and 5 a day for one client, so that it takes
+  more than one client to use an address's codes up. Past that the answer is
+  429 `too_many_codes`. Sign-up and reset count together. The answers to
+  wrong codes are the same for every address: one without an account gets a
+  stand-in where its code would be.
+- **Guessing a password**: 10 wrong passwords from one client for one
+  address pause that client for 15 minutes, and nobody else, so a stranger
+  does not lock the owner out. 100 wrong passwords for one address in a day,
+  from anywhere, with no sign-in that worked in between, close password
+  sign-in for the address until the day is over or the password is reset
+  (the limit NIST SP 800-63B asks for). While paused, the right password is
+  refused as well. The request budgets apply on top, per client: one a
+  minute on `/api/v1/auth/`, a smaller one a minute, an hour and a day for
+  the two routes that send a mail, and a separate one for renewing or ending
+  a session (`RateLimitFilter`).
+- **The counts are kept in the database** (`sign_in_counter`), so a deploy
+  does not hand out a new allowance. A row is a hash of what is counted for
+  whom (the address, or the address and the client's network address), a
+  number and when its window began; rows are cleared nightly once the
+  window is over.
+- **One address, one thing at a time.** Sign-up, verify, sign-in, reset and
+  reset/confirm for one address take turns (a Postgres advisory lock on the
+  address, taken before anything else), so the counts are exact. A sign-in
+  hashes outside that turn and reads the password again inside it: a
+  password that was replaced while the sign-in was on its way no longer
+  signs anybody in (#504).
+- **The owner is told.** After a password was set with a mailed code, the
+  address gets a mail saying so, whatever the ceiling on mails says.
 - **A ceiling on mails** per hour and per day
   (`WATCH_GURU_MAIL_CODES_PER_HOUR`, `WATCH_GURU_MAIL_CODES_PER_DAY`), with a
   share kept for addresses that have an account. The log has an ERROR line

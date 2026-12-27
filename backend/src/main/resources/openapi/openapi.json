@@ -62,7 +62,7 @@
     },
     "/api/v1/auth/password/reset" : {
       "post" : {
-        "description" : "Mails a six-digit code if the address has an account. Answers 202 either way.",
+        "description" : "Mails a six-digit code if the address has an account. Answers 202 either way. The challenge and the limit on codes are those of signing up.",
         "operationId" : "requestPasswordReset",
         "requestBody" : {
           "content" : {
@@ -85,7 +85,7 @@
     },
     "/api/v1/auth/password/reset/confirm" : {
       "post" : {
-        "description" : "Sets the password, signs out every other session of the account, and returns a new session. Also how an Apple or Google account adds a password.",
+        "description" : "Sets the password, signs out every other session of the account, tells the owner of the address by mail, and returns a new session. Send the verifier the request's challenge was made from. Also how an Apple or Google account adds a password.",
         "operationId" : "resetPassword",
         "requestBody" : {
           "content" : {
@@ -115,7 +115,7 @@
     },
     "/api/v1/auth/password/session" : {
       "post" : {
-        "description" : "Returns a session. A wrong password and an unknown address are the same 401 (code invalid_credentials); 10 failures for one address pause it for 15 minutes.",
+        "description" : "Returns a session. A wrong password and an unknown address are the same 401 (code invalid_credentials). Failures are counted per address and client, and per address; past the limit the answer is 429 (code too_many_attempts) with Retry-After.",
         "operationId" : "signInWithPassword",
         "requestBody" : {
           "content" : {
@@ -145,13 +145,13 @@
     },
     "/api/v1/auth/password/sign-up" : {
       "post" : {
-        "description" : "Checks the password (8 or more characters) and mails a six-digit code to the address, in the language of Accept-Language. Answers 202 whether or not the address already has an account.",
+        "description" : "Checks the password (8 or more characters) and mails a six-digit code to the address, in the language of Accept-Language. Answers 202 whether or not the address already has an account. The code belongs to the app that asked: send the SHA-256 of a random value as the challenge, and the value itself with the code. An address is sent a limited number of codes in an hour and in a day; past that the answer is 429 (code too_many_codes).",
         "operationId" : "signUpWithPassword",
         "requestBody" : {
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/PasswordCredentials"
+                "$ref" : "#/components/schemas/PasswordSignUp"
               }
             }
           },
@@ -168,7 +168,7 @@
     },
     "/api/v1/auth/password/verify" : {
       "post" : {
-        "description" : "Creates the account, or adds the password to an existing account with the same address, and returns a session. Send the password the sign-up was started with: the code is checked together with it. The code works for 15 minutes and 5 tries; wrong codes are limited per address.",
+        "description" : "Creates the account and returns a session. Send the password the sign-up was started with and the verifier its challenge was made from: the code is checked together with both. The code works for 15 minutes and 3 tries. An address that has an account by now answers 409 (code account_conflict).",
         "operationId" : "verifyEmail",
         "requestBody" : {
           "content" : {
@@ -4638,20 +4638,54 @@
             "type" : "string",
             "maxLength" : 256,
             "minLength" : 0
+          },
+          "verifier" : {
+            "type" : "string",
+            "description" : "The random value whose SHA-256 was sent as the challenge (43 to 128 characters)",
+            "minLength" : 1,
+            "pattern" : "^[A-Za-z0-9._~-]{43,128}$"
           }
         },
-        "required" : [ "code", "email", "password" ]
+        "required" : [ "code", "email", "password", "verifier" ]
       },
       "PasswordResetRequest" : {
         "type" : "object",
         "properties" : {
+          "challenge" : {
+            "type" : "string",
+            "description" : "SHA-256 of the verifier, base64url without padding (43 characters)",
+            "minLength" : 1,
+            "pattern" : "^[A-Za-z0-9_-]{43}$"
+          },
           "email" : {
             "type" : "string",
             "maxLength" : 320,
             "minLength" : 0
           }
         },
-        "required" : [ "email" ]
+        "required" : [ "challenge", "email" ]
+      },
+      "PasswordSignUp" : {
+        "type" : "object",
+        "properties" : {
+          "challenge" : {
+            "type" : "string",
+            "description" : "SHA-256 of the verifier, base64url without padding (43 characters)",
+            "minLength" : 1,
+            "pattern" : "^[A-Za-z0-9_-]{43}$"
+          },
+          "email" : {
+            "type" : "string",
+            "maxLength" : 320,
+            "minLength" : 0
+          },
+          "password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "challenge", "email", "password" ]
       },
       "PlexAccountStatusResponse" : {
         "type" : "object",
@@ -6306,9 +6340,15 @@
             "type" : "string",
             "maxLength" : 200,
             "minLength" : 0
+          },
+          "verifier" : {
+            "type" : "string",
+            "description" : "The random value whose SHA-256 was sent as the challenge (43 to 128 characters)",
+            "minLength" : 1,
+            "pattern" : "^[A-Za-z0-9._~-]{43,128}$"
           }
         },
-        "required" : [ "code", "email", "password" ]
+        "required" : [ "code", "email", "password", "verifier" ]
       },
       "Visibility" : {
         "type" : "string",

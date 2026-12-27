@@ -271,6 +271,16 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 }
             }
         }
+        return clientKey(request, clientHeader);
+    }
+
+    /**
+     * The client address of a request: from the header the hosting proxy
+     * sets, when one is named, and the connection's address otherwise.
+     *
+     * @param clientHeader the header's name, or null
+     */
+    static String clientKey(HttpServletRequest request, String clientHeader) {
         if (clientHeader != null) {
             String client = request.getHeader(clientHeader);
             if (client != null && !client.isBlank() && client.length() <= 64) {
