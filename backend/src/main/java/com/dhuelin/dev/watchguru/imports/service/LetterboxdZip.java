@@ -105,7 +105,7 @@ final class LetterboxdZip {
 
         List<String> notes = new ArrayList<>();
         if (wanted > 0) {
-            notes.add(wanted + " film(s) from your Letterboxd watchlist go to your Watchlist.");
+            notes.add(ImportLimits.grouped(wanted) + " film(s) from your Letterboxd watchlist go to your Watchlist.");
         }
         int listed = 0;
         int listsRead = 0;
@@ -128,7 +128,8 @@ final class LetterboxdZip {
             problems.unsaid(parsed.unsaid());
         }
         if (listsRead > 0) {
-            notes.add(listed + " film(s) from " + listsRead + " Letterboxd list(s) go to lists of the same names.");
+            notes.add(ImportLimits.grouped(listed) + " film(s) from " + ImportLimits.grouped(listsRead)
+                    + " Letterboxd list(s) go to lists of the same names.");
         }
         notes.add("Reviews and likes are not imported.");
         return new ImportParser.Parsed(ImportSource.LETTERBOXD, rows, problems, notes);

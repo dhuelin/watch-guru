@@ -313,6 +313,12 @@ last batch. The file is uploaded once: the server keeps it in memory, one per
 user, for 30 minutes after the last request, and never writes it anywhere. A
 restart loses it, and the app gets a 404 and asks for the file again.
 
+Reading a file and matching a batch are the heavy part, so two of them run at
+a time, for all accounts together. A new file that finds both taken is
+answered 429 with `Retry-After: 15`. A next batch waits up to ten seconds for
+its turn, and whoever waits comes before a new file; past that it gets the
+same 429, and the app says that matching stopped and asks for the file again.
+
 The commit is sent in slices of 250 rows. Every row is written on its own and
 a repeat writes nothing, so an import interrupted half-way is finished by
 importing the same file again.
@@ -333,7 +339,9 @@ is read from them has an end too (`ImportLimits`, #518):
 | A title or an episode name in a row | 512 characters; a longer one is cut |
 | An IMDb id | 16 characters; a longer one is none, and the row is matched without it |
 | A row's id | 255 characters, or 1,461 for a row of a list, which carries the list's name; a row under a longer one is left out and counted in the preview |
+| An entry's `uuid` in a TV Time Out file | 64 characters; an entry under a longer one is a line of what could not be read |
 | Lines of what could not be read | 50, each of 600 characters, and a last one that says how many more there are |
+| Notes above the rows | 20, each of 600 characters |
 
 The longest history anybody has described is a TV Time export of about 12 MB
 with roughly 50,000 lines of 28 columns: six times its lines are read (an
@@ -341,8 +349,10 @@ export says a thing in more than one file), its cells if every one of them
 were filled, and an import may come to three times its lines. A file past
 these numbers is not read in part. The preview says so in one line, in the
 words the apps use for a file too large to send: "That file is too large to
-import: it has more than 150,000 rows." For a ZIP the line ends with what to
-do next: "If it holds more than one export, import each on its own."
+import: it has more than 150,000 rows." For a ZIP whose files have too much
+together the line ends with what to do next: "If it holds more than one
+export, import each on its own." Where one file of it has too many cells, the
+line says "one of its files has" and stops there.
 
 What an ordinary file notices of this: of the lines of what could not be read
 it gets the first 50 and a count of the rest ("And 1,204 more like these."),

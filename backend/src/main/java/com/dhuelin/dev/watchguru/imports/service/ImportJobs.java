@@ -22,13 +22,13 @@ import java.util.stream.IntStream;
  * Files part-way through being matched, held in memory between batches.
  *
  * <p>One per user: starting a second file drops the first. Gone after half an
- * hour without a request, and on a restart -- the client then gets a 404 and
- * simply uploads the file again. Never written anywhere: it is the user's own
- * file, and only for as long as the preview takes.
+ * hour without a request, and on a restart -- the client then gets a 404, and
+ * the person chooses the file again. Never written anywhere: it is the user's
+ * own file, and only for as long as the preview takes.
  *
  * <p>What is held at one time is bounded by what the files weigh. A file that
  * comes in is always kept; where room is needed, the file nobody has asked
- * about for the longest goes, and its owner uploads again.
+ * about for the longest goes, and its owner chooses it again.
  */
 @Component
 public class ImportJobs {
@@ -38,8 +38,8 @@ public class ImportJobs {
     /**
      * What a kept row is taken to weigh beside its text, in bytes: the row,
      * what it matched, its note, its places in the lists. An estimate: a row
-     * that shares its note with others weighs a little less, one with a note
-     * of its own a little more.
+     * that shares its note with others weighs a little less, one with every
+     * column filled and a note of its own up to half as much again.
      */
     static final long ROW_WEIGHT = 400;
     /** The least a file is taken to weigh: a kept file is more than its rows. */
@@ -98,7 +98,7 @@ public class ImportJobs {
     }
 
     /** Idle files go when their time is up, and not only when somebody next imports. */
-    @Scheduled(fixedDelayString = "PT5M", initialDelayString = "PT5M")
+    @Scheduled(fixedRateString = "PT5M", initialDelayString = "PT5M")
     public synchronized void dropIdle() {
         dropIdle(clock.instant());
     }

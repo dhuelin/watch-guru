@@ -689,6 +689,29 @@ class ImportParserTest {
     }
 
     @Test
+    @DisplayName("TodoMovies backup: a movie that is in the file more than once is on the lists of every copy")
+    void todoMoviesListsOfEveryCopy() {
+        String copy = """
+                {"Attrs": {"title": "Heat", "tmdbID": 949, "isWatched": %d},
+                 "Rels": {"lists": {"Items": ["/MovieList/p%d"]}}}""";
+        String list = """
+                {"ObjectID": "/MovieList/p%d", "Attrs": {"name": "%s"}}""";
+
+        // Not watched, then watched twice: every way two copies are put together.
+        ImportParser.Parsed parsed = ImportParser.parse("{\"MovieList\": ["
+                + list.formatted(1, "Kino") + "," + list.formatted(2, "Sofa") + "," + list.formatted(3, "Zug")
+                + "], \"Movie\": [" + copy.formatted(0, 1) + "," + copy.formatted(1, 2) + ","
+                + copy.formatted(1, 3) + "]}", "TodoMovies.todomovieslist");
+
+        assertThat(parsed.source()).isEqualTo(ImportSource.TODO_MOVIES);
+        assertThat(parsed.problems()).isEmpty();
+        assertThat(parsed.rows()).hasSize(4);
+        assertThat(parsed.rows().getFirst().recordsNoViewing()).isFalse();
+        assertThat(parsed.rows().stream().map(ImportRow::listName).filter(java.util.Objects::nonNull))
+                .containsExactlyInAnyOrder("Kino", "Sofa", "Zug");
+    }
+
+    @Test
     @DisplayName("A byte-order mark does not hide a JSON export")
     void byteOrderMark() {
         ImportParser.Parsed parsed = ImportParser.parse("\uFEFF" + resource("todomovies-sample.todomovieslist"));

@@ -86,10 +86,10 @@ final class ImportLimits {
      *  @param filled those of them that hold something */
     void cells(int cells, int filled) {
         if (cells > maxCells) {
-            throw new TooLarge("more than " + grouped(maxCells) + " cells");
+            throw new TooLarge("more than " + grouped(maxCells) + " cells", true);
         }
         if (filled > maxFilledCells) {
-            throw new TooLarge("more than " + grouped(maxFilledCells) + " filled cells");
+            throw new TooLarge("more than " + grouped(maxFilledCells) + " filled cells", true);
         }
     }
 
@@ -109,7 +109,7 @@ final class ImportLimits {
             throw new TooLarge("more than " + grouped(maxRows) + " rows");
         }
         if ((text += carried(row)) > maxText) {
-            throw new TooLarge("titles and ids that are longer, all together, than an import reads");
+            throw new TooLarge("more than " + grouped(maxText) + " characters of titles and ids");
         }
         into.add(row);
     }
@@ -139,7 +139,7 @@ final class ImportLimits {
         try {
             return JSON.readTree(text);
         } catch (StreamConstraintsException e) {
-            throw new TooLarge(null);
+            throw new TooLarge(null, true);
         }
     }
 
@@ -150,12 +150,25 @@ final class ImportLimits {
 
     /**
      * An import holds more than is read. The message says what it has more
-     * of, after "it has" or "its files have", or is null where that would
-     * tell nobody anything. Said in the preview by whoever started the import.
+     * of, after "it has", "its files have" or "one of its files has", or is
+     * null where that would tell nobody anything. Said in the preview by
+     * whoever started the import.
      */
     static final class TooLarge extends RuntimeException {
+        /** Whether it is one file that has more, not the files of the import together. */
+        private final boolean ofOneFile;
+
         TooLarge(String message) {
+            this(message, false);
+        }
+
+        TooLarge(String message, boolean ofOneFile) {
             super(message);
+            this.ofOneFile = ofOneFile;
+        }
+
+        boolean ofOneFile() {
+            return ofOneFile;
         }
     }
 }

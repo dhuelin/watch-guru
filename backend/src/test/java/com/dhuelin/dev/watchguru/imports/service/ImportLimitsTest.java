@@ -3,6 +3,9 @@ package com.dhuelin.dev.watchguru.imports.service;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
+import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
+import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -20,12 +23,17 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * An import has an end: in the rows and cells of its files, in the rows it
@@ -218,7 +226,7 @@ class ImportLimitsTest {
 
         assertThatThrownBy(() -> limits.keep(rows, row("r", "", null, null)))
                 .isInstanceOf(ImportLimits.TooLarge.class)
-                .hasMessage("titles and ids that are longer, all together, than an import reads");
+                .hasMessage("more than 30,000,000 characters of titles and ids");
         assertThat(rows).hasSize(23_167);
     }
 
@@ -268,8 +276,8 @@ class ImportLimitsTest {
 
         ImportParser.Parsed said = ImportParser.parse(tvTimeOut("u-1", "n".repeat(512), 57_000));
         assertThat(said.rows()).isEmpty();
-        assertThat(said.problems()).containsExactly("That file is too large to import: it has titles and ids that "
-                + "are longer, all together, than an import reads.");
+        assertThat(said.problems()).containsExactly(
+                "That file is too large to import: it has more than 30,000,000 characters of titles and ids.");
     }
 
     // ------------------------------------------------- said in the preview
@@ -344,6 +352,16 @@ class ImportLimitsTest {
     }
 
     @Test
+    @DisplayName("one file of a ZIP with more cells is said as that, without advice that does not fit")
+    void cellsOfAFileInAZip() throws IOException {
+        ImportParser.Parsed said = ImportParser.parseZip(zip("diary.csv", LETTERBOXD + "a,".repeat(2_000_000) + "a\n"));
+
+        assertThat(said.rows()).isEmpty();
+        assertThat(said.problems()).containsExactly(
+                "That ZIP file is too large to import: one of its files has more than 2,000,000 filled cells.");
+    }
+
+    @Test
     @DisplayName("a second export in a ZIP is not read, and not counted: the first keeps all of the import's rows")
     void aSecondExportIsNotCounted() throws IOException {
         String series = "key,series_name,s_id,season_number,episode_number,ep_id\n"
@@ -356,6 +374,72 @@ class ImportLimitsTest {
         assertThat(read.rows()).hasSize(1);
         assertThat(read.problems()).containsExactly(
                 "This ZIP holds a Letterboxd export too, which was not read. Import that one on its own.");
+    }
+
+    @Test
+    @DisplayName("a second export is told by what the first 1,000 lines of a file read as, not by the file's name")
+    void aSecondExportByItsContent() throws IOException {
+        String series = "key,series_name,s_id,season_number,episode_number,ep_id\n"
+                + "watch-episode-a-0,Final Space,332353,1,1,6218771\n";
+        String second = "This ZIP holds a Letterboxd export too, which was not read. Import that one on its own.";
+        String unnamed = "2024-01-30,,1996,u\n";
+        String film = "2024-01-30,Heat,1995,u\n";
+
+        // A file of another export that only has the name of one of Letterboxd's.
+        assertThat(ImportParser.parseZip(zip("tracking-prod-records-v2.csv", series,
+                "watchlist.csv", "show_id,added_at\n" + "1,2024-01-30\n".repeat(5_000))).problems()).isEmpty();
+
+        // Letterboxd's, with a film in its 1,000th line, and with its first film in the line after.
+        assertThat(ImportParser.parseZip(zip("tracking-prod-records-v2.csv", series,
+                "diary.csv", LETTERBOXD + unnamed.repeat(998) + film)).problems()).containsExactly(second);
+        assertThat(ImportParser.parseZip(zip("tracking-prod-records-v2.csv", series,
+                "diary.csv", LETTERBOXD + unnamed.repeat(999) + film)).problems()).isEmpty();
+
+        // A file under one of Letterboxd's names that is nothing an import reads.
+        assertThat(ImportParser.parseZip(zip("tracking-prod-records-v2.csv", series,
+                "watchlist.csv", "a,".repeat(2_000_000) + "a\n")).problems()).isEmpty();
+
+        // Found in whichever file has it.
+        assertThat(ImportParser.parseZip(zip("tracking-prod-records-v2.csv", series,
+                "watchlist.csv", "show_id,added_at\n1,2024-01-30\n",
+                "lists/best.csv", LIST.formatted("Best") + "1,Heat,1995,https://boxd.it/f1,\n")).problems())
+                .containsExactly(second);
+    }
+
+    @Test
+    @DisplayName("how many films go where is said with the thousands apart")
+    void countsOfFilms() throws IOException {
+        String films = "2024-01-30,Heat,1995,https://boxd.it/f%d\n";
+        String listed = "%d,Heat,1995,https://boxd.it/f%d,\n";
+        StringBuilder watchlist = new StringBuilder(LETTERBOXD);
+        StringBuilder list = new StringBuilder(LIST.formatted("Best"));
+        for (int i = 1; i <= 1_000; i++) {
+            watchlist.append(films.formatted(i));
+            list.append(listed.formatted(i, i));
+        }
+
+        assertThat(ImportParser.parseZip(zip("watchlist.csv", watchlist.toString(), "lists/best.csv",
+                list.toString())).notes()).contains(
+                "1,000 film(s) from your Letterboxd watchlist go to your Watchlist.",
+                "1,000 film(s) from 1 Letterboxd list(s) go to lists of the same names.");
+        assertThat(ImportParser.parse(list.toString()).notes())
+                .containsExactly("1,000 film(s) go to your list \"Best\" and none is marked watched.");
+    }
+
+    @Test
+    @DisplayName("the lines TV Time's export counted are said in a ZIP that holds a second export too")
+    void linesOfTvTimeBesideASecondExport() throws IOException {
+        String unnumbered = "watch-episode-a-0,Final Space,332353,,,6218771\n";
+
+        ImportParser.Parsed parsed = ImportParser.parseZip(zip(
+                "tracking-prod-records-v2.csv",
+                "key,series_name,s_id,season_number,episode_number,ep_id\n" + unnumbered.repeat(25),
+                "diary.csv", LETTERBOXD + "2024-01-30,Heat,1995,u\n"));
+
+        assertThat(parsed.problems()).hasSize(22);
+        assertThat(parsed.problems().get(20))
+                .isEqualTo("This ZIP holds a Letterboxd export too, which was not read. Import that one on its own.");
+        assertThat(parsed.problems().getLast()).isEqualTo("And 5 more like these.");
     }
 
     @Test
@@ -505,6 +589,8 @@ class ImportLimitsTest {
         assertThat(more.problems().get(49)).startsWith("Line 51: ");
         assertThat(more.problems().getLast()).isEqualTo("And 2 more like these.");
 
+        assertThat(ImportParser.parse(IMDB + EPISODE.formatted("An Episode").repeat(51)).problems())
+                .hasSize(51).last().isEqualTo("And 1 more like these.");
         assertThat(ImportParser.parse(IMDB + EPISODE.formatted("An Episode").repeat(1_250)).problems())
                 .hasSize(51).last().isEqualTo("And 1,200 more like these.");
 
@@ -681,6 +767,13 @@ class ImportLimitsTest {
         assertThat(jobs.size()).isEqualTo(2);
         assertThat(jobs.weight()).isEqualTo(114_800_000);
 
+        // Files that weigh exactly the most together are kept together.
+        ImportJobs exact = new ImportJobs(clock);
+        exact.keep(job(1, 75_000, 200));
+        exact.keep(job(2, 75_000, 200));
+        assertThat(exact.size()).isEqualTo(2);
+        assertThat(exact.weight()).isEqualTo(120_000_000);
+
         // Asked about: now it is the second that waited longest.
         assertThat(kept(first)).isTrue();
         jobs.keep(third);
@@ -781,11 +874,43 @@ class ImportLimitsTest {
     }
 
     @Test
+    @DisplayName("only a file with rows that still wait is kept, and only for a client that will ask again")
+    void whatIsKept() {
+        ImportRow film = row("r", "Heat", null, null);
+        ImportRow other = row("s", "Ronin", null, null);
+        ImportParser.Parsed parsed = new ImportParser.Parsed(ImportSource.NETFLIX, List.of(film, other), List.of());
+        AppUser user = new AppUser("importer@example.com", "Importer");
+        user.setId(1L);
+        ImportMatcher matcher = mock(ImportMatcher.class);
+        ImportService service = new ImportService(matcher, mock(ImportWriter.class),
+                mock(WatchEventRepository.class), jobs);
+        List<MatchedRow> waits = List.of(MatchedRow.unmatched(film, "settled"), MatchedRow.unmatched(other, "waits"));
+
+        // Every row settled: nothing to come back for.
+        when(matcher.matchCounting(any(), anyInt(), any(), any()))
+                .thenReturn(new ImportMatcher.Counted(waits, 0, -1));
+        assertThat(service.start(user, parsed, 0, null, true).continuation()).isNull();
+        assertThat(jobs.size()).isZero();
+
+        // A row waits, and the client did not say it will ask again.
+        when(matcher.matchCounting(any(), anyInt(), any(), any()))
+                .thenReturn(new ImportMatcher.Counted(waits, 0, 1, Set.of(1), Set.of()));
+        assertThat(service.start(user, parsed, 0, null, false).continuation()).isNull();
+        assertThat(jobs.size()).isZero();
+
+        // A row waits, and it will.
+        ImportService.Preview kept = service.start(user, parsed, 0, null, true);
+        assertThat(kept.continuation()).isNotNull();
+        assertThat(jobs.find(1L, kept.continuation())).isPresent();
+    }
+
+    @Test
     @DisplayName("the sweep comes by every five minutes")
     void theSweepIsScheduled() throws NoSuchMethodException {
         Scheduled sweep = ImportJobs.class.getMethod("dropIdle").getAnnotation(Scheduled.class);
 
         assertThat(sweep).isNotNull();
-        assertThat(sweep.fixedDelayString()).isEqualTo("PT5M");
+        assertThat(sweep.fixedRateString()).isEqualTo("PT5M");
+        assertThat(sweep.initialDelayString()).isEqualTo("PT5M");
     }
 }

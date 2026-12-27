@@ -97,7 +97,8 @@ final class LetterboxdList {
                     null, null, null, null, null).asListEntry(name));
         }
         List<String> notes = rows.isEmpty() ? List.of()
-                : List.of(rows.size() + " film(s) go to your list \"" + said + "\" and none is marked watched.");
+                : List.of(ImportLimits.grouped(rows.size()) + " film(s) go to your list \"" + said
+                        + "\" and none is marked watched.");
         return new ImportParser.Parsed(ImportSource.LETTERBOXD, rows, problems, notes);
     }
 }

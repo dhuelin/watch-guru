@@ -137,10 +137,10 @@ final class TodoMoviesParser {
                     tmdb, watched, date, rating != null ? rating : other.rating, lists).withLists(other.lists);
         }
 
+        /** The lists of another copy as well. Added to the set it has: a movie can be in a backup many times. */
         private Movie withLists(Set<String> more) {
-            Set<String> both = new LinkedHashSet<>(lists);
-            both.addAll(more);
-            return new Movie(ref, title, year, imdb, tmdb, watched, added, rating, both);
+            lists.addAll(more);
+            return this;
         }
 
         /** The title alone: no date, no rating. */

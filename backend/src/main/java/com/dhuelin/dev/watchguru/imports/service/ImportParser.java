@@ -98,7 +98,7 @@ public final class ImportParser {
     /** How much of a file's header, or of a name, a line quotes. */
     static final int MAX_HEADER_SAID = 300;
     static final int MAX_NAME_SAID = 80;
-    /** As much of a second export in a ZIP as is looked at, to say that it is there. */
+    /** The lines of a file of a second export in a ZIP that are looked at, to say that it is there. */
     private static final int ROWS_LOOKED_AT = 1_000;
 
     /**
@@ -187,7 +187,11 @@ public final class ImportParser {
      * words the apps use for a file past the size of a request, and what it
      * has more of.
      */
-    private static Parsed tooLarge(String file, String has, ImportLimits.TooLarge e, String whatNext) {
+    private static Parsed tooLarge(boolean zip, ImportLimits.TooLarge e) {
+        String file = zip ? "That ZIP file" : "That file";
+        String has = !zip ? "it has" : e.ofOneFile() ? "one of its files has" : "its files have";
+        // What somebody can do about the files of a ZIP together; nothing helps one file that has too much.
+        String whatNext = zip && !e.ofOneFile() ? " If it holds more than one export, import each on its own." : "";
         return new Parsed(ImportSource.UNKNOWN, List.of(), List.of(file + " is too large to import"
                 + (e.getMessage() == null ? "." : ": " + has + " " + e.getMessage() + ".") + whatNext));
     }
@@ -232,8 +236,7 @@ public final class ImportParser {
         try {
             return kept(readZip(files, limits), limits);
         } catch (ImportLimits.TooLarge e) {
-            return tooLarge("That ZIP file", "its files have", e,
-                    " If it holds more than one export, import each on its own.");
+            return tooLarge(true, e);
         }
     }
 
@@ -253,21 +256,37 @@ public final class ImportParser {
     }
 
     /**
-     * Whether the ZIP has films of a Letterboxd export in it as well. Looked
-     * at with limits of its own, and only as far as it takes to say so: the
-     * export that is read keeps all of the import's.
+     * Whether the ZIP has films of a Letterboxd export in it as well. Told by
+     * what the start of a file reads as, not by its name: another export may
+     * well have a watchlist.csv of its own. Looked at with limits of its own,
+     * a file at a time: the export that is read keeps all of the import's.
      */
     private static boolean holdsLetterboxdToo(Map<String, String> files) {
-        if (files.keySet().stream().noneMatch(LetterboxdZip::wants)) {
-            return false;
+        for (var file : files.entrySet()) {
+            if (!LetterboxdZip.wants(file.getKey())) {
+                continue;
+            }
+            try {
+                if (!LetterboxdZip.parse(Map.of(file.getKey(), firstLines(file.getValue(), ROWS_LOOKED_AT)),
+                        new ImportLimits()).rows().isEmpty()) {
+                    return true;
+                }
+            } catch (ImportLimits.TooLarge e) {
+                // Not a start anything of Letterboxd's has.
+            }
         }
-        try {
-            return !LetterboxdZip.parse(files, new ImportLimits(ROWS_LOOKED_AT, 100 * ROWS_LOOKED_AT,
-                    100 * ROWS_LOOKED_AT, ImportLimits.MAX_TEXT)).rows().isEmpty();
-        } catch (ImportLimits.TooLarge e) {
-            // More rows than were looked at: it has some.
-            return true;
+        return false;
+    }
+
+    private static String firstLines(String text, int lines) {
+        int end = -1;
+        for (int line = 0; line < lines; line++) {
+            end = text.indexOf('\n', end + 1);
+            if (end < 0) {
+                return text;
+            }
         }
+        return text.substring(0, end + 1);
     }
 
     /**
@@ -281,7 +300,7 @@ public final class ImportParser {
         try {
             return kept(read(text, fileName, limits), limits);
         } catch (ImportLimits.TooLarge e) {
-            return tooLarge("That file", "it has", e, "");
+            return tooLarge(false, e);
         }
     }
 
