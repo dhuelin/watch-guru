@@ -373,7 +373,9 @@ private fun LostChangesBanner(count: Int, onDismiss: () -> Unit) {
         ) {
             Text(
                 text = pluralStringResource(R.plurals.lost_changes, count, count),
-                style = MaterialTheme.typography.bodySmall,
+                // Not the small print of the line below it: this one says
+                // something was lost.
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier
                     .weight(1f)
                     .padding(vertical = 8.dp)

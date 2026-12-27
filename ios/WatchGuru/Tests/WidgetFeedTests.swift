@@ -150,10 +150,17 @@ struct WidgetMarkOutcomeTests {
         #expect(WidgetMarkOutcome(status: status) == .queued)
     }
 
-    @Test("a request the server disagrees with is refused", arguments: [400, 403, 404, 409, 422])
+    @Test("a request the server disagrees with is refused", arguments: [400, 403, 404, 422])
     func permanentFailuresAreRefused(status: Int) {
         // Queueing these would replay them until the queue is cleared by hand.
         #expect(WidgetMarkOutcome(status: status) == .refused)
+    }
+
+    @Test("a conflict queues: the same mark is being filed right now")
+    func aConflictQueues() {
+        // Refused, the widget left the episode in place for a mark the
+        // server was in the middle of recording (#412).
+        #expect(WidgetMarkOutcome(status: 409) == .queued)
     }
 
     @Test("the widget and the app's queue agree on what means later")

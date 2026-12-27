@@ -15,11 +15,13 @@ import java.time.Instant
  *   an unmark landing before the mark it was meant to undo leaves the episode
  *   watched.
  * - **A rejection is permanent; drop it.** A 404 for an episode that no longer
- *   exists, or a 409, will not become a success on the tenth attempt. Keeping
+ *   exists, or a 422, will not become a success on the tenth attempt. Keeping
  *   it would block every mutation behind it for ever.
  * - **A server error is transient; keep it.** 5xx and offline both mean try
  *   again later. So do 408, 425 and 429: the server did not say no to the
- *   change, it said not now.
+ *   change, it said not now. And so does a 409, which this server answers
+ *   when the very same change is being filed at that moment (the request the
+ *   app stopped waiting for, still at work): the next try finds it done.
  * - **But not for ever (#412).** A change the server has failed on for a day,
  *   over several tries, no longer holds up the ones behind it: they are tried,
  *   and when one of them is accepted the server evidently works, so the
@@ -41,6 +43,14 @@ class SyncEngine(
     companion object {
         /** Request timeout, too early, too many requests: 4xx that mean "later", not "no". */
         private val NOT_NOW = setOf(408, 425, 429)
+
+        /**
+         * Conflict. From this server: two requests for the same change
+         * arrived together and the other one is doing the work. Counted like
+         * a server failure rather than as "not now", so that a conflict that
+         * never clears cannot hold the queue for ever.
+         */
+        private const val BEING_FILED = 409
 
         /** How many runs must have ended on a server failure for one change... */
         const val STUCK_AFTER_TRIES = 5
@@ -93,12 +103,14 @@ class SyncEngine(
                         sent++
                     }
 
-                    // Not counted as lost: what a 404 says is that the thing
-                    // is gone, which for an unmark or a removal is the state
-                    // the user asked for.
+                    // What a 404 says is that the thing is gone. For an
+                    // unmark or a removal that is the state the user asked
+                    // for, and nothing is lost. For a mark or an add it is
+                    // not: what they did was not recorded.
                     Answer.GONE -> {
                         queue.remove(mutation.id)
                         dropped++
+                        if (mutation.missedWhenGone) lost++
                     }
 
                     Answer.REFUSED -> {
@@ -155,6 +167,8 @@ class SyncEngine(
                 // be renewed just then, or something that went wrong here.
                 status == null -> Answer.FAILED
                 status in NOT_NOW -> Answer.NOT_NOW
+                // The same change is being filed right now: not a no.
+                status == BEING_FILED -> Answer.FAILED
                 status in 400..499 -> Answer.REFUSED
                 // 5xx.
                 else -> Answer.FAILED
@@ -177,9 +191,10 @@ class SyncEngine(
      * @param sent mutations the server accepted
      * @param dropped mutations removed without the server accepting them:
      *   refused, or given up.
-     * @param lost those of [dropped] the user should hear about: refused with
-     *   something other than "not found", or given up after a day of server
-     *   failures. Something they did was discarded.
+     * @param lost those of [dropped] the user should hear about: refused,
+     *   given up after a day of server failures, or a mark or an add of
+     *   something the server no longer knows. Something they did was
+     *   discarded.
      */
     data class Outcome(
         val sent: Int,

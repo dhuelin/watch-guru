@@ -200,12 +200,14 @@ enum WidgetMarkOutcome: Equatable {
     /// rest". A 401 is an expired session, a 429 is a rate limit and a 503 is a
     /// bad minute: all three are worth another attempt by the app, and treating
     /// them as refusals would throw away a mark the user was told had landed.
+    /// So is a 409, which this server answers when the very same mark is
+    /// being filed at that moment: the app's next try finds it done.
     /// A 404 or a 400 is the server disagreeing about the request itself, and
     /// retrying that for ever is how a queue wedges.
     init(status: Int) {
         switch status {
         case 200..<300: self = .sent
-        case 401, 500...: self = .queued
+        case 401, 409, 500...: self = .queued
         case _ where RetryLater.statuses.contains(status): self = .queued
         default: self = .refused
         }

@@ -40,32 +40,24 @@ class MutationQueue(
         // relative operation -- "increment", say -- could never be collapsed
         // this way.
         val earlier = current.filter { it.target == built.target }
-        // The same viewing asked for again (#412) is already here, and stays
-        // where it is in the order: moved to the back, it would be sent after
-        // changes the user made after it.
-        if (built is PendingMutation.MarkEpisodeWatched && built.clientRef != null) {
-            earlier.filterIsInstance<PendingMutation.MarkEpisodeWatched>()
-                .lastOrNull { it.clientRef == built.clientRef }
+        // A mark of an episode whose mark already waits is that same viewing
+        // (#412): a card that still offered it, a second tap on the widget.
+        // The one that waits stays as it is, with its reference and its time,
+        // so the server files one viewing; and it stays where it is in the
+        // order, since moved to the back it would be sent after changes the
+        // user made after it. Decided here, under the queue's own lock, so
+        // that no second mark can slip in between the look and the write.
+        if (built is PendingMutation.MarkEpisodeWatched) {
+            earlier.filterIsInstance<PendingMutation.MarkEpisodeWatched>().lastOrNull()
                 ?.let { return@synchronized it }
         }
         // The one exception (#412): a change to a library entry says only
         // what it changes, so a rating waiting in the queue is carried into
         // the status change that replaces it instead of being lost with it.
-        val mutation = earlier.fold(built) { later, before -> later.carrying(before) }
+        // Newest first, so that what was said last is what is kept.
+        val mutation = earlier.sortedByDescending { it.id }.fold(built) { later, before -> later.carrying(before) }
         save(current - earlier.toSet() + mutation)
         mutation
-    }
-
-    /**
-     * The mark of this episode that still waits, if one does.
-     *
-     * A second mark of the same episode is the same viewing as long as the
-     * first has not reached the server (a card that still showed it, a tap on
-     * the widget), so it is sent under the first one's reference and time and
-     * the server files one viewing, not a viewing and a rewatch (#412).
-     */
-    fun waitingMark(episodeId: Long): PendingMutation.MarkEpisodeWatched? = synchronized(lock) {
-        load().filterIsInstance<PendingMutation.MarkEpisodeWatched>().lastOrNull { it.episodeId == episodeId }
     }
 
     fun pending(): List<PendingMutation> = synchronized(lock) { load().sortedBy { it.id } }
@@ -77,7 +69,29 @@ class MutationQueue(
     fun clear() = synchronized(lock) {
         files.delete(FILE)
         files.delete(ATTEMPTS_FILE)
+        files.delete(LOST_FILE)
     }
+
+    /**
+     * Changes that were given up and that the user has not been told about
+     * yet (#412).
+     *
+     * Kept on disk like the queue: the run that gives a change up may be one
+     * nobody is watching (started by the widget, or cut short by the app
+     * being closed), and a notice that only the next launch can show must
+     * still be there at the next launch.
+     */
+    fun lost(): Int = synchronized(lock) { files.read(LOST_FILE)?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 0 }
+
+    /** Adds to [lost] and returns the new count. */
+    fun addLost(more: Int): Int = synchronized(lock) {
+        val now = lost() + more.coerceAtLeast(0)
+        if (now > 0) files.write(LOST_FILE, now.toString()) else files.delete(LOST_FILE)
+        now
+    }
+
+    /** The user has been told. */
+    fun lostShown() = synchronized(lock) { files.delete(LOST_FILE) }
 
     /**
      * Notes that the server failed on this change once more, and says how
@@ -140,6 +154,9 @@ class MutationQueue(
             // bad; retrying forever against a parser that cannot read it is
             // worse, and would wedge every future sync.
             files.delete(FILE)
+            // Its counts go with it: ids start again at 1, and the next
+            // change must not inherit the failures of one it never was.
+            files.delete(ATTEMPTS_FILE)
             emptyList()
         }
     }
@@ -162,5 +179,6 @@ class MutationQueue(
     private companion object {
         const val FILE = "pending-mutations.json"
         const val ATTEMPTS_FILE = "pending-attempts.json"
+        const val LOST_FILE = "pending-lost.txt"
     }
 }

@@ -246,8 +246,8 @@
          them, or kept failing on them for a day. Rare. It stays until the
          person has seen it, with OK beside it. -->
     <plurals name="lost_changes">
-        <item quantity="one">%1$d change could not be synced</item>
-        <item quantity="other">%1$d changes could not be synced</item>
+        <item quantity="one">%1$d change could not be applied</item>
+        <item quantity="other">%1$d changes could not be applied</item>
     </plurals>
 
     <!-- Content descriptions. These say what a control does, not what it is:

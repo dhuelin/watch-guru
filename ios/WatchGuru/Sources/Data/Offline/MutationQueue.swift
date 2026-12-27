@@ -14,6 +14,8 @@ final class MutationQueue: @unchecked Sendable {
     /// the widget, and an older one must still find the list of changes it
     /// knows. A file it has never heard of costs it nothing.
     private static let attemptsFileName = "pending-attempts.json"
+    /// How many changes were given up and not yet told to the user (#412).
+    private static let lostFileName = "pending-lost.txt"
 
     private let store: OfflineStore
     private let lock = NSLock()
@@ -30,38 +32,49 @@ final class MutationQueue: @unchecked Sendable {
     /// than relative — "unmark episode 5" does not depend on what preceded it.
     @discardableResult
     func enqueue(_ build: (Int64) -> PendingMutation) -> PendingMutation {
+        lock.withLock { add(build, to: load()) }
+    }
+
+    /// Queues a change only if others already wait, behind them.
+    ///
+    /// For whoever may otherwise send a change directly: never past one that
+    /// waits (#412). The app sends what is queued in the order it was made,
+    /// and a change sent ahead of, say, an unmark that waits would be undone
+    /// by it later. Looked at and written under one lock, so the queue
+    /// cannot empty or fill between the two.
+    ///
+    /// - Returns: the change as it waits, or nil when nothing waits and the
+    ///   change may be sent.
+    @discardableResult
+    func enqueueBehindWaiting(_ build: (Int64) -> PendingMutation) -> PendingMutation? {
         lock.withLock {
             let current = load()
-            let built = build((current.map(\.id).max() ?? 0) + 1)
-            let earlier = current.filter { $0.target == built.target }
-            // The same viewing asked for again (#412) is already here, and
-            // stays where it is in the order: moved to the back, it would be
-            // sent after changes the user made after it.
-            if let ref = built.episodeMark?.clientRef,
-               let same = earlier.last(where: { $0.episodeMark?.clientRef == ref }) {
-                return same
-            }
-            // A later change replaces an earlier one on the same target. The
-            // one exception (#412): a change to a library entry says only
-            // what it changes, so a rating that waits is carried into the
-            // status change that replaces it instead of being lost with it.
-            let mutation = earlier.reduce(built) { later, before in later.carrying(before) }
-            save(current.filter { $0.target != built.target } + [mutation])
-            return mutation
+            return current.isEmpty ? nil : add(build, to: current)
         }
     }
 
-    /// The mark of this episode that still waits, if one does.
-    ///
-    /// A second mark of the same episode is the same viewing as long as the
-    /// first has not reached the server (a card that still showed it, a tap
-    /// on the widget), so it is sent under the first one's reference and time
-    /// and the server files one viewing, not a viewing and a rewatch (#412).
-    func waitingMark(episodeId: Int64) -> (watchedAt: Date, clientRef: String?)? {
-        lock.withLock {
-            load().compactMap(\.episodeMark).last { $0.episodeId == episodeId }
-                .map { ($0.watchedAt, $0.clientRef) }
+    /// Only ever called under the lock.
+    private func add(_ build: (Int64) -> PendingMutation, to current: [PendingMutation]) -> PendingMutation {
+        let built = build((current.map(\.id).max() ?? 0) + 1)
+        let earlier = current.filter { $0.target == built.target }
+        // A mark of an episode whose mark already waits is that same viewing
+        // (#412): a card that still offered it, a second tap on the widget.
+        // The one that waits stays as it is, with its reference and its
+        // time, so the server files one viewing; and it stays where it is in
+        // the order, since moved to the back it would be sent after changes
+        // the user made after it. Decided here, under the queue's own lock,
+        // so that no second mark can slip in between the look and the write.
+        if built.episodeMark != nil, let same = earlier.last(where: { $0.episodeMark != nil }) {
+            return same
         }
+        // A later change replaces an earlier one on the same target. The one
+        // exception (#412): a change to a library entry says only what it
+        // changes, so a rating that waits is carried into the status change
+        // that replaces it instead of being lost with it. Newest first, so
+        // that what was said last is what is kept.
+        let mutation = earlier.sorted { $0.id > $1.id }.reduce(built) { later, before in later.carrying(before) }
+        save(current.filter { $0.target != built.target } + [mutation])
+        return mutation
     }
 
     func pending() -> [PendingMutation] {
@@ -76,7 +89,46 @@ final class MutationQueue: @unchecked Sendable {
         lock.withLock {
             store.delete(Self.fileName)
             store.delete(Self.attemptsFileName)
+            store.delete(Self.lostFileName)
         }
+    }
+
+    // MARK: - Changes that were given up (#412)
+
+    /// Changes that were given up and that the user has not been told about
+    /// yet.
+    ///
+    /// Kept on disk like the queue: the run that gives a change up may be
+    /// cut short by the app being closed, and a notice that only the next
+    /// launch can show must still be there at the next launch.
+    func lost() -> Int {
+        lock.withLock { readLost() }
+    }
+
+    /// Adds to ``lost()`` and returns the new count.
+    @discardableResult
+    func addLost(_ more: Int) -> Int {
+        lock.withLock {
+            let count = readLost() + max(0, more)
+            if count > 0 {
+                store.write(Self.lostFileName, Data(String(count).utf8))
+            } else {
+                store.delete(Self.lostFileName)
+            }
+            return count
+        }
+    }
+
+    /// The user has been told.
+    func lostShown() {
+        lock.withLock { store.delete(Self.lostFileName) }
+    }
+
+    private func readLost() -> Int {
+        guard let data = store.read(Self.lostFileName),
+              let count = Int(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+        else { return 0 }
+        return max(0, count)
     }
 
     // MARK: - Changes the server keeps failing on (#412)
@@ -135,6 +187,9 @@ final class MutationQueue: @unchecked Sendable {
             // Dropping it loses work, which is bad; retrying for ever against a
             // decoder that cannot read it is worse, and wedges every later sync.
             store.delete(Self.fileName)
+            // Its counts go with it: ids start again at 1, and the next
+            // change must not inherit the failures of one it never was.
+            store.delete(Self.attemptsFileName)
             return []
         }
         return decoded

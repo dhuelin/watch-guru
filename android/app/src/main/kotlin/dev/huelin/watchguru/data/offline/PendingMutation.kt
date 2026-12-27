@@ -40,6 +40,40 @@ sealed interface PendingMutation {
     fun carrying(earlier: PendingMutation): PendingMutation = this
 
     /**
+     * What this change marks watched, if it marks anything (#412).
+     *
+     * Up Next leaves out a series while one of these waits, and for a moment
+     * after it was sent: the list in hand was made without it, and tapping
+     * the episode it still offers would be a second viewing.
+     */
+    val watched: Watched? get() = null
+
+    /**
+     * Whether "not found" means this change did not happen.
+     *
+     * For an unmark or a removal the thing being gone is what the user asked
+     * for. For a mark or an add it means the server no longer knows the
+     * episode or the title, and what the user did is not recorded anywhere.
+     */
+    val missedWhenGone: Boolean get() = false
+
+    /**
+     * @param titleId the series. Null only for a catch-up queued by a build
+     *   that did not keep it.
+     * @param episodeId the one episode marked; null for a mark that covers a
+     *   range, where only the server knows which episodes it took.
+     * @param upTo the episode a catch-up went up to, for one without a title.
+     */
+    data class Watched(val titleId: Long?, val episodeId: Long? = null, val upTo: Long? = null) {
+        /** Whether a card of Up Next shows something this mark has dealt with. */
+        fun covers(cardTitleId: Long, cardEpisodeId: Long): Boolean = when {
+            episodeId != null -> cardEpisodeId == episodeId
+            titleId != null -> cardTitleId == titleId
+            else -> cardEpisodeId == upTo
+        }
+    }
+
+    /**
      * @param watchedAtEpochSecond when the user actually watched it.
      *
      * Carried rather than recomputed on replay. Sending "now" when the train
@@ -61,6 +95,8 @@ sealed interface PendingMutation {
         val clientRef: String? = null,
     ) : PendingMutation {
         override val target: String get() = "episode:$episodeId"
+        override val watched: Watched get() = Watched(titleId, episodeId)
+        override val missedWhenGone: Boolean get() = true
     }
 
     /**
@@ -78,6 +114,7 @@ sealed interface PendingMutation {
         val clientRef: String,
     ) : PendingMutation {
         override val target: String get() = "film-viewing:$clientRef"
+        override val missedWhenGone: Boolean get() = true
     }
 
     @Serializable
@@ -88,14 +125,22 @@ sealed interface PendingMutation {
         override val target: String get() = "episode:$episodeId"
     }
 
+    /**
+     * @param titleId the series, so Up Next can leave it out while this waits
+     *   (#412). Nullable only so that a catch-up queued by an older build
+     *   still deserializes.
+     */
     @Serializable
     data class MarkWatchedUpTo(
         override val id: Long,
         val episodeId: Long,
+        val titleId: Long? = null,
     ) : PendingMutation {
         // Not collapsible against single-episode marks: it covers a range, and
         // treating it as the same target would drop marks it does not include.
         override val target: String get() = "up-to:$episodeId"
+        override val watched: Watched get() = Watched(titleId, upTo = episodeId)
+        override val missedWhenGone: Boolean get() = true
     }
 
     @Serializable
@@ -107,6 +152,8 @@ sealed interface PendingMutation {
         // Its own target for the same reason as MarkWatchedUpTo: it covers a
         // range, so it must never swallow or be swallowed by a single mark.
         override val target: String get() = "season:$titleId:$seasonNumber"
+        override val watched: Watched get() = Watched(titleId)
+        override val missedWhenGone: Boolean get() = true
     }
 
     /**
@@ -127,6 +174,7 @@ sealed interface PendingMutation {
         val status: String? = null,
     ) : PendingMutation {
         override val target: String get() = "library:$titleType:$providerId"
+        override val missedWhenGone: Boolean get() = true
     }
 
     /**

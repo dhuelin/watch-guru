@@ -34,12 +34,16 @@ actor WatchGuruClient {
     /// again.
     private var onSessionLost: (@Sendable () -> Void)?
 
-    /// - Parameter renew: answers a renewal in place of `sessions`; for tests.
+    /// - Parameters:
+    ///   - renew: answers a renewal in place of `sessions`; for tests.
+    ///   - requests: makes the requests in place of the generated client's
+    ///     own URL session; for tests that need a server that answers.
     init(
         baseURL: URL,
         tokens: TokenStore,
         sessions: SessionClient? = nil,
-        renew: (@Sendable (String) async -> Renewal)? = nil
+        renew: (@Sendable (String) async -> Renewal)? = nil,
+        requests: RequestBuilderFactory? = nil
     ) {
         self.tokens = tokens
         let sessions = sessions ?? SessionClient(baseURL: baseURL)
@@ -53,6 +57,7 @@ actor WatchGuruClient {
         self.configuration.customHeaders[ContentLanguage.header] = ContentLanguage.current()
         // Method, path, status and time of the last calls, for Diagnostics (#323).
         self.configuration.interceptor = APILogInterceptor(log: .shared)
+        if let requests { self.configuration.requestBuilderFactory = requests }
     }
 
     func setOnSessionLost(_ handler: @escaping @Sendable () -> Void) {
@@ -1328,6 +1333,12 @@ actor WatchGuruClient {
              .cannotFindHost, .cannotConnectToHost, .timedOut,
              .dataNotAllowed, .internationalRoamingOff:
             // All one thing to a user standing in a lift.
+            return .offline
+        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+             .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot:
+            // What a hotel's or a train's sign-in page looks like from here:
+            // something other than the server answered. No connection to
+            // speak of, so the same as none, as it is on Android (#412).
             return .offline
         default:
             return .unexpected(status: nil, message: error.localizedDescription)

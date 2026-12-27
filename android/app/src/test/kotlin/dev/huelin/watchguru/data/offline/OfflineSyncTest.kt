@@ -6,6 +6,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -92,6 +93,21 @@ class OfflineSyncTest {
     }
 
     @Test
+    fun `an unreadable queue takes its counts of failures with it`() {
+        // Ids start again at 1 after it, and the next change must not
+        // inherit the failures of one it never was.
+        val files = InMemoryFileStore()
+        val queue = queue(files)
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 1) }
+        queue.failed(1, now)
+        files.write("pending-mutations.json", "{ this is not the queue you are looking for")
+
+        assertTrue(queue.pending().isEmpty())
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 2) }
+        assertNull(queue.attemptsOf(1))
+    }
+
+    @Test
     fun `a rating that waits is carried into the status change that replaces it`() {
         // A change to a library entry says only what it changes. Rated in the
         // tunnel, then moved to Watched: replacing one with the other used to
@@ -147,37 +163,106 @@ class OfflineSyncTest {
     }
 
     @Test
-    fun `the same viewing asked for again keeps its place in the order`() {
+    fun `an episode marked again while its mark waits is the mark that waits`() {
         // A second tap on an episode whose mark waits is that same viewing
-        // (#412). Moved to the back of the queue it would be sent after the
-        // changes made after it.
+        // (#412): the card still offered it, or the widget did. Kept as a
+        // second mark it was filed as a rewatch; moved to the back of the
+        // queue it would be sent after the changes made after it.
         val queue = queue()
         queue.enqueue {
             PendingMutation.MarkEpisodeWatched(it, episodeId = 5, titleId = 9, watchedAtEpochSecond = 100, clientRef = "a")
         }
         queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 7) }
         val again = queue.enqueue {
-            PendingMutation.MarkEpisodeWatched(it, episodeId = 5, titleId = 9, watchedAtEpochSecond = 100, clientRef = "a")
+            PendingMutation.MarkEpisodeWatched(it, episodeId = 5, titleId = 9, watchedAtEpochSecond = 2_500, clientRef = "b")
         }
 
         assertEquals(1L, again.id)
         assertEquals(listOf(1L, 2L), queue.pending().map { it.id })
+        val waiting = queue.pending().first() as PendingMutation.MarkEpisodeWatched
+        assertEquals("a", waiting.clientRef)
+        assertEquals(100L, waiting.watchedAtEpochSecond)
     }
 
     @Test
-    fun `the mark that waits for an episode can be asked for`() {
+    fun `an episode unmarked and marked again is a viewing of its own`() {
         val queue = queue()
-        assertNull(queue.waitingMark(5))
-
         queue.enqueue {
             PendingMutation.MarkEpisodeWatched(it, episodeId = 5, titleId = 9, watchedAtEpochSecond = 100, clientRef = "a")
         }
-        assertEquals("a", queue.waitingMark(5)?.clientRef)
-        assertNull(queue.waitingMark(6))
-
-        // Unmarked since: nothing of it waits to be sent as watched.
+        // Unmarked since: nothing of the first waits to be sent as watched.
         queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 5) }
-        assertNull(queue.waitingMark(5))
+        queue.enqueue {
+            PendingMutation.MarkEpisodeWatched(it, episodeId = 5, titleId = 9, watchedAtEpochSecond = 2_500, clientRef = "b")
+        }
+
+        val waiting = queue.pending().single() as PendingMutation.MarkEpisodeWatched
+        assertEquals("b", waiting.clientRef)
+    }
+
+    @Test
+    fun `what was lost is counted with the queue until the person has been told`() {
+        val files = InMemoryFileStore()
+        val queue = queue(files)
+        assertEquals(0, queue.lost())
+
+        assertEquals(2, queue.addLost(2))
+        assertEquals(3, queue.addLost(1))
+        // Another process, or the next launch: the run that lost them may
+        // have been one nobody was watching.
+        assertEquals(3, queue(files).lost())
+
+        queue.lostShown()
+        assertEquals(0, queue(files).lost())
+    }
+
+    @Test
+    fun `signing out takes the count of lost changes with it`() {
+        val queue = queue()
+        queue.addLost(2)
+
+        queue.clear()
+
+        assertEquals(0, queue.lost())
+    }
+
+    @Test
+    fun `a catch-up queued by an older build still replays, and hides its own episode`() {
+        // Before #412 a catch-up did not say which series it was for.
+        // The old shape is derived by removing the field, as for the mark
+        // without a reference further down.
+        val files = InMemoryFileStore()
+        val current = json.encodeToString(
+            ListSerializer(PendingMutation.serializer()),
+            listOf(PendingMutation.MarkWatchedUpTo(id = 1, episodeId = 5, titleId = 9)),
+        )
+        assertTrue(current.contains(""","titleId":9"""))
+        files.write("pending-mutations.json", current.replace(""","titleId":9""", ""))
+
+        val waiting = queue(files).pending().single() as PendingMutation.MarkWatchedUpTo
+        assertNull(waiting.titleId)
+        assertTrue(waiting.watched.covers(cardTitleId = 9, cardEpisodeId = 5))
+        assertFalse(waiting.watched.covers(cardTitleId = 9, cardEpisodeId = 4))
+    }
+
+    @Test
+    fun `what a mark has dealt with on Up Next`() {
+        val one = PendingMutation.MarkEpisodeWatched(1, episodeId = 5, titleId = 9, watchedAtEpochSecond = 100).watched
+        val upTo = PendingMutation.MarkWatchedUpTo(2, episodeId = 5, titleId = 9).watched
+        val season = PendingMutation.MarkSeasonWatched(3, titleId = 9, seasonNumber = 1).watched
+
+        // One episode: the card that offers it, and no other of that series.
+        assertTrue(one.covers(cardTitleId = 9, cardEpisodeId = 5))
+        assertFalse(one.covers(cardTitleId = 9, cardEpisodeId = 6))
+        // A range: the series' card whatever it offers. It nearly always
+        // offers an earlier episode than the one the catch-up names.
+        assertTrue(upTo.covers(cardTitleId = 9, cardEpisodeId = 1))
+        assertTrue(season.covers(cardTitleId = 9, cardEpisodeId = 1))
+        assertFalse(upTo.covers(cardTitleId = 8, cardEpisodeId = 5))
+        assertFalse(season.covers(cardTitleId = 8, cardEpisodeId = 1))
+        // Nothing else is a mark.
+        assertNull(PendingMutation.UnmarkEpisode(4, episodeId = 5).watched)
+        assertNull(PendingMutation.RemoveFromLibrary(5, itemId = 9).watched)
     }
 
     // MARK: - Sync
@@ -320,6 +405,48 @@ class OfflineSyncTest {
         assertEquals(2, outcome.dropped)
         assertEquals(1, outcome.lost)
         assertTrue(queue.pending().isEmpty())
+    }
+
+    @Test
+    fun `a mark of something the server no longer knows is told as well`() = runTest {
+        // "Not found" for a mark or an add is not the state the user asked
+        // for: the episode or the title is gone from the catalogue, and what
+        // they did is recorded nowhere.
+        val queue = queue()
+        queue.enqueue { PendingMutation.MarkEpisodeWatched(it, episodeId = 1, titleId = 9, watchedAtEpochSecond = 100) }
+        queue.enqueue { PendingMutation.AddToLibrary(it, providerId = 603, titleType = "MOVIE") }
+        queue.enqueue { PendingMutation.RemoveFromLibrary(it, itemId = 4) }
+
+        val outcome = engine(queue, mutableListOf(
+            ApiResult.Failure.NotFound, ApiResult.Failure.NotFound, ApiResult.Failure.NotFound,
+        )).sync()
+
+        assertEquals(3, outcome.dropped)
+        assertEquals(2, outcome.lost)
+    }
+
+    @Test
+    fun `the same change being filed right now is not a refusal`() = runTest {
+        // 409 is what this server answers when two requests for one change
+        // arrive together: the one the app stopped waiting for is still at
+        // work. Dropped, the user was told a change was lost that the server
+        // was busy making.
+        val queue = queue()
+        queue.enqueue { PendingMutation.MarkEpisodeWatched(it, episodeId = 1, titleId = 9, watchedAtEpochSecond = 100) }
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 2) }
+        val conflict = ApiResult.Failure.Unexpected(status = 409, message = "already being filed")
+
+        val first = engine(queue, mutableListOf(conflict)).sync()
+
+        assertEquals(0, first.dropped)
+        assertEquals(0, first.lost)
+        assertTrue(first.stoppedTransient)
+        assertEquals(listOf(1L, 2L), queue.pending().map { it.id })
+
+        // The next try finds it done.
+        val second = engine(queue, mutableListOf(ApiResult.Success(Unit), ApiResult.Success(Unit))).sync()
+        assertEquals(2, second.sent)
+        assertEquals(0, second.lost)
     }
 
     @Test
@@ -537,6 +664,31 @@ class OfflineSyncTest {
         cache(files).put("k", ListSerializer(String.serializer()), listOf("a", "b"))
 
         assertEquals(listOf("a", "b"), cache(files).get("k", ListSerializer(String.serializer()))?.value)
+    }
+
+    @Test
+    fun `a snapshot corrected in place stays as old as it was`() {
+        // Less what the app has learnt is no longer true of it (#412): not a
+        // newer answer, so not a newer date.
+        val files = InMemoryFileStore()
+        val stored = now
+        cache(files).put("k", ListSerializer(String.serializer()), listOf("a", "b"))
+        now = now.plus(Duration.ofHours(3))
+
+        cache(files).amend("k", ListSerializer(String.serializer())) { it - "a" }
+
+        val kept = cache(files).get("k", ListSerializer(String.serializer()))
+        assertEquals(listOf("b"), kept?.value)
+        assertEquals(stored, kept?.storedAt)
+    }
+
+    @Test
+    fun `correcting a snapshot that is not there makes none`() {
+        val files = InMemoryFileStore()
+
+        cache(files).amend("k", ListSerializer(String.serializer())) { it + "a" }
+
+        assertNull(cache(files).get("k", ListSerializer(String.serializer())))
     }
 
     @Test

@@ -13,7 +13,13 @@ import Foundation
 ///   mutation behind it for ever.
 /// - **A server error is transient; keep it.** The user's work is not thrown
 ///   away because the server had a bad minute. The same goes for 408, 425 and
-///   429: the server did not say no to the change, it said not now.
+///   429: the server did not say no to the change, it said not now. And for a
+///   409, which this server answers when the very same change is being filed
+///   at that moment (the request the app stopped waiting for, still at work):
+///   the next try finds it done.
+/// - **No answer is not the server's failure.** A request that was cancelled,
+///   or never reached the server, says nothing about the change. The run
+///   stops and nothing is counted against it.
 /// - **But not for ever (#412).** A change the server has failed on for a day,
 ///   over several tries, no longer holds up the ones behind it: they are
 ///   tried, and when one of them is accepted the server evidently works, so
@@ -29,6 +35,12 @@ struct SyncEngine: Sendable {
     /// not "no".
     static let notNow = RetryLater.statuses
 
+    /// Conflict. From this server: two requests for the same change arrived
+    /// together and the other one is doing the work. Counted like a server
+    /// failure rather than as "not now", so that a conflict that never
+    /// clears cannot hold the queue for ever.
+    static let beingFiled = 409
+
     /// How many runs must have ended on a server failure for one change...
     static let stuckAfterTries = 5
     /// ...and for how long, before the changes behind it are tried.
@@ -42,9 +54,9 @@ struct SyncEngine: Sendable {
         /// Changes removed without the server accepting them: refused, or
         /// given up.
         var dropped = 0
-        /// Those of `dropped` the user should hear about: refused with
-        /// something other than "not found", or given up after a day of
-        /// server failures. Something they did was discarded.
+        /// Those of `dropped` the user should hear about: refused, given up
+        /// after a day of server failures, or a mark or an add of something
+        /// the server no longer knows. Something they did was discarded.
         var lost = 0
         var stoppedOffline = false
         var stoppedUnauthorised = false
@@ -93,7 +105,10 @@ struct SyncEngine: Sendable {
 
             for mutation in batch {
                 tried.insert(mutation.id)
-                let answer = Answer(await send(mutation))
+                var answer = Answer(await send(mutation))
+                // Whatever a cancelled run was told instead of an answer, it
+                // was not the server failing on the change.
+                if answer == .failed, Task.isCancelled { answer = .offline }
                 switch answer {
                 case .accepted:
                     queue.remove(id: mutation.id)
@@ -113,12 +128,14 @@ struct SyncEngine: Sendable {
                     queue.remove(id: mutation.id)
                     outcome.sent += 1
 
-                // Not counted as lost: what a 404 says is that the thing is
-                // gone, which for an unmark or a removal is the state the
-                // user asked for.
+                // What a 404 says is that the thing is gone. For an unmark
+                // or a removal that is the state the user asked for, and
+                // nothing is lost. For a mark or an add it is not: what they
+                // did was not recorded.
                 case .gone:
                     queue.remove(id: mutation.id)
                     outcome.dropped += 1
+                    if mutation.missedWhenGone { outcome.lost += 1 }
 
                 // The server understood and said no. Retrying cannot change
                 // that, and keeping it blocks the queue.
@@ -127,7 +144,8 @@ struct SyncEngine: Sendable {
                     outcome.dropped += 1
                     outcome.lost += 1
 
-                // Still no network. Everything after this has to wait its
+                // Still no network, or no answer for another reason that
+                // is not the server's. Everything after this has to wait its
                 // turn, so stop rather than reorder.
                 case .offline:
                     outcome.stoppedOffline = true
@@ -181,16 +199,24 @@ struct SyncEngine: Sendable {
                     self = .failed
                     return
                 }
-                if (200..<300).contains(status) {
+                if status < 0 {
+                    // One of the client's own numbers for a request that got
+                    // no answer: cancelled, or failed before it was sent or
+                    // before anything came back. Not the server's doing, so
+                    // the run stops and nothing is counted (#412).
+                    self = .offline
+                } else if (200..<300).contains(status) {
                     // The server did it; the app could not read the reply.
                     self = .unreadable
                 } else if SyncEngine.notNow.contains(status) {
                     self = .notNow
+                } else if status == SyncEngine.beingFiled {
+                    // The same change is being filed right now: not a no.
+                    self = .failed
                 } else if (400..<500).contains(status) {
                     self = .refused
                 } else {
-                    // 5xx, or one of the client's own numbers for a request
-                    // that got no answer.
+                    // 5xx.
                     self = .failed
                 }
             }

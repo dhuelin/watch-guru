@@ -19,9 +19,9 @@ import WidgetKit
 ///
 /// And one rule over both (#412): **changes reach the server in the order
 /// they were made.** One change is sent at a time, and never past one that
-/// still waits: what waits is sent first, and if it cannot be, the new change
-/// waits behind it. A status set once the signal is back would otherwise be
-/// undone by the older one from the tunnel, replayed after it.
+/// still waits: while anything waits, a new change joins the queue behind it
+/// and the queue is sent in order. A status set once the signal is back would
+/// otherwise be undone by the older one from the tunnel, replayed after it.
 actor OfflineClient {
 
     /// What happened to a change the user made.
@@ -32,7 +32,14 @@ actor OfflineClient {
         case queued
         /// The server refused it, and the user needs to know.
         case failed(APIFailure)
+
+        /// What a change made by someone who has since signed out comes to.
+        fileprivate static let signedOut = Written.failed(.unauthorised)
     }
+
+    /// How long a change waits for the server's answer before it is queued
+    /// instead, by default.
+    static let patience: Duration = .seconds(15)
 
     private let client: WatchGuruClient
     private let cache: SnapshotCache
@@ -56,6 +63,11 @@ actor OfflineClient {
     /// writing, so a fetch that outlives a sign-out cannot put the previous
     /// user's calendar or posters back in the App Group.
     private var generation = 0
+    /// Marks the server took a moment ago, which a list in hand may not know
+    /// of (#412).
+    private var recent = RecentMarks()
+    /// How long a change waits for an answer; see ``patient(_:)``.
+    private let patience: Duration
 
     init(
         client: WatchGuruClient,
@@ -63,7 +75,8 @@ actor OfflineClient {
         queue: MutationQueue,
         feed: WidgetFeedStore = WidgetFeedStore(),
         comingUpFeed: ComingUpFeedStore = ComingUpFeedStore(),
-        artwork: WidgetArtwork = WidgetArtwork()
+        artwork: WidgetArtwork = WidgetArtwork(),
+        patience: Duration = OfflineClient.patience
     ) {
         self.client = client
         self.cache = cache
@@ -71,6 +84,7 @@ actor OfflineClient {
         self.feed = feed
         self.comingUpFeed = comingUpFeed
         self.artwork = artwork
+        self.patience = patience
     }
 
     // MARK: - Reads
@@ -123,11 +137,16 @@ actor OfflineClient {
     func upNext(limit: Int = 20) async throws(APIFailure) -> [UpNextResponse] {
         do {
             let started = generation
+            let asked = recent.moment
             let entries = try await client.upNext(limit: limit)
             // Signed out while this was in flight: hand it back, keep nothing.
             guard generation == started else { return entries }
-            cache.put(SnapshotCache.Key.upNext, entries)
-            let shown = withoutWaiting(entries)
+            // A mark the server took while this list was on its way may not
+            // be in it: the list was perhaps made first.
+            let current = recent.without(
+                since: asked, entries, titleId: { $0.titleId }, episodeId: { $0.nextEpisodeId })
+            cache.put(SnapshotCache.Key.upNext, current)
+            let shown = withoutWaiting(current)
             publishToWidget(shown)
             // Not awaited: Home shows Up Next now, and the calendar for the
             // widget follows in the background.
@@ -143,21 +162,38 @@ actor OfflineClient {
         }
     }
 
-    /// Up Next without the episodes whose mark waits in the queue (#412).
+    /// Up Next without what a waiting mark has dealt with (#412).
     ///
     /// The server does not know about those marks yet, and the last snapshot
     /// is older still, so both go on offering an episode the user has already
-    /// marked. Tapping it again was how a tunnel turned into rewatches. Which
-    /// episode comes after it only the server can say, so the card goes and
-    /// comes back with the next episode once the mark has been sent.
+    /// marked. Tapping it again was how a tunnel turned into rewatches. For a
+    /// mark of one episode that is the card offering that episode; for a
+    /// catch-up or a whole season it is the series' card whatever it offers,
+    /// since the episode it shows is nearly always one the mark covers. Which
+    /// episode comes next only the server can say, so the card goes and comes
+    /// back with the next episode once the mark has been sent.
     private func withoutWaiting(_ entries: [UpNextResponse]) -> [UpNextResponse] {
-        let waiting = Set(queue.pending().compactMap { mutation -> Int64? in
-            switch mutation {
-            case .markEpisodeWatched(_, let episodeId, _, _, _), .markWatchedUpTo(_, let episodeId): episodeId
-            default: nil
-            }
-        })
-        return waiting.isEmpty ? entries : entries.filter { !waiting.contains($0.nextEpisodeId) }
+        let waiting = queue.pending().compactMap(\.watched)
+        if waiting.isEmpty { return entries }
+        return entries.filter { card in
+            !waiting.contains { $0.covers(titleId: card.titleId, episodeId: card.nextEpisodeId) }
+        }
+    }
+
+    /// The server has taken a change, sent just now or from the queue.
+    ///
+    /// For a mark, the lists made before it are now wrong about that series:
+    /// the one kept for a day without signal is corrected, and one still on
+    /// its way is corrected when it arrives.
+    private func accepted(_ mutation: PendingMutation) {
+        guard let watched = mutation.watched else { return }
+        let viewing = mutation.episodeMark.flatMap { mark in
+            mark.clientRef.map { RecentMarks.Viewing(clientRef: $0, watchedAt: mark.watchedAt) }
+        }
+        recent.accepted(watched, viewing: viewing)
+        cache.amend(SnapshotCache.Key.upNext, as: [UpNextResponse].self) { cards in
+            cards.filter { !watched.covers(titleId: $0.titleId, episodeId: $0.nextEpisodeId) }
+        }
     }
 
     // MARK: - Writes
@@ -166,23 +202,21 @@ actor OfflineClient {
     func markEpisodeWatched(
         episodeId: Int64, titleId: Int64, source: UsageAnalytics.EpisodeSource
     ) async -> Written {
-        // A mark of this episode that still waits is this same viewing (a
-        // card that still offered it, a second tap on the widget): its time
-        // and its reference are used again, so the server files one viewing
-        // whichever of the two arrives, or both (#412).
-        let waiting = queue.waitingMark(episodeId: episodeId)
-        let watchedAt = waiting?.watchedAt ?? Date.now
-        // Minted before the first attempt and reused by every replay of it: a
-        // reference made at send time would be a new one each try, which is the
-        // same as having none.
-        let clientRef = waiting?.clientRef ?? Self.newClientRef()
-        let written = await write {
+        let client = client
+        // Its reference and time are given to both closures when the change
+        // is sent or queued, not now: by then this may have waited its turn
+        // behind the very mark it repeats. An episode the server took a
+        // moment ago, tapped again on a card that still offered it, is that
+        // same viewing and is sent under its reference, so the server
+        // answers with the viewing it has (#412). A mark that still waits is
+        // handled by the queue, which keeps the first.
+        let written = await write(episode: episodeId) { viewing in
             _ = try await client.markEpisodeWatched(
-                episodeId: episodeId, watchedAt: watchedAt, clientRef: clientRef)
-        } queueing: { id in
+                episodeId: episodeId, watchedAt: viewing.watchedAt, clientRef: viewing.clientRef)
+        } queueing: { id, viewing in
             .markEpisodeWatched(
                 id: id, episodeId: episodeId, titleId: titleId,
-                watchedAt: watchedAt, clientRef: clientRef)
+                watchedAt: viewing.watchedAt, clientRef: viewing.clientRef)
         }
         // Sent and queued both mean the user is done with this episode. A
         // refusal does not: the episode really is still next, and advancing the
@@ -201,6 +235,7 @@ actor OfflineClient {
     /// one is a rewatch — so without it a reply lost on a train would become a
     /// film the user watched twice.
     func logFilmWatched(titleId: Int64, watchedAt: Date) async -> Written {
+        let client = client
         let clientRef = Self.newClientRef()
         let written = await write {
             _ = try await client.logFilmWatched(
@@ -227,23 +262,31 @@ actor OfflineClient {
     }
 
     func unmarkEpisode(episodeId: Int64) async -> Written {
-        await write {
+        // Whatever comes of it, the user has said this viewing is not one:
+        // the next mark of the episode is a new viewing.
+        recent.forget(episodeId: episodeId)
+        let client = client
+        return await write {
             try await client.unmarkEpisode(episodeId: episodeId)
         } queueing: { id in
             .unmarkEpisode(id: id, episodeId: episodeId)
         }
     }
 
-    func markWatchedUpTo(episodeId: Int64) async -> Written {
+    /// - Parameter titleId: the series, so Up Next can leave it out while
+    ///   this waits.
+    func markWatchedUpTo(episodeId: Int64, titleId: Int64) async -> Written {
+        let client = client
         let written = await write {
             _ = try await client.markWatchedUpTo(episodeId: episodeId)
         } queueing: { id in
-            .markWatchedUpTo(id: id, episodeId: episodeId)
+            .markWatchedUpTo(id: id, episodeId: episodeId, titleId: titleId)
         }
         return counted(written, .episodesCaughtUp)
     }
 
     func markSeasonWatched(titleId: Int64, seasonNumber: Int) async -> Written {
+        let client = client
         let written = await write {
             _ = try await client.markSeasonWatched(titleId: titleId, seasonNumber: seasonNumber)
         } queueing: { id in
@@ -262,7 +305,7 @@ actor OfflineClient {
         // The library changed, so the Coming up widget refetches at the next
         // chance rather than up to an hour later (#281).
         comingUpFetchedAt = nil
-        let written = await write {
+        let written = await write { [self] in
             try await add(request, forceStatus: forceStatus)
         } queueing: { id in
             .addToLibrary(
@@ -323,6 +366,7 @@ actor OfflineClient {
         mediaType: UsageAnalytics.MediaType? = nil,
         source: UsageAnalytics.AddSource? = nil
     ) async -> Written {
+        let client = client
         let written = await write {
             _ = try await client.updateLibraryItem(itemId: itemId, update)
         } queueing: { id in
@@ -347,6 +391,7 @@ actor OfflineClient {
         itemId: Int64, mediaType: UsageAnalytics.MediaType, wasOnWatchlist: Bool
     ) async -> Written {
         comingUpFetchedAt = nil
+        let client = client
         let written = await write {
             try await client.removeFromLibrary(itemId: itemId)
         } queueing: { id in
@@ -360,32 +405,107 @@ actor OfflineClient {
     /// Changes not yet accepted by the server. Zero almost always.
     func pendingCount() -> Int { queue.pending().count }
 
+    /// Changes that were given up and that the user has not been told about
+    /// yet. Kept with the queue, so a run nobody was watching is still told.
+    func lostCount() -> Int { queue.lost() }
+
+    /// The user has been told.
+    func lostShown() { queue.lostShown() }
+
     /// Sends whatever is queued.
     ///
     /// Called when the app comes to the foreground, when the connection comes
-    /// back, and before any new change is sent, not on a timer: a timer
+    /// back, and when a change has joined the queue, not on a timer: a timer
     /// would either be too slow to feel immediate when the signal returns, or
     /// fast enough to be a battery cost for something that is usually a no-op.
+    ///
+    /// Not cancelled with its caller (#412). The caller is a screen, which
+    /// goes away at every glance at Control Centre or the app switcher, and a
+    /// request cut off there says nothing about the change it carried.
     @discardableResult
     func sync() async -> SyncEngine.Outcome {
+        await Task { await run() }.value
+    }
+
+    /// One run through the queue, in its turn.
+    private func run(kicked wasKicked: Bool = false) async -> SyncEngine.Outcome {
+        let done = await leaving?()
+        defer { done?() }
         await enter()
         defer { leave() }
+        // From here on a new change asks for a run of its own: this one may
+        // already be past the place where it would have seen it.
+        if wasKicked { kicked = false }
         return await drain()
+    }
+
+    /// Whether a run has been asked for and has not had its turn yet.
+    private var kicked = false
+
+    /// Sends the queue soon, for a change that has just joined it.
+    ///
+    /// One run on its way is enough, however many changes join meanwhile: it
+    /// takes whatever the queue holds when its turn comes.
+    private func kick() {
+        guard !kicked else { return }
+        kicked = true
+        Task { _ = await run(kicked: true) }
     }
 
     /// One run through the queue. Only ever called by whoever holds the turn.
     private func drain() async -> SyncEngine.Outcome {
+        let user = generation
         let outcome = await SyncEngine(queue: queue) { [self] mutation in
-            await replay(mutation)
+            await replayed(mutation, for: user)
         }.sync()
+        // Signed out meanwhile: what it sent was the previous user's, and
+        // nothing of it is the next one's to hear about.
+        guard generation == user else { return outcome }
         if outcome.sent > 0 {
             // An add or a removal that waited may be among them, so the
             // Coming up widget asks again at the next chance rather than up
             // to an hour later.
             comingUpFetchedAt = nil
         }
-        report(outcome)
+        if outcome.lost > 0 { queue.addLost(outcome.lost) }
+        onSynced?(outcome, queue.pending().count, queue.lost())
         return outcome
+    }
+
+    /// One queued change, sent for the user the run began for.
+    private func replayed(_ mutation: PendingMutation, for user: Int) async -> APIFailure? {
+        // Signed out since this run began: what it read from the queue was
+        // the previous user's, and must not go out under the next one's name.
+        guard generation == user else { return .offline }
+        let failure = await patient { [self] in await replay(mutation) }
+        // Asked again after the answer, too: the queue is someone else's by
+        // then, and nothing in it is this run's to remove.
+        guard generation == user else { return .offline }
+        if Self.arrived(failure) { accepted(mutation) }
+        return failure
+    }
+
+    /// Whether the server has the change: it said so, or it answered with
+    /// success in words this version of the app cannot read.
+    private static func arrived(_ failure: APIFailure?) -> Bool {
+        switch failure {
+        case nil: true
+        case .unexpected(let status?, _): (200..<300).contains(status)
+        default: false
+        }
+    }
+
+    // MARK: - Time to finish when the app is left
+
+    /// Asks the system for time to finish, and returns what to call when
+    /// done. Set by the app; a widget or a test has none.
+    private var leaving: (@Sendable () async -> @Sendable () -> Void)?
+
+    /// A mark tapped just before leaving the app is with the server, or on
+    /// its way there, when iOS suspends the app a few seconds later. With
+    /// this it is finished or queued first.
+    func setBackgroundTime(_ begin: @escaping @Sendable () async -> @Sendable () -> Void) {
+        leaving = begin
     }
 
     // MARK: - One change at a time (#412)
@@ -418,10 +538,16 @@ actor OfflineClient {
     }
 
     /// Signing out must leave nothing of the previous user behind.
+    ///
+    /// That includes what is still under way (#412). A change that waits for
+    /// its turn or for an answer when the user signs out is not queued
+    /// afterwards, and a run through the queue sends nothing more: either
+    /// would otherwise reach the server under the next user's name.
     func clearLocalData() {
         cache.evict(SnapshotCache.Key.library)
         cache.evict(SnapshotCache.Key.upNext)
         queue.clear()
+        recent.clear()
         // The feed is one signed-out user's viewing sitting on the home screen
         // of a phone the next one is holding. It goes with everything else.
         feed.clear()
@@ -604,67 +730,172 @@ actor OfflineClient {
         onQueued = handler
     }
 
-    /// Told how each run through the queue ended and how many changes still
-    /// wait, whoever started it: the return to the foreground, the connection
+    /// Told how each run through the queue ended, how many changes still
+    /// wait and how many were given up without the user having been told,
+    /// whoever started the run: the return to the foreground, the connection
     /// coming back, or a change that found others waiting. What was sent
     /// changes what the screens should show, and what was lost is something
     /// the user is owed a word about.
-    private var onSynced: (@Sendable (SyncEngine.Outcome, Int) -> Void)?
-    /// Runs that ended before anyone was listening. The first sync follows
-    /// the launch closely, and what it lost must not go unsaid.
-    private var unreported: [SyncEngine.Outcome] = []
+    private var onSynced: (@Sendable (SyncEngine.Outcome, Int, Int) -> Void)?
 
-    func setOnSynced(_ handler: @escaping @Sendable (SyncEngine.Outcome, Int) -> Void) {
+    func setOnSynced(_ handler: @escaping @Sendable (SyncEngine.Outcome, Int, Int) -> Void) {
         onSynced = handler
-        let waitingCount = queue.pending().count
-        for outcome in unreported { handler(outcome, waitingCount) }
-        unreported = []
     }
 
-    private func report(_ outcome: SyncEngine.Outcome) {
-        guard let onSynced else {
-            // Only what somebody has to hear of is worth keeping.
-            if outcome.lost > 0 { unreported.append(outcome) }
-            return
-        }
-        onSynced(outcome, queue.pending().count)
-    }
-
-    /// - Parameter operation: untyped `throws` rather than `throws(APIFailure)`.
-    ///   Swift infers a closure literal's thrown type as `any Error` even when
-    ///   the parameter declares a typed throw, so declaring the narrower type
-    ///   here only produced "invalid conversion of thrown error type" at every
-    ///   call site. The mapping happens below instead.
-    ///
-    /// One change, in its turn: not made at all while older changes wait and
-    /// cannot be sent. This one then waits behind them.
+    /// Any change but a mark of one episode.
     private func write(
-        _ operation: () async throws -> Void,
-        queueing build: (Int64) -> PendingMutation
+        _ operation: @escaping @Sendable () async throws -> Void,
+        queueing build: @escaping @Sendable (Int64) -> PendingMutation
     ) async -> Written {
+        await write(episode: nil) { _ in try await operation() } queueing: { id, _ in build(id) }
+    }
+
+    /// One change, in its turn.
+    ///
+    /// While other changes wait, this one joins them at once and the caller
+    /// is told it is kept: it is on disk before anything is asked of the
+    /// network, and the run that sends the queue takes it along. Only with
+    /// nothing waiting is it sent directly, so that a refusal can be shown on
+    /// the screen the change was made on.
+    ///
+    /// Not cancelled with its caller: a change is made on a screen, and the
+    /// screen may be gone a moment later (marked, then straight back to the
+    /// list). A change dropped half-way would be neither sent nor kept. It
+    /// always ends, since every call in it has a time limit.
+    ///
+    /// - Parameters:
+    ///   - episode: for a mark of one episode, the episode, so that a
+    ///     viewing of it sent a moment ago is used again.
+    ///   - operation: the call that makes the change. Untyped `throws` rather
+    ///     than `throws(APIFailure)`: Swift infers a closure literal's thrown
+    ///     type as `any Error` even when the parameter declares a typed
+    ///     throw, so the mapping happens below instead. Not made at all
+    ///     while older changes wait: this one then waits behind them.
+    ///   - build: the change as the queue keeps it, should it have to wait.
+    private func write(
+        episode: Int64?,
+        _ operation: @escaping @Sendable (RecentMarks.Viewing) async throws -> Void,
+        queueing build: @escaping @Sendable (Int64, RecentMarks.Viewing) -> PendingMutation
+    ) async -> Written {
+        // Minted here, before the first attempt, and reused by every replay
+        // of it: a reference made at send time would be a new one each try,
+        // which is the same as having none.
+        let fresh = RecentMarks.Viewing(clientRef: Self.newClientRef(), watchedAt: .now)
+        let user = generation
+        return await Task {
+            await written(by: user, episode: episode, fresh: fresh, operation, build)
+        }.value
+    }
+
+    private func written(
+        by user: Int,
+        episode: Int64?,
+        fresh: RecentMarks.Viewing,
+        _ operation: @escaping @Sendable (RecentMarks.Viewing) async throws -> Void,
+        _ build: @escaping @Sendable (Int64, RecentMarks.Viewing) -> PendingMutation
+    ) async -> Written {
+        if let kept = joined(by: user, episode: episode, fresh: fresh, build) { return kept }
+        let done = await leaving?()
+        defer { done?() }
         await enter()
         defer { leave() }
-        if !queue.pending().isEmpty {
-            _ = await drain()
-            if !queue.pending().isEmpty { return queued(build) }
+        // Whoever had the turn left something behind: the connection or the
+        // server has just failed them, and this change is not tried past
+        // theirs.
+        if let kept = joined(by: user, episode: episode, fresh: fresh, build) { return kept }
+        guard generation == user else { return .signedOut }
+
+        let viewing = settled(episode, fresh)
+        let failure = await patient {
+            do {
+                try await operation(viewing)
+                return nil
+            } catch let answer as APIFailure {
+                return answer
+            } catch {
+                return .unexpected(status: nil, message: error.localizedDescription)
+            }
         }
-        do {
-            try await operation()
+        guard generation == user else { return .signedOut }
+        // Done, also when this version of the app cannot read what the
+        // server said about it.
+        if Self.arrived(failure) {
+            accepted(build(0, viewing))
             return .sent
-        } catch let failure as APIFailure {
-            if case .offline = failure { return queued(build) }
-            // Anything the server actually answered is a real failure. Queueing
-            // a rejected change would replay it later and be rejected again.
-            return .failed(failure)
-        } catch {
-            return .failed(.unexpected(status: nil, message: error.localizedDescription))
         }
+        guard let failure else { return .sent }
+        if case .offline = failure {
+            // Just tried, so no run is asked for: it goes with the next
+            // return of the connection or of the app.
+            queue.enqueue { id in build(id, viewing) }
+            onQueued?(queue.pending().count)
+            return .queued
+        }
+        // Anything the server actually answered is a real failure. Queueing
+        // a rejected change would replay it later and be rejected again.
+        return .failed(failure)
     }
 
-    private func queued(_ build: (Int64) -> PendingMutation) -> Written {
-        queue.enqueue(build)
+    /// The reference and time a mark goes out under: those of the viewing
+    /// the server took a moment ago for this episode, if there is one.
+    private func settled(_ episode: Int64?, _ fresh: RecentMarks.Viewing) -> RecentMarks.Viewing {
+        guard let episode else { return fresh }
+        return recent.viewing(of: episode) ?? fresh
+    }
+
+    /// Queues the change behind those that wait, when any do, and asks for
+    /// the queue to be sent.
+    ///
+    /// - Returns: nil when nothing waits and the change may be sent.
+    private func joined(
+        by user: Int,
+        episode: Int64?,
+        fresh: RecentMarks.Viewing,
+        _ build: @Sendable (Int64, RecentMarks.Viewing) -> PendingMutation
+    ) -> Written? {
+        // Not for whoever signs in after the one who made it.
+        guard generation == user else { return .signedOut }
+        let viewing = settled(episode, fresh)
+        guard queue.enqueueBehindWaiting({ id in build(id, viewing) }) != nil else { return nil }
         onQueued?(queue.pending().count)
+        kick()
         return .queued
+    }
+
+    /// What a call came to, or that it has not said anything in time.
+    private enum Reply: Sendable {
+        case answered(APIFailure?)
+        case silent
+    }
+
+    /// One call, with a time limit.
+    ///
+    /// A change that has had no answer after ``patience`` is treated like one
+    /// that could not be sent: it is queued, and the user is not left
+    /// watching a spinner for as long as the connection cares to stall. Safe
+    /// because every change can be sent twice to the same end, which is what
+    /// the queue relies on anyway.
+    private func patient(_ call: @escaping @Sendable () async -> APIFailure?) async -> APIFailure? {
+        let patience = patience
+        let reply = await withTaskGroup(of: Reply.self, returning: Reply.self) { group in
+            group.addTask {
+                let failure = await call()
+                return Reply.answered(failure)
+            }
+            group.addTask {
+                try? await Task.sleep(for: patience)
+                return Reply.silent
+            }
+            let first = await group.next() ?? .silent
+            // The one still at work is told to stop: the call gives up its
+            // request, or the clock is put away.
+            group.cancelAll()
+            return first
+        }
+        switch reply {
+        case .answered(let failure): return failure
+        case .silent: return .offline
+        }
     }
 
     private func replay(_ mutation: PendingMutation) async -> APIFailure? {
@@ -681,7 +912,7 @@ actor OfflineClient {
                     titleId: titleId, watchedAt: watchedAt, clientRef: clientRef)
             case .unmarkEpisode(_, let episodeId):
                 try await client.unmarkEpisode(episodeId: episodeId)
-            case .markWatchedUpTo(_, let episodeId):
+            case .markWatchedUpTo(_, let episodeId, _):
                 _ = try await client.markWatchedUpTo(episodeId: episodeId)
             case .markSeasonWatched(_, let titleId, let seasonNumber):
                 _ = try await client.markSeasonWatched(titleId: titleId, seasonNumber: seasonNumber)

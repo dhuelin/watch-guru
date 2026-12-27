@@ -54,7 +54,7 @@ struct OfflineClientTests {
     func changesWaitInOrder() async {
         #expect(await offline.unmarkEpisode(episodeId: 1) == .queued)
         #expect(await offline.unmarkEpisode(episodeId: 2) == .queued)
-        #expect(await offline.markWatchedUpTo(episodeId: 3) == .queued)
+        #expect(await offline.markWatchedUpTo(episodeId: 3, titleId: 9) == .queued)
 
         #expect(queue.pending().map(\.id) == [1, 2, 3])
         #expect(await offline.pendingCount() == 3)
@@ -64,6 +64,7 @@ struct OfflineClientTests {
     func turnsAreHandedOn() async {
         // Each waits for the other's turn to end. A turn that was never
         // handed on would leave this test hanging rather than failing.
+        let offline = self.offline
         async let synced = offline.sync()
         async let first = offline.unmarkEpisode(episodeId: 1)
         async let second = offline.unmarkEpisode(episodeId: 2)
@@ -80,14 +81,26 @@ struct OfflineClientTests {
         // with two references and two times, the server filed a viewing and
         // a rewatch.
         #expect(await offline.markEpisodeWatched(episodeId: 5, titleId: 9, source: .upNext) == .queued)
-        let first = queue.waitingMark(episodeId: 5)
+        let first = queue.pending().first?.episodeMark
         #expect(first?.clientRef != nil)
 
         #expect(await offline.markEpisodeWatched(episodeId: 5, titleId: 9, source: .widget) == .queued)
 
         #expect(queue.pending().count == 1)
-        #expect(queue.waitingMark(episodeId: 5)?.clientRef == first?.clientRef)
-        #expect(queue.waitingMark(episodeId: 5)?.watchedAt == first?.watchedAt)
+        #expect(queue.pending().first?.episodeMark?.clientRef == first?.clientRef)
+        #expect(queue.pending().first?.episodeMark?.watchedAt == first?.watchedAt)
+    }
+
+    @Test("an episode unmarked and marked again while offline is a new viewing")
+    func markedAgainAfterAnUnmark() async {
+        _ = await offline.markEpisodeWatched(episodeId: 5, titleId: 9, source: .upNext)
+        let first = queue.pending().first?.episodeMark?.clientRef
+
+        #expect(await offline.unmark([5]))
+        _ = await offline.markEpisodeWatched(episodeId: 5, titleId: 9, source: .upNext)
+
+        #expect(queue.pending().count == 1)
+        #expect(queue.pending().first?.episodeMark?.clientRef != first)
     }
 
     @Test("Up Next leaves out an episode whose mark waits, and brings it back when the mark is taken back")
@@ -105,13 +118,35 @@ struct OfflineClientTests {
         #expect(try await offline.upNext().map(\.nextEpisodeId) == [11, 21])
     }
 
-    @Test("a waiting catch-up hides its episode from Up Next too")
+    @Test("a waiting catch-up hides its series from Up Next, whatever episode the card offers")
     func upNextWithoutAWaitingCatchUp() async throws {
-        cache.put(SnapshotCache.Key.upNext, [next(title: 1, episode: 11)])
+        // The card offers episode 12; the user marked everything up to 15
+        // on the title screen. The card would otherwise go on offering 12,
+        // and a tap on it would be filed as a rewatch once the catch-up had
+        // been sent.
+        cache.put(SnapshotCache.Key.upNext, [next(title: 1, episode: 12), next(title: 2, episode: 21)])
 
-        _ = await offline.markWatchedUpTo(episodeId: 11)
+        _ = await offline.markWatchedUpTo(episodeId: 15, titleId: 1)
 
-        #expect(try await offline.upNext().isEmpty)
+        #expect(try await offline.upNext().map(\.nextEpisodeId) == [21])
+    }
+
+    @Test("a waiting season mark hides its series from Up Next")
+    func upNextWithoutAWaitingSeason() async throws {
+        cache.put(SnapshotCache.Key.upNext, [next(title: 1, episode: 12), next(title: 2, episode: 21)])
+
+        _ = await offline.markSeasonWatched(titleId: 1, seasonNumber: 1)
+
+        #expect(try await offline.upNext().map(\.nextEpisodeId) == [21])
+    }
+
+    @Test("a catch-up queued by a build that did not keep the series hides the episode it names")
+    func upNextWithoutAnOlderCatchUp() async throws {
+        cache.put(SnapshotCache.Key.upNext, [next(title: 1, episode: 11), next(title: 2, episode: 21)])
+
+        queue.enqueue { .markWatchedUpTo(id: $0, episodeId: 11, titleId: nil) }
+
+        #expect(try await offline.upNext().map(\.nextEpisodeId) == [21])
     }
 
     @Test("a rating made in the tunnel and the status after it wait as one change")
@@ -127,10 +162,25 @@ struct OfflineClientTests {
     @Test("signing out leaves nothing waiting and nothing counted")
     func signOutClears() async {
         _ = await offline.unmarkEpisode(episodeId: 1)
+        queue.addLost(2)
 
         await offline.clearLocalData()
 
         #expect(queue.pending().isEmpty)
         #expect(await offline.pendingCount() == 0)
+        #expect(await offline.lostCount() == 0)
+    }
+
+    @Test("what was given up is still owed a word after a relaunch, until it has been shown")
+    func lostIsOwedUntilShown() async {
+        // Counted by a run nobody saw the end of: the next launch reads it
+        // from beside the queue.
+        queue.addLost(2)
+        #expect(await offline.lostCount() == 2)
+
+        await offline.lostShown()
+
+        #expect(await offline.lostCount() == 0)
+        #expect(queue.lost() == 0)
     }
 }

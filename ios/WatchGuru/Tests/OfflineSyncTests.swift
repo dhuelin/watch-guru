@@ -315,8 +315,18 @@ struct OfflineSyncTests {
     }
 
     @Test(
-        "no connection, not now and an ended session are not failures of the server",
-        arguments: [APIFailure.offline, .unexpected(status: 429, message: nil), .unauthorised]
+        "no connection, not now, an ended session and a request that got no answer are not failures of the server",
+        arguments: [
+            APIFailure.offline,
+            .unexpected(status: 429, message: nil),
+            .unauthorised,
+            // The client's own numbers: a request that was cancelled (-3),
+            // that failed on the way (-1), that came back without a response
+            // (-2). None of them is the server speaking.
+            .unexpected(status: -3, message: nil),
+            .unexpected(status: -1, message: nil),
+            .unexpected(status: -2, message: nil)
+        ]
     )
     func onlyServerFailuresCount(answer: APIFailure) async {
         // Weeks in a drawer without signal must not count against a change.
@@ -326,5 +336,95 @@ struct OfflineSyncTests {
         }
 
         #expect(queue.attempts(of: 1) == nil)
+        #expect(queue.pending().count == 1)
+    }
+
+    @Test("a request that got no answer stops the run", arguments: [-3, -1, -2])
+    func noAnswerStopsTheRun(status: Int) async {
+        // Not passed over to try the next change: everything waits its turn.
+        let queue = queued(2)
+
+        let outcome = await SyncEngine(queue: queue) { _ in APIFailure.unexpected(status: status, message: nil) }.sync()
+
+        #expect(outcome.stoppedOffline)
+        #expect(outcome.sent == 0)
+        #expect(queue.pending().map(\.id) == [1, 2])
+    }
+
+    @Test("a run that was cancelled counts nothing against the change it was at")
+    func aCancelledRunCountsNothing() async {
+        // Whatever a request that was cut off comes back as, it was not the
+        // server failing on the change. Counted, a few glances at Control
+        // Centre with poor signal made a change look a day and five failures
+        // old to the server, and the first real failure gave it up.
+        let queue = queued(1)
+        let run = Task {
+            await SyncEngine(queue: queue) { _ in
+                // Stands for the wait for the server, which a cancelled task
+                // leaves at once.
+                try? await Task.sleep(for: .seconds(60))
+                return APIFailure.unexpected(status: nil, message: nil)
+            }.sync()
+        }
+        run.cancel()
+
+        let outcome = await run.value
+
+        #expect(outcome.stoppedOffline)
+        #expect(queue.attempts(of: 1) == nil)
+        #expect(queue.pending().count == 1)
+    }
+
+    @Test("the same answer in a run nobody cancelled is a failure, and counted")
+    func anAnswerlessFailureCounts() async {
+        // A session that could not be renewed just then, or something that
+        // went wrong here: kept, and counted like a server failure, so that
+        // it cannot hold the queue for ever.
+        let queue = queued(1)
+
+        let outcome = await SyncEngine(queue: queue) { _ in APIFailure.unexpected(status: nil, message: nil) }.sync()
+
+        #expect(outcome.stoppedTransient)
+        #expect(queue.attempts(of: 1)?.count == 1)
+    }
+
+    @Test("a conflict is not a refusal: the same change is being filed right now")
+    func aConflictIsKept() async {
+        // The request the app stopped waiting for is still at work on the
+        // server when the queue sends the change again. The next try finds
+        // it done. Dropped here, the user was told it had been lost.
+        let queue = queued(1)
+
+        let outcome = await SyncEngine(queue: queue) { _ in APIFailure.unexpected(status: 409, message: nil) }.sync()
+
+        #expect(outcome.dropped == 0)
+        #expect(outcome.lost == 0)
+        #expect(outcome.stoppedTransient)
+        #expect(queue.pending().count == 1)
+        // Counted, so a conflict that never clears cannot hold the queue for
+        // ever.
+        #expect(queue.attempts(of: 1)?.count == 1)
+    }
+
+    @Test("a mark or an add of something the server no longer knows is told")
+    func goneForAMarkIsLost() async {
+        // "Not found" for an unmark or a removal is the state asked for. For
+        // a mark, a film or an add it means what the user did was not
+        // recorded, and that is owed a word.
+        let queue = MutationQueue(store: InMemoryOfflineStore())
+        queue.enqueue { .markEpisodeWatched(id: $0, episodeId: 5, titleId: 9, watchedAt: .now, clientRef: "a") }
+        queue.enqueue { .logFilmWatched(id: $0, titleId: 3, watchedAt: .now, clientRef: "b") }
+        queue.enqueue { .markWatchedUpTo(id: $0, episodeId: 15, titleId: 9) }
+        queue.enqueue { .markSeasonWatched(id: $0, titleId: 8, seasonNumber: 1) }
+        queue.enqueue { .addToLibrary(id: $0, providerId: 1, titleType: "MOVIE", status: nil, forceStatus: nil) }
+        queue.enqueue { .unmarkEpisode(id: $0, episodeId: 6) }
+        queue.enqueue { .removeFromLibrary(id: $0, itemId: 4) }
+        queue.enqueue { .updateLibraryItem(id: $0, itemId: 2, status: "COMPLETED", rating: nil, clearRating: nil) }
+
+        let outcome = await SyncEngine(queue: queue) { _ in APIFailure.notFound }.sync()
+
+        #expect(outcome.dropped == 8)
+        #expect(outcome.lost == 5)
+        #expect(queue.pending().isEmpty)
     }
 }

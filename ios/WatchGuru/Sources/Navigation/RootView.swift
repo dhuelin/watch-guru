@@ -80,11 +80,13 @@ struct RootView: View {
             ).post()
         }
         // The same for changes that were given up, each time there are more.
+        // At high priority: this tends to arrive while VoiceOver is still
+        // reading the screen that has just appeared, and would be dropped.
         .onChange(of: session.lostChanges) { before, now in
             guard now > before else { return }
-            AccessibilityNotification.Announcement(
-                String(localized: "\(now) changes could not be synced")
-            ).post()
+            var notice = AttributedString(String(localized: "\(now) changes could not be applied"))
+            notice.accessibilitySpeechAnnouncementPriority = .high
+            AccessibilityNotification.Announcement(notice).post()
         }
         .onChange(of: DeepLinks.shared.pendingTitleId, initial: true) { _, id in
             if id != nil { tab = .home }
@@ -213,7 +215,7 @@ private struct SyncStatusModifier: ViewModifier {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 6) {
                 if session.lostChanges > 0 {
-                    LostChangesLabel(count: session.lostChanges) { session.lostChanges = 0 }
+                    LostChangesLabel(count: session.lostChanges) { session.lostChangesSeen() }
                         .transition(.opacity)
                 }
                 if session.pendingChanges > 0 {
@@ -231,34 +233,37 @@ private struct SyncStatusModifier: ViewModifier {
 /// "Some of what you did will not happen."
 ///
 /// The other line's opposite, and rare: the server refused a change that
-/// waited, or kept failing on it for a day. It stays until it is tapped away:
+/// waited, or kept failing on it for a day. It stays until it is answered:
 /// a banner that left by itself after a few seconds would mostly be shown to
 /// nobody, since the queue is usually sent as the app opens.
+///
+/// The words and a button of its own, as on Android: what the tap does is
+/// written on it, it shows that it is pressed, and its hit region is the 44
+/// points Apple asks for however small the text.
 private struct LostChangesLabel: View {
 
     let count: Int
     let dismiss: () -> Void
 
     var body: some View {
-        Button(action: dismiss) {
-            HStack(spacing: 8) {
-                Label {
-                    Text("\(count) changes could not be synced")
-                } icon: {
-                    Image(systemName: "exclamationmark.icloud")
-                }
-                Image(systemName: "xmark")
-                    .imageScale(.small)
-                    .accessibilityHidden(true)
+        HStack(spacing: 4) {
+            Label {
+                Text("\(count) changes could not be applied")
+            } icon: {
+                Image(systemName: "exclamationmark.icloud")
             }
-            .font(.footnote)
             .foregroundStyle(Color.negative)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .floatingGlass(in: Capsule())
+            Button(action: dismiss) {
+                Text("OK")
+                    .fontWeight(.semibold)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityHint(Text("Dismiss"))
+        .font(.footnote)
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .floatingGlass(in: Capsule())
     }
 }
 

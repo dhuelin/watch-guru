@@ -1306,7 +1306,7 @@
         }
       }
     },
-    "%lld changes could not be synced" : {
+    "%lld changes could not be applied" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1315,13 +1315,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld change could not be synced"
+                  "value" : "%lld change could not be applied"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld changes could not be synced"
+                  "value" : "%lld changes could not be applied"
                 }
               }
             }
@@ -1333,13 +1333,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Änderung konnte nicht synchronisiert werden"
+                  "value" : "%lld Änderung konnte nicht übernommen werden"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Änderungen konnten nicht synchronisiert werden"
+                  "value" : "%lld Änderungen konnten nicht übernommen werden"
                 }
               }
             }
@@ -1351,19 +1351,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld cambio no se pudo sincronizar"
+                  "value" : "%lld cambio no se pudo aplicar"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld de cambios no se pudieron sincronizar"
+                  "value" : "%lld de cambios no se pudieron aplicar"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld cambios no se pudieron sincronizar"
+                  "value" : "%lld cambios no se pudieron aplicar"
                 }
               }
             }
@@ -1375,19 +1375,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld modification n'a pas pu être synchronisée"
+                  "value" : "%lld modification n'a pas pu être appliquée"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld de modifications n'ont pas pu être synchronisées"
+                  "value" : "%lld de modifications n'ont pas pu être appliquées"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld modifications n'ont pas pu être synchronisées"
+                  "value" : "%lld modifications n'ont pas pu être appliquées"
                 }
               }
             }
@@ -1399,19 +1399,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld alteração não pôde ser sincronizada"
+                  "value" : "%lld alteração não pôde ser aplicada"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld de alterações não puderam ser sincronizadas"
+                  "value" : "%lld de alterações não puderam ser aplicadas"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld alterações não puderam ser sincronizadas"
+                  "value" : "%lld alterações não puderam ser aplicadas"
                 }
               }
             }

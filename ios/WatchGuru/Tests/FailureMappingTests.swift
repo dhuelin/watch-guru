@@ -50,6 +50,28 @@ struct FailureMappingTests {
         }
     }
 
+    @Test("an answer that did not come from the server reads as offline")
+    func somethingElseAnswered() {
+        // What the sign-in page of a hotel's or a train's network looks like
+        // from here: the connection is there, the server is not. A change
+        // made then waits like one made in a tunnel, as it does on Android
+        // (#412), instead of being reported as refused.
+        for code in [
+            URLError.secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+            .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot
+        ] {
+            #expect(WatchGuruClient.failure(for: URLError(code)) == .offline)
+        }
+    }
+
+    @Test("a request that was cut off is not offline, and not an answer either")
+    func cutOff() {
+        // Kept apart from "offline" so a screen does not show a stale list
+        // for it; the queue tells it from a server failure by other means
+        // (OfflineSyncTests).
+        #expect(WatchGuruClient.failure(for: URLError(.cancelled)) != .offline)
+    }
+
     @Test("a transport failure wrapped in an ErrorResponse is still offline")
     func wrappedTransportFailure() {
         // URLSession failures surface through the generated client wrapped in
