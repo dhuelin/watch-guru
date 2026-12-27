@@ -221,7 +221,8 @@ public class WatchlistService {
         event.setOriginRef(originRef);
         watchEvents.save(event);
 
-        WatchlistItem item = items.findByUserIdAndTitleId(userId, titleId).orElse(null);
+        // In turn: a tap beside a sync of the same film both write the entry.
+        WatchlistItem item = items.findByUserIdAndTitleId(userId, titleId).filter(this::inTurn).orElse(null);
         if (item == null && origin == WatchOrigin.MANUAL && title.getTitleType() == TitleType.MOVIE) {
             // Somebody who logs a film by hand means to keep track of it: it
             // belongs under Watched, not only in History (#407). A sync or an
@@ -345,14 +346,13 @@ public class WatchlistService {
      * @param episode the episode just logged, or null for a bulk mark
      */
     private void advanceSeriesStatus(Long userId, Title title, WatchOrigin origin, Episode episode) {
-        WatchlistItem item = items.findByUserIdAndTitleId(userId, title.getId()).orElse(null);
+        WatchlistItem item = items.findByUserIdAndTitleId(userId, title.getId()).filter(this::inTurn).orElse(null);
         if (item == null) {
             if (origin != WatchOrigin.MANUAL) {
                 return;
             }
             item = entryFor(userId, title, WatchStatus.WATCHING);
         }
-        inTurn(item);
         // Asked of the entry as it is now, under its lock: a series set to
         // Watched a moment ago must not be reopened by a sync that read it
         // before.
@@ -376,43 +376,51 @@ public class WatchlistService {
 
     /**
      * Takes the entry's row lock and reads the entry again under it, so that
-     * whatever decides its status next does so one at a time (#495).
+     * whatever decides on the entry next does so one at a time (#495).
      *
-     * <p>Marks of one series arriving together (two devices, a tap beside a
+     * <p>Marks of one title arriving together (two devices, a tap beside a
      * sync) each count the watched episodes without the others' until those
      * commit. Unlocked, the two that finish a series both saw one episode
      * missing, and it stayed Watching with everything watched; and two that
-     * both changed the entry (its first episode, its last) met on its
-     * version, so one of them failed. Locked, the later one reads and counts
-     * after the earlier one has committed.
+     * both changed the entry (its first episode, its last, a film) met on
+     * its version, so one of them failed. Locked, the later one reads and
+     * counts after the earlier one has committed. That relies on Read
+     * Committed, where a statement sees what was committed while the one
+     * before it waited.
      *
-     * <p>Per entry and not per person: every transaction settles one entry,
-     * so there is no order of locks to get wrong, and a long sync holds up
-     * marks of the series it is writing only. Read again because the entry
-     * may have changed while this waited.
+     * <p>Per entry and not per person, so a long sync holds up marks of the
+     * title it is writing only. The order of locks: the entry's lock is the
+     * last one a transaction takes. A first mark that waited in
+     * {@link #entryFor} holds the person's lock while it waits for the
+     * entry's; nothing takes the two the other way round, so never call
+     * {@code entryFor} after this.
      *
      * <p>A new entry needs none: nobody else can see it before this
-     * transaction commits, and those who would make it too wait in
-     * {@link #entryFor}.
+     * transaction commits. Other first marks by hand wait in
+     * {@code entryFor}; an add, a sync or an import that makes the entry at
+     * the same moment does not, and one of the two fails on the unique key.
+     *
+     * @return false if the entry was removed while this waited. It is then
+     *         as if it had never been in the library.
      */
-    private void inTurn(WatchlistItem item) {
-        if (item.getId() != null) {
-            items.lockAndRefresh(item);
-        }
+    private boolean inTurn(WatchlistItem item) {
+        return item.getId() == null || items.lockAndRefresh(item);
     }
 
     /**
      * The library entry for a title, new and unsaved if there is none.
      *
      * <p>Under the person's row lock, and read again inside it: two first
-     * marks of one title arriving together (two devices, a sync beside a
-     * tap) would otherwise both find nothing and both insert, and the loser
-     * would fail on the unique key and take its viewing with it.
+     * marks by hand of one title arriving together (two devices) would
+     * otherwise both find nothing and both insert, and the loser would fail
+     * on the unique key and take its viewing with it. An entry found on that
+     * second read is taken {@linkplain #inTurn in turn} like any other.
      */
     private WatchlistItem entryFor(Long userId, Title title, WatchStatus status) {
         AppUser user = users.findByIdForUpdate(userId)
                 .orElseThrow(() -> NotFoundException.of("User", userId));
         return items.findByUserIdAndTitleId(userId, title.getId())
+                .filter(this::inTurn)
                 .orElseGet(() -> new WatchlistItem(user, title, status));
     }
 
@@ -721,9 +729,8 @@ public class WatchlistService {
      * title was finished survives a deleted rewatch.
      */
     private void recomputeStatus(Long userId, Title title) {
-        items.findByUserIdAndTitleId(userId, title.getId()).ifPresent(item -> {
-            // In turn with the marks: an unmark beside a mark counts too.
-            inTurn(item);
+        // In turn with the marks: an unmark beside a mark counts too.
+        items.findByUserIdAndTitleId(userId, title.getId()).filter(this::inTurn).ifPresent(item -> {
             if (item.getStatus() == WatchStatus.ON_HOLD || item.getStatus() == WatchStatus.DROPPED) {
                 return;
             }

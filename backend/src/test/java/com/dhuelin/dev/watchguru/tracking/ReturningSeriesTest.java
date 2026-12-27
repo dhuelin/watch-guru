@@ -24,10 +24,13 @@ import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.sql.Timestamp;
@@ -41,6 +44,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -67,6 +72,7 @@ class ReturningSeriesTest {
     @Autowired private EpisodeWatchRepository episodeWatches;
     @Autowired private WatchlistItemRepository items;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private PlatformTransactionManager transactions;
 
     private AppUser user;
 
@@ -384,6 +390,7 @@ class ReturningSeriesTest {
     }
 
     @Test
+    @Timeout(60)
     @DisplayName("first marks of one series arriving together make one entry and lose no viewing")
     void parallelFirstMarks() throws Exception {
         Title found = series("Two devices");
@@ -413,39 +420,115 @@ class ReturningSeriesTest {
         assertThat(item(found).getStatus()).isEqualTo(WatchStatus.COMPLETED);
     }
 
+    // --- one at a time per entry (#495) -------------------------------------
+
+    @FunctionalInterface
+    private interface Step {
+        void run() throws Exception;
+    }
+
+    /** Runs the steps at the same moment, and returns what any of them threw. */
+    private List<Throwable> together(List<Step> steps) {
+        CountDownLatch start = new CountDownLatch(1);
+        List<Throwable> failures = new CopyOnWriteArrayList<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(steps.size())) {
+            for (Step step : steps) {
+                pool.submit(() -> {
+                    try {
+                        start.await();
+                        step.run();
+                    } catch (Throwable e) {
+                        failures.add(e);
+                    }
+                });
+            }
+            start.countDown();
+        }
+        return failures;
+    }
+
+    /**
+     * Waits until this many transactions of this database are waiting for a
+     * lock. From {@code pg_locks}, which is live; {@code pg_stat_activity} is
+     * not when asked inside a transaction, where its first answer is kept.
+     */
+    private void awaitWaiting(int howMany) {
+        long giveUp = System.currentTimeMillis() + 15_000;
+        while (true) {
+            Integer waiting = jdbc.queryForObject("select count(*) from pg_locks l join pg_database d on d.oid = "
+                    + "(select database from pg_locks h where h.pid = l.pid and h.locktype = 'relation' limit 1) "
+                    + "where not l.granted and d.datname = current_database()", Integer.class);
+            if (waiting != null && waiting >= howMany) {
+                return;
+            }
+            assertThat(System.currentTimeMillis()).as("%d waiting for the entry's lock", howMany).isLessThan(giveUp);
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
     @Test
-    @DisplayName("marks that finish a series together leave it Watched")
-    void parallelLastMarks() throws Exception {
-        // #495. Each mark counts the watched episodes without the others'
-        // until those commit, so the two that finish a series both saw one
-        // missing unless they take their turn. The entry is there already, so
-        // nobody waits for anybody on account of making it. Many rounds,
-        // because one round can come out right by luck.
+    @Timeout(60)
+    @DisplayName("the two marks that finish a series take their turn, and it ends Watched")
+    void lastTwoMarksTakeTheirTurn() throws Exception {
+        // The half of #495 that fails without a word. Each mark counts the
+        // watched episodes without the other's until that one commits, so
+        // unless they take their turn both see one missing and the series
+        // stays Watching. The entry's lock is held here until both are under
+        // way: with it both wait and the second counts after the first; if
+        // they did not ask for it, nobody would be waiting.
+        Title found = series("Last two together");
+        List<Episode> all = new ArrayList<>();
+        for (int number = 1; number <= 6; number++) {
+            all.add(episode(found, 1, number, daysAgo(40 - number)));
+        }
+        inLibrary(found, WatchStatus.WATCHING);
+        for (Episode seen : all.subList(0, 4)) {
+            watchlist.logEpisodeWatched(user.getId(), seen.getId(), Instant.now(), null);
+        }
+        Long entryId = item(found).getId();
+
+        List<Future<?>> marks = new ArrayList<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+                assertThat(items.lockAndRefresh(items.findById(entryId).orElseThrow())).isTrue();
+                for (Episode last : all.subList(4, 6)) {
+                    marks.add(pool.submit(
+                            () -> watchlist.logEpisodeWatched(user.getId(), last.getId(), Instant.now(), null)));
+                }
+                awaitWaiting(2);
+            });
+            for (Future<?> mark : marks) {
+                mark.get(30, TimeUnit.SECONDS);
+            }
+        }
+
+        assertThat(episodeWatches.countByUserIdAndTitleId(user.getId(), found.getId())).isEqualTo(6);
+        assertThat(item(found).getStatus()).isEqualTo(WatchStatus.COMPLETED);
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("marks of one series arriving together all go through, and it ends Watched")
+    void parallelLastMarks() {
+        // All six write the entry (the first of them starts it, the last
+        // finishes it). Unless they take their turn they meet on its version
+        // and some fail. Many rounds, to meet in more than one order.
         for (int round = 0; round < 25; round++) {
             Title found = series("Finished together " + round);
-            List<Episode> all = new ArrayList<>();
+            List<Step> marks = new ArrayList<>();
             for (int number = 1; number <= 6; number++) {
-                all.add(episode(found, 1, number, daysAgo(40 - number)));
+                Episode one = episode(found, 1, number, daysAgo(40 - number));
+                marks.add(() -> watchlist.logEpisodeWatched(user.getId(), one.getId(), Instant.now(), null));
             }
             inLibrary(found, WatchStatus.WATCHING);
 
-            CountDownLatch start = new CountDownLatch(1);
-            List<Throwable> failures = new CopyOnWriteArrayList<>();
-            try (ExecutorService pool = Executors.newFixedThreadPool(all.size())) {
-                for (Episode one : all) {
-                    pool.submit(() -> {
-                        try {
-                            start.await();
-                            watchlist.logEpisodeWatched(user.getId(), one.getId(), Instant.now(), null);
-                        } catch (Throwable e) {
-                            failures.add(e);
-                        }
-                    });
-                }
-                start.countDown();
-            }
+            assertThat(together(marks)).as("round %d", round).isEmpty();
 
-            assertThat(failures).as("round %d", round).isEmpty();
             assertThat(episodeWatches.countByUserIdAndTitleId(user.getId(), found.getId()))
                     .as("round %d", round).isEqualTo(6);
             WatchlistItem entry = item(found);
@@ -455,8 +538,9 @@ class ReturningSeriesTest {
     }
 
     @Test
+    @Timeout(60)
     @DisplayName("an unmark beside the mark that would finish a series leaves the status that fits the episodes")
-    void unmarkBesideLastMark() throws Exception {
+    void unmarkBesideLastMark() {
         for (int round = 0; round < 25; round++) {
             Title found = series("Mark and unmark " + round);
             Episode first = episode(found, 1, 1, daysAgo(30));
@@ -464,33 +548,99 @@ class ReturningSeriesTest {
             inLibrary(found, WatchStatus.WATCHING);
             watchlist.logEpisodeWatched(user.getId(), first.getId(), Instant.now(), null);
 
-            CountDownLatch start = new CountDownLatch(1);
-            List<Throwable> failures = new CopyOnWriteArrayList<>();
-            try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
-                pool.submit(() -> {
-                    try {
-                        start.await();
-                        watchlist.logEpisodeWatched(user.getId(), second.getId(), Instant.now(), null);
-                    } catch (Throwable e) {
-                        failures.add(e);
-                    }
-                });
-                pool.submit(() -> {
-                    try {
-                        start.await();
-                        watchlist.unmarkEpisode(user.getId(), first.getId());
-                    } catch (Throwable e) {
-                        failures.add(e);
-                    }
-                });
-                start.countDown();
-            }
+            List<Throwable> failures = together(List.of(
+                    () -> watchlist.logEpisodeWatched(user.getId(), second.getId(), Instant.now(), null),
+                    () -> watchlist.unmarkEpisode(user.getId(), first.getId())));
 
             // Whichever went first: the second is watched and the first is
             // not, so the series is part-way through.
             assertThat(failures).as("round %d", round).isEmpty();
             assertThat(item(found).getStatus()).as("round %d", round).isEqualTo(WatchStatus.WATCHING);
         }
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("a film logged by hand beside a sync of it ends Watched, and neither fails")
+    void filmLoggedBesideASync() {
+        // Both write the entry of a film on the Watchlist.
+        for (int round = 0; round < 25; round++) {
+            Title film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Tap and sync " + round));
+            inLibrary(film, WatchStatus.WATCHLIST);
+            String syncRef = "test:film-" + film.getId();
+
+            List<Throwable> failures = together(List.of(
+                    () -> watchlist.logMovieWatched(user.getId(), film.getId(), Instant.now(), null),
+                    () -> watchlist.logMovieWatched(user.getId(), film.getId(),
+                            Instant.now().minus(1, ChronoUnit.HOURS), null, WatchOrigin.STREAMING_SYNC, syncRef)));
+
+            assertThat(failures).as("round %d", round).isEmpty();
+            assertThat(item(film).getStatus()).as("round %d", round).isEqualTo(WatchStatus.COMPLETED);
+        }
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("a sync's old episode that waited behind 'Watched' leaves the series Watched")
+    void syncBehindWatchedDoesNotReopen() throws Exception {
+        // The sync reads the entry as Watching, then waits for its turn while
+        // the person sets the series to Watched. Its rule for a series
+        // already Watched has to be asked of the entry as it is after the
+        // wait: a sync never moves a title out of Watched (#187).
+        Title found = series("Set to Watched meanwhile");
+        Episode first = episode(found, 1, 1, daysAgo(30));
+        episode(found, 1, 2, daysAgo(23));
+        inLibrary(found, WatchStatus.WATCHING);
+        Long entryId = item(found).getId();
+
+        try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
+            Future<?> sync = new TransactionTemplate(transactions).execute(tx -> {
+                WatchlistItem held = items.findById(entryId).orElseThrow();
+                assertThat(items.lockAndRefresh(held)).isTrue();
+                Future<?> running = pool.submit(() -> watchlist.logEpisodeWatched(user.getId(), first.getId(),
+                        Instant.now().minus(1, ChronoUnit.DAYS), null,
+                        WatchOrigin.STREAMING_SYNC, "test:behind-watched-" + entryId));
+                awaitWaiting(1);
+                // Watched without ticking the episodes, as the taste deck writes it.
+                held.transitionTo(WatchStatus.COMPLETED);
+                return running;
+            });
+            sync.get(30, TimeUnit.SECONDS);
+        }
+
+        assertThat(episodeWatches.countByUserIdAndTitleId(user.getId(), found.getId())).isEqualTo(1);
+        assertThat(item(found).getStatus()).isEqualTo(WatchStatus.COMPLETED);
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("a mark whose entry is removed while it waits is kept, and adds the series again")
+    void entryRemovedWhileAMarkWaits() throws Exception {
+        Title found = series("Removed meanwhile");
+        Episode first = episode(found, 1, 1, daysAgo(30));
+        episode(found, 1, 2, daysAgo(23));
+        inLibrary(found, WatchStatus.WATCHING);
+        Long entryId = item(found).getId();
+
+        try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
+            Future<?> mark = new TransactionTemplate(transactions).execute(tx -> {
+                WatchlistItem held = items.findById(entryId).orElseThrow();
+                assertThat(items.lockAndRefresh(held)).isTrue();
+                Future<?> running = pool.submit(
+                        () -> watchlist.logEpisodeWatched(user.getId(), first.getId(), Instant.now(), null));
+                awaitWaiting(1);
+                items.delete(held);
+                return running;
+            });
+            mark.get(30, TimeUnit.SECONDS);
+        }
+
+        // The viewing is kept. A mark by hand of a series that is not in the
+        // library adds it (#407), and that is what this one found.
+        assertThat(episodeWatches.countByUserIdAndTitleId(user.getId(), found.getId())).isEqualTo(1);
+        WatchlistItem again = item(found);
+        assertThat(again.getId()).isNotEqualTo(entryId);
+        assertThat(again.getStatus()).isEqualTo(WatchStatus.WATCHING);
     }
 
     @Test
