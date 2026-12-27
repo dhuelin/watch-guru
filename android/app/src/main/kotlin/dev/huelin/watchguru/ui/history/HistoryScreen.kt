@@ -164,6 +164,12 @@ fun HistoryScreen(
                     val nearTheEnd = remember(content) {
                         content.takeLast(HistoryPages.AHEAD).mapTo(HashSet()) { it.id }
                     }
+                    // Exactly when the view model would take the call. As a
+                    // key it asks again whenever that becomes true with the
+                    // last rows still on screen (a reload that ended, a page
+                    // that a reload cancelled): nothing would come into view
+                    // to ask.
+                    val canAsk = events is UiState.Content && end == HistoryEnd.MORE
 
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
                         item(key = "filters") {
@@ -199,11 +205,8 @@ fun HistoryScreen(
                             }
                             items(day.events, key = { it.id }) { event ->
                                 if (event.id in nearTheEnd) {
-                                    // Asked again when a reload ends with
-                                    // these rows still on screen: nothing
-                                    // would come into view to ask.
-                                    LaunchedEffect(content.size, events is UiState.Refreshing) {
-                                        viewModel.loadMore()
+                                    LaunchedEffect(content.size, canAsk) {
+                                        if (canAsk) viewModel.loadMore()
                                     }
                                 }
                                 HistoryRow(

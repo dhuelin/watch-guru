@@ -135,7 +135,8 @@ class HistoryViewModel @Inject constructor(
 
     /**
      * The same rows again, as far down as they are loaded, after one of them
-     * was changed.
+     * was changed. If it fails the list stays: the change itself went
+     * through, and an error page would take the place in the list with it.
      */
     private fun reload() = load { pages.again() }
 
@@ -153,7 +154,9 @@ class HistoryViewModel @Inject constructor(
             }
             when (val loaded = read()) {
                 HistoryPages.Loaded.Done -> show()
-                is HistoryPages.Loaded.Failed -> _events.value = UiState.Error(loaded.failure)
+                // A first page that failed left nothing; a reload left its rows.
+                is HistoryPages.Loaded.Failed ->
+                    if (pages.rows.isEmpty()) _events.value = UiState.Error(loaded.failure) else show()
                 HistoryPages.Loaded.Replaced -> Unit
             }
         }
@@ -191,11 +194,22 @@ class HistoryViewModel @Inject constructor(
         }
     }
 
-    /** The loaded rows, without the one whose delete is waiting for its undo. */
+    /** The loaded rows, without those being deleted. */
     private fun show() {
-        val hidden = _pendingDelete.value?.id
-        val rows = if (hidden == null) pages.rows else pages.rows.filterNot { it.id == hidden }
+        val rows = pages.shown
         _events.value = if (rows.isEmpty()) UiState.Empty else UiState.Content(rows)
+    }
+
+    /**
+     * The rows again after one was hidden or brought back. A load on its way
+     * stays on its way and settles with the same rule; an error page stays.
+     */
+    private fun redraw() {
+        when (_events.value) {
+            is UiState.Content, UiState.Empty -> show()
+            is UiState.Refreshing -> _events.value = UiState.Refreshing(pages.shown)
+            else -> Unit
+        }
     }
 
     fun setQuery(query: String) {
@@ -249,9 +263,13 @@ class HistoryViewModel @Inject constructor(
      */
     fun delete(event: WatchEventResponse) {
         commitPendingDelete()
-        if (_events.value !is UiState.Content) return
+        // Also while the list is being read again, which can take a while on
+        // a long one: a swipe that did nothing would leave its row swiped away.
+        val state = _events.value
+        if (state !is UiState.Content && state !is UiState.Refreshing) return
         _pendingDelete.value = event
-        show()
+        pages.hide(event.id)
+        redraw()
     }
 
     /**
@@ -260,10 +278,10 @@ class HistoryViewModel @Inject constructor(
      * loaded ones, and the list stays where it was scrolled to.
      */
     fun undoDelete() {
-        _pendingDelete.value ?: return
+        val event = _pendingDelete.value ?: return
         _pendingDelete.value = null
-        // Not over an error page, and a load on its way shows the row itself.
-        if (_events.value is UiState.Content || _events.value is UiState.Empty) show()
+        pages.unhide(event.id)
+        redraw()
     }
 
     /**
@@ -274,6 +292,9 @@ class HistoryViewModel @Inject constructor(
      * screen's scope ended. Deleting the last entry for an episode also makes
      * that episode unwatched again -- handled server-side, so a refresh is
      * what surfaces it rather than anything guessed here.
+     *
+     * The row stays hidden while the delete is on its way and after it went
+     * through; only a delete the server refused brings it back.
      */
     fun commitPendingDelete() {
         val event = _pendingDelete.value ?: return
@@ -286,6 +307,7 @@ class HistoryViewModel @Inject constructor(
                     reload()
                 }
                 is ApiResult.Failure -> {
+                    pages.unhide(event.id)
                     _deleteFailure.value = result
                     reload()
                 }

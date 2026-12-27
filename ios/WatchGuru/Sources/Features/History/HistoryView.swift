@@ -102,7 +102,9 @@ struct HistoryView: View {
 
                 switch model.end {
                 case .loading:
-                    Section { ProgressView().frame(maxWidth: .infinity) }
+                    // A new identity for each page: a spinner that a list
+                    // puts back in the same place shows without its spokes.
+                    Section { ProgressView().id(model.settled).frame(maxWidth: .infinity) }
                         .listRowBackground(Color.clear)
                 case .failed:
                     // Scrolling no longer asks again once a page has failed,

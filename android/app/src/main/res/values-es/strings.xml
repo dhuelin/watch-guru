@@ -67,6 +67,7 @@
     <string name="error_offline">Sin conexión: los cambios se sincronizarán cuando vuelvas a conectarte.</string>
     <string name="error_provider_down">No se pudo acceder al catálogo. Tu biblioteca sigue al día.</string>
     <string name="error_generic">Algo ha salido mal.</string>
+    <string name="list_more_failed">No se pudo cargar más. Reintentar</string>
 
     <!-- Sign-in. There is no account to create: the first valid token from a
          trusted provider provisions one, so this screen only signs in. -->
@@ -517,7 +518,6 @@
     <string name="social_share_profile">Compartir perfil</string>
     <string name="social_feed_title">De personas que sigues</string>
     <string name="social_feed_empty">Todavía nada. Cuando las personas que sigues compartan lo que ven, aparecerá aquí.</string>
-    <string name="list_more_failed">No se pudo cargar más. Reintentar</string>
     <string name="social_feed_open_title">Abrir título</string>
     <string name="social_feed_open_profile">Abrir el perfil de %1$s</string>
     <string name="social_recommend">Recomendar</string>

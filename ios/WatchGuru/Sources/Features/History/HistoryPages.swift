@@ -8,7 +8,8 @@ enum HistoryEnd: Equatable {
     case more
     /// The next page is on its way.
     case loading
-    /// The next page failed. A button asks again; scrolling does not.
+    /// The next page failed, or page after page brought nothing new. A
+    /// button asks again; scrolling does not.
     case failed
     /// Everything is here.
     case complete
@@ -25,6 +26,10 @@ enum HistoryEnd: Equatable {
 /// Every page follows the first: it is asked with the filters the first page
 /// was asked with, whatever the filter row says by then. A query still being
 /// typed must not decide what is added under rows it did not find.
+///
+/// A row being deleted is hidden, not taken out: a page or a reload that
+/// arrives meanwhile must not bring it back, and a delete that fails must
+/// find it where it was.
 @MainActor
 @Observable
 final class HistoryPages {
@@ -36,7 +41,8 @@ final class HistoryPages {
     enum Loaded: Equatable {
         /// The rows are the ones asked for.
         case done
-        /// Nothing is loaded now.
+        /// After `first` nothing is loaded now; after `again` everything is
+        /// as it was.
         case failed(APIFailure)
         /// A newer load began meanwhile and owns the rows.
         case replaced
@@ -55,8 +61,18 @@ final class HistoryPages {
     /// over.
     private nonisolated static let maxRepeats = 5
 
+    /// Everything that is loaded, hidden rows too.
     private(set) var rows: [WatchEventResponse] = []
     private(set) var end = HistoryEnd.more
+
+    /// The rows for the screen: the loaded ones without those being deleted.
+    var shown: [WatchEventResponse] {
+        hidden.isEmpty ? rows : rows.filter { !hidden.contains($0.id) }
+    }
+
+    /// Rows a delete took off the screen. An id stays after the server
+    /// deleted its row, which costs nothing: ids are not used twice.
+    @ObservationIgnored private var hidden = Set<Int64>()
 
     /// Rows a page; a page with fewer was the last.
     private let pageSize: Int
@@ -90,28 +106,28 @@ final class HistoryPages {
     /// row that was touched.
     ///
     /// Asked four pages at a time, the most the server gives in one answer,
-    /// and no further than `maxWidePages` of those.
+    /// and no further than `maxWidePages` of those. If it fails, the rows,
+    /// their depth and the foot stay as they were: the screen keeps its list.
     func again() async -> Loaded {
         guard let fetch else { return .done }
-        if nextPage <= 1 { return await first(fetch) }
-
         let mine = begin()
-        let wide = pageSize * Self.wide
-        let wanted = min((nextPage + Self.wide - 1) / Self.wide, Self.maxWidePages)
-        var read = PagedRows<WatchEventResponse>(pageSize: wide)
+        let one = nextPage <= 1
+        let size = one ? pageSize : pageSize * Self.wide
+        let wanted = one ? 1 : min((nextPage + Self.wide - 1) / Self.wide, Self.maxWidePages)
+        var read = PagedRows<WatchEventResponse>(pageSize: size)
         var page = 0
         var full = true
         while full, page < wanted {
-            switch await fetch(page, wide) {
+            switch await fetch(page, size) {
             case .success(let batch):
                 guard mine == generation else { return .replaced }
                 full = read.add(batch, id: { $0.id })
                 page += 1
             case .failure(let failure):
-                return failed(mine, failure)
+                return kept(mine, failure)
             }
         }
-        return settle(mine, read.rows, pages: page * Self.wide, full: full)
+        return settle(mine, read.rows, pages: one ? 1 : page * Self.wide, full: full)
     }
 
     /// The next page, added under the rows.
@@ -152,7 +168,7 @@ final class HistoryPages {
             // adding viewings faster than the pages are read. The next page
             // is asked at once, because nothing new on screen means nothing
             // would ask for it; after a few of those the button takes over
-            // rather than a loop.
+            // rather than a loop. Paging by cursor (#514) ends this.
             repeats += 1
             if repeats >= Self.maxRepeats {
                 end = .failed
@@ -160,6 +176,16 @@ final class HistoryPages {
             }
         }
         return rows.count != before
+    }
+
+    /// Takes a row off the screen; see `shown`.
+    func hide(_ id: Int64) {
+        hidden.insert(id)
+    }
+
+    /// Puts a hidden row back where it was: a delete the server refused.
+    func unhide(_ id: Int64) {
+        hidden.remove(id)
     }
 
     private func begin() -> Int {
@@ -179,8 +205,16 @@ final class HistoryPages {
         return .done
     }
 
-    /// The screen shows the failure in place of the list, so nothing counts
-    /// as loaded: the next reload starts from the first page.
+    /// A reload that failed changes nothing.
+    private func kept(_ mine: Int, _ failure: APIFailure) -> Loaded {
+        guard mine == generation else { return .replaced }
+        replacing = false
+        return .failed(failure)
+    }
+
+    /// A first page that failed: the screen shows the failure in place of
+    /// the list, so nothing counts as loaded and the next reload starts from
+    /// the first page.
     private func failed(_ mine: Int, _ failure: APIFailure) -> Loaded {
         guard mine == generation else { return .replaced }
         replacing = false

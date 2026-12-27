@@ -31,6 +31,8 @@ class HistoryPagesTest {
 
     private fun ids() = pages.rows.map { it.id }
 
+    private fun shown() = pages.shown.map { it.id }
+
     @Test
     fun `the next page is added under the first`() = runTest {
         assertEquals(HistoryPages.Loaded.Done, pages.first(history(1, 2, 3, 4, 5)))
@@ -186,7 +188,7 @@ class HistoryPagesTest {
     }
 
     @Test
-    fun `a reload that fails leaves nothing loaded, and the next one starts at the first page`() = runTest {
+    fun `a reload that fails keeps what was loaded, and the next page follows it`() = runTest {
         var offline = false
         val source = history(1, 2, 3, 4, 5)
         pages.first { page, size -> if (offline) ApiResult.Failure.Offline else source(page, size) }
@@ -194,13 +196,182 @@ class HistoryPagesTest {
 
         offline = true
         assertEquals(HistoryPages.Loaded.Failed(ApiResult.Failure.Offline), pages.again())
-        assertEquals(emptyList<Long>(), ids())
+        assertEquals(listOf(1L, 2L, 3L, 4L), ids())
+        assertEquals(HistoryEnd.MORE, pages.end.value)
 
         offline = false
         asked.clear()
-        assertEquals(HistoryPages.Loaded.Done, pages.again())
-        assertEquals(listOf(0 to 2), asked)
+        assertTrue(pages.more())
+        assertEquals(listOf(2 to 2), asked)
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), ids())
+    }
+
+    @Test
+    fun `a reload of a single page that fails keeps that page`() = runTest {
+        var offline = false
+        val source = history(1, 2, 3)
+        pages.first { page, size -> if (offline) ApiResult.Failure.Offline else source(page, size) }
+
+        offline = true
+        assertEquals(HistoryPages.Loaded.Failed(ApiResult.Failure.Offline), pages.again())
+
         assertEquals(listOf(1L, 2L), ids())
+        assertEquals(HistoryEnd.MORE, pages.end.value)
+    }
+
+    @Test
+    fun `a first page that fails still decides what a reload asks`() = runTest {
+        pages.first(history(1, 2, 3))
+        var online = false
+        val series = history(11, 12, 13)
+        // A filter was changed, and its first page failed.
+        pages.first { page, size -> if (online) series(page, size) else ApiResult.Failure.Offline }
+
+        online = true
+        asked.clear()
+        assertEquals(HistoryPages.Loaded.Done, pages.again())
+
+        assertEquals(listOf(0 to 2), asked)
+        assertEquals(listOf(11L, 12L), ids())
+    }
+
+    @Test
+    fun `a row on two wide pages of a reload is kept once`() = runTest {
+        var moved = false
+        val before = history(*LongArray(30) { it + 1L })
+        pages.first { page, size ->
+            when {
+                !moved -> before(page, size)
+                // A viewing arrived between the two wide pages: the second
+                // starts with row 8 again.
+                page == 0 -> ApiResult.Success((1L..8L).map(::event))
+                else -> ApiResult.Success((8L..15L).map(::event))
+            }
+        }
+        repeat(5) { pages.more() }
+
+        moved = true
+        pages.again()
+
+        assertEquals((1L..15L).toList(), ids())
+    }
+
+    @Test
+    fun `a reload stops at its cap`() = runTest {
+        // One row a page, and a history that never ends.
+        val one = HistoryPages(pageSize = 1)
+        one.first { page, size ->
+            asked += page to size
+            ApiResult.Success((1..size).map { event(page.toLong() * size + it) })
+        }
+        repeat(120) { one.more() }
+        assertEquals(121, one.rows.size)
+
+        asked.clear()
+        one.again()
+
+        // Twenty-five wide pages of four rows, not the thirty-one it would take.
+        assertEquals(25, asked.size)
+        assertEquals(100, one.rows.size)
+        assertEquals(HistoryEnd.MORE, one.end.value)
+
+        asked.clear()
+        one.more()
+        assertEquals(listOf(100 to 1), asked)
+    }
+
+    @Test
+    fun `a first page overtaken by a newer one is replaced`() = runTest {
+        val slow = CompletableDeferred<Unit>()
+        val films = history(1, 2, 3)
+        var overtaken: HistoryPages.Loaded? = null
+        val old = launch {
+            overtaken = pages.first { page, size ->
+                slow.await()
+                films(page, size)
+            }
+        }
+        runCurrent()
+
+        assertEquals(HistoryPages.Loaded.Done, pages.first(history(11, 12, 13)))
+        slow.complete(Unit)
+        old.join()
+
+        assertEquals(HistoryPages.Loaded.Replaced, overtaken)
+        assertEquals(listOf(11L, 12L), ids())
+        assertTrue(pages.more())
+        assertEquals(listOf(11L, 12L, 13L), ids())
+    }
+
+    @Test
+    fun `a first page that fails after a newer one loaded leaves the newer rows`() = runTest {
+        val slow = CompletableDeferred<Unit>()
+        var overtaken: HistoryPages.Loaded? = null
+        val old = launch {
+            overtaken = pages.first { _, _ ->
+                slow.await()
+                ApiResult.Failure.Offline
+            }
+        }
+        runCurrent()
+
+        pages.first(history(11, 12, 13))
+        slow.complete(Unit)
+        old.join()
+
+        assertEquals(HistoryPages.Loaded.Replaced, overtaken)
+        assertEquals(listOf(11L, 12L), ids())
+        assertEquals(HistoryEnd.MORE, pages.end.value)
+    }
+
+    @Test
+    fun `a reload overtaken by a new first page stops and leaves the new rows`() = runTest {
+        val slow = CompletableDeferred<Unit>()
+        var hold = false
+        val source = history(*LongArray(30) { it + 1L })
+        pages.first { page, size ->
+            if (hold && page == 1) slow.await()
+            source(page, size)
+        }
+        repeat(5) { pages.more() }
+        hold = true
+        var overtaken: HistoryPages.Loaded? = null
+        val reload = launch { overtaken = pages.again() }
+        runCurrent()
+
+        pages.first(history(101, 102, 103))
+        slow.complete(Unit)
+        reload.join()
+
+        assertEquals(HistoryPages.Loaded.Replaced, overtaken)
+        assertEquals(listOf(101L, 102L), ids())
+    }
+
+    @Test
+    fun `a reload that fails after a new first page loaded is replaced too`() = runTest {
+        val slow = CompletableDeferred<Unit>()
+        var hold = false
+        val source = history(1, 2, 3, 4, 5)
+        pages.first { page, size ->
+            if (hold) {
+                slow.await()
+                ApiResult.Failure.Offline
+            } else {
+                source(page, size)
+            }
+        }
+        pages.more()
+        hold = true
+        var overtaken: HistoryPages.Loaded? = null
+        val reload = launch { overtaken = pages.again() }
+        runCurrent()
+
+        pages.first(history(11, 12, 13))
+        slow.complete(Unit)
+        reload.join()
+
+        assertEquals(HistoryPages.Loaded.Replaced, overtaken)
+        assertEquals(listOf(11L, 12L), ids())
     }
 
     @Test
@@ -303,6 +474,51 @@ class HistoryPagesTest {
 
         assertEquals(listOf(1L, 2L, 3L), ids())
         assertEquals(HistoryEnd.COMPLETE, pages.end.value)
+    }
+
+    @Test
+    fun `the button after repeated pages carries on where they stopped`() = runTest {
+        // Ten viewings arrived on top: pages 1 to 5 hold rows that are here.
+        val shifted: HistoryFetch = { page, size ->
+            asked += page to size
+            ApiResult.Success((if (page < 6) listOf(1L, 2L) else listOf(3L, 4L)).map(::event))
+        }
+        pages.first(shifted)
+        assertFalse(pages.more())
+        assertEquals(HistoryEnd.FAILED, pages.end.value)
+
+        asked.clear()
+        assertTrue(pages.more(retry = true))
+
+        assertEquals(listOf(6 to 2), asked)
+        assertEquals(listOf(1L, 2L, 3L, 4L), ids())
+    }
+
+    @Test
+    fun `a row being deleted stays hidden through the next page and a reload`() = runTest {
+        pages.first(history(1, 2, 3, 4, 5))
+        pages.hide(1) // sent to the server, not answered
+        pages.hide(2) // waiting for its undo
+        assertEquals(emptyList<Long>(), shown())
+
+        pages.more()
+        assertEquals(listOf(3L, 4L), shown())
+
+        pages.again()
+        assertEquals(listOf(3L, 4L, 5L), shown())
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), ids())
+    }
+
+    @Test
+    fun `an undo puts the row back where it was`() = runTest {
+        pages.first(history(1, 2, 3, 4, 5))
+        pages.more()
+        pages.hide(3)
+        assertEquals(listOf(1L, 2L, 4L), shown())
+
+        pages.unhide(3)
+
+        assertEquals(listOf(1L, 2L, 3L, 4L), shown())
     }
 
     private fun event(id: Long) = WatchEventResponse(

@@ -89,6 +89,12 @@ struct DateRange: Equatable {
 final class HistoryModel {
 
     private(set) var state: ViewState<[WatchEventResponse]> = .loading
+
+    /// The rows on screen grouped by day, newest first: "what did I watch
+    /// last October" is the question this screen exists to answer. Grouped
+    /// once when the rows are set, not each time the list is drawn; the
+    /// grouping itself lives in `HistoryDays`, where it is tested.
+    private(set) var days: [HistoryDays.Day] = []
     private(set) var services: [StreamingServiceResponse] = []
 
     var query = ""
@@ -114,10 +120,6 @@ final class HistoryModel {
     private let client: WatchGuruClient
     private let pages = HistoryPages()
 
-    /// Rows whose delete is on its way: gone from the screen, not yet from
-    /// the loaded rows.
-    @ObservationIgnored private var hidden = Set<Int64>()
-
     /// The last few rows; drawing one of them asks for the next page.
     @ObservationIgnored private var nearTheEnd = Set<Int64>()
 
@@ -132,7 +134,8 @@ final class HistoryModel {
     }
 
     /// The same rows again, as far down as they are loaded, after one of
-    /// them was changed.
+    /// them was changed. If it fails the list stays: the change itself went
+    /// through, and an error page would take the place in the list with it.
     private func reload() async {
         refreshing()
         show(await pages.again())
@@ -161,16 +164,19 @@ final class HistoryModel {
     private func show(_ loaded: HistoryPages.Loaded) {
         switch loaded {
         case .done: publish()
-        case .failed(let failure): state = .failed(failure)
+        // A first page that failed left nothing; a reload left its rows.
+        case .failed(let failure):
+            if pages.rows.isEmpty { state = .failed(failure) } else { publish() }
         // A newer load owns the screen.
         case .replaced: break
         }
     }
 
-    /// The loaded rows, without those whose delete is on its way.
+    /// The loaded rows, without those being deleted.
     private func publish() {
-        let rows = hidden.isEmpty ? pages.rows : pages.rows.filter { !hidden.contains($0.id) }
+        let rows = pages.shown
         nearTheEnd = Set(rows.suffix(HistoryPages.ahead).map(\.id))
+        days = HistoryDays.group(rows)
         state = rows.isEmpty ? .empty : .content(rows)
         settled += 1
     }
@@ -235,7 +241,7 @@ final class HistoryModel {
         // Hidden rather than taken out of the loaded rows: a page that
         // arrives meanwhile must not bring the row back, and a delete that
         // fails must find it where it was.
-        hidden.insert(event.id)
+        pages.hide(event.id)
         publish()
 
         do {
@@ -243,22 +249,15 @@ final class HistoryModel {
             UsageAnalytics.log(event.episodeId == nil ? .filmUnwatched : .episodeUnwatched)
             // Re-read: removing an event can change derived state this list
             // does not show, and a stale list would disagree with the library.
+            // The row stays hidden; it is gone on the server.
             await reload()
-            hidden.remove(event.id)
         } catch {
-            hidden.remove(event.id)
+            pages.unhide(event.id)
             switch state {
             case .content, .refreshing, .empty: publish()
             // Not over an error page, and a first load shows the row itself.
             case .loading, .failed: break
             }
         }
-    }
-
-    /// Grouped by day, newest first — "what did I watch last October" is the
-    /// question this screen exists to answer. The grouping itself lives in
-    /// `HistoryDays`, where it is tested.
-    var days: [HistoryDays.Day] {
-        HistoryDays.group(state.value ?? [])
     }
 }
