@@ -15,8 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reads the two JSON files "TV Time Out" writes from a TV Time account:
- * {@code tvtime-movies-*.json} and {@code tvtime-series-*.json}.
+ * Reads the two JSON files "TV Time Out" wrote from a TV Time account:
+ * {@code tvtime-movies-*.json} and {@code tvtime-series-*.json}. TV Time's
+ * own export, a ZIP of CSV files, is read by {@link TvTimeExport}.
  *
  * <p>TV Time identifies everything by TheTVDB id, and movies by IMDb id too,
  * so these rows carry ids and never need to be matched by name. What a row
@@ -50,7 +51,8 @@ final class TvTimeParser {
         if (!root.isArray() || !looksLikeTvTime(root)) {
             return new ImportParser.Parsed(ImportSource.UNKNOWN, List.of(), List.of(
                     "Unrecognised JSON. This reads the tvtime-movies and tvtime-series files "
-                            + "from TV Time Out; see docs/IMPORT.md."));
+                            + "from TV Time Out, and TV Time's own export as the ZIP it came in; "
+                            + "see docs/IMPORT.md."));
         }
 
         List<ImportRow> rows = new ArrayList<>();
@@ -218,8 +220,12 @@ final class TvTimeParser {
         return text.isBlank() ? null : text.trim();
     }
 
-    /** What the file holds that the import deliberately does not bring across. */
-    private static final class Counts {
+    /**
+     * What the file holds that the import deliberately does not bring across.
+     * TV Time's own export ({@link TvTimeExport}) counts the same things and
+     * says them in the same words.
+     */
+    static final class Counts {
         int specials;
         int rewatches;
         int watchlistMovies;

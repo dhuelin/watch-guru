@@ -543,9 +543,15 @@ class ImportParserTest {
     @DisplayName("a Letterboxd export unpacked and zipped again, inside one folder, still reads")
     void letterboxdZipInOneFolder() throws Exception {
         ImportParser.Parsed parsed = ImportParser.parseZip(zip(java.util.Map.of(
-                "letterboxd-me-2024/watched.csv", "Date,Name,Year,Letterboxd URI\n2023-06-06,Fargo,1996,https://boxd.it/f2\n")));
+                "letterboxd-me-2024/watched.csv", "Date,Name,Year,Letterboxd URI\n2023-06-06,Fargo,1996,https://boxd.it/f2\n",
+                // Its lists come along, from their folder inside that folder.
+                "letterboxd-me-2024/lists/best-of-2024.csv", LETTERBOXD_LIST)));
         assertThat(parsed.source()).isEqualTo(ImportSource.LETTERBOXD);
-        assertThat(parsed.rows()).hasSize(1);
+        assertThat(parsed.problems()).isEmpty();
+        assertThat(parsed.rows()).extracting(ImportRow::titleText, ImportRow::listName).containsExactly(
+                org.assertj.core.groups.Tuple.tuple("Fargo", null),
+                org.assertj.core.groups.Tuple.tuple("Sinners", "Best of 2024"),
+                org.assertj.core.groups.Tuple.tuple("Heat", "Best of 2024"));
     }
 
     private static final String LETTERBOXD_LIST = """

@@ -17,7 +17,7 @@ public enum ImportSource {
     LETTERBOXD,
     /** Netflix "Viewing activity", downloaded from the account page. */
     NETFLIX,
-    /** The JSON files "TV Time Out" writes from a TV Time account. */
+    /** TV Time: its own export (a ZIP of CSV files), or the JSON files "TV Time Out" wrote. */
     TV_TIME,
     /** Nothing recognised. */
     UNKNOWN

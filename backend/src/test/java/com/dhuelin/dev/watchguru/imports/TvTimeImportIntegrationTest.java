@@ -183,6 +183,74 @@ class TvTimeImportIntegrationTest {
     }
 
     @Test
+    @DisplayName("TV Time's own export ZIP: episodes by TheTVDB id, a film by name and year, and nothing "
+            + "twice when TV Time Out's file follows")
+    void ownExport() throws Exception {
+        // The export names a film and gives no id: it is found by name and year.
+        Title film = new Title(TestIds.next(), TitleType.MOVIE, "Own Export Film " + TestIds.next());
+        film.setReleaseDate(java.time.LocalDate.of(1995, 12, 15));
+        film.setDetailFetchedAt(Instant.now());
+        film = titles.save(film);
+
+        String series = "key,series_name,s_id,is_followed,is_for_later,is_archived,most_recent_ep_watched,"
+                + "season_number,episode_number,ep_id,is_special,created_at,updated_at\n"
+                + "user-series-332353,%1$s,332353,true,false,false,,,,,,,\n"
+                + "watch-episode-6218771,%1$s,332353,,,,,1,1,6218771,false,2021-09-22 13:48:27,2021-09-22 13:48:27\n"
+                + "watch-episode-6537947,%1$s,332353,,,,,1,2,6.537947e+06,false,2021-09-22 13:48:27,2021-09-22 13:48:27\n"
+                + "user-series-264663,%2$s,264663,true,true,false,,,,,,,\n";
+        String films = "key,type,entity_type,uuid,movie_name,release_date,rewatch_count,created_at,updated_at\n"
+                + "follow-0a1b-0,follow,movie,0a1b,%1$s,1995-12-15 00:00:00,,2022-05-05 09:00:00,2022-05-05 09:00:00\n"
+                + "watch-0a1b-0,watch,movie,0a1b,%1$s,1995-12-15 00:00:00,0,2022-05-05 21:00:00,2022-05-05 21:00:00\n";
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var out = new java.util.zip.ZipOutputStream(bytes)) {
+            out.putNextEntry(new java.util.zip.ZipEntry("tracking-prod-records-v2.csv"));
+            out.write(series.formatted("Final Space", "Date A Live").getBytes(StandardCharsets.UTF_8));
+            out.closeEntry();
+            out.putNextEntry(new java.util.zip.ZipEntry("tracking-prod-records.csv"));
+            out.write(films.formatted(film.getPrimaryTitle()).getBytes(StandardCharsets.UTF_8));
+            out.closeEntry();
+            // The older list of the same two episodes: nothing new in it.
+            out.putNextEntry(new java.util.zip.ZipEntry("seen_episode_source.csv"));
+            out.write(("episode_season_number,episode_number,episode_id,created_at,updated_at,tv_show_name\n"
+                    + "1,1,6218771,2021-09-22 13:48:27,2021-09-22 13:48:27,Final Space\n"
+                    + "1,2,6537947,2021-09-22 13:48:27,2021-09-22 13:48:27,Final Space\n")
+                    .getBytes(StandardCharsets.UTF_8));
+            out.closeEntry();
+        }
+
+        ImportService.Preview preview = imports.start(user,
+                com.dhuelin.dev.watchguru.imports.service.ImportParser.parseZip(bytes.toByteArray()), 50, null, false);
+
+        assertThat(preview.source()).isEqualTo(ImportSource.TV_TIME);
+        assertThat(preview.problems()).isEmpty();
+        assertThat(preview.rows()).hasSize(4)
+                .allSatisfy(r -> assertThat(r.status()).isEqualTo(MatchStatus.MATCHED));
+        Long filmId = film.getId();
+        assertThat(preview.rows()).filteredOn(r -> filmId.equals(r.titleId())).singleElement()
+                .satisfies(r -> assertThat(r.row().watchedAt()).isEqualTo(java.time.LocalDate.of(2022, 5, 5)));
+        // The series by their ids, once each; the names in the file are not
+        // the names in this catalogue.
+        verify(provider, times(1)).findByExternalId(TitleType.TV_SERIES, MetadataProvider.ExternalSource.TVDB, "332353");
+        verify(provider, times(1)).findByExternalId(TitleType.TV_SERIES, MetadataProvider.ExternalSource.TVDB, "264663");
+
+        ImportService.Result result = imports.commit(user, matched(preview));
+
+        assertThat(result.imported()).isEqualTo(4);
+        assertThat(result.failed()).isZero();
+        assertThat(eventCount()).isEqualTo(3);
+        assertThat(items.findByUserIdAndTitleId(user.getId(), dateALive.getId()))
+                .hasValueSatisfying(item -> assertThat(item.getStatus()).isEqualTo(WatchStatus.WATCHLIST));
+
+        // TV Time Out's file of the same account afterwards: the two episodes
+        // carry the references they have here, and only the third series'
+        // two episodes are new.
+        ImportService.Preview out = imports.preview(user, resource("tvtime-series-sample.json"), 50);
+        assertThat(out.alreadyImported()).isEqualTo(2);
+        imports.commit(user, matched(out));
+        assertThat(eventCount()).isEqualTo(5);
+    }
+
+    @Test
     @DisplayName("movies: matched by IMDb id; one not watched yet goes to the Watchlist without a viewing")
     void movies() {
         ImportService.Preview preview = imports.preview(user, resource("tvtime-movies-sample.json"), 50);
