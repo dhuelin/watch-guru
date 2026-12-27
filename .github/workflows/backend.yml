@@ -110,8 +110,37 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # A builder that can read and write the GitHub Actions cache; the
+      # runner's own cannot.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # The layer with Maven and every dependency (stage "deps" of the
+      # Dockerfile, #432), from the cache where it is there and built where
+      # it is not. Kept by pushes to dev only: dev is the default branch,
+      # whose cache every pull request may read, while what a pull request
+      # writes only that pull request could read again. With the POM as it
+      # is on dev, a pull request's image is then built without one request
+      # to Maven Central.
+      - name: Dependencies layer
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          target: deps
+          cache-from: type=gha,scope=backend-deps
+          # ignore-error: a cache that cannot be written is a slower next
+          # run, not a broken build.
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,scope=backend-deps,ignore-error=true' || '' }}
+
+      # Deploy backend does not read this cache. What ships is built from a
+      # cache only runs on main and release tags have written.
       - name: Build image
-        run: docker build -t watch-guru-backend:smoke .
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          load: true
+          tags: watch-guru-backend:smoke
+          cache-from: type=gha,scope=backend-deps
 
       - name: Start the image and wait for health
         run: ../.github/scripts/smoke-image.sh watch-guru-backend:smoke

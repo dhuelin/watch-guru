@@ -19,9 +19,20 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 
 `backend/Dockerfile` is a multi-stage build:
 
-- **Java 25**, matching what `pom.xml` targets.
-- Dependencies resolved in a separate layer from sources, so a code-only change
-  skips the download entirely.
+- **Java 25**, matching what `pom.xml` targets. Both base images are named
+  by digest as well as by tag, so what CI tested is what ships; a newer base
+  arrives as a pull request from Dependabot, once a month.
+- **Maven and every dependency are a layer of their own** (stage `deps`,
+  #432), about 1,260 files that change only with the wrapper, the POM or the
+  base image. In the layer, not in a cache mount: no layer cache carries a
+  mount, and a CI runner starts with an empty one. *Backend* keeps the layer
+  in the GitHub Actions cache (scope `backend-deps`), written by pushes to
+  `dev` only and read by every pull request, so a pull request that leaves
+  the POM alone builds its image without asking Maven Central for anything.
+  A pull request that changes the POM downloads once more, as does the
+  first build after a new base image. *Deploy backend* does not read that
+  cache: it has its own, which only runs on `main` and on release tags
+  write.
 - The fat jar is **unpacked into layers** (`-Djarmode=tools ... extract --layers`,
   no `--launcher`: `application.jar` plus `lib/`, a plain class path) so
   dependencies and application classes are separate image layers. Without
@@ -515,6 +526,12 @@ bugfix/<topic>  ─┴─▶ dev ──(release PR)──▶ main ──(tag v1.
   ships. The merge into `main` does not run Android and Backend CI again
   (same tree); *Deploy backend* still tests and builds, and *Release Android* builds a signed bundle
   there.
+- **Update pull requests come in one slot**, Saturday 05:00 in Zurich
+  (`.github/dependabot.yml`): the actions, the Android app's Gradle
+  dependencies, the backend's Maven dependencies, and once a month the
+  backend's base images. What has to move together is one group (on Android
+  everything tied to the Kotlin version), so that one pull request can
+  build; a new major version comes on its own.
 - No status check is required besides *Branch name*. A path-filtered
   workflow that does not run never reports, so making one of them required
   would leave PRs that don't touch it waiting forever.
