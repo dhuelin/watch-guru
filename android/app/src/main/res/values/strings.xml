@@ -504,7 +504,7 @@
     <string name="social_share_profile">Share profile</string>
     <string name="social_feed_title">From people you follow</string>
     <string name="social_feed_empty">Nothing yet. When people you follow share what they watch, it shows up here.</string>
-    <string name="social_feed_more_failed">Couldn\'t load more. Try again</string>
+    <string name="list_more_failed">Couldn\'t load more. Try again</string>
     <string name="social_feed_open_title">Open title</string>
     <string name="social_feed_open_profile">Open %1$s\'s profile</string>
     <string name="social_recommend">Recommend</string>

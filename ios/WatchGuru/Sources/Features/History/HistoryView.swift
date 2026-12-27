@@ -80,6 +80,14 @@ struct HistoryView: View {
                                     Label("Delete", systemImage: "trash")
                                 }
                             }
+                            // The next page is asked for a little before the
+                            // end is reached (#408), and again when the rows
+                            // change under a row that stays on screen. In a
+                            // task of its own: this one ends when the row
+                            // scrolls away, and would take the request with it.
+                            .task(id: model.settled) {
+                                if model.nearsTheEnd(event) { Task { await model.loadMore() } }
+                            }
                         }
                     } header: {
                         // The header says how much the day holds, so a screen
@@ -90,6 +98,23 @@ struct HistoryView: View {
                                 "\(day.date.formatted(.dateTime.day().month(.wide).year())), "
                                     + HistoryDays.spokenSummary(day))
                     }
+                }
+
+                switch model.end {
+                case .loading:
+                    Section { ProgressView().frame(maxWidth: .infinity) }
+                        .listRowBackground(Color.clear)
+                case .failed:
+                    // Scrolling no longer asks again once a page has failed,
+                    // so the way on is a button.
+                    Section {
+                        Button("Couldn't load more. Try again") {
+                            Task { await model.loadMore(retry: true) }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                case .more, .complete:
+                    EmptyView()
                 }
             }
             .listStyle(.insetGrouped)

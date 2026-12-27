@@ -59,6 +59,9 @@ enum class HistoryType(val api: WatchHistoryControllerApi.TypeGetHistory?) {
  * Filtering is a fresh request rather than a filter over what is already
  * loaded. The list is paged, so filtering a page would search the last fifty
  * viewings and call it a search of the history.
+ *
+ * The list arrives a page at a time, the next as its last rows come into
+ * view (#408); [HistoryPages] keeps count.
  */
 @OptIn(FlowPreview::class)
 @HiltViewModel
@@ -94,7 +97,29 @@ class HistoryViewModel @Inject constructor(
     private val _services = MutableStateFlow<List<StreamingServiceResponse>>(emptyList())
     val services: StateFlow<List<StreamingServiceResponse>> = _services.asStateFlow()
 
+    /**
+     * An entry the user has deleted but the server has not been told about.
+     *
+     * Deleting waits for the undo snackbar to go: the row disappears at once,
+     * and the call is only made when the snackbar times out, is swiped away,
+     * or the screen is left. Undo then needs no server call at all, which is
+     * the only kind of undo that cannot fail -- re-creating a history entry
+     * after the fact would lose which viewing was the rewatch.
+     */
+    private val _pendingDelete = MutableStateFlow<WatchEventResponse?>(null)
+    val pendingDelete: StateFlow<WatchEventResponse?> = _pendingDelete.asStateFlow()
+
+    /** A delete the server refused, for a one-off snackbar. */
+    private val _deleteFailure = MutableStateFlow<ApiResult.Failure?>(null)
+    val deleteFailure: StateFlow<ApiResult.Failure?> = _deleteFailure.asStateFlow()
+
+    private val pages = HistoryPages()
+
+    /** What the foot of the list shows: nothing, a spinner or a retry. */
+    val end: StateFlow<HistoryEnd> = pages.end
+
     private var loading: Job? = null
+    private var loadingMore: Job? = null
 
     init {
         refresh()
@@ -102,27 +127,75 @@ class HistoryViewModel @Inject constructor(
         watchTheSearchBox()
     }
 
+    /** The first page, as the filters stand now: a pull, a filter, a retry. */
     fun refresh() {
+        val asked = asked()
+        load { pages.first(asked) }
+    }
+
+    /**
+     * The same rows again, as far down as they are loaded, after one of them
+     * was changed.
+     */
+    private fun reload() = load { pages.again() }
+
+    private fun load(read: suspend () -> HistoryPages.Loaded) {
         loading?.cancel()
+        loadingMore?.cancel()
         loading = viewModelScope.launch {
             _events.value = when (val current = _events.value) {
                 is UiState.Content -> UiState.Refreshing(current.value)
+                // A second load while the first is on its way keeps the rows
+                // too: the skeleton would take the search box, and with it
+                // the keyboard, from somebody still typing.
+                is UiState.Refreshing -> current
                 else -> UiState.Loading
             }
-            _events.value = when (
-                val result = repository.history(
-                    from = _range.value.from,
-                    to = _range.value.to,
-                    type = _type.value.api,
-                    serviceId = _serviceId.value,
-                    query = _query.value,
-                )
-            ) {
-                is ApiResult.Success ->
-                    if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
-                is ApiResult.Failure -> UiState.Error(result)
+            when (val loaded = read()) {
+                HistoryPages.Loaded.Done -> show()
+                is HistoryPages.Loaded.Failed -> _events.value = UiState.Error(loaded.failure)
+                HistoryPages.Loaded.Replaced -> Unit
             }
         }
+    }
+
+    /** Called as the last rows come into view. */
+    fun loadMore() = more(retry = false)
+
+    /** The button under a page that failed. */
+    fun retryMore() = more(retry = true)
+
+    private fun more(retry: Boolean) {
+        if (_events.value !is UiState.Content || loadingMore?.isActive == true) return
+        loadingMore = viewModelScope.launch {
+            if (pages.more(retry) && _events.value is UiState.Content) show()
+        }
+    }
+
+    /** One page of the history as it is filtered at this moment. */
+    private fun asked(): HistoryFetch {
+        val range = _range.value
+        val type = _type.value.api
+        val serviceId = _serviceId.value
+        val query = _query.value
+        return { page, size ->
+            repository.history(
+                page = page,
+                size = size,
+                from = range.from,
+                to = range.to,
+                type = type,
+                serviceId = serviceId,
+                query = query,
+            )
+        }
+    }
+
+    /** The loaded rows, without the one whose delete is waiting for its undo. */
+    private fun show() {
+        val hidden = _pendingDelete.value?.id
+        val rows = if (hidden == null) pages.rows else pages.rows.filterNot { it.id == hidden }
+        _events.value = if (rows.isEmpty()) UiState.Empty else UiState.Content(rows)
     }
 
     fun setQuery(query: String) {
@@ -163,25 +236,9 @@ class HistoryViewModel @Inject constructor(
                 watchedAt = watchedAt?.atOffset(OffsetDateTime.now(ZoneId.systemDefault()).offset),
                 serviceId = serviceId,
             )
-            if (result is ApiResult.Success) refresh()
+            if (result is ApiResult.Success) reload()
         }
     }
-
-    /**
-     * An entry the user has deleted but the server has not been told about.
-     *
-     * Deleting waits for the undo snackbar to go: the row disappears at once,
-     * and the call is only made when the snackbar times out, is swiped away,
-     * or the screen is left. Undo then needs no server call at all, which is
-     * the only kind of undo that cannot fail -- re-creating a history entry
-     * after the fact would lose which viewing was the rewatch.
-     */
-    private val _pendingDelete = MutableStateFlow<WatchEventResponse?>(null)
-    val pendingDelete: StateFlow<WatchEventResponse?> = _pendingDelete.asStateFlow()
-
-    /** A delete the server refused, for a one-off snackbar. */
-    private val _deleteFailure = MutableStateFlow<ApiResult.Failure?>(null)
-    val deleteFailure: StateFlow<ApiResult.Failure?> = _deleteFailure.asStateFlow()
 
     /**
      * Hides one entry and offers to bring it back.
@@ -192,16 +249,21 @@ class HistoryViewModel @Inject constructor(
      */
     fun delete(event: WatchEventResponse) {
         commitPendingDelete()
-        val before = (_events.value as? UiState.Content)?.value ?: return
-        _events.value = UiState.Content(before.filterNot { it.id == event.id })
+        if (_events.value !is UiState.Content) return
         _pendingDelete.value = event
+        show()
     }
 
-    /** Brings the hidden entry back; nothing was sent, so nothing to reverse. */
+    /**
+     * Brings the hidden entry back. Nothing was sent, so there is nothing to
+     * reverse and nothing to ask the server: the row is still among the
+     * loaded ones, and the list stays where it was scrolled to.
+     */
     fun undoDelete() {
         _pendingDelete.value ?: return
         _pendingDelete.value = null
-        refresh()
+        // Not over an error page, and a load on its way shows the row itself.
+        if (_events.value is UiState.Content || _events.value is UiState.Empty) show()
     }
 
     /**
@@ -221,11 +283,11 @@ class HistoryViewModel @Inject constructor(
             when (result) {
                 is ApiResult.Success -> {
                     analytics.log(if (event.episodeId == null) UsageEvent.FILM_UNWATCHED else UsageEvent.EPISODE_UNWATCHED)
-                    refresh()
+                    reload()
                 }
                 is ApiResult.Failure -> {
                     _deleteFailure.value = result
-                    refresh()
+                    reload()
                 }
             }
         }

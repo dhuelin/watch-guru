@@ -81,6 +81,9 @@ struct DateRange: Equatable {
 /// Filtering is a fresh request rather than a filter over what is already
 /// loaded. The list is paged, so filtering a page would search the last fifty
 /// viewings and call it a search of the history.
+///
+/// The list arrives a page at a time, the next as its last rows come into
+/// view (#408); `HistoryPages` keeps count.
 @Observable
 @MainActor
 final class HistoryModel {
@@ -100,26 +103,94 @@ final class HistoryModel {
     /// three places, each free to disagree about what "the 14th" means.
     var range = DateRange.anyTime
 
+    /// What the foot of the list shows: nothing, a spinner or a retry.
+    var end: HistoryEnd { pages.end }
+
+    /// Counts the times the rows were set. A row near the end that is still
+    /// on screen then asks for the next page again: nothing would come into
+    /// view to ask.
+    private(set) var settled = 0
+
     private let client: WatchGuruClient
+    private let pages = HistoryPages()
+
+    /// Rows whose delete is on its way: gone from the screen, not yet from
+    /// the loaded rows.
+    @ObservationIgnored private var hidden = Set<Int64>()
+
+    /// The last few rows; drawing one of them asks for the next page.
+    @ObservationIgnored private var nearTheEnd = Set<Int64>()
 
     init(client: WatchGuruClient) {
         self.client = client
     }
 
+    /// The first page, as the filters stand now: opening, a pull, a filter.
     func load() async {
+        refreshing()
+        show(await pages.first(asked()))
+    }
+
+    /// The same rows again, as far down as they are loaded, after one of
+    /// them was changed.
+    private func reload() async {
+        refreshing()
+        show(await pages.again())
+    }
+
+    /// The next page, as the last rows come into view; `retry` is the button
+    /// under a page that failed.
+    func loadMore(retry: Bool = false) async {
+        guard case .content = state else { return }
+        if await pages.more(retry: retry), case .content = state { publish() }
+    }
+
+    /// Whether drawing this row should ask for the next page.
+    func nearsTheEnd(_ event: WatchEventResponse) -> Bool {
+        nearTheEnd.contains(event.id)
+    }
+
+    private func refreshing() {
         if let current = state.value {
             state = .refreshing(current)
         } else {
             state = .loading
         }
+    }
 
-        do {
-            let events = try await client.history(
-                from: range.from, to: range.to,
-                type: type.api, serviceId: serviceId, query: query)
-            state = events.isEmpty ? .empty : .content(events)
-        } catch {
-            state = .failed(error)
+    private func show(_ loaded: HistoryPages.Loaded) {
+        switch loaded {
+        case .done: publish()
+        case .failed(let failure): state = .failed(failure)
+        // A newer load owns the screen.
+        case .replaced: break
+        }
+    }
+
+    /// The loaded rows, without those whose delete is on its way.
+    private func publish() {
+        let rows = hidden.isEmpty ? pages.rows : pages.rows.filter { !hidden.contains($0.id) }
+        nearTheEnd = Set(rows.suffix(HistoryPages.ahead).map(\.id))
+        state = rows.isEmpty ? .empty : .content(rows)
+        settled += 1
+    }
+
+    /// One page of the history as it is filtered at this moment.
+    private func asked() -> HistoryPages.Fetch {
+        let client = client
+        let range = range
+        let kind = type.api
+        let serviceId = serviceId
+        let query = query
+        return { page, size in
+            do {
+                return .success(try await client.history(
+                    page: page, size: size,
+                    from: range.from, to: range.to,
+                    type: kind, serviceId: serviceId, query: query))
+            } catch {
+                return .failure(error)
+            }
         }
     }
 
@@ -146,7 +217,7 @@ final class HistoryModel {
         do {
             _ = try await client.updateWatchEvent(
                 eventId: event.id, watchedAt: watchedAt, serviceId: serviceId)
-            await load()
+            await reload()
         } catch {
             // The list is unchanged, so there is nothing to roll back; the next
             // load will still show the old value, which is the truth.
@@ -160,17 +231,27 @@ final class HistoryModel {
     /// handled server-side, so the reload is what surfaces it rather than
     /// anything guessed here.
     func delete(_ event: WatchEventResponse) async {
-        guard let before = state.value else { return }
-        state = .content(before.filter { $0.id != event.id })
+        guard state.value != nil else { return }
+        // Hidden rather than taken out of the loaded rows: a page that
+        // arrives meanwhile must not bring the row back, and a delete that
+        // fails must find it where it was.
+        hidden.insert(event.id)
+        publish()
 
         do {
             try await client.deleteWatchEvent(eventId: event.id)
             UsageAnalytics.log(event.episodeId == nil ? .filmUnwatched : .episodeUnwatched)
             // Re-read: removing an event can change derived state this list
             // does not show, and a stale list would disagree with the library.
-            await load()
+            await reload()
+            hidden.remove(event.id)
         } catch {
-            state = .content(before)
+            hidden.remove(event.id)
+            switch state {
+            case .content, .refreshing, .empty: publish()
+            // Not over an error page, and a first load shows the row itself.
+            case .loading, .failed: break
+            }
         }
     }
 

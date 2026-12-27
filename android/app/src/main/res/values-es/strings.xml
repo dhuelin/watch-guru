@@ -517,7 +517,7 @@
     <string name="social_share_profile">Compartir perfil</string>
     <string name="social_feed_title">De personas que sigues</string>
     <string name="social_feed_empty">Todavía nada. Cuando las personas que sigues compartan lo que ven, aparecerá aquí.</string>
-    <string name="social_feed_more_failed">No se pudo cargar más. Reintentar</string>
+    <string name="list_more_failed">No se pudo cargar más. Reintentar</string>
     <string name="social_feed_open_title">Abrir título</string>
     <string name="social_feed_open_profile">Abrir el perfil de %1$s</string>
     <string name="social_recommend">Recomendar</string>

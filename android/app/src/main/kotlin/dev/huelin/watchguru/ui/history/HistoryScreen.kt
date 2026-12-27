@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,6 +32,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
@@ -85,6 +87,7 @@ fun HistoryScreen(
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val events by viewModel.events.collectAsStateWithLifecycle()
+    val end by viewModel.end.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val type by viewModel.type.collectAsStateWithLifecycle()
     val serviceId by viewModel.serviceId.collectAsStateWithLifecycle()
@@ -155,6 +158,12 @@ fun HistoryScreen(
                     val days = remember(content) {
                         HistoryDays.group(content, ZoneId.systemDefault())
                     }
+                    // The next page is asked for a little before the end is
+                    // reached (#408), so the list usually just goes on. By
+                    // id, because the rows sit in their days, not in one run.
+                    val nearTheEnd = remember(content) {
+                        content.takeLast(HistoryPages.AHEAD).mapTo(HashSet()) { it.id }
+                    }
 
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
                         item(key = "filters") {
@@ -189,12 +198,37 @@ fun HistoryScreen(
                                 )
                             }
                             items(day.events, key = { it.id }) { event ->
+                                if (event.id in nearTheEnd) {
+                                    // Asked again when a reload ends with
+                                    // these rows still on screen: nothing
+                                    // would come into view to ask.
+                                    LaunchedEffect(content.size, events is UiState.Refreshing) {
+                                        viewModel.loadMore()
+                                    }
+                                }
                                 HistoryRow(
                                     event = event,
                                     onEdit = { editingId = event.id },
                                     onDelete = { viewModel.delete(event) },
                                 )
                             }
+                        }
+                        when (end) {
+                            HistoryEnd.LOADING -> item(key = "more") {
+                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                            // Scrolling no longer asks again once a page has
+                            // failed, so the way on is a button.
+                            HistoryEnd.FAILED -> item(key = "more") {
+                                Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                                    TextButton(onClick = viewModel::retryMore) {
+                                        Text(stringResource(R.string.list_more_failed))
+                                    }
+                                }
+                            }
+                            HistoryEnd.MORE, HistoryEnd.COMPLETE -> Unit
                         }
                     }
                 }

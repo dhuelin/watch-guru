@@ -631,7 +631,7 @@ private fun LazyListScope.feedItems(
                 // the way on is a button.
                 FeedMore.FAILED -> item(key = "feed-more") {
                     Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
-                        TextButton(onClick = onMore) { Text(stringResource(R.string.social_feed_more_failed)) }
+                        TextButton(onClick = onMore) { Text(stringResource(R.string.list_more_failed)) }
                     }
                 }
                 FeedMore.NONE, FeedMore.IDLE -> Unit
