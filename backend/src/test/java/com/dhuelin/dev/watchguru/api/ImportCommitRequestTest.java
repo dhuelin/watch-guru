@@ -13,6 +13,8 @@ import com.dhuelin.dev.watchguru.support.TestAuth;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -38,10 +40,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * What the commit endpoint accepts, and what it turns away.
  *
- * <p>Both cases here came from review. A date can arrive in two shapes because
- * this project's own two generated clients disagree about how to encode one;
- * and a row missing its title id used to reach the writer, where it became a
- * 500 rather than the 400 it always was.
+ * <p>A date can arrive as a date or as a date-time, because this project's own
+ * two generated clients disagree about how to encode one, and the tests on
+ * dates say which shapes are read and that this project's reader is the one
+ * reading them (#528). A row missing its title id used to reach the writer,
+ * where it became a 500 rather than the 400 it always was.
  */
 @WebMvcTest(ImportController.class)
 @Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class,
@@ -190,16 +193,38 @@ class ImportCommitRequestTest {
     }
 
     @Test
-    @DisplayName("what is no date is a 400")
-    void notADate() throws Exception {
+    @DisplayName("spaces around a date are not part of it")
+    void spacesAround() throws Exception {
         signedIn();
 
-        for (String value : List.of("\"tomorrow\"", "\"15.01.2024\"", "\"2024-13-01\"", "20240115", "[2024,1,15]")) {
-            mvc.perform(post("/api/v1/me/imports").with(jwt())
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"rows\":[{\"sourceRef\":\"wg:1\",\"titleId\":7,\"watchedAt\":" + value + "}]}"))
-                    .andExpect(status().isBadRequest());
-        }
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rows":[{"sourceRef":"wg:1","titleId":7,"watchedAt":" 2024-01-15 "},
+                                         {"sourceRef":"wg:2","titleId":8,"watchedAt":" 2024-01-15T00:00:00.000Z "}]}
+                                """))
+                .andExpect(status().isOk());
+
+        assertThat(committedRows()).hasSize(2)
+                .allSatisfy(row -> assertThat(row.row().watchedAt()).isEqualTo(LocalDate.of(2024, 1, 15)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("what is no date is a 400")
+    @ValueSource(strings = {
+            "\"tomorrow\"", "\"15.01.2024\"", "\"2024-13-01\"", "\"2023-02-29\"",
+            // A date-time whose offset has no colon, which RFC 3339 asks for.
+            "\"2024-01-15T00:00:00+0200\"",
+            // Not strings: Jackson's own reader took a number for days since
+            // 1970 and an array for year, month and day.
+            "20240115", "[2024,1,15]", "[]", "true"})
+    void notADate(String value) throws Exception {
+        signedIn();
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rows\":[{\"sourceRef\":\"wg:1\",\"titleId\":7,\"watchedAt\":" + value + "}]}"))
+                .andExpect(status().isBadRequest());
 
         verify(imports, never()).commit(any(), any());
     }

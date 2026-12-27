@@ -254,11 +254,15 @@ class OpenApiSpecTest {
             System.out.println("Wrote " + SPEC.toAbsolutePath());
         }
 
+        // The documents, not their bytes: the order of an object's members
+        // means nothing in JSON, and it moves with the library that writes
+        // the document (springdoc 3.3 puts a server's description before its
+        // url). What an endpoint takes and gives is all compared.
         String committed = Files.readString(SPEC, StandardCharsets.UTF_8);
-        assertThat(rendered)
+        assertThat(json.readTree(committed))
                 .as("openapi.json is stale. Regenerate with: "
                         + "./mvnw test -Dtest=OpenApiSpecTest -Dopenapi.write=true")
-                .isEqualTo(committed);
+                .isEqualTo(generated);
     }
 
     @Test
