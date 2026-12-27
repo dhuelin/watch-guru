@@ -213,8 +213,10 @@ class TraktSyncIntegrationTest {
         LinkedStreamingAccount after = reload(account);
         assertThat(after.getLastSyncCursor()).isNotBlank();
         assertThat(after.getLastSyncAt()).isNotNull();
-        assertThat(Instant.parse(after.getLastSyncCursor()))
-                .isBefore(Instant.parse("2026-09-11T20:00:00Z"));
+        TraktCursor cursor = TraktCursor.parse(after.getLastSyncCursor());
+        // A minute before the newest viewing, and nothing older left to read.
+        assertThat(cursor.from()).isEqualTo(Instant.parse("2026-09-11T18:59:00Z"));
+        assertThat(cursor.older()).isNull();
     }
 
     @Test
@@ -240,7 +242,7 @@ class TraktSyncIntegrationTest {
     @DisplayName("an expired authorisation is reported as needing a reconnect")
     void reportsExpiredAccess() {
         LinkedStreamingAccount account = connect();
-        when(trakt.history(any(), any(), anyInt()))
+        when(trakt.history(any(), any(), any(), anyInt()))
                 .thenThrow(new TraktException("Trakt refused reading history with 401", true));
 
         assertThat(sync.sync(account)).isEmpty();
@@ -261,7 +263,7 @@ class TraktSyncIntegrationTest {
 
         assertThat(sync.sync(account)).isPresent();
 
-        verify(trakt).history(eq("access-token-2"), any(), eq(1));
+        verify(trakt).history(eq("access-token-2"), any(), any(), eq(1));
         // The pair Trakt issued is the one stored: the old refresh token is spent.
         assertThat(connections.accessTokenFor(reload(account))).contains("access-token-2");
         verify(trakt, times(1)).refresh(any(), any());
@@ -277,7 +279,7 @@ class TraktSyncIntegrationTest {
 
         assertThat(sync.sync(account)).isPresent();
 
-        verify(trakt).history(eq("access-token-1"), any(), eq(1));
+        verify(trakt).history(eq("access-token-1"), any(), any(), eq(1));
         assertThat(reload(account).getStatus()).isEqualTo(LinkStatus.CONNECTED);
         assertThat(reload(account).getLastSyncError()).isNull();
     }
@@ -294,7 +296,7 @@ class TraktSyncIntegrationTest {
 
         assertThat(reload(account).getLastSyncError())
                 .contains("could not be reached").doesNotContain("Connect Trakt again");
-        verify(trakt, never()).history(any(), any(), anyInt());
+        verify(trakt, never()).history(any(), any(), any(), anyInt());
     }
 
     @Test
@@ -309,7 +311,7 @@ class TraktSyncIntegrationTest {
         LinkedStreamingAccount after = reload(account);
         assertThat(after.getStatus()).isEqualTo(LinkStatus.ERROR);
         assertThat(after.getLastSyncError()).contains("could not be reached").doesNotContain("Connect Trakt again");
-        verify(trakt, never()).history(any(), any(), anyInt());
+        verify(trakt, never()).history(any(), any(), any(), anyInt());
 
         // Trakt is back: the same refresh token still renews, with no reconnect.
         reset(trakt);
@@ -358,7 +360,7 @@ class TraktSyncIntegrationTest {
 
         assertThat(sync.sync(reload(account))).isEmpty();
 
-        verify(trakt, never()).history(any(), any(), anyInt());
+        verify(trakt, never()).history(any(), any(), any(), anyInt());
     }
 
     /** Authorises through the real state and credential paths, with Trakt stubbed. */
@@ -377,7 +379,7 @@ class TraktSyncIntegrationTest {
     }
 
     private void givenHistory(TraktResponses.HistoryItem... items) {
-        when(trakt.history(any(), any(), eq(1)))
+        when(trakt.history(any(), any(), any(), eq(1)))
                 .thenReturn(new TraktResponses.HistoryPage(List.of(items), 1, 1));
     }
 

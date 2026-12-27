@@ -23,7 +23,8 @@ class TraktPropertiesTest {
 
     private static TraktProperties with(String baseUrl, String authBaseUrl, String authorizeUrl) {
         return new TraktProperties("id", "secret", baseUrl, authBaseUrl, authorizeUrl, "", 100, 20,
-                Duration.ofMinutes(10), Duration.ofSeconds(5), Duration.ofSeconds(15), "watchguru://trakt/callback");
+                Duration.ofMinutes(10), Duration.ofSeconds(5), Duration.ofSeconds(15), "watchguru://trakt/callback",
+                200, Duration.ofSeconds(1), Duration.ofHours(24));
     }
 
     @Test

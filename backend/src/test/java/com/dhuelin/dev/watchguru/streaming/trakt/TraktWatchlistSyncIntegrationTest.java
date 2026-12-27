@@ -97,7 +97,7 @@ class TraktWatchlistSyncIntegrationTest {
         watched = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Heat " + seed));
 
         watchlistSync.setWriteIntervalForTests(Duration.ZERO);
-        when(trakt.history(any(), any(), anyInt()))
+        when(trakt.history(any(), any(), any(), anyInt()))
                 .thenReturn(new TraktResponses.HistoryPage(List.of(), 1, 1));
         when(trakt.addToWatchlist(any(), any())).thenReturn(new TraktResponses.WatchlistChangeResult(null));
         when(trakt.removeFromWatchlist(any(), any())).thenReturn(new TraktResponses.WatchlistChangeResult(null));
@@ -273,7 +273,7 @@ class TraktWatchlistSyncIntegrationTest {
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         AtomicInteger historyReads = new AtomicInteger();
-        when(trakt.history(any(), any(), anyInt())).thenAnswer(invocation -> {
+        when(trakt.history(any(), any(), any(), anyInt())).thenAnswer(invocation -> {
             if (historyReads.incrementAndGet() == 1) {
                 entered.countDown();
                 release.await(10, TimeUnit.SECONDS);
@@ -309,7 +309,7 @@ class TraktWatchlistSyncIntegrationTest {
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         AtomicInteger historyReads = new AtomicInteger();
-        when(trakt.history(any(), any(), anyInt())).thenAnswer(invocation -> {
+        when(trakt.history(any(), any(), any(), anyInt())).thenAnswer(invocation -> {
             if (historyReads.incrementAndGet() == 1) {
                 entered.countDown();
                 release.await(10, TimeUnit.SECONDS);

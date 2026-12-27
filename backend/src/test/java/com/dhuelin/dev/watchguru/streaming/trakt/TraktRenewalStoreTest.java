@@ -49,7 +49,8 @@ class TraktRenewalStoreTest {
     void setUp() {
         TraktProperties properties = new TraktProperties("id", "secret", "", "", "",
                 "https://api.watch-guru.test/api/v1/streaming/trakt/callback", 100, 20,
-                Duration.ofMinutes(10), Duration.ofSeconds(5), Duration.ofSeconds(15), "watchguru://trakt/callback");
+                Duration.ofMinutes(10), Duration.ofSeconds(5), Duration.ofSeconds(15), "watchguru://trakt/callback",
+                200, Duration.ofSeconds(1), Duration.ofHours(24));
         connections = new TraktConnectionService(
                 mock(LinkedStreamingAccountRepository.class), mock(StreamingServiceRepository.class),
                 mock(AppUserRepository.class), mock(OAuthStateService.class), credentials, trakt, properties,

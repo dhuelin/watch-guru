@@ -76,7 +76,7 @@ public class ResilientCaller {
                     // healthy upstream behaviour.
                     sample.stop(timer(operation, "error"));
                     count(operation, "not_retryable");
-                    throw wrap(operation, e);
+                    throw wrap(operation, e, false);
                 }
                 if (lastAttempt) {
                     break;
@@ -90,7 +90,7 @@ public class ResilientCaller {
                     sleeper.sleep(backoff);
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
-                    throw new MetadataProviderException("TMDB " + operation + " interrupted", interrupted);
+                    throw new MetadataProviderException("TMDB " + operation + " interrupted", interrupted, true);
                 }
             }
         }
@@ -98,14 +98,20 @@ public class ResilientCaller {
         circuitBreaker.recordFailure();
         sample.stop(timer(operation, "failure"));
         count(operation, "exhausted");
-        throw wrap(operation, lastError);
+        // Every attempt failed in a way worth retrying (not reached, 429,
+        // 5xx): the upstream gave no answer, and may give one later.
+        throw wrap(operation, lastError, true);
     }
 
-    private static MetadataProviderException wrap(String operation, Throwable error) {
+    /**
+     * @param temporary whether the upstream gave no answer, as opposed to one
+     *                  that asking again will not change
+     */
+    private static MetadataProviderException wrap(String operation, Throwable error, boolean temporary) {
         if (error instanceof MetadataProviderException already) {
             return already;
         }
-        return new MetadataProviderException("TMDB " + operation + " request failed", error);
+        return new MetadataProviderException("TMDB " + operation + " request failed", error, temporary);
     }
 
     private Timer timer(String operation, String outcome) {

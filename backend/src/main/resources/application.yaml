@@ -194,12 +194,19 @@ watch-guru:
     # Must match the registration exactly. Empty means public-base-url above
     # plus /api/v1/streaming/trakt/callback.
     redirect-uri: ${WATCH_GURU_TRAKT_REDIRECT_URI:}
-    # Trakt allows up to 1000 per page; smaller pages mean a failure loses less
+    # Trakt allows up to 250 per page; smaller pages mean a failure loses less
     # and the cursor advances more often.
     page-size: 100
-    # Pages one run may read. A first sync of a decade is tens of thousands of
-    # items; the cursor makes the next run continue where this one stopped.
+    # A sync reads in rounds: up to max-pages pages and 25 lookups at the
+    # catalogue provider, then it writes down how far it got and pauses. A
+    # first sync of a decade is tens of thousands of items; what max-rounds
+    # does not reach is where the next sync carries on (#410).
     max-pages: 20
+    max-rounds: 200
+    round-pause: 1s
+    # How long a sync waits at a title the catalogue provider cannot be
+    # reached for, before it gives the title up as not matched and reads on.
+    catalogue-wait: 24h
     state-ttl: 10m
     # Where the browser callback hands the code to the app, which finishes the
     # flow with its own session. Both apps register this scheme.

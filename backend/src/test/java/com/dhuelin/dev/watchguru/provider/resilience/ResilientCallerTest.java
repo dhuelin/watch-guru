@@ -124,6 +124,29 @@ class ResilientCallerTest {
     }
 
     @Test
+    @DisplayName("a failure says whether asking again later can go differently")
+    void failuresSayWhetherTheyAreTemporary() {
+        // An answer: asking again gets the same.
+        assertThatThrownBy(() -> caller.call("detail", () -> {
+            throw HttpClientErrorException.create(
+                    HttpStatus.NOT_FOUND, "Not Found", new HttpHeaders(), new byte[0], null);
+        })).isInstanceOfSatisfying(MetadataProviderException.class,
+                e -> assertThat(e.isTemporary()).isFalse());
+
+        // No answer, three times over; and then not even asked.
+        for (int i = 0; i < 3; i++) {
+            assertThatThrownBy(() -> caller.call("detail", () -> {
+                throw serverError();
+            })).isInstanceOfSatisfying(MetadataProviderException.class,
+                    e -> assertThat(e.isTemporary()).isTrue());
+        }
+        assertThat(breaker.state()).isEqualTo(CircuitBreaker.State.OPEN);
+        assertThatThrownBy(() -> caller.call("detail", () -> "never asked"))
+                .isInstanceOfSatisfying(MetadataProviderException.class,
+                        e -> assertThat(e.isTemporary()).isTrue());
+    }
+
+    @Test
     @DisplayName("exhausted retries count as one circuit failure, not one per attempt")
     void exhaustedRetriesCountOnce() {
         for (int i = 0; i < 2; i++) {

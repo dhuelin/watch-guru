@@ -42,10 +42,44 @@ ever stored, so it is stored the way one should be:
 3. History starts arriving within a couple of hours, or immediately if you tap
    **Sync now**.
 
-The first sync reaches back through your history in bounded runs rather than
-one enormous read: each run reads a fixed number of pages and moves a cursor,
-and the next run continues from there. A long history therefore fills in over
-several runs instead of holding one connection open for minutes.
+The first sync brings the whole history, newest first, however long it is.
+It is read in rounds rather than as one enormous read: a round reads up to
+twenty pages and looks up to 25 titles up that the catalogue has never held,
+writes down how far it got, pauses a second and goes on. **Sync now** answers
+after the first round and leaves the rest to a run in the background, which
+the screen shows as syncing; the library fills from the most recent viewing
+backwards.
+
+How the history is read, for whoever changes it (#410):
+
+- **Backwards in time, not by page number.** Trakt gives history newest first
+  and counts its pages from the newest entry, so "page 7" means something else
+  as soon as a viewing is added or removed. The sync asks for the first page
+  up to an instant (`end_at`) and moves that instant down. Only when more
+  viewings share one second than fit on a page (a whole series ticked at once)
+  does it count pages, within that second. The instant asked for is one second
+  past the oldest viewing read, so nothing is missed whether Trakt counts its
+  upper limit in or out; what is read twice is recognised by its Trakt id.
+- **Two places are kept**, in `linked_streaming_account.last_sync_cursor`:
+  where the next sync asks for what is new (a minute before the newest viewing
+  read), and the older stretch that is still to read, if a run stopped
+  part-way. A run that is cut off (a deploy, Trakt's rate limit) is carried on
+  from there. A link from before this (a bare instant in that column) reads
+  the older part of its history once more, because those links read at most
+  their newest 2,000 viewings; what they had is recognised and not written
+  twice.
+- **Out of lookups** a round stops at the first title it could not look up,
+  and the next round reads from there. One budget a round, not one a viewing.
+- **The catalogue provider down** is not "this title does not exist". The
+  sync stops at the first viewing whose title could not be looked up because
+  the provider gave no answer (no connection, a time-out, a 429, a 5xx), says
+  so on the connection, and tries again with the next sync. What is newer has
+  been read by then, and new viewings keep arriving; only what is older waits.
+  After 24 hours (`watch-guru.trakt.catalogue-wait`) the title is reported as
+  not matched and the sync reads on. An answer that is a failure (a 404) is
+  reported at once and not waited for.
+- **Limits** (Trakt, June 2026): at most 250 entries a page, whatever is asked
+  for, and 1,000 reads per user in five minutes. A round is twenty reads.
 
 ## What gets recorded
 
@@ -60,7 +94,8 @@ several runs instead of holding one connection open for minutes.
   writes nothing twice while a genuine second viewing still counts.
 - **Nothing is guessed at.** A title this catalogue has never held is looked up
   once with the metadata provider, and if it still cannot be placed it is named
-  on the connection rather than dropped.
+  on the connection rather than dropped. If the provider cannot be reached,
+  the sync waits for it (see above) instead of calling the title unknown.
 
 ## Syncing the Watchlist both ways
 
@@ -128,6 +163,11 @@ is already Watching or Watched here when the lists are compared.
 Trakt's authorisations expire, and a token that can no longer be renewed shows
 as *Trakt access has expired* with a Connect button — reconnecting keeps the
 cursor, so it resumes rather than re-reading everything.
+
+*There is more history to read; the next sync carries on* means a run used all
+its rounds (200) on a very long history. *The catalogue could not be reached
+for …* means the sync is waiting at that title, as described under Setting it
+up; nothing needs doing.
 
 Anybody who connected before Trakt moved its sign-in sees this once: Trakt's
 guide says "Refresh tokens issued before the recent authentication migration

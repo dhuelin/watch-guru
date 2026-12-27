@@ -13,6 +13,7 @@ import org.springframework.web.client.RestClient;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -50,7 +51,7 @@ class TraktClientTest {
         TraktProperties properties = new TraktProperties(
                 "test-client", "test-secret", API, authBaseUrl, authBaseUrl + "/oauth/authorize", "",
                 100, 20, Duration.ofMinutes(10), Duration.ofSeconds(5), Duration.ofSeconds(15),
-                "watchguru://trakt/callback");
+                "watchguru://trakt/callback", 200, Duration.ofSeconds(1), Duration.ofHours(24));
         // As TraktClientConfig builds it: based on the API host, with the
         // headers that name the application on every call.
         RestClient.Builder builder = RestClient.builder()
@@ -115,7 +116,43 @@ class TraktClientTest {
                 .andExpect(header("Authorization", "Bearer access-1"))
                 .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
 
-        assertThat(client.history("access-1", null, 1).items()).isEmpty();
+        assertThat(client.history("access-1", null, null, 1).items()).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("history is asked for between two instants, and Trakt's page count is passed on")
+    void readsAStretchOfHistory() {
+        server.expect(requestTo(API + "/sync/history?page=2&limit=100"
+                        + "&start_at=2020-01-01T00:00:00Z&end_at=2024-05-01T10:00:01Z"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON)
+                        .header("X-Pagination-Page-Count", "7"));
+
+        TraktResponses.HistoryPage page = client.history("access-1",
+                Instant.parse("2020-01-01T00:00:00Z"), Instant.parse("2024-05-01T10:00:01Z"), 2);
+
+        assertThat(page.pageCount()).isEqualTo(7);
+        assertThat(page.hasMore()).isTrue();
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("an answer without a page count is not taken for the last page")
+    void missingPageCountIsNotTheLastPage() {
+        server.expect(requestTo(API + "/sync/history?page=1&limit=100"))
+                .andRespond(withSuccess("""
+                        [{"id": 1, "watched_at": "2024-05-01T10:00:00.000Z", "action": "scrobble",
+                          "type": "movie", "movie": {"title": "Heat", "year": 1995, "ids": {"trakt": 1}}}]
+                        """, MediaType.APPLICATION_JSON));
+
+        TraktResponses.HistoryPage page = client.history("access-1", null, null, 1);
+
+        // A long history must not end after its first page because a header
+        // went missing; the sync reads on until a page comes back empty.
+        assertThat(page.items()).hasSize(1);
+        assertThat(page.hasMore()).isTrue();
+        assertThat(new TraktResponses.HistoryPage(List.of(), 2, 0).hasMore()).isFalse();
         server.verify();
     }
 

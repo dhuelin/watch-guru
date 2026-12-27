@@ -114,6 +114,36 @@ class CatalogServiceResilienceTest {
     }
 
     @Test
+    @DisplayName("a caller that needs the title as it is now is told when the provider could not be reached")
+    void staleTitleIsNotServedToACallerThatNeedsItWhole() {
+        Title stale = new Title(1396L, TitleType.TV_SERIES, "Breaking Bad");
+        stale.setDetailFetchedAt(Instant.now().minus(30, ChronoUnit.DAYS));
+        when(titles.findByTmdbIdAndTitleType(1396L, TitleType.TV_SERIES)).thenReturn(Optional.of(stale));
+        when(provider.fetchDetail(any(), anyLong(), any()))
+                .thenThrow(new UpstreamUnavailableException("circuit open"));
+
+        // A sync looking for an episode that aired today: "the series has no
+        // such episode" is not known, and must not be what it hears.
+        assertThatThrownBy(() -> catalog.importTitleOrFail(TitleType.TV_SERIES, 1396L))
+                .isInstanceOfSatisfying(MetadataProviderException.class,
+                        e -> assertThat(e.isTemporary()).isTrue());
+    }
+
+    @Test
+    @DisplayName("an answer that is a failure still serves the older copy, to that caller too")
+    void staleTitleIsServedAfterARealAnswer() {
+        Title stale = new Title(1396L, TitleType.TV_SERIES, "Breaking Bad");
+        stale.setDetailFetchedAt(Instant.now().minus(30, ChronoUnit.DAYS));
+        when(titles.findByTmdbIdAndTitleType(1396L, TitleType.TV_SERIES)).thenReturn(Optional.of(stale));
+        when(provider.fetchDetail(any(), anyLong(), any()))
+                .thenThrow(new MetadataProviderException("TMDB detail request failed: 404"));
+
+        // Gone from TMDB: asking again gets the same, so what is held is all
+        // there will ever be.
+        assertThat(catalog.importTitleOrFail(TitleType.TV_SERIES, 1396L)).isSameAs(stale);
+    }
+
+    @Test
     @DisplayName("a title we have never seen still fails when the provider is down")
     void unknownTitleStillFails() {
         when(titles.findByTmdbIdAndTitleType(anyLong(), any())).thenReturn(Optional.empty());
