@@ -18,6 +18,9 @@ import dev.huelin.watchguru.di.NetworkModule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -72,7 +75,7 @@ class OfflineRepositoryTest {
         }
     }
 
-    private class History(private val server: Server) : WatchHistoryControllerApi by unused() {
+    private class History(private val server: Server) : WatchHistoryControllerApi by unused<WatchHistoryControllerApi>() {
         override suspend fun logEpisodeWatched(logEpisodeWatched: LogEpisodeWatched): Response<WatchEventResponse> =
             server.respond("mark ${logEpisodeWatched.episodeId}") {
                 server.marks += logEpisodeWatched
@@ -95,7 +98,7 @@ class OfflineRepositoryTest {
         }
     }
 
-    private class Watchlist(private val server: Server) : WatchlistControllerApi by unused() {
+    private class Watchlist(private val server: Server) : WatchlistControllerApi by unused<WatchlistControllerApi>() {
         override suspend fun updateWatchlistItem(
             itemId: Long,
             updateWatchlistItem: UpdateWatchlistItem,
@@ -375,6 +378,23 @@ class OfflineRepositoryTest {
         assertEquals(Written.Queued, written)
         assertEquals(WRITE_PATIENCE_MS, testScheduler.currentTime)
         assertEquals(listOf(1L, 2L), queue.pending().map { it.id })
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a change outlives the screen it was made on`() = runTest {
+        // Marked, and straight back to the list: the screen's own work is
+        // cancelled while the change still waits for an answer. It must end
+        // up sent or kept, never neither.
+        server.stalled = true
+        val screen = launch { repository.unmarkEpisode(1) }
+        runCurrent()
+
+        screen.cancel()
+        advanceUntilIdle()
+
+        assertEquals(listOf(1L), queue.pending().map { it.id })
+        assertEquals(1, repository.pending.value)
     }
 
     private suspend fun upNextIds(): List<Long> =

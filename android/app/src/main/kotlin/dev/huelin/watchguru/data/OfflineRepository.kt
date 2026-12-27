@@ -14,6 +14,7 @@ import dev.huelin.watchguru.data.offline.SnapshotCache
 import dev.huelin.watchguru.data.offline.SyncEngine
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -429,6 +430,12 @@ class OfflineRepository(
     /**
      * One change, in its turn.
      *
+     * Not cancelled with its caller: a change is made on a screen, and the
+     * screen may be gone a moment later (marked, then straight back to the
+     * list). Waiting for the turn made that moment longer, and a change
+     * dropped half-way would be neither sent nor kept. It always ends, since
+     * every call in it has a time limit.
+     *
      * @param build the change as the queue keeps it, should it have to wait
      * @param send the call that makes it. Not made at all while older changes
      *   wait and cannot be sent: this one then waits behind them.
@@ -437,22 +444,25 @@ class OfflineRepository(
         usage: List<UsageEvent>,
         build: (Long) -> PendingMutation,
         send: suspend () -> ApiResult<*>,
-    ): Written = turn.withLock {
-        if (queue.pending().isNotEmpty()) {
-            drain()
-            if (queue.pending().isNotEmpty()) return@withLock queued(usage, build)
-        }
-        when (val result = patient(send)) {
-            is ApiResult.Success -> {
-                onWrite()
-                usage.forEach(onUsage)
-                Written.Sent
+    ): Written = withContext(NonCancellable) {
+        turn.withLock {
+            if (queue.pending().isNotEmpty()) {
+                drain()
+                if (queue.pending().isNotEmpty()) return@withLock queued(usage, build)
             }
-            is ApiResult.Failure.Offline -> queued(usage, build)
-            // Anything the server actually answered is a real failure. Queueing
-            // a rejected change would replay it later and reject it again, and
-            // nothing local changed, so nothing needs redrawing.
-            is ApiResult.Failure -> Written.Failed(result)
+            when (val result = patient(send)) {
+                is ApiResult.Success -> {
+                    onWrite()
+                    usage.forEach(onUsage)
+                    Written.Sent
+                }
+                is ApiResult.Failure.Offline -> queued(usage, build)
+                // Anything the server actually answered is a real failure.
+                // Queueing a rejected change would replay it later and reject
+                // it again, and nothing local changed, so nothing needs
+                // redrawing.
+                is ApiResult.Failure -> Written.Failed(result)
+            }
         }
     }
 
@@ -471,7 +481,7 @@ class OfflineRepository(
      * because every change can be sent twice to the same end, which is what
      * the queue relies on anyway.
      */
-    private suspend fun <T> patient(call: suspend () -> ApiResult<T>): ApiResult<T> =
+    private suspend fun patient(call: suspend () -> ApiResult<*>): ApiResult<*> =
         withTimeoutOrNull(WRITE_PATIENCE_MS) { call() } ?: ApiResult.Failure.Offline
 
     private suspend fun replay(mutation: PendingMutation): ApiResult<*> = when (mutation) {
