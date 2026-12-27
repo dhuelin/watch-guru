@@ -78,7 +78,10 @@ public class MediaServerWebhookService {
     public enum Outcome {
         /** A watch event was written. */
         RECORDED,
-        /** Already recorded: a replayed or repeated delivery. */
+        /**
+         * Already recorded: a replayed or repeated delivery, or a viewing that
+         * another source had here first (#409).
+         */
         DUPLICATE,
         /** Not a watch, not a film or episode, or not this user's viewing. */
         IGNORED,

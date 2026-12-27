@@ -50,8 +50,11 @@ public final class TraktHistory {
      * <p>Trakt's own id for the history entry, which is unique for ever and
      * distinct across rewatches. Nothing has to be inferred from dates here,
      * unlike Plex: syncing the same window twice writes nothing the second
-     * time, and a genuine second viewing of the same episode an hour later is
-     * still a second entry with its own id.
+     * time, and a genuine second viewing of the same episode is still a
+     * second entry with its own id. Whether that second entry is recorded is
+     * decided on the viewing, not on the id: two entries within half a day
+     * are one viewing here (two scrobblers on one Trakt account are a known
+     * source of double plays), see {@code SameViewing} (#409).
      */
     public static String originRef(long historyId) {
         return "trakt:" + historyId;

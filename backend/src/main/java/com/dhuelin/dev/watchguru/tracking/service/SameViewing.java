@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Tells whether a viewing that a sync or an import reports is one that is
@@ -18,30 +20,37 @@ import java.time.Instant;
  * by hand. Recorded each time, the second and third count as rewatches, and
  * watch time, statistics and the Friends feed double.
  *
- * <p>Two rules, decided on what was watched and when, never on who says so:
+ * <p>Decided on what was watched and when, never on who says so.
+ *
+ * <p><b>A linked service</b> (a webhook, a sync) reports viewings with a
+ * time, and goes on reporting:
  * <ol>
  *   <li><b>The same viewing, reported twice.</b> A viewing of the same episode
  *   or film within {@link #WINDOW} of the reported one is the same viewing,
- *   whoever recorded it. A file's row has a day and no time, and its day can
- *   be one off (see {@link #DAY_WINDOW}), so for a row it is anything from
- *   the day before to the day after.</li>
+ *   whoever recorded it.</li>
  *   <li><b>History about what is already marked.</b> When another source (the
  *   person by hand, a file, another linked service) marked the episode or
  *   film watched here <em>at or after</em> the reported time, the report is
  *   history about something already marked, and adds nothing: a person ticks
- *   an episode after watching it, often days later, and an import or a first
- *   sync replays years that were marked long ago, under dates of their own.
- *   A viewing reported for a time <em>after</em> the mark was made is news,
- *   and is recorded as the rewatch it is.</li>
+ *   an episode after watching it, often days later, and a first sync replays
+ *   years that were marked long ago, under dates of their own. A viewing
+ *   reported for a time <em>after</em> the mark was made is news, and is
+ *   recorded as the rewatch it is.</li>
  * </ol>
+ *
+ * <p><b>A file</b> is history, all of it, and its dates are often not the
+ * time of a viewing: the day a film was rated, the day an episode was ticked
+ * in another tracker, a day in UTC, or no date at all. So a file only fills
+ * gaps: a row adds a viewing where no other source has one. Rows of one
+ * tracker are left to themselves, as they always were: each is a viewing, and
+ * the same row twice is caught by its reference.
  *
  * <p>So history from a second source fills gaps, as a Plex "Full sync" has
  * always done (#187), and only one source's own history keeps the rewatches
- * in it. What that gives up is a rewatch from before the second source was
- * connected, which only that source knows: two sources that both bring
- * history for one episode cannot be told apart from one viewing noted twice
- * under different dates (ticked late, marked "on release day", a day the
- * file shifted), and doubled statistics are the worse mistake.
+ * in it. What that gives up is a rewatch which only the second source knows
+ * and which is not news: two sources that both bring history for one episode
+ * cannot be told apart from one viewing noted twice under different dates,
+ * and doubled statistics are the worse mistake.
  *
  * <p>Only for what a sync or an import brings. What a person logs by hand is
  * always recorded: that is their word, not a report to be weighed.
@@ -50,26 +59,21 @@ import java.time.Instant;
 public class SameViewing {
 
     /**
-     * How far apart two reports of one viewing can be when both have a time.
-     * One source stamps the start and another the end, and a check-in can be
-     * made hours later; a real second viewing within half a day is the rare
-     * case this trades away, as the per-day reference of a media server
-     * already does.
+     * How far apart two reports of one viewing can be. One source stamps the
+     * start and another the end, and a check-in can be made hours later; a
+     * real second viewing within half a day is the rare case this trades
+     * away, as the per-day reference of a media server already does.
      */
     public static final Duration WINDOW = Duration.ofHours(12);
 
-    /**
-     * The same for a file's row, counted from midday of its day: the day
-     * before, the day itself and the day after. A file's day is not always
-     * the day the person watched. TV Time writes an instant that is read as a
-     * day in UTC, which is tomorrow for an evening in the Americas and
-     * yesterday for a morning in the Pacific; and an episode that ended near
-     * midnight is ticked on the next day.
-     */
-    public static final Duration DAY_WINDOW = Duration.ofHours(36);
-
     /** Stands for "no linked service" where one is compared: no service has this id. */
     private static final long NO_SERVICE = -1L;
+
+    /** The tracker a file's reference starts with: {@code tvtime:}, {@code letterboxd:} ... */
+    private static final Pattern TRACKER = Pattern.compile("^([a-z0-9-]+):");
+
+    /** A pattern no reference fits, for a row whose reference names no tracker. */
+    private static final String NO_ROWS = "";
 
     private final WatchEventRepository watchEvents;
 
@@ -78,33 +82,46 @@ public class SameViewing {
     }
 
     /**
-     * For a report with a time, from a linked service: a webhook, a sync.
+     * For a viewing that a linked service reports: a webhook, a sync.
      *
      * @param episodeId the episode, or null for a film
      * @param watchedAt when the reported viewing happened; null means now
      * @param serviceId the linked service that reports it
      */
     public boolean reported(Long userId, Long titleId, Long episodeId, Instant watchedAt, Long serviceId) {
-        return recorded(userId, titleId, episodeId, watchedAt == null ? Instant.now() : watchedAt,
-                WatchOrigin.STREAMING_SYNC, serviceId == null ? NO_SERVICE : serviceId, WINDOW);
+        Instant at = watchedAt == null ? Instant.now() : watchedAt;
+        Instant from = at.minus(WINDOW);
+        Instant to = at.plus(WINDOW);
+        long service = serviceId == null ? NO_SERVICE : serviceId;
+        return episodeId != null
+                ? watchEvents.episodeViewingRecorded(userId, titleId, episodeId, from, to, at,
+                        WatchOrigin.STREAMING_SYNC, service)
+                : watchEvents.filmViewingRecorded(userId, titleId, from, to, at,
+                        WatchOrigin.STREAMING_SYNC, service);
     }
 
     /**
-     * For a file's row, which knows a day.
+     * For a file's row: whether another source already has a viewing of the
+     * episode or film.
      *
      * @param episodeId the episode, or null for a film
-     * @param midday    midday of the row's day, where the person lives
+     * @param sourceRef the row's reference, which starts with its tracker
      */
-    public boolean inAFile(Long userId, Long titleId, Long episodeId, Instant midday) {
-        return recorded(userId, titleId, episodeId, midday, WatchOrigin.FILE_IMPORT, NO_SERVICE, DAY_WINDOW);
+    public boolean inAFile(Long userId, Long titleId, Long episodeId, String sourceRef) {
+        String ownRows = ownRows(sourceRef);
+        return episodeId != null
+                ? watchEvents.episodeHeldByAnotherSource(userId, titleId, episodeId, WatchOrigin.FILE_IMPORT, ownRows)
+                : watchEvents.filmHeldByAnotherSource(userId, titleId, WatchOrigin.FILE_IMPORT, ownRows);
     }
 
-    private boolean recorded(Long userId, Long titleId, Long episodeId, Instant at, WatchOrigin origin,
-                             long serviceId, Duration window) {
-        Instant from = at.minus(window);
-        Instant to = at.plus(window);
-        return episodeId != null
-                ? watchEvents.episodeViewingRecorded(userId, titleId, episodeId, from, to, at, origin, serviceId)
-                : watchEvents.filmViewingRecorded(userId, titleId, from, to, at, origin, serviceId);
+    /**
+     * The LIKE pattern for the references of the tracker this row came from.
+     * The tracker's name holds nothing LIKE reads as a wildcard. A reference
+     * that names no tracker has no rows of its own, so every viewing from a
+     * file counts as another source's.
+     */
+    static String ownRows(String sourceRef) {
+        Matcher tracker = sourceRef == null ? null : TRACKER.matcher(sourceRef);
+        return tracker != null && tracker.find() ? tracker.group(1) + ":%" : NO_ROWS;
     }
 }

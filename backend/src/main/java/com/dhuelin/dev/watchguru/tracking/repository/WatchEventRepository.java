@@ -272,9 +272,9 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
                                        @Param("refs") Collection<String> refs);
 
     /**
-     * Whether a reported viewing of an episode is already recorded (#409):
-     * one within the window, or a mark by another source made at or after
-     * it. See {@code SameViewing} for the two rules.
+     * Whether a viewing of an episode that a linked service reports is
+     * already recorded (#409): one within the window, or a mark by another
+     * source made at or after it. See {@code SameViewing} for the two rules.
      *
      * <p>Another source is another kind of source, or another linked
      * service: a viewing with no service (by hand, from a file) never equals
@@ -314,6 +314,33 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
                                 @Param("from") Instant from, @Param("to") Instant to,
                                 @Param("at") Instant at, @Param("origin") WatchOrigin origin,
                                 @Param("serviceId") long serviceId);
+
+    /**
+     * Whether any other source than this tracker's files has a viewing of
+     * the episode (#409): one logged by hand, one from a linked service, or
+     * one from another tracker's file. A file's reference starts with its
+     * tracker ({@code tvtime:}, {@code letterboxd:}, {@code imdb:} ...).
+     *
+     * @param files   the origin of a file's viewings
+     * @param ownRows a LIKE pattern for this tracker's references
+     */
+    @Query("""
+            select count(e) > 0 from WatchEvent e
+            where e.user.id = :userId and e.title.id = :titleId and e.episode.id = :episodeId
+              and (e.origin <> :files or e.originRef is null or e.originRef not like :ownRows)
+            """)
+    boolean episodeHeldByAnotherSource(@Param("userId") Long userId, @Param("titleId") Long titleId,
+                                       @Param("episodeId") Long episodeId,
+                                       @Param("files") WatchOrigin files, @Param("ownRows") String ownRows);
+
+    /** As {@link #episodeHeldByAnotherSource}, for a film. */
+    @Query("""
+            select count(e) > 0 from WatchEvent e
+            where e.user.id = :userId and e.title.id = :titleId and e.episode is null
+              and (e.origin <> :files or e.originRef is null or e.originRef not like :ownRows)
+            """)
+    boolean filmHeldByAnotherSource(@Param("userId") Long userId, @Param("titleId") Long titleId,
+                                    @Param("files") WatchOrigin files, @Param("ownRows") String ownRows);
 
     /**
      * The event a client already filed under this reference, if any.

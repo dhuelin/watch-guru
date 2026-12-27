@@ -157,37 +157,47 @@ One evening can reach Watch Guru several times: from Plex, from Trakt because
 Plex scrobbles there, from a file exported by another tracker, and from you
 ticking the episode. Each source names a viewing in its own way, so what a
 sync or an import brings is compared with what is already here on what was
-watched and when (#409):
+watched and when (#409).
+
+**A linked service** (a webhook, a sync) reports viewings with a time, and
+goes on reporting:
 
 - **The same viewing, reported twice.** A viewing of the same episode or film
   within 12 hours of one already recorded is that viewing, whoever recorded
-  it. A row in a file has a day and no time, and the day can be one off (TV
-  Time's dates are UTC, and an episode that ends near midnight is ticked the
-  next day), so for a row it is anything from the day before to the day after.
+  it.
 - **History about what is already marked.** When another source (you by hand,
   a file, another linked service) marked the episode or film watched here at
   or after the time now reported, the report is history about something
   already marked and adds nothing. People tick an episode after watching it,
-  often days later, and a first sync or an import replays years that were
-  marked long ago under dates of their own. A viewing reported for a time
-  *after* the mark was made is news, and counts as the rewatch it is.
+  often days later, and a first sync replays years that were marked long ago
+  under dates of their own. A viewing reported for a time *after* the mark was
+  made is news, and counts as the rewatch it is.
+
+**A file** is history, all of it, so it only fills gaps: a row adds a viewing
+where no other source has one, whatever its date. See
+[What is already here](IMPORT.md#what-is-already-here).
 
 What you log by hand is always recorded. And one source's own history keeps
 its rewatches: two viewings of an episode a year apart in Trakt are two
-viewings here.
+viewings here, and so are two entries in a Letterboxd diary.
 
 So history from a second source fills gaps, as *Full sync* does. What that
-gives up is a rewatch from before the second source was connected, which only
-that source knows: if a file has an episode in 2021 and Trakt has it again in
-2024, and both are brought in today, the one brought in first stands. The two
-cannot be told apart from one viewing noted twice under different dates
-(ticked late, marked "on release day", shifted by a time zone), and doubled
-statistics are the worse mistake. A rewatch you miss can be logged by hand.
+gives up, and what else to know:
 
-Two limits: two files that hold the same viewing under dates more than a day
-apart are still two viewings, since nothing tells one file from another; and
-viewings that were doubled before this rule existed stay until they are
-deleted (#508).
+- **A rewatch that only the second source knows, and that is not news.** If a
+  file has an episode in 2021 and Trakt has it again in 2024, and both are
+  brought in today, the one brought in first stands. The same holds between
+  two services: with a viewing recorded from Plex last year, a Trakt play from
+  three years ago is left out, while one from last month counts. The two
+  cannot be told apart from one viewing noted twice under different dates
+  (ticked late, marked "on release day", shifted by a time zone), and doubled
+  statistics are the worse mistake. A viewing you miss can be logged by hand.
+- **The first source in decides the date.** An episode ticked by hand today
+  keeps today's date when Trakt later reports the real evening.
+- **A tick by hand after a service recorded the evening counts twice**, because
+  what you log is never weighed. The other way round is one viewing (#509).
+- **Viewings doubled before this rule existed** stay until they are deleted
+  (#508).
 
 ## Disconnecting
 
