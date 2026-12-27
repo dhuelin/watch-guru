@@ -45,7 +45,9 @@ struct OfflineSyncTests {
         #expect(queue.pending().map(\.id) == [2, 3])
     }
 
-    @Test("a permanent rejection is dropped so it cannot block the queue", arguments: [400, 409, 422])
+    // 409 is not among them: it says the same change is being filed right
+    // now, and is kept (see `aConflictIsKept`).
+    @Test("a permanent rejection is dropped so it cannot block the queue", arguments: [400, 410, 422])
     func rejectionIsDropped(status: Int) async {
         let queue = queued(2)
 

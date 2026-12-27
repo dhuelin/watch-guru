@@ -277,21 +277,25 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
         }
         let asked = StubServer.Request(
             method: request.httpMethod ?? "GET", path: url.path, body: Self.body(of: request))
-        let task = Task { [self] in
+        // Not `[self]`: the compiler holds the method's own `self` to the
+        // caller's context and refuses to send it to the task, Sendable or
+        // not. A copy of it is just a Sendable value.
+        let me = self
+        let task = Task {
             let answer = await server.answer(asked)
             // Given up meanwhile: URLSession has told the caller so itself.
             guard !Task.isCancelled else { return }
             if let failure = answer.failure {
-                client?.urlProtocol(self, didFailWithError: URLError(failure))
+                me.client?.urlProtocol(me, didFailWithError: URLError(failure))
                 return
             }
             guard let response = HTTPURLResponse(
                 url: url, statusCode: answer.status, httpVersion: "HTTP/1.1",
                 headerFields: ["Content-Type": "application/json"]
             ) else { return }
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            if !answer.body.isEmpty { client?.urlProtocol(self, didLoad: answer.body) }
-            client?.urlProtocolDidFinishLoading(self)
+            me.client?.urlProtocol(me, didReceive: response, cacheStoragePolicy: .notAllowed)
+            if !answer.body.isEmpty { me.client?.urlProtocol(me, didLoad: answer.body) }
+            me.client?.urlProtocolDidFinishLoading(me)
         }
         lock.withLock { work = task }
     }
