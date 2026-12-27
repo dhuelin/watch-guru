@@ -18,7 +18,11 @@ import java.time.LocalDate;
  *
  * @param sourceRef     stable identity of this row within its file, used as
  *                      {@code origin_ref} so re-importing the same export
- *                      writes nothing the second time
+ *                      writes nothing the second time. It starts with the
+ *                      tracker it came from, in lower case, and a colon
+ *                      ({@code tvtime:}, {@code letterboxd:}): that start is
+ *                      how a row of another tracker is told from one of its
+ *                      own ({@code SameViewing}, #409)
  * @param titleText     what the export called it; matching starts here
  * @param year          release year, where the export gives one -- the single
  *                      most useful disambiguator for a remake

@@ -157,6 +157,40 @@ it registers for notifications. Midnight would land on the previous evening for
 anyone west of Greenwich; midday UTC lands on the next day for anyone at
 UTC+13.
 
+## What is already here
+
+A file only fills gaps. A row adds a viewing where no other source has one for
+that episode or film: not you by hand, not a linked service, not the file of
+another tracker. Its date does not come into it, because a file's date is often
+not the time of a viewing: the day a film was rated, the day an episode was
+ticked in the other tracker, a day in UTC, or no date at all. The row's rating
+still counts for a title that is in your library, a title that is not in it is
+not put there, and the import reports the row as already there.
+
+Rows of one tracker are left to themselves: each is a viewing, so the rewatches
+in a Letterboxd diary or in Watch Guru's own export come back, and the same row
+twice is caught by its reference. The other side of that: a row whose date
+changed between two exports of the same tracker (a Letterboxd film that was
+only marked watched and got a diary entry later) comes in as a second viewing.
+And a CSV in the Watch Guru format counts as one tracker, whoever made it, so
+two hand-made files that hold one viewing under different dates are two
+viewings.
+
+So the order matters.
+
+- **Connect Trakt or Plex first, let its first sync finish, and import a file
+  afterwards.** The service's times and rewatches stay, and the file fills in
+  what the service never saw. The other way round, the file's days stand, and
+  the service adds only what the file lacks and what you watch from then on. A
+  first Trakt sync reads a long history in the background; a file imported
+  while it is still reading is first for everything it has not reached.
+- **Of two files, import first the one whose dates you trust**: a diary before
+  a ratings export. With IMDb ratings first, a film has one viewing on the day
+  it was rated, and the diary's own dates for it are left out.
+
+The whole rule, and what it gives up, is in
+[One viewing, recorded once](MEDIA-SERVERS.md#one-viewing-recorded-once).
+
 ## What is not here yet
 
 **Trakt.** It is the highest-value source, and it needs OAuth credentials and

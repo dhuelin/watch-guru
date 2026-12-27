@@ -41,6 +41,12 @@ public final class ImportParser {
      * and are not stable between two: re-importing a second export would find
      * "row:2" already used by the first and silently skip it, which is exactly
      * the kind of quiet wrongness an import must not have.
+     *
+     * @param prefix the tracker, in lower case letters, digits and hyphens:
+     *               the start of a reference is how rows of one tracker are
+     *               told from another's ({@code SameViewing.ownRows}, #409),
+     *               and a prefix of another shape would lose a file its own
+     *               rewatches
      */
     static String contentRef(String prefix, String... parts) {
         try {

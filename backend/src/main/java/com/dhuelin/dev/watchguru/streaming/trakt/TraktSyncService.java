@@ -492,8 +492,10 @@ public class TraktSyncService {
             try {
                 switch (writer.write(user, match, reading.account.getStreamingService().getId(), item.watchedAt())) {
                     case WRITTEN -> reading.imported++;
-                    // Unwatched by the person after this viewing (#187): left out on purpose.
-                    case ALREADY_WATCHED, UNWATCHED_BY_USER -> reading.skipped++;
+                    // Unwatched by the person after this viewing (#187), or the
+                    // viewing is already here from another source (#409): left
+                    // out on purpose.
+                    case ALREADY_WATCHED, SAME_VIEWING, UNWATCHED_BY_USER -> reading.skipped++;
                     case NOT_PLACED -> reading.unmatched(row);
                 }
             } catch (DataIntegrityViolationException e) {

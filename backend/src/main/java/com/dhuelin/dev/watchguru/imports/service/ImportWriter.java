@@ -12,6 +12,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.lists.ListStore;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
+import com.dhuelin.dev.watchguru.tracking.service.SameViewing;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -52,6 +53,7 @@ public class ImportWriter {
     private final TitleRepository titles;
     private final EpisodeRepository episodes;
     private final ListStore lists;
+    private final SameViewing sameViewing;
     private final Clock clock;
 
     public ImportWriter(WatchlistService watchlist,
@@ -59,7 +61,9 @@ public class ImportWriter {
                         TitleRepository titles,
                         EpisodeRepository episodes,
                         ListStore lists,
+                        SameViewing sameViewing,
                         Clock clock) {
+        this.sameViewing = sameViewing;
         this.watchlist = watchlist;
         this.items = items;
         this.titles = titles;
@@ -69,7 +73,9 @@ public class ImportWriter {
     }
 
     /**
-     * @return whether anything was written
+     * @return whether the row added anything: a viewing, a Watchlist entry or
+     *         a place on a list. False for a row whose viewing another source
+     *         already has (#409), even where its rating was taken
      * @throws org.springframework.dao.DataIntegrityViolationException if this
      *         row has already been imported -- the unique index on (user,
      *         origin, origin_ref) is what makes a repeated import a no-op
@@ -122,15 +128,31 @@ public class ImportWriter {
             }
         }
 
+        WatchlistItem held = items.findByUserIdAndTitleId(user.getId(), title.getId()).orElse(null);
+
+        // A file is history, and most of it is often here already: synced
+        // from a service, ticked by hand, or brought by another tracker's
+        // file. A file only fills gaps (#409). Asked before the library entry
+        // is made: a row that adds no viewing must not add the title either,
+        // or something watched and since removed would come back on the
+        // Watchlist. Its rating still counts where the title is kept.
+        if (sameViewing.inAFile(user.getId(), title.getId(), episode == null ? null : episode.getId(),
+                row.row().sourceRef())) {
+            if (held != null) {
+                applyRating(held, row.row().rating());
+            }
+            return false;
+        }
+
         // The library entry first: a watch event for a title that is not in
         // your library is history with no home.
-        WatchlistItem item = items.findByUserIdAndTitleId(user.getId(), title.getId())
-                .orElseGet(() -> {
-                    WatchlistItem fresh = new WatchlistItem(user, title, WatchStatus.WATCHLIST);
-                    fresh.setOrigin(WatchOrigin.FILE_IMPORT);
-                    fresh.setOriginRef(row.row().sourceRef());
-                    return items.save(fresh);
-                });
+        WatchlistItem item = held;
+        if (item == null) {
+            WatchlistItem fresh = new WatchlistItem(user, title, WatchStatus.WATCHLIST);
+            fresh.setOrigin(WatchOrigin.FILE_IMPORT);
+            fresh.setOriginRef(row.row().sourceRef());
+            item = items.save(fresh);
+        }
 
         applyRating(item, row.row().rating());
 

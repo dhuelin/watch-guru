@@ -100,6 +100,8 @@ class PlexSyncIntegrationTest {
     private org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired
     private com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository syncRuns;
+    @Autowired
+    private com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository services;
 
     private AppUser user;
     private Title film;
@@ -352,6 +354,25 @@ class PlexSyncIntegrationTest {
         assertThat(eventsOf(user)).hasSize(2).noneSatisfy(event -> assertThat(event.isRewatch()).isTrue());
         // A full sync never sends the ordinary one back over the whole history.
         assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 86_400));
+    }
+
+    @Test
+    @DisplayName("an ordinary sync that meets what is already here adds no rewatch, and counts it as skipped")
+    void ordinarySyncMeetsWhatIsAlreadyHere() {
+        LinkedStreamingAccount account = connect();
+        // The episode was ticked by hand three days after the evening; the
+        // film came from Trakt, which Plex scrobbles to, half an hour apart (#409).
+        watchlist.logEpisodeWatched(user.getId(), onlyEpisode().getId(),
+                Instant.ofEpochSecond(WATCHED + 3 * 86_400), null);
+        watchlist.logMovieWatched(user.getId(), film.getId(), Instant.ofEpochSecond(WATCHED + 1_800),
+                services.findBySlug("trakt").orElseThrow().getId(), WatchOrigin.STREAMING_SYNC, "trakt:" + seed);
+        givenHistory(SERVER, null, movie("101"), episode("102"));
+
+        PlexSyncService.Result result = sync.sync(account).orElseThrow();
+
+        assertThat(result.imported()).isZero();
+        assertThat(result.skipped()).isEqualTo(2);
+        assertThat(eventsOf(user)).hasSize(2).noneSatisfy(event -> assertThat(event.isRewatch()).isTrue());
     }
 
     @Test
