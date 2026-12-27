@@ -128,6 +128,7 @@ public class PasswordAuthService {
     private final TransactionTemplate transactions;
 
     private MailBudget mailBudget;
+    private Runnable beforeHashing = () -> { };
     private Runnable beforeSettling = () -> { };
 
     public PasswordAuthService(JdbcClient jdbc, AppUserRepository users, SessionService sessions, Mailer mailer,
@@ -161,8 +162,8 @@ public class PasswordAuthService {
             throw pause;
         }));
         // Hashed on every path from here, so every address is answered at the same speed.
+        beforeHashing.run();
         String passwordHash = encoder.encode(password);
-        beforeSettling.run();
         transactions.executeWithoutResult(status -> {
             Instant now = Instant.now();
             takeTurn(email);
@@ -263,6 +264,7 @@ public class PasswordAuthService {
             });
             return credential(email);
         });
+        beforeHashing.run();
         boolean matches = encoder.matches(password == null ? "" : password,
                 credential.hash() != null ? credential.hash() : dummyHash);
         beforeSettling.run();
@@ -341,14 +343,19 @@ public class PasswordAuthService {
         return sessions.start(users.save(user), now);
     }
 
-    /** Clears out codes past their time, nightly with the session cleanup. */
+    /**
+     * Clears out codes past their time, nightly with the session cleanup.
+     * Without a transaction of its own: each statement lets go of its rows
+     * before the next one, so the cleanup never holds counters while it
+     * waits for codes that a request holds the other way round.
+     */
     @org.springframework.scheduling.annotation.Scheduled(cron = "${watch-guru.auth.session.cleanup-cron:0 15 4 * * *}")
-    @Transactional
     public int purgeExpiredCodes() {
         Instant now = Instant.now();
-        counters.purge(now);
-        return jdbc.sql("DELETE FROM email_code WHERE expires_at < ?")
+        int codes = jdbc.sql("DELETE FROM email_code WHERE expires_at < ?")
                 .param(Timestamp.from(now.minus(Duration.ofHours(1)))).update();
+        counters.purge(now);
+        return codes;
     }
 
     // -- codes --------------------------------------------------------------
@@ -565,7 +572,12 @@ public class PasswordAuthService {
         this.mailBudget = budget;
     }
 
-    /** Tests put something between the hashing of a sign-in or sign-up and the transaction that settles it. */
+    /** Tests look around at the moment a sign-in or sign-up is about to hash a password. */
+    void beforeHashing(Runnable hook) {
+        this.beforeHashing = hook;
+    }
+
+    /** Tests put something between a password being found right and the sign-in being settled. */
     void beforeSettling(Runnable hook) {
         this.beforeSettling = hook;
     }

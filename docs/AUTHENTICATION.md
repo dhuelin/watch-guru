@@ -161,14 +161,16 @@ Why it is built this way:
   password is hashed. Sign-up and reset count together. The answers to wrong
   codes are the same for every address: one without an account gets a
   stand-in where its code would be.
-- **Failed sign-ins are limited per client and per address; a reset clears
-  them.** 10 wrong passwords from one client for one address pause that
-  client for 15 minutes, and 30 in a day pause it until the day is over;
-  other clients are not paused by either. 100 wrong passwords for one
-  address in a day, from anywhere, with no sign-in that worked in between,
-  pause password sign-in for the address until the day is over or the
-  password is reset (the limit NIST SP 800-63B asks for). While paused, the
-  right password is refused as well, with `Retry-After` (rounded up). The
+- **Failed sign-ins are limited per client and per address.** A reset, like
+  a sign-in that works, clears the address's count and the counts of the
+  client that made it; another client's pause stays. 10 wrong passwords
+  from one client for one address pause that client for 15 minutes, and 30
+  in a day pause it until the day is over; other clients are not paused by
+  either. 100 wrong passwords for one address in a day, from anywhere, with
+  no sign-in that worked in between, pause password sign-in for the address
+  until the day is over or the password is reset (the limit NIST SP 800-63B
+  asks for). While paused, the right password is refused as well, with
+  `Retry-After` (rounded up). The
   request budgets apply on top, per client: one a minute on `/api/v1/auth/`,
   a smaller one a minute, an hour and a day for the two routes that send a
   mail, and a separate one for renewing or ending a session

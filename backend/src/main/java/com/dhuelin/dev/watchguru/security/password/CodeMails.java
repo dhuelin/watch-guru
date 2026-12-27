@@ -41,8 +41,8 @@ final class CodeMails {
                     "Tu código de Watch Guru: %s",
                     "Tu código para poner una contraseña nueva en Watch Guru es %s.\n\nSirve durante 15 minutos. Si no lo has pedido, ignora este correo: tu contraseña sigue igual.",
                     "Ya tienes una cuenta de Watch Guru",
-                    "Alguien ha intentado registrarse en Watch Guru con esta dirección, pero ya tiene una cuenta.\n\nPara entrar, inicia sesión con Apple, Google o tu contraseña. ¿Olvidaste la contraseña? Elige «¿Olvidaste la contraseña?» en la pantalla de inicio de sesión.\n\nSi no has sido tú, ignora este correo.",
-                    "Se ha puesto una contraseña nueva en tu cuenta de Watch Guru",
+                    "Alguien ha intentado registrarse en Watch Guru con esta dirección, pero ya tiene una cuenta.\n\nPara entrar, inicia sesión con Apple, Google o tu contraseña. Si no recuerdas la contraseña, elige «¿Olvidaste la contraseña?» en la pantalla de inicio de sesión.\n\nSi no has sido tú, ignora este correo.",
+                    "Se ha establecido una contraseña nueva para tu cuenta de Watch Guru",
                     "La contraseña de tu cuenta de Watch Guru se acaba de establecer con un código enviado a esta dirección. Se ha cerrado la sesión en todos los demás dispositivos.\n\nSi has sido tú, no tienes que hacer nada.\n\nSi no has sido tú, otra persona puede leer tu correo: cambia primero la contraseña de tu correo y luego elige «¿Olvidaste la contraseña?» en la pantalla de inicio de sesión para poner una nueva.\n\nPreguntas: support@moonwiselabs.com"),
             "fr", new Copy(
                     "Votre code Watch Guru : %s",
@@ -59,7 +59,7 @@ final class CodeMails {
                     "Seu código do Watch Guru: %s",
                     "Seu código para criar uma nova senha do Watch Guru é %s.\n\nEle vale por 15 minutos. Se você não pediu, ignore este e-mail: sua senha continua a mesma.",
                     "Você já tem uma conta no Watch Guru",
-                    "Alguém tentou se cadastrar no Watch Guru com este endereço, mas ele já tem uma conta.\n\nPara entrar, use Apple, Google ou sua senha. Esqueceu a senha? Escolha \"Esqueceu a senha?\" na tela de login.\n\nSe não foi você, ignore este e-mail.",
+                    "Alguém tentou se cadastrar no Watch Guru com este endereço, mas ele já tem uma conta.\n\nPara entrar, use Apple, Google ou sua senha. Se não lembra da senha, escolha \"Esqueceu a senha?\" na tela de login.\n\nSe não foi você, ignore este e-mail.",
                     "Uma nova senha foi definida para sua conta do Watch Guru",
                     "A senha da sua conta do Watch Guru acaba de ser definida com um código enviado para este endereço. Todos os outros dispositivos foram desconectados.\n\nSe foi você, não precisa fazer nada.\n\nSe não foi você, outra pessoa consegue ler seus e-mails: troque primeiro a senha do seu e-mail e depois escolha \"Esqueceu a senha?\" na tela de login para criar uma nova.\n\nDúvidas: support@moonwiselabs.com"));
 

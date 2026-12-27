@@ -103,6 +103,7 @@ class PasswordAuthOverHttpTest {
         passwordAuth.useMailExecutor(Runnable::run);
         // Its own ceiling for every test, far above what one of them sends.
         passwordAuth.useMailBudget(new PasswordAuthService.MailBudget(1000, 1000));
+        passwordAuth.beforeHashing(() -> { });
         passwordAuth.beforeSettling(() -> { });
         email = "pw-" + UUID.randomUUID() + "@example.test";
         device = new Device();
@@ -810,7 +811,7 @@ class PasswordAuthOverHttpTest {
             call("sign-up", device.signUp(email, PASSWORD)).andExpect(status().isAccepted());
         }
         var hashed = new java.util.concurrent.atomic.AtomicInteger();
-        passwordAuth.beforeSettling(hashed::incrementAndGet);
+        passwordAuth.beforeHashing(hashed::incrementAndGet);
 
         call("sign-up", device.signUp(email, PASSWORD))
                 .andExpect(status().isTooManyRequests())
@@ -824,8 +825,8 @@ class PasswordAuthOverHttpTest {
         signUp();
         var pool = dataSource.unwrap(com.zaxxer.hikari.HikariDataSource.class).getHikariPoolMXBean();
         List<Integer> held = new ArrayList<>();
-        // Runs on the request's thread, right after the hash: a connection the request held would never show as free.
-        passwordAuth.beforeSettling(() -> {
+        // Runs on the request's thread, right before the hash: a connection the request held would never show as free.
+        passwordAuth.beforeHashing(() -> {
             int least = Integer.MAX_VALUE;
             for (int looks = 0; looks < 20 && least > 0; looks++) {
                 least = Math.min(least, pool.getActiveConnections());
@@ -1040,13 +1041,14 @@ class PasswordAuthOverHttpTest {
                     // Somebody else's turn for this address.
                     jdbc.queryForList("SELECT pg_advisory_xact_lock(9603, hashtext(?))", email);
                     Future<String> pending = pool.submit(call);
-                    // Postgres says whether the call waits for the turn; the clock could only guess.
+                    // Postgres says whether the call waits for an address's turn; the clock could only guess.
                     boolean waits = false;
                     for (int looks = 0; looks < 200 && !waits && !pending.isDone(); looks++) {
                         waits = jdbc.queryForObject("""
-                                SELECT count(*) FROM pg_stat_activity
-                                WHERE datname = current_database()
-                                  AND wait_event_type = 'Lock' AND wait_event = 'advisory'""", Integer.class) > 0;
+                                SELECT count(*) FROM pg_locks
+                                WHERE locktype = 'advisory' AND classid = 9603 AND NOT granted
+                                  AND database = (SELECT oid FROM pg_database WHERE datname = current_database())""",
+                                Integer.class) > 0;
                         if (!waits) {
                             try {
                                 Thread.sleep(50);
