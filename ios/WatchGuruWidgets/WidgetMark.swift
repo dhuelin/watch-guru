@@ -37,6 +37,28 @@ enum WidgetMark {
         // that may already have arrived are the same event to the server.
         let clientRef = UUID().uuidString
 
+        // Never past a change that waits (#412). The app sends what is queued
+        // in the order it was made, and this process cannot: a mark sent from
+        // here ahead of an unmark that waits would be undone by it later. So
+        // while anything waits, this mark waits behind it. And a mark of this
+        // very episode that already waits is this same viewing: nothing is
+        // added, or the server would file a viewing and a rewatch.
+        if !queue.pending().isEmpty {
+            if queue.waitingMark(episodeId: episodeId) == nil {
+                queue.enqueue { id in
+                    .markEpisodeWatched(
+                        id: id,
+                        episodeId: episodeId,
+                        titleId: titleId,
+                        watchedAt: now,
+                        clientRef: clientRef
+                    )
+                }
+            }
+            feed.advance(past: episodeId)
+            return .queued
+        }
+
         let outcome = await send(
             episodeId: episodeId,
             clientRef: clientRef,

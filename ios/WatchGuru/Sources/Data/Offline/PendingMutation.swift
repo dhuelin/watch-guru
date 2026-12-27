@@ -69,6 +69,38 @@ enum PendingMutation: Codable, Equatable, Sendable {
         }
     }
 
+    /// For a mark of one episode: the viewing it records.
+    var episodeMark: (episodeId: Int64, watchedAt: Date, clientRef: String?)? {
+        if case .markEpisodeWatched(_, let episodeId, _, let watchedAt, let clientRef) = self {
+            (episodeId, watchedAt, clientRef)
+        } else {
+            nil
+        }
+    }
+
+    /// This change, with whatever an earlier one on the same target said that
+    /// this one leaves alone (#412).
+    ///
+    /// Only a change to a library entry has such parts (a status, a rating);
+    /// every other change says everything about its target and simply
+    /// replaces what waited. A rating made in a tunnel used to be lost when
+    /// the status was changed after it.
+    func carrying(_ earlier: PendingMutation) -> PendingMutation {
+        guard case .updateLibraryItem(let id, let itemId, let status, let rating, let clearRating) = self,
+              case .updateLibraryItem(_, _, let earlierStatus, let earlierRating, let earlierClear) = earlier
+        else { return self }
+        // A rating and taking a rating back are one answer to "what is the
+        // rating": whichever this change says, or else what waited.
+        let saysRating = rating != nil || clearRating == true
+        return .updateLibraryItem(
+            id: id,
+            itemId: itemId,
+            status: status ?? earlierStatus,
+            rating: saysRating ? rating : earlierRating,
+            clearRating: saysRating ? clearRating : earlierClear
+        )
+    }
+
     /// The thing this acts on, used to collapse redundant work.
     var target: String {
         switch self {

@@ -145,7 +145,7 @@ struct WidgetMarkOutcomeTests {
         #expect(WidgetMarkOutcome(status: status) == .queued)
     }
 
-    @Test("a server having a bad minute queues", arguments: [408, 429, 500, 502, 503])
+    @Test("a server having a bad minute queues", arguments: [408, 425, 429, 500, 502, 503])
     func temporaryFailuresQueue(status: Int) {
         #expect(WidgetMarkOutcome(status: status) == .queued)
     }
@@ -154,5 +154,14 @@ struct WidgetMarkOutcomeTests {
     func permanentFailuresAreRefused(status: Int) {
         // Queueing these would replay them until the queue is cleared by hand.
         #expect(WidgetMarkOutcome(status: status) == .refused)
+    }
+
+    @Test("the widget and the app's queue agree on what means later")
+    func oneListOfNotNow() {
+        // They used to differ on 425: the app kept such a mark, the widget
+        // threw it away (#412).
+        for status in SyncEngine.notNow {
+            #expect(WidgetMarkOutcome(status: status) == .queued)
+        }
     }
 }

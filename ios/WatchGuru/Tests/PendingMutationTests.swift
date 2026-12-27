@@ -171,4 +171,98 @@ struct PendingMutationTests {
         #expect(rating == 8)
         #expect(clearRating == nil)
     }
+
+    // MARK: What a later change keeps of an earlier one (#412)
+
+    /// The one library update left in a queue.
+    private func update(in queue: MutationQueue) -> (status: String?, rating: Double?, clearRating: Bool?)? {
+        let pending = queue.pending()
+        guard pending.count == 1, case .updateLibraryItem(_, _, let status, let rating, let clear) = pending[0]
+        else { return nil }
+        return (status, rating, clear)
+    }
+
+    @Test("a rating that waits is carried into the status change that replaces it")
+    func aRatingSurvivesAStatusChange() {
+        // A change to a library entry says only what it changes. Rated in the
+        // tunnel, then moved to Watched: replacing one with the other used to
+        // lose the rating without a word.
+        let queue = MutationQueue(store: InMemoryOfflineStore())
+        queue.enqueue { .updateLibraryItem(id: $0, itemId: 7, status: nil, rating: 8, clearRating: nil) }
+        queue.enqueue { .updateLibraryItem(id: $0, itemId: 7, status: "COMPLETED", rating: nil, clearRating: nil) }
+
+        #expect(update(in: queue)?.status == "COMPLETED")
+        #expect(update(in: queue)?.rating == 8)
+    }
+
+    @Test("a status that waits is carried into the rating that replaces it")
+    func aStatusSurvivesARating() {
+        let queue = MutationQueue(store: InMemoryOfflineStore())
+        queue.enqueue { .updateLibraryItem(id: $0, itemId: 7, status: "COMPLETED", rating: nil, clearRating: nil) }
+        queue.enqueue { .updateLibraryItem(id: $0, itemId: 7, status: nil, rating: nil, clearRating: true) }
+
+        #expect(update(in: queue)?.status == "COMPLETED")
+        #expect(update(in: queue)?.clearRating == true)
+        #expect(update(in: queue)?.rating == nil)
+    }
+
+    @Test("the later of two ratings is the rating")
+    func theLaterRatingWinsWhole() {
+        // A rating and taking it back are one answer to one question, so the
+        // later one wins whole: a cleared rating does not come back as the
+        // score it cleared, and a new score does not stay cleared.
+        let queue = MutationQueue(store: InMemoryOfflineStore())
+        queue.enqueue { .updateLibraryItem(id: $0, itemId: 7, status: nil, rating: 8, clearRating: nil) }
+        queue.enqueue { .updateLibraryItem(id: $0, itemId: 7, status: nil, rating: nil, clearRating: true) }
+        #expect(update(in: queue)?.rating == nil)
+        #expect(update(in: queue)?.clearRating == true)
+
+        queue.enqueue { .updateLibraryItem(id: $0, itemId: 7, status: nil, rating: 6, clearRating: nil) }
+        #expect(update(in: queue)?.rating == 6)
+        #expect(update(in: queue)?.clearRating != true)
+    }
+
+    @Test("a change to another entry carries nothing over")
+    func otherEntriesAreLeftAlone() {
+        let queue = MutationQueue(store: InMemoryOfflineStore())
+        queue.enqueue { .updateLibraryItem(id: $0, itemId: 7, status: nil, rating: 8, clearRating: nil) }
+        queue.enqueue { .updateLibraryItem(id: $0, itemId: 8, status: "COMPLETED", rating: nil, clearRating: nil) }
+
+        let pending = queue.pending()
+        #expect(pending.count == 2)
+        #expect(pending.last == .updateLibraryItem(id: 2, itemId: 8, status: "COMPLETED", rating: nil, clearRating: nil))
+    }
+
+    @Test("the same viewing asked for again keeps its place in the order")
+    func theSameViewingStaysWhereItIs() {
+        // A second tap on an episode whose mark waits is that same viewing.
+        // Moved to the back of the queue it would be sent after the changes
+        // made after it.
+        let queue = MutationQueue(store: InMemoryOfflineStore())
+        let watchedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        queue.enqueue { .markEpisodeWatched(id: $0, episodeId: 5, titleId: 9, watchedAt: watchedAt, clientRef: "a") }
+        queue.enqueue { .unmarkEpisode(id: $0, episodeId: 7) }
+        let again = queue.enqueue {
+            .markEpisodeWatched(id: $0, episodeId: 5, titleId: 9, watchedAt: watchedAt, clientRef: "a")
+        }
+
+        #expect(again.id == 1)
+        #expect(queue.pending().map(\.id) == [1, 2])
+    }
+
+    @Test("the mark that waits for an episode can be asked for")
+    func theWaitingMark() {
+        let queue = MutationQueue(store: InMemoryOfflineStore())
+        let watchedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(queue.waitingMark(episodeId: 5) == nil)
+
+        queue.enqueue { .markEpisodeWatched(id: $0, episodeId: 5, titleId: 9, watchedAt: watchedAt, clientRef: "a") }
+        #expect(queue.waitingMark(episodeId: 5)?.clientRef == "a")
+        #expect(queue.waitingMark(episodeId: 5)?.watchedAt == watchedAt)
+        #expect(queue.waitingMark(episodeId: 6) == nil)
+
+        // Unmarked since: nothing of it waits to be sent as watched.
+        queue.enqueue { .unmarkEpisode(id: $0, episodeId: 5) }
+        #expect(queue.waitingMark(episodeId: 5) == nil)
+    }
 }

@@ -25,9 +25,15 @@ struct RootView: View {
         // signal is most likely to have come back.
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
-            _ = await session.offline.sync()
+            await session.offline.sync()
             session.pendingChanges = await session.offline.pendingCount()
             await session.refreshFriendsBadge()
+        }
+        // And when the connection comes back with the app still open (#412).
+        .task {
+            for await _ in Reachability.returns() {
+                await session.offline.sync()
+            }
         }
         // Once signed in rather than at launch: a consent form in front of
         // the sign-in screen would be the first thing a new user ever saw of
@@ -71,6 +77,13 @@ struct RootView: View {
             guard now > 0, before == 0 else { return }
             AccessibilityNotification.Announcement(
                 String(localized: "\(now) changes waiting to sync")
+            ).post()
+        }
+        // The same for changes that were given up, each time there are more.
+        .onChange(of: session.lostChanges) { before, now in
+            guard now > before else { return }
+            AccessibilityNotification.Announcement(
+                String(localized: "\(now) changes could not be synced")
             ).post()
         }
         .onChange(of: DeepLinks.shared.pendingTitleId, initial: true) { _, id in
@@ -198,13 +211,54 @@ private struct SyncStatusModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
-            if session.pendingChanges > 0 {
-                PendingChangesLabel(count: session.pendingChanges)
-                    .padding(.bottom, 6)
-                    .transition(.opacity)
+            VStack(spacing: 6) {
+                if session.lostChanges > 0 {
+                    LostChangesLabel(count: session.lostChanges) { session.lostChanges = 0 }
+                        .transition(.opacity)
+                }
+                if session.pendingChanges > 0 {
+                    PendingChangesLabel(count: session.pendingChanges)
+                        .transition(.opacity)
+                }
             }
+            .padding(.bottom, session.lostChanges > 0 || session.pendingChanges > 0 ? 6 : 0)
         }
         .animation(.easeInOut(duration: 0.2), value: session.pendingChanges > 0)
+        .animation(.easeInOut(duration: 0.2), value: session.lostChanges > 0)
+    }
+}
+
+/// "Some of what you did will not happen."
+///
+/// The other line's opposite, and rare: the server refused a change that
+/// waited, or kept failing on it for a day. It stays until it is tapped away:
+/// a banner that left by itself after a few seconds would mostly be shown to
+/// nobody, since the queue is usually sent as the app opens.
+private struct LostChangesLabel: View {
+
+    let count: Int
+    let dismiss: () -> Void
+
+    var body: some View {
+        Button(action: dismiss) {
+            HStack(spacing: 8) {
+                Label {
+                    Text("\(count) changes could not be synced")
+                } icon: {
+                    Image(systemName: "exclamationmark.icloud")
+                }
+                Image(systemName: "xmark")
+                    .imageScale(.small)
+                    .accessibilityHidden(true)
+            }
+            .font(.footnote)
+            .foregroundStyle(Color.negative)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .floatingGlass(in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("Dismiss"))
     }
 }
 

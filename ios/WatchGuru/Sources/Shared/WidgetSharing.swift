@@ -178,6 +178,13 @@ extension WidgetFeedStore {
     }
 }
 
+/// Answers that mean "later", not "no": request timeout, too early, too many
+/// requests. One list for the app's queue and the widget's mark (#412), which
+/// used to disagree about 425.
+enum RetryLater {
+    static let statuses: Set<Int> = [408, 425, 429]
+}
+
 /// What became of a mark made from the widget.
 enum WidgetMarkOutcome: Equatable {
     /// The server has it.
@@ -198,7 +205,8 @@ enum WidgetMarkOutcome: Equatable {
     init(status: Int) {
         switch status {
         case 200..<300: self = .sent
-        case 401, 408, 429, 500...: self = .queued
+        case 401, 500...: self = .queued
+        case _ where RetryLater.statuses.contains(status): self = .queued
         default: self = .refused
         }
     }

@@ -382,6 +382,8 @@ contradicting itself.
 | Take a list's link back | Stop sharing | Nicht mehr teilen | Dejar de compartir | Ne plus partager | Parar de compartilhar |
 | Japanese animation (#263): TMDB Animation genre, Japanese original language (Chinese and Korean animation deliberately not) | Anime | Anime | Anime | Anime | Anime |
 | Likes on what you watched (#186) | Likes | „Gefällt mir“-Angaben | Me gusta | J'aime | Curtidas |
+| Changes not yet on the server (#14) | 3 changes waiting to sync | 3 Änderungen warten auf Synchronisierung | 3 cambios pendientes de sincronizar | 3 modifications en attente de synchronisation | 3 alterações esperando sincronização |
+| Changes the server would not take (#412), shown until dismissed | 2 changes could not be synced | 2 Änderungen konnten nicht synchronisiert werden | 2 cambios no se pudieron sincronizar | 2 modifications n'ont pas pu être synchronisées | 2 alterações não puderam ser sincronizadas |
 | Mark up to here | Mark all up to here |
 | Empty library | Nothing tracked yet. Search for a film or series to get started. |
 | Empty search | No results for "{query}". |
@@ -439,6 +441,39 @@ first. Inline, above what it explains, never over it.
 |---|---|---|
 | Mark episodes faster | Title screen of a series, above the episodes | An episode is swiped or held |
 | iOS: Touch and hold for more · Android: Change several at once | Library, under the chips | A long-press action is used (iOS) / a title is held (Android) |
+
+## Changes made offline
+
+A change made without a connection is kept on the phone and sent later, and
+the screen treats it as done (#14). The rules, the same in both apps (#412;
+`OfflineRepository` and `SyncEngine` on Android, `OfflineClient` and
+`SyncEngine` on iOS):
+
+- **In the order they were made.** One change is sent at a time, and never
+  past one that still waits: what waits is sent first, and if it cannot be,
+  the new change waits behind it.
+- **When.** On every return to the app, when the connection comes back while
+  the app is open, and before every new change. Never on a timer.
+- **A mark that waits is not offered again.** Up Next leaves its episode out
+  until the mark has been sent; marked again anyway (from a title screen or
+  the widget), it is the same viewing, not a rewatch.
+- **What an answer means.** Accepted: done. An answer the app cannot read:
+  done as well. Not found: dropped, since the thing is gone. Any other
+  refusal: dropped, and the person is told. No connection, 408, 425, 429 or
+  an ended session: the queue stops and tries again later, in order.
+- **A server failure keeps the change**, and those behind it, for at least a
+  day and five tries. After that the ones behind it are tried, and once one
+  of them is accepted the change the server kept failing on is given up and
+  the person is told. While nothing gets through, nothing is given up.
+- **Said, not hidden.** "3 changes waiting to sync" while changes wait (not
+  an error); "2 changes could not be synced" when some were given up, until
+  it is dismissed. A crash report counts them, without saying which.
+- **A rating and a status are one change.** A change to a library entry says
+  only what it changes, so a rating that waits is carried into a status
+  change made after it.
+
+Not yet: sending what waits while the app is closed, such as a mark made
+from a widget that had to wait. It goes the next time the app is opened.
 
 ## Motion
 

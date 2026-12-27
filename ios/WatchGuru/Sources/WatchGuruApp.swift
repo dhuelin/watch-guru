@@ -164,6 +164,11 @@ final class Session {
     /// at the bottom of each tab. Read on every return to the foreground.
     var pendingChanges = 0
 
+    /// Changes that waited and were given up (#412): the server refused
+    /// them, or kept failing on them for a day. Rare, and never silent:
+    /// shown at the bottom of each tab until the person has seen it.
+    var lostChanges = 0
+
     /// Bumped after blocking somebody, so the lists and the feed behind the
     /// profile stop showing them without a pull to refresh.
     var socialRevision = 0
@@ -172,6 +177,19 @@ final class Session {
     /// Friends tab. Refreshed on every return to the foreground and whenever
     /// the Friends screen loads.
     var friendsBadge = 0
+
+    /// What a run through the queue means for the screens.
+    private func synced(_ outcome: SyncEngine.Outcome, waiting: Int) {
+        pendingChanges = waiting
+        // What waited has reached the server, or never will: either way Up
+        // Next, the Library and an open title no longer show what is true.
+        // A run that moved nothing changes nothing.
+        if outcome.sent > 0 || outcome.dropped > 0 { watchRevision += 1 }
+        guard outcome.lost > 0 else { return }
+        lostChanges += outcome.lost
+        // Counted, never described: which change it was stays on the phone.
+        CrashReporting.recordNonFatal("sync.lost", code: outcome.lost)
+    }
 
     /// Asks the server what is waiting in Friends. Quietly keeps the last
     /// count when it cannot.
@@ -239,7 +257,12 @@ final class Session {
             // next user with the last one's subscriptions.
             Task { @MainActor in myServices.clear() }
             // The same for the country: the next user's offers are for theirs.
-            Task { @MainActor in self?.region = nil }
+            Task { @MainActor in
+                self?.region = nil
+                // And what the sync line said about the last one's changes.
+                self?.pendingChanges = 0
+                self?.lostChanges = 0
+            }
             // And whether they are in Friends, which the title screen remembers.
             Task { await client.forgetSocialStatus() }
         }
@@ -250,6 +273,11 @@ final class Session {
         // A change queued offline shows in the sync line straight away.
         Task { await offline.setOnQueued { @Sendable [weak self] count in
             Task { @MainActor in self?.pendingChanges = count }
+        } }
+
+        // Every run through the queue, whoever started it (#412).
+        Task { await offline.setOnSynced { @Sendable [weak self] outcome, waiting in
+            Task { @MainActor in self?.synced(outcome, waiting: waiting) }
         } }
 
         // Where this user's new-episode notifications go (#19).
