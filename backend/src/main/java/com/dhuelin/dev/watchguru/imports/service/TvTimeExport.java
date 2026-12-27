@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -30,12 +32,16 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>{@code tracking-prod-records-v2.csv}: one table written out whole. A
  *       row whose {@code key} starts "user-series-" is a series on the
- *       account, one that starts "watch-episode-" a watched episode;</li>
+ *       account, one that starts "watch-episode-" a watched episode, one
+ *       that starts "rewatch-episode-" the same episode watched again;</li>
  *   <li>{@code tracking-prod-records.csv}: films, one row for each thing
- *       done with one ({@code type} "follow", "towatch", "watch"), joined by
- *       the film's {@code uuid};</li>
- *   <li>{@code seen_episode_latest.csv}: watched episodes once more, by the
- *       name of the series only. Read where the first file is missing.</li>
+ *       done with one ({@code type} "follow", "towatch", "watch",
+ *       "rewatch"), joined by the film's {@code uuid};</li>
+ *   <li>{@code seen_episode_latest.csv} (in older exports
+ *       {@code seen_episode_source.csv}): watched episodes once more, by the
+ *       name of the series only. Whether the first file always lists every
+ *       one of them is not known, so both are read, and an episode in both
+ *       is taken once.</li>
  * </ul>
  *
  * <p>What a row means is what it means in {@link TvTimeParser}: a watched
@@ -45,25 +51,30 @@ import java.util.regex.Pattern;
  * somebody who imports both kinds of file gets each viewing once.
  *
  * <p>TV Time never documented this export. What is read here follows what
- * people who took their own export apart have written down (the sources are
- * in docs/IMPORT.md), and it is read with some give: columns that go by two
- * names, numbers written as {@code 7.428568e+06}, times as text or as a
- * count since 1970. What still cannot be read is said in the preview rather
- * than guessed at.
+ * people who built importers for it, or took their own export apart, have
+ * written down (the sources are in docs/IMPORT.md), and it is read with some
+ * give: columns that go by two names, numbers written as
+ * {@code 7.428568e+06}, times as text or as a count since 1970. What still
+ * cannot be read is said in the preview rather than guessed at, and so is
+ * every row of a kind nobody described: no real export was at hand when this
+ * was written, and the first one should describe itself.
  */
 final class TvTimeExport {
 
     static final String SERIES_FILE = "tracking-prod-records-v2.csv";
     static final String FILMS_FILE = "tracking-prod-records.csv";
-    static final String SEEN_FILE = "seen_episode_latest.csv";
 
-    private static final List<String> FILES = List.of(SERIES_FILE, FILMS_FILE, SEEN_FILE);
+    /** How the list of seen episodes is called starts like this: it went by more than one name. */
+    private static final String SEEN_FILES = "seen_episode";
 
     /**
      * Rows that could not be read are listed one by one up to here. A file in
      * a shape nobody expected has thousands of them, all alike.
      */
     static final int MAX_PROBLEMS = 20;
+
+    /** Kinds of row nobody described are named up to here. */
+    static final int MAX_KINDS = 10;
 
     private enum Kind { SERIES, FILMS, SEEN }
 
@@ -72,7 +83,7 @@ final class TvTimeExport {
 
     /** Whether a file of an archive is one this reads, by its name. */
     static boolean wants(String path) {
-        return FILES.contains(ExportZip.baseName(path));
+        return named(ExportZip.baseName(path)) != null;
     }
 
     static boolean holds(Map<String, String> archive) {
@@ -82,22 +93,19 @@ final class TvTimeExport {
     /** The export as it was downloaded: every file of it that is read, by path. */
     static ImportParser.Parsed parse(Map<String, String> archive) {
         Reading reading = new Reading();
-        String series = pick(archive, SERIES_FILE);
-        String films = pick(archive, FILMS_FILE);
-        String seen = pick(archive, SEEN_FILE);
-        boolean seriesRead = series != null && reading.file(SERIES_FILE, series, Kind.SERIES);
-        if (films != null) {
-            reading.file(FILMS_FILE, films, Kind.FILMS);
-        }
-        if (!seriesRead && seen != null) {
-            reading.file(SEEN_FILE, seen, Kind.SEEN);
-        }
+        reading.file(archive, nearest(archive, SERIES_FILE::equals), Kind.SERIES);
+        reading.file(archive, nearest(archive, FILMS_FILE::equals), Kind.FILMS);
+        reading.file(archive, nearest(archive, name -> named(name) == Kind.SEEN), Kind.SEEN);
         return reading.finish();
     }
 
-    /** One CSV of the export, picked on its own; null for any other CSV. */
-    static ImportParser.Parsed parseOne(List<List<String>> csv) {
-        Kind kind = kind(csv.getFirst());
+    /**
+     * One CSV of the export, picked on its own; null for any other CSV.
+     *
+     * @param fileName what the file was called, where the app knows it
+     */
+    static ImportParser.Parsed parseOne(List<List<String>> csv, String fileName) {
+        Kind kind = kind(csv, fileName);
         if (kind == null) {
             return null;
         }
@@ -106,48 +114,99 @@ final class TvTimeExport {
         return reading.finish();
     }
 
-    /** The file of that name nearest the top: an export unpacked and zipped again sits in a folder. */
-    private static String pick(Map<String, String> archive, String name) {
+    /** The path of the file nearest the top: an export unpacked and zipped again sits in a folder. */
+    private static String nearest(Map<String, String> archive, Predicate<String> name) {
         String best = null;
         for (String path : archive.keySet()) {
-            if (ExportZip.baseName(path).equals(name)
+            if (name.test(ExportZip.baseName(path))
                     && (best == null || depth(path) < depth(best)
                     || (depth(path) == depth(best) && path.compareTo(best) < 0))) {
                 best = path;
             }
         }
-        return best == null ? null : archive.get(best);
+        return best;
     }
 
     private static int depth(String path) {
         return (int) path.chars().filter(c -> c == '/').count();
     }
 
-    /** Which of the three files a header row belongs to, or null. */
-    private static Kind kind(List<String> header) {
+    /** Which of the three files a name is, or null. */
+    private static Kind named(String name) {
+        return name.equals(SERIES_FILE) ? Kind.SERIES
+                : name.equals(FILMS_FILE) ? Kind.FILMS
+                : name.startsWith(SEEN_FILES) && name.endsWith(".csv") ? Kind.SEEN
+                : null;
+    }
+
+    /** Whether a header has the column that file cannot be read without. */
+    private static boolean fits(Set<String> header, Kind kind) {
+        return header.contains(switch (kind) {
+            case SERIES -> "series_name";
+            case FILMS -> "movie_name";
+            case SEEN -> "tv_show_name";
+        });
+    }
+
+    /**
+     * Which of the three files a CSV picked on its own is, or null.
+     *
+     * <p>By its name where that is one of the export's. Otherwise by its
+     * columns, and with care: a table written out whole comes with every
+     * column the service ever gave it, so the series file may well have a
+     * {@code movie_name} and the films file a {@code series_name}. Where a
+     * file has both, its rows say which it is.
+     */
+    private static Kind kind(List<List<String>> csv, String fileName) {
+        Set<String> header = names(csv.getFirst());
+        Kind named = fileName == null ? null
+                : named(ExportZip.baseName(fileName.replace('\\', '/').toLowerCase(Locale.ROOT)));
+        if (named != null && fits(header, named)) {
+            return named;
+        }
+        if (header.contains("tv_show_name") && header.contains("episode_number")) {
+            return Kind.SEEN;
+        }
+        boolean series = header.contains("series_name")
+                && (header.contains("key") || header.contains("s_id") || header.contains("series_id"));
+        boolean films = header.contains("movie_name")
+                && (header.contains("key") || header.contains("uuid") || header.contains("type"));
+        if (series && films) {
+            Map<String, Integer> columns = ImportParser.index(csv.getFirst());
+            return filled(columns, csv, "movie_name") > filled(columns, csv, "series_name") ? Kind.FILMS : Kind.SERIES;
+        }
+        return series ? Kind.SERIES : films ? Kind.FILMS : null;
+    }
+
+    private static Set<String> names(List<String> header) {
         Set<String> names = new HashSet<>();
         for (String name : header) {
             names.add(name.trim().toLowerCase(Locale.ROOT));
         }
-        if (names.contains("series_name") && (names.contains("key") || names.contains("s_id"))) {
-            return Kind.SERIES;
+        return names;
+    }
+
+    private static int filled(Map<String, Integer> columns, List<List<String>> csv, String column) {
+        int filled = 0;
+        for (int i = 1; i < csv.size(); i++) {
+            if (text(columns, csv.get(i), column) != null) {
+                filled++;
+            }
         }
-        if (names.contains("movie_name") && (names.contains("key") || names.contains("uuid"))) {
-            return Kind.FILMS;
-        }
-        if (names.contains("tv_show_name") && names.contains("episode_id")) {
-            return Kind.SEEN;
-        }
-        return null;
+        return filled;
     }
 
     /** A series on the account. */
-    private record Show(String name, Long tvdb, boolean later, boolean archived, boolean begun) {
+    private record Show(String name, Long tvdb, boolean followed, boolean later, boolean archived, boolean begun) {
     }
 
-    /** A watched episode. */
+    /** When a row says it happened: the UTC day, or what it wrote where that cannot be read. */
+    private record When(LocalDate day, String unread) {
+    }
+
+    /** A watched episode as its row has it: the name of its series, or the id, may be on another row. */
     private record Watched(String name, Long tvdb, Long id, int season, int episode,
-                           boolean special, boolean rewatched, LocalDate day) {
+                           boolean special, boolean rewatched, When when) {
     }
 
     /** A film, put together from its rows. */
@@ -158,28 +217,44 @@ final class TvTimeExport {
         boolean watched;
         boolean rewatched;
         LocalDate day;
+        String unread;
     }
 
     /** What the files gave, and what they hold that does not come across. */
     private static final class Reading {
-        private final List<ImportRow> rows = new ArrayList<>();
+        private final Map<String, Show> shows = new LinkedHashMap<>();
+        /** Episodes of the series file, and those of the list of seen episodes. */
+        private final List<Watched> watched = new ArrayList<>();
+        private final List<Watched> seen = new ArrayList<>();
+        private final List<ImportRow> filmRows = new ArrayList<>();
         private final List<String> problems = new ArrayList<>();
         private final TvTimeParser.Counts counts = new TvTimeParser.Counts();
+        /** One string for each name: a long history names the same series thousands of times. */
+        private final Map<String, String> names = new HashMap<>();
+        /** Rows of a kind nobody described, counted by what they call themselves. */
+        private final Map<String, Integer> otherKinds = new TreeMap<>();
+        /** The time a viewing wrote and this could not read, by the viewing's reference. */
+        private final Map<String, String> unread = new HashMap<>();
         private int unlisted;
         private int films;
-        private int byName;
         private int stopped;
-        private int unreadableDates;
-        private String unreadableDate;
+        private int removed;
 
-        boolean file(String name, String text, Kind expected) {
-            List<List<String>> csv = CsvReader.parse(text);
-            if (csv.isEmpty() || kind(csv.getFirst()) != expected) {
-                problems.add(name + " is not in the shape TV Time's export had and was left out.");
-                return false;
+        void file(Map<String, String> archive, String path, Kind expected) {
+            if (path == null) {
+                return;
+            }
+            String name = ExportZip.baseName(path);
+            List<List<String>> csv = CsvReader.parse(archive.get(path));
+            if (csv.isEmpty() || !fits(TvTimeExport.names(csv.getFirst()), expected)) {
+                // With what it has instead: whoever reports it has said how
+                // to read it.
+                problems.add(name + " is not in the shape TV Time's export had and was left out. "
+                        + (csv.isEmpty() ? "It is empty." : "Its columns: "
+                        + cut(String.join(", ", csv.getFirst()), 300) + "."));
+                return;
             }
             rows(csv, expected);
-            return true;
         }
 
         void rows(List<List<String>> csv, Kind kind) {
@@ -192,107 +267,62 @@ final class TvTimeExport {
         }
 
         private void series(Map<String, Integer> columns, List<List<String>> csv) {
-            Map<String, Show> shows = new LinkedHashMap<>();
-            List<Watched> watched = new ArrayList<>();
             boolean keyed = columns.containsKey("key");
-
             for (int i = 1; i < csv.size(); i++) {
                 List<String> row = csv.get(i);
                 String key = text(columns, row, "key");
-                String name = text(columns, row, "series_name");
+                String name = shared(text(columns, row, "series_name"));
                 Integer season = whole(either(columns, row, "season_number", "s_no"));
                 Integer episode = whole(either(columns, row, "episode_number", "ep_no"));
-                Long tvdb = number(either(columns, row, "s_id", "series_id"));
+                Long tvdb = id(either(columns, row, "s_id", "series_id"));
 
                 // The key says what a row is. A file without that column is
                 // read by what its rows carry.
+                boolean again = keyed && key != null && key.startsWith("rewatch-episode-");
                 boolean isEpisode = keyed
-                        ? key != null && key.startsWith("watch-episode-")
+                        ? key != null && (again || key.startsWith("watch-episode-"))
                         : season != null && episode != null;
                 boolean isShow = keyed
                         ? key != null && key.startsWith("user-series-")
                         : !isEpisode && name != null;
 
                 if (isEpisode) {
-                    if (name == null || season == null || episode == null) {
-                        problem("Line " + (i + 1) + ": a watched episode without "
-                                + (name == null ? "the name of its series." : "its season and episode number."));
-                        continue;
+                    if (season == null || episode == null) {
+                        problem("Line " + (i + 1) + ": a watched episode without its season and episode number.");
+                    } else if (name == null && tvdb == null) {
+                        problem("Line " + (i + 1) + ": a watched episode without the name or the id of its series.");
+                    } else {
+                        watched.add(new Watched(name, tvdb,
+                                id(either(columns, row, "ep_id", "episode_id")),
+                                season, episode,
+                                season == 0 || truth(text(columns, row, "is_special")),
+                                again || positive(text(columns, row, "rewatch_count")),
+                                when(text(columns, row, "created_at"), text(columns, row, "updated_at"))));
                     }
-                    watched.add(new Watched(name, tvdb,
-                            number(either(columns, row, "ep_id", "episode_id")),
-                            season, episode,
-                            season == 0 || truth(text(columns, row, "is_special")),
-                            positive(text(columns, row, "rewatch_count")),
-                            earlier(day(text(columns, row, "created_at")), day(text(columns, row, "updated_at")))));
-                } else if (isShow && name != null) {
-                    String recent = text(columns, row, "most_recent_ep_watched");
-                    shows.putIfAbsent(identity(name, tvdb), new Show(name, tvdb,
-                            truth(text(columns, row, "is_for_later")),
-                            truth(text(columns, row, "is_archived")),
-                            recent != null && recent.contains("ep_")));
-                }
-                // Anything else is the account's totals, or a record of
-                // another kind.
-            }
-
-            // An episode row may name its series and leave the id to the
-            // series' own row.
-            Map<String, Long> tvdbByName = new HashMap<>();
-            for (Show show : shows.values()) {
-                if (show.tvdb() != null) {
-                    tvdbByName.putIfAbsent(lower(show.name()), show.tvdb());
-                }
-            }
-            for (Watched one : watched) {
-                if (one.tvdb() != null) {
-                    tvdbByName.putIfAbsent(lower(one.name()), one.tvdb());
-                }
-            }
-
-            Set<String> begun = new HashSet<>();
-            for (Watched one : watched) {
-                Long tvdb = one.tvdb() != null ? one.tvdb() : tvdbByName.get(lower(one.name()));
-                begun.add(identity(one.name(), tvdb));
-                if (one.special()) {
-                    counts.specials++;
-                    continue;
-                }
-                rows.add(episode(one.name(), tvdb, one.id(), one.season(), one.episode(), one.day()));
-                if (one.rewatched()) {
-                    counts.rewatches++;
-                }
-            }
-            for (Show show : shows.values()) {
-                Long tvdb = show.tvdb() != null ? show.tvdb() : tvdbByName.get(lower(show.name()));
-                if (begun.contains(identity(show.name(), tvdb))) {
-                    continue;
-                }
-                if (show.begun()) {
-                    problem("\"" + show.name() + "\": TV Time says an episode was watched and lists none, "
-                            + "so nothing is imported for it.");
-                } else if (show.archived() && !show.later()) {
-                    // Put aside without an episode watched: not something
-                    // somebody means to watch.
-                    stopped++;
-                } else {
-                    counts.watchlistSeries++;
-                    if (tvdb == null) {
-                        byName++;
+                } else if (isShow) {
+                    if (name != null) {
+                        String followed = text(columns, row, "is_followed");
+                        String recent = text(columns, row, "most_recent_ep_watched");
+                        shows.putIfAbsent(identity(name, tvdb), new Show(name, tvdb,
+                                // Not said is as good as yes: the row is there.
+                                followed == null || truth(followed),
+                                truth(text(columns, row, "is_for_later")),
+                                truth(text(columns, row, "is_archived")),
+                                recent != null && recent.contains("ep_")));
                     }
-                    String ref = tvdb != null
-                            ? "tvtime:series:tvdb" + tvdb
-                            : ImportParser.contentRef("tvtime", "series", lower(show.name()));
-                    rows.add(new ImportRow(ImportRow.WATCHLIST_REF_PREFIX + ref, show.name(), null, null,
-                            TitleType.TV_SERIES, null, null, null, null, null, null, tvdb));
+                } else if (keyed && (name != null || text(columns, row, "movie_name") != null)) {
+                    // About a series or a film, and of a kind nobody has
+                    // described.
+                    other(key == null ? "no key" : keyStart(key));
                 }
+                // Anything else is the account's totals.
             }
         }
 
         private void seen(Map<String, Integer> columns, List<List<String>> csv) {
             for (int i = 1; i < csv.size(); i++) {
                 List<String> row = csv.get(i);
-                String name = text(columns, row, "tv_show_name");
+                String name = shared(text(columns, row, "tv_show_name"));
                 Integer season = whole(text(columns, row, "episode_season_number"));
                 Integer episode = whole(text(columns, row, "episode_number"));
                 if (name == null || season == null || episode == null) {
@@ -300,30 +330,10 @@ final class TvTimeExport {
                             + (name == null ? "the name of its series." : "its season and episode number."));
                     continue;
                 }
-                if (season == 0) {
-                    counts.specials++;
-                    continue;
-                }
-                rows.add(episode(name, null, number(text(columns, row, "episode_id")), season, episode,
-                        earlier(day(text(columns, row, "created_at")), day(text(columns, row, "updated_at")))));
+                seen.add(new Watched(name, null, id(text(columns, row, "episode_id")), season, episode,
+                        season == 0, false,
+                        when(text(columns, row, "created_at"), text(columns, row, "updated_at"))));
             }
-        }
-
-        /**
-         * A watched episode. Its reference is TV Time's id of the episode, as
-         * in {@link TvTimeParser}, so the same episode from either kind of
-         * file is one viewing.
-         */
-        private ImportRow episode(String name, Long tvdb, Long id, int season, int episode, LocalDate day) {
-            if (tvdb == null) {
-                byName++;
-            }
-            String ref = id != null
-                    ? "tvtime:episode:" + id
-                    : ImportParser.contentRef("tvtime", "episode", tvdb != null ? "tvdb" + tvdb : lower(name),
-                            String.valueOf(season), String.valueOf(episode));
-            return new ImportRow(ref, name, null, null, TitleType.TV_SERIES, season, episode, null, day,
-                    null, null, tvdb);
         }
 
         private void films(Map<String, Integer> columns, List<List<String>> csv) {
@@ -331,14 +341,20 @@ final class TvTimeExport {
             for (int i = 1; i < csv.size(); i++) {
                 List<String> row = csv.get(i);
                 String name = text(columns, row, "movie_name");
-                String entity = text(columns, row, "entity_type");
-                // Rows without a film's name are the account's totals; the
-                // table holds records of other kinds too.
-                if (name == null || (entity != null && !entity.equalsIgnoreCase("movie"))) {
+                if (name == null) {
+                    // The account's totals.
                     continue;
                 }
-                String type = type(text(columns, row, "type"), text(columns, row, "key"));
+                String entity = text(columns, row, "entity_type");
+                if (entity != null && !entity.equalsIgnoreCase("movie")) {
+                    other("entity_type " + cut(lower(entity), 20));
+                    continue;
+                }
+                String told = text(columns, row, "type");
+                String key = text(columns, row, "key");
+                String type = type(told, key);
                 if (type == null) {
+                    other(told != null ? "type " + cut(lower(told), 20) : key != null ? keyStart(key) : "no type");
                     continue;
                 }
                 String uuid = text(columns, row, "uuid");
@@ -351,12 +367,18 @@ final class TvTimeExport {
                 if (film.year == null) {
                     film.year = year(text(columns, row, "release_date"));
                 }
-                if (type.equals("watch")) {
+                if (type.equals("watch") || type.equals("rewatch")) {
                     film.watched = true;
-                    film.rewatched |= positive(text(columns, row, "rewatch_count"));
-                    LocalDate told = day(either(columns, row, "watch_date", "watched_at"));
-                    film.day = earlier(film.day, told != null ? told
-                            : earlier(day(text(columns, row, "created_at")), day(text(columns, row, "updated_at"))));
+                    film.rewatched |= type.equals("rewatch") || positive(text(columns, row, "rewatch_count"));
+                    // Where a row says when the film was watched, that; else
+                    // when the row was made.
+                    When said = when(either(columns, row, "watch_date", "watched_at"), null);
+                    When made = when(text(columns, row, "created_at"), text(columns, row, "updated_at"));
+                    LocalDate day = said.day() != null ? said.day() : made.day();
+                    film.day = earlier(film.day, day);
+                    if (day == null && film.unread == null) {
+                        film.unread = said.unread() != null ? said.unread() : made.unread();
+                    }
                 }
             }
             for (Film film : byId.values()) {
@@ -367,24 +389,164 @@ final class TvTimeExport {
                                 film.year == null ? null : film.year.toString());
                 if (!film.watched) {
                     counts.watchlistMovies++;
-                    rows.add(new ImportRow(ImportRow.WATCHLIST_REF_PREFIX + ref, film.name, film.year, null,
+                    filmRows.add(new ImportRow(ImportRow.WATCHLIST_REF_PREFIX + ref, film.name, film.year, null,
                             TitleType.MOVIE, null, null, null, null, null, null, null));
                     continue;
                 }
                 if (film.rewatched) {
                     counts.rewatches++;
                 }
-                rows.add(new ImportRow(ref, film.name, film.year, null, TitleType.MOVIE,
+                if (film.day == null && film.unread != null) {
+                    unread.putIfAbsent(ref, film.unread);
+                }
+                filmRows.add(new ImportRow(ref, film.name, film.year, null, TitleType.MOVIE,
                         null, null, null, film.day, null, null, null));
             }
         }
 
+        /**
+         * The episodes of both files and the series as rows, joined: a row
+         * may leave the id of its series, or its name, to another row, and an
+         * episode both files list is one episode.
+         */
+        private List<ImportRow> episodesAndSeries() {
+            Map<String, Long> tvdbByName = new HashMap<>();
+            Map<Long, String> nameByTvdb = new HashMap<>();
+            for (Show show : shows.values()) {
+                know(show.name(), show.tvdb(), tvdbByName, nameByTvdb);
+            }
+            for (Watched one : watched) {
+                know(one.name(), one.tvdb(), tvdbByName, nameByTvdb);
+            }
+
+            List<ImportRow> rows = new ArrayList<>();
+            // Of the series file: where the row of a reference is, which
+            // episodes it lists, and which of them were watched again.
+            Map<String, Integer> at = new HashMap<>();
+            Set<String> places = new HashSet<>();
+            Set<String> again = new HashSet<>();
+            Set<String> specials = new HashSet<>();
+            Set<String> begun = new HashSet<>();
+
+            for (Watched one : watched) {
+                Long tvdb = one.tvdb() != null ? one.tvdb() : tvdbByName.get(lower(one.name()));
+                // A row with the id alone, and no row that names the series:
+                // the id is what a series is matched by, and this is what an
+                // unmatched row is called.
+                String name = one.name() != null ? one.name()
+                        : nameByTvdb.getOrDefault(tvdb, "TheTVDB series " + tvdb);
+                String show = identity(name, tvdb);
+                String place = show + "|" + one.season() + "|" + one.episode();
+                begun.add(show);
+                if (one.special()) {
+                    if (specials.add(place)) {
+                        counts.specials++;
+                    }
+                    continue;
+                }
+                ImportRow row = episode(name, tvdb, one);
+                String ref = row.sourceRef();
+                places.add(place);
+                Integer first = at.putIfAbsent(ref, rows.size());
+                if (first == null) {
+                    rows.add(row);
+                } else if (one.rewatched() || again.contains(ref)) {
+                    // The same episode watched again: one viewing, on the
+                    // earlier day, whichever of its rows comes first.
+                    LocalDate had = rows.get(first).watchedAt();
+                    if (row.watchedAt() != null && (had == null || row.watchedAt().isBefore(had))) {
+                        rows.set(first, row);
+                    }
+                } else {
+                    // Listed twice in the file: finish() counts it.
+                    rows.add(row);
+                }
+                if (one.rewatched()) {
+                    again.add(ref);
+                }
+            }
+            counts.rewatches += again.size();
+
+            // The other list of the same episodes. What the series file has
+            // is passed over without a word; what only this list has comes
+            // in, with the id of its series where the series file knows the
+            // name.
+            for (Watched one : seen) {
+                Long tvdb = tvdbByName.get(lower(one.name()));
+                String show = identity(one.name(), tvdb);
+                String place = show + "|" + one.season() + "|" + one.episode();
+                begun.add(show);
+                if (one.special()) {
+                    if (specials.add(place)) {
+                        counts.specials++;
+                    }
+                    continue;
+                }
+                ImportRow row = episode(one.name(), tvdb, one);
+                if (!places.contains(place) && !at.containsKey(row.sourceRef())) {
+                    rows.add(row);
+                }
+            }
+
+            for (Show show : shows.values()) {
+                Long tvdb = show.tvdb() != null ? show.tvdb() : tvdbByName.get(lower(show.name()));
+                if (begun.contains(identity(show.name(), tvdb))) {
+                    continue;
+                }
+                if (show.begun()) {
+                    problem("\"" + show.name() + "\": TV Time says an episode was watched and lists none, "
+                            + "so nothing is imported for it.");
+                } else if (show.archived() && !show.later()) {
+                    // Put aside without an episode watched: not something
+                    // somebody means to watch.
+                    stopped++;
+                } else if (!show.followed() && !show.later()) {
+                    // Taken off the list in TV Time: not that either.
+                    removed++;
+                } else {
+                    counts.watchlistSeries++;
+                    String ref = tvdb != null
+                            ? "tvtime:series:tvdb" + tvdb
+                            : ImportParser.contentRef("tvtime", "series", lower(show.name()));
+                    rows.add(new ImportRow(ImportRow.WATCHLIST_REF_PREFIX + ref, show.name(), null, null,
+                            TitleType.TV_SERIES, null, null, null, null, null, null, tvdb));
+                }
+            }
+            return rows;
+        }
+
+        private static void know(String name, Long tvdb, Map<String, Long> tvdbByName, Map<Long, String> nameByTvdb) {
+            if (name != null && tvdb != null) {
+                tvdbByName.putIfAbsent(lower(name), tvdb);
+                nameByTvdb.putIfAbsent(tvdb, name);
+            }
+        }
+
+        /**
+         * A watched episode. Its reference is TV Time's id of the episode, as
+         * in {@link TvTimeParser}, so the same episode from either kind of
+         * file is one viewing.
+         */
+        private ImportRow episode(String name, Long tvdb, Watched one) {
+            String ref = one.id() != null
+                    ? "tvtime:episode:" + one.id()
+                    : ImportParser.contentRef("tvtime", "episode", tvdb != null ? "tvdb" + tvdb : lower(name),
+                            String.valueOf(one.season()), String.valueOf(one.episode()));
+            if (one.when().unread() != null) {
+                unread.putIfAbsent(ref, one.when().unread());
+            }
+            return new ImportRow(ref, name, null, null, TitleType.TV_SERIES, one.season(), one.episode(), null,
+                    one.when().day(), null, null, tvdb);
+        }
+
         ImportParser.Parsed finish() {
+            List<ImportRow> rows = episodesAndSeries();
+            rows.addAll(filmRows);
             // One row per reference, as in TvTimeParser.
-            Set<String> seen = new HashSet<>();
+            Set<String> refs = new HashSet<>();
             List<ImportRow> unique = new ArrayList<>(rows.size());
             for (ImportRow row : rows) {
-                if (seen.add(row.sourceRef())) {
+                if (refs.add(row.sourceRef())) {
                     unique.add(row);
                 } else {
                     counts.duplicates++;
@@ -397,6 +559,23 @@ final class TvTimeExport {
                 problems.add("TV Time's files hold no watched episode, no film and no series.");
             }
 
+            // Counted over what is imported, not over the rows of the files.
+            int byName = 0;
+            int undated = 0;
+            String unreadable = null;
+            for (ImportRow row : unique) {
+                if (row.titleType() == TitleType.TV_SERIES && row.tvdbId() == null) {
+                    byName++;
+                }
+                String wrote = row.watchedAt() == null ? unread.get(row.sourceRef()) : null;
+                if (wrote != null) {
+                    undated++;
+                    if (unreadable == null) {
+                        unreadable = cut(wrote, 40);
+                    }
+                }
+            }
+
             List<String> own = new ArrayList<>();
             if (films > 0) {
                 own.add("TV Time's export names films without an id, so they are matched by name and year.");
@@ -404,12 +583,20 @@ final class TvTimeExport {
             if (byName > 0) {
                 own.add(byName + " episode(s) or series carry no TheTVDB id and are matched by name.");
             }
+            if (removed > 0) {
+                own.add(removed + " series you had removed from your TV Time list are left out.");
+            }
             if (stopped > 0) {
                 own.add(stopped + " series you had put aside in TV Time without watching an episode are left out.");
             }
-            if (unreadableDates > 0) {
-                own.add(unreadableDates + " date(s) are written in a way this import does not know (\""
-                        + unreadableDate + "\"), so those viewings come without a date.");
+            if (!otherKinds.isEmpty()) {
+                own.add(otherKinds.values().stream().mapToInt(Integer::intValue).sum()
+                        + " row(s) of a kind this import does not know are left out ("
+                        + String.join(", ", otherKinds.keySet()) + ").");
+            }
+            if (undated > 0) {
+                own.add(undated + " viewing(s) carry a date written in a way this import does not know (\""
+                        + unreadable + "\") and come without one.");
             }
             // Before the closing line about what TV Time has and this app
             // does not.
@@ -426,29 +613,33 @@ final class TvTimeExport {
             }
         }
 
-        /** The day of a time, in UTC; counted where it is there and cannot be read. */
-        private LocalDate day(String text) {
-            if (text == null || text.equals("0")) {
-                return null;
-            }
-            LocalDate day = dayOf(text);
-            if (day == null) {
-                unreadableDates++;
-                if (unreadableDate == null) {
-                    unreadableDate = text.length() > 40 ? text.substring(0, 40) : text;
-                }
-            }
-            return day;
+        /** Counted under what the row calls itself, so that the first real file with one says what it is. */
+        private void other(String kind) {
+            otherKinds.merge(otherKinds.size() < MAX_KINDS || otherKinds.containsKey(kind) ? kind : "other",
+                    1, Integer::sum);
+        }
+
+        private String shared(String name) {
+            return name == null ? null : names.computeIfAbsent(name, same -> same);
         }
     }
 
     // What the cells are made of.
+
+    /** No id, count or time in an export is longer than this. A longer cell is not a number. */
+    private static final int MAX_NUMBER_LENGTH = 40;
+
+    /** The longest time that is read: date, time, fraction, offset and the name of a zone. */
+    private static final int MAX_TIME_LENGTH = 64;
 
     private static final Pattern NUMBER = Pattern.compile("[+-]?\\d+(\\.\\d+)?([eE][+-]?\\d+)?");
 
     /** 2026-07-11 10:33:28, with or without a fraction, a "T", an offset and a zone's name after it. */
     private static final Pattern STAMP = Pattern.compile(
             "(\\d{4}-\\d{2}-\\d{2})(?:[ T](\\d{2}:\\d{2}:\\d{2})(?:\\.\\d+)?(?: ?(Z|[+-]\\d{2}:?\\d{2}))?)?.*");
+
+    /** The start of a key, which says what kind of row it is: "watch-episode-", "towatch-". */
+    private static final Pattern KEY_START = Pattern.compile("[a-z]+(-[a-z]+)?-");
 
     private static final LocalDate EARLIEST = LocalDate.of(1990, 1, 1);
     private static final LocalDate LATEST = LocalDate.of(2100, 1, 1);
@@ -458,6 +649,28 @@ final class TvTimeExport {
     private static final BigDecimal NANOS_FROM = new BigDecimal("1e17");
 
     /**
+     * The UTC day of a row that carries two times: the earlier one, as the
+     * later may be the day the row was last touched. Where neither can be
+     * read, what the row wrote.
+     */
+    private static When when(String one, String other) {
+        LocalDate day = earlier(readable(one), readable(other));
+        if (day != null) {
+            return new When(day, null);
+        }
+        return new When(null, present(one) ? one : present(other) ? other : null);
+    }
+
+    private static LocalDate readable(String text) {
+        return present(text) ? dayOf(text) : null;
+    }
+
+    /** The tables write 0 where there is no time. */
+    private static boolean present(String text) {
+        return text != null && !text.equals("0");
+    }
+
+    /**
      * The UTC day of a time as the export writes one: text, or a count of
      * seconds, milliseconds, microseconds or nanoseconds since 1970, plain or
      * as {@code 1.783766085628696e+15}. Null for what is neither, and for a
@@ -465,6 +678,9 @@ final class TvTimeExport {
      */
     static LocalDate dayOf(String text) {
         String value = text.trim();
+        if (value.length() > MAX_TIME_LENGTH) {
+            return null;
+        }
         try {
             LocalDate day;
             if (NUMBER.matcher(value).matches()) {
@@ -505,7 +721,7 @@ final class TvTimeExport {
 
     /** A whole number however it is written: 7428568, 7428568.0 or 7.428568e+06. */
     static Long number(String text) {
-        if (text == null || !NUMBER.matcher(text).matches()) {
+        if (text == null || text.length() > MAX_NUMBER_LENGTH || !NUMBER.matcher(text).matches()) {
             return null;
         }
         try {
@@ -513,6 +729,12 @@ final class TvTimeExport {
         } catch (ArithmeticException | NumberFormatException e) {
             return null;
         }
+    }
+
+    /** An id: a whole number above nothing. The tables write 0 where there is none. */
+    private static Long id(String text) {
+        Long number = number(text);
+        return number == null || number <= 0 ? null : number;
     }
 
     /** A season or an episode number. */
@@ -543,14 +765,25 @@ final class TvTimeExport {
     private static String type(String type, String key) {
         if (type != null) {
             String lower = type.toLowerCase(Locale.ROOT);
-            return Set.of("watch", "towatch", "follow").contains(lower) ? lower : null;
+            return Set.of("watch", "rewatch", "towatch", "follow").contains(lower) ? lower : null;
         }
         if (key == null) {
             return null;
         }
         return key.startsWith("towatch-") ? "towatch"
+                : key.startsWith("rewatch-") ? "rewatch"
                 : key.startsWith("watch-") ? "watch"
                 : key.startsWith("follow-") ? "follow" : null;
+    }
+
+    /** "key watch-movie-…" from "watch-movie-3f2a-0": the kind of a row, without what it is about. */
+    private static String keyStart(String key) {
+        Matcher start = KEY_START.matcher(key);
+        return start.lookingAt() ? "key " + start.group() + "…" : "other";
+    }
+
+    private static String cut(String text, int length) {
+        return text.length() > length ? text.substring(0, length) + "…" : text;
     }
 
     private static String identity(String name, Long tvdb) {

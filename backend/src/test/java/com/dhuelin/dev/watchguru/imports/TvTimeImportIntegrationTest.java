@@ -209,6 +209,13 @@ class TvTimeImportIntegrationTest {
             out.putNextEntry(new java.util.zip.ZipEntry("tracking-prod-records.csv"));
             out.write(films.formatted(film.getPrimaryTitle()).getBytes(StandardCharsets.UTF_8));
             out.closeEntry();
+            // The older list of the same two episodes: nothing new in it.
+            out.putNextEntry(new java.util.zip.ZipEntry("seen_episode_latest.csv"));
+            out.write(("episode_season_number,episode_number,episode_id,created_at,updated_at,tv_show_name\n"
+                    + "1,1,6218771,2021-09-22 13:48:27,2021-09-22 13:48:27,Final Space\n"
+                    + "1,2,6537947,2021-09-22 13:48:27,2021-09-22 13:48:27,Final Space\n")
+                    .getBytes(StandardCharsets.UTF_8));
+            out.closeEntry();
         }
 
         ImportService.Preview preview = imports.start(user,
