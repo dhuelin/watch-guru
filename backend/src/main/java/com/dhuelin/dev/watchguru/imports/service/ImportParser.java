@@ -96,9 +96,10 @@ public final class ImportParser {
                     && String.valueOf(e.getMessage()).contains("encrypted");
             return new Parsed(ImportSource.UNKNOWN, List.of(), List.of(locked
                     ? "That ZIP is protected by a password, which this import cannot open. If it is TV Time's "
-                            + "export, the password came in a second email: unpack the ZIP with it, then pick "
+                            + "export, the password came in a second email: unpack the ZIP with it, then zip its "
+                            + "files again without a password and pick that, or pick "
                             + TvTimeExport.SERIES_FILE + " and " + TvTimeExport.FILMS_FILE
-                            + " one after the other, or zip those two again without a password."
+                            + " one after the other."
                     : "That ZIP file could not be read. It may be damaged or cut short: download or copy it "
                             + "again. If you zipped it yourself, zip only the export's own folder."));
         }

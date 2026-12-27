@@ -65,16 +65,24 @@ people who left still have (#421). Three files in it are read:
 |---|---|
 | `tracking-prod-records-v2.csv` | One table written out whole; the `key` column says what a row is. `user-series-…`: a series on the account (`series_name`, `s_id` = TheTVDB id, `is_followed`, `is_for_later`, `is_archived`). `watch-episode-…`: a watched episode (`series_name`, `s_id`, `season_number` or `s_no`, `episode_number` or `ep_no`, `ep_id` or `episode_id`, `is_special`, `created_at`, `updated_at`). `rewatch-episode-…`: the same, watched again |
 | `tracking-prod-records.csv` | Films, one row for each thing done with one (`type` = `follow`, `towatch`, `watch`, `rewatch`), joined by `uuid`: `movie_name`, `release_date`, `rewatch_count` and the row's times |
-| `seen_episode_latest.csv` (older exports: `seen_episode_source.csv`) | Watched episodes once more, by series name only (`tv_show_name`, `episode_season_number`, `episode_number`, `episode_id`). Whether the first file always lists every one of them is not known, so both are read |
+| A file whose name starts `seen_episode` (`seen_episode_source.csv` in the one real export somebody described) | Watched episodes once more, by series name only (`tv_show_name`, `episode_season_number`, `episode_number`; an `episode_id` and the row's times where the list has them). Whether the first file always lists every one of them is not known, so every such list is read too |
 
 - A watched episode is a viewing, dated by the earlier of the row's two times.
-  That is an assumption: the later one looks like the time the row was last
-  touched. A watched film is a viewing on the date of its `watch` row.
+  A watched film is a viewing on the date of its `watch` row.
 - An episode watched again is still one viewing, on the earliest day any of
-  its rows gives. A film likewise.
-- An episode both lists of episodes have is taken once. One that only the
-  older list has comes in too, with the TheTVDB id of its series where the
-  first file names that series, and by name where it does not.
+  its rows gives, also where only one of its rows carries the episode's id. A
+  film likewise.
+- An episode the first file and an older list both have is taken once. One
+  that only a list has comes in too, with the TheTVDB id of its series where
+  the first file names that series, and by name where it does not. The
+  preview counts those, and counts apart the list's rows that carry the id of
+  another episode of the first file (those are left out): the first real
+  export then shows by itself whether the two fit together.
+- What the first file calls a special is left out of a list too, which has no
+  column for it.
+- An older list picked on its own, or in a ZIP without the first file, is
+  read, with a warning: episodes already imported from the first file may be
+  recorded a second time.
 - A series with no watched episode goes to the Watchlist, unless it was put
   aside (`is_archived`) or taken off the list (`is_followed` is false) and not
   marked for later. A film that was never watched goes to the Watchlist.
@@ -95,9 +103,16 @@ people who left still have (#421). Three files in it are read:
 
 **A ZIP with a password.** The ZIP that TV Time's support sent by email was
 protected by a password, which came in a second email. This import cannot open
-such a ZIP and says so. Unpack it with the password, then either pick
-`tracking-prod-records-v2.csv` and `tracking-prod-records.csv` one after the
-other, or zip those two again without a password and pick that.
+such a ZIP and says so. Unpack it with the password, then either zip its files
+again without a password and pick that, or pick `tracking-prod-records-v2.csv`
+and `tracking-prod-records.csv` one after the other.
+
+**What is assumed.** Nobody outside TV Time has said these, and the reader
+takes them as the likeliest reading: that the times are UTC; that the later of
+a row's two times is when the row was last touched, so the earlier one is the
+viewing (for films too); that `is_archived` means a series was put aside; and
+that an older list's `episode_id`, where it has one, is TheTVDB's id of the
+episode as in the first file.
 
 **A long history.** Pick the ZIP rather than the CSV out of it: a file picked
 on its own may have 10 million characters, which a history of tens of

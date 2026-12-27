@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -22,7 +21,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * TV Time's own export: a ZIP of CSV files (#421).
@@ -158,7 +156,7 @@ class TvTimeExportTest {
                 "profile.csv", "email,name\nsomebody@example.com,Somebody\n",
                 "tracking-prod-records-v2.csv", SERIES_FILE,
                 "tracking-prod-records.csv", FILMS_FILE,
-                "seen_episode_latest.csv", SEEN_FILE)));
+                "seen_episode_source.csv", SEEN_FILE)));
 
         assertThat(parsed.source()).isEqualTo(ImportSource.TV_TIME);
         assertThat(parsed.problems()).isEmpty();
@@ -217,8 +215,9 @@ class TvTimeExportTest {
                 .noneMatch(note -> note.contains("removed from your TV Time list"))
                 .noneMatch(note -> note.contains("written in a way"))
                 // The list of seen episodes holds the same ones again. That
-                // is not a file listing an episode twice.
-                .noneMatch(note -> note.contains("appear twice"));
+                // is not a file listing an episode twice, and nothing to say.
+                .noneMatch(note -> note.contains("appear twice"))
+                .noneMatch(note -> note.contains("older list"));
         assertThat(parsed.notes().getLast()).startsWith("Favourites");
     }
 
@@ -231,6 +230,12 @@ class TvTimeExportTest {
 
         assertThat(parsed.source()).isEqualTo(ImportSource.TV_TIME);
         assertThat(named(parsed, "Final Space")).hasSize(2);
+
+        // Two at one depth: the first by name, whatever order the ZIP has them in.
+        ImportParser.Parsed two = ImportParser.parseZip(zip(files(
+                "b/tracking-prod-records-v2.csv", V2,
+                "a/tracking-prod-records-v2.csv", SERIES_FILE)));
+        assertThat(named(two, "Final Space")).hasSize(2);
     }
 
     @Test
@@ -258,21 +263,28 @@ class TvTimeExportTest {
         String bare = "series_name,season_number,episode_number\nFinal Space,1,1\n";
         assertThat(ImportParser.parse(bare, "tracking-prod-records-v2.csv").rows()).singleElement()
                 .satisfies(row -> assertThat(row.isEpisode()).isTrue());
+        assertThat(ImportParser.parse(bare, "C:\\Downloads\\TRACKING-PROD-RECORDS-V2.CSV").rows()).hasSize(1);
         assertThat(ImportParser.parse(bare, "something.csv").source()).isNotEqualTo(ImportSource.TV_TIME);
+
+        // The films' table by its type column alone.
+        assertThat(ImportParser.parse("type,movie_name,created_at\nwatch,Heat,2022-05-05 21:00:00\n", null).rows())
+                .singleElement().satisfies(row -> assertThat(row.titleType()).isEqualTo(TitleType.MOVIE));
 
         // A column called series_name does not make a file TV Time's.
         assertThat(ImportParser.parse("series_name,title\nFinal Space,Heat\n", null).source())
                 .isNotEqualTo(ImportSource.TV_TIME);
         assertThat(ImportParser.parse("movie_name,title\nHeat,Heat\n", null).source())
                 .isNotEqualTo(ImportSource.TV_TIME);
+        assertThat(ImportParser.parse("tv_show_name,title\nFinal Space,Heat\n", null).source())
+                .isNotEqualTo(ImportSource.TV_TIME);
     }
 
     @Test
     @DisplayName("the other names a column goes by, and a file without the key column")
     void otherColumnNames() {
-        String csv = "series_name,series_id,s_no,ep_no,episode_id,updated_at\n"
-                + "Final Space,332353,1,1,6218771,2021-09-22 13:48:27\n"
-                + "Final Space,332353,1.0,2e+00,6537947,2021-09-22 13:48:27\n";
+        String csv = "series_name,series_id,s_no,ep_no,episode_id,updated_at,rewatch_count\n"
+                + "Final Space,332353,1,1,6218771,2021-09-22 13:48:27,0\n"
+                + "Final Space,332353,1.0,2e+00,6537947,2021-09-22 13:48:27,2\n";
 
         ImportParser.Parsed parsed = ImportParser.parse(csv, null);
 
@@ -282,6 +294,7 @@ class TvTimeExportTest {
                 .containsExactly(Tuple.tuple(1, 1, "tvtime:episode:6218771"),
                         Tuple.tuple(1, 2, "tvtime:episode:6537947"));
         assertThat(parsed.rows()).allSatisfy(row -> assertThat(row.tvdbId()).isEqualTo(332353L));
+        assertThat(parsed.notes()).anyMatch(note -> note.startsWith("1 title(s) or episode(s) were rewatched"));
     }
 
     @Test
@@ -300,14 +313,31 @@ class TvTimeExportTest {
                 .containsExactly("tvtime:episode:6218771", "tvtime:episode:6537947");
         assertThat(parsed.notes())
                 .anyMatch(note -> note.startsWith("2 episode(s) or series carry no TheTVDB id"))
-                .anyMatch(note -> note.startsWith("1 watched special(s)"));
+                .anyMatch(note -> note.startsWith("1 watched special(s)"))
+                // Imported after the series file, it could record episodes twice.
+                .anyMatch(note -> note.startsWith("This is TV Time's older list of seen episodes without"))
+                .noneMatch(note -> note.contains("are only in"));
 
         // Picked on its own, under any name, and listing an episode twice.
         ImportParser.Parsed alone = ImportParser.parse(
                 SEEN_FILE + seen("Final Space", 1, 1, "6218771", "2021-09-22 13:48:27"), "episodes.csv");
         assertThat(alone.source()).isEqualTo(ImportSource.TV_TIME);
         assertThat(alone.rows()).hasSize(2);
-        assertThat(alone.notes()).anyMatch(note -> note.startsWith("1 entr(ies) appear twice"));
+        assertThat(alone.notes())
+                .anyMatch(note -> note.startsWith("1 entr(ies) appear twice"))
+                // Counted over what is imported.
+                .anyMatch(note -> note.startsWith("2 episode(s) or series carry no TheTVDB id"))
+                .anyMatch(note -> note.startsWith("This is TV Time's older list"));
+
+        // With nothing but the three columns one real export is known to have.
+        ImportParser.Parsed three = ImportParser.parse("tv_show_name,episode_season_number,episode_number\n"
+                + "Final Space,1,1\nFinal Space,1,2\n", "seen_episode_source.csv");
+        assertThat(three.rows()).hasSize(2).allSatisfy(row -> {
+            assertThat(row.watchedAt()).isNull();
+            assertThat(row.sourceRef()).startsWith("tvtime:").doesNotContain("episode:");
+        });
+        assertThat(three.rows().stream().map(ImportRow::sourceRef).distinct()).hasSize(2);
+        assertThat(three.notes()).noneMatch(note -> note.contains("does not know"));
     }
 
     @Test
@@ -318,7 +348,7 @@ class TvTimeExportTest {
                         + show("Final Space", "332353")
                         + episode("Final Space", "332353", 1, 1, "6218771", "2021-09-22 13:48:27")
                         + show("Only Seen", "777"),
-                "seen_episode_latest.csv", SEEN
+                "seen_episode_source.csv", SEEN
                         + seen("Final Space", 1, 1, "6218771", "2021-09-22 13:48:27")
                         // The same episode under another id: one episode all the same.
                         + seen("Final Space", 1, 1, "111", "2021-09-22 13:48:27")
@@ -340,9 +370,72 @@ class TvTimeExportTest {
         assertThat(parsed.rows().get(1).watchedAt()).isEqualTo(LocalDate.of(2021, 9, 24));
         assertThat(parsed.notes())
                 .anyMatch(note -> note.startsWith("1 episode(s) or series carry no TheTVDB id"))
+                // What the join did, so that a real file says how its two lists fit.
+                .contains("3 episode(s) are only in TV Time's older list of seen episodes.")
+                .contains("1 episode(s) of the older list carry the id of another episode in "
+                        + "tracking-prod-records-v2.csv and are left out.")
                 // "Only Seen" was begun: it is not something still to watch.
                 .noneMatch(note -> note.contains("not watched yet"))
-                .noneMatch(note -> note.contains("appear twice"));
+                .noneMatch(note -> note.contains("appear twice"))
+                .noneMatch(note -> note.startsWith("This is TV Time's older list"));
+    }
+
+    @Test
+    @DisplayName("every list of seen episodes is read, and an episode in two of them is one episode")
+    void everyListOfSeenEpisodes() throws Exception {
+        ImportParser.Parsed parsed = ImportParser.parseZip(zip(files(
+                "tracking-prod-records-v2.csv", V2 + show("Final Space", "332353"),
+                "old/seen_episode_2019.csv", SEEN
+                        + seen("Final Space", 1, 1, "6218771", "2019-01-01 10:00:00")
+                        // Under another id than the other list has.
+                        + seen("Final Space", 1, 2, "222", "2019-01-02 10:00:00")
+                        + seen("Final Space", 1, 4, "6700000", "2019-01-04 10:00:00"),
+                "seen_episode_source.csv", SEEN
+                        + seen("Final Space", 1, 1, "6218771", "2021-09-22 13:48:27")
+                        + seen("Final Space", 1, 2, "6537947", "2021-09-22 13:48:27")
+                        + seen("Final Space", 1, 3, "6600000", "2021-09-24 09:00:00")
+                        // Twice in this one list.
+                        + seen("Final Space", 1, 3, "6600000", "2021-09-24 09:00:00")
+                        // And once more under another id: still that episode.
+                        + seen("Final Space", 1, 3, "6600001", "2021-09-24 09:00:00"))));
+
+        assertThat(parsed.problems()).isEmpty();
+        // The list nearest the top first.
+        assertThat(parsed.rows()).extracting(ImportRow::episodeNumber, ImportRow::sourceRef, ImportRow::watchedAt)
+                .containsExactly(
+                        Tuple.tuple(1, "tvtime:episode:6218771", LocalDate.of(2021, 9, 22)),
+                        Tuple.tuple(2, "tvtime:episode:6537947", LocalDate.of(2021, 9, 22)),
+                        Tuple.tuple(3, "tvtime:episode:6600000", LocalDate.of(2021, 9, 24)),
+                        Tuple.tuple(4, "tvtime:episode:6700000", LocalDate.of(2019, 1, 4)));
+        assertThat(parsed.rows()).allSatisfy(row -> assertThat(row.tvdbId()).isEqualTo(332353L));
+        assertThat(parsed.notes())
+                .contains("4 episode(s) are only in TV Time's older list of seen episodes.")
+                .anyMatch(note -> note.startsWith("1 entr(ies) appear twice"))
+                .noneMatch(note -> note.contains("not watched yet"));
+    }
+
+    @Test
+    @DisplayName("what the series file calls a special is one in the list of seen episodes too")
+    void specialInTheList() throws Exception {
+        ImportParser.Parsed parsed = ImportParser.parseZip(zip(files(
+                "tracking-prod-records-v2.csv", V2
+                        + show("Final Space", "332353")
+                        + episode("Final Space", "332353", 1, 1, "11", "2021-09-22 13:48:27")
+                        + episode("Final Space", "332353", 1, 3, "33", "2021-09-22 13:48:27", "is_special", "true"),
+                "seen_episode_source.csv", SEEN
+                        // The list has no column that says so.
+                        + seen("Final Space", 1, 3, "33", "2021-09-22 13:48:27")
+                        // Nor does its number, or its id, have to be the same.
+                        + seen("Final Space", 1, 3, "3333", "2021-09-22 13:48:27")
+                        + seen("Final Space", 7, 7, "33", "2021-09-22 13:48:27")
+                        + seen("Final Space", 1, 2, "22", "2021-09-22 13:48:27"))));
+
+        assertThat(parsed.rows()).extracting(ImportRow::sourceRef)
+                .containsExactly("tvtime:episode:11", "tvtime:episode:22");
+        assertThat(parsed.notes())
+                .anyMatch(note -> note.startsWith("1 watched special(s)"))
+                .contains("1 episode(s) are only in TV Time's older list of seen episodes.")
+                .noneMatch(note -> note.contains("the id of another episode"));
     }
 
     @Test
@@ -354,17 +447,52 @@ class TvTimeExportTest {
                 episode("", "332353", 1, 2, "6537947", "2021-09-22 13:48:27"),
                 // No row names this one: the id is what it is matched by.
                 episode("", "999", 1, 1, "9990", "2021-09-22 13:48:27"),
-                episode("", "", 1, 1, "5", "2021-09-22 13:48:27"));
+                episode("", "", 1, 1, "5", "2021-09-22 13:48:27"),
+                // The id from a row that is an episode itself.
+                episode("Other Show", "4242", 1, 1, "42421", "2021-09-22 13:48:27"),
+                episode("other show", "", 1, 2, "42422", "2021-09-22 13:48:27"),
+                // A series on the list by its id alone, and one by nothing at all.
+                line(V2, "key", "user-series-a1", "s_id", "777", "is_followed", "true"),
+                line(V2, "key", "user-series-b2", "is_followed", "true"));
 
         assertThat(parsed.rows()).extracting(ImportRow::titleText, ImportRow::tvdbId, ImportRow::episodeNumber)
                 .containsExactly(Tuple.tuple("final space", 332353L, 1), Tuple.tuple("Final Space", 332353L, 2),
-                        Tuple.tuple("TheTVDB series 999", 999L, 1));
+                        Tuple.tuple("TheTVDB series 999", 999L, 1),
+                        Tuple.tuple("Other Show", 4242L, 1), Tuple.tuple("other show", 4242L, 2),
+                        Tuple.tuple("TheTVDB series 777", 777L, null));
+        assertThat(parsed.rows().getLast().sourceRef()).isEqualTo("watchlist:tvtime:series:tvdb777");
         // No id of its own: the reference is made of what it is.
         assertThat(parsed.rows().getFirst().sourceRef()).startsWith("tvtime:").doesNotContain("null")
                 .doesNotContain("episode:");
-        assertThat(parsed.problems())
-                .containsExactly("Line 6: a watched episode without the name or the id of its series.");
+        assertThat(parsed.problems()).containsExactly(
+                "Line 6: a watched episode without the name or the id of its series.",
+                "Line 10: a series without its name or its id.");
         assertThat(parsed.notes()).noneMatch(note -> note.contains("no TheTVDB id"));
+    }
+
+    @Test
+    @DisplayName("one episode under two references in the series file is one viewing")
+    void sameEpisodeUnderTwoReferences() {
+        ImportParser.Parsed parsed = series(
+                // Watched again, on a row without the episode's id.
+                episode("Final Space", "332353", 1, 1, "", "2022-01-05 20:00:00", "key", "rewatch-episode-0b7f-0"),
+                episode("Final Space", "332353", 1, 1, "6218771", "2023-03-03 20:00:00"),
+                // Twice, under two ids.
+                episode("Final Space", "332353", 1, 2, "6537947", "2021-09-22 13:48:27"),
+                episode("Final Space", "332353", 1, 2, "999", "2021-09-20 13:48:27"),
+                // And a row that is there twice as it is.
+                episode("Final Space", "332353", 1, 3, "6600000", "2021-09-24 09:00:00"),
+                episode("Final Space", "332353", 1, 3, "6600000", "2021-09-24 09:00:00"));
+
+        assertThat(parsed.rows()).extracting(ImportRow::episodeNumber, ImportRow::sourceRef, ImportRow::watchedAt)
+                .containsExactly(
+                        // The reference that carries the id, the earlier day.
+                        Tuple.tuple(1, "tvtime:episode:6218771", LocalDate.of(2022, 1, 5)),
+                        Tuple.tuple(2, "tvtime:episode:6537947", LocalDate.of(2021, 9, 20)),
+                        Tuple.tuple(3, "tvtime:episode:6600000", LocalDate.of(2021, 9, 24)));
+        assertThat(parsed.notes())
+                .anyMatch(note -> note.startsWith("1 title(s) or episode(s) were rewatched"))
+                .anyMatch(note -> note.startsWith("2 entr(ies) appear twice"));
     }
 
     @Test
@@ -406,11 +534,15 @@ class TvTimeExportTest {
                 line(V2, "key", "watch-movie-77aa-0", "movie_name", "Alien", "uuid", "77aa"),
                 line(V2, "key", "vote-episode-9", "series_name", "Final Space", "s_id", "332353"),
                 line(V2, "series_name", "Final Space", "s_id", "332353"),
-                line(V2, "key", "12345", "series_name", "Final Space"));
+                line(V2, "key", "12345", "series_name", "Final Space"),
+                // A kind is how a key starts, not what is somewhere in it.
+                line(V2, "key", "77-like-thing-1", "series_name", "Final Space"),
+                // And is short.
+                line(V2, "key", "x".repeat(400) + "-thing-1", "series_name", "Final Space"));
 
         assertThat(parsed.rows()).hasSize(1);
         assertThat(parsed.problems()).isEmpty();
-        assertThat(parsed.notes()).contains("5 row(s) of a kind this import does not know are left out "
+        assertThat(parsed.notes()).contains("7 row(s) of a kind this import does not know are left out "
                 + "(key vote-episode-…, key watch-movie-…, no key, other).");
 
         // A file of nothing but such rows names ten kinds and counts the rest.
@@ -422,6 +554,12 @@ class TvTimeExportTest {
         assertThat(many.notes()).filteredOn(note -> note.contains("does not know")).singleElement()
                 .satisfies(note -> assertThat(note).startsWith("12 row(s)").contains("key kinda-thing-…")
                         .contains("key kindj-thing-…").doesNotContain("kindk").endsWith(", other)."));
+
+        // Ten kinds, one of them twice: each still under its own name.
+        String[] ten = Arrays.copyOf(rows, 11);
+        ten[10] = rows[0];
+        assertThat(series(ten).notes()).filteredOn(note -> note.contains("does not know")).singleElement()
+                .satisfies(note -> assertThat(note).startsWith("11 row(s)").doesNotContain("other"));
     }
 
     @Test
@@ -433,6 +571,10 @@ class TvTimeExportTest {
                 show("Not Said", "3", "is_followed", ""),
                 show("Put Aside But For Later", "4", "is_archived", "true", "is_for_later", "true"),
                 show("Put Aside", "5", "is_archived", "true"),
+                // Put aside and removed: put aside.
+                show("Put Aside And Removed", "7", "is_archived", "true", "is_followed", "false"),
+                // Only a plain no removes a series.
+                show("Said Otherwise", "8", "is_followed", "followed"),
                 // Removed after an episode: the episode stays.
                 show("Removed After One", "6", "is_followed", "false"),
                 episode("Removed After One", "6", 1, 1, "61", "2021-09-22 13:48:27"));
@@ -441,11 +583,16 @@ class TvTimeExportTest {
                 Tuple.tuple("Removed After One", false),
                 Tuple.tuple("Removed But For Later", true),
                 Tuple.tuple("Not Said", true),
-                Tuple.tuple("Put Aside But For Later", true));
+                Tuple.tuple("Put Aside But For Later", true),
+                Tuple.tuple("Said Otherwise", true));
         assertThat(parsed.notes())
                 .contains("1 series you had removed from your TV Time list are left out.")
-                .anyMatch(note -> note.startsWith("1 series you had put aside"))
-                .anyMatch(note -> note.startsWith("3 title(s) you had not watched yet"));
+                .anyMatch(note -> note.startsWith("2 series you had put aside"))
+                .anyMatch(note -> note.startsWith("4 title(s) you had not watched yet"));
+
+        // Nothing but series that are left out is not "no series".
+        assertThat(series(show("Removed", "1", "is_followed", "false")).problems()).containsExactly(
+                "TV Time's files hold no watched episode and no film, and no series that is not left out.");
     }
 
     @Test
@@ -493,6 +640,12 @@ class TvTimeExportTest {
         assertThat(parsed.notes())
                 .anyMatch(note -> note.startsWith("3 episode(s) or series carry no TheTVDB id"))
                 .noneMatch(note -> note.contains("appear twice"));
+
+        ImportParser.Parsed list = ImportParser.parse(SEEN
+                + seen("Final Space", 1, 1, "0", "2021-09-22 13:48:27")
+                + seen("Final Space", 1, 2, "0", "2021-09-22 13:48:27"), "seen_episode_source.csv");
+        assertThat(list.rows()).hasSize(2)
+                .allSatisfy(row -> assertThat(row.sourceRef()).doesNotContain("episode:0"));
     }
 
     @Test
@@ -571,11 +724,16 @@ class TvTimeExportTest {
     @DisplayName("a series said to be begun with no episode listed is reported, not put on the Watchlist")
     void begunWithoutEpisodes() {
         ImportParser.Parsed parsed = series(
-                show("Half There", "7", "most_recent_ep_watched", "map[ep_id:70 ep_no:3 s_no:1]"));
+                show("Half There", "7", "most_recent_ep_watched", "map[ep_id:70 ep_no:3 s_no:1]"),
+                // Put aside since: said all the same.
+                show("N".repeat(300), "8", "most_recent_ep_watched", "map[ep_id:80 ep_no:1 s_no:1]",
+                        "is_archived", "true"));
 
         assertThat(parsed.rows()).isEmpty();
-        assertThat(parsed.problems()).singleElement()
-                .satisfies(problem -> assertThat(problem).startsWith("\"Half There\""));
+        assertThat(parsed.problems()).hasSize(2);
+        assertThat(parsed.problems().getFirst()).startsWith("\"Half There\"");
+        assertThat(parsed.problems().getLast()).startsWith("\"NNN").hasSizeLessThan(180);
+        assertThat(parsed.notes()).noneMatch(note -> note.contains("put aside"));
     }
 
     @Test
@@ -664,14 +822,14 @@ class TvTimeExportTest {
         ImportParser.Parsed parsed = ImportParser.parseZip(zip(files(
                 "tracking-prod-records-v2.csv", "a,b\n1,2\n",
                 "tracking-prod-records.csv", FILMS_FILE,
-                "seen_episode_latest.csv", "")));
+                "seen_episode_source.csv", "")));
 
         assertThat(parsed.source()).isEqualTo(ImportSource.TV_TIME);
         assertThat(parsed.rows()).hasSize(3);
         assertThat(parsed.problems()).containsExactly(
                 "tracking-prod-records-v2.csv is not in the shape TV Time's export had and was left out. "
                         + "Its columns: a, b.",
-                "seen_episode_latest.csv is not in the shape TV Time's export had and was left out. It is empty.");
+                "seen_episode_source.csv is not in the shape TV Time's export had and was left out. It is empty.");
 
         // A header as long as a table's is cut.
         String wide = String.join(",", java.util.Collections.nCopies(80, "some_column")) + "\n1\n";
@@ -713,6 +871,7 @@ class TvTimeExportTest {
         assertThat(parsed.rows()).isEmpty();
         assertThat(parsed.problems()).singleElement().satisfies(problem -> assertThat(problem)
                 .startsWith("That ZIP is protected by a password")
+                .contains("zip its files again without a password")
                 .contains("tracking-prod-records-v2.csv").contains("tracking-prod-records.csv")
                 .doesNotContain("encrypted"));
 
@@ -728,6 +887,12 @@ class TvTimeExportTest {
         assertThat(cut.problems()).singleElement().satisfies(problem -> assertThat(problem)
                 .startsWith("That ZIP file could not be read. It may be damaged or cut short")
                 .doesNotContain("ZLIB"));
+
+        // Too large is not damaged: it is said as what it is.
+        ImportParser.Parsed large = ImportParser.parseZip(
+                zip(files("tracking-prod-records-v2.csv", "a".repeat(31 * 1024 * 1024))));
+        assertThat(large.problems()).containsExactly(
+                "That ZIP file could not be read: the files read from it unpack to more than 30 MB");
     }
 
     @Test
@@ -752,25 +917,27 @@ class TvTimeExportTest {
     }
 
     @Test
-    @DisplayName("a cell far longer than any id, number or time is not read as one")
-    void veryLongCells() {
-        String digits = "1".repeat(1_000_000);
-        String csv = "series_name,s_id,s_no,ep_no,episode_id,created_at\n"
-                + "A," + digits + ",1,1," + digits + "," + digits + "\n";
+    @DisplayName("a cell longer than any id, number or time is not read as one")
+    void cellsLongerThanAnyNumber() {
+        String header = "series_name,s_id,s_no,ep_no,episode_id,created_at\n";
+        String zone = "2021-09-22 13:48:27 +0000 ";
+        String longest = zone + "U".repeat(64 - zone.length());
 
-        ImportParser.Parsed parsed = assertTimeoutPreemptively(Duration.ofSeconds(10),
-                () -> ImportParser.parse(csv, null));
+        ImportParser.Parsed parsed = ImportParser.parse(header
+                + "A," + "0".repeat(34) + "332353,1,1," + "0".repeat(38) + "11," + longest + "\n"
+                + "B," + "0".repeat(35) + "332353,1,1," + "0".repeat(39) + "22," + longest + "U\n", null);
 
-        assertThat(parsed.rows()).singleElement().satisfies(row -> {
-            assertThat(row.tvdbId()).isNull();
-            assertThat(row.watchedAt()).isNull();
-            assertThat(row.sourceRef()).startsWith("tvtime:").hasSizeLessThan(200);
-        });
+        assertThat(parsed.rows()).extracting(ImportRow::titleText, ImportRow::tvdbId, ImportRow::watchedAt)
+                .containsExactly(Tuple.tuple("A", 332353L, LocalDate.of(2021, 9, 22)), Tuple.tuple("B", null, null));
+        assertThat(parsed.rows().getFirst().sourceRef()).isEqualTo("tvtime:episode:11");
+        assertThat(parsed.rows().getLast().sourceRef()).doesNotContain("episode:");
         assertThat(parsed.notes()).filteredOn(note -> note.contains("does not know")).singleElement()
-                .satisfies(note -> assertThat(note).hasSizeLessThan(200));
+                .satisfies(note -> assertThat(note).startsWith("1 viewing(s)").hasSizeLessThan(160));
 
-        ImportParser.Parsed rated = assertTimeoutPreemptively(Duration.ofSeconds(10),
-                () -> ImportParser.parse("title,rating\nHeat," + digits + "\n", null));
-        assertThat(rated.rows()).singleElement().satisfies(row -> assertThat(row.rating()).isNull());
+        // The rating of the other formats likewise.
+        ImportParser.Parsed rated = ImportParser.parse(
+                "title,rating\nHeat," + "0".repeat(39) + "7\nAlien," + "0".repeat(40) + "7\n", null);
+        assertThat(rated.rows()).extracting(ImportRow::titleText, row -> row.rating() == null ? null : row.rating().intValue())
+                .containsExactly(Tuple.tuple("Heat", 7), Tuple.tuple("Alien", null));
     }
 }

@@ -13,12 +13,14 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
@@ -37,11 +39,12 @@ import java.util.regex.Pattern;
  *   <li>{@code tracking-prod-records.csv}: films, one row for each thing
  *       done with one ({@code type} "follow", "towatch", "watch",
  *       "rewatch"), joined by the film's {@code uuid};</li>
- *   <li>{@code seen_episode_latest.csv} (in older exports
- *       {@code seen_episode_source.csv}): watched episodes once more, by the
- *       name of the series only. Whether the first file always lists every
- *       one of them is not known, so both are read, and an episode in both
- *       is taken once.</li>
+ *   <li>a file whose name starts {@code seen_episode} (the one real export
+ *       somebody described has {@code seen_episode_source.csv}): watched
+ *       episodes once more, by the name of the series only. Whether the
+ *       first file always lists every one of them is not known, so every
+ *       such list is read too, and an episode in more than one place is
+ *       taken once.</li>
  * </ul>
  *
  * <p>What a row means is what it means in {@link TvTimeParser}: a watched
@@ -95,7 +98,12 @@ final class TvTimeExport {
         Reading reading = new Reading();
         reading.file(archive, nearest(archive, SERIES_FILE::equals), Kind.SERIES);
         reading.file(archive, nearest(archive, FILMS_FILE::equals), Kind.FILMS);
-        reading.file(archive, nearest(archive, name -> named(name) == Kind.SEEN), Kind.SEEN);
+        // Every list of seen episodes there is, the nearest first: what a
+        // second one repeats, the join takes once.
+        archive.keySet().stream()
+                .filter(path -> named(ExportZip.baseName(path)) == Kind.SEEN)
+                .sorted(NEAREST)
+                .forEach(path -> reading.file(archive, path, Kind.SEEN));
         return reading.finish();
     }
 
@@ -114,17 +122,15 @@ final class TvTimeExport {
         return reading.finish();
     }
 
-    /** The path of the file nearest the top: an export unpacked and zipped again sits in a folder. */
+    /** Nearest the top first, then by name: an export unpacked and zipped again sits in a folder. */
+    private static final Comparator<String> NEAREST =
+            Comparator.comparingInt(TvTimeExport::depth).thenComparing(Comparator.naturalOrder());
+
+    /** The path of the file of that name nearest the top, or null. */
     private static String nearest(Map<String, String> archive, Predicate<String> name) {
-        String best = null;
-        for (String path : archive.keySet()) {
-            if (name.test(ExportZip.baseName(path))
-                    && (best == null || depth(path) < depth(best)
-                    || (depth(path) == depth(best) && path.compareTo(best) < 0))) {
-                best = path;
-            }
-        }
-        return best;
+        return archive.keySet().stream()
+                .filter(path -> name.test(ExportZip.baseName(path)))
+                .min(NEAREST).orElse(null);
     }
 
     private static int depth(String path) {
@@ -204,9 +210,15 @@ final class TvTimeExport {
     private record When(LocalDate day, String unread) {
     }
 
-    /** A watched episode as its row has it: the name of its series, or the id, may be on another row. */
+    /**
+     * A watched episode as its row has it: the name of its series, or the id,
+     * may be on another row.
+     *
+     * @param list which list of seen episodes it is from, counted from 1; 0
+     *             for the series file
+     */
     private record Watched(String name, Long tvdb, Long id, int season, int episode,
-                           boolean special, boolean rewatched, When when) {
+                           boolean special, boolean rewatched, When when, int list) {
     }
 
     /** A film, put together from its rows. */
@@ -239,6 +251,9 @@ final class TvTimeExport {
         private int films;
         private int stopped;
         private int removed;
+        private int lists;
+        private int onlyListed;
+        private int idElsewhere;
 
         void file(Map<String, String> archive, String path, Kind expected) {
             if (path == null) {
@@ -297,15 +312,17 @@ final class TvTimeExport {
                                 season, episode,
                                 season == 0 || truth(text(columns, row, "is_special")),
                                 again || positive(text(columns, row, "rewatch_count")),
-                                when(text(columns, row, "created_at"), text(columns, row, "updated_at"))));
+                                when(text(columns, row, "created_at"), text(columns, row, "updated_at")), 0));
                     }
                 } else if (isShow) {
-                    if (name != null) {
-                        String followed = text(columns, row, "is_followed");
+                    if (name == null && tvdb == null) {
+                        problem("Line " + (i + 1) + ": a series without its name or its id.");
+                    } else {
                         String recent = text(columns, row, "most_recent_ep_watched");
                         shows.putIfAbsent(identity(name, tvdb), new Show(name, tvdb,
-                                // Not said is as good as yes: the row is there.
-                                followed == null || truth(followed),
+                                // Only a plain no takes a series off the
+                                // list: the row is there, after all.
+                                !untrue(text(columns, row, "is_followed")),
                                 truth(text(columns, row, "is_for_later")),
                                 truth(text(columns, row, "is_archived")),
                                 recent != null && recent.contains("ep_")));
@@ -320,6 +337,7 @@ final class TvTimeExport {
         }
 
         private void seen(Map<String, Integer> columns, List<List<String>> csv) {
+            lists++;
             for (int i = 1; i < csv.size(); i++) {
                 List<String> row = csv.get(i);
                 String name = shared(text(columns, row, "tv_show_name"));
@@ -332,7 +350,7 @@ final class TvTimeExport {
                 }
                 seen.add(new Watched(name, null, id(text(columns, row, "episode_id")), season, episode,
                         season == 0, false,
-                        when(text(columns, row, "created_at"), text(columns, row, "updated_at"))));
+                        when(text(columns, row, "created_at"), text(columns, row, "updated_at")), lists));
             }
         }
 
@@ -420,21 +438,19 @@ final class TvTimeExport {
             }
 
             List<ImportRow> rows = new ArrayList<>();
-            // Of the series file: where the row of a reference is, which
-            // episodes it lists, and which of them were watched again.
-            Map<String, Integer> at = new HashMap<>();
-            Set<String> places = new HashSet<>();
-            Set<String> again = new HashSet<>();
+            // Of the series file: where an episode's row is, by its reference
+            // and by its place in its series; which were watched again; which
+            // are specials.
+            Map<String, Integer> byRef = new HashMap<>();
+            Map<String, Integer> byPlace = new HashMap<>();
+            Set<Integer> again = new HashSet<>();
             Set<String> specials = new HashSet<>();
+            Set<Long> specialIds = new HashSet<>();
             Set<String> begun = new HashSet<>();
 
             for (Watched one : watched) {
                 Long tvdb = one.tvdb() != null ? one.tvdb() : tvdbByName.get(lower(one.name()));
-                // A row with the id alone, and no row that names the series:
-                // the id is what a series is matched by, and this is what an
-                // unmatched row is called.
-                String name = one.name() != null ? one.name()
-                        : nameByTvdb.getOrDefault(tvdb, "TheTVDB series " + tvdb);
+                String name = one.name() != null ? one.name() : nameOf(tvdb, nameByTvdb);
                 String show = identity(name, tvdb);
                 String place = show + "|" + one.season() + "|" + one.episode();
                 begun.add(show);
@@ -442,59 +458,89 @@ final class TvTimeExport {
                     if (specials.add(place)) {
                         counts.specials++;
                     }
+                    if (one.id() != null) {
+                        specialIds.add(one.id());
+                    }
                     continue;
                 }
                 ImportRow row = episode(name, tvdb, one);
                 String ref = row.sourceRef();
-                places.add(place);
-                Integer first = at.putIfAbsent(ref, rows.size());
+                Integer first = byRef.get(ref);
+                boolean sameRow = first != null;
                 if (first == null) {
-                    rows.add(row);
-                } else if (one.rewatched() || again.contains(ref)) {
-                    // The same episode watched again: one viewing, on the
-                    // earlier day, whichever of its rows comes first.
-                    LocalDate had = rows.get(first).watchedAt();
-                    if (row.watchedAt() != null && (had == null || row.watchedAt().isBefore(had))) {
-                        rows.set(first, row);
-                    }
-                } else {
-                    // Listed twice in the file: finish() counts it.
-                    rows.add(row);
+                    // Under another reference, as where only one of its rows
+                    // carries the episode's id: still that episode.
+                    first = byPlace.get(place);
                 }
+                if (first == null) {
+                    first = rows.size();
+                    rows.add(row);
+                } else if (one.rewatched() || again.contains(first)) {
+                    // Watched again: one viewing, on the earlier day,
+                    // whichever of its rows comes first.
+                    rows.set(first, merged(rows.get(first), row));
+                } else {
+                    // Listed twice.
+                    if (!sameRow) {
+                        rows.set(first, merged(rows.get(first), row));
+                    }
+                    counts.duplicates++;
+                }
+                byRef.putIfAbsent(ref, first);
+                byPlace.putIfAbsent(place, first);
                 if (one.rewatched()) {
-                    again.add(ref);
+                    again.add(first);
                 }
             }
             counts.rewatches += again.size();
 
-            // The other list of the same episodes. What the series file has
-            // is passed over without a word; what only this list has comes
-            // in, with the id of its series where the series file knows the
-            // name.
+            // The other lists of the same episodes. What the series file has
+            // is passed over; what only a list has comes in, with the id of
+            // its series where the series file knows the name.
+            Map<String, Watched> listed = new HashMap<>();
             for (Watched one : seen) {
                 Long tvdb = tvdbByName.get(lower(one.name()));
                 String show = identity(one.name(), tvdb);
                 String place = show + "|" + one.season() + "|" + one.episode();
                 begun.add(show);
-                if (one.special()) {
-                    if (specials.add(place)) {
+                // A list has no column for it: what the series file calls a
+                // special is one here too.
+                boolean known = specials.contains(place) || (one.id() != null && specialIds.contains(one.id()));
+                if (known || one.special()) {
+                    if (!known && specials.add(place)) {
                         counts.specials++;
                     }
                     continue;
                 }
                 ImportRow row = episode(one.name(), tvdb, one);
-                if (!places.contains(place) && !at.containsKey(row.sourceRef())) {
+                if (byPlace.containsKey(place)) {
+                    continue;
+                }
+                if (byRef.containsKey(row.sourceRef())) {
+                    // The id of another episode of the series file. Said, as
+                    // it means the two files do not number or name alike.
+                    idElsewhere++;
+                    continue;
+                }
+                Watched had = listed.putIfAbsent(place, one);
+                if (had == null) {
+                    onlyListed++;
+                    rows.add(row);
+                } else if (had.list() == one.list() && Objects.equals(had.id(), one.id())) {
+                    // Twice in one list: finish() counts it. In two lists, or
+                    // under two ids, it is one episode.
                     rows.add(row);
                 }
             }
 
             for (Show show : shows.values()) {
                 Long tvdb = show.tvdb() != null ? show.tvdb() : tvdbByName.get(lower(show.name()));
-                if (begun.contains(identity(show.name(), tvdb))) {
+                String name = show.name() != null ? show.name() : nameOf(tvdb, nameByTvdb);
+                if (begun.contains(identity(name, tvdb))) {
                     continue;
                 }
                 if (show.begun()) {
-                    problem("\"" + show.name() + "\": TV Time says an episode was watched and lists none, "
+                    problem("\"" + cut(name, 80) + "\": TV Time says an episode was watched and lists none, "
                             + "so nothing is imported for it.");
                 } else if (show.archived() && !show.later()) {
                     // Put aside without an episode watched: not something
@@ -507,8 +553,8 @@ final class TvTimeExport {
                     counts.watchlistSeries++;
                     String ref = tvdb != null
                             ? "tvtime:series:tvdb" + tvdb
-                            : ImportParser.contentRef("tvtime", "series", lower(show.name()));
-                    rows.add(new ImportRow(ImportRow.WATCHLIST_REF_PREFIX + ref, show.name(), null, null,
+                            : ImportParser.contentRef("tvtime", "series", lower(name));
+                    rows.add(new ImportRow(ImportRow.WATCHLIST_REF_PREFIX + ref, name, null, null,
                             TitleType.TV_SERIES, null, null, null, null, null, null, tvdb));
                 }
             }
@@ -523,13 +569,39 @@ final class TvTimeExport {
         }
 
         /**
+         * The name of a series a row gives the id of and no name. Where no
+         * row names it: the id is what a series is matched by, and this is
+         * what an unmatched row is called.
+         */
+        private static String nameOf(Long tvdb, Map<Long, String> nameByTvdb) {
+            return nameByTvdb.getOrDefault(tvdb, "TheTVDB series " + tvdb);
+        }
+
+        /**
+         * Two rows of one episode as one: on the earlier day, under the
+         * reference that carries the episode's id where only one does.
+         */
+        private ImportRow merged(ImportRow had, ImportRow row) {
+            ImportRow kept = had.sourceRef().startsWith(EPISODE_REF) || !row.sourceRef().startsWith(EPISODE_REF)
+                    ? had : row;
+            ImportRow other = kept == had ? row : had;
+            String wrote = unread.get(other.sourceRef());
+            if (wrote != null) {
+                unread.putIfAbsent(kept.sourceRef(), wrote);
+            }
+            return new ImportRow(kept.sourceRef(), kept.titleText(), null, null, TitleType.TV_SERIES,
+                    kept.seasonNumber(), kept.episodeNumber(), null, earlier(had.watchedAt(), row.watchedAt()),
+                    null, null, kept.tvdbId());
+        }
+
+        /**
          * A watched episode. Its reference is TV Time's id of the episode, as
          * in {@link TvTimeParser}, so the same episode from either kind of
          * file is one viewing.
          */
         private ImportRow episode(String name, Long tvdb, Watched one) {
             String ref = one.id() != null
-                    ? "tvtime:episode:" + one.id()
+                    ? EPISODE_REF + one.id()
                     : ImportParser.contentRef("tvtime", "episode", tvdb != null ? "tvdb" + tvdb : lower(name),
                             String.valueOf(one.season()), String.valueOf(one.episode()));
             if (one.when().unread() != null) {
@@ -556,7 +628,9 @@ final class TvTimeExport {
                 problems.add("And " + unlisted + " more row(s) like these.");
             }
             if (unique.isEmpty() && problems.isEmpty()) {
-                problems.add("TV Time's files hold no watched episode, no film and no series.");
+                problems.add(removed + stopped > 0
+                        ? "TV Time's files hold no watched episode and no film, and no series that is not left out."
+                        : "TV Time's files hold no watched episode, no film and no series.");
             }
 
             // Counted over what is imported, not over the rows of the files.
@@ -588,6 +662,20 @@ final class TvTimeExport {
             }
             if (stopped > 0) {
                 own.add(stopped + " series you had put aside in TV Time without watching an episode are left out.");
+            }
+            // What the join of the lists of episodes did, so that a real file
+            // says whether the older list holds more than the series file,
+            // and whether the two number and name alike.
+            if (shows.isEmpty() && watched.isEmpty() && !seen.isEmpty()) {
+                own.add("This is TV Time's older list of seen episodes without " + SERIES_FILE + ". Episodes "
+                        + "already imported from that file or from the whole ZIP may be recorded a second time: "
+                        + "import the list on its own only if you have neither.");
+            } else if (onlyListed > 0) {
+                own.add(onlyListed + " episode(s) are only in TV Time's older list of seen episodes.");
+            }
+            if (idElsewhere > 0) {
+                own.add(idElsewhere + " episode(s) of the older list carry the id of another episode in "
+                        + SERIES_FILE + " and are left out.");
             }
             if (!otherKinds.isEmpty()) {
                 own.add(otherKinds.values().stream().mapToInt(Integer::intValue).sum()
@@ -639,7 +727,10 @@ final class TvTimeExport {
             "(\\d{4}-\\d{2}-\\d{2})(?:[ T](\\d{2}:\\d{2}:\\d{2})(?:\\.\\d+)?(?: ?(Z|[+-]\\d{2}:?\\d{2}))?)?.*");
 
     /** The start of a key, which says what kind of row it is: "watch-episode-", "towatch-". */
-    private static final Pattern KEY_START = Pattern.compile("[a-z]+(-[a-z]+)?-");
+    private static final Pattern KEY_START = Pattern.compile("[a-z]{1,24}(-[a-z]{1,24})?-");
+
+    /** How the reference of an episode with an id of its own starts; {@link TvTimeParser} writes the same. */
+    private static final String EPISODE_REF = "tvtime:episode:";
 
     private static final LocalDate EARLIEST = LocalDate.of(1990, 1, 1);
     private static final LocalDate LATEST = LocalDate.of(2100, 1, 1);
@@ -750,6 +841,11 @@ final class TvTimeExport {
 
     private static boolean truth(String text) {
         return text != null && Set.of("true", "1", "t", "yes", "y").contains(text.toLowerCase(Locale.ROOT));
+    }
+
+    /** Said not to be so. Anything else, an empty cell too, is not a no. */
+    private static boolean untrue(String text) {
+        return text != null && Set.of("false", "0", "f", "no", "n").contains(text.toLowerCase(Locale.ROOT));
     }
 
     /** The year of "1999-03-31", or of anything else that starts with one. */
