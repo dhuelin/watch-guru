@@ -80,9 +80,16 @@ public final class ImportParser {
         return parse(text, null);
     }
 
-    /** A ZIP: Letterboxd's export is the only one that comes as one. */
+    /** A ZIP: Letterboxd's export comes as one, and so did TV Time's own. */
     public static Parsed parseZip(byte[] zip) {
-        return LetterboxdZip.parse(zip);
+        Map<String, String> files;
+        try {
+            files = ExportZip.read(zip, path -> LetterboxdZip.wants(path) || TvTimeExport.wants(path));
+        } catch (java.io.IOException | IllegalArgumentException e) {
+            return new Parsed(ImportSource.UNKNOWN, List.of(),
+                    List.of("That ZIP file could not be read: " + e.getMessage()));
+        }
+        return TvTimeExport.holds(files) ? TvTimeExport.parse(files) : LetterboxdZip.parse(files);
     }
 
     /**
@@ -92,8 +99,8 @@ public final class ImportParser {
      *                 tells "want to watch" from "watched"
      */
     public static Parsed parse(String text, String fileName) {
-        // Every export this reads is CSV except TV Time's, which is a JSON
-        // array. A CSV header never starts with a bracket.
+        // Every export this reads is CSV except TV Time Out's, which is a
+        // JSON array. A CSV header never starts with a bracket.
         if (text != null && text.stripLeading().startsWith("[")) {
             return TvTimeParser.parse(text);
         }
@@ -103,6 +110,12 @@ public final class ImportParser {
         List<List<String>> csv = CsvReader.parse(text);
         if (csv.isEmpty()) {
             return new Parsed(ImportSource.UNKNOWN, List.of(), List.of("The file is empty."));
+        }
+
+        // One CSV out of TV Time's export ZIP, picked on its own.
+        Parsed tvTime = TvTimeExport.parseOne(csv);
+        if (tvTime != null) {
+            return tvTime;
         }
 
         List<String> header = csv.getFirst();

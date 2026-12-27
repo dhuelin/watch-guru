@@ -27,7 +27,7 @@ of four radio buttons matches its columns.
 | **IMDb** | Your Ratings, Watchlist or a list → Export | Ratings: IMDb id, title, year, your rating, and the date you *rated* it. `WATCHLIST.csv` (told apart by its name): Watchlist entries. Any other list goes to a list named after the file, without marking anything watched (#256); check-ins (`CHECKINS.csv`) are read as watched |
 | **Letterboxd** | Settings → Import & Export → Export. Pick the ZIP as it is, or one CSV from it | ZIP: diary viewings, watched films without a diary entry (dated when logged), ratings joined in by name and year, watchlist to your Watchlist. `watchlist.csv` alone goes to your Watchlist (told apart from `watched.csv` by its name). Lists (the ZIP's `lists/` folder, or one list's own export) go to lists of the same names, in their order, without marking anything watched (#256) |
 | **Netflix** | Account → Profile → Viewing activity → Download all | Titles and dates; episodes by name |
-| **TV Time** | The `tvtime-movies-….json` and `tvtime-series-….json` files that [TV Time Out](https://refract.tv) writes from a TV Time account. Import each file on its own | Watched movies and episodes with dates; unwatched movies and unstarted series go to your Watchlist |
+| **TV Time** | The data export TV Time itself gave out, a ZIP of CSV files: pick the ZIP as it is (or `tracking-prod-records-v2.csv` or `tracking-prod-records.csv` out of it). Or the `tvtime-movies-….json` and `tvtime-series-….json` files that [TV Time Out](https://refract.tv) wrote from a TV Time account; import each of those on its own | Watched movies and episodes with dates; unwatched movies and unstarted series go to your Watchlist |
 
 ### Where each source is less than it looks
 
@@ -44,13 +44,56 @@ file does not mean quite what it appears to.
   to be the second one.
 - **Letterboxd rates out of five**, in halves. Ratings are doubled onto this
   app's ten-point scale.
-- **TV Time identifies everything by TheTVDB id**, which TMDB translates
-  exactly, so nothing is matched by name. Specials are left out: TheTVDB and
-  TMDB number them differently. Rewatches are imported once. Favourites and
-  TV Time's show status (stopped, up to date) are not brought across. Dates are
-  UTC, so a late-evening viewing can land on the next day.
+- **TV Time identifies series by TheTVDB id**, which TMDB translates
+  exactly, so no series is matched by name. Films carry an IMDb id in TV Time
+  Out's file and no id at all in TV Time's own export, where they are matched
+  by name and year. Specials are left out: TheTVDB and TMDB number them
+  differently. Rewatches are imported once. Favourites and TV Time's show
+  status (stopped, up to date) are not brought across. Dates are UTC, so a
+  late-evening viewing can land on the next day.
 - **Letterboxd is films only**, which is what keeps *Fargo* the film from
   matching *Fargo* the series.
+
+## TV Time's own export
+
+TV Time closed in July 2026. Until then an account could download its data
+from TV Time's privacy page, as a ZIP of CSV files, and that ZIP is what most
+people who left still have (#421). Three files in it are read:
+
+| File | What is read from it |
+|---|---|
+| `tracking-prod-records-v2.csv` | One table written out whole; the `key` column says what a row is. `user-series-…`: a series on the account (`series_name`, `s_id` = TheTVDB id, `is_for_later`, `is_archived`). `watch-episode-…`: a watched episode (`series_name`, `s_id`, `season_number` or `s_no`, `episode_number` or `ep_no`, `ep_id` or `episode_id`, `is_special`, `created_at`, `updated_at`) |
+| `tracking-prod-records.csv` | Films, one row for each thing done with one (`type` = `follow`, `towatch`, `watch`), joined by `uuid`: `movie_name`, `release_date`, `rewatch_count` and the row's times |
+| `seen_episode_latest.csv` | Watched episodes once more, by series name only (`tv_show_name`, `episode_season_number`, `episode_number`, `episode_id`). Read only where the first file is missing |
+
+- A watched episode is a viewing, dated by the earlier of the row's two times:
+  the later one moves when the episode is touched again. A watched film is a
+  viewing on the date of its `watch` row.
+- A series with no watched episode goes to the Watchlist, unless it was put
+  aside (`is_archived`) without being marked for later. A film that was never
+  watched goes to the Watchlist.
+- An episode has the same reference as in TV Time Out's file (TheTVDB's id of
+  the episode), so somebody who imports both gets each viewing once.
+- The ZIP holds far more than a viewing history. Nothing else in it is kept,
+  not even for the length of the request: the other files are unpacked to
+  nowhere, only to get past them.
+- Numbers may be written as `7.428568e+06` and times as text
+  (`2026-07-11 10:33:28`) or as a count since 1970; all of those are read. A
+  date in any other shape is said in the preview, with what the file wrote,
+  and the viewing comes without a date.
+
+TV Time never documented this export. The reader follows what people who took
+their own export apart have published
+([Achriom's guide](https://www.achriom.com/blog/export-tv-time-data/),
+30 Oct 2026; [a walk through the three files](https://dev.to/banghua_yang_072225408f02/decoding-tv-times-quirky-gdpr-export-csvs-in-zero-dependency-javascript-45d),
+5 Dec 2026, and [its parser's notes](https://github.com/thinkofuture/tv-time-export-parser);
+[TVmaze's importer](https://www.tvmaze.com/blogs/63/the-tv-time-importer-is-now-available),
+2 Jul 2026), and its tests use files made up in that shape. **It has not been
+run against a real export yet.** A file in a shape it does not expect is not
+guessed at: the preview lists what could not be read.
+
+A ZIP may be about 7 MB (it travels as base64 in a request of 10 million
+characters), and the files read from it may unpack to 30 MB.
 
 ## The Watch Guru format
 
