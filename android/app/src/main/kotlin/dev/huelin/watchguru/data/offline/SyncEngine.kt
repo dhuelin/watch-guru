@@ -16,7 +16,8 @@ import dev.huelin.watchguru.data.ApiResult
  *   exists, or a 409, will not become a success on the tenth attempt. Keeping
  *   it would block every mutation behind it for ever.
  * - **A server error is transient; keep it.** 5xx and offline both mean try
- *   again later.
+ *   again later. So do 408, 425 and 429: the server did not say no to the
+ *   change, it said not now.
  *
  * Plain Kotlin with the actual API calls injected, so all of that is testable
  * without a network or a device.
@@ -25,6 +26,11 @@ class SyncEngine(
     private val queue: MutationQueue,
     private val send: suspend (PendingMutation) -> ApiResult<*>,
 ) {
+
+    private companion object {
+        /** Request timeout, too early, too many requests: 4xx that mean "later", not "no". */
+        val NOT_NOW = setOf(408, 425, 429)
+    }
 
     /**
      * Drains what it can.
@@ -60,13 +66,13 @@ class SyncEngine(
                 }
 
                 is ApiResult.Failure.Unexpected -> {
-                    if (result.status != null && result.status in 400..499) {
+                    if (result.status != null && result.status in 400..499 && result.status !in NOT_NOW) {
                         queue.remove(mutation.id)
                         dropped++
                     } else {
-                        // 5xx, or a failure with no status at all. Transient
-                        // until proven otherwise; the user's work is not
-                        // thrown away on a server having a bad minute.
+                        // 5xx, "not now", or a failure with no status at all.
+                        // Transient until proven otherwise; the user's work is
+                        // not thrown away on a server having a bad minute.
                         return Outcome(sent, dropped, stoppedTransient = true)
                     }
                 }

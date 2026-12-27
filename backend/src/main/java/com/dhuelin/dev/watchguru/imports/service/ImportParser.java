@@ -41,6 +41,12 @@ public final class ImportParser {
      * and are not stable between two: re-importing a second export would find
      * "row:2" already used by the first and silently skip it, which is exactly
      * the kind of quiet wrongness an import must not have.
+     *
+     * @param prefix the tracker, in lower case letters, digits and hyphens:
+     *               the start of a reference is how rows of one tracker are
+     *               told from another's ({@code SameViewing.ownRows}, #409),
+     *               and a prefix of another shape would lose a file its own
+     *               rewatches
      */
     static String contentRef(String prefix, String... parts) {
         try {
@@ -74,9 +80,42 @@ public final class ImportParser {
         return parse(text, null);
     }
 
-    /** A ZIP: Letterboxd's export is the only one that comes as one. */
+    /** A ZIP: Letterboxd's export comes as one, and so did TV Time's own. */
     public static Parsed parseZip(byte[] zip) {
-        return LetterboxdZip.parse(zip);
+        Map<String, String> files;
+        try {
+            files = ExportZip.read(zip, path -> LetterboxdZip.wants(path) || TvTimeExport.wants(path));
+        } catch (IllegalArgumentException e) {
+            // ExportZip's own limits, in its own words.
+            return new Parsed(ImportSource.UNKNOWN, List.of(),
+                    List.of("That ZIP file could not be read: " + e.getMessage()));
+        } catch (java.io.IOException e) {
+            // What the JDK says of a ZIP it cannot read ("invalid LOC
+            // header") tells nobody what to do next.
+            boolean locked = e instanceof java.util.zip.ZipException
+                    && String.valueOf(e.getMessage()).contains("encrypted");
+            return new Parsed(ImportSource.UNKNOWN, List.of(), List.of(locked
+                    ? "That ZIP is protected by a password, which this import cannot open. If it is TV Time's "
+                            + "export, the password came in a second email: unpack the ZIP with it, then zip its "
+                            + "files again without a password and pick that, or pick "
+                            + TvTimeExport.SERIES_FILE + " and " + TvTimeExport.FILMS_FILE
+                            + " one after the other."
+                    : "That ZIP file could not be read. It may be damaged or cut short: download or copy it "
+                            + "again. If you zipped it yourself, zip only the export's own folder."));
+        }
+        if (!TvTimeExport.holds(files)) {
+            return LetterboxdZip.parse(files);
+        }
+        Parsed tvTime = TvTimeExport.parse(files);
+        // One export a ZIP. Said rather than read: which of the two somebody
+        // meant is theirs to say.
+        if (files.keySet().stream().anyMatch(LetterboxdZip::wants)
+                && !LetterboxdZip.parse(files).rows().isEmpty()) {
+            List<String> problems = new ArrayList<>(tvTime.problems());
+            problems.add("This ZIP holds a Letterboxd export too, which was not read. Import that one on its own.");
+            return new Parsed(tvTime.source(), tvTime.rows(), problems, tvTime.notes());
+        }
+        return tvTime;
     }
 
     /**
@@ -91,8 +130,8 @@ public final class ImportParser {
         if (text != null && text.startsWith("\uFEFF")) {
             text = text.substring(1);
         }
-        // Every export this reads is CSV except TV Time's, which is a JSON
-        // array. A CSV header never starts with a bracket.
+        // Every export this reads is CSV except TV Time Out's, which is a
+        // JSON array. A CSV header never starts with a bracket.
         if (text != null && text.stripLeading().startsWith("[")) {
             return TvTimeParser.parse(text);
         }
@@ -105,6 +144,12 @@ public final class ImportParser {
         List<List<String>> csv = CsvReader.parse(text);
         if (csv.isEmpty()) {
             return new Parsed(ImportSource.UNKNOWN, List.of(), List.of("The file is empty."));
+        }
+
+        // One CSV out of TV Time's export ZIP, picked on its own.
+        Parsed tvTime = TvTimeExport.parseOne(csv, fileName);
+        if (tvTime != null) {
+            return tvTime;
         }
 
         List<String> header = csv.getFirst();
@@ -430,9 +475,12 @@ public final class ImportParser {
         }
     }
 
+    private static final int MAX_NUMBER_LENGTH = 40;
+
     private static BigDecimal decimal(String value) {
         String trimmed = blankToNull(value);
-        if (trimmed == null) {
+        // No rating is this long.
+        if (trimmed == null || trimmed.length() > MAX_NUMBER_LENGTH) {
             return null;
         }
         try {

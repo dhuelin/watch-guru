@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.imports;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -82,19 +83,21 @@ class ImportIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        long seed = System.nanoTime();
+        // Not the clock: it goes into an IMDb id, a column of sixteen
+        // characters, and nanoTime outgrows that on a machine up for long.
+        long seed = TestIds.next();
         user = users.save(new AppUser("importer-" + seed + "@example.com", "Importer"));
         filmName = "Fargo " + seed;
         seriesName = "Breaking Bad " + seed;
 
-        film = new Title(5_000_000L + seed % 100_000, TitleType.MOVIE, filmName);
+        film = new Title(TestIds.next(), TitleType.MOVIE, filmName);
         // Unique across runs: the suite may share a database, and imdb_id is unique.
         film.setImdbId("tt" + seed);
         film.setReleaseDate(LocalDate.of(1996, 4, 5));
         film.setRuntimeMinutes(98);
         film = titles.save(film);
 
-        series = new Title(5_100_000L + seed % 100_000, TitleType.TV_SERIES, seriesName);
+        series = new Title(TestIds.next(), TitleType.TV_SERIES, seriesName);
         series = titles.save(series);
         Season season = seasons.save(new Season(series, 5));
         Episode episode = new Episode(season, 14);

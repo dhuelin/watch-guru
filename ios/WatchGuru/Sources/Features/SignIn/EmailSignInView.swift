@@ -135,7 +135,7 @@ struct EmailSignInView: View {
             Button("Already have an account? Sign in") { model.show(.signIn) }
         case .verify, .reset:
             Button("Send a new code") { Task { await model.resendCode() } }
-                .disabled(model.busy)
+                .disabled(!model.canResend)
         case .forgot:
             Button("Back to sign in") { model.show(.signIn) }
         }

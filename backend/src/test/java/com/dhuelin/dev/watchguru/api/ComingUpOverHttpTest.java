@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -200,8 +201,7 @@ class ComingUpOverHttpTest {
     }
 
     private Title series(String name, WatchStatus status) {
-        Title title = titles.save(new Title(9_700_000L + Math.floorMod(seed + name.hashCode(), 100_000),
-                TitleType.TV_SERIES, name));
+        Title title = titles.save(new Title(TestIds.next(), TitleType.TV_SERIES, name));
         items.save(new WatchlistItem(user, title, status));
         return title;
     }

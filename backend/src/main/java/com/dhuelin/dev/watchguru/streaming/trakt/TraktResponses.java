@@ -18,14 +18,20 @@ public final class TraktResponses {
      * @param expiresIn seconds, as OAuth defines it. Turned into an instant on
      *                  arrival: an expiry stored as a duration is only
      *                  meaningful next to the moment it was issued, and that
-     *                  moment is exactly what gets lost in a database
+     *                  moment is exactly what gets lost in a database.
+     *                  Optional in OAuth, so it may be absent
+     * @param createdAt Trakt's own addition, read nowhere. Nullable like
+     *                  {@code expiresIn}: an answer without it is still a
+     *                  token pair, and Trakt has by then spent the refresh
+     *                  token that asked for it. Failing to read the answer
+     *                  would throw the only working pair away
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Token(
             @JsonProperty("access_token") String accessToken,
             @JsonProperty("refresh_token") String refreshToken,
-            @JsonProperty("expires_in") long expiresIn,
-            @JsonProperty("created_at") long createdAt,
+            @JsonProperty("expires_in") Long expiresIn,
+            @JsonProperty("created_at") Long createdAt,
             String scope,
             @JsonProperty("token_type") String tokenType
     ) {
@@ -82,12 +88,16 @@ public final class TraktResponses {
     public record Ids(Long trakt, String slug, String imdb, Long tmdb) {
     }
 
-    /** A page of history, with what the response headers said about paging. */
+    /**
+     * A page of history, with what the response headers said about paging.
+     *
+     * @param pageCount how many pages Trakt said there are for the same
+     *                  question, or 0 when it did not say. For the record
+     *                  only: Trakt's counts are placeholders on some
+     *                  endpoints, so the end of a history is an empty page
+     *                  and nothing else
+     */
     public record HistoryPage(List<HistoryItem> items, int page, int pageCount) {
-
-        public boolean hasMore() {
-            return page < pageCount;
-        }
     }
 
     /**

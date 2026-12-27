@@ -15,9 +15,16 @@ import org.springframework.web.client.RestClient;
  * client id and identifies the application on every call, authorised or not;
  * {@code trakt-api-version} pins the API this code was written against, so a
  * future version of theirs does not silently change what arrives.
+ *
+ * <p>Trakt also asks every caller for a {@code User-Agent} that names the
+ * application, where the HTTP client's own would only name Java. The number
+ * is the generation of this integration, not the app's version: it changes
+ * when the way this server talks to Trakt does.
  */
 @Configuration
 public class TraktClientConfig {
+
+    static final String USER_AGENT = "WatchGuru-Server/2 (+https://watchguru.moonwiselabs.com)";
 
     @Bean
     RestClient traktRestClient(TraktProperties properties, RestClient.Builder builder) {
@@ -29,6 +36,7 @@ public class TraktClientConfig {
                 .requestFactory(ClientHttpRequestFactoryBuilder.detect().build(settings))
                 .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .defaultHeader(HttpHeaders.USER_AGENT, USER_AGENT)
                 .defaultHeader("trakt-api-version", "2")
                 .defaultHeader("trakt-api-key", properties.clientId() == null ? "" : properties.clientId())
                 .build();

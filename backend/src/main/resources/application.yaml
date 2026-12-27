@@ -102,6 +102,11 @@ watch-guru:
       access-ttl: 15m
       # The session length as the user experiences it.
       refresh-ttl: 30d
+      # How long after a refresh the same token is still answered (up to three
+      # more times), for an app that never got the first answer (connection
+      # lost, app closed). 0s turns it off: every repeat then ends the session.
+      # At most 5m.
+      refresh-grace: ${WATCH_GURU_AUTH_SESSION_REFRESH_GRACE:60s}
   tmdb:
     base-url: https://api.themoviedb.org/3
     image-base-url: https://image.tmdb.org/t/p
@@ -185,15 +190,28 @@ watch-guru:
     # user has already authorised -- the worst place to find out.
     client-id: ${WATCH_GURU_TRAKT_CLIENT_ID:}
     client-secret: ${WATCH_GURU_TRAKT_CLIENT_SECRET:}
+    # Trakt's two hosts (#489): every OAuth route is on auth.trakt.tv, the
+    # data on api.trakt.tv. Settings, so that the next time Trakt moves one
+    # it is a `fly secrets set` and not a release.
+    base-url: ${WATCH_GURU_TRAKT_BASE_URL:https://api.trakt.tv}
+    auth-base-url: ${WATCH_GURU_TRAKT_AUTH_BASE_URL:https://auth.trakt.tv}
+    authorize-url: ${WATCH_GURU_TRAKT_AUTHORIZE_URL:https://auth.trakt.tv/oauth/authorize}
     # Must match the registration exactly. Empty means public-base-url above
     # plus /api/v1/streaming/trakt/callback.
     redirect-uri: ${WATCH_GURU_TRAKT_REDIRECT_URI:}
-    # Trakt allows up to 1000 per page; smaller pages mean a failure loses less
+    # Trakt allows up to 250 per page; smaller pages mean a failure loses less
     # and the cursor advances more often.
     page-size: 100
-    # Pages one run may read. A first sync of a decade is tens of thousands of
-    # items; the cursor makes the next run continue where this one stopped.
+    # A sync reads in rounds: up to max-pages pages and 25 lookups at the
+    # catalogue provider, then it writes down how far it got and pauses. A
+    # first sync of a decade is tens of thousands of items; what max-rounds
+    # does not reach is where the next sync carries on (#410).
     max-pages: 20
+    max-rounds: 200
+    round-pause: 1s
+    # How long a sync waits at a title the catalogue provider cannot be
+    # reached for, before it gives the title up as not matched and reads on.
+    catalogue-wait: 24h
     state-ttl: 10m
     # Where the browser callback hands the code to the app, which finishes the
     # flow with its own session. Both apps register this scheme.
@@ -227,6 +245,15 @@ watch-guru:
     # translated into for apps running in them. Matches the languages both
     # apps ship; add one here when an app gains it (docs/LOCALISATION.md).
     content-languages: ${WATCH_GURU_CONTENT_LANGUAGES:de,es,fr,pt}
+  rate-limit:
+    # The header in which the hosting proxy reports the client's address;
+    # request budgets for callers without a token are kept per that address.
+    # Empty: the connection's address is used. Name one only where the proxy
+    # in front sets it on every request (fly.toml does, for Fly).
+    client-header: ${WATCH_GURU_RATE_LIMIT_CLIENT_HEADER:}
+    # How often one client may ask for a sign-up or reset mail.
+    mail-per-hour: ${WATCH_GURU_RATE_LIMIT_MAIL_PER_HOUR:10}
+    mail-per-day: ${WATCH_GURU_RATE_LIMIT_MAIL_PER_DAY:30}
   web:
     # Shared with the public web page's Worker (website/, #258), at least 32
     # characters. With it, the Worker's requests are budgeted per visitor
@@ -248,6 +275,10 @@ watch-guru:
     from: ${WATCH_GURU_MAIL_FROM:Watch Guru <no-reply@moonwiselabs.com>}
     # Local development only: log the codes instead of mailing them.
     log-codes: ${WATCH_GURU_MAIL_LOG_CODES:false}
+    # A ceiling on sign-in mails per hour and per day (UTC). The log has an
+    # ERROR line when it is reached.
+    codes-per-hour: ${WATCH_GURU_MAIL_CODES_PER_HOUR:100}
+    codes-per-day: ${WATCH_GURU_MAIL_CODES_PER_DAY:500}
   app-versions:
     # Update prompt (#327). Below minimum an app shows only "Update Watch
     # Guru"; below recommended it suggests updating once per version. Blank:

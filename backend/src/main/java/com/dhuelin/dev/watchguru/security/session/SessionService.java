@@ -5,6 +5,7 @@ import com.dhuelin.dev.watchguru.security.TrustedIssuers;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -51,22 +52,43 @@ public class SessionService {
      */
     private static final java.time.Duration NONCE_FALLBACK_TTL = java.time.Duration.ofDays(1);
 
+    /** Why a token nobody exchanged was retired; see {@link #refresh}. */
+    static final String SUPERSEDED = "superseded";
+
+    static final String REUSE_DETECTED = "reuse_detected";
+
+    /** First key of the advisory lock that puts one family's refreshes in a row. */
+    private static final int FAMILY_LOCK = 9602;
+
+    /**
+     * How often a spent token is answered again inside the grace window. The
+     * apps send a token up to twice per renewal (the refresh and one repeat),
+     * so this is room for two renewals that got no answer; a third inside the
+     * window ends the session.
+     */
+    static final int MAX_REPEATS = 3;
+
+    private static final String NO_LONGER_VALID = "That session is no longer valid. Please sign in again.";
+
     private final TrustedIssuers trustedIssuers;
     private final CurrentUserService users;
     private final RefreshTokenRepository refreshTokens;
     private final AccessTokenIssuer accessTokens;
     private final AuthNonceRepository nonces;
+    private final JdbcTemplate jdbc;
 
     public SessionService(TrustedIssuers trustedIssuers,
                           CurrentUserService users,
                           RefreshTokenRepository refreshTokens,
                           AccessTokenIssuer accessTokens,
-                          AuthNonceRepository nonces) {
+                          AuthNonceRepository nonces,
+                          JdbcTemplate jdbc) {
         this.trustedIssuers = trustedIssuers;
         this.users = users;
         this.refreshTokens = refreshTokens;
         this.accessTokens = accessTokens;
         this.nonces = nonces;
+        this.jdbc = jdbc;
     }
 
     /**
@@ -148,6 +170,30 @@ public class SessionService {
      * intended outcome: a stolen token is worth at most one refresh, and its
      * use is what reveals the theft.
      *
+     * <p>One case is not theft and is common on a phone: the refresh arrived
+     * here, but its answer never reached the app (connection lost, app closed
+     * before the answer landed). The app then still holds the spent token and
+     * presents it again. For {@code refresh-grace} after the first exchange,
+     * up to {@link #MAX_REPEATS} times, and only while nothing issued since
+     * has been exchanged, such a repeat is answered with a new pair instead of
+     * ending the session (#406).
+     *
+     * <p>That leaves more than one unspent token in the family: the one whose
+     * answer was lost and the one just issued. Only one of them can go on. The
+     * first to be exchanged retires the others as {@link #SUPERSEDED}, and a
+     * superseded token that is presented later is reuse like any other: the
+     * family is revoked. So a copy used inside the grace window is found out
+     * when the holder who did not go on refreshes again. If that holder never
+     * does, the copy was worth one access token and nothing ends the session;
+     * the server logs each answered repeat. That is the price of the window,
+     * and why it is short.
+     *
+     * <p>Refreshes of one family run one after another (an advisory lock on
+     * the family, held to the end of the transaction), and so do sign-out and
+     * {@link #revokeAllFor}. The rules above read and change several rows of a
+     * family; without that order two of them could each decide on what the
+     * other is about to change.
+     *
      * <p>{@code noRollbackFor} is load-bearing, not tidiness. Reuse detection
      * revokes the family and then throws, and a rollback would undo the
      * revocation on its way out -- leaving the detection silently doing nothing
@@ -157,30 +203,83 @@ public class SessionService {
      */
     @Transactional(noRollbackFor = InvalidSessionException.class)
     public Session refresh(String presented) {
-        Instant now = Instant.now();
-        Optional<RefreshToken> found = refreshTokens.findByTokenHashForUpdate(hash(presented));
-
-        if (found.isEmpty()) {
+        String tokenHash = hash(presented);
+        Optional<UUID> family = refreshTokens.findFamilyIdByTokenHash(tokenHash);
+        if (family.isEmpty()) {
             // Unknown token. Nothing to revoke, and nothing to say beyond no.
-            throw new InvalidSessionException("That session is no longer valid. Please sign in again.");
+            throw new InvalidSessionException(NO_LONGER_VALID);
         }
+        lockFamily(family.get());
 
-        RefreshToken token = found.get();
+        // Read only now, under the family's lock, so it is the state the
+        // refresh before this one left behind.
+        RefreshToken token = refreshTokens.findByTokenHashForUpdate(tokenHash)
+                .orElseThrow(() -> new InvalidSessionException(NO_LONGER_VALID));
+        Instant now = Instant.now();
 
         if (token.getUsedAt() != null) {
-            int revoked = refreshTokens.revokeFamily(token.getFamilyId(), now, "reuse_detected");
-            log.warn("Refresh token reuse detected for user {}; revoked {} token(s) in family {}",
-                    token.getUser().getId(), revoked, token.getFamilyId());
-            throw new InvalidSessionException("That session is no longer valid. Please sign in again.");
+            if (isLostAnswer(token, now)) {
+                log.info("Refresh repeated {} s after the first for user {}; answered again (family {})",
+                        java.time.Duration.between(token.getUsedAt(), now).toSeconds(),
+                        token.getUser().getId(), token.getFamilyId());
+                return issue(token.getUser(), token.getFamilyId(), now, false);
+            }
+            throw reuse(token, now);
+        }
+        if (SUPERSEDED.equals(token.getRevokedReason())) {
+            // Issued, never exchanged, and the session went on with another
+            // token. Nobody honest still holds this one.
+            throw reuse(token, now);
         }
         if (token.getRevokedAt() != null || !token.getExpiresAt().isAfter(now)) {
-            throw new InvalidSessionException("That session is no longer valid. Please sign in again.");
+            throw new InvalidSessionException(NO_LONGER_VALID);
         }
 
         token.setUsedAt(now);
         refreshTokens.save(token);
+        refreshTokens.supersedeUnused(token.getFamilyId(), token.getId(), now, SUPERSEDED);
 
         return issue(token.getUser(), token.getFamilyId(), now, false);
+    }
+
+    /**
+     * Whether a spent token presented again reads as an answer that was lost:
+     * soon after the first exchange, in a session that is still alive, with
+     * nothing issued since having been exchanged, and not for the fourth
+     * time. Once the session has moved on, somebody did get an answer, and a
+     * repeat is reuse.
+     */
+    private boolean isLostAnswer(RefreshToken token, Instant now) {
+        return token.getRevokedAt() == null
+                && token.getExpiresAt().isAfter(now)
+                && now.isBefore(token.getUsedAt().plus(accessTokens.refreshGrace()))
+                && !refreshTokens.existsByFamilyIdAndIdGreaterThanAndUsedAtIsNotNull(
+                        token.getFamilyId(), token.getId())
+                // Issued since: the first answer and one for each repeat (and,
+                // rarely, an earlier repeat of the token before this one, which
+                // only makes this stricter).
+                && refreshTokens.countByFamilyIdAndIdGreaterThan(token.getFamilyId(), token.getId())
+                        <= MAX_REPEATS;
+    }
+
+    private InvalidSessionException reuse(RefreshToken token, Instant now) {
+        int revoked = refreshTokens.revokeFamily(token.getFamilyId(), now, REUSE_DETECTED);
+        log.warn("Refresh token reuse detected for user {}; revoked {} token(s) in family {}",
+                token.getUser().getId(), revoked, token.getFamilyId());
+        return new InvalidSessionException(NO_LONGER_VALID);
+    }
+
+    /**
+     * Waits for any other refresh of this family and holds the others off
+     * until this transaction ends. Two families that share a key only wait
+     * for each other, which costs nothing but the wait.
+     */
+    private void lockFamily(UUID familyId) {
+        lockFamilyKey(familyId.hashCode());
+    }
+
+    private void lockFamilyKey(int key) {
+        jdbc.queryForList("SELECT pg_advisory_xact_lock(?, ?)", FAMILY_LOCK, key);
     }
 
     /**
@@ -196,13 +295,31 @@ public class SessionService {
      */
     @Transactional
     public void logout(String presented) {
-        refreshTokens.findByTokenHashForUpdate(hash(presented)).ifPresent(token ->
-                refreshTokens.revokeFamily(token.getFamilyId(), Instant.now(), "signed_out"));
+        refreshTokens.findFamilyIdByTokenHash(hash(presented)).ifPresent(family -> {
+            // In line with the family's refreshes, so a renewal on its way
+            // cannot issue a token after this has revoked the rest.
+            lockFamily(family);
+            refreshTokens.revokeFamily(family, Instant.now(), "signed_out");
+        });
     }
 
-    /** Revokes every session a user has. Called when an account is deleted. */
+    /**
+     * Revokes every session a user has. Called when a password is reset or
+     * replaced.
+     *
+     * <p>Takes the lock of each of the user's families first, always in the
+     * same order, so it runs in line with their refreshes: a refresh on its
+     * way has either finished, and its new token is revoked here, or waits
+     * and finds its token revoked. Going by rows alone, a refresh could slip
+     * a new token past this, or the two could block each other.
+     */
     @Transactional
     public void revokeAllFor(Long userId, String reason) {
+        refreshTokens.findLiveFamilyIdsByUser(userId).stream()
+                .map(UUID::hashCode)
+                .distinct()
+                .sorted()
+                .forEach(this::lockFamilyKey);
         int revoked = refreshTokens.revokeAllForUser(userId, Instant.now(), reason);
         if (revoked > 0) {
             log.info("Revoked {} session(s) for user {}: {}", revoked, userId, reason);

@@ -3,6 +3,7 @@ package dev.huelin.watchguru.ui.signin
 import androidx.annotation.StringRes
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.DeviceProof
 import dev.huelin.watchguru.data.SessionRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,10 +19,16 @@ import kotlinx.coroutines.launch
  * account or a new password exists only once the six-digit code the server
  * mailed comes back (docs/AUTHENTICATION.md). No Android types, so it is
  * tested on the JVM.
+ *
+ * A code is good only in the flow that asked for it: [proof] goes along
+ * with every request for a code and with every code. It lives as long as
+ * this flow does, so a code asked for again here works, and one from an
+ * earlier flow, or from somebody else, does not.
  */
 class EmailSignIn(
     private val sessions: SessionRepository,
     private val scope: CoroutineScope,
+    private val proof: DeviceProof = DeviceProof.make(),
     private val finish: suspend (SessionRepository.SignedIn) -> Unit,
 ) {
 
@@ -63,6 +70,9 @@ class EmailSignIn(
                 Step.FORGOT -> true
                 Step.RESET -> digits.length == 6 && password.codePointCount(0, password.length) >= MIN_LENGTH
             }
+
+        /** Whether asking for another code can do anything. */
+        val canResend: Boolean get() = !busy
     }
 
     private val _state = MutableStateFlow(State())
@@ -92,10 +102,10 @@ class EmailSignIn(
             val email = current.trimmedEmail
             when (current.step) {
                 Step.SIGN_IN -> session(sessions.signIn(email, current.password))
-                Step.SIGN_UP -> moveOn(sessions.signUp(email, current.password), Step.VERIFY)
-                Step.VERIFY -> session(sessions.verifyEmail(email, current.code))
-                Step.FORGOT -> moveOn(sessions.requestPasswordReset(email), Step.RESET, clearPassword = true)
-                Step.RESET -> session(sessions.resetPassword(email, current.code, current.password))
+                Step.SIGN_UP -> moveOn(sessions.signUp(email, current.password, proof), Step.VERIFY)
+                Step.VERIFY -> session(sessions.verifyEmail(email, current.code, current.password, proof))
+                Step.FORGOT -> moveOn(sessions.requestPasswordReset(email, proof), Step.RESET, clearPassword = true)
+                Step.RESET -> session(sessions.resetPassword(email, current.code, current.password, proof))
             }
         }
     }
@@ -103,13 +113,13 @@ class EmailSignIn(
     /** Mails the code again: for signing up with the password still in hand, or for a reset. */
     fun resendCode() {
         val current = _state.value
-        if (current.busy) return
+        if (!current.canResend) return
         _state.update { it.copy(busy = true, error = null, notice = null) }
         scope.launch {
             val result = if (current.step == Step.VERIFY) {
-                sessions.signUp(current.trimmedEmail, current.password)
+                sessions.signUp(current.trimmedEmail, current.password, proof)
             } else {
-                sessions.requestPasswordReset(current.trimmedEmail)
+                sessions.requestPasswordReset(current.trimmedEmail, proof)
             }
             _state.update {
                 when (result) {
@@ -160,12 +170,14 @@ class EmailSignIn(
                 "weak_password" -> R.string.email_signin_error_weak_password
                 "invalid_code" -> R.string.email_signin_error_invalid_code
                 "invalid_credentials" -> R.string.email_signin_error_invalid_credentials
-                // Wrong passwords pause the address; wrong codes spend the code.
+                // Wrong passwords pause signing in; wrong codes spend the code.
                 "too_many_attempts" -> if (step == Step.SIGN_IN) {
                     R.string.email_signin_error_too_many_sign_in
                 } else {
                     R.string.email_signin_error_too_many_attempts
                 }
+                // The address has been sent its share of codes for now. A code already here still works.
+                "too_many_codes" -> R.string.email_signin_error_too_many_codes
                 "account_conflict" -> R.string.email_signin_error_account_conflict
                 else -> R.string.email_signin_error_generic
             }

@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.catalog.translation;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Genre;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
@@ -98,11 +99,11 @@ class CatalogTranslationOverHttpTest {
         AppUser user = users.save(new AppUser("lang-" + seed + "@example.com", "Lang"));
         bearer = "Bearer " + tokens.issue(user, Instant.now()).token();
 
-        genreTmdbId = 8_000_000L + seed % 1_000_000;
+        genreTmdbId = TestIds.next();
         Genre crime = genres.save(new Genre(genreTmdbId, "Crime"));
 
         englishName = "Breaking Bad " + seed;
-        Title title = new Title(7_000_000L + seed % 1_000_000, TitleType.TV_SERIES, englishName);
+        Title title = new Title(TestIds.next(), TitleType.TV_SERIES, englishName);
         title.setOriginalTitle(englishName);
         title.setOriginalLanguage("en");
         title.setTagline("Remember my name");
@@ -226,7 +227,7 @@ class CatalogTranslationOverHttpTest {
     @Test
     @DisplayName("a name TMDB only has in the original script is not shown in place of the English one")
     void untranslatedOriginalNameIsSkipped() throws Exception {
-        Title squid = new Title(series.getTmdbId() + 1, TitleType.MOVIE, "Squid Game " + System.nanoTime());
+        Title squid = new Title(TestIds.next(), TitleType.MOVIE, "Squid Game " + System.nanoTime());
         squid.setOriginalTitle("오징어 게임");
         squid = titles.save(squid);
         ProviderTitleSummary summary = new ProviderTitleSummary(squid.getTmdbId(), TitleType.MOVIE,

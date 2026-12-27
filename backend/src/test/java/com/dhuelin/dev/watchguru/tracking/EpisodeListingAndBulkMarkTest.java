@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.tracking;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -67,7 +68,7 @@ class EpisodeListingAndBulkMarkTest {
 
         // A range of its own: MediaServerWebhookIntegrationTest draws TV series
         // ids from 8,000,000 + 0..99,999 too, and the two collided in CI.
-        series = new Title(8_300_000L + System.nanoTime() % 100_000, TitleType.TV_SERIES, "Listed Series");
+        series = new Title(TestIds.next(), TitleType.TV_SERIES, "Listed Series");
         series.setRuntimeMinutes(45);
         series = titles.save(series);
 
@@ -235,7 +236,7 @@ class EpisodeListingAndBulkMarkTest {
     @Test
     @DisplayName("a film is not a series and has no seasons to mark")
     void refusesFilms() {
-        Title film = titles.save(new Title(8_400_000L + System.nanoTime() % 100_000, TitleType.MOVIE, "A Film"));
+        Title film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "A Film"));
 
         org.assertj.core.api.Assertions.assertThatThrownBy(
                         () -> watchlist.markSeasonWatched(user.getId(), film.getId(), 1, Instant.now()))
@@ -295,7 +296,7 @@ class EpisodeListingAndBulkMarkTest {
         var two = listing.seasons().stream().filter(s -> s.seasonNumber() == 2).findFirst().orElseThrow();
         assertThat(two.watchedEpisodes()).isEqualTo(2);
 
-        Title film = titles.save(new Title(8_500_000L + System.nanoTime() % 100_000, TitleType.MOVIE, "A Film"));
+        Title film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "A Film"));
         WatchlistItem filmItem = items.save(new WatchlistItem(user, film, WatchStatus.WATCHLIST));
         assertThat(watchlist.markWatched(user.getId(), filmItem.getId()).getStatus()).isEqualTo(WatchStatus.COMPLETED);
     }
@@ -307,7 +308,7 @@ class EpisodeListingAndBulkMarkTest {
     void batchedProgressIncludesUnwatchedSeries() {
         watchlist.logEpisodeWatched(user.getId(), seasonOne.getFirst().getId(), Instant.now(), null);
 
-        Title other = titles.save(new Title(8_100_000L + System.nanoTime() % 100_000,
+        Title other = titles.save(new Title(TestIds.next(),
                 TitleType.TV_SERIES, "Other Series"));
         Season otherSeason = seasons.save(new Season(other, 1));
         Episode otherEpisode = new Episode(otherSeason, 1);

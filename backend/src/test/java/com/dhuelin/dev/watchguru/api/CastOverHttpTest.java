@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
@@ -61,7 +62,7 @@ class CastOverHttpTest {
     void setUp() {
         long seed = System.nanoTime();
         AppUser user = users.save(new AppUser("cast-" + seed + "@example.com", "Cast"));
-        film = titles.save(new Title(9_600_000L + seed % 100_000, TitleType.MOVIE, "Cast film " + seed));
+        film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Cast film " + seed));
         bearer = "Bearer " + tokens.issue(user, Instant.now()).token();
     }
 

@@ -210,6 +210,7 @@ Class | Method | HTTP request | Description
  - [PasswordCredentials](docs/PasswordCredentials.md)
  - [PasswordReset](docs/PasswordReset.md)
  - [PasswordResetRequest](docs/PasswordResetRequest.md)
+ - [PasswordSignUp](docs/PasswordSignUp.md)
  - [PlexAccountStatusResponse](docs/PlexAccountStatusResponse.md)
  - [PlexAuthorizationResponse](docs/PlexAuthorizationResponse.md)
  - [PreviewImport](docs/PreviewImport.md)

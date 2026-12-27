@@ -337,7 +337,7 @@ class SocialRepository(
                 val code = if (response.isSuccessful) null else problemCode(response.errorBody()?.string())
                 if (code != null) SocialRefusal(response.code(), code) else apiCall { response }
             } catch (e: java.io.IOException) {
-                ApiResult.Failure.Offline
+                failureOf(e)
             } catch (e: Exception) {
                 ApiResult.Failure.Unexpected(null, e.message)
             }

@@ -163,7 +163,7 @@ class OpenApiSpecTest {
 
         @Bean
         com.dhuelin.dev.watchguru.mail.MailProperties mailProperties() {
-            return new com.dhuelin.dev.watchguru.mail.MailProperties("", "", false);
+            return new com.dhuelin.dev.watchguru.mail.MailProperties("", "", false, 100, 500);
         }
 
         /** Also a record. */

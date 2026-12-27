@@ -34,9 +34,11 @@ class ProfileEvents {
     private val _watches = MutableStateFlow(0)
 
     /**
-     * Increments when watch history changed outside the screens showing it:
-     * a Plex or Trakt sync that finished. Up Next and the library reload on
-     * it, so a synced episode leaves the queue without a pull to refresh.
+     * Increments when watch history or the library changed outside the
+     * screens showing it: a Plex or Trakt sync that finished, or a mark, an
+     * add, a status change or a removal on a title screen. Up Next and the
+     * library reload on it, so the row behind the title screen is right on
+     * the way back without a pull to refresh.
      */
     val watches: StateFlow<Int> = _watches.asStateFlow()
 
