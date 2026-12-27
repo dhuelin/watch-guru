@@ -81,6 +81,26 @@ class HistoryDaysTest {
     }
 
     @Test
+    fun `the last rows are the last as drawn, not the last that arrived`() {
+        // Three older viewings were on screen; the next page brought two
+        // newer ones, which are drawn above them in their own day.
+        val days = HistoryDays.group(
+            listOf(
+                event(1, OffsetDateTime.of(2026, 9, 12, 21, 0, 0, 0, ZoneOffset.UTC)),
+                event(2, OffsetDateTime.of(2026, 9, 12, 19, 0, 0, 0, ZoneOffset.UTC)),
+                event(3, OffsetDateTime.of(2026, 9, 11, 19, 0, 0, 0, ZoneOffset.UTC)),
+                event(8, OffsetDateTime.of(2026, 9, 14, 21, 0, 0, 0, ZoneOffset.UTC)),
+                event(9, OffsetDateTime.of(2026, 9, 14, 19, 0, 0, 0, ZoneOffset.UTC)),
+            ),
+            zurich,
+        )
+
+        assertEquals(setOf(2L, 3L), HistoryDays.lastDrawn(days, 2))
+        assertEquals(setOf(1L, 2L, 3L, 8L, 9L), HistoryDays.lastDrawn(days, 10))
+        assertEquals(emptySet<Long>(), HistoryDays.lastDrawn(emptyList(), 10))
+    }
+
+    @Test
     fun `a day says how much viewing it holds`() {
         val one = HistoryDays.Day(LocalDate.of(2026, 9, 13), listOf(event(1)))
         val several = HistoryDays.Day(LocalDate.of(2026, 9, 13), listOf(event(1), event(2)))

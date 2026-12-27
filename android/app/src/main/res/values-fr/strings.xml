@@ -67,6 +67,7 @@
     <string name="error_offline">Hors ligne : les modifications seront synchronisées à la reconnexion.</string>
     <string name="error_provider_down">Impossible de joindre le catalogue. Votre bibliothèque reste à jour.</string>
     <string name="error_generic">Une erreur s\'est produite.</string>
+    <string name="list_more_failed">Impossible d\'en charger plus. Réessayer</string>
 
     <!-- Sign-in. There is no account to create: the first valid token from a
          trusted provider provisions one, so this screen only signs in. -->
@@ -518,7 +519,6 @@
     <string name="social_share_profile">Partager le profil</string>
     <string name="social_feed_title">Des personnes que vous suivez</string>
     <string name="social_feed_empty">Rien pour l\'instant. Quand les personnes que vous suivez partagent ce qu\'elles regardent, cela apparaît ici.</string>
-    <string name="social_feed_more_failed">Impossible d\'en charger plus. Réessayer</string>
     <string name="social_feed_open_title">Ouvrir le titre</string>
     <string name="social_feed_open_profile">Ouvrir le profil de %1$s</string>
     <string name="social_recommend">Recommander</string>
