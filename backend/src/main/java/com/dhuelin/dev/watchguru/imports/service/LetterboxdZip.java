@@ -58,7 +58,7 @@ final class LetterboxdZip {
         }
 
         List<ImportRow> rows = new ArrayList<>();
-        List<String> problems = new ArrayList<>();
+        ImportParser.Lines problems = new ImportParser.Lines();
         Set<String> seen = new HashSet<>();
 
         if (diary != null) {
@@ -125,6 +125,7 @@ final class LetterboxdZip {
             listed += parsed.rows().size();
             listsRead++;
             parsed.problems().forEach(problems::add);
+            problems.unsaid(parsed.unsaid());
         }
         if (listsRead > 0) {
             notes.add(listed + " film(s) from " + listsRead + " Letterboxd list(s) go to lists of the same names.");
@@ -133,7 +134,7 @@ final class LetterboxdZip {
         return new ImportParser.Parsed(ImportSource.LETTERBOXD, rows, problems, notes);
     }
 
-    private static ImportParser.Parsed section(String csv, String name, List<String> problems,
+    private static ImportParser.Parsed section(String csv, String name, ImportParser.Lines problems,
                                                ImportLimits limits) {
         ImportParser.Parsed parsed = ImportParser.read(csv, name, limits);
         if (parsed.source() != ImportSource.LETTERBOXD) {
@@ -141,6 +142,7 @@ final class LetterboxdZip {
             return new ImportParser.Parsed(parsed.source(), List.of(), List.of());
         }
         parsed.problems().forEach(problem -> problems.add(name + ": " + problem));
+        problems.unsaid(parsed.unsaid());
         return parsed;
     }
 

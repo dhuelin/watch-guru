@@ -167,6 +167,31 @@ class ImportCommitRequestTest {
     }
 
     @Test
+    @DisplayName("a commit takes back the longest row a preview gives: an id of 1,461 characters, a title of 512")
+    void longestRow() throws Exception {
+        signedIn();
+        String rows = "{\"rows\":[{\"sourceRef\":\"%s\",\"titleId\":7,\"titleText\":\"%s\"}]}";
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rows.formatted("r".repeat(1_461), "t".repeat(512))))
+                .andExpect(status().isOk());
+        assertThat(committedRows()).singleElement().satisfies(row -> {
+            assertThat(row.row().sourceRef()).hasSize(1_461);
+            assertThat(row.row().titleText()).hasSize(512);
+        });
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rows.formatted("r".repeat(1_462), "t")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rows.formatted("r", "t".repeat(513))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("no token means 401")
     void anonymous() throws Exception {
         mvc.perform(post("/api/v1/me/imports")

@@ -326,17 +326,27 @@ is read from them has an end too (`ImportLimits`, #518):
 | What | At most |
 |---|---|
 | Rows of the files of one import together | 300,000 |
+| Rows the import comes to | 150,000 |
 | Cells of one file | 5 million, 2 million of them filled |
-| A JSON file | 2 million names, values and brackets, and 300,000 entries |
+| A JSON file | 2 million names, values and brackets |
+| What the rows of one import carry in titles, episode names and ids | 30 million characters |
 | A title or an episode name in a row | 512 characters; a longer one is cut |
 | An IMDb id | 16 characters; a longer one is none, and the row is matched without it |
-| A row's reference | 255 characters, or 1,024 for a row of a list, whose reference carries the list's name; a row under a longer one is left out and counted in the preview |
+| A row's id | 255 characters, or 1,461 for a row of a list, which carries the list's name; a row under a longer one is left out and counted in the preview |
 | Lines of what could not be read | 50, each of 600 characters, and a last one that says how many more there are |
-| Rows the server keeps between batches, over everybody's files | 600,000, a short file counting as 10,000: sixty ordinary files, or two of the longest |
 
-The numbers are several times the longest history anybody has described, a TV
-Time export of about 12 MB with roughly 50,000 lines of 28 columns. A file
-past them is not read in part. The preview says so in one line, for example
-"That file could not be read: it has more rows than an import reads
-(300,000)." In an import that runs in steps, the lines of what could not be
+The longest history anybody has described is a TV Time export of about 12 MB
+with roughly 50,000 lines of 28 columns: six times its lines are read (an
+export says a thing in more than one file), its cells if every one of them
+were filled, and an import may come to three times its lines. A file past
+these numbers is not read in part. The preview says so in one line, in the
+words the apps use for a file too large to send: "That file is too large to
+import: it has more than 150,000 rows." For a ZIP the line ends with what to
+do next: "If it holds more than one export, import each on its own."
+
+What an ordinary file notices of this: of the lines of what could not be read
+it gets the first 50 and a count of the rest ("And 1,204 more like these."),
+and a note that names a title quotes its first 80 characters. A title longer
+than 512 characters is cut and an IMDb id longer than 16 is dropped, without a
+line. In an import that runs in steps, the lines of what could not be
 read come once, with the rows.

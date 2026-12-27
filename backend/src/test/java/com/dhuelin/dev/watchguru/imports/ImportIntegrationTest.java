@@ -211,6 +211,43 @@ class ImportIntegrationTest {
     }
 
     @Test
+    @DisplayName("a note names a title by its first 80 characters, and the rows of one title that wait share a note")
+    void notesQuoteTheStartOfAName() {
+        String name = "A Series That Does Not Exist " + "n".repeat(100);
+        String csv = "title,year,type,season,episode,watched_at\n"
+                + name + ",1999,tv,1,1,2024-01-15\n"
+                + name + ",1999,tv,1,2,2024-01-16\n";
+
+        List<MatchedRow> rows = imports.preview(user, csv, 0).rows();
+
+        assertThat(rows).hasSize(2).allSatisfy(row -> {
+            assertThat(row.status()).isEqualTo(MatchStatus.UNMATCHED);
+            assertThat(row.note()).startsWith("\"" + name.substring(0, 80) + "…\" is not in your catalogue");
+        });
+        assertThat(rows.getLast().note()).isSameAs(rows.getFirst().note());
+    }
+
+    @Test
+    @DisplayName("and an episode by the first 80 of its name")
+    void notesQuoteTheStartOfAnEpisodeName() {
+        // Two episodes of one name in a season: which of them a row means is not known.
+        String name = "An Episode In Two Parts " + "n".repeat(100);
+        Season season = seasons.findByTitleIdAndSeasonNumber(series.getId(), 5).orElseThrow();
+        for (int number : new int[] {15, 16}) {
+            Episode part = new Episode(season, number);
+            part.setName(name);
+            episodes.save(part);
+        }
+        String csv = "Title,Date\n\"" + seriesName + ": Season 5: " + name + "\",9/16/13\n";
+
+        assertThat(imports.preview(user, csv, 1).rows()).singleElement().satisfies(row -> {
+            assertThat(row.status()).isEqualTo(MatchStatus.UNMATCHED);
+            assertThat(row.note())
+                    .isEqualTo("Season 5 has more than one episode called \"" + name.substring(0, 80) + "…\".");
+        });
+    }
+
+    @Test
     @DisplayName("an episode the catalogue does not hold is reported against its series")
     void unmatchedEpisodeNamesTheSeries() {
         String csv = "Title,Date\n\"" + seriesName + ": Season 5: An Episode That Never Aired\",9/16/13\n";

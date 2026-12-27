@@ -115,14 +115,14 @@ final class TvTimeExport {
      * One CSV of the export, picked on its own; null for any other CSV.
      *
      * @param fileName what the file was called, where the app knows it
+     * @param limits   what its import may hold; its rows are counted already
      */
-    static ImportParser.Parsed parseOne(List<List<String>> csv, String fileName) {
+    static ImportParser.Parsed parseOne(List<List<String>> csv, String fileName, ImportLimits limits) {
         Kind kind = kind(csv, fileName);
         if (kind == null) {
             return null;
         }
-        // Read already, and counted by whoever read it.
-        Reading reading = new Reading(null);
+        Reading reading = new Reading(limits);
         reading.rows(csv, kind);
         return reading.finish();
     }
@@ -259,7 +259,7 @@ final class TvTimeExport {
         private int lists;
         private int onlyListed;
         private int idElsewhere;
-        /** What the import may hold; null where the one file was read by somebody else. */
+        /** What the import may hold. */
         private final ImportLimits limits;
 
         Reading(ImportLimits limits) {
@@ -628,15 +628,14 @@ final class TvTimeExport {
             // One row per reference, as in TvTimeParser.
             Set<String> refs = new HashSet<>();
             List<ImportRow> unique = new ArrayList<>(rows.size());
+            // Counted here: what is joined above is no more than the rows
+            // that were read, and those are counted as they are read.
             for (ImportRow row : rows) {
                 if (refs.add(row.sourceRef())) {
-                    unique.add(row);
+                    limits.keep(unique, row);
                 } else {
                     counts.duplicates++;
                 }
-            }
-            if (unlisted > 0) {
-                problems.add("And " + unlisted + " more row(s) like these.");
             }
             if (unique.isEmpty() && problems.isEmpty()) {
                 problems.add(removed + stopped > 0
@@ -701,7 +700,7 @@ final class TvTimeExport {
             // does not.
             List<String> notes = new ArrayList<>(counts.notes());
             notes.addAll(notes.size() - 1, own);
-            return new ImportParser.Parsed(ImportSource.TV_TIME, unique, problems, notes);
+            return new ImportParser.Parsed(ImportSource.TV_TIME, unique, problems, notes, unlisted);
         }
 
         private void problem(String text) {
@@ -719,7 +718,8 @@ final class TvTimeExport {
         }
 
         private String shared(String name) {
-            return name == null ? null : names.computeIfAbsent(name, same -> same);
+            // Cut once, so that the rows of a series hold one text.
+            return name == null ? null : names.computeIfAbsent(name, ImportRow::cut);
         }
     }
 

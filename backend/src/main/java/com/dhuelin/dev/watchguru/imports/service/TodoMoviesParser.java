@@ -59,7 +59,7 @@ final class TodoMoviesParser {
         return text.stripLeading().startsWith("{") && text.contains("\"Movie\"");
     }
 
-    static ImportParser.Parsed parse(String text) {
+    static ImportParser.Parsed parse(String text, ImportLimits limits) {
         JsonNode root;
         try {
             root = ImportLimits.json(text);
@@ -74,7 +74,7 @@ final class TodoMoviesParser {
         }
 
         Map<String, String> listNames = listNames(root.path("MovieList"));
-        List<String> problems = new ArrayList<>();
+        ImportParser.Lines problems = new ImportParser.Lines();
         Counts counts = new Counts();
         // The same movie can be in the file twice, once watched and once not.
         // Merged rather than first-wins, so the order of the file cannot turn
@@ -102,15 +102,15 @@ final class TodoMoviesParser {
                 if (movie.added() != null) {
                     counts.watchDays.add(movie.added());
                 }
-                rows.add(new ImportRow(movie.ref(), movie.title(), movie.year(), movie.imdb(), TitleType.MOVIE,
+                limits.keep(rows, new ImportRow(movie.ref(), movie.title(), movie.year(), movie.imdb(), TitleType.MOVIE,
                         null, null, null, movie.added(), movie.rating(), movie.tmdb()));
             } else {
                 counts.watchlist++;
-                rows.add(movie.bare().asWatchlist());
+                limits.keep(rows, movie.bare().asWatchlist());
             }
             for (String list : movie.lists()) {
                 counts.lists.add(list);
-                rows.add(movie.bare().asListEntry(list));
+                limits.keep(rows, movie.bare().asListEntry(list));
             }
         }
         return new ImportParser.Parsed(ImportSource.TODO_MOVIES, rows, problems, counts.notes());

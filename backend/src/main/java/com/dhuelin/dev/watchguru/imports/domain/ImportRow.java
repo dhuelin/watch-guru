@@ -85,8 +85,13 @@ public record ImportRow(
     public static final int IMDB_ID_MAX = 16;
     /** The longest reference a viewing is kept under ({@code origin_ref}). */
     public static final int REF_MAX = 255;
-    /** The longest reference of a list row, which carries its list's name and is never stored. */
-    public static final int LIST_REF_MAX = 1024;
+    /**
+     * The longest reference of a list row, which carries its list's name and
+     * is never stored: {@code list:}, the longest name (a sign outside the
+     * Basic Multilingual Plane is twelve characters percent-encoded), a colon
+     * and the row's own reference.
+     */
+    public static final int LIST_REF_MAX = 5 + 12 * ImportRow.LIST_NAME_MAX + 1 + REF_MAX;
 
     /**
      * A file says what it likes in a cell, and a series' name is repeated in
@@ -101,8 +106,12 @@ public record ImportRow(
         }
     }
 
-    /** At most {@link #TEXT_MAX} characters, never half a surrogate pair. */
-    private static String cut(String text) {
+    /**
+     * At most {@link #TEXT_MAX} characters, never half a surrogate pair. A
+     * reader that gives one name to many rows cuts it once, here, so that
+     * the rows share one text.
+     */
+    public static String cut(String text) {
         if (text == null || text.length() <= TEXT_MAX) {
             return text;
         }

@@ -67,12 +67,14 @@ final class LetterboxdList {
         name = name.strip();
         if (films < 0) {
             return new ImportParser.Parsed(ImportSource.LETTERBOXD, List.of(), List.of(
-                    "The list \"" + name + "\" has no films in it."));
+                    "The list \"" + ImportParser.cut(name, ImportParser.MAX_NAME_SAID) + "\" has no films in it."));
         }
 
         Map<String, Integer> columns = ImportParser.index(csv.get(films));
         List<ImportRow> rows = new ArrayList<>();
-        List<String> problems = new ArrayList<>();
+        ImportParser.Lines problems = new ImportParser.Lines();
+        // Once, and not the whole of it in every line.
+        String said = ImportParser.cut(name, ImportParser.MAX_NAME_SAID);
         for (int i = films + 1; i < csv.size(); i++) {
             List<String> line = csv.get(i);
             if (line.stream().allMatch(String::isBlank)) {
@@ -80,12 +82,12 @@ final class LetterboxdList {
             }
             String title = ImportParser.blankToNull(ImportParser.value(columns, line, "name"));
             if (title == null) {
-                problems.add(name + ", line " + (i + 1) + ": no film name");
+                problems.add(said + ", line " + (i + 1) + ": no film name");
                 continue;
             }
             String year = ImportParser.value(columns, line, "year");
             String url = ImportParser.blankToNull(ImportParser.value(columns, line, "url"));
-            rows.add(new ImportRow(
+            limits.keep(rows, new ImportRow(
                     ImportParser.contentRef("letterboxd", url, title, year),
                     title,
                     ImportParser.integer(year),
@@ -95,7 +97,7 @@ final class LetterboxdList {
                     null, null, null, null, null).asListEntry(name));
         }
         List<String> notes = rows.isEmpty() ? List.of()
-                : List.of(rows.size() + " film(s) go to your list \"" + name + "\" and none is marked watched.");
+                : List.of(rows.size() + " film(s) go to your list \"" + said + "\" and none is marked watched.");
         return new ImportParser.Parsed(ImportSource.LETTERBOXD, rows, problems, notes);
     }
 }

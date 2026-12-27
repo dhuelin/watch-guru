@@ -67,6 +67,8 @@ public class ImportMatcher {
      */
     private static final class Pass {
         final Map<String, List<Title>> searches = new HashMap<>();
+        /** The note of a row that waits for a lookup, by its title. */
+        final Map<String, String> waiting = new HashMap<>();
         final Set<Long> refreshed = new HashSet<>();
         /**
          * Provider ids found for TVDB and IMDb ids, 0 for "the provider
@@ -192,7 +194,7 @@ public class ImportMatcher {
                     firstRefused = matched.size();
                 }
                 refusedRows.add(matched.size());
-                matched.add(MatchedRow.unmatched(originalRow, outOfLookups(originalRow, providerLookups)));
+                matched.add(MatchedRow.unmatched(originalRow, outOfLookups(pass, originalRow, providerLookups)));
                 continue;
             }
             ImportRow row = originalRow;
@@ -212,7 +214,7 @@ public class ImportMatcher {
                         firstRefused = matched.size();
                     }
                     refusedRows.add(matched.size());
-                    matched.add(MatchedRow.unmatched(row, outOfLookups(row, providerLookups)));
+                    matched.add(MatchedRow.unmatched(row, outOfLookups(pass, row, providerLookups)));
                     continue;
                 }
                 // An IMDb row out of lookups carries on by name and year: a
@@ -238,7 +240,7 @@ public class ImportMatcher {
                             unreachableRows.add(matched.size());
                         }
                         matched.add(MatchedRow.unmatched(row,
-                                "The catalogue provider could not be reached for \"" + row.titleText()
+                                "The catalogue provider could not be reached for \"" + said(row)
                                         + "\". Nothing is wrong with this row -- try again later."));
                         continue;
                     }
@@ -248,7 +250,7 @@ public class ImportMatcher {
                     row = row.withIds(found, null);
                 } else if (found != null && row.tvdbId() != null) {
                     matched.add(MatchedRow.unmatched(row, "TMDB does not know TVDB id " + row.tvdbId()
-                            + " (\"" + row.titleText() + "\"), so it is not matched by name alone."));
+                            + " (\"" + said(row) + "\"), so it is not matched by name alone."));
                     continue;
                 }
                 // An IMDb id TMDB does not know: name and year below.
@@ -267,7 +269,7 @@ public class ImportMatcher {
                             firstRefused = matched.size();
                         }
                         refusedRows.add(matched.size());
-                        matched.add(MatchedRow.unmatched(originalRow, outOfLookups(row, providerLookups)));
+                        matched.add(MatchedRow.unmatched(originalRow, outOfLookups(pass, row, providerLookups)));
                         continue;
                     }
                     if (!paid) {
@@ -284,7 +286,7 @@ public class ImportMatcher {
                             unreachableRows.add(matched.size());
                         }
                         matched.add(MatchedRow.unmatched(row,
-                                "The catalogue provider could not be reached for \"" + row.titleText()
+                                "The catalogue provider could not be reached for \"" + said(row)
                                         + "\". Nothing is wrong with this row -- try again later."));
                         continue;
                     }
@@ -307,7 +309,7 @@ public class ImportMatcher {
                         firstRefused = matched.size();
                     }
                     refusedRows.add(matched.size());
-                    matched.add(MatchedRow.unmatched(row, outOfLookups(row, providerLookups)));
+                    matched.add(MatchedRow.unmatched(row, outOfLookups(pass, row, providerLookups)));
                     continue;
                 }
                 pass.budget--;
@@ -315,13 +317,13 @@ public class ImportMatcher {
                 if (provider.unavailable()) {
                     unreachableRows.add(matched.size());
                     matched.add(MatchedRow.unmatched(row,
-                            "The catalogue provider could not be reached for \"" + row.titleText()
+                            "The catalogue provider could not be reached for \"" + said(row)
                                     + "\". Nothing is wrong with this row -- try the file again later."));
                     continue;
                 }
                 if (provider.ambiguous()) {
                     matched.add(MatchedRow.unmatched(row,
-                            "Several titles are called \"" + row.titleText() + "\". Candidates are "
+                            "Several titles are called \"" + said(row) + "\". Candidates are "
                                     + "offered for titles already in your catalogue; for one that is "
                                     + "not, add it once and this file will match it next time."));
                     continue;
@@ -330,7 +332,7 @@ public class ImportMatcher {
             }
 
             if (local == null) {
-                matched.add(MatchedRow.unmatched(row, "No title found for \"" + row.titleText() + "\"."));
+                matched.add(MatchedRow.unmatched(row, "No title found for \"" + said(row) + "\"."));
                 continue;
             }
             pass.refused = false;
@@ -356,13 +358,19 @@ public class ImportMatcher {
      * worth re-running the file for, the other means this deployment never
      * looks anything up.
      */
-    private static String outOfLookups(ImportRow row, int providerLookups) {
-        return providerLookups > 0
-                ? "\"" + row.titleText() + "\" is not in your catalogue yet, and this "
+    private static String outOfLookups(Pass pass, ImportRow row, int providerLookups) {
+        // One text for the rows of one title: a series is hundreds of rows.
+        return pass.waiting.computeIfAbsent(row.titleText(), title -> providerLookups > 0
+                ? "\"" + said(row) + "\" is not in your catalogue yet, and this "
                         + "import has used all its lookups. Import the rest, then run "
                         + "this file again."
-                : "\"" + row.titleText() + "\" is not in your catalogue, and this "
-                        + "import was not allowed to search for it.";
+                : "\"" + said(row) + "\" is not in your catalogue, and this "
+                        + "import was not allowed to search for it.");
+    }
+
+    /** What a note calls a row: the start of its title. */
+    private static String said(ImportRow row) {
+        return ImportParser.cut(row.titleText(), ImportParser.MAX_NAME_SAID);
     }
 
     /** Resolves the episode as well, where the row names one. */
@@ -409,7 +417,7 @@ public class ImportMatcher {
                 && episodes.findBySeasonAndName(title.getId(), row.seasonNumber(), row.episodeName()).size() > 1) {
             return MatchedRow.unmatched(row,
                     "Season " + row.seasonNumber() + " has more than one episode called \""
-                            + row.episodeName() + "\".");
+                            + ImportParser.cut(row.episodeName(), ImportParser.MAX_NAME_SAID) + "\".");
         }
 
         if (episode == null) {
