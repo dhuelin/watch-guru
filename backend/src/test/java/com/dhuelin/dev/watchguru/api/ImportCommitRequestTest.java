@@ -139,8 +139,8 @@ class ImportCommitRequestTest {
     void dateTimeWithAnOffset() throws Exception {
         // The one shape that only this project's own date reader takes, so
         // this is the test that fails when the reader is not applied (#528):
-        // for a year it was a Jackson 2 class beside a Jackson 3 mapper, and
-        // the mapper's own reader happened to take the shape above.
+        // it was a Jackson 2 class beside a Jackson 3 mapper, and the
+        // mapper's own reader happened to take the shape above.
         signedIn();
 
         mvc.perform(post("/api/v1/me/imports").with(jwt())
