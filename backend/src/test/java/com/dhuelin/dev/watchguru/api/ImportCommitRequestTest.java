@@ -193,6 +193,23 @@ class ImportCommitRequestTest {
     }
 
     @Test
+    @DisplayName("a lower-case t and z are read like the capitals, as RFC 3339 allows")
+    void lowerCase() throws Exception {
+        signedIn();
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rows":[{"sourceRef":"wg:1","titleId":7,"watchedAt":"2024-01-15t00:00:00z"},
+                                         {"sourceRef":"wg:2","titleId":8,"watchedAt":"2024-01-15t21:45:00"}]}
+                                """))
+                .andExpect(status().isOk());
+
+        assertThat(committedRows()).hasSize(2)
+                .allSatisfy(row -> assertThat(row.row().watchedAt()).isEqualTo(LocalDate.of(2024, 1, 15)));
+    }
+
+    @Test
     @DisplayName("spaces around a date are not part of it")
     void spacesAround() throws Exception {
         signedIn();
