@@ -9,6 +9,11 @@ import WatchGuruAPI
 /// show the rest: what goes out, in which order, and what the app makes of
 /// each answer, with the generated client and its mapping of failures in
 /// between as they are in the app.
+///
+/// With a time limit: several of these wait for the server or for a turn,
+/// and a turn that is never handed on would otherwise hang the run instead
+/// of failing it.
+@Suite(.timeLimit(.minutes(1)))
 struct OfflineClientServerTests {
 
     private let server = StubServer()
@@ -140,8 +145,10 @@ struct OfflineClientServerTests {
 
         gate.open()
 
-        #expect(await first == .sent)
-        #expect(await second == .sent)
+        let firstWritten = await first
+        let secondWritten = await second
+        #expect(firstWritten == .sent)
+        #expect(secondWritten == .sent)
         #expect(server.changes == [Path.unmark(1), Path.unmark(2)])
         #expect(server.mostAtOnce == 1)
     }
@@ -165,8 +172,10 @@ struct OfflineClientServerTests {
         await waiting(offline)
         gate.open()
 
-        #expect(await first == .queued)
-        #expect(await second == .queued)
+        let firstWritten = await first
+        let secondWritten = await second
+        #expect(firstWritten == .queued)
+        #expect(secondWritten == .queued)
         await offline.sync()
         // The attempt that failed, then both from the queue in the order
         // they were made.
@@ -342,7 +351,8 @@ struct OfflineClientServerTests {
         #expect(await offline.markEpisodeWatched(episodeId: 11, titleId: 1, source: .details) == .sent)
         gate.open()
 
-        #expect(try await asked.map(\.nextEpisodeId) == [21])
+        let shown = try await asked
+        #expect(shown.map(\.nextEpisodeId) == [21])
         // And what is kept for a tunnel is the corrected list.
         let kept: SnapshotCache.Cached<[UpNextResponse]>? = cache.get(SnapshotCache.Key.upNext)
         #expect(kept?.value.map(\.nextEpisodeId) == [21])
@@ -386,7 +396,8 @@ struct OfflineClientServerTests {
         gate.open()
 
         // Handed back to the screen that asked, which is going away.
-        #expect(try await asked.map(\.nextEpisodeId) == [11])
+        let handedBack = try await asked
+        #expect(handedBack.map(\.nextEpisodeId) == [11])
         // Not what the next person finds without a connection.
         let kept: SnapshotCache.Cached<[UpNextResponse]>? = cache.get(SnapshotCache.Key.upNext)
         #expect(kept == nil)
@@ -450,7 +461,8 @@ struct OfflineClientServerTests {
 
         // Without a connection it would have been queued, for whoever signs
         // in next.
-        #expect(await written == .failed(.unauthorised))
+        let answer = await written
+        #expect(answer == .failed(.unauthorised))
         #expect(queue.pending().isEmpty)
     }
 
@@ -471,7 +483,8 @@ struct OfflineClientServerTests {
         gate.open()
 
         _ = await first
-        #expect(await second == .failed(.unauthorised))
+        let secondWritten = await second
+        #expect(secondWritten == .failed(.unauthorised))
         #expect(server.changes == [Path.unmark(1)])
         #expect(queue.pending().isEmpty)
     }
@@ -519,7 +532,8 @@ struct OfflineClientServerTests {
         await offline.clearLocalData()
         gate.open()
 
-        #expect(await run.lost == 1)
+        let outcome = await run
+        #expect(outcome.lost == 1)
         #expect(await offline.lostCount() == 0)
     }
 

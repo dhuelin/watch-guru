@@ -517,9 +517,10 @@ Known costs of these rules, accepted for now:
   says that waits behind others while the phone is online: for a second or
   two after a tunnel, or for as long as the server keeps failing on an
   older change.
-- A change that got no answer in time is not tried again until the next
-  return to the app, the next return of the connection or the next change,
-  although a list that loads meanwhile shows that there is a connection.
+- A change that got no answer in time, or whose connection failed on the
+  way, is not tried again until the next return to the app, the next return
+  of the connection or the next change, although a list that loads
+  meanwhile shows that there is a connection.
 - On iOS the 15 seconds can become a minute when the session has to be
   renewed first and the connection stalls just then. The change is queued
   all the same.

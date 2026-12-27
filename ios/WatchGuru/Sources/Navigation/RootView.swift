@@ -272,6 +272,7 @@ private struct LostChangesLabel: View {
         .padding(.leading, 14)
         .padding(.trailing, stacked ? 14 : 6)
         .padding(.top, stacked ? 10 : 0)
+        .padding(.bottom, stacked ? 4 : 0)
         // Not a capsule: over several lines its round ends would cut into
         // the corners of the text. On one line this looks the same.
         .floatingGlass(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -294,7 +295,10 @@ private struct PendingChangesLabel: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .floatingGlass(in: Capsule())
+        // As the notice above: a capsule on one line, and no round ends
+        // cutting into the text when it takes several.
+        .floatingGlass(in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .padding(.horizontal, 12)
         .accessibilityElement(children: .combine)
     }
 }
