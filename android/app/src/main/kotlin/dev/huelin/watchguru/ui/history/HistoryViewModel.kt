@@ -154,9 +154,10 @@ class HistoryViewModel @Inject constructor(
             }
             when (val loaded = read()) {
                 HistoryPages.Loaded.Done -> show()
-                // A first page that failed left nothing; a reload left its rows.
+                // A reload that failed left its list, which stays. A first
+                // page that failed left none, whatever the rows before it.
                 is HistoryPages.Loaded.Failed ->
-                    if (pages.rows.isEmpty()) _events.value = UiState.Error(loaded.failure) else show()
+                    if (pages.isLoaded) show() else _events.value = UiState.Error(loaded.failure)
                 HistoryPages.Loaded.Replaced -> Unit
             }
         }
@@ -307,7 +308,10 @@ class HistoryViewModel @Inject constructor(
                     reload()
                 }
                 is ApiResult.Failure -> {
+                    // Back at once, not when the reload ends: the snackbar
+                    // says the delete failed, and the row should be there.
                     pages.unhide(event.id)
+                    redraw()
                     _deleteFailure.value = result
                     reload()
                 }

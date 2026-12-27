@@ -375,6 +375,88 @@ class HistoryPagesTest {
     }
 
     @Test
+    fun `a reload that overtakes the first page of another filter and fails keeps no rows of the old one`() = runTest {
+        pages.first(history(1, 2, 3, 4, 5))
+        pages.more()
+
+        // A filter was changed. Its first page is on its way when the reload
+        // after a delete begins, and that reload fails.
+        val slow = CompletableDeferred<Unit>()
+        val films = history(11, 12, 13, 14, 15)
+        var calls = 0
+        val first = launch {
+            pages.first { page, size ->
+                if (calls++ == 0) {
+                    slow.await()
+                    films(page, size)
+                } else {
+                    ApiResult.Failure.Offline
+                }
+            }
+        }
+        runCurrent()
+
+        assertEquals(HistoryPages.Loaded.Failed(ApiResult.Failure.Offline), pages.again())
+        slow.complete(Unit)
+        first.join()
+
+        // Not the rows of the old filter under the new one.
+        assertEquals(emptyList<Long>(), ids())
+        assertFalse(pages.isLoaded)
+    }
+
+    @Test
+    fun `a first page that found nothing is loaded all the same`() = runTest {
+        pages.first(history())
+
+        assertTrue(pages.isLoaded)
+        assertEquals(HistoryEnd.COMPLETE, pages.end.value)
+    }
+
+    @Test
+    fun `the page after a reload of a single page is the second`() = runTest {
+        pages.first(history(1, 2, 3, 4, 5))
+        pages.again()
+
+        asked.clear()
+        assertTrue(pages.more())
+
+        assertEquals(listOf(1 to 2), asked)
+        assertEquals(listOf(1L, 2L, 3L, 4L), ids())
+    }
+
+    @Test
+    fun `a reload that fails while a page is on its way leaves no spinner`() = runTest {
+        val slow = CompletableDeferred<Unit>()
+        var offline = false
+        val source = history(1, 2, 3, 4, 5)
+        pages.first { page, size ->
+            when {
+                offline -> ApiResult.Failure.Offline
+                page > 0 -> {
+                    slow.await()
+                    source(page, size)
+                }
+                else -> source(page, size)
+            }
+        }
+        val more = launch { pages.more() }
+        runCurrent()
+        assertEquals(HistoryEnd.LOADING, pages.end.value)
+
+        offline = true
+        assertEquals(HistoryPages.Loaded.Failed(ApiResult.Failure.Offline), pages.again())
+        slow.complete(Unit)
+        more.join()
+
+        assertEquals(HistoryEnd.MORE, pages.end.value)
+        assertEquals(listOf(1L, 2L), ids())
+        offline = false
+        assertTrue(pages.more())
+        assertEquals(listOf(1L, 2L, 3L, 4L), ids())
+    }
+
+    @Test
     fun `a page that arrives after a new first page is dropped`() = runTest {
         val slow = CompletableDeferred<Unit>()
         val old: HistoryFetch = { page, _ ->
@@ -519,6 +601,17 @@ class HistoryPagesTest {
         pages.unhide(3)
 
         assertEquals(listOf(1L, 2L, 3L, 4L), shown())
+    }
+
+    @Test
+    fun `an undo brings back its own row only`() = runTest {
+        pages.first(history(1, 2, 3, 4, 5))
+        pages.hide(1) // sent to the server, not answered
+        pages.hide(2) // waiting for its undo
+
+        pages.unhide(2)
+
+        assertEquals(listOf(2L), shown())
     }
 
     private fun event(id: Long) = WatchEventResponse(

@@ -324,6 +324,29 @@ struct HistoryPagesTests {
         #expect(pages.end == .more)
     }
 
+    @Test func thePageAfterAReloadOfASinglePageIsTheSecond() async {
+        let asked = Asked()
+        let pages = HistoryPages(pageSize: 2)
+        _ = await pages.first(history([1, 2, 3, 4, 5], asked: asked))
+        _ = await pages.again()
+
+        asked.pages = []
+        let added = await pages.more()
+
+        #expect(added)
+        #expect(asked.pages == [[1, 2]])
+        #expect(ids(pages) == [1, 2, 3, 4])
+    }
+
+    @Test func aFirstPageThatFoundNothingIsLoadedAllTheSame() async {
+        let pages = HistoryPages(pageSize: 2)
+
+        _ = await pages.first(history([]))
+
+        #expect(pages.isLoaded)
+        #expect(pages.end == .complete)
+    }
+
     // MARK: A first page that fails
 
     @Test func aFirstPageThatFailsLeavesNothingLoaded() async {
@@ -467,6 +490,64 @@ struct HistoryPagesTests {
         #expect(ids(pages) == [11, 12])
     }
 
+    @Test func aReloadThatOvertakesTheFirstPageOfAnotherFilterAndFailsKeepsNoRowsOfTheOldOne() async {
+        let slow = Gate()
+        let films = history([11, 12, 13, 14, 15])
+        let later = Switch()
+        let pages = HistoryPages(pageSize: 2)
+        _ = await pages.first(history([1, 2, 3, 4, 5]))
+        _ = await pages.more()
+
+        // A filter was changed. Its first page is on its way when the reload
+        // after a delete begins, and that reload fails.
+        let first = Task {
+            await pages.first { page, size in
+                if later.on { return .failure(.offline) }
+                later.on = true
+                await slow.pass()
+                return await films(page, size)
+            }
+        }
+        await slow.untilReached()
+
+        let reloaded = await pages.again()
+        slow.lift()
+        _ = await first.value
+
+        // Not the rows of the old filter under the new one.
+        #expect(reloaded == .failed(.offline))
+        #expect(ids(pages).isEmpty)
+        #expect(!pages.isLoaded)
+    }
+
+    @Test func aReloadThatFailsWhileAPageIsOnItsWayLeavesNoSpinner() async {
+        let slow = Gate()
+        let offline = Switch()
+        let source = history([1, 2, 3, 4, 5])
+        let pages = HistoryPages(pageSize: 2)
+        _ = await pages.first { page, size in
+            if offline.on { return .failure(.offline) }
+            if page > 0 { await slow.pass() }
+            return await source(page, size)
+        }
+        let more = Task { await pages.more() }
+        await slow.untilReached()
+        #expect(pages.end == .loading)
+
+        offline.on = true
+        let reloaded = await pages.again()
+        slow.lift()
+        _ = await more.value
+
+        #expect(reloaded == .failed(.offline))
+        #expect(pages.end == .more)
+        #expect(ids(pages) == [1, 2])
+        offline.on = false
+        let added = await pages.more()
+        #expect(added)
+        #expect(ids(pages) == [1, 2, 3, 4])
+    }
+
     @Test func noPageIsAskedWhileTheRowsAreBeingReplaced() async {
         let slow = Gate()
         let asked = Asked()
@@ -574,6 +655,17 @@ struct HistoryPagesTests {
         pages.unhide(3)
 
         #expect(shown(pages) == [1, 2, 3, 4])
+    }
+
+    @Test func anUndoBringsBackItsOwnRowOnly() async {
+        let pages = HistoryPages(pageSize: 2)
+        _ = await pages.first(history([1, 2, 3, 4, 5]))
+        pages.hide(1) // sent to the server, not answered
+        pages.hide(2) // waiting for its undo
+
+        pages.unhide(2)
+
+        #expect(shown(pages) == [2])
     }
 
     private static func event(_ id: Int64) -> WatchEventResponse {

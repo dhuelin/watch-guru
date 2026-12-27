@@ -57,8 +57,8 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
         data object Done : Loaded
 
         /**
-         * After [first] nothing is loaded now; after [again] everything is
-         * as it was.
+         * A first page that failed leaves nothing loaded; a reload that
+         * failed leaves the rows it found. [isLoaded] says which.
          */
         data class Failed(val failure: ApiResult.Failure) : Loaded
 
@@ -87,6 +87,15 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
     /** What the rows were asked with, and every later page is. */
     private var fetch: HistoryFetch? = null
 
+    /**
+     * Whether a first page arrived for what is asked now, so that [rows]
+     * (none, if it found nothing) belong to it. Not while the first page for
+     * other filters is on its way, nor after it failed: the rows still here
+     * then were asked with the filters before.
+     */
+    var isLoaded = false
+        private set
+
     /** How many pages the rows stand for, which is the next one to ask for. */
     private var nextPage = 0
 
@@ -100,6 +109,7 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
     suspend fun first(fetch: HistoryFetch): Loaded {
         val mine = begin()
         this.fetch = fetch
+        isLoaded = false
         return when (val result = fetch(0, pageSize)) {
             is ApiResult.Success -> settle(mine, result.value, pages = 1, full = result.value.size >= pageSize)
             is ApiResult.Failure -> failed(mine, result)
@@ -112,11 +122,15 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
      * row that was touched.
      *
      * Asked four pages at a time, the most the server gives in one answer,
-     * and no further than [MAX_WIDE_PAGES] of those. If it fails, the rows,
-     * their depth and the foot stay as they were: the screen keeps its list.
+     * and no further than [MAX_WIDE_PAGES] of those. If it fails, the rows
+     * and their depth stay as they were and the screen keeps its list; a
+     * page that was on its way is dropped, and the foot asks for it again.
      */
     suspend fun again(): Loaded {
         val fetch = fetch ?: return Loaded.Done
+        // The rows here were asked with other filters: there is nothing of
+        // this fetch to read again, and nothing to keep if it fails.
+        if (!isLoaded) return first(fetch)
         val mine = begin()
         val one = nextPage <= 1
         val size = if (one) pageSize else pageSize * WIDE
@@ -152,7 +166,7 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
     suspend fun more(retry: Boolean = false): Boolean {
         val fetch = fetch ?: return false
         val asked = _end.value == HistoryEnd.MORE || (retry && _end.value == HistoryEnd.FAILED)
-        if (!asked || replacing) return false
+        if (!asked || replacing || !isLoaded) return false
 
         val mine = generation
         val before = rows.size
@@ -216,13 +230,14 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
     private fun settle(mine: Int, read: List<WatchEventResponse>, pages: Int, full: Boolean): Loaded {
         if (mine != generation) return Loaded.Replaced
         replacing = false
+        isLoaded = true
         rows = read
         nextPage = pages
         _end.value = if (full) HistoryEnd.MORE else HistoryEnd.COMPLETE
         return Loaded.Done
     }
 
-    /** A reload that failed changes nothing. */
+    /** A reload that failed leaves the rows and their depth alone. */
     private fun kept(mine: Int, failure: ApiResult.Failure): Loaded {
         if (mine != generation) return Loaded.Replaced
         replacing = false

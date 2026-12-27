@@ -112,6 +112,9 @@ final class HistoryModel {
     /// What the foot of the list shows: nothing, a spinner or a retry.
     var end: HistoryEnd { pages.end }
 
+    /// Counts the pages asked for: the identity of the spinner at the foot.
+    var asks: Int { pages.asks }
+
     /// Counts the times the rows were set. A row near the end that is still
     /// on screen then asks for the next page again: nothing would come into
     /// view to ask.
@@ -164,9 +167,10 @@ final class HistoryModel {
     private func show(_ loaded: HistoryPages.Loaded) {
         switch loaded {
         case .done: publish()
-        // A first page that failed left nothing; a reload left its rows.
+        // A reload that failed left its list, which stays. A first page
+        // that failed left none, whatever the rows before it.
         case .failed(let failure):
-            if pages.rows.isEmpty { state = .failed(failure) } else { publish() }
+            if pages.isLoaded { publish() } else { state = .failed(failure) }
         // A newer load owns the screen.
         case .replaced: break
         }
@@ -175,8 +179,16 @@ final class HistoryModel {
     /// The loaded rows, without those being deleted.
     private func publish() {
         let rows = pages.shown
-        nearTheEnd = Set(rows.suffix(HistoryPages.ahead).map(\.id))
         days = HistoryDays.group(rows)
+        // The last rows as they are drawn, not as they arrived: viewings a
+        // sync added above the loaded rows come last in a page and are drawn
+        // higher up, in their own days.
+        var last: [Int64] = []
+        for day in days.reversed() {
+            last += day.events.suffix(HistoryPages.ahead - last.count).map(\.id)
+            if last.count >= HistoryPages.ahead { break }
+        }
+        nearTheEnd = Set(last)
         state = rows.isEmpty ? .empty : .content(rows)
         settled += 1
     }

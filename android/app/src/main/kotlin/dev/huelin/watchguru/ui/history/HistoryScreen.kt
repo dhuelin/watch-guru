@@ -159,10 +159,15 @@ fun HistoryScreen(
                         HistoryDays.group(content, ZoneId.systemDefault())
                     }
                     // The next page is asked for a little before the end is
-                    // reached (#408), so the list usually just goes on. By
-                    // id, because the rows sit in their days, not in one run.
-                    val nearTheEnd = remember(content) {
-                        content.takeLast(HistoryPages.AHEAD).mapTo(HashSet()) { it.id }
+                    // reached (#408), so the list usually just goes on. The
+                    // last rows as they are drawn, not as they arrived:
+                    // viewings a sync added above the loaded rows come last
+                    // in a page and are drawn higher up, in their own days.
+                    val nearTheEnd = remember(days) {
+                        days.asReversed().asSequence()
+                            .flatMap { it.events.asReversed().asSequence() }
+                            .take(HistoryPages.AHEAD)
+                            .mapTo(HashSet()) { it.id }
                     }
                     // Exactly when the view model would take the call. As a
                     // key it asks again whenever that becomes true with the

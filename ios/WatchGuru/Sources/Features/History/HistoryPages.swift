@@ -41,8 +41,8 @@ final class HistoryPages {
     enum Loaded: Equatable {
         /// The rows are the ones asked for.
         case done
-        /// After `first` nothing is loaded now; after `again` everything is
-        /// as it was.
+        /// A first page that failed leaves nothing loaded; a reload that
+        /// failed leaves the rows it found. `isLoaded` says which.
         case failed(APIFailure)
         /// A newer load began meanwhile and owns the rows.
         case replaced
@@ -64,6 +64,16 @@ final class HistoryPages {
     /// Everything that is loaded, hidden rows too.
     private(set) var rows: [WatchEventResponse] = []
     private(set) var end = HistoryEnd.more
+
+    /// Counts the pages asked for, so that each spinner at the foot is a new
+    /// one: a spinner that a list puts back shows without its spokes.
+    private(set) var asks = 0
+
+    /// Whether a first page arrived for what is asked now, so that `rows`
+    /// (none, if it found nothing) belong to it. Not while the first page
+    /// for other filters is on its way, nor after it failed: the rows still
+    /// here then were asked with the filters before.
+    private(set) var isLoaded = false
 
     /// The rows for the screen: the loaded ones without those being deleted.
     var shown: [WatchEventResponse] {
@@ -93,6 +103,7 @@ final class HistoryPages {
     func first(_ fetch: @escaping Fetch) async -> Loaded {
         let mine = begin()
         self.fetch = fetch
+        isLoaded = false
         switch await fetch(0, pageSize) {
         case .success(let page):
             return settle(mine, page, pages: 1, full: page.count >= pageSize)
@@ -106,10 +117,14 @@ final class HistoryPages {
     /// row that was touched.
     ///
     /// Asked four pages at a time, the most the server gives in one answer,
-    /// and no further than `maxWidePages` of those. If it fails, the rows,
-    /// their depth and the foot stay as they were: the screen keeps its list.
+    /// and no further than `maxWidePages` of those. If it fails, the rows and
+    /// their depth stay as they were and the screen keeps its list; a page
+    /// that was on its way is dropped, and the foot asks for it again.
     func again() async -> Loaded {
         guard let fetch else { return .done }
+        // The rows here were asked with other filters: there is nothing of
+        // this fetch to read again, and nothing to keep if it fails.
+        guard isLoaded else { return await first(fetch) }
         let mine = begin()
         let one = nextPage <= 1
         let size = one ? pageSize : pageSize * Self.wide
@@ -139,11 +154,14 @@ final class HistoryPages {
     ///
     /// - Returns: whether the rows changed.
     func more(retry: Bool = false) async -> Bool {
-        guard let fetch, !replacing, end == .more || (retry && end == .failed) else { return false }
+        guard let fetch, !replacing, isLoaded, end == .more || (retry && end == .failed) else {
+            return false
+        }
 
         let mine = generation
         let before = rows.count
         end = .loading
+        asks += 1
         var repeats = 0
         while true {
             let result = await fetch(nextPage, pageSize)
@@ -199,13 +217,14 @@ final class HistoryPages {
     private func settle(_ mine: Int, _ read: [WatchEventResponse], pages: Int, full: Bool) -> Loaded {
         guard mine == generation else { return .replaced }
         replacing = false
+        isLoaded = true
         rows = read
         nextPage = pages
         end = full ? .more : .complete
         return .done
     }
 
-    /// A reload that failed changes nothing.
+    /// A reload that failed leaves the rows and their depth alone.
     private func kept(_ mine: Int, _ failure: APIFailure) -> Loaded {
         guard mine == generation else { return .replaced }
         replacing = false
