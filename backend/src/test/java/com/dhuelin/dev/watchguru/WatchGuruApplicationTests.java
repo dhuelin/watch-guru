@@ -70,6 +70,7 @@ class WatchGuruApplicationTests {
                 "refresh_token",
                 "season",
                 "season_translation",
+                "sign_in_counter",
                 "social_ban",
                 "social_handle_hold",
                 "social_profile",

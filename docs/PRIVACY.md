@@ -4,7 +4,7 @@ title: Watch Guru — Privacy Policy
 
 # Watch Guru — Privacy Policy
 
-**Last updated: 22 December 2026**
+**Last updated: 27 December 2026**
 
 <!--
 Published at https://watchguru.moonwiselabs.com/privacy (website/, #99;
@@ -60,9 +60,11 @@ stores your email address and a one-way hash of your password (bcrypt), never
 the password itself, so nobody at Watch Guru can read it. To check that the
 address is yours, and when you ask to reset your password, the service mails
 you a six-digit code; the code is kept only as a hash and is deleted once
-used, or within a day. If wrong codes are entered for an address, their
-number is kept with a hash of that address for up to two days, so that
-guessing can be stopped.
+used, or within a day. How many codes were sent to an address, and how many
+wrong passwords were tried for it, is kept for up to two days with a hash of
+that address, and of that address together with the network address that
+asked, so that guessing can be stopped. After a password was reset with a
+mailed code, the address gets a mail saying so.
 
 **Your settings.** Your country (two letters, used to work out which streaming
 services carry a title where you are), your language, and your time zone.

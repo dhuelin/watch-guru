@@ -41,25 +41,27 @@ actor SessionClient {
     // MARK: Email and password (#213)
 
     /// Starts signing up: the server mails a code, and nothing else happens
-    /// until it comes back through ``verifyEmail(email:code:password:)``.
-    func signUp(email: String, password: String) async throws(APIFailure) {
+    /// until it comes back through ``verifyEmail(email:code:password:proof:)``.
+    /// - Parameter proof: ties the code to this app; the server is shown
+    ///   only its challenge here.
+    func signUp(email: String, password: String, proof: DeviceProof) async throws(APIFailure) {
         try await call {
             try await AuthenticationAPI.signUpWithPassword(
-                passwordCredentials: PasswordCredentials(email: email, password: password),
+                passwordSignUp: PasswordSignUp(challenge: proof.challenge, email: email, password: password),
                 apiConfiguration: $0
             )
         }
     }
 
-    /// Finishes signing up with the mailed code. The password goes along:
-    /// the server checks the code together with the password the sign-up
-    /// was started with.
+    /// Finishes signing up with the mailed code. The password and the proof
+    /// go along: the server checks the code together with the password the
+    /// sign-up was started with, and only for the app that asked for it.
     func verifyEmail(
-        email: String, code: String, password: String
+        email: String, code: String, password: String, proof: DeviceProof
     ) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
         try await session {
             try await AuthenticationAPI.verifyEmail(
-                verifyEmail: VerifyEmail(code: code, email: email, password: password),
+                verifyEmail: VerifyEmail(code: code, email: email, password: password, verifier: proof.verifier),
                 apiConfiguration: $0
             )
         }
@@ -76,20 +78,24 @@ actor SessionClient {
 
     /// Mails a code to set a new password, if the address has an account. The
     /// answer is the same either way.
-    func requestPasswordReset(email: String) async throws(APIFailure) {
+    /// - Parameter proof: ties the code to this app; the server is shown
+    ///   only its challenge here.
+    func requestPasswordReset(email: String, proof: DeviceProof) async throws(APIFailure) {
         try await call {
             try await AuthenticationAPI.requestPasswordReset(
-                passwordResetRequest: PasswordResetRequest(email: email),
+                passwordResetRequest: PasswordResetRequest(challenge: proof.challenge, email: email),
                 apiConfiguration: $0
             )
         }
     }
 
     /// Sets a new password with the mailed code; every other session ends.
-    func resetPassword(email: String, code: String, password: String) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+    func resetPassword(
+        email: String, code: String, password: String, proof: DeviceProof
+    ) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
         try await session {
             try await AuthenticationAPI.resetPassword(
-                passwordReset: PasswordReset(code: code, email: email, password: password),
+                passwordReset: PasswordReset(code: code, email: email, password: password, verifier: proof.verifier),
                 apiConfiguration: $0
             )
         }

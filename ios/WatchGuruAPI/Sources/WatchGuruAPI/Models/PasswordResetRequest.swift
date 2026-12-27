@@ -9,14 +9,19 @@ import Foundation
 
 public struct PasswordResetRequest: Sendable, Codable, Hashable {
 
+    public static let challengeRule = StringRule(minLength: 1, maxLength: nil, pattern: "/^[A-Za-z0-9_-]{43}$/")
     public static let emailRule = StringRule(minLength: 0, maxLength: 320, pattern: nil)
+    /** SHA-256 of the verifier, base64url without padding (43 characters) */
+    public var challenge: String
     public var email: String
 
-    public init(email: String) {
+    public init(challenge: String, email: String) {
+        self.challenge = challenge
         self.email = email
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
+        case challenge
         case email
     }
 
@@ -24,6 +29,7 @@ public struct PasswordResetRequest: Sendable, Codable, Hashable {
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(challenge, forKey: .challenge)
         try container.encode(email, forKey: .email)
     }
 }

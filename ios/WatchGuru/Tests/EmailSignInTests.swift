@@ -5,8 +5,16 @@ import Testing
 @MainActor
 struct EmailSignInTests {
 
-    private func model() -> EmailSignInModel {
-        EmailSignInModel(sessions: SessionClient(baseURL: URL(string: "http://localhost:1")!)) { _, _ in }
+    /// The example of RFC 7636, appendix B.
+    private static let rfcProof = DeviceProof(verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+    private static let rfcChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+
+    private func model(
+        _ sessions: any EmailSessions = SessionClient(baseURL: URL(string: "http://localhost:1")!),
+        proof: DeviceProof = .make(),
+        finish: @escaping @MainActor (Tokens, Bool) async -> Void = { _, _ in }
+    ) -> EmailSignInModel {
+        EmailSignInModel(sessions: sessions, proof: proof, finish: finish)
     }
 
     @Test func signInNeedsAnAddressAndAPassword() {
@@ -39,7 +47,7 @@ struct EmailSignInTests {
 
     @Test func everyServerCodeHasItsOwnWords() {
         let codes = ["invalid_email", "weak_password", "invalid_code", "invalid_credentials",
-                     "too_many_attempts", "too_many_wrong_codes", "account_conflict"]
+                     "too_many_attempts", "too_many_codes", "account_conflict"]
         let generic = EmailSignInModel.message(for: .unexpected(status: 500, message: nil))
         let messages = codes.map { EmailSignInModel.message(for: .unexpected(status: 400, message: $0)) }
         #expect(!messages.contains(generic))
@@ -50,7 +58,7 @@ struct EmailSignInTests {
             != EmailSignInModel.message(for: .unexpected(status: 429, message: "too_many_attempts"), step: .verify))
     }
 
-    @Test func whenTheServerTakesNoMoreCodesConfirmingAndAskingAgainBothRest() {
+    @Test func aRefusalLeavesBothButtonsAndClearsWhenTheCodeChanges() {
         let flow = model()
         flow.show(.verify)
         flow.email = "someone@example.com"
@@ -58,25 +66,167 @@ struct EmailSignInTests {
         #expect(flow.canSubmit)
         #expect(flow.canResend)
 
-        // A wrong code is an ordinary refusal: both stay available.
-        flow.refused(.unexpected(status: 400, message: "invalid_code"))
-        #expect(flow.canSubmit)
+        // A spent code says to ask for a new one, so asking stays possible.
+        let spent = APIFailure.unexpected(status: 429, message: "too_many_attempts")
+        flow.refused(spent)
+        #expect(flow.error == EmailSignInModel.message(for: spent, step: .verify))
         #expect(flow.canResend)
+        // The refusal was about the old code.
         flow.code = "234567"
         #expect(flow.error == nil)
+        #expect(flow.canSubmit)
+    }
 
-        let refusal = APIFailure.unexpected(status: 429, message: "too_many_wrong_codes")
-        flow.refused(refusal)
-        #expect(!flow.canSubmit)
-        #expect(!flow.canResend)
-        // Typing another code changes neither, and the reason stays in view.
+    // MARK: A code belongs to the flow that asked for it
+
+    @Test func signingUpShowsTheChallengeAndConfirmsWithTheVerifier() async {
+        let sessions = RecordingSessions()
+        var finished: Tokens?
+        let flow = model(sessions, proof: Self.rfcProof) { tokens, _ in finished = tokens }
+        flow.show(.signUp)
+        flow.email = " someone@example.com "
+        flow.password = "a long password"
+        await flow.submit()
+        #expect(flow.step == .verify)
+        await flow.resendCode()
+        #expect(flow.notice != nil)
+        flow.code = "12 34 56"
+        await flow.submit()
+
+        // Both mails' codes were asked for with the same challenge, and the
+        // server saw nothing else of the proof until the code came back.
+        let asked = RecordingSessions.Call(
+            name: "signUp", email: "someone@example.com", password: "a long password",
+            challenge: Self.rfcChallenge)
+        let confirmed = RecordingSessions.Call(
+            name: "verifyEmail", email: "someone@example.com", code: "123456", password: "a long password",
+            verifier: Self.rfcProof.verifier)
+        let calls = await sessions.calls
+        #expect(calls == [asked, asked, confirmed])
+        #expect(finished?.accessToken == "access")
+    }
+
+    @Test func aNewPasswordGoesBackWithTheProofItsCodeWasAskedWith() async {
+        let sessions = RecordingSessions()
+        var finished: Tokens?
+        let flow = model(sessions, proof: Self.rfcProof) { tokens, _ in finished = tokens }
+        flow.show(.forgot)
+        flow.email = "someone@example.com"
+        await flow.submit()
+        #expect(flow.step == .reset)
+        await flow.resendCode()
         flow.code = "654321"
-        #expect(!flow.canSubmit)
-        #expect(flow.error == EmailSignInModel.message(for: refusal))
+        flow.password = "a new password"
+        await flow.submit()
 
-        // Starting over is a new start.
-        flow.show(.signIn)
-        #expect(!flow.codesRefused)
-        #expect(flow.error == nil)
+        let asked = RecordingSessions.Call(
+            name: "requestPasswordReset", email: "someone@example.com", challenge: Self.rfcChallenge)
+        let confirmed = RecordingSessions.Call(
+            name: "resetPassword", email: "someone@example.com", code: "654321", password: "a new password",
+            verifier: Self.rfcProof.verifier)
+        let calls = await sessions.calls
+        #expect(calls == [asked, asked, confirmed])
+        #expect(finished?.accessToken == "access")
+    }
+
+    @Test func twoFlowsNeverShareAProof() async {
+        let sessions = RecordingSessions()
+        for _ in 0..<2 {
+            let flow = model(sessions)
+            flow.show(.signUp)
+            flow.email = "someone@example.com"
+            flow.password = "a long password"
+            await flow.submit()
+        }
+
+        let challenges = await sessions.calls.map(\.challenge)
+        #expect(challenges.count == 2)
+        #expect(challenges[0] != challenges[1])
+    }
+
+    @Test func anAddressThatWasSentItsShareOfCodesIsToldSoAndStaysWhereItIs() async {
+        let refusal = APIFailure.unexpected(status: 429, message: "too_many_codes")
+        let sessions = RecordingSessions()
+        await sessions.refuseCodes(with: refusal)
+        let flow = model(sessions)
+        flow.show(.signUp)
+        flow.email = "someone@example.com"
+        flow.password = "a long password"
+        await flow.submit()
+
+        #expect(flow.step == .signUp)
+        #expect(flow.error == EmailSignInModel.message(for: refusal))
+        #expect(!flow.busy)
+    }
+
+    @Test func whenNoFurtherCodeIsSentTheOneAlreadyHereCanStillBeConfirmed() async {
+        let refusal = APIFailure.unexpected(status: 429, message: "too_many_codes")
+        let sessions = RecordingSessions()
+        var finished: Tokens?
+        let flow = model(sessions) { tokens, _ in finished = tokens }
+        flow.show(.signUp)
+        flow.email = "someone@example.com"
+        flow.password = "a long password"
+        await flow.submit()
+        await sessions.refuseCodes(with: refusal)
+        await flow.resendCode()
+
+        #expect(flow.step == .verify)
+        #expect(flow.error == EmailSignInModel.message(for: refusal))
+        flow.code = "123456"
+        #expect(flow.canSubmit)
+        await flow.submit()
+        #expect(finished?.accessToken == "access")
+    }
+}
+
+/// Stands in for the server: keeps what each call was given, and answers a
+/// session.
+private actor RecordingSessions: EmailSessions {
+
+    struct Call: Equatable, Sendable {
+        var name: String
+        var email: String
+        var code: String?
+        var password: String?
+        var challenge: String?
+        var verifier: String?
+    }
+
+    private(set) var calls: [Call] = []
+    private var codeRefusal: APIFailure?
+
+    /// From now on, asking for a code is refused.
+    func refuseCodes(with refusal: APIFailure) { codeRefusal = refusal }
+
+    private let session = (
+        tokens: Tokens(accessToken: "access", refreshToken: "refresh", expiresIn: 900), newAccount: true)
+
+    func signUp(email: String, password: String, proof: DeviceProof) async throws(APIFailure) {
+        if let codeRefusal { throw codeRefusal }
+        calls.append(Call(name: "signUp", email: email, password: password, challenge: proof.challenge))
+    }
+
+    func verifyEmail(
+        email: String, code: String, password: String, proof: DeviceProof
+    ) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+        calls.append(Call(name: "verifyEmail", email: email, code: code, password: password, verifier: proof.verifier))
+        return session
+    }
+
+    func signIn(email: String, password: String) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+        throw .unexpected(status: 401, message: "invalid_credentials")
+    }
+
+    func requestPasswordReset(email: String, proof: DeviceProof) async throws(APIFailure) {
+        if let codeRefusal { throw codeRefusal }
+        calls.append(Call(name: "requestPasswordReset", email: email, challenge: proof.challenge))
+    }
+
+    func resetPassword(
+        email: String, code: String, password: String, proof: DeviceProof
+    ) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+        calls.append(Call(name: "resetPassword", email: email, code: code, password: password, verifier: proof.verifier))
+        return session
     }
 }

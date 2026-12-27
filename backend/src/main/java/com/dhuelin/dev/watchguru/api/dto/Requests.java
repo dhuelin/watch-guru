@@ -8,6 +8,7 @@ import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.dhuelin.dev.watchguru.notifications.domain.DevicePlatform;
+import com.dhuelin.dev.watchguru.security.password.DeviceProof;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.api.validation.CountryCode;
 import com.dhuelin.dev.watchguru.api.validation.LanguageTag;
@@ -20,6 +21,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
@@ -59,32 +61,61 @@ public final class Requests {
      *                      hex, and put that in the token; the value itself is
      *                      sent only here. See {@code SessionService#exchange}
      */
-    /** Sign up or sign in with an email address and a password (#213). */
+    /** Sign in with an email address and a password (#213). */
     public record PasswordCredentials(
             @NotBlank @Size(max = 320) String email,
             @NotBlank @Size(max = 256) String password) {
     }
 
     /**
+     * Sign up with an email address and a password (#213).
+     *
+     * @param challenge ties the mailed code to this app: the SHA-256, in
+     *                  base64url without padding, of a random value the app
+     *                  keeps and sends with the code ({@link DeviceProof})
+     */
+    public record PasswordSignUp(
+            @NotBlank @Size(max = 320) String email,
+            @NotBlank @Size(max = 256) String password,
+            @NotBlank @Pattern(regexp = DeviceProof.CHALLENGE_PATTERN)
+            @Schema(description = "SHA-256 of the verifier, base64url without padding (43 characters)")
+            String challenge) {
+    }
+
+    /**
      * The six-digit code mailed to finish signing up (#213), with the
-     * password the sign-up was started with: the code counts only together
-     * with it.
+     * password the sign-up was started with and the value its challenge was
+     * made from: the code counts only together with both.
      */
     public record VerifyEmail(
             @NotBlank @Size(max = 320) String email,
             @NotBlank @Size(max = 16) String code,
-            @NotBlank @Size(max = 200) String password) {
+            @NotBlank @Size(max = 200) String password,
+            @NotBlank @Pattern(regexp = DeviceProof.VERIFIER_PATTERN)
+            @Schema(description = "The random value whose SHA-256 was sent as the challenge (43 to 128 characters)")
+            String verifier) {
     }
 
-    /** An address that forgot its password (#213). */
-    public record PasswordResetRequest(@NotBlank @Size(max = 320) String email) {
+    /**
+     * An address that forgot its password (#213).
+     *
+     * @param challenge ties the mailed code to this app, as in {@link PasswordSignUp}
+     */
+    public record PasswordResetRequest(
+            @NotBlank @Size(max = 320) String email,
+            @NotBlank @Pattern(regexp = DeviceProof.CHALLENGE_PATTERN)
+            @Schema(description = "SHA-256 of the verifier, base64url without padding (43 characters)")
+            String challenge) {
     }
 
-    /** The mailed code and the new password (#213). */
+    /** The mailed code, the new password and the value the request's challenge was made from (#213). */
     public record PasswordReset(
             @NotBlank @Size(max = 320) String email,
             @NotBlank @Size(max = 16) String code,
-            @NotBlank @Size(max = 256) String password) {
+            @NotBlank @Size(max = 256) String password,
+            @NotBlank @Pattern(regexp = DeviceProof.VERIFIER_PATTERN)
+            @Schema(description = "The random value whose SHA-256 was sent as the challenge (43 to 128 characters)")
+            String verifier) {
     }
 
     public record ExchangeToken(

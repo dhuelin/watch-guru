@@ -44,7 +44,7 @@ public class AuthController {
      * Starts signing up with an email address and a password (#213).
      *
      * <p>Only mails a six-digit code; the account exists once the code comes
-     * back to {@code /password/verify}. Always 202, whether or not the
+     * back to {@code /password/verify}. The same answer whether or not the
      * address has an account: that is the owner's to learn, by mail.
      */
     @PostMapping("/password/sign-up")
@@ -52,9 +52,12 @@ public class AuthController {
             summary = "Mail a code to finish signing up with email and password",
             description = "Checks the password (8 or more characters) and mails a six-digit code to the "
                     + "address, in the language of Accept-Language. Answers 202 whether or not the "
-                    + "address already has an account.")
-    public ResponseEntity<Void> signUp(@Valid @RequestBody Requests.PasswordCredentials request) {
-        passwords.signUp(request.email(), request.password(), mailLanguage());
+                    + "address already has an account. The code belongs to the app that asked: send "
+                    + "the SHA-256 of a random value as the challenge, and the value itself with the "
+                    + "code. An address is sent a limited number of codes in an hour and in a day; "
+                    + "past that the answer is 429 (code too_many_codes).")
+    public ResponseEntity<Void> signUp(@Valid @RequestBody Requests.PasswordSignUp request) {
+        passwords.signUp(request.email(), request.password(), request.challenge(), mailLanguage());
         return ResponseEntity.accepted().build();
     }
 
@@ -62,13 +65,13 @@ public class AuthController {
     @PostMapping("/password/verify")
     @Operation(operationId = "verifyEmail",
             summary = "Finish signing up with the mailed code",
-            description = "Creates the account, or adds the password to an existing account with the "
-                    + "same address, and returns a session. Send the password the sign-up was started "
-                    + "with: the code is checked together with it. The code works for 15 minutes and "
-                    + "5 tries; wrong codes are limited per address.")
+            description = "Creates the account and returns a session. Send the password the sign-up "
+                    + "was started with and the verifier its challenge was made from: the code is "
+                    + "checked together with both. The code works for 15 minutes and 3 tries. An "
+                    + "address that has an account by now answers 409 (code account_conflict).")
     public ResponseEntity<Responses.SessionResponse> verify(@Valid @RequestBody Requests.VerifyEmail request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(toResponse(passwords.verify(request.email(), request.code(), request.password())));
+        return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(
+                passwords.verify(request.email(), request.code(), request.password(), request.verifier())));
     }
 
     /** Signs in with an email address and a password. */
@@ -76,20 +79,23 @@ public class AuthController {
     @Operation(operationId = "signInWithPassword",
             summary = "Sign in with email and password",
             description = "Returns a session. A wrong password and an unknown address are the same 401 "
-                    + "(code invalid_credentials); 10 failures for one address pause it for 15 minutes.")
+                    + "(code invalid_credentials). Failures are counted per address and client, and "
+                    + "per address; past the limit the answer is 429 (code too_many_attempts) with "
+                    + "Retry-After.")
     public ResponseEntity<Responses.SessionResponse> signIn(
             @Valid @RequestBody Requests.PasswordCredentials request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(toResponse(passwords.signIn(request.email(), request.password())));
     }
 
-    /** Mails a code to set a new password. Always 202. */
+    /** Mails a code to set a new password. The same answer for every address. */
     @PostMapping("/password/reset")
     @Operation(operationId = "requestPasswordReset",
             summary = "Mail a code to set a new password",
-            description = "Mails a six-digit code if the address has an account. Answers 202 either way.")
+            description = "Mails a six-digit code if the address has an account. Answers 202 either way. "
+                    + "The challenge and the limit on codes are those of signing up.")
     public ResponseEntity<Void> requestReset(@Valid @RequestBody Requests.PasswordResetRequest request) {
-        passwords.requestReset(request.email(), mailLanguage());
+        passwords.requestReset(request.email(), request.challenge(), mailLanguage());
         return ResponseEntity.accepted().build();
     }
 
@@ -97,11 +103,13 @@ public class AuthController {
     @PostMapping("/password/reset/confirm")
     @Operation(operationId = "resetPassword",
             summary = "Set a new password with the mailed code",
-            description = "Sets the password, signs out every other session of the account, and "
-                    + "returns a new session. Also how an Apple or Google account adds a password.")
+            description = "Sets the password, signs out every other session of the account, tells the "
+                    + "owner of the address by mail, and returns a new session. Send the verifier the "
+                    + "request's challenge was made from. Also how an Apple or Google account adds a "
+                    + "password.")
     public ResponseEntity<Responses.SessionResponse> reset(@Valid @RequestBody Requests.PasswordReset request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(toResponse(passwords.reset(request.email(), request.code(), request.password())));
+        return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(passwords.reset(
+                request.email(), request.code(), request.password(), request.verifier(), mailLanguage())));
     }
 
     private String mailLanguage() {

@@ -6,10 +6,12 @@ import dev.huelin.watchguru.api.models.ExchangeToken
 import dev.huelin.watchguru.api.models.PasswordCredentials
 import dev.huelin.watchguru.api.models.PasswordReset
 import dev.huelin.watchguru.api.models.PasswordResetRequest
+import dev.huelin.watchguru.api.models.PasswordSignUp
 import dev.huelin.watchguru.api.models.RefreshSession
 import dev.huelin.watchguru.api.models.SessionResponse
 import dev.huelin.watchguru.api.models.VerifyEmail
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.DeviceProof
 import dev.huelin.watchguru.data.SessionRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,16 +33,19 @@ import java.time.OffsetDateTime
 class EmailSignInTest {
 
     private class Auth : AuthenticationApi {
-        var signUps = 0
+        val signUps = mutableListOf<PasswordSignUp>()
+        var signUpAnswer: Response<Unit> = Response.success(202, Unit)
         var verifyAnswer: Response<SessionResponse> = Response.success(session())
         var verified: VerifyEmail? = null
+        val resetsAsked = mutableListOf<PasswordResetRequest>()
+        var reset: PasswordReset? = null
 
         override suspend fun createSession(exchangeToken: ExchangeToken): Response<SessionResponse> = error("unused")
         override suspend fun refreshSession(refreshSession: RefreshSession): Response<SessionResponse> = error("unused")
         override suspend fun endSession(refreshSession: RefreshSession): Response<Unit> = error("unused")
-        override suspend fun signUpWithPassword(passwordCredentials: PasswordCredentials): Response<Unit> {
-            signUps++
-            return Response.success(202, Unit)
+        override suspend fun signUpWithPassword(passwordSignUp: PasswordSignUp): Response<Unit> {
+            signUps += passwordSignUp
+            return signUpAnswer
         }
         override suspend fun verifyEmail(verifyEmail: VerifyEmail): Response<SessionResponse> {
             verified = verifyEmail
@@ -48,14 +53,25 @@ class EmailSignInTest {
         }
         override suspend fun signInWithPassword(passwordCredentials: PasswordCredentials): Response<SessionResponse> =
             Response.error(401, problem("invalid_credentials"))
-        override suspend fun requestPasswordReset(passwordResetRequest: PasswordResetRequest): Response<Unit> =
-            Response.success(202, Unit)
-        override suspend fun resetPassword(passwordReset: PasswordReset): Response<SessionResponse> = error("unused")
+        override suspend fun requestPasswordReset(passwordResetRequest: PasswordResetRequest): Response<Unit> {
+            resetsAsked += passwordResetRequest
+            return Response.success(202, Unit)
+        }
+        override suspend fun resetPassword(passwordReset: PasswordReset): Response<SessionResponse> {
+            reset = passwordReset
+            return Response.success(session())
+        }
     }
 
-    private fun flow(auth: Auth, scope: TestScope, onFinish: (SessionRepository.SignedIn) -> Unit = {}) = EmailSignIn(
+    private fun flow(
+        auth: Auth,
+        scope: TestScope,
+        proof: DeviceProof = DeviceProof.make(),
+        onFinish: (SessionRepository.SignedIn) -> Unit = {},
+    ) = EmailSignIn(
         SessionRepository(auth, Dispatchers.Unconfined),
         TestScope(UnconfinedTestDispatcher(scope.testScheduler)),
+        proof,
     ) { onFinish(it) }
 
     @Test
@@ -72,7 +88,7 @@ class EmailSignInTest {
         assertEquals(EmailSignIn.Step.VERIFY, flow.state.value.step)
         assertEquals("12345678", flow.state.value.password)
         flow.resendCode()
-        assertEquals(2, auth.signUps)
+        assertEquals(2, auth.signUps.size)
         assertEquals(R.string.email_signin_code_resent, flow.state.value.notice)
     }
 
@@ -80,7 +96,7 @@ class EmailSignInTest {
     fun `a right code finishes with the session`() = runTest {
         var finished: SessionRepository.SignedIn? = null
         val auth = Auth()
-        val flow = flow(auth, this) { finished = it }
+        val flow = flow(auth, this, RFC_PROOF) { finished = it }
         flow.show(EmailSignIn.Step.SIGN_UP)
         flow.onEmail("someone@example.com")
         flow.onPassword("a long password")
@@ -91,38 +107,136 @@ class EmailSignInTest {
 
         assertEquals("access", finished?.tokens?.accessToken)
         assertTrue(finished?.newAccount == true)
-        // The code goes back with the address and the password the sign-up was started with.
+        // Asking for the code shows the server only the challenge.
         assertEquals(
-            VerifyEmail(email = "someone@example.com", code = "123456", password = "a long password"),
+            listOf(PasswordSignUp(challenge = RFC_CHALLENGE, email = "someone@example.com", password = "a long password")),
+            auth.signUps,
+        )
+        // The code goes back with the address, the password the sign-up was started with, and the verifier.
+        assertEquals(
+            VerifyEmail(
+                email = "someone@example.com",
+                code = "123456",
+                password = "a long password",
+                verifier = RFC_PROOF.verifier,
+            ),
             auth.verified,
         )
     }
 
     @Test
-    fun `when the server takes no more codes, confirming and asking again both rest`() = runTest {
-        val auth = Auth().apply { verifyAnswer = Response.error(429, problem("too_many_wrong_codes")) }
+    fun `a code asked for again belongs to the same flow`() = runTest {
+        val auth = Auth()
+        val flow = flow(auth, this)
+        flow.show(EmailSignIn.Step.SIGN_UP)
+        flow.onEmail("someone@example.com")
+        flow.onPassword("a long password")
+        flow.submit()
+        flow.resendCode()
+        flow.onCode("123456")
+        flow.submit()
+
+        // Either mail's code works: both were asked for with the challenge of the verifier that goes back.
+        assertEquals(2, auth.signUps.size)
+        assertEquals(1, auth.signUps.map { it.challenge }.toSet().size)
+        assertEquals(auth.signUps.first().challenge, DeviceProof(auth.verified!!.verifier).challenge)
+    }
+
+    @Test
+    fun `a new password goes back with the proof its code was asked with`() = runTest {
+        var finished: SessionRepository.SignedIn? = null
+        val auth = Auth()
+        val flow = flow(auth, this, RFC_PROOF) { finished = it }
+        flow.show(EmailSignIn.Step.FORGOT)
+        flow.onEmail("someone@example.com")
+        flow.submit()
+        assertEquals(EmailSignIn.Step.RESET, flow.state.value.step)
+        flow.resendCode()
+        flow.onCode("654321")
+        flow.onPassword("a new password")
+        flow.submit()
+
+        val asked = PasswordResetRequest(challenge = RFC_CHALLENGE, email = "someone@example.com")
+        assertEquals(listOf(asked, asked), auth.resetsAsked)
+        assertEquals(
+            PasswordReset(
+                email = "someone@example.com",
+                code = "654321",
+                password = "a new password",
+                verifier = RFC_PROOF.verifier,
+            ),
+            auth.reset,
+        )
+        assertEquals("access", finished?.tokens?.accessToken)
+    }
+
+    @Test
+    fun `two flows never share a proof`() = runTest {
+        val auth = Auth()
+        repeat(2) {
+            val flow = flow(auth, this)
+            flow.show(EmailSignIn.Step.SIGN_UP)
+            flow.onEmail("someone@example.com")
+            flow.onPassword("a long password")
+            flow.submit()
+        }
+
+        assertNotEquals(auth.signUps[0].challenge, auth.signUps[1].challenge)
+    }
+
+    @Test
+    fun `a spent code says to ask for a new one, and a new one can be asked for`() = runTest {
+        val auth = Auth().apply { verifyAnswer = Response.error(429, problem("too_many_attempts")) }
         val flow = flow(auth, this)
         flow.show(EmailSignIn.Step.SIGN_UP)
         flow.onEmail("someone@example.com")
         flow.onPassword("a long password")
         flow.submit()
         flow.onCode("123456")
-        assertTrue(flow.state.value.canSubmit)
-        assertTrue(flow.state.value.canResend)
         flow.submit()
 
-        assertEquals(R.string.email_signin_error_too_many_wrong_codes, flow.state.value.error)
-        assertFalse(flow.state.value.canSubmit)
-        assertFalse(flow.state.value.canResend)
-        // Typing another code changes neither, and the reason stays in view.
-        flow.onCode("654321")
-        assertFalse(flow.state.value.canSubmit)
-        assertEquals(R.string.email_signin_error_too_many_wrong_codes, flow.state.value.error)
+        assertEquals(R.string.email_signin_error_too_many_attempts, flow.state.value.error)
+        assertTrue(flow.state.value.canResend)
         flow.resendCode()
-        assertEquals(1, auth.signUps)
-        // Starting over is a new start.
-        flow.show(EmailSignIn.Step.SIGN_IN)
-        assertFalse(flow.state.value.codesRefused)
+        assertEquals(2, auth.signUps.size)
+        assertEquals(R.string.email_signin_code_resent, flow.state.value.notice)
+        // The new code can be tried.
+        flow.onCode("654321")
+        assertTrue(flow.state.value.canSubmit)
+    }
+
+    @Test
+    fun `an address that was sent its share of codes is told so, and stays where it is`() = runTest {
+        val auth = Auth().apply { signUpAnswer = Response.error(429, problem("too_many_codes")) }
+        val flow = flow(auth, this)
+        flow.show(EmailSignIn.Step.SIGN_UP)
+        flow.onEmail("someone@example.com")
+        flow.onPassword("a long password")
+        flow.submit()
+
+        assertEquals(EmailSignIn.Step.SIGN_UP, flow.state.value.step)
+        assertEquals(R.string.email_signin_error_too_many_codes, flow.state.value.error)
+        assertFalse(flow.state.value.busy)
+    }
+
+    @Test
+    fun `when no further code is sent, the one already here can still be confirmed`() = runTest {
+        var finished: SessionRepository.SignedIn? = null
+        val auth = Auth()
+        val flow = flow(auth, this) { finished = it }
+        flow.show(EmailSignIn.Step.SIGN_UP)
+        flow.onEmail("someone@example.com")
+        flow.onPassword("a long password")
+        flow.submit()
+        auth.signUpAnswer = Response.error(429, problem("too_many_codes"))
+        flow.resendCode()
+
+        assertEquals(EmailSignIn.Step.VERIFY, flow.state.value.step)
+        assertEquals(R.string.email_signin_error_too_many_codes, flow.state.value.error)
+        flow.onCode("123456")
+        assertTrue(flow.state.value.canSubmit)
+        flow.submit()
+        assertEquals("access", finished?.tokens?.accessToken)
     }
 
     @Test
@@ -140,15 +254,24 @@ class EmailSignInTest {
     fun `every server code has its own words`() {
         val codes = listOf(
             "invalid_email", "weak_password", "invalid_code", "invalid_credentials",
-            "too_many_attempts", "too_many_wrong_codes", "account_conflict",
+            "too_many_attempts", "too_many_codes", "account_conflict",
         )
         val messages = codes.map { EmailSignIn.message(ApiResult.Failure.Unexpected(400, it)) }
         assertEquals(codes.size, messages.toSet().size)
         messages.forEach { assertNotEquals(R.string.email_signin_error_generic, it) }
         assertEquals(R.string.error_offline, EmailSignIn.message(ApiResult.Failure.Offline))
+        // Too many wrong passwords and too many wrong codes are the same code from the server, and need different words.
+        assertEquals(
+            R.string.email_signin_error_too_many_sign_in,
+            EmailSignIn.message(ApiResult.Failure.Unexpected(429, "too_many_attempts"), EmailSignIn.Step.SIGN_IN),
+        )
     }
 
     private companion object {
+        /** The example of RFC 7636, appendix B. */
+        val RFC_PROOF = DeviceProof("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+        const val RFC_CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+
         fun session() = SessionResponse(
             accessToken = "access",
             tokenType = "Bearer",

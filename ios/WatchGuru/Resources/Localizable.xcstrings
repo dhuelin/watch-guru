@@ -32374,104 +32374,104 @@
         }
       }
     },
-    "Too many tries. Wait 15 minutes, or reset your password." : {
+    "Too many codes were sent to this address. Try again later." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Too many tries. Wait 15 minutes, or reset your password."
+            "value" : "Too many codes were sent to this address. Try again later."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zu viele Versuche. Warte 15 Minuten oder setze dein Passwort zurück."
+            "value" : "An diese Adresse wurden zu viele Codes geschickt. Versuch es später noch einmal."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demasiados intentos. Espera 15 minutos o restablece tu contraseña."
+            "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo más tarde."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trop de tentatives. Patientez 15 minutes ou réinitialisez votre mot de passe."
+            "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez plus tard."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Muitas tentativas. Aguarde 15 minutos ou redefina sua senha."
+            "value" : "Muitos códigos foram enviados para este endereço. Tente novamente mais tarde."
           }
         }
       }
     },
-    "Too many tries. Wait a few minutes, or ask for a new code." : {
+    "Too many tries. Try again later, or reset your password." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Too many tries. Wait a few minutes, or ask for a new code."
+            "value" : "Too many tries. Try again later, or reset your password."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zu viele Versuche. Warte ein paar Minuten oder fordere einen neuen Code an."
+            "value" : "Zu viele Versuche. Versuch es später noch einmal oder setze dein Passwort zurück."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demasiados intentos. Espera unos minutos o pide un código nuevo."
+            "value" : "Demasiados intentos. Inténtalo más tarde o restablece tu contraseña."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trop de tentatives. Patientez quelques minutes ou demandez un nouveau code."
+            "value" : "Trop de tentatives. Réessayez plus tard ou réinitialisez votre mot de passe."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Muitas tentativas. Aguarde alguns minutos ou peça um novo código."
+            "value" : "Muitas tentativas. Tente novamente mais tarde ou redefina sua senha."
           }
         }
       }
     },
-    "Too many wrong codes today. Try again tomorrow." : {
+    "Too many wrong codes. Ask for a new one." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Too many wrong codes today. Try again tomorrow."
+            "value" : "Too many wrong codes. Ask for a new one."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Heute zu viele falsche Codes. Versuch es morgen noch einmal."
+            "value" : "Zu viele falsche Codes. Fordere einen neuen an."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demasiados códigos incorrectos hoy. Inténtalo de nuevo mañana."
+            "value" : "Demasiados códigos incorrectos. Pide uno nuevo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trop de codes incorrects aujourd'hui. Réessayez demain."
+            "value" : "Trop de codes incorrects. Demandez-en un nouveau."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Muitos códigos incorretos hoje. Tente novamente amanhã."
+            "value" : "Muitos códigos incorretos. Peça um novo."
           }
         }
       }
