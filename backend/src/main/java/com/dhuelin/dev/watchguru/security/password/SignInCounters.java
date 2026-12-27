@@ -68,9 +68,16 @@ class SignInCounters {
         }
     }
 
-    /** Clears out counters whose window is over, whatever its length. */
+    /**
+     * Clears out counters that began longer ago than the longest window, so
+     * every window is over by then. One that a request holds at that moment
+     * is left for the next run.
+     */
     int purge(Instant now) {
-        return jdbc.sql("DELETE FROM sign_in_counter WHERE window_start < ?")
+        return jdbc.sql("""
+                        DELETE FROM sign_in_counter WHERE counter_key IN (
+                            SELECT counter_key FROM sign_in_counter WHERE window_start < ?
+                            FOR UPDATE SKIP LOCKED)""")
                 .param(Timestamp.from(now.minus(LONGEST))).update();
     }
 }

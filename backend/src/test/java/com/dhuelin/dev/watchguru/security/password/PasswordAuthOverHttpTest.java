@@ -89,6 +89,7 @@ class PasswordAuthOverHttpTest {
     @Autowired private JdbcTemplate jdbc;
 
     @Autowired private org.springframework.transaction.PlatformTransactionManager transactionManager;
+    @Autowired private javax.sql.DataSource dataSource;
 
     private String email;
     /** The app the person holds: what it asks for, it can redeem. */
@@ -216,7 +217,8 @@ class PasswordAuthOverHttpTest {
         for (String name : List.of("codes-hour", "codes-day", "password-day")) {
             keys.add(PasswordAuthService.hash(name, address));
         }
-        for (String name : List.of("codes-hour-client", "codes-day-client", "password-client")) {
+        for (String name : List.of("codes-hour-client", "codes-day-client", "password-client",
+                "password-day-client")) {
             keys.add(PasswordAuthService.hash(name, address + "|ip:" + client));
         }
         return keys;
@@ -392,7 +394,7 @@ class PasswordAuthOverHttpTest {
         assertThat(mailer.sent).hasSize(2);
         assertThat(mailer.sent.get(1)).satisfies(m -> {
             assertThat(m.to()).isEqualTo(email);
-            assertThat(m.subject()).isEqualTo("Dein Watch-Guru-Passwort wurde geändert");
+            assertThat(m.subject()).isEqualTo("Für dein Watch-Guru-Konto wurde ein neues Passwort gesetzt");
             assertThat(CODE.matcher(m.text()).find()).isFalse();
         });
     }
@@ -413,7 +415,7 @@ class PasswordAuthOverHttpTest {
 
         call("reset/confirm", device.confirm(email, code, "a whole new password")).andExpect(status().isCreated());
         assertThat(mailer.sent).hasSize(mailed + 1);
-        assertThat(mailer.sent.get(mailed).subject()).isEqualTo("Your Watch Guru password was changed");
+        assertThat(mailer.sent.get(mailed).subject()).isEqualTo("A new password was set for your Watch Guru account");
     }
 
     @Test
@@ -745,8 +747,8 @@ class PasswordAuthOverHttpTest {
         later("25 hours", email, device, second, third, fourth);
         passwordAuth.purgeExpiredCodes();
         for (Device asked : List.of(device, second, third, fourth)) {
-            assertThat(jdbc.queryForObject("SELECT count(*) FROM sign_in_counter WHERE counter_key IN (?, ?, ?, ?, ?, ?)",
-                    Integer.class, counterKeys(email, asked.address).toArray())).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM sign_in_counter WHERE counter_key = ANY (?)",
+                    Integer.class, (Object) counterKeys(email, asked.address).toArray(String[]::new))).isZero();
         }
         from(fourth.address, "sign-up", fourth.signUp(email, PASSWORD)).andExpect(status().isAccepted());
     }
@@ -776,6 +778,73 @@ class PasswordAuthOverHttpTest {
             }
             assertThat(answers).as("sign-up for %s", address).isEqualTo(expected);
         }
+    }
+
+    @Test
+    @DisplayName("requests for a code sent at once are counted one by one")
+    void codesAskedForAtOnceAreCountedExactly() throws Exception {
+        Device asking = new Device();
+        List<String> answers = new CopyOnWriteArrayList<>();
+        CountDownLatch start = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
+            for (int i = 0; i < 8; i++) {
+                pool.submit(() -> {
+                    start.await();
+                    answers.add(answer(from(asking.address, "sign-up", asking.signUp(email, PASSWORD))));
+                    return null;
+                });
+            }
+            start.countDown();
+        }
+        assertThat(answers).hasSize(8);
+        assertThat(answers.stream().filter("202"::equals)).hasSize(PasswordAuthService.CODES_PER_HOUR_AND_CLIENT);
+        assertThat(answers.stream().filter("429 too_many_codes"::equals))
+                .hasSize(8 - PasswordAuthService.CODES_PER_HOUR_AND_CLIENT);
+        assertThat(mailer.sent).hasSize(PasswordAuthService.CODES_PER_HOUR_AND_CLIENT);
+    }
+
+    @Test
+    @DisplayName("a sign-up the limits refuse is refused before the password is hashed")
+    void refusedSignUpCostsNoHash() throws Exception {
+        for (int i = 0; i < PasswordAuthService.CODES_PER_HOUR_AND_CLIENT; i++) {
+            call("sign-up", device.signUp(email, PASSWORD)).andExpect(status().isAccepted());
+        }
+        var hashed = new java.util.concurrent.atomic.AtomicInteger();
+        passwordAuth.beforeSettling(hashed::incrementAndGet);
+
+        call("sign-up", device.signUp(email, PASSWORD))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("too_many_codes"));
+        assertThat(hashed).hasValue(0);
+    }
+
+    @Test
+    @DisplayName("neither signing in nor signing up holds a database connection while the password is hashed")
+    void hashingHoldsNoConnection() throws Exception {
+        signUp();
+        var pool = dataSource.unwrap(com.zaxxer.hikari.HikariDataSource.class).getHikariPoolMXBean();
+        List<Integer> held = new ArrayList<>();
+        // Runs on the request's thread, right after the hash: a connection the request held would never show as free.
+        passwordAuth.beforeSettling(() -> {
+            int least = Integer.MAX_VALUE;
+            for (int looks = 0; looks < 20 && least > 0; looks++) {
+                least = Math.min(least, pool.getActiveConnections());
+                if (least > 0) {
+                    try {
+                        Thread.sleep(10);
+                    } catch (InterruptedException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+            }
+            held.add(least);
+        });
+
+        call("session", body("email", email, "password", PASSWORD)).andExpect(status().isCreated());
+        String other = "other-" + UUID.randomUUID() + "@example.test";
+        call("sign-up", device.signUp(other, PASSWORD)).andExpect(status().isAccepted());
+
+        assertThat(held).as("connections out while hashing, for sign-in and sign-up").containsExactly(0, 0);
     }
 
     // --- password tries (#404) ----------------------------------------------
@@ -834,7 +903,35 @@ class PasswordAuthOverHttpTest {
     }
 
     @Test
-    @DisplayName("a hundred wrong passwords in a day close the address for everybody, until the day is over or a reset")
+    @DisplayName("one client has a share of an address's failed sign-ins per day, and using it up pauses that client only")
+    void passwordFailuresPerDayAndClient() throws Exception {
+        signUp();
+        Device stranger = new Device();
+        // All but one of its share, as if made today in rounds with pauses in between.
+        jdbc.update("INSERT INTO sign_in_counter (counter_key, hits, window_start) VALUES (?, ?, now())",
+                PasswordAuthService.hash("password-day-client", email + "|ip:" + stranger.address),
+                PasswordAuthService.FAILURES_PER_DAY_AND_CLIENT - 1);
+        from(stranger.address, "session", body("email", email, "password", "the last of its share"))
+                .andExpect(status().isUnauthorized());
+
+        // Paused for the rest of the day, whatever it brings now.
+        from(stranger.address, "session", body("email", email, "password", PASSWORD))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("too_many_attempts"))
+                .andExpect(result -> assertThat(Long.parseLong(result.getResponse().getHeader("Retry-After")))
+                        .isBetween(3600L, 86_400L));
+
+        // The owner, from their own device, signs in as ever.
+        call("session", body("email", email, "password", PASSWORD)).andExpect(status().isCreated());
+
+        // And the day ends by itself.
+        later("25 hours", email, stranger);
+        from(stranger.address, "session", body("email", email, "password", "one more guess"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("failed sign-ins for an address are also limited per day, until the day is over or a reset")
     void passwordFailuresPerDay() throws Exception {
         signUp();
         // Ninety-nine from all over, as if made today.
@@ -943,13 +1040,23 @@ class PasswordAuthOverHttpTest {
                     // Somebody else's turn for this address.
                     jdbc.queryForList("SELECT pg_advisory_xact_lock(9603, hashtext(?))", email);
                     Future<String> pending = pool.submit(call);
-                    try {
-                        pending.get(700, TimeUnit.MILLISECONDS);
+                    // Postgres says whether the call waits for the turn; the clock could only guess.
+                    boolean waits = false;
+                    for (int looks = 0; looks < 200 && !waits && !pending.isDone(); looks++) {
+                        waits = jdbc.queryForObject("""
+                                SELECT count(*) FROM pg_stat_activity
+                                WHERE datname = current_database()
+                                  AND wait_event_type = 'Lock' AND wait_event = 'advisory'""", Integer.class) > 0;
+                        if (!waits) {
+                            try {
+                                Thread.sleep(50);
+                            } catch (InterruptedException e) {
+                                throw new IllegalStateException(e);
+                            }
+                        }
+                    }
+                    if (!waits) {
                         didNotWait.add(name);
-                    } catch (java.util.concurrent.TimeoutException stillWaiting) {
-                        // As it should: the turn is taken.
-                    } catch (Exception e) {
-                        throw new IllegalStateException(e);
                     }
                     return pending;
                 });
@@ -996,19 +1103,53 @@ class PasswordAuthOverHttpTest {
     }
 
     @Test
-    @DisplayName("a mail the provider refuses leaves no code behind")
-    void refusedMailLeavesNoCode() throws Exception {
+    @DisplayName("a mail the provider refuses leaves a stand-in: nothing can be redeemed, and tries are answered as always")
+    void refusedMailLeavesAStandIn() throws Exception {
+        signUp();
+        String unknown = "nobody-" + UUID.randomUUID() + "@example.test";
+        mailer.sent.clear();
         mailer.refusing = true;
 
-        call("sign-up", device.signUp(email, PASSWORD)).andExpect(status().isAccepted());
-        assertThat(codesWaiting(email)).isZero();
+        java.util.Map<String, List<String>> answers = new java.util.LinkedHashMap<>();
+        for (boolean signingUp : List.of(true, false)) {
+            for (String address : List.of(email, unknown)) {
+                Device asking = new Device();
+                from(asking.address, signingUp ? "sign-up" : "reset",
+                        signingUp ? asking.signUp(address, PASSWORD) : asking.reset(address))
+                        .andExpect(status().isAccepted());
+                List<String> tries = new ArrayList<>();
+                for (int i = 0; i < PasswordAuthService.CODE_ATTEMPTS + 1; i++) {
+                    tries.add(answer(from(asking.address, signingUp ? "verify" : "reset/confirm", signingUp
+                            ? asking.verify(address, wrongCode(), PASSWORD)
+                            : asking.confirm(address, wrongCode(), "a whole new password"))));
+                }
+                answers.put((signingUp ? "sign-up" : "reset") + (address.equals(email) ? ", account" : ", no account"),
+                        tries);
+            }
+        }
+        assertThat(mailer.sent).isEmpty();
+        // With or without an account, with or without a mail: the same four answers.
+        assertThat(answers).hasSize(4).allSatisfy((flow, tries) -> assertThat(tries).as(flow).containsExactly(
+                "400 invalid_code", "400 invalid_code", "400 invalid_code", "429 too_many_attempts"));
+
+        // What the refused mails left behind are not codes: none of the million matches, and no password waits.
+        var stored = jdbc.queryForList(
+                "SELECT salt, code_hash, password_hash FROM email_code WHERE email IN (?, ?)", email, unknown);
+        assertThat(stored).hasSize(4).allSatisfy(row -> assertThat(row.get("password_hash")).isNull());
+        for (int code = 0; code < 1_000_000; code++) {
+            String candidate = String.format(java.util.Locale.ROOT, "%06d", code);
+            for (var row : stored) {
+                if (PasswordAuthService.hash((String) row.get("salt"), candidate).equals(row.get("code_hash"))) {
+                    throw new AssertionError("a code was left though its mail was refused");
+                }
+            }
+        }
 
         // Once the provider is back the person just asks again.
         mailer.refusing = false;
-        signUp();
-        mailer.refusing = true;
-        call("reset", device.reset(email)).andExpect(status().isAccepted());
-        assertThat(codesWaiting(email)).isZero();
+        Device again = new Device();
+        from(again.address, "sign-up", again.signUp(unknown, PASSWORD)).andExpect(status().isAccepted());
+        from(again.address, "verify", again.verify(unknown, lastCode(), PASSWORD)).andExpect(status().isCreated());
     }
 
     @Test

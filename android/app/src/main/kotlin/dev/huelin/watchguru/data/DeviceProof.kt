@@ -12,8 +12,10 @@ import java.util.Base64
  * [verifier] with the code itself. It compares a code only for the app whose
  * verifier fits, so a code somebody else read is of no use to them, and
  * nobody else can use up its tries. The same idea as PKCE (RFC 7636, S256).
+ *
+ * Not a data class: its text form must not carry the verifier into a log.
  */
-data class DeviceProof(val verifier: String) {
+class DeviceProof(val verifier: String) {
 
     /** SHA-256 of [verifier], base64url without padding. */
     val challenge: String

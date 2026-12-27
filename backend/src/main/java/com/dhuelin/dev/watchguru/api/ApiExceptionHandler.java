@@ -172,7 +172,8 @@ public class ApiExceptionHandler {
         var answer = org.springframework.http.ResponseEntity.status(e.status());
         if (e.retryAfter() != null) {
             answer.header(org.springframework.http.HttpHeaders.RETRY_AFTER,
-                    Long.toString(Math.max(1, e.retryAfter().toSeconds())));
+                    // Rounded up: a caller that waits exactly this long is not refused once more.
+                    Long.toString(Math.max(1, (e.retryAfter().toMillis() + 999) / 1000)));
         }
         return answer.body(problem);
     }

@@ -9,7 +9,7 @@ ALTER TABLE email_code ADD COLUMN challenge VARCHAR(64);
 -- What was counted for an address lately: codes sent, and failed password
 -- sign-ins, for the address and for the address together with the client
 -- that asked. The key is a hash, since many of these addresses have no
--- account. Rows are cleared nightly once their window is over.
+-- account. Rows are cleared by the first nightly cleanup after they are a day old.
 CREATE TABLE sign_in_counter (
     counter_key  VARCHAR(64) PRIMARY KEY,
     hits         INT         NOT NULL,

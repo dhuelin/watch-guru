@@ -75,7 +75,7 @@ public class PasswordAuthService {
     /** Codes one address may be sent in an hour and in a day, whoever asks. */
     static final int CODES_PER_HOUR = 5;
     static final int CODES_PER_DAY = 10;
-    /** Of those, what one client may ask for, so that it takes more than one to use an address's codes up. */
+    /** Of those, the share of one client. */
     static final int CODES_PER_HOUR_AND_CLIENT = 3;
     static final int CODES_PER_DAY_AND_CLIENT = 5;
     /** Failed password sign-ins of one client for one address before a pause. */
@@ -83,6 +83,8 @@ public class PasswordAuthService {
     static final Duration PAUSE = Duration.ofMinutes(15);
     /** Failed password sign-ins for one address in a day, whoever makes them, with none that worked in between. */
     static final int FAILURES_PER_DAY = 100;
+    /** Of those, the share of one client. */
+    static final int FAILURES_PER_DAY_AND_CLIENT = 30;
     private static final Duration HOUR = Duration.ofHours(1);
     private static final Duration DAY = Duration.ofHours(24);
     /** First key of the advisory lock that gives one address its turn. */
@@ -103,6 +105,7 @@ public class PasswordAuthService {
             new Limit("codes-day-client", DAY, CODES_PER_DAY_AND_CLIENT, true));
     private static final List<Limit> PASSWORD_LIMITS = List.of(
             new Limit("password-client", PAUSE, FAILURES_BEFORE_PAUSE, true),
+            new Limit("password-day-client", DAY, FAILURES_PER_DAY_AND_CLIENT, true),
             new Limit("password-day", DAY, FAILURES_PER_DAY, false));
     static final int MIN_LENGTH = 8;
     /** bcrypt reads 72 bytes; more would be cut silently, so it is refused. */
@@ -143,37 +146,48 @@ public class PasswordAuthService {
     /**
      * Mails a code that finishes signing up; nothing else happens until it comes back.
      *
+     * <p>In three steps, like {@link #signIn}: the hashing holds neither a
+     * database connection nor the address's turn. A request the limits refuse
+     * is refused before the hash, at the same speed for every address.
+     *
      * @param challenge what ties the code to the app that asks, see {@link DeviceProof}
      */
-    @Transactional
     public void signUp(String rawEmail, String password, String challenge, String language) {
         requireMail();
         String email = normalise(rawEmail);
         checkPassword(password);
-        // Hashed on every path, so every address is answered at the same speed.
+        String client = client();
+        transactions.executeWithoutResult(status -> codePause(email, client, Instant.now()).ifPresent(pause -> {
+            throw pause;
+        }));
+        // Hashed on every path from here, so every address is answered at the same speed.
         String passwordHash = encoder.encode(password);
-        Instant now = Instant.now();
-        takeTurn(email);
-        countCode(email, now);
-        Optional<AppUser> existing = users.findByEmail(email);
-        boolean hasAccount = existing.isPresent() && existing.get().isEmailVerified();
-        if (hasAccount) {
-            // Says so to the owner of the address only, never to the caller.
-            // A stand-in is stored where no code is mailed.
-            record(email, SIGN_UP, standIn(), null, challenge, now);
-            if (takeMail(now, true)) {
-                send(null, email, CodeMails.alreadyRegistered(language));
+        beforeSettling.run();
+        transactions.executeWithoutResult(status -> {
+            Instant now = Instant.now();
+            takeTurn(email);
+            // Counted in the address's turn, so requests made at once cannot slip past the limit.
+            countCode(email, client, now);
+            Optional<AppUser> existing = users.findByEmail(email);
+            boolean hasAccount = existing.isPresent() && existing.get().isEmailVerified();
+            if (hasAccount) {
+                // Says so to the owner of the address only, never to the caller.
+                // A stand-in is stored where no code is mailed.
+                record(email, SIGN_UP, standIn(), null, challenge, now);
+                if (takeMail(now, true)) {
+                    send(null, email, CodeMails.alreadyRegistered(language));
+                }
+                return;
             }
-            return;
-        }
-        if (!takeMail(now, false)) {
-            // No mail, so no code either: only what was mailed can be redeemed.
-            record(email, SIGN_UP, standIn(), null, challenge, now);
-            return;
-        }
-        String code = newCode();
-        long id = record(email, SIGN_UP, code, passwordHash, challenge, now);
-        send(id, email, CodeMails.signUp(language, code));
+            if (!takeMail(now, false)) {
+                // No mail, so no code either: only what was mailed can be redeemed.
+                record(email, SIGN_UP, standIn(), null, challenge, now);
+                return;
+            }
+            String code = newCode();
+            long id = record(email, SIGN_UP, code, passwordHash, challenge, now);
+            send(id, email, CodeMails.signUp(language, code));
+        });
     }
 
     /**
@@ -286,7 +300,7 @@ public class PasswordAuthService {
         String email = normalise(rawEmail);
         Instant now = Instant.now();
         takeTurn(email);
-        countCode(email, now);
+        countCode(email, client(), now);
         Optional<AppUser> user = users.findByEmail(email).filter(AppUser::isEmailVerified);
         if (user.isEmpty() || !takeMail(now, true)) {
             // A stand-in is stored where no code is mailed.
@@ -402,15 +416,18 @@ public class PasswordAuthService {
      * for the hour or the day, from anybody or from this client. The same for
      * every address, with or without an account.
      */
-    private void countCode(String email, Instant now) {
-        String client = client();
-        Optional<Duration> wait = waitFor(CODE_LIMITS, email, client, now);
-        if (wait.isPresent()) {
-            log.info("Not mailing another code to an address that has had its share");
-            throw new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, "too_many_codes",
-                    "Too many codes were sent to this address. Try again later.", wait.get());
-        }
+    private void countCode(String email, String client, Instant now) {
+        codePause(email, client, now).ifPresent(pause -> {
+            throw pause;
+        });
         count(CODE_LIMITS, email, client, now);
+    }
+
+    /** The refusal for a request for a code while the address, or this client for it, has had its share. */
+    private Optional<PasswordAuthException> codePause(String email, String client, Instant now) {
+        return waitFor(CODE_LIMITS, email, client, now)
+                .map(wait -> new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, "too_many_codes",
+                        "Too many codes were sent to this address. Try again later.", wait));
     }
 
     // -- counts -------------------------------------------------------------
@@ -453,7 +470,16 @@ public class PasswordAuthService {
 
     private void count(List<Limit> limits, String email, String client, Instant now) {
         for (Limit limit : limits) {
-            counters.hit(key(limit, email, client), limit.window(), now);
+            String key = key(limit, email, client);
+            if (counters.hit(key, limit.window(), now).hits() == limit.max()) {
+                // Once, when it is reached, and with the start of the counter's
+                // key rather than the address: enough to follow one case.
+                if (limit.perClient()) {
+                    log.info("Sign-in limit {} reached by one client (counter {})", limit.name(), key.substring(0, 12));
+                } else {
+                    log.warn("Sign-in limit {} reached for an address (counter {})", limit.name(), key.substring(0, 12));
+                }
+            }
         }
     }
 
@@ -493,9 +519,10 @@ public class PasswordAuthService {
     /**
      * Sends once the code is stored, off the request: the answer is the same
      * 202 at the same speed for every address, and whether or not the
-     * provider is up. A mail the provider refuses takes its code with it, so
-     * only a code that was mailed can be redeemed; the person asks for a new
-     * one.
+     * provider is up. A mail the provider refuses takes its code with it:
+     * the row becomes a stand-in, as everywhere else where no code is
+     * mailed, so only a code that was mailed can be redeemed and the answers
+     * to tries stay the same. The person asks for a new one.
      *
      * @param codeId the stored code this mail carries, or null when it carries none
      */
@@ -506,7 +533,7 @@ public class PasswordAuthService {
             } catch (RuntimeException e) {
                 log.warn("Could not send a sign-in mail: {}", e.getMessage());
                 if (codeId != null) {
-                    forget(codeId);
+                    spoil(codeId);
                 }
             }
         };
@@ -522,11 +549,14 @@ public class PasswordAuthService {
         }
     }
 
-    private void forget(long codeId) {
+    /** Turns a code whose mail was not sent into a stand-in: it stays, and nothing matches it. */
+    private void spoil(long codeId) {
         try {
-            jdbc.sql("DELETE FROM email_code WHERE id = ?").param(codeId).update();
+            String salt = HexFormat.of().formatHex(randomBytes(16));
+            jdbc.sql("UPDATE email_code SET salt = ?, code_hash = ?, password_hash = NULL WHERE id = ?")
+                    .params(salt, hash(salt, standIn()), codeId).update();
         } catch (RuntimeException e) {
-            log.warn("Could not remove a code whose mail was not sent: {}", e.getMessage());
+            log.warn("Could not spoil a code whose mail was not sent: {}", e.getMessage());
         }
     }
 
@@ -535,7 +565,7 @@ public class PasswordAuthService {
         this.mailBudget = budget;
     }
 
-    /** Tests put something between a password being found right and the sign-in being settled. */
+    /** Tests put something between the hashing of a sign-in or sign-up and the transaction that settles it. */
     void beforeSettling(Runnable hook) {
         this.beforeSettling = hook;
     }

@@ -156,34 +156,40 @@ Why it is built this way:
 - **A sign-up code belongs to its sign-up**, too: it is checked together
   with the password the sign-up was started with.
 - **How many codes an address is sent**: 5 an hour and 10 a day, whoever
-  asks, and of those 3 an hour and 5 a day for one client, so that it takes
-  more than one client to use an address's codes up. Past that the answer is
-  429 `too_many_codes`. Sign-up and reset count together. The answers to
-  wrong codes are the same for every address: one without an account gets a
+  asks, and of those a share per client: 3 an hour and 5 a day. Past that
+  the answer is 429 `too_many_codes` with `Retry-After`, decided before the
+  password is hashed. Sign-up and reset count together. The answers to wrong
+  codes are the same for every address: one without an account gets a
   stand-in where its code would be.
-- **Guessing a password**: 10 wrong passwords from one client for one
-  address pause that client for 15 minutes, and nobody else, so a stranger
-  does not lock the owner out. 100 wrong passwords for one address in a day,
-  from anywhere, with no sign-in that worked in between, close password
-  sign-in for the address until the day is over or the password is reset
-  (the limit NIST SP 800-63B asks for). While paused, the right password is
-  refused as well. The request budgets apply on top, per client: one a
-  minute on `/api/v1/auth/`, a smaller one a minute, an hour and a day for
-  the two routes that send a mail, and a separate one for renewing or ending
-  a session (`RateLimitFilter`).
+- **Failed sign-ins are limited per client and per address; a reset clears
+  them.** 10 wrong passwords from one client for one address pause that
+  client for 15 minutes, and 30 in a day pause it until the day is over;
+  other clients are not paused by either. 100 wrong passwords for one
+  address in a day, from anywhere, with no sign-in that worked in between,
+  pause password sign-in for the address until the day is over or the
+  password is reset (the limit NIST SP 800-63B asks for). While paused, the
+  right password is refused as well, with `Retry-After` (rounded up). The
+  request budgets apply on top, per client: one a minute on `/api/v1/auth/`,
+  a smaller one a minute, an hour and a day for the two routes that send a
+  mail, and a separate one for renewing or ending a session
+  (`RateLimitFilter`).
 - **The counts are kept in the database** (`sign_in_counter`), so a deploy
   does not hand out a new allowance. A row is a hash of what is counted for
   whom (the address, or the address and the client's network address), a
-  number and when its window began; rows are cleared nightly once the
-  window is over.
+  number and when its window began; rows are cleared by the first nightly
+  cleanup after they are a day old. The log has a line when a limit is
+  reached: INFO for one client's share, WARN for an address's, each with
+  the start of the counter's key and never the address.
 - **One address, one thing at a time.** Sign-up, verify, sign-in, reset and
   reset/confirm for one address take turns (a Postgres advisory lock on the
-  address, taken before anything else), so the counts are exact. A sign-in
-  hashes outside that turn and reads the password again inside it: a
-  password that was replaced while the sign-in was on its way no longer
-  signs anybody in (#504).
-- **The owner is told.** After a password was set with a mailed code, the
-  address gets a mail saying so, whatever the ceiling on mails says.
+  address, taken before anything else), so the counts are exact. Sign-in
+  and sign-up hash outside that turn, holding no database connection
+  meanwhile, and a sign-in reads the password again inside it: a password
+  that was replaced while the sign-in was on its way no longer signs anybody
+  in (#504).
+- **The owner is told.** After a password was reset with a mailed code (also
+  the first password of an Apple or Google account), the address gets a
+  mail saying so, whatever the ceiling on mails says.
 - **A ceiling on mails** per hour and per day
   (`WATCH_GURU_MAIL_CODES_PER_HOUR`, `WATCH_GURU_MAIL_CODES_PER_DAY`), with a
   share kept for addresses that have an account. The log has an ERROR line
@@ -191,8 +197,9 @@ Why it is built this way:
 - **Mail** is sent after the code is stored, off the request, so the answer
   is the same 202 at the same speed for every address and whether or not the
   mail provider is up. Only a code that was mailed can be redeemed: where no
-  mail goes out, a stand-in is stored. Sign-up hashes the password on every
-  path for the same reason.
+  mail goes out, a stand-in is stored, and a code whose mail the provider
+  refuses becomes one. Sign-up hashes the password on every path that the
+  limits let through, for the same reason.
 - **Mail** goes through [Resend](https://resend.com) behind the small
   `Mailer` interface, so changing provider is one class. Texts in the five app
   languages, picked from `Accept-Language`, in `CodeMails`.
