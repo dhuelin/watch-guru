@@ -90,7 +90,7 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
                      @Param("now") Instant now,
                      @Param("reason") String reason);
 
-    /** Revokes every session a user has, used on account deletion. */
+    /** Revokes every session a user has; see {@code SessionService.revokeAllFor}, which holds the families' locks. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
             update RefreshToken t

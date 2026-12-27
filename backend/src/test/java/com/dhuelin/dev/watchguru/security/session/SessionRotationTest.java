@@ -144,7 +144,8 @@ class SessionRotationTest {
             last = sessions.refresh(first.refreshToken());
         }
 
-        // An app repeats once or twice. This is something else.
+        // Two renewals that got no answer use these up. One more is
+        // something else.
         assertRefused(first);
         assertRefused(last);
         assertThat(refreshTokens.findAll()).allSatisfy(token ->
@@ -193,7 +194,7 @@ class SessionRotationTest {
     }
 
     @Test
-    @DisplayName("a copy used once inside the window, and never again, is retired without a trace")
+    @DisplayName("an answer to a repeat that is never used is retired when the session goes on")
     void aCopyThatNeverComesBackIsNotFoundOut() {
         // The price of the window, stated rather than hidden: before it, this
         // second use ended the session at once.

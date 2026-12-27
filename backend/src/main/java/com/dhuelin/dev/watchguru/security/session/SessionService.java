@@ -61,9 +61,10 @@ public class SessionService {
     private static final int FAMILY_LOCK = 9602;
 
     /**
-     * How often a spent token is answered again inside the grace window. An
-     * app repeats a refresh once or twice; more than this is not a lost
-     * answer.
+     * How often a spent token is answered again inside the grace window. The
+     * apps send a token up to twice per renewal (the refresh and one repeat),
+     * so this is room for two renewals that got no answer; a third inside the
+     * window ends the session.
      */
     static final int MAX_REPEATS = 3;
 
@@ -183,8 +184,9 @@ public class SessionService {
      * superseded token that is presented later is reuse like any other: the
      * family is revoked. So a copy used inside the grace window is found out
      * when the holder who did not go on refreshes again. If that holder never
-     * does, the copy was worth one access token and nothing reveals it; that
-     * is the price of the window, and why it is short.
+     * does, the copy was worth one access token and nothing ends the session;
+     * the server logs each answered repeat. That is the price of the window,
+     * and why it is short.
      *
      * <p>Refreshes of one family run one after another (an advisory lock on
      * the family, held to the end of the transaction), and so do sign-out and

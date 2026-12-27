@@ -216,7 +216,10 @@ user per app, and is treated like any other verified address.
   the request went out, the same token is sent once more 1.5 seconds later: the
   server answers such a repeat only for a short while (see "A refresh whose
   answer was lost"), so the user's next tap may be too late. No repeat when no
-  connection was made, or when any answer came.
+  connection was made, or when any answer came. A renewal therefore sends a
+  token at most twice, and the server answers three repeats of one token: that
+  is room for two renewals that got no answer, and a third inside the window
+  ends the session.
 - Calls refused together share one renewal and its outcome, also when it could
   not be made: eight calls of one screen must not send eight refreshes one
   after the other into the same outage.
@@ -294,8 +297,10 @@ For `watch-guru.auth.session.refresh-grace` (60 seconds, env
 not start with more than `5m`) after a token was first exchanged, presenting it
 again is answered with a new pair instead of ending the session, as long as
 nothing issued since has been exchanged. At most three repeats are answered;
-the next one ends the session. This is what Okta calls the grace period for
-token rotation (0 to 60 seconds there) and Auth0 the rotation overlap period.
+the next one ends the session. The apps send a token up to twice per renewal,
+so three repeats are two renewals that got no answer. This is what Okta calls
+the grace period for token rotation (0 to 60 seconds there) and Auth0 the
+rotation overlap period.
 
 That leaves more than one unspent token in the family: the one whose answer was
 lost and the one just issued. Only one can go on. The first to be exchanged
@@ -305,9 +310,10 @@ the window, or after the session has moved on, ends the session as before.
 
 What the window costs: a copy used inside it is found out when the holder who
 did not go on refreshes again, not at once. If that holder never does, the copy
-was worth one access token (15 minutes) and nothing reveals it. That is the
-price of any such window, and the same at Okta and Auth0; it is why the window
-is short and the repeats are counted.
+was worth one access token (15 minutes) and nothing ends the session; the
+server logs each answered repeat. That is the price of any such window, and the
+same at Okta and Auth0; it is why the window is short and the repeats are
+counted.
 
 What the window does not cover: a repeat that comes later than it. The apps
 repeat within seconds (see "Client responsibilities"), which covers a dropped
