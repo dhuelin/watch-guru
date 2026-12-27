@@ -20,7 +20,8 @@ import java.util.regex.Pattern;
  * by hand. Recorded each time, the second and third count as rewatches, and
  * watch time, statistics and the Friends feed double.
  *
- * <p>Decided on what was watched and when, never on who says so.
+ * <p>Decided on what was watched and on what is already here for it, never
+ * on a source's own name for a viewing.
  *
  * <p><b>A linked service</b> (a webhook, a sync) reports viewings with a
  * time, and goes on reporting:
@@ -47,10 +48,10 @@ import java.util.regex.Pattern;
  *
  * <p>So history from a second source fills gaps, as a Plex "Full sync" has
  * always done (#187), and only one source's own history keeps the rewatches
- * in it. What that gives up is a rewatch which only the second source knows
- * and which is not news: two sources that both bring history for one episode
- * cannot be told apart from one viewing noted twice under different dates,
- * and doubled statistics are the worse mistake.
+ * in it. What that gives up is a rewatch which only the second source knows:
+ * for a service one that is not news, for a file any. Two sources that both
+ * bring history for one episode cannot be told apart from one viewing noted
+ * twice under different dates, and doubled statistics are the worse mistake.
  *
  * <p>Only for what a sync or an import brings. What a person logs by hand is
  * always recorded: that is their word, not a report to be weighed.
@@ -69,7 +70,11 @@ public class SameViewing {
     /** Stands for "no linked service" where one is compared: no service has this id. */
     private static final long NO_SERVICE = -1L;
 
-    /** The tracker a file's reference starts with: {@code tvtime:}, {@code letterboxd:} ... */
+    /**
+     * The tracker a file's reference starts with: {@code tvtime:},
+     * {@code letterboxd:} ... Lower case, digits and hyphens: a parser whose
+     * references start otherwise has no rows of its own (see {@link #ownRows}).
+     */
     private static final Pattern TRACKER = Pattern.compile("^([a-z0-9-]+):");
 
     /** A pattern no reference fits, for a row whose reference names no tracker. */

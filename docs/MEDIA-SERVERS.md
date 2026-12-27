@@ -156,8 +156,8 @@ turn a good match into a wrong one.
 One evening can reach Watch Guru several times: from Plex, from Trakt because
 Plex scrobbles there, from a file exported by another tracker, and from you
 ticking the episode. Each source names a viewing in its own way, so what a
-sync or an import brings is compared with what is already here on what was
-watched and when (#409).
+sync or an import brings is compared with what is already here for that
+episode or film (#409).
 
 **A linked service** (a webhook, a sync) reports viewings with a time, and
 goes on reporting:

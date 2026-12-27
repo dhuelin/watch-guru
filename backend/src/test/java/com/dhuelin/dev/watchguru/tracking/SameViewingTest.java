@@ -81,6 +81,7 @@ class SameViewingTest {
     private AppUser user;
     private Title series;
     private Episode episode;
+    private Episode secondEpisode;
     private Title film;
     private Long plex;
     private Long trakt;
@@ -96,6 +97,7 @@ class SameViewingTest {
         series = titles.save(new Title(TestIds.next(), TitleType.TV_SERIES, "Severance " + seed));
         Season season = seasons.save(new Season(series, 1));
         episode = episodes.save(new Episode(season, 1));
+        secondEpisode = episodes.save(new Episode(season, 2));
         film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Heat " + seed));
         plex = services.findBySlug("plex").orElseThrow().getId();
         trakt = services.findBySlug("trakt").orElseThrow().getId();
@@ -406,6 +408,23 @@ class SameViewingTest {
         assertThat(viewings()).singleElement()
                 .satisfies(viewing -> assertThat(viewing.getOrigin()).isEqualTo(WatchOrigin.STREAMING_SYNC));
         assertThat(timesWatched()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("a file fills the gaps in a series: the episode a service has is left, the next one is added")
+    void fileFillsGapsBetweenEpisodes() {
+        reported(plex, evening);
+        LocalDate day = LocalDate.ofInstant(evening, user.zone());
+        ImportRow next = new ImportRow("tvtime:second", series.getPrimaryTitle(), null, null,
+                TitleType.TV_SERIES, 1, 2, null, day, null);
+
+        assertThat(imported(day)).isFalse();
+        assertThat(files.write(user, MatchedRow.matched(next, series.getId(), series.getPrimaryTitle(),
+                secondEpisode.getId(), "S01E02", null))).isTrue();
+
+        assertThat(watchEvents.findByUserIdAndEpisodeId(user.getId(), secondEpisode.getId())).singleElement()
+                .satisfies(viewing -> assertThat(viewing.getOrigin()).isEqualTo(WatchOrigin.FILE_IMPORT));
+        assertThat(viewings()).hasSize(1);
     }
 
     @Test
