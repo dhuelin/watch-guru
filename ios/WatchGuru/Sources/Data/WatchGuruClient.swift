@@ -1330,7 +1330,7 @@ actor WatchGuruClient {
     static func failure(for error: URLError) -> APIFailure {
         switch error.code {
         case .notConnectedToInternet, .networkConnectionLost,
-             .cannotFindHost, .cannotConnectToHost, .timedOut,
+             .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .timedOut,
              .dataNotAllowed, .internationalRoamingOff:
             // All one thing to a user standing in a lift.
             return .offline
@@ -1341,7 +1341,14 @@ actor WatchGuruClient {
             // speak of, so the same as none, as it is on Android (#412).
             return .offline
         default:
-            return .unexpected(status: nil, message: error.localizedDescription)
+            // No answer from the server either, for a reason of the
+            // connection's own (a reply that was no HTTP, a redirect loop, a
+            // request that was cut off). It keeps URLSession's code, which is
+            // below zero: not shown as offline, since a kept list would be
+            // the wrong thing to fall back to, but told apart from a server
+            // failure by the offline queue, which must not count it against
+            // the change (#412).
+            return .unexpected(status: error.code.rawValue, message: error.localizedDescription)
         }
     }
 

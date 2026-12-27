@@ -183,6 +183,10 @@ class OfflineRepository(
         val asked = recent.moment()
         val result = network.upNext(limit)
         if (result is ApiResult.Success) {
+            // What waits is read first. A mark leaves the queue only after
+            // it has been noted as accepted, so read in this order it is in
+            // one of the two, never in neither.
+            val waiting = queue.pending()
             // A mark the server took while this list was on its way may not
             // be in it: the list was perhaps made first. Looked up and kept
             // in one step with [accepted], so a mark is either seen here or
@@ -196,7 +200,7 @@ class OfflineRepository(
                 }
                 current
             }
-            return ApiResult.Success(withoutWaiting(current))
+            return ApiResult.Success(withoutWaiting(current, waiting))
         }
         if (result is ApiResult.Failure.Offline) {
             cached(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()))
@@ -217,8 +221,11 @@ class OfflineRepository(
      * episode comes next only the server can say, so the card goes and comes
      * back with the next episode once the mark has been sent.
      */
-    private fun withoutWaiting(entries: List<UpNextResponse>): List<UpNextResponse> {
-        val waiting = queue.pending().mapNotNull { it.watched }
+    private fun withoutWaiting(
+        entries: List<UpNextResponse>,
+        pending: List<PendingMutation> = queue.pending(),
+    ): List<UpNextResponse> {
+        val waiting = pending.mapNotNull { it.watched }
         if (waiting.isEmpty()) return entries
         return entries.filterNot { card -> waiting.any { it.covers(card.titleId, card.nextEpisodeId) } }
     }

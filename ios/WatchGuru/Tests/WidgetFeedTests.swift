@@ -110,6 +110,30 @@ struct WidgetFeedTests {
         #expect(store.read()?.storedAt == storedAt)
     }
 
+    @Test("a series can be taken off whole, whatever episode its row offers")
+    func removesASeries() {
+        // After "everything up to here" or a whole season, the row's episode
+        // is one of those just marked.
+        let store = temporaryStore()
+        let storedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        let other = WidgetFeed.Episode(
+            titleId: 4, episodeId: 7, title: "Slow Horses",
+            episodeCode: "S1E2", episodeName: nil,
+            watchedEpisodes: 1, airedEpisodes: 6
+        )
+        store.write(WidgetFeed(entries: [episode(id: 1), other], storedAt: storedAt))
+
+        store.remove(titleId: 9)
+
+        #expect(store.read()?.entries == [other])
+        // No fresher than it was.
+        #expect(store.read()?.storedAt == storedAt)
+
+        // A series that is not there: nothing changes.
+        store.remove(titleId: 99)
+        #expect(store.read()?.entries == [other])
+    }
+
     @Test("advancing an unknown episode changes nothing")
     func advanceIsIdempotent() {
         // The widget and the app can both advance past the same mark — one from

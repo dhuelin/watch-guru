@@ -61,6 +61,7 @@ final class StubServer: @unchecked Sendable {
     enum Path {
         static let mark = "POST /api/v1/me/watch-events/episode"
         static let upTo = "POST /api/v1/me/watch-events/episodes/up-to"
+        static let season = "POST /api/v1/me/watch-events/episodes/season"
         static let upNext = "GET /api/v1/me/up-next"
         static let comingUp = "GET /api/v1/me/coming-up"
 
@@ -89,7 +90,7 @@ final class StubServer: @unchecked Sendable {
             .json(WatchEventResponse(
                 id: 1, primaryTitle: "Series", rewatch: false, titleId: 9,
                 watchedAt: Date(timeIntervalSince1970: 1_800_000_000)))
-        case Path.upTo:
+        case Path.upTo, Path.season:
             .json(BulkMarkResponse(
                 airedEpisodes: 10, alreadyWatched: 0, newlyMarked: 3, titleId: 1, watchedEpisodes: 3))
         case Path.upNext, Path.comingUp:
@@ -208,6 +209,21 @@ final class Gate: @unchecked Sendable {
             return waiting
         }
         waiting.forEach { $0.resume() }
+    }
+}
+
+/// True the first time it is asked, false ever after.
+final class Once: @unchecked Sendable {
+
+    private let lock = NSLock()
+    private var asked = false
+
+    func first() -> Bool {
+        lock.withLock {
+            let first = !asked
+            asked = true
+            return first
+        }
     }
 }
 

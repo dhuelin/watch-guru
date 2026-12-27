@@ -478,7 +478,8 @@ the screen treats it as done (#14). The rules, the same in both apps (#412;
   person is told. Any other refusal: dropped, and the person is told. No
   connection, no answer at all, 408, 425, 429 or an ended session: the
   queue stops and tries again later, in order, and nothing is counted
-  against the change.
+  against the change. A change sent directly that meets one of the first
+  two joins the queue.
 - **A server failure keeps the change**, and those behind it, for at least a
   day and five tries. A 409 counts as one: it means the same change is
   being filed at that moment. After that the ones behind it are tried, and
@@ -512,6 +513,24 @@ Known costs of these rules, accepted for now:
 - Offline, Up Next offers one episode per series: the card goes when its
   episode is marked, and only the server can say what comes next.
 - The notice says how many changes were given up, not which.
+- "Saved. It will be sent when you are back online." is also what a change
+  says that waits behind others while the phone is online: for a second or
+  two after a tunnel, or for as long as the server keeps failing on an
+  older change.
+- A change that got no answer in time is not tried again until the next
+  return to the app, the next return of the connection or the next change,
+  although a list that loads meanwhile shows that there is a connection.
+- On iOS the 15 seconds can become a minute when the session has to be
+  renewed first and the connection stalls just then. The change is queued
+  all the same.
+- A catch-up or a season mark hides its series from a list that was asked
+  for before the mark was accepted, also when the server made that list
+  after it and it already offers the right episode. The reload after every
+  accepted mark brings the series back.
+- On iOS the app and its widget keep the queue in one file with no lock
+  between them. In the seconds the app goes on sending after it was left, a
+  mark made on the widget can be lost, or a change that was sent can be
+  sent once more (which does no harm).
 
 Not yet: sending what waits while the app is closed, such as a mark made
 from a widget that had to wait. It goes the next time the app is opened.

@@ -200,10 +200,11 @@ struct SyncEngine: Sendable {
                     return
                 }
                 if status < 0 {
-                    // One of the client's own numbers for a request that got
-                    // no answer: cancelled, or failed before it was sent or
-                    // before anything came back. Not the server's doing, so
-                    // the run stops and nothing is counted (#412).
+                    // One of the client's or URLSession's own numbers for a
+                    // request that got no answer: cancelled, or failed
+                    // before it was sent or before anything came back. Not
+                    // the server's doing, so the run stops and nothing is
+                    // counted (#412).
                     self = .offline
                 } else if (200..<300).contains(status) {
                     // The server did it; the app could not read the reply.

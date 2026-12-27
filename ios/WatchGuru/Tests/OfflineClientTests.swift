@@ -15,6 +15,7 @@ struct OfflineClientTests {
     private let store = InMemoryOfflineStore()
     private let queue: MutationQueue
     private let cache: SnapshotCache
+    private let feed: WidgetFeedStore
     private let offline: OfflineClient
 
     init() {
@@ -24,6 +25,7 @@ struct OfflineClientTests {
         // tests run side by side.
         let folder = FileManager.default.temporaryDirectory
             .appending(path: "offline-client-tests-\(UUID().uuidString)")
+        feed = WidgetFeedStore(directory: folder)
         offline = OfflineClient(
             client: WatchGuruClient(
                 // Nothing listens there, so every call ends as "offline".
@@ -33,9 +35,17 @@ struct OfflineClientTests {
             ),
             cache: cache,
             queue: queue,
-            feed: WidgetFeedStore(directory: folder),
+            feed: feed,
             comingUpFeed: ComingUpFeedStore(directory: folder),
             artwork: WidgetArtwork(directory: folder.appending(path: "art"))
+        )
+    }
+
+    private func row(title: Int64, episode: Int64) -> WidgetFeed.Episode {
+        WidgetFeed.Episode(
+            titleId: title, episodeId: episode, title: "Series \(title)",
+            episodeCode: "S1E2", episodeName: nil,
+            watchedEpisodes: 1, airedEpisodes: 10
         )
     }
 
@@ -138,6 +148,22 @@ struct OfflineClientTests {
         _ = await offline.markSeasonWatched(titleId: 1, seasonNumber: 1)
 
         #expect(try await offline.upNext().map(\.nextEpisodeId) == [21])
+    }
+
+    @Test("a catch-up or a season mark takes its series off the widget, waiting or sent")
+    func theWidgetAfterARangeMark() async {
+        // Without a connection nothing gives the widget a new list. The
+        // series stayed there with an episode the catch-up covers, and a tap
+        // on it was queued behind the catch-up and filed as a rewatch.
+        feed.write(WidgetFeed(
+            entries: [row(title: 1, episode: 12), row(title: 2, episode: 21), row(title: 3, episode: 31)],
+            storedAt: .now))
+
+        _ = await offline.markWatchedUpTo(episodeId: 15, titleId: 1)
+        #expect(feed.read()?.entries.map(\.titleId) == [2, 3])
+
+        _ = await offline.markSeasonWatched(titleId: 3, seasonNumber: 1)
+        #expect(feed.read()?.entries.map(\.titleId) == [2])
     }
 
     @Test("a catch-up queued by a build that did not keep the series hides the episode it names")

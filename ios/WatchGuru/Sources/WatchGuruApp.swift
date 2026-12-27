@@ -201,7 +201,7 @@ final class Session {
         // Counted, never described: which change it was stays on the phone.
         // One code for all of them, so they are one entry in the console
         // rather than one for each count.
-        CrashReporting.recordNonFatal("sync.lost", code: 0)
+        CrashReporting.recordNonFatal("sync.lost", code: 0, count: outcome.lost)
     }
 
     /// Asks the server what is waiting in Friends. Quietly keeps the last
@@ -262,7 +262,14 @@ final class Session {
         // may hold changes that would otherwise be replayed against whoever
         // signs in next -- attributing one person's viewing to another.
         signIn.onSignedOut = { @Sendable [weak self] in
-            Task { await offline.clearLocalData() }
+            // The queue and the kept lists first, then what the sync line
+            // said about them: a run that ended a moment ago must not put a
+            // count back for the sign-in screen.
+            Task { @MainActor in
+                await offline.clearLocalData()
+                self?.pendingChanges = 0
+                self?.lostChanges = 0
+            }
             // What they searched for, too (#227).
             UserDefaults.standard.removeObject(forKey: RecentSearches.key)
             // Which services somebody subscribes to is a fact about them, not
@@ -270,12 +277,7 @@ final class Session {
             // next user with the last one's subscriptions.
             Task { @MainActor in myServices.clear() }
             // The same for the country: the next user's offers are for theirs.
-            Task { @MainActor in
-                self?.region = nil
-                // And what the sync line said about the last one's changes.
-                self?.pendingChanges = 0
-                self?.lostChanges = 0
-            }
+            Task { @MainActor in self?.region = nil }
             // And whether they are in Friends, which the title screen remembers.
             Task { await client.forgetSocialStatus() }
         }

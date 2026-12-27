@@ -70,6 +70,9 @@ class OfflineRepositoryTest {
         /** When set, a change is held at the server until this is completed. */
         var held: CompletableDeferred<Unit>? = null
 
+        /** The connection drops under the next change, once it has been let go. */
+        var dropsNext = false
+
         /** The same for the Up Next list: asked for, and slow to arrive. */
         var listHeld: CompletableDeferred<Unit>? = null
 
@@ -94,6 +97,10 @@ class OfflineRepositoryTest {
                 held?.await()
             } finally {
                 atOnce -= 1
+            }
+            if (dropsNext) {
+                dropsNext = false
+                throw IOException("connection reset")
             }
             calls += call
             val status = answer(call)
@@ -262,6 +269,29 @@ class OfflineRepositoryTest {
     }
 
     @Test
+    fun `a change that waited its turn behind one that could not be sent is not sent past it`() = test {
+        // Two changes at once, with nothing waiting. The connection drops
+        // under the first and is back for the second: sent then, the second
+        // would land before the first, which only goes out with the queue.
+        server.held = CompletableDeferred()
+        server.dropsNext = true
+        val first = async { repository.unmarkEpisode(1) }
+        runCurrent()
+        val second = async { repository.unmarkEpisode(2) }
+        runCurrent()
+
+        server.held?.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(Written.Queued, first.await())
+        assertEquals(Written.Queued, second.await())
+        // The run the second one asked for has sent both, in order.
+        assertEquals(listOf("unmark 1", "unmark 2"), server.calls)
+        assertEquals(1, server.mostAtOnce)
+        assertEquals(0, repository.pending.value)
+    }
+
+    @Test
     fun `a change made while the queue is being sent is not sent beside it`() = test {
         server.online = false
         repository.unmarkEpisode(1)
@@ -406,6 +436,34 @@ class OfflineRepositoryTest {
     }
 
     @Test
+    fun `an episode tapped again while other changes wait is queued as the same viewing`() = test {
+        assertEquals(Written.Sent, mark(5))
+        server.online = false
+        repository.unmarkEpisode(1)
+        now = now.plusSeconds(20)
+
+        // Joins the queue behind the unmark, under the reference and the
+        // time the server already has.
+        assertEquals(Written.Queued, mark(5))
+
+        val waiting = queue.pending().filterIsInstance<PendingMutation.MarkEpisodeWatched>().single()
+        assertEquals(server.marks.single().clientRef, waiting.clientRef)
+        assertEquals(server.marks.single().watchedAt?.toEpochSecond(), waiting.watchedAtEpochSecond)
+    }
+
+    @Test
+    fun `the next person's mark of the same episode is a viewing of their own`() = test {
+        assertEquals(Written.Sent, mark(5))
+
+        repository.clearLocalData()
+        now = now.plusSeconds(20)
+        assertEquals(Written.Sent, mark(5))
+
+        assertEquals(2, server.marks.map { it.clientRef }.distinct().size)
+        assertEquals(2, server.marks.map { it.watchedAt }.distinct().size)
+    }
+
+    @Test
     fun `an episode unmarked in between is a viewing of its own`() = test {
         mark(5)
         repository.unmarkEpisode(5)
@@ -523,6 +581,40 @@ class OfflineRepositoryTest {
     }
 
     @Test
+    fun `the list kept for later forgets a series once its catch-up or its season was sent`() = test {
+        server.upNext = listOf(next(titleId = 1, episodeId = 11), next(titleId = 2, episodeId = 21))
+        upNextIds()
+        assertEquals(Written.Sent, repository.markWatchedUpTo(episodeId = 15, titleId = 1))
+
+        server.online = false
+        assertEquals(listOf(21L), upNextIds())
+
+        server.online = true
+        assertEquals(Written.Sent, repository.markSeasonWatched(titleId = 2, seasonNumber = 1))
+
+        server.online = false
+        assertEquals(emptyList<Long>(), upNextIds())
+    }
+
+    @Test
+    fun `a list that arrives after sign-out is not kept for the next person`() = test {
+        server.upNext = listOf(next(titleId = 1, episodeId = 11))
+        server.listHeld = CompletableDeferred()
+        val list = async { upNextIds() }
+        runCurrent()
+
+        repository.clearLocalData()
+        server.listHeld?.complete(Unit)
+        advanceUntilIdle()
+
+        // Handed back to the screen that asked, which is going away.
+        assertEquals(listOf(11L), list.await())
+        // Not what the next person finds without a connection.
+        server.online = false
+        assertTrue(repository.upNext() is ApiResult.Failure.Offline)
+    }
+
+    @Test
     fun `the list kept for later forgets a series once its catch-up went out from the queue`() = test {
         server.upNext = listOf(next(titleId = 1, episodeId = 11), next(titleId = 2, episodeId = 21))
         upNextIds()
@@ -605,6 +697,36 @@ class OfflineRepositoryTest {
     }
 
     // MARK: - Signing out
+
+    @Test
+    fun `what a run gave up before sign-out is not counted for the next person`() = test {
+        server.online = false
+        repository.unmarkEpisode(1)
+        repository.unmarkEpisode(2)
+        // The run the second one asked for finds no connection either.
+        advanceUntilIdle()
+        server.online = true
+        // The first is refused at once; the second is with the server when
+        // the person signs out.
+        server.answer = { call ->
+            if (call == "unmark 1") {
+                server.held = CompletableDeferred()
+                422
+            } else {
+                200
+            }
+        }
+        val run = async { repository.sync() }
+        runCurrent()
+
+        repository.clearLocalData()
+        server.held?.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, run.await().lost)
+        assertEquals(0, repository.lost.value)
+        assertEquals(0, newRepository().lost.value)
+    }
 
     @Test
     fun `signing out leaves no count behind`() = test {

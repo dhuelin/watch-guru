@@ -62,8 +62,7 @@ struct RecentMarks {
         return entries.last { $0.watched.episodeId == episodeId }?.viewing
     }
 
-    /// The episode was unmarked, or its viewing taken back: the next mark of
-    /// it is a new viewing.
+    /// The episode was unmarked: the next mark of it is a new viewing.
     mutating func forget(episodeId: Int64) {
         entries.removeAll { $0.watched.episodeId == episodeId }
     }

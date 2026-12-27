@@ -62,8 +62,7 @@ class RecentMarks(private val clock: () -> Instant = Instant::now) {
     }
 
     /**
-     * The episode was unmarked, or its viewing taken back: the next mark of
-     * it is a new viewing.
+     * The episode was unmarked: the next mark of it is a new viewing.
      */
     fun forget(episodeId: Long) = synchronized(lock) {
         entries.removeAll { it.watched.episodeId == episodeId }

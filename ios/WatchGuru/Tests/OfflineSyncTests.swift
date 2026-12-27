@@ -325,7 +325,11 @@ struct OfflineSyncTests {
             // (-2). None of them is the server speaking.
             .unexpected(status: -3, message: nil),
             .unexpected(status: -1, message: nil),
-            .unexpected(status: -2, message: nil)
+            .unexpected(status: -2, message: nil),
+            // And URLSession's, for what is not plainly "offline": a reply
+            // that was no HTTP, a request it cancelled.
+            .unexpected(status: URLError.Code.cannotParseResponse.rawValue, message: nil),
+            .unexpected(status: URLError.Code.cancelled.rawValue, message: nil)
         ]
     )
     func onlyServerFailuresCount(answer: APIFailure) async {
@@ -339,7 +343,7 @@ struct OfflineSyncTests {
         #expect(queue.pending().count == 1)
     }
 
-    @Test("a request that got no answer stops the run", arguments: [-3, -1, -2])
+    @Test("a request that got no answer stops the run", arguments: [-3, -1, -2, -1017, -999])
     func noAnswerStopsTheRun(status: Int) async {
         // Not passed over to try the next change: everything waits its turn.
         let queue = queued(2)

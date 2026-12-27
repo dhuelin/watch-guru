@@ -45,9 +45,34 @@ struct FailureMappingTests {
 
     @Test("transport failures read as offline")
     func offline() {
-        for code in [URLError.notConnectedToInternet, .timedOut, .cannotFindHost, .networkConnectionLost] {
+        for code in [
+            URLError.notConnectedToInternet, .timedOut, .cannotFindHost, .dnsLookupFailed, .networkConnectionLost
+        ] {
             #expect(WatchGuruClient.failure(for: URLError(code)) == .offline)
         }
+    }
+
+    @Test("any other failure of the connection is no answer from the server either")
+    func unanswered() {
+        // A reply that was no HTTP, a redirect loop, a request that was cut
+        // off: the server said nothing about the change, so the offline
+        // queue keeps it and counts nothing against it (#412). Not shown as
+        // offline, though: a kept list is not what these call for.
+        for code in [
+            URLError.cannotParseResponse, .badServerResponse, .httpTooManyRedirects, .resourceUnavailable,
+            .callIsActive, .cancelled
+        ] {
+            let failure = WatchGuruClient.failure(for: URLError(code))
+            #expect(failure != .offline)
+            #expect(failure.unanswered)
+        }
+        #expect(APIFailure.offline.unanswered)
+    }
+
+    @Test("an answer from the server is an answer, whatever it says", arguments: [400, 404, 409, 429, 500, 503])
+    func answered(status: Int) {
+        #expect(!WatchGuruClient.failure(for: response(status)).unanswered)
+        #expect(!APIFailure.unexpected(status: nil, message: nil).unanswered)
     }
 
     @Test("an answer that did not come from the server reads as offline")

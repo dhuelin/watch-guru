@@ -176,6 +176,22 @@ extension WidgetFeedStore {
             )
         )
     }
+
+    /// Drops a series from the feed, whatever episode its row offers.
+    ///
+    /// For a mark that covers a range, "everything up to here" or a whole
+    /// season (#412): the row's episode is nearly always one of those just
+    /// marked, and a tap on it would be a second viewing. `storedAt` stays,
+    /// for the same reason as in ``advance(past:)``.
+    func remove(titleId: Int64) {
+        guard let current = read() else { return }
+        write(
+            WidgetFeed(
+                entries: current.entries.filter { $0.titleId != titleId },
+                storedAt: current.storedAt
+            )
+        )
+    }
 }
 
 /// Answers that mean "later", not "no": request timeout, too early, too many

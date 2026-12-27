@@ -33,7 +33,8 @@ struct RecentMarksTests {
 
         recent.accepted(episode(11, of: 1), at: start)
 
-        #expect(shown(&recent, since: asked, cards, at: start) == [Card(title: 2, episode: 21)])
+        let left = shown(&recent, since: asked, cards, at: start)
+        #expect(left == [Card(title: 2, episode: 21)])
     }
 
     @Test("a list asked for after the mark is the server's word")
@@ -45,7 +46,8 @@ struct RecentMarksTests {
 
         let asked = recent.moment
 
-        #expect(shown(&recent, since: asked, cards, at: start) == cards)
+        let left = shown(&recent, since: asked, cards, at: start)
+        #expect(left == cards)
     }
 
     @Test("a list that already moved on keeps its card")
@@ -58,7 +60,8 @@ struct RecentMarksTests {
 
         let moved = [Card(title: 1, episode: 12), Card(title: 2, episode: 21)]
 
-        #expect(shown(&recent, since: asked, moved, at: start) == moved)
+        let left = shown(&recent, since: asked, moved, at: start)
+        #expect(left == moved)
     }
 
     @Test("a catch-up or a season hides the series whatever its card offers")
@@ -70,7 +73,8 @@ struct RecentMarksTests {
 
         let offered = [Card(title: 1, episode: 12), Card(title: 2, episode: 21), Card(title: 3, episode: 31)]
 
-        #expect(shown(&recent, since: asked, offered, at: start) == [Card(title: 3, episode: 31)])
+        let left = shown(&recent, since: asked, offered, at: start)
+        #expect(left == [Card(title: 3, episode: 31)])
     }
 
     @Test("an episode tapped again a moment later is the same viewing")
@@ -79,8 +83,10 @@ struct RecentMarksTests {
         let viewing = RecentMarks.Viewing(clientRef: "a", watchedAt: start)
         recent.accepted(episode(11, of: 1), viewing: viewing, at: start)
 
-        #expect(recent.viewing(of: 11, at: start.addingTimeInterval(5)) == viewing)
-        #expect(recent.viewing(of: 12, at: start.addingTimeInterval(5)) == nil)
+        let again = recent.viewing(of: 11, at: start.addingTimeInterval(5))
+        #expect(again == viewing)
+        let other = recent.viewing(of: 12, at: start.addingTimeInterval(5))
+        #expect(other == nil)
     }
 
     @Test("an episode unmarked since is a viewing of its own")
@@ -91,7 +97,8 @@ struct RecentMarksTests {
 
         recent.forget(episodeId: 11)
 
-        #expect(recent.viewing(of: 11, at: start) == nil)
+        let again = recent.viewing(of: 11, at: start)
+        #expect(again == nil)
     }
 
     @Test("a mark is not remembered for long")
@@ -106,8 +113,10 @@ struct RecentMarksTests {
 
         let later = start.addingTimeInterval(RecentMarks.keptFor + 1)
 
-        #expect(recent.viewing(of: 11, at: later) == nil)
-        #expect(shown(&recent, since: asked, cards, at: later) == cards)
+        let other = recent.viewing(of: 11, at: later)
+        #expect(other == nil)
+        let left = shown(&recent, since: asked, cards, at: later)
+        #expect(left == cards)
     }
 
     @Test("within its time a mark is still remembered")
@@ -119,8 +128,10 @@ struct RecentMarksTests {
 
         let later = start.addingTimeInterval(RecentMarks.keptFor - 1)
 
-        #expect(recent.viewing(of: 11, at: later) == viewing)
-        #expect(shown(&recent, since: asked, cards, at: later) == [Card(title: 2, episode: 21)])
+        let again = recent.viewing(of: 11, at: later)
+        #expect(again == viewing)
+        let left = shown(&recent, since: asked, cards, at: later)
+        #expect(left == [Card(title: 2, episode: 21)])
     }
 
     @Test("signing out forgets them all")
@@ -132,7 +143,9 @@ struct RecentMarksTests {
 
         recent.clear()
 
-        #expect(recent.viewing(of: 11, at: start) == nil)
-        #expect(shown(&recent, since: asked, cards, at: start) == cards)
+        let other = recent.viewing(of: 11, at: start)
+        #expect(other == nil)
+        let left = shown(&recent, since: asked, cards, at: start)
+        #expect(left == cards)
     }
 }

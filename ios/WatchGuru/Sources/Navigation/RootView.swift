@@ -79,11 +79,13 @@ struct RootView: View {
                 String(localized: "\(now) changes waiting to sync")
             ).post()
         }
-        // The same for changes that were given up, each time there are more.
-        // At high priority: this tends to arrive while VoiceOver is still
-        // reading the screen that has just appeared, and would be dropped.
-        .onChange(of: session.lostChanges) { before, now in
-            guard now > before else { return }
+        // The same for changes that were given up, each time there are more,
+        // and when the notice is already there as the app opens (then the
+        // two values are the same). At high priority: this tends to arrive
+        // while VoiceOver is still reading the screen that has just
+        // appeared, and would be dropped.
+        .onChange(of: session.lostChanges, initial: true) { before, now in
+            guard now > 0, now >= before else { return }
             var notice = AttributedString(String(localized: "\(now) changes could not be applied"))
             notice.accessibilitySpeechAnnouncementPriority = .high
             AccessibilityNotification.Announcement(notice).post()
@@ -242,11 +244,17 @@ private struct SyncStatusModifier: ViewModifier {
 /// points Apple asks for however small the text.
 private struct LostChangesLabel: View {
 
+    @Environment(\.dynamicTypeSize) private var textSize
+
     let count: Int
     let dismiss: () -> Void
 
     var body: some View {
-        HStack(spacing: 4) {
+        // Side by side. At the accessibility text sizes one above the other:
+        // there the words need the whole width, over several lines.
+        let stacked = textSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
+        layout {
             Label {
                 Text("\(count) changes could not be applied")
             } icon: {
@@ -262,8 +270,13 @@ private struct LostChangesLabel: View {
         }
         .font(.footnote)
         .padding(.leading, 14)
-        .padding(.trailing, 6)
-        .floatingGlass(in: Capsule())
+        .padding(.trailing, stacked ? 14 : 6)
+        .padding(.top, stacked ? 10 : 0)
+        // Not a capsule: over several lines its round ends would cut into
+        // the corners of the text. On one line this looks the same.
+        .floatingGlass(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        // Never from edge to edge, however long the words in a language.
+        .padding(.horizontal, 12)
     }
 }
 

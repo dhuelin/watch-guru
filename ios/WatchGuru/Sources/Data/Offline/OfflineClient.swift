@@ -25,7 +25,7 @@ import WidgetKit
 actor OfflineClient {
 
     /// What happened to a change the user made.
-    enum Written: Equatable {
+    enum Written: Equatable, Sendable {
         /// The server has it.
         case sent
         /// Stored locally; it will be sent when there is a network.
@@ -282,6 +282,7 @@ actor OfflineClient {
         } queueing: { id in
             .markWatchedUpTo(id: id, episodeId: episodeId, titleId: titleId)
         }
+        leaveOutOfWidget(titleId, after: written)
         return counted(written, .episodesCaughtUp)
     }
 
@@ -292,6 +293,7 @@ actor OfflineClient {
         } queueing: { id in
             .markSeasonWatched(id: id, titleId: titleId, seasonNumber: seasonNumber)
         }
+        leaveOutOfWidget(titleId, after: written)
         return counted(written, .seasonWatched)
     }
 
@@ -526,6 +528,10 @@ actor OfflineClient {
         await withCheckedContinuation { waiters.append($0) }
     }
 
+    /// How many wait for their turn. For tests, which have no other way to
+    /// know that a change has got as far as waiting.
+    func waitingForTurn() -> Int { waiters.count }
+
     /// Hands the turn to whoever asked next.
     private func leave() {
         if waiters.isEmpty {
@@ -582,6 +588,24 @@ actor OfflineClient {
     private func advanceWidget(past episodeId: Int64) {
         feed.advance(past: episodeId)
         reloadWidget()
+    }
+
+    /// Takes a series off the widget after a catch-up or a season mark.
+    ///
+    /// The widget goes on showing what it was last given, and without a
+    /// connection nothing gives it a new list: the series stayed there with
+    /// an episode the mark covers, and a tap on it was queued behind the
+    /// catch-up and filed as a rewatch (#412). Sent or queued both mean the
+    /// user is done with those episodes; which one comes next only the
+    /// server can say, so the row goes and comes back with the next list.
+    private func leaveOutOfWidget(_ titleId: Int64, after written: Written) {
+        switch written {
+        case .sent, .queued:
+            feed.remove(titleId: titleId)
+            reloadWidget()
+        case .failed:
+            break
+        }
     }
 
     /// Hands the widget what it draws.
@@ -761,7 +785,8 @@ actor OfflineClient {
     /// Not cancelled with its caller: a change is made on a screen, and the
     /// screen may be gone a moment later (marked, then straight back to the
     /// list). A change dropped half-way would be neither sent nor kept. It
-    /// always ends, since every call in it has a time limit.
+    /// always ends, since every call in it has a time limit: ``patience``,
+    /// or a renewal of the session's own if one is under way just then.
     ///
     /// - Parameters:
     ///   - episode: for a mark of one episode, the episode, so that a
@@ -824,9 +849,10 @@ actor OfflineClient {
             return .sent
         }
         guard let failure else { return .sent }
-        if case .offline = failure {
-            // Just tried, so no run is asked for: it goes with the next
-            // return of the connection or of the app.
+        if failure.unanswered {
+            // No connection, or no answer for another reason of the
+            // connection's own. Just tried, so no run is asked for: it goes
+            // with the next return of the connection or of the app.
             queue.enqueue { id in build(id, viewing) }
             onQueued?(queue.pending().count)
             return .queued
@@ -875,6 +901,11 @@ actor OfflineClient {
     /// watching a spinner for as long as the connection cares to stall. Safe
     /// because every change can be sent twice to the same end, which is what
     /// the queue relies on anyway.
+    ///
+    /// The call is told to stop and then waited for. A request stops at
+    /// once. A renewal of the session that the call has joined does not, so
+    /// with an access token that has just expired on a stalled connection
+    /// this takes as long as that renewal allows itself.
     private func patient(_ call: @escaping @Sendable () async -> APIFailure?) async -> APIFailure? {
         let patience = patience
         let reply = await withTaskGroup(of: Reply.self, returning: Reply.self) { group in

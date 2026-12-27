@@ -15,22 +15,28 @@ struct OfflineClientServerTests {
     private let store = InMemoryOfflineStore()
     private let queue: MutationQueue
     private let cache: SnapshotCache
+    private let feed: WidgetFeedStore
     private let offline: OfflineClient
 
     init() {
         queue = MutationQueue(store: store)
         cache = SnapshotCache(store: store)
-        offline = Self.client(server: server, cache: cache, queue: queue)
+        feed = WidgetFeedStore(directory: Self.folder())
+        offline = Self.client(server: server, cache: cache, queue: queue, feed: feed)
+    }
+
+    /// A folder of one test's own: the widget feed is a file, and the tests
+    /// run side by side.
+    private static func folder() -> URL {
+        FileManager.default.temporaryDirectory.appending(path: "offline-server-tests-\(UUID().uuidString)")
     }
 
     private static func client(
         server: StubServer, cache: SnapshotCache, queue: MutationQueue,
+        feed: WidgetFeedStore? = nil,
         patience: Duration = OfflineClient.patience
     ) -> OfflineClient {
-        // A folder of this test's own: the widget feed is a file, and the
-        // tests run side by side.
-        let folder = FileManager.default.temporaryDirectory
-            .appending(path: "offline-server-tests-\(UUID().uuidString)")
+        let folder = Self.folder()
         return OfflineClient(
             client: WatchGuruClient(
                 baseURL: server.baseURL,
@@ -40,10 +46,18 @@ struct OfflineClientServerTests {
             ),
             cache: cache,
             queue: queue,
-            feed: WidgetFeedStore(directory: folder),
+            feed: feed ?? WidgetFeedStore(directory: folder),
             comingUpFeed: ComingUpFeedStore(directory: folder),
             artwork: WidgetArtwork(directory: folder.appending(path: "art")),
             patience: patience
+        )
+    }
+
+    private func row(title: Int64, episode: Int64) -> WidgetFeed.Episode {
+        WidgetFeed.Episode(
+            titleId: title, episodeId: episode, title: "Series \(title)",
+            episodeCode: "S1E2", episodeName: nil,
+            watchedEpisodes: 1, airedEpisodes: 10
         )
     }
 
@@ -59,6 +73,13 @@ struct OfflineClientServerTests {
     }
 
     private typealias Path = StubServer.Path
+
+    /// Returns once a change waits for its turn behind another.
+    private func waiting(_ offline: OfflineClient) async {
+        while await offline.waitingForTurn() == 0 {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
 
     // MARK: Order
 
@@ -125,6 +146,35 @@ struct OfflineClientServerTests {
         #expect(server.mostAtOnce == 1)
     }
 
+    @Test("a change that waited its turn behind one that could not be sent is not sent past it")
+    func notPastOneThatCouldNotBeSent() async {
+        // Two changes at once, with nothing waiting. The connection drops
+        // under the first and is back for the second: sent then, the second
+        // would land before the first, which only goes out with the queue.
+        let offline = self.offline
+        let gate = Gate()
+        let dropped = Once()
+        server.answers { _ in
+            await gate.pass()
+            return dropped.first() ? .unreachable : .done
+        }
+
+        async let first = offline.unmarkEpisode(episodeId: 1)
+        await gate.reached(1)
+        async let second = offline.unmarkEpisode(episodeId: 2)
+        await waiting(offline)
+        gate.open()
+
+        #expect(await first == .queued)
+        #expect(await second == .queued)
+        await offline.sync()
+        // The attempt that failed, then both from the queue in the order
+        // they were made.
+        #expect(server.changes == [Path.unmark(1), Path.unmark(1), Path.unmark(2)])
+        #expect(server.mostAtOnce == 1)
+        #expect(queue.pending().isEmpty)
+    }
+
     @Test("a run through the queue and a change at once do not overtake each other")
     func aRunAndAChange() async {
         let offline = self.offline
@@ -162,6 +212,24 @@ struct OfflineClientServerTests {
 
         #expect(outcome.sent == 1)
         #expect(queue.pending().isEmpty)
+    }
+
+    @Test("a change the connection failed on in another way waits too")
+    func brokenOnTheWay() async {
+        // A reply that was no HTTP. The server said nothing about the
+        // change, which may or may not have arrived: shown as failed and
+        // dropped it was lost, sent again later it lands once.
+        server.answers { _ in StubServer.Answer(failure: .cannotParseResponse) }
+
+        #expect(await offline.unmarkEpisode(episodeId: 1) == .queued)
+        #expect(queue.pending().count == 1)
+
+        // A run through the queue stops at it, and counts nothing against
+        // it.
+        let outcome = await offline.sync()
+        #expect(outcome.stoppedOffline)
+        #expect(queue.attempts(of: 1) == nil)
+        #expect(queue.pending().count == 1)
     }
 
     @Test("a refusal is shown where the change was made, and nothing is kept")
@@ -216,6 +284,34 @@ struct OfflineClientServerTests {
         #expect(references.first == references.last)
     }
 
+    @Test("an episode tapped again while other changes wait is queued as the same viewing")
+    func tappedAgainWhileOthersWait() async {
+        #expect(await offline.markEpisodeWatched(episodeId: 5, titleId: 9, source: .upNext) == .sent)
+        server.answers { _ in .unreachable }
+        #expect(await offline.unmarkEpisode(episodeId: 1) == .queued)
+
+        // Joins the queue behind the unmark, under the reference the server
+        // already has.
+        #expect(await offline.markEpisodeWatched(episodeId: 5, titleId: 9, source: .upNext) == .queued)
+
+        let sent = server.requests.first { $0.line == Path.mark }?.clientRef
+        let waiting = queue.pending().compactMap(\.episodeMark).first
+        #expect(sent != nil)
+        #expect(waiting?.clientRef == sent)
+    }
+
+    @Test("the next person's mark of the same episode is a viewing of their own")
+    func theNextPersonsMark() async {
+        _ = await offline.markEpisodeWatched(episodeId: 5, titleId: 9, source: .upNext)
+
+        await offline.clearLocalData()
+        _ = await offline.markEpisodeWatched(episodeId: 5, titleId: 9, source: .upNext)
+
+        let references = server.requests.filter { $0.line == Path.mark }.compactMap(\.clientRef)
+        #expect(references.count == 2)
+        #expect(references.first != references.last)
+    }
+
     @Test("an episode unmarked in between is a new viewing")
     func tappedAgainAfterAnUnmark() async {
         _ = await offline.markEpisodeWatched(episodeId: 5, titleId: 9, source: .upNext)
@@ -254,13 +350,73 @@ struct OfflineClientServerTests {
 
     @Test("a mark the server accepted corrects the list kept for a tunnel")
     func theKeptListIsCorrected() async {
-        cache.put(SnapshotCache.Key.upNext, [next(title: 1, episode: 11), next(title: 2, episode: 21)])
+        cache.put(SnapshotCache.Key.upNext, [
+            next(title: 1, episode: 11), next(title: 2, episode: 21), next(title: 3, episode: 31),
+            next(title: 4, episode: 41)
+        ])
 
         _ = await offline.markEpisodeWatched(episodeId: 11, titleId: 1, source: .details)
-        _ = await offline.markWatchedUpTo(episodeId: 25, titleId: 2)
+        let afterAMark: SnapshotCache.Cached<[UpNextResponse]>? = cache.get(SnapshotCache.Key.upNext)
+        #expect(afterAMark?.value.map(\.titleId) == [2, 3, 4])
 
+        // A catch-up and a season: the series, whatever its card offers.
+        _ = await offline.markWatchedUpTo(episodeId: 25, titleId: 2)
+        let afterACatchUp: SnapshotCache.Cached<[UpNextResponse]>? = cache.get(SnapshotCache.Key.upNext)
+        #expect(afterACatchUp?.value.map(\.titleId) == [3, 4])
+
+        _ = await offline.markSeasonWatched(titleId: 3, seasonNumber: 1)
+        let afterASeason: SnapshotCache.Cached<[UpNextResponse]>? = cache.get(SnapshotCache.Key.upNext)
+        #expect(afterASeason?.value.map(\.titleId) == [4])
+    }
+
+    @Test("a list that arrives after sign-out is not kept for the next person")
+    func aListAfterSignOut() async throws {
+        let offline = self.offline
+        let list = [next(title: 1, episode: 11)]
+        let gate = Gate()
+        server.answers { request in
+            guard request.line == Path.upNext else { return StubServer.usual(request) }
+            await gate.pass()
+            return .json(list)
+        }
+
+        async let asked = offline.upNext()
+        await gate.reached(1)
+        await offline.clearLocalData()
+        gate.open()
+
+        // Handed back to the screen that asked, which is going away.
+        #expect(try await asked.map(\.nextEpisodeId) == [11])
+        // Not what the next person finds without a connection.
         let kept: SnapshotCache.Cached<[UpNextResponse]>? = cache.get(SnapshotCache.Key.upNext)
-        #expect(kept?.value.isEmpty == true)
+        #expect(kept == nil)
+    }
+
+    @Test("a catch-up or a season the server took is off the widget as well")
+    func theWidgetAfterARangeMark() async {
+        // The row's episode is one of those just marked. Which comes next
+        // the next list says.
+        feed.write(WidgetFeed(
+            entries: [row(title: 1, episode: 12), row(title: 2, episode: 21), row(title: 3, episode: 31)],
+            storedAt: .now))
+
+        #expect(await offline.markWatchedUpTo(episodeId: 15, titleId: 1) == .sent)
+        #expect(feed.read()?.entries.map(\.titleId) == [2, 3])
+
+        #expect(await offline.markSeasonWatched(titleId: 3, seasonNumber: 1) == .sent)
+        #expect(feed.read()?.entries.map(\.titleId) == [2])
+    }
+
+    @Test("a catch-up the server refused leaves the widget as it was")
+    func theWidgetAfterARefusal() async {
+        server.answers { _ in .status(400) }
+        feed.write(WidgetFeed(
+            entries: [row(title: 1, episode: 12), row(title: 2, episode: 21)], storedAt: .now))
+
+        let written = await offline.markWatchedUpTo(episodeId: 15, titleId: 1)
+
+        #expect(written == .failed(.unexpected(status: 400, message: nil)))
+        #expect(feed.read()?.entries.map(\.titleId) == [1, 2])
     }
 
     @Test("a mark sent from the queue corrects it too")
@@ -310,8 +466,7 @@ struct OfflineClientServerTests {
         async let first = offline.unmarkEpisode(episodeId: 1)
         await gate.reached(1)
         async let second = offline.unmarkEpisode(episodeId: 2)
-        // Time for the second to be waiting for its turn.
-        try? await Task.sleep(for: .milliseconds(200))
+        await waiting(offline)
         await offline.clearLocalData()
         gate.open()
 
@@ -343,6 +498,29 @@ struct OfflineClientServerTests {
         #expect(outcome.sent == 0)
         #expect(server.changes == [Path.unmark(1)])
         #expect(queue.pending() == [.unmarkEpisode(id: 1, episodeId: 7)])
+    }
+
+    @Test("what a run gave up before sign-out is not counted for the next person")
+    func lostBeforeSignOut() async {
+        let offline = self.offline
+        let gate = Gate()
+        server.answers { request in
+            // The first is refused at once; the second is with the server
+            // when the person signs out.
+            guard request.line != Path.unmark(1) else { return .status(422) }
+            await gate.pass()
+            return .done
+        }
+        queue.enqueue { .unmarkEpisode(id: $0, episodeId: 1) }
+        queue.enqueue { .unmarkEpisode(id: $0, episodeId: 2) }
+
+        async let run = offline.sync()
+        await gate.reached(1)
+        await offline.clearLocalData()
+        gate.open()
+
+        #expect(await run.lost == 1)
+        #expect(await offline.lostCount() == 0)
     }
 
     // MARK: What was given up
