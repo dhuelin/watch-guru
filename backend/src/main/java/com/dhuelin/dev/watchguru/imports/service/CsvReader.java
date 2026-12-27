@@ -23,15 +23,24 @@ public final class CsvReader {
 
     /** Splits a whole document into rows of fields. Blank lines are dropped. */
     public static List<List<String>> parse(String text) {
-        List<List<String>> rows = new ArrayList<>();
-        List<String> row = new ArrayList<>();
+        return parse(text, new ImportLimits());
+    }
+
+    /**
+     * {@link #parse(String)} for one file of an import, inside what that
+     * import may hold.
+     *
+     * @throws ImportLimits.TooLarge when the file has more rows or cells
+     */
+    static List<List<String>> parse(String text, ImportLimits limits) {
+        Table table = new Table(limits);
         StringBuilder field = new StringBuilder();
         boolean quoted = false;
         boolean fieldWasQuoted = false;
 
         // A byte-order mark survives every export tool and would otherwise
         // become part of the first header, so the first header never matches.
-        int start = !text.isEmpty() && text.charAt(0) == '﻿' ? 1 : 0;
+        int start = !text.isEmpty() && text.charAt(0) == '\uFEFF' ? 1 : 0;
 
         for (int i = start; i < text.length(); i++) {
             char c = text.charAt(i);
@@ -56,7 +65,7 @@ public final class CsvReader {
                     fieldWasQuoted = true;
                 }
                 case ',' -> {
-                    row.add(field.toString());
+                    table.cell(field.toString());
                     field.setLength(0);
                     fieldWasQuoted = false;
                 }
@@ -65,25 +74,55 @@ public final class CsvReader {
                     // as a line ending has not been seen since Mac OS 9.
                 }
                 case '\n' -> {
-                    row.add(field.toString());
+                    table.cell(field.toString());
                     field.setLength(0);
-                    if (!isBlank(row)) {
-                        rows.add(row);
-                    }
-                    row = new ArrayList<>();
+                    table.endRow();
                     fieldWasQuoted = false;
                 }
                 default -> field.append(c);
             }
         }
 
-        if (field.length() > 0 || fieldWasQuoted || !row.isEmpty()) {
-            row.add(field.toString());
-            if (!isBlank(row)) {
-                rows.add(row);
-            }
+        if (field.length() > 0 || fieldWasQuoted || !table.row.isEmpty()) {
+            table.cell(field.toString());
+            table.endRow();
         }
-        return rows;
+        return table.rows;
+    }
+
+    /** The rows read so far, the one being read, and how much they hold. */
+    private static final class Table {
+        private final List<List<String>> rows = new ArrayList<>();
+        private final ImportLimits limits;
+        private List<String> row = new ArrayList<>();
+        /** Cells of the rows kept, and those of them that hold something. */
+        private int cells;
+        private int filled;
+        private int filledInRow;
+
+        Table(ImportLimits limits) {
+            this.limits = limits;
+        }
+
+        void cell(String value) {
+            row.add(value);
+            if (!value.isEmpty()) {
+                filledInRow++;
+            }
+            // Here and not at the row's end: a file need not have a second row.
+            limits.cells(cells + row.size(), filled + filledInRow);
+        }
+
+        void endRow() {
+            if (!isBlank(row)) {
+                limits.row();
+                rows.add(row);
+                cells += row.size();
+                filled += filledInRow;
+            }
+            row = new ArrayList<>();
+            filledInRow = 0;
+        }
     }
 
     private static boolean isBlank(List<String> row) {

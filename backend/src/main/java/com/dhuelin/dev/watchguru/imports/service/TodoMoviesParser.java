@@ -5,7 +5,6 @@ import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -42,8 +41,6 @@ import java.util.Set;
  */
 final class TodoMoviesParser {
 
-    private static final JsonMapper JSON = JsonMapper.builder().build();
-
     /** Core Data's NSDate counts seconds from 2001-01-01 UTC, not from 1970. */
     private static final long NSDATE_EPOCH = Instant.parse("2001-01-01T00:00:00Z").getEpochSecond();
 
@@ -65,7 +62,7 @@ final class TodoMoviesParser {
     static ImportParser.Parsed parse(String text) {
         JsonNode root;
         try {
-            root = JSON.readTree(text);
+            root = ImportLimits.json(text);
         } catch (JacksonException e) {
             return new ImportParser.Parsed(ImportSource.UNKNOWN, List.of(),
                     List.of("That file looks like a TodoMovies backup but could not be read."));

@@ -5,6 +5,7 @@ import com.dhuelin.dev.watchguru.taste.TasteKinds;
 import com.dhuelin.dev.watchguru.taste.TasteVerdict;
 
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.dhuelin.dev.watchguru.notifications.domain.DevicePlatform;
@@ -352,10 +353,10 @@ public final class Requests {
     public record ImportSelection(
             // Longer than origin_ref's 255: a list row's ref carries its
             // list's name, percent-encoded (#256), and is never stored.
-            @NotBlank @Size(max = 1024) String sourceRef,
+            @NotBlank @Size(max = ImportRow.LIST_REF_MAX) String sourceRef,
             @NotNull Long titleId,
             Long episodeId,
-            @Size(max = 512) String titleText,
+            @Size(max = ImportRow.TEXT_MAX) String titleText,
             // Date or date-time; see LenientLocalDateDeserializer for why the
             // server has to take both from its own generated clients.
             @JsonDeserialize(using = LenientLocalDateDeserializer.class) LocalDate watchedAt,

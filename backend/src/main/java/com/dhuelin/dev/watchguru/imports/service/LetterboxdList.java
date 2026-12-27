@@ -46,8 +46,8 @@ final class LetterboxdList {
      * @param fallbackName the list's name when the file does not give one,
      *                     from the file's name; may be null
      */
-    static ImportParser.Parsed parse(String text, String fallbackName) {
-        List<List<String>> csv = CsvReader.parse(text);
+    static ImportParser.Parsed parse(String text, String fallbackName, ImportLimits limits) {
+        List<List<String>> csv = CsvReader.parse(text, limits);
         String name = null;
         int films = -1;
         for (int i = 0; i < csv.size(); i++) {

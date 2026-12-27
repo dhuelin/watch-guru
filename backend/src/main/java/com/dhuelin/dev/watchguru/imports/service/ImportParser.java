@@ -76,6 +76,56 @@ public final class ImportParser {
         }
     }
 
+    /** Lines of the preview that say what could not be read, and the notes beside them. */
+    static final int MAX_PROBLEMS = 50;
+    static final int MAX_NOTES = 20;
+    /** The longest such line; the longest this writes by itself is about half of it. */
+    static final int MAX_LINE = 600;
+    /** How much of a file's header a line quotes. */
+    static final int MAX_HEADER_SAID = 300;
+
+    /**
+     * What a file came to, inside what a preview carries: no more entries
+     * than {@link ImportLimits#MAX_ROWS}, none under a reference longer than
+     * is kept, and lines in a number and of a length somebody reads.
+     */
+    private static Parsed kept(Parsed parsed) {
+        ImportLimits.entries(parsed.rows().size());
+        List<ImportRow> rows = parsed.rows();
+        List<String> problems = parsed.problems();
+        long unkept = rows.stream().filter(row -> !row.hasRefThatIsKept()).count();
+        if (unkept > 0) {
+            rows = rows.stream().filter(ImportRow::hasRefThatIsKept).toList();
+            // First, so that it is not among the lines left out below.
+            problems = new ArrayList<>(problems);
+            problems.addFirst(unkept + " row(s) carry a reference longer than an import keeps and were left out.");
+        }
+        return new Parsed(parsed.source(), rows, lines(problems, MAX_PROBLEMS), lines(parsed.notes(), MAX_NOTES));
+    }
+
+    private static List<String> lines(List<String> lines, int most) {
+        if (lines.size() <= most && lines.stream().allMatch(line -> line.length() <= MAX_LINE)) {
+            return lines;
+        }
+        List<String> kept = new ArrayList<>();
+        for (String line : lines.subList(0, Math.min(most, lines.size()))) {
+            kept.add(cut(line, MAX_LINE));
+        }
+        if (lines.size() > most) {
+            kept.add("And " + (lines.size() - most) + " more like these.");
+        }
+        return kept;
+    }
+
+    /** The start of a text and an ellipsis, where it is longer; never half a surrogate pair. */
+    static String cut(String text, int length) {
+        if (text.length() <= length) {
+            return text;
+        }
+        int end = Character.isHighSurrogate(text.charAt(length - 1)) ? length - 1 : length;
+        return text.substring(0, end) + "…";
+    }
+
     public static Parsed parse(String text) {
         return parse(text, null);
     }
@@ -103,14 +153,23 @@ public final class ImportParser {
                     : "That ZIP file could not be read. It may be damaged or cut short: download or copy it "
                             + "again. If you zipped it yourself, zip only the export's own folder."));
         }
-        if (!TvTimeExport.holds(files)) {
-            return LetterboxdZip.parse(files);
+        try {
+            return kept(readZip(files, new ImportLimits()));
+        } catch (ImportLimits.TooLarge e) {
+            return new Parsed(ImportSource.UNKNOWN, List.of(),
+                    List.of("That ZIP file could not be read: its files have " + e.getMessage() + "."));
         }
-        Parsed tvTime = TvTimeExport.parse(files);
+    }
+
+    private static Parsed readZip(Map<String, String> files, ImportLimits limits) {
+        if (!TvTimeExport.holds(files)) {
+            return LetterboxdZip.parse(files, limits);
+        }
+        Parsed tvTime = TvTimeExport.parse(files, limits);
         // One export a ZIP. Said rather than read: which of the two somebody
         // meant is theirs to say.
         if (files.keySet().stream().anyMatch(LetterboxdZip::wants)
-                && !LetterboxdZip.parse(files).rows().isEmpty()) {
+                && !LetterboxdZip.parse(files, limits).rows().isEmpty()) {
             List<String> problems = new ArrayList<>(tvTime.problems());
             problems.add("This ZIP holds a Letterboxd export too, which was not read. Import that one on its own.");
             return new Parsed(tvTime.source(), tvTime.rows(), problems, tvTime.notes());
@@ -125,6 +184,20 @@ public final class ImportParser {
      *                 tells "want to watch" from "watched"
      */
     public static Parsed parse(String text, String fileName) {
+        try {
+            return kept(read(text, fileName, new ImportLimits()));
+        } catch (ImportLimits.TooLarge e) {
+            return new Parsed(ImportSource.UNKNOWN, List.of(),
+                    List.of("That file could not be read: it has " + e.getMessage() + "."));
+        }
+    }
+
+    /**
+     * One file, picked alone or out of a ZIP, inside what its import may hold.
+     *
+     * @throws ImportLimits.TooLarge when it, or it and the files before it, hold more
+     */
+    static Parsed read(String text, String fileName, ImportLimits limits) {
         // Some editors and Windows tools write a byte-order mark, which would
         // otherwise hide the bracket or brace a JSON export starts with.
         if (text != null && text.startsWith("\uFEFF")) {
@@ -139,9 +212,9 @@ public final class ImportParser {
             return TodoMoviesParser.parse(text);
         }
         if (LetterboxdList.is(text)) {
-            return LetterboxdList.parse(text, fileName == null ? null : listName(fileName));
+            return LetterboxdList.parse(text, fileName == null ? null : listName(fileName), limits);
         }
-        List<List<String>> csv = CsvReader.parse(text);
+        List<List<String>> csv = CsvReader.parse(text, limits);
         if (csv.isEmpty()) {
             return new Parsed(ImportSource.UNKNOWN, List.of(), List.of("The file is empty."));
         }
@@ -156,7 +229,7 @@ public final class ImportParser {
         ImportSource source = detect(header);
         if (source == ImportSource.UNKNOWN) {
             return new Parsed(source, List.of(), List.of(
-                    "Unrecognised columns: " + String.join(", ", header)
+                    "Unrecognised columns: " + cut(String.join(", ", header), MAX_HEADER_SAID)
                             + ". See docs/IMPORT.md for the formats this reads."));
         }
 

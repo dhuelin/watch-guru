@@ -302,6 +302,31 @@ class TvTimeImportIntegrationTest {
     }
 
     @Test
+    @DisplayName("what could not be read is said once, with the rows, not with every batch")
+    void problemsComeWithTheRows() {
+        String json = resource("tvtime-series-sample.json").strip();
+        json = json.substring(0, json.length() - 1)
+                + ", {\"uuid\": \"u-9\", \"id\": {\"tvdb\": null, \"imdb\": null}, \"title\": \"No Id\", \"seasons\": []}]";
+
+        ImportService.Preview first = imports.start(user, json, 1, null, true);
+
+        assertThat(first.continuation()).isNotNull();
+        assertThat(first.problems()).isEmpty();
+
+        ImportService.Preview next = imports.resume(user, first.continuation(), 1, Duration.ofSeconds(20));
+        assertThat(next.continuation()).isNotNull();
+        assertThat(next.problems()).isEmpty();
+
+        ImportService.Preview last = imports.resume(user, next.continuation(), 1, Duration.ofSeconds(20));
+        assertThat(last.continuation()).isNull();
+        assertThat(last.rows()).hasSize(5);
+        assertThat(last.problems()).containsExactly("Entry 4: \"No Id\" has no TVDB id.");
+
+        // Asked for in one go, it comes with the only answer there is.
+        assertThat(imports.preview(user, json, 50).problems()).containsExactly("Entry 4: \"No Id\" has no TVDB id.");
+    }
+
+    @Test
     @DisplayName("a series TMDB does not know by its TVDB id is reported, never matched by name")
     void unknownTvdbIdIsNotGuessedByName() {
         // finalSpace's name is in the catalogue, but this TVDB id is not.

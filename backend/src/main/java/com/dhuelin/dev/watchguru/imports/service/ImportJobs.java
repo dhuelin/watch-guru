@@ -27,14 +27,29 @@ public class ImportJobs {
 
     private static final Duration IDLE_LIFETIME = Duration.ofMinutes(30);
 
+    /**
+     * Rows kept at one time, over everybody's files. A parsed TV Time export
+     * is a few megabytes, the longest file an import reads
+     * ({@link ImportLimits#MAX_ROWS}) some tens, and the heap is about 750.
+     * Two of the longest, or sixty ordinary files being matched at the same
+     * moment, is far more than this app sees; past it a file is dropped and
+     * its owner simply uploads again.
+     */
+    static final int MAX_ROWS_KEPT = 2 * ImportLimits.MAX_ROWS;
+    /** What a short file counts as: a kept file is more than its rows. */
+    static final int SMALLEST_WEIGHT = 10_000;
+
     private final Cache<Long, Job> byUser = Caffeine.newBuilder()
             .expireAfterAccess(IDLE_LIFETIME)
-            // A parsed TV Time export is a few megabytes and the heap is
-            // about 750. Twenty files being matched at the same moment is far
-            // more than this app sees; past it the oldest is dropped and its
-            // owner simply uploads again.
-            .maximumSize(20)
+            .maximumWeight(MAX_ROWS_KEPT)
+            .weigher((Long user, Job job) -> weight(job))
+            // Dropped by whoever puts the next file in, not a moment later.
+            .executor(Runnable::run)
             .build();
+
+    static int weight(Job job) {
+        return Math.max(SMALLEST_WEIGHT, job.results().length);
+    }
 
     void keep(Job job) {
         byUser.put(job.userId(), job);

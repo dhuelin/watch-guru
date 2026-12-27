@@ -316,3 +316,27 @@ restart loses it, and the app gets a 404 and asks for the file again.
 The commit is sent in slices of 250 rows. Every row is written on its own and
 a repeat writes nothing, so an import interrupted half-way is finished by
 importing the same file again.
+
+### How much an import may hold
+
+A file picked on its own may have 10 million characters, and a ZIP about 7 MB
+that unpacks to 30 MB of the files that are read (see "A long history"). What
+is read from them has an end too (`ImportLimits`, #518):
+
+| What | At most |
+|---|---|
+| Rows of the files of one import together | 300,000 |
+| Cells of one file | 5 million, 2 million of them filled |
+| A JSON file | 2 million names, values and brackets, and 300,000 entries |
+| A title or an episode name in a row | 512 characters; a longer one is cut |
+| An IMDb id | 16 characters; a longer one is none, and the row is matched without it |
+| A row's reference | 255 characters, or 1,024 for a row of a list, whose reference carries the list's name; a row under a longer one is left out and counted in the preview |
+| Lines of what could not be read | 50, each of 600 characters, and a last one that says how many more there are |
+| Rows the server keeps between batches, over everybody's files | 600,000, a short file counting as 10,000: sixty ordinary files, or two of the longest |
+
+The numbers are several times the longest history anybody has described, a TV
+Time export of about 12 MB with roughly 50,000 lines of 28 columns. A file
+past them is not read in part. The preview says so in one line, for example
+"That file could not be read: it has more rows than an import reads
+(300,000)." In an import that runs in steps, the lines of what could not be
+read come once, with the rows.

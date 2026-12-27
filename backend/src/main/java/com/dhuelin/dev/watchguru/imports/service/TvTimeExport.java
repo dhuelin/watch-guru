@@ -93,9 +93,13 @@ final class TvTimeExport {
         return archive.keySet().stream().anyMatch(TvTimeExport::wants);
     }
 
-    /** The export as it was downloaded: every file of it that is read, by path. */
-    static ImportParser.Parsed parse(Map<String, String> archive) {
-        Reading reading = new Reading();
+    /**
+     * The export as it was downloaded: every file of it that is read, by path.
+     *
+     * @param limits what the import may hold, over all of its files
+     */
+    static ImportParser.Parsed parse(Map<String, String> archive, ImportLimits limits) {
+        Reading reading = new Reading(limits);
         reading.file(archive, nearest(archive, SERIES_FILE::equals), Kind.SERIES);
         reading.file(archive, nearest(archive, FILMS_FILE::equals), Kind.FILMS);
         // Every list of seen episodes there is, the nearest first: what a
@@ -117,7 +121,8 @@ final class TvTimeExport {
         if (kind == null) {
             return null;
         }
-        Reading reading = new Reading();
+        // Read already, and counted by whoever read it.
+        Reading reading = new Reading(null);
         reading.rows(csv, kind);
         return reading.finish();
     }
@@ -254,13 +259,19 @@ final class TvTimeExport {
         private int lists;
         private int onlyListed;
         private int idElsewhere;
+        /** What the import may hold; null where the one file was read by somebody else. */
+        private final ImportLimits limits;
+
+        Reading(ImportLimits limits) {
+            this.limits = limits;
+        }
 
         void file(Map<String, String> archive, String path, Kind expected) {
             if (path == null) {
                 return;
             }
             String name = ExportZip.baseName(path);
-            List<List<String>> csv = CsvReader.parse(archive.get(path));
+            List<List<String>> csv = CsvReader.parse(archive.get(path), limits);
             if (csv.isEmpty() || !fits(TvTimeExport.names(csv.getFirst()), expected)) {
                 // With what it has instead: whoever reports it has said how
                 // to read it.
@@ -879,7 +890,7 @@ final class TvTimeExport {
     }
 
     private static String cut(String text, int length) {
-        return text.length() > length ? text.substring(0, length) + "…" : text;
+        return ImportParser.cut(text, length);
     }
 
     private static String identity(String name, Long tvdb) {

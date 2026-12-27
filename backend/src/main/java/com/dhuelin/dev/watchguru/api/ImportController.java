@@ -38,8 +38,8 @@ public class ImportController {
      * most of the memory; the per-account budget in RateLimitFilter does not
      * stop several accounts doing it at once on one small machine. An import
      * is rare and a retry a few seconds later is cheap. Continuations are not
-     * capped: their file is already parsed and ImportJobs bounds how many
-     * are kept.
+     * capped: their file is already parsed, ImportLimits bounds what it came
+     * to and ImportJobs how much is kept.
      */
     static final int CONCURRENT_PREVIEWS = 2;
     /** About one preview's provider lookups (lookup-time-per-request). */

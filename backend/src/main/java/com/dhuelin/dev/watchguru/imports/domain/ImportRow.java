@@ -79,6 +79,41 @@ public record ImportRow(
      */
     public static final String LIST_REF_PREFIX = "list:";
 
+    /** The longest title or episode name a row carries: what a commit takes back. */
+    public static final int TEXT_MAX = 512;
+    /** The longest IMDb id there is room for ({@code title.imdb_id}). */
+    public static final int IMDB_ID_MAX = 16;
+    /** The longest reference a viewing is kept under ({@code origin_ref}). */
+    public static final int REF_MAX = 255;
+    /** The longest reference of a list row, which carries its list's name and is never stored. */
+    public static final int LIST_REF_MAX = 1024;
+
+    /**
+     * A file says what it likes in a cell, and a series' name is repeated in
+     * every one of its episodes' rows: a name is cut to what a title can be,
+     * and an id that cannot be one is none.
+     */
+    public ImportRow {
+        titleText = cut(titleText);
+        episodeName = cut(episodeName);
+        if (imdbId != null && imdbId.length() > IMDB_ID_MAX) {
+            imdbId = null;
+        }
+    }
+
+    /** At most {@link #TEXT_MAX} characters, never half a surrogate pair. */
+    private static String cut(String text) {
+        if (text == null || text.length() <= TEXT_MAX) {
+            return text;
+        }
+        return text.substring(0, Character.isHighSurrogate(text.charAt(TEXT_MAX - 1)) ? TEXT_MAX - 1 : TEXT_MAX);
+    }
+
+    /** Whether the reference is one a commit can take back and keep. */
+    public boolean hasRefThatIsKept() {
+        return sourceRef != null && sourceRef.length() <= (isListEntry() ? LIST_REF_MAX : REF_MAX);
+    }
+
     /** A row from a source that knows the provider's id but not TVDB's. */
     public ImportRow(String sourceRef, String titleText, Integer year, String imdbId,
                      TitleType titleType, Integer seasonNumber, Integer episodeNumber,
