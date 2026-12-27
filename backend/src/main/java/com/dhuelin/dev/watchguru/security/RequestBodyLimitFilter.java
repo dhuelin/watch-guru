@@ -45,7 +45,7 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
     static final long WEBHOOK_LIMIT = 256 * 1024;
 
     /**
-     * An import preview carries a whole exported file, validated at up to five
+     * An import preview carries a whole exported file, validated at up to ten
      * million characters; JSON escaping can make that larger on the wire.
      */
     static final long IMPORT_LIMIT = 12L * 1024 * 1024;

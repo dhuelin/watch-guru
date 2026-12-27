@@ -39,8 +39,11 @@ final class LetterboxdZip {
                 && (KNOWN.contains(ExportZip.baseName(path)) || path.startsWith(LISTS) || path.contains("/" + LISTS));
     }
 
-    /** @param archive the files {@link #wants} kept, by path */
-    static ImportParser.Parsed parse(Map<String, String> archive) {
+    /**
+     * @param archive the files {@link #wants} kept, by path
+     * @param limits  what the import they belong to may hold
+     */
+    static ImportParser.Parsed parse(Map<String, String> archive, ImportLimits limits) {
         Map<String, String> files = exportRoot(archive);
         String diary = files.get("diary.csv");
         String watched = files.get("watched.csv");
@@ -55,18 +58,18 @@ final class LetterboxdZip {
         }
 
         List<ImportRow> rows = new ArrayList<>();
-        List<String> problems = new ArrayList<>();
+        ImportParser.Lines problems = new ImportParser.Lines();
         Set<String> seen = new HashSet<>();
 
         if (diary != null) {
-            ImportParser.Parsed parsed = section(diary, "diary.csv", problems);
+            ImportParser.Parsed parsed = section(diary, "diary.csv", problems, limits);
             for (ImportRow row : parsed.rows()) {
                 rows.add(row);
                 seen.add(film(row));
             }
         }
         if (watched != null) {
-            ImportParser.Parsed parsed = section(watched, "watched.csv", problems);
+            ImportParser.Parsed parsed = section(watched, "watched.csv", problems, limits);
             for (ImportRow row : parsed.rows()) {
                 if (seen.add(film(row))) {
                     rows.add(row);
@@ -75,7 +78,7 @@ final class LetterboxdZip {
         }
         if (ratings != null) {
             Map<String, java.math.BigDecimal> byFilm = new HashMap<>();
-            for (ImportRow row : section(ratings, "ratings.csv", problems).rows()) {
+            for (ImportRow row : section(ratings, "ratings.csv", problems, limits).rows()) {
                 if (row.rating() != null) {
                     byFilm.put(film(row), row.rating());
                 }
@@ -91,7 +94,7 @@ final class LetterboxdZip {
         }
         int wanted = 0;
         if (watchlist != null) {
-            for (ImportRow row : section(watchlist, "watchlist.csv", problems).rows()) {
+            for (ImportRow row : section(watchlist, "watchlist.csv", problems, limits).rows()) {
                 // A film already watched is not something to watch.
                 if (!seen.contains(film(row))) {
                     rows.add(row);
@@ -102,7 +105,7 @@ final class LetterboxdZip {
 
         List<String> notes = new ArrayList<>();
         if (wanted > 0) {
-            notes.add(wanted + " film(s) from your Letterboxd watchlist go to your Watchlist.");
+            notes.add(ImportLimits.grouped(wanted) + " film(s) from your Letterboxd watchlist go to your Watchlist.");
         }
         int listed = 0;
         int listsRead = 0;
@@ -117,26 +120,30 @@ final class LetterboxdZip {
             if (!LetterboxdList.is(list.getValue())) {
                 continue;
             }
-            ImportParser.Parsed parsed = LetterboxdList.parse(list.getValue(), ImportParser.listName(name));
+            ImportParser.Parsed parsed = LetterboxdList.parse(list.getValue(), ImportParser.listName(name), limits);
             rows.addAll(parsed.rows());
             listed += parsed.rows().size();
             listsRead++;
             parsed.problems().forEach(problems::add);
+            problems.unsaid(parsed.unsaid());
         }
         if (listsRead > 0) {
-            notes.add(listed + " film(s) from " + listsRead + " Letterboxd list(s) go to lists of the same names.");
+            notes.add(ImportLimits.grouped(listed) + " film(s) from " + ImportLimits.grouped(listsRead)
+                    + " Letterboxd list(s) go to lists of the same names.");
         }
         notes.add("Reviews and likes are not imported.");
         return new ImportParser.Parsed(ImportSource.LETTERBOXD, rows, problems, notes);
     }
 
-    private static ImportParser.Parsed section(String csv, String name, List<String> problems) {
-        ImportParser.Parsed parsed = ImportParser.parse(csv, name);
+    private static ImportParser.Parsed section(String csv, String name, ImportParser.Lines problems,
+                                               ImportLimits limits) {
+        ImportParser.Parsed parsed = ImportParser.read(csv, name, limits);
         if (parsed.source() != ImportSource.LETTERBOXD) {
             problems.add(name + " is not in Letterboxd's format and was left out.");
             return new ImportParser.Parsed(parsed.source(), List.of(), List.of());
         }
         parsed.problems().forEach(problem -> problems.add(name + ": " + problem));
+        problems.unsaid(parsed.unsaid());
         return parsed;
     }
 

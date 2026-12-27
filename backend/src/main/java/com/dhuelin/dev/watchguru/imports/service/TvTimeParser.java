@@ -5,7 +5,6 @@ import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -35,15 +34,16 @@ import java.util.List;
  */
 final class TvTimeParser {
 
-    private static final JsonMapper JSON = JsonMapper.builder().build();
-
     private TvTimeParser() {
     }
 
-    static ImportParser.Parsed parse(String text) {
+    /** A uuid is 36 characters, and it goes into the reference of every row of its entry. */
+    private static final int MAX_UUID = 64;
+
+    static ImportParser.Parsed parse(String text, ImportLimits limits) {
         JsonNode root;
         try {
-            root = JSON.readTree(text);
+            root = ImportLimits.json(text);
         } catch (JacksonException e) {
             return new ImportParser.Parsed(ImportSource.UNKNOWN, List.of(),
                     List.of("That file looks like JSON but could not be read."));
@@ -56,17 +56,19 @@ final class TvTimeParser {
         }
 
         List<ImportRow> rows = new ArrayList<>();
-        List<String> problems = new ArrayList<>();
+        ImportParser.Lines problems = new ImportParser.Lines();
         Counts counts = new Counts();
         int index = 0;
         for (JsonNode item : root) {
             index++;
             try {
                 if (item.has("seasons")) {
-                    series(item, rows, counts);
+                    series(item, rows, counts, limits);
                 } else {
-                    rows.add(movie(item, counts));
+                    limits.keep(rows, movie(item, counts));
                 }
+            } catch (ImportLimits.TooLarge e) {
+                throw e;
             } catch (RuntimeException e) {
                 problems.add("Entry " + index + ": " + e.getMessage());
             }
@@ -95,7 +97,7 @@ final class TvTimeParser {
     }
 
     private static ImportRow movie(JsonNode item, Counts counts) {
-        String uuid = required(item, "uuid");
+        String uuid = uuid(item);
         String title = required(item, "title");
         Integer year = item.path("year").isIntegralNumber() ? item.path("year").intValue() : null;
         String imdb = imdb(item.path("id"));
@@ -112,9 +114,10 @@ final class TvTimeParser {
                 null, null, null, date(item.path("watched_at")), null, null, null);
     }
 
-    private static void series(JsonNode item, List<ImportRow> rows, Counts counts) {
-        String uuid = required(item, "uuid");
-        String title = required(item, "title");
+    private static void series(JsonNode item, List<ImportRow> rows, Counts counts, ImportLimits limits) {
+        String uuid = uuid(item);
+        // Cut once: every row of its episodes then holds the same text.
+        String title = ImportRow.cut(required(item, "title"));
         Long tvdb = tvdb(item.path("id"));
         if (tvdb == null) {
             throw new IllegalArgumentException("\"" + title + "\" has no TVDB id.");
@@ -148,7 +151,7 @@ final class TvTimeParser {
                 String ref = episodeTvdb != null
                         ? "tvtime:episode:" + episodeTvdb
                         : "tvtime:episode:" + uuid + ":" + seasonNumber + ":" + episode.path("number").intValue();
-                rows.add(new ImportRow(ref, title, null, imdb, TitleType.TV_SERIES,
+                limits.keep(rows, new ImportRow(ref, title, null, imdb, TitleType.TV_SERIES,
                         seasonNumber, episode.path("number").intValue(),
                         text(episode.path("name")), date(episode.path("watched_at")), null, null, tvdb));
             }
@@ -157,7 +160,7 @@ final class TvTimeParser {
         // not a Watchlist entry.
         if (watched == 0 && !anyWatched) {
             counts.watchlistSeries++;
-            rows.add(new ImportRow(ImportRow.WATCHLIST_REF_PREFIX + "tvtime:series:" + uuid, title, null, imdb,
+            limits.keep(rows, new ImportRow(ImportRow.WATCHLIST_REF_PREFIX + "tvtime:series:" + uuid, title, null, imdb,
                     TitleType.TV_SERIES, null, null, null, null, null, null, tvdb));
         }
     }
@@ -202,6 +205,15 @@ final class TvTimeParser {
     private static String imdb(JsonNode ids) {
         String value = text(ids.path("imdb"));
         return value != null && value.startsWith("tt") ? value : null;
+    }
+
+    /** The entry's uuid, which every reference made of it carries. */
+    private static String uuid(JsonNode item) {
+        String uuid = required(item, "uuid");
+        if (uuid.length() > MAX_UUID) {
+            throw new IllegalArgumentException("\"uuid\" is longer than " + MAX_UUID + " characters");
+        }
+        return uuid;
     }
 
     private static String required(JsonNode node, String field) {

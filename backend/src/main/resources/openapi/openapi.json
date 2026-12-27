@@ -4136,7 +4136,7 @@
           },
           "sourceRef" : {
             "type" : "string",
-            "maxLength" : 1024,
+            "maxLength" : 1461,
             "minLength" : 0
           },
           "titleId" : {

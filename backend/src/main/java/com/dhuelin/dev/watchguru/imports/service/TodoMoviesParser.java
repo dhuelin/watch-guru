@@ -5,7 +5,6 @@ import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -42,8 +41,6 @@ import java.util.Set;
  */
 final class TodoMoviesParser {
 
-    private static final JsonMapper JSON = JsonMapper.builder().build();
-
     /** Core Data's NSDate counts seconds from 2001-01-01 UTC, not from 1970. */
     private static final long NSDATE_EPOCH = Instant.parse("2001-01-01T00:00:00Z").getEpochSecond();
 
@@ -62,10 +59,10 @@ final class TodoMoviesParser {
         return text.stripLeading().startsWith("{") && text.contains("\"Movie\"");
     }
 
-    static ImportParser.Parsed parse(String text) {
+    static ImportParser.Parsed parse(String text, ImportLimits limits) {
         JsonNode root;
         try {
-            root = JSON.readTree(text);
+            root = ImportLimits.json(text);
         } catch (JacksonException e) {
             return new ImportParser.Parsed(ImportSource.UNKNOWN, List.of(),
                     List.of("That file looks like a TodoMovies backup but could not be read."));
@@ -77,7 +74,7 @@ final class TodoMoviesParser {
         }
 
         Map<String, String> listNames = listNames(root.path("MovieList"));
-        List<String> problems = new ArrayList<>();
+        ImportParser.Lines problems = new ImportParser.Lines();
         Counts counts = new Counts();
         // The same movie can be in the file twice, once watched and once not.
         // Merged rather than first-wins, so the order of the file cannot turn
@@ -105,15 +102,15 @@ final class TodoMoviesParser {
                 if (movie.added() != null) {
                     counts.watchDays.add(movie.added());
                 }
-                rows.add(new ImportRow(movie.ref(), movie.title(), movie.year(), movie.imdb(), TitleType.MOVIE,
+                limits.keep(rows, new ImportRow(movie.ref(), movie.title(), movie.year(), movie.imdb(), TitleType.MOVIE,
                         null, null, null, movie.added(), movie.rating(), movie.tmdb()));
             } else {
                 counts.watchlist++;
-                rows.add(movie.bare().asWatchlist());
+                limits.keep(rows, movie.bare().asWatchlist());
             }
             for (String list : movie.lists()) {
                 counts.lists.add(list);
-                rows.add(movie.bare().asListEntry(list));
+                limits.keep(rows, movie.bare().asListEntry(list));
             }
         }
         return new ImportParser.Parsed(ImportSource.TODO_MOVIES, rows, problems, counts.notes());
@@ -140,10 +137,10 @@ final class TodoMoviesParser {
                     tmdb, watched, date, rating != null ? rating : other.rating, lists).withLists(other.lists);
         }
 
+        /** The lists of another copy as well. Added to the set it has: a movie can be in a backup many times. */
         private Movie withLists(Set<String> more) {
-            Set<String> both = new LinkedHashSet<>(lists);
-            both.addAll(more);
-            return new Movie(ref, title, year, imdb, tmdb, watched, added, rating, both);
+            lists.addAll(more);
+            return this;
         }
 
         /** The title alone: no date, no rating. */

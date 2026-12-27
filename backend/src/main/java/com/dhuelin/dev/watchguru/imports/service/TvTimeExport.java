@@ -93,9 +93,13 @@ final class TvTimeExport {
         return archive.keySet().stream().anyMatch(TvTimeExport::wants);
     }
 
-    /** The export as it was downloaded: every file of it that is read, by path. */
-    static ImportParser.Parsed parse(Map<String, String> archive) {
-        Reading reading = new Reading();
+    /**
+     * The export as it was downloaded: every file of it that is read, by path.
+     *
+     * @param limits what the import may hold, over all of its files
+     */
+    static ImportParser.Parsed parse(Map<String, String> archive, ImportLimits limits) {
+        Reading reading = new Reading(limits);
         reading.file(archive, nearest(archive, SERIES_FILE::equals), Kind.SERIES);
         reading.file(archive, nearest(archive, FILMS_FILE::equals), Kind.FILMS);
         // Every list of seen episodes there is, the nearest first: what a
@@ -111,13 +115,14 @@ final class TvTimeExport {
      * One CSV of the export, picked on its own; null for any other CSV.
      *
      * @param fileName what the file was called, where the app knows it
+     * @param limits   what its import may hold; its rows are counted already
      */
-    static ImportParser.Parsed parseOne(List<List<String>> csv, String fileName) {
+    static ImportParser.Parsed parseOne(List<List<String>> csv, String fileName, ImportLimits limits) {
         Kind kind = kind(csv, fileName);
         if (kind == null) {
             return null;
         }
-        Reading reading = new Reading();
+        Reading reading = new Reading(limits);
         reading.rows(csv, kind);
         return reading.finish();
     }
@@ -254,13 +259,19 @@ final class TvTimeExport {
         private int lists;
         private int onlyListed;
         private int idElsewhere;
+        /** What the import may hold. */
+        private final ImportLimits limits;
+
+        Reading(ImportLimits limits) {
+            this.limits = limits;
+        }
 
         void file(Map<String, String> archive, String path, Kind expected) {
             if (path == null) {
                 return;
             }
             String name = ExportZip.baseName(path);
-            List<List<String>> csv = CsvReader.parse(archive.get(path));
+            List<List<String>> csv = CsvReader.parse(archive.get(path), limits);
             if (csv.isEmpty() || !fits(TvTimeExport.names(csv.getFirst()), expected)) {
                 // With what it has instead: whoever reports it has said how
                 // to read it.
@@ -617,15 +628,14 @@ final class TvTimeExport {
             // One row per reference, as in TvTimeParser.
             Set<String> refs = new HashSet<>();
             List<ImportRow> unique = new ArrayList<>(rows.size());
+            // Counted here: what is joined above is no more than the rows
+            // that were read, and those are counted as they are read.
             for (ImportRow row : rows) {
                 if (refs.add(row.sourceRef())) {
-                    unique.add(row);
+                    limits.keep(unique, row);
                 } else {
                     counts.duplicates++;
                 }
-            }
-            if (unlisted > 0) {
-                problems.add("And " + unlisted + " more row(s) like these.");
             }
             if (unique.isEmpty() && problems.isEmpty()) {
                 problems.add(removed + stopped > 0
@@ -690,7 +700,7 @@ final class TvTimeExport {
             // does not.
             List<String> notes = new ArrayList<>(counts.notes());
             notes.addAll(notes.size() - 1, own);
-            return new ImportParser.Parsed(ImportSource.TV_TIME, unique, problems, notes);
+            return new ImportParser.Parsed(ImportSource.TV_TIME, unique, problems, notes, unlisted);
         }
 
         private void problem(String text) {
@@ -708,7 +718,8 @@ final class TvTimeExport {
         }
 
         private String shared(String name) {
-            return name == null ? null : names.computeIfAbsent(name, same -> same);
+            // Cut once, so that the rows of a series hold one text.
+            return name == null ? null : names.computeIfAbsent(name, ImportRow::cut);
         }
     }
 
@@ -879,7 +890,7 @@ final class TvTimeExport {
     }
 
     private static String cut(String text, int length) {
-        return text.length() > length ? text.substring(0, length) + "…" : text;
+        return ImportParser.cut(text, length);
     }
 
     private static String identity(String name, Long tvdb) {

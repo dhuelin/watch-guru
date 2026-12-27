@@ -717,7 +717,7 @@ class TvTimeExportTest {
         assertThat(parsed.problems()).hasSize(21);
         assertThat(parsed.problems().getFirst())
                 .isEqualTo("Line 2: a watched episode without its season and episode number.");
-        assertThat(parsed.problems().getLast()).isEqualTo("And 11 more row(s) like these.");
+        assertThat(parsed.problems().getLast()).isEqualTo("And 11 more like these.");
     }
 
     @Test
@@ -892,7 +892,7 @@ class TvTimeExportTest {
         ImportParser.Parsed large = ImportParser.parseZip(
                 zip(files("tracking-prod-records-v2.csv", "a".repeat(31 * 1024 * 1024))));
         assertThat(large.problems()).containsExactly(
-                "That ZIP file could not be read: the files read from it unpack to more than 30 MB");
+                "That ZIP file is too large to import: the files read from it unpack to more than 30 MB.");
     }
 
     @Test

@@ -37,14 +37,22 @@ public class ImportController {
      * a ZIP to up to 30 MB, parsing and matching come after, and they are
      * most of the memory; the per-account budget in RateLimitFilter does not
      * stop several accounts doing it at once on one small machine. An import
-     * is rare and a retry a few seconds later is cheap. Continuations are not
-     * capped: their file is already parsed and ImportJobs bounds how many
-     * are kept.
+     * is rare and a retry a few seconds later is cheap. A continuation takes
+     * one of the same slots, as it matches the rows of its file that still
+     * wait, and it waits for one: its file is already here, and an app that
+     * is told to come back later would have to start again.
      */
     static final int CONCURRENT_PREVIEWS = 2;
     /** About one preview's provider lookups (lookup-time-per-request). */
     static final long BUSY_RETRY_SECONDS = 15;
-    final java.util.concurrent.Semaphore previews = new java.util.concurrent.Semaphore(CONCURRENT_PREVIEWS);
+    /**
+     * How long a continuation waits for a slot. With the time a batch takes
+     * (lookup-time-per-request) it stays inside what the apps wait for an
+     * answer, 30 seconds on Android.
+     */
+    static final long CONTINUATION_WAIT_SECONDS = 10;
+    /** In the order they asked: a continuation that waits is served before a file that comes in. */
+    final java.util.concurrent.Semaphore previews = new java.util.concurrent.Semaphore(CONCURRENT_PREVIEWS, true);
 
     private final CurrentUserService currentUser;
     private final ImportService imports;
@@ -67,7 +75,7 @@ public class ImportController {
     @PostMapping("/preview")
     @Operation(operationId = "previewImport")
     public Responses.ImportPreviewResponse preview(@Valid @RequestBody Requests.PreviewImport request) {
-        if (!previews.tryAcquire()) {
+        if (!slot(0)) {
             throw new ImportsBusyException();
         }
         try {
@@ -104,8 +112,28 @@ public class ImportController {
     @PostMapping("/preview/{continuation}")
     @Operation(operationId = "continueImportPreview")
     public Responses.ImportPreviewResponse resume(@PathVariable String continuation) {
-        return toResponse(imports.resume(currentUser.require(), continuation,
-                properties.providerLookupsPerImport(), properties.lookupTimePerRequest()));
+        if (!slot(CONTINUATION_WAIT_SECONDS)) {
+            throw new ImportsBusyException();
+        }
+        try {
+            return toResponse(imports.resume(currentUser.require(), continuation,
+                    properties.providerLookupsPerImport(), properties.lookupTimePerRequest()));
+        } finally {
+            previews.release();
+        }
+    }
+
+    /**
+     * A slot, waited for that long. Asked with a time even at nought: only
+     * then do those who already wait come first.
+     */
+    private boolean slot(long seconds) {
+        try {
+            return previews.tryAcquire(seconds, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     private static Responses.ImportPreviewResponse toResponse(ImportService.Preview preview) {
@@ -181,7 +209,7 @@ public class ImportController {
                 selection.episodeId(), null, null);
     }
 
-    /** Every preview slot is taken; ApiExceptionHandler answers 429 with Retry-After. */
+    /** Every slot is taken; ApiExceptionHandler answers 429 with Retry-After. */
     public static class ImportsBusyException extends RuntimeException {
         ImportsBusyException() {
             super("Other imports are being read right now. Please try again in a moment.");
