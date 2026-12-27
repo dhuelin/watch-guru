@@ -139,6 +139,8 @@ final class HistoryModel {
     /// The same rows again, as far down as they are loaded, after one of
     /// them was changed. If it fails the list stays: the change itself went
     /// through, and an error page would take the place in the list with it.
+    /// Only when it overtook the first page of other filters is there no
+    /// list to keep: it is that first page then, and fails as one.
     private func reload() async {
         refreshing()
         show(await pages.again())
@@ -180,15 +182,9 @@ final class HistoryModel {
     private func publish() {
         let rows = pages.shown
         days = HistoryDays.group(rows)
-        // The last rows as they are drawn, not as they arrived: viewings a
-        // sync added above the loaded rows come last in a page and are drawn
-        // higher up, in their own days.
-        var last: [Int64] = []
-        for day in days.reversed() {
-            last += day.events.suffix(HistoryPages.ahead - last.count).map(\.id)
-            if last.count >= HistoryPages.ahead { break }
-        }
-        nearTheEnd = Set(last)
+        // The last rows as they are drawn: the rows sit in their days, not
+        // in the order they arrived.
+        nearTheEnd = HistoryDays.lastDrawn(days, HistoryPages.ahead)
         state = rows.isEmpty ? .empty : .content(rows)
         settled += 1
     }

@@ -148,8 +148,8 @@ final class HistoryPages {
     /// The next page, added under the rows.
     ///
     /// Does nothing when everything is here, when a page is already on its
-    /// way, or while the rows themselves are being replaced. After a page
-    /// that failed only `retry` asks again: the rows near the end stay on
+    /// way, while the rows themselves are being replaced, or when no first
+    /// page is loaded. After a page that failed only `retry` asks again: the rows near the end stay on
     /// screen, and asking each time one of them is drawn would never stop.
     ///
     /// - Returns: whether the rows changed.

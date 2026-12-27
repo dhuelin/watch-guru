@@ -571,6 +571,76 @@ struct HistoryPagesTests {
         #expect(ids(pages) == [11, 12])
     }
 
+    @Test func noPageIsAskedWhileAReloadIsOnItsWay() async {
+        let slow = Gate()
+        let asked = Asked()
+        let source = history([1, 2, 3, 4, 5], asked: asked)
+        let hold = Switch()
+        let pages = HistoryPages(pageSize: 2)
+        _ = await pages.first { page, size in
+            // Only the reload's own request waits.
+            if hold.on, page == 0 { await slow.pass() }
+            return await source(page, size)
+        }
+        hold.on = true
+        let reload = Task { await pages.again() }
+        await slow.untilReached()
+
+        asked.pages = []
+        let added = await pages.more()
+        #expect(!added)
+        #expect(asked.pages.isEmpty)
+
+        slow.lift()
+        _ = await reload.value
+        #expect(ids(pages) == [1, 2])
+    }
+
+    @Test func noPageIsAskedAfterAFirstPageFailed() async {
+        let asked = Asked()
+        let films = history([11, 12, 13], asked: asked)
+        let offline = Switch()
+        let pages = HistoryPages(pageSize: 2)
+        _ = await pages.first(history([1, 2, 3, 4, 5]))
+        // A filter was changed, and its first page failed: the error page is up.
+        offline.on = true
+        _ = await pages.first { page, size in
+            if offline.on { return .failure(.offline) }
+            return await films(page, size)
+        }
+
+        offline.on = false
+        let scrolled = await pages.more()
+        let retried = await pages.more(retry: true)
+
+        #expect(!scrolled)
+        #expect(!retried)
+        #expect(asked.pages.isEmpty)
+        #expect(ids(pages).isEmpty)
+    }
+
+    @Test func eachPageAskedForCountsOnceTheRetryToo() async {
+        let source = history([1, 2, 3, 4, 5])
+        let offline = Switch()
+        let pages = HistoryPages(pageSize: 2)
+        _ = await pages.first { page, size in
+            if offline.on { return .failure(.offline) }
+            return await source(page, size)
+        }
+        #expect(pages.asks == 0)
+
+        offline.on = true
+        _ = await pages.more()
+        #expect(pages.asks == 1)
+        // Refused after a page failed: no spinner, so no new one.
+        _ = await pages.more()
+        #expect(pages.asks == 1)
+
+        offline.on = false
+        _ = await pages.more(retry: true)
+        #expect(pages.asks == 2)
+    }
+
     // MARK: A list that moves while it is read
 
     @Test func fullPagesOfRowsAlreadyHereEndAtTheButtonNotInALoop() async {
@@ -657,11 +727,11 @@ struct HistoryPagesTests {
         #expect(shown(pages) == [1, 2, 3, 4])
     }
 
-    @Test func anUndoBringsBackItsOwnRowOnly() async {
+    @Test func aDeleteThatFailsBringsBackItsOwnRowOnly() async {
         let pages = HistoryPages(pageSize: 2)
         _ = await pages.first(history([1, 2, 3, 4, 5]))
         pages.hide(1) // sent to the server, not answered
-        pages.hide(2) // waiting for its undo
+        pages.hide(2) // sent too, and refused
 
         pages.unhide(2)
 

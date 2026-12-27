@@ -498,6 +498,47 @@ class HistoryPagesTest {
         assertEquals(listOf(11L, 12L), ids())
     }
 
+
+    @Test
+    fun `no page is asked while a reload is on its way`() = runTest {
+        val slow = CompletableDeferred<Unit>()
+        var hold = false
+        val source = history(1, 2, 3, 4, 5)
+        pages.first { page, size ->
+            // Only the reload's own request waits.
+            if (hold && page == 0) slow.await()
+            source(page, size)
+        }
+        hold = true
+        val reload = launch { pages.again() }
+        runCurrent()
+
+        asked.clear()
+        assertFalse(pages.more())
+        assertEquals(emptyList<Pair<Int, Int>>(), asked)
+
+        slow.complete(Unit)
+        reload.join()
+        assertEquals(listOf(1L, 2L), ids())
+    }
+
+    @Test
+    fun `no page is asked after a first page failed`() = runTest {
+        pages.first(history(1, 2, 3, 4, 5))
+        var offline = true
+        val films = history(11, 12, 13)
+        // A filter was changed, and its first page failed: the error page is up.
+        pages.first { page, size -> if (offline) ApiResult.Failure.Offline else films(page, size) }
+
+        offline = false
+        asked.clear()
+        assertFalse(pages.more())
+        assertFalse(pages.more(retry = true))
+
+        assertEquals(emptyList<Pair<Int, Int>>(), asked)
+        assertEquals(emptyList<Long>(), ids())
+    }
+
     @Test
     fun `a page that is cancelled leaves the foot ready to ask again`() = runTest {
         val never = CompletableDeferred<Unit>()

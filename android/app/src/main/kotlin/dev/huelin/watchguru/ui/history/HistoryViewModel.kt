@@ -137,6 +137,8 @@ class HistoryViewModel @Inject constructor(
      * The same rows again, as far down as they are loaded, after one of them
      * was changed. If it fails the list stays: the change itself went
      * through, and an error page would take the place in the list with it.
+     * Only when it overtook the first page of other filters is there no
+     * list to keep: it is that first page then, and fails as one.
      */
     private fun reload() = load { pages.again() }
 
