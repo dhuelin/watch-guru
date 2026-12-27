@@ -400,15 +400,16 @@ words change. A title with no status has no name at all: never "Unknown".
 
 ## Empty, loading and error states
 
-Every list has four states and all four are designed. A spinner over a blank
-screen is not a loading state; it is the absence of one.
+Every list has four states, a paged one a fifth, and all are designed. A
+spinner over a blank screen is not a loading state; it is the absence of one.
 
 - **Empty** — says why it is empty and offers the action that fills it.
 - **Loading** — skeleton rows at the real row height, so nothing jumps when
   data lands. Cached content shows immediately and refreshes underneath.
   Screens that aren't lists get a placeholder of their own shape: the title
   screen, Statistics, and profiles (own, a friend's, Friends). A spinner is
-  only for a short action inside a button or a sheet.
+  only for a short action inside a button or a sheet, or for the next page
+  of a list (see More).
 - **Refresh** — the main lists can be pulled to refresh on both platforms,
   including their empty and error states: Up Next, Coming up, Library,
   Lists, History and the Friends feed, and also list details, shared lists,
@@ -418,6 +419,11 @@ screen is not a loading state; it is the absence of one.
 - **Error** — says what failed and what still works. Distinguish "we couldn't
   reach the catalogue" from "you're offline".
 - **Populated.**
+- **More** — a list that arrives a page at a time (History, the Friends
+  feed) asks for the next page a few rows before its end, so it usually just
+  goes on. While that page loads, a spinner row at the foot; when it failed,
+  a row that is one button, "Couldn't load more. Try again", and scrolling
+  does not ask again. Nothing at the foot once everything is there.
 
 ### Tips for hidden gestures
 

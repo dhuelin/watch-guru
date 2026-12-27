@@ -36,6 +36,18 @@ object HistoryDays {
             .sortedByDescending { it.date }
 
     /**
+     * The ids of the last [count] rows as they are drawn: the end of the
+     * oldest day first, then the day above it. Not the last that arrived:
+     * viewings a sync added above the loaded rows arrive last and are drawn
+     * higher up, in their own days.
+     */
+    fun lastDrawn(days: List<Day>, count: Int): Set<Long> =
+        days.asReversed().asSequence()
+            .flatMap { it.events.asReversed().asSequence() }
+            .take(count)
+            .mapTo(HashSet()) { it.id }
+
+    /**
      * The second line of a history row: episode, name, rewatch, service.
      *
      * Collected and joined rather than appended with a leading separator each:

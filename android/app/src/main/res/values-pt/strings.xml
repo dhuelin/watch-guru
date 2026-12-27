@@ -67,6 +67,7 @@
     <string name="error_offline">Offline: as alterações serão sincronizadas quando você se reconectar.</string>
     <string name="error_provider_down">Não foi possível acessar o catálogo. Sua biblioteca continua atualizada.</string>
     <string name="error_generic">Algo deu errado.</string>
+    <string name="list_more_failed">Não foi possível carregar mais. Tentar de novo</string>
 
     <!-- Sign-in. There is no account to create: the first valid token from a
          trusted provider provisions one, so this screen only signs in. -->
@@ -518,7 +519,6 @@
     <string name="social_share_profile">Compartilhar perfil</string>
     <string name="social_feed_title">De pessoas que você segue</string>
     <string name="social_feed_empty">Nada ainda. Quando as pessoas que você segue compartilharem o que assistem, aparece aqui.</string>
-    <string name="social_feed_more_failed">Não foi possível carregar mais. Tentar de novo</string>
     <string name="social_feed_open_title">Abrir título</string>
     <string name="social_feed_open_profile">Abrir o perfil de %1$s</string>
     <string name="social_recommend">Recomendar</string>

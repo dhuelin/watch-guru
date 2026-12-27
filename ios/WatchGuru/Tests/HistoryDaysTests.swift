@@ -66,6 +66,23 @@ struct HistoryDaysTests {
         #expect(HistoryDays.group([], calendar: zurich).isEmpty)
     }
 
+    @Test("the last rows are the last as drawn, not the last that arrived")
+    func lastRowsAsDrawn() {
+        // Three older viewings were on screen; the next page brought two
+        // newer ones, which are drawn above them in their own day.
+        let days = HistoryDays.group(
+            [event(id: 1, at: "2026-09-12T21:00:00Z"),
+             event(id: 2, at: "2026-09-12T19:00:00Z"),
+             event(id: 3, at: "2026-09-11T19:00:00Z"),
+             event(id: 8, at: "2026-09-14T21:00:00Z"),
+             event(id: 9, at: "2026-09-14T19:00:00Z")],
+            calendar: zurich)
+
+        #expect(HistoryDays.lastDrawn(days, 2) == [2, 3])
+        #expect(HistoryDays.lastDrawn(days, 10) == [1, 2, 3, 8, 9])
+        #expect(HistoryDays.lastDrawn([], 10).isEmpty)
+    }
+
     @Test("a day says how much viewing it holds")
     func summarisesADay() {
         let one = HistoryDays.Day(date: Date(), events: [event(id: 1, at: "2026-09-13T19:00:00Z")])

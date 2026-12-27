@@ -45,6 +45,19 @@ enum HistoryDays {
             .sorted { $0.date > $1.date }
     }
 
+    /// The ids of the last `count` rows as they are drawn: the end of the
+    /// oldest day first, then the day above it. Not the last that arrived:
+    /// viewings a sync added above the loaded rows arrive last and are drawn
+    /// higher up, in their own days.
+    static func lastDrawn(_ days: [Day], _ count: Int) -> Set<Int64> {
+        var last: [Int64] = []
+        for day in days.reversed() {
+            if last.count >= count { break }
+            last += day.events.suffix(count - last.count).map(\.id)
+        }
+        return Set(last)
+    }
+
     /// How many separate viewings a day holds, said in one line.
     ///
     /// A count rather than a list of titles: the titles are directly
