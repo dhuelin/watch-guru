@@ -131,15 +131,19 @@ public class AuthController {
     /**
      * Rotates a refresh token.
      *
-     * <p>The previous refresh token stops working the moment this succeeds, so
-     * a client must store the new one before making its next call. Presenting a
-     * spent token ends the whole session -- see {@link SessionService#refresh}.
+     * <p>The previous refresh token is spent the moment this succeeds, so a
+     * client must store the new one before making its next call. A repeat
+     * within the grace window is answered again (the first answer may have
+     * been lost); any other use of a spent token ends the whole session -- see
+     * {@link SessionService#refresh}.
      */
     @PostMapping("/refresh")
     @Operation(operationId = "refreshSession",
             summary = "Exchange a refresh token for a new session",
-            description = "Rotates the refresh token. The presented token is invalidated, and "
-                    + "presenting it a second time revokes the entire session.")
+            description = "Rotates the refresh token. The presented token is invalidated. "
+                    + "Presenting it again within a short time, for an answer that was lost, "
+                    + "returns a new pair; presenting it later, or after the session has moved "
+                    + "on, revokes the entire session. Only a 401 means the session has ended.")
     public Responses.SessionResponse refresh(@Valid @RequestBody Requests.RefreshSession request) {
         return toResponse(sessions.refresh(request.refreshToken()));
     }

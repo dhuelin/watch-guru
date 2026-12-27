@@ -135,6 +135,10 @@ public class AccessTokenIssuer {
         return session.refreshTtl();
     }
 
+    public Duration refreshGrace() {
+        return session.refreshGrace();
+    }
+
     private static boolean isUserId(String subject) {
         return subject != null && subject.matches("[1-9][0-9]{0,18}");
     }

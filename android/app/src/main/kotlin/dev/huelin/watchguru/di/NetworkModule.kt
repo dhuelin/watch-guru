@@ -183,7 +183,8 @@ object NetworkModule {
      * The authenticator is what keeps a session alive past the fifteen-minute
      * access token. It refreshes on the server's 401 rather than on a clock,
      * and it clears the session when the refresh token is refused -- which is
-     * not transient: it means revoked, expired, or detected as reused.
+     * not transient: it means revoked, expired, or detected as reused. A
+     * renewal that merely could not be made keeps the session (#406).
      */
     @Provides
     @Singleton
