@@ -119,6 +119,92 @@ class ImportCommitRequestTest {
     }
 
     @Test
+    @DisplayName("the date-time the iOS client really sends, with fractions of a second")
+    void dateTimeWithFractions() throws Exception {
+        signedIn();
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rows":[{"sourceRef":"wg:1","titleId":7,"watchedAt":"2024-01-15T00:00:00.000Z"}]}
+                                """))
+                .andExpect(status().isOk());
+
+        assertThat(committedRows()).singleElement()
+                .satisfies(row -> assertThat(row.row().watchedAt()).isEqualTo(LocalDate.of(2024, 1, 15)));
+    }
+
+    @Test
+    @DisplayName("a date-time with an offset is the day it names there")
+    void dateTimeWithAnOffset() throws Exception {
+        // The one shape that only this project's own date reader takes, so
+        // this is the test that fails when the reader is not applied (#528):
+        // for a year it was a Jackson 2 class beside a Jackson 3 mapper, and
+        // the mapper's own reader happened to take the shape above.
+        signedIn();
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rows":[{"sourceRef":"wg:1","titleId":7,"watchedAt":"2024-01-15T00:30:00+02:00"}]}
+                                """))
+                .andExpect(status().isOk());
+
+        // 22:30 the evening before in UTC; the day meant is the one written.
+        assertThat(committedRows()).singleElement()
+                .satisfies(row -> assertThat(row.row().watchedAt()).isEqualTo(LocalDate.of(2024, 1, 15)));
+    }
+
+    @Test
+    @DisplayName("a date-time without an offset is the day it names")
+    void dateTimeWithoutAnOffset() throws Exception {
+        signedIn();
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rows":[{"sourceRef":"wg:1","titleId":7,"watchedAt":"2024-01-15T21:45:00"}]}
+                                """))
+                .andExpect(status().isOk());
+
+        assertThat(committedRows()).singleElement()
+                .satisfies(row -> assertThat(row.row().watchedAt()).isEqualTo(LocalDate.of(2024, 1, 15)));
+    }
+
+    @Test
+    @DisplayName("a row without a date has none, and so has one with an empty date")
+    void noDate() throws Exception {
+        signedIn();
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rows":[{"sourceRef":"wg:1","titleId":7},
+                                         {"sourceRef":"wg:2","titleId":8,"watchedAt":null},
+                                         {"sourceRef":"wg:3","titleId":9,"watchedAt":" "}]}
+                                """))
+                .andExpect(status().isOk());
+
+        assertThat(committedRows()).hasSize(3)
+                .allSatisfy(row -> assertThat(row.row().watchedAt()).isNull());
+    }
+
+    @Test
+    @DisplayName("what is no date is a 400")
+    void notADate() throws Exception {
+        signedIn();
+
+        for (String value : List.of("\"tomorrow\"", "\"15.01.2024\"", "\"2024-13-01\"", "20240115", "[2024,1,15]")) {
+            mvc.perform(post("/api/v1/me/imports").with(jwt())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"rows\":[{\"sourceRef\":\"wg:1\",\"titleId\":7,\"watchedAt\":" + value + "}]}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(imports, never()).commit(any(), any());
+    }
+
+    @Test
     @DisplayName("a row with no title id is a 400, not a 500 further in")
     void missingTitleIdIsRejected() throws Exception {
         signedIn();

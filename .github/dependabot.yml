@@ -93,9 +93,13 @@ updates:
       timezone: Europe/Zurich
     target-branch: dev
     groups:
+      # springdoc names the Spring Boot line each of its versions goes with
+      # (the table in its FAQ: 3.3 with Boot 4.2, 3.1 and 3.2 with Boot 4.1),
+      # so the two arrive in one pull request (#528).
       spring:
         patterns:
           - "org.springframework*"
+          - "org.springdoc*"
         update-types: ["minor", "patch"]
       others:
         patterns:

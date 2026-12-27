@@ -1,11 +1,11 @@
 package com.dhuelin.dev.watchguru.api.dto;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
 
-import java.io.IOException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 
@@ -22,13 +22,18 @@ import java.time.format.DateTimeParseException;
  *
  * <p>The time is discarded, deliberately: it is an artefact of the encoding,
  * not something the user typed. Which day they meant is already the only
- * question a date-only field asks.
+ * question a date-only field asks. A date-time with an offset is the day it
+ * names at that offset, and one without an offset the day it names.
+ *
+ * <p>A Jackson 3 class ({@code tools.jackson}), like the mapper that reads the
+ * requests. As a Jackson 2 class it compiled and was never asked (#528): the
+ * mapper does not look at a Jackson 2 annotation.
  */
-public class LenientLocalDateDeserializer extends JsonDeserializer<LocalDate> {
+public class LenientLocalDateDeserializer extends ValueDeserializer<LocalDate> {
 
     @Override
-    public LocalDate deserialize(JsonParser parser, DeserializationContext context) throws IOException {
-        String text = parser.getText();
+    public LocalDate deserialize(JsonParser parser, DeserializationContext context) {
+        String text = parser.getString();
         if (text == null || text.isBlank()) {
             return null;
         }
@@ -36,11 +41,19 @@ public class LenientLocalDateDeserializer extends JsonDeserializer<LocalDate> {
         try {
             return LocalDate.parse(trimmed);
         } catch (DateTimeParseException notADate) {
-            try {
-                return OffsetDateTime.parse(trimmed).toLocalDate();
-            } catch (DateTimeParseException notADateTimeEither) {
-                throw new IOException("Not a date: \"" + trimmed + "\"", notADateTimeEither);
-            }
+            // On to the next shape.
+        }
+        try {
+            return OffsetDateTime.parse(trimmed).toLocalDate();
+        } catch (DateTimeParseException notWithAnOffset) {
+            // On to the next shape.
+        }
+        try {
+            return LocalDateTime.parse(trimmed).toLocalDate();
+        } catch (DateTimeParseException notADateTimeEither) {
+            // A mapping error, which the API answers with 400 like any other
+            // value of the wrong shape.
+            throw context.weirdStringException(trimmed, LocalDate.class, "not a date or a date-time");
         }
     }
 }

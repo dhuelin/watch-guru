@@ -34,9 +34,6 @@ import com.dhuelin.dev.watchguru.tracking.service.EpisodeListService;
 import com.dhuelin.dev.watchguru.tracking.service.StatsService;
 import com.dhuelin.dev.watchguru.tracking.service.UpNextService;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectWriter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +48,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectWriter;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -267,13 +267,13 @@ class OpenApiSpecTest {
         JsonNode paths = new ObjectMapper().readTree(fetchSpec()).get("paths");
 
         assertThat(paths).isNotNull();
-        assertThat(paths.fieldNames()).toIterable()
+        assertThat(paths.propertyNames())
                 .isNotEmpty()
                 .allSatisfy(path -> assertThat(path).startsWith("/api/v1/"));
 
         // The vulnerability this API just removed, asserted as absent so it
         // cannot be reintroduced without a failing test.
-        assertThat(paths.fieldNames()).toIterable()
+        assertThat(paths.propertyNames())
                 .noneSatisfy(path -> assertThat(path).contains("{userId}"));
     }
 }

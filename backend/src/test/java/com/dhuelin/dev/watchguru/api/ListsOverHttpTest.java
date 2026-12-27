@@ -8,8 +8,6 @@ import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,6 +20,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 
@@ -202,13 +202,13 @@ class ListsOverHttpTest {
         String body = mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id)).content("{\"shared\":true}"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        String token = json.readTree(body).get("shareToken").asText();
+        String token = json.readTree(body).get("shareToken").asString();
         assertThat(token).hasSizeGreaterThanOrEqualTo(20);
 
         // Sharing again keeps the same link.
         String again = mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id)).content("{\"shared\":true}"))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(json.readTree(again).get("shareToken").asText()).isEqualTo(token);
+        assertThat(json.readTree(again).get("shareToken").asString()).isEqualTo(token);
 
         // Without a Friends profile the owner stays nameless: the account
         // name comes from Apple or Google and is often a legal name.
