@@ -31,7 +31,8 @@ class TraktClientConfigTest {
             String address = "http://127.0.0.1:" + trakt.getAddress().getPort();
             TraktProperties properties = new TraktProperties("the-client-id", "secret", address, address,
                     address + "/oauth/authorize", "", 100, 20, Duration.ofMinutes(10),
-                    Duration.ofSeconds(5), Duration.ofSeconds(15), "watchguru://trakt/callback");
+                    Duration.ofSeconds(5), Duration.ofSeconds(15), "watchguru://trakt/callback",
+                    200, Duration.ofSeconds(1), Duration.ofHours(24));
             RestClient client = new TraktClientConfig().traktRestClient(properties, RestClient.builder());
 
             client.get().uri("/sync/history").retrieve().toBodilessEntity();
