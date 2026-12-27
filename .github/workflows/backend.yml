@@ -132,10 +132,11 @@ jobs:
           # run, not a broken build.
           cache-to: type=gha,mode=max,scope=backend-deps,ignore-error=true
 
-      # With the wrapper, the POM and the base image as they are on dev, the
-      # image is built without one request to Maven Central. Deploy backend
-      # does not ask for this cache: it names its own (the default scope),
-      # which only its runs on main and on release tags write.
+      # While the wrapper and the POM are as on dev and the base image is
+      # the one dev last built on, the image is built without one request
+      # to Maven Central. Deploy backend does not ask for this cache: it
+      # uses the default scope, which only its runs on main and on release
+      # tags write.
       - name: Build image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:

@@ -31,13 +31,15 @@ iOS, since macOS runner minutes cost several times a Linux minute.
   anything. A pull request that changes the POM or the wrapper downloads
   everything on each of its runs (pull request runs do not write the
   cache), and so does the first push to `dev` after it, which then keeps
-  the new layer. The same happens once after the base image's tag has
-  moved, about once a month. GitHub removes a cache entry nobody has read
-  for seven days, so after a week without a backend build the next one
-  downloads again.
-- *Deploy backend* does not ask for that cache. It names its own, which
-  only its runs on `main` and on release tags write, and which now holds
-  the dependencies too. A run for a release tag cannot read what runs on
+  the new layer. When the image behind the base tag changes, every pull
+  request run downloads everything until the next push to `dev` that
+  touches the backend has kept the new layer; that was at least three
+  times between 24 November and 21 December 2026. GitHub removes a cache
+  entry nobody has read for seven days, so after a week without a backend
+  build the same holds.
+- *Deploy backend* does not ask for that cache. It uses its own (the
+  default scope), which only its runs on `main` and on release tags write,
+  and which now holds the dependencies too. A run for a release tag cannot read what runs on
   `main` wrote (a tag reads its own caches and the default branch's), so a
   tag build still downloads everything.
 - The fat jar is **unpacked into layers** (`-Djarmode=tools ... extract --layers`,
