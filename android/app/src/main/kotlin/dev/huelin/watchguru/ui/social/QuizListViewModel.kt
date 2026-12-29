@@ -92,7 +92,7 @@ class QuizListViewModel @Inject constructor(
     private fun read(pages: Int) {
         val gen = ++generation
         // A page on its way to rows still shown is dropped here, and asked for again after.
-        moreWanted = loadingMore && _items.value is UiState.Content
+        moreWanted = (moreWanted || loadingMore) && _items.value is UiState.Content
         loadingMore = false
         if (_items.value is UiState.Error) _items.value = UiState.Loading
         _refreshing.value = _items.value is UiState.Content || _items.value is UiState.Empty
