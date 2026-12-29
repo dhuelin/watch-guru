@@ -414,16 +414,12 @@ public class ImportMatcher {
             pass.budget--;
             pass.refreshed.add(title.getId());
             try {
-                catalog.importTitleOrFail(title.getTitleType(), title.getTmdbId(), EPISODE_LIST_MAX_AGE);
+                fetched(title.getTitleType(), title.getTmdbId(), EPISODE_LIST_MAX_AGE);
             } catch (MetadataProviderException e) {
                 log.warn("Could not refresh the episodes of \"{}\": {}", title.getPrimaryTitle(), e.getMessage());
                 if (e.isTemporary()) {
                     pass.unreachableSeries.add(title.getId());
                 }
-            } catch (OptimisticLockingFailureException e) {
-                // Somebody else refreshed it at the same moment; what they
-                // brought is read below.
-                log.info("\"{}\" was refreshed by somebody else meanwhile", title.getPrimaryTitle());
             } catch (RuntimeException e) {
                 notSaved(title.getTitleType(), title.getTmdbId(), pass, e);
             }
@@ -483,39 +479,9 @@ public class ImportMatcher {
             return held(titleType, providerId);
         }
         try {
-            return importOnce(titleType, providerId, pass);
+            return fetched(titleType, providerId, null);
         } catch (MetadataProviderException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            if (!DatabaseTrouble.isDuplicate(e) && !(e instanceof OptimisticLockingFailureException)) {
-                notSaved(titleType, providerId, pass, e);
-                return held(titleType, providerId);
-            }
-            // Often a race: somebody else has just saved the same title, its
-            // IMDb id or a new genre. That is seen the second time.
-            log.info("Title {} {} was not saved, trying once more: {}", titleType, providerId, e.getMessage());
-        }
-        try {
-            return importOnce(titleType, providerId, pass);
-        } catch (MetadataProviderException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            notSaved(titleType, providerId, pass, e);
-            return held(titleType, providerId);
-        }
-    }
-
-    /** The title as it was before, when only its refresh could not be saved. */
-    private Title held(TitleType titleType, long providerId) {
-        return titles.findByTmdbIdAndTitleType(providerId, titleType).orElse(null);
-    }
-
-    private Title importOnce(TitleType titleType, long providerId, Pass pass) {
-        try {
-            return catalog.importTitleOrFail(titleType, providerId);
-        } catch (MetadataProviderException e) {
-            Title partial = e.isTemporary()
-                    ? titles.findByTmdbIdAndTitleType(providerId, titleType).orElse(null) : null;
+            Title partial = e.isTemporary() ? held(titleType, providerId) : null;
             if (partial == null) {
                 throw e;
             }
@@ -523,7 +489,41 @@ public class ImportMatcher {
             pass.refreshed.add(partial.getId());
             pass.unreachableSeries.add(partial.getId());
             return partial;
+        } catch (RuntimeException e) {
+            notSaved(titleType, providerId, pass, e);
+            return held(titleType, providerId);
         }
+    }
+
+    /**
+     * The title from the provider, saved. Once more when somebody else was
+     * just saving it, its IMDb id or a new genre: that is seen the second
+     * time.
+     *
+     * @param maxAge how old is too old, or null for the usual time
+     */
+    private Title fetched(TitleType titleType, long providerId, Duration maxAge) {
+        try {
+            return fetchedOnce(titleType, providerId, maxAge);
+        } catch (MetadataProviderException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            if (!DatabaseTrouble.isDuplicate(e) && !(e instanceof OptimisticLockingFailureException)) {
+                throw e;
+            }
+            log.info("Title {} {} was not saved, trying once more: {}", titleType, providerId, e.toString());
+            return fetchedOnce(titleType, providerId, maxAge);
+        }
+    }
+
+    private Title fetchedOnce(TitleType titleType, long providerId, Duration maxAge) {
+        return maxAge == null ? catalog.importTitleOrFail(titleType, providerId)
+                : catalog.importTitleOrFail(titleType, providerId, maxAge);
+    }
+
+    /** The title as it was before, when only its refresh could not be saved. */
+    private Title held(TitleType titleType, long providerId) {
+        return titles.findByTmdbIdAndTitleType(providerId, titleType).orElse(null);
     }
 
     /**
@@ -592,11 +592,13 @@ public class ImportMatcher {
      * The title that holds the row's IMDb id, unless it is of the other type:
      * TMDB lists some mini-series as a film too, both under one IMDb id, and
      * only one of them can hold it here (#448). The row then goes on by its
-     * other ids.
+     * other ids. A row that has none and names no episode takes the title all
+     * the same: IMDb and TMDB do not always agree on what is a series.
      */
     private Optional<Title> byImdbId(ImportRow row) {
         return row.imdbId() == null ? Optional.empty() : titles.findByImdbId(row.imdbId())
-                .filter(t -> row.titleType() == null || t.getTitleType() == row.titleType());
+                .filter(t -> row.titleType() == null || t.getTitleType() == row.titleType()
+                        || (row.tmdbId() == null && !row.isEpisode()));
     }
 
     private static List<MatchedRow.Candidate> candidates(List<Title> titles) {

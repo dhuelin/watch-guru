@@ -536,9 +536,67 @@ class TvTimeImportIntegrationTest {
         Title held = titles.save(new Title(tmdbId, TitleType.MOVIE, "Held " + tmdbId));
         film(tmdbId, "Held " + tmdbId, null, "a language code longer than its column");
 
-        List<MatchedRow> rows = matcher.match(List.of(filmRow(tmdbId, "Held"), filmRow(tmdbId, "Held")), 10);
+        // Under a name only the provider knows: its answer is the title held here.
+        String elsewhere = "Known elsewhere as " + tmdbId;
+        when(provider.search(eq(elsewhere), anyInt(), any())).thenReturn(
+                new com.dhuelin.dev.watchguru.provider.model.ProviderSearchPage(List.of(
+                        new com.dhuelin.dev.watchguru.provider.model.ProviderTitleSummary(
+                                tmdbId, TitleType.MOVIE, elsewhere, elsewhere, null, null, null, null, "en",
+                                null, null, null, false, List.of())), 1, 1, 1));
+        var row = new ImportRow("test:held", elsewhere, null, null, TitleType.MOVIE, null, null, null, null, null, null);
+
+        List<MatchedRow> rows = matcher.match(List.of(row, row), 10);
 
         assertThat(rows).extracting(MatchedRow::titleId).containsOnly(held.getId());
+        verify(provider, times(1)).fetchDetail(eq(TitleType.MOVIE), eq(tmdbId), any());
+    }
+
+    @Test
+    @DisplayName("a title somebody else saves at the same moment is matched")
+    void titleSavedMeanwhile() {
+        long tmdbId = TestIds.next();
+        film(tmdbId, "Twice " + tmdbId, null, "en");
+        var detail = provider.fetchDetail(TitleType.MOVIE, tmdbId, "en");
+        when(provider.fetchDetail(eq(TitleType.MOVIE), eq(tmdbId), any())).thenAnswer(asked -> {
+            elsewhere(() -> titles.findByTmdbIdAndTitleType(tmdbId, TitleType.MOVIE)
+                    .orElseGet(() -> titles.save(new Title(tmdbId, TitleType.MOVIE, "Twice " + tmdbId))));
+            return detail;
+        });
+
+        List<MatchedRow> rows = matcher.match(List.of(filmRow(tmdbId, "Twice")), 10);
+
+        assertThat(rows).extracting(MatchedRow::status).containsExactly(MatchStatus.MATCHED);
+    }
+
+    @Test
+    @DisplayName("a series somebody else changes while its episodes are fetched still gets them")
+    void seriesChangedMeanwhile() {
+        long tmdbId = TestIds.next();
+        series(tmdbId, "Changed " + tmdbId, null, "Pilot");
+        titles.save(new Title(tmdbId, TitleType.TV_SERIES, "Changed " + tmdbId));
+        var detail = provider.fetchDetail(TitleType.TV_SERIES, tmdbId, "en");
+        var changes = new java.util.concurrent.atomic.AtomicInteger();
+        when(provider.fetchDetail(eq(TitleType.TV_SERIES), eq(tmdbId), any())).thenAnswer(asked -> {
+            if (changes.getAndIncrement() == 0) {
+                elsewhere(() -> {
+                    Title theirs = titles.findByTmdbIdAndTitleType(tmdbId, TitleType.TV_SERIES).orElseThrow();
+                    theirs.setRuntimeMinutes(51);
+                    return titles.save(theirs);
+                });
+            }
+            return detail;
+        });
+        var row = new ImportRow("trakt:3", "Changed", null, null, TitleType.TV_SERIES, 1, 1, null, null, null, tmdbId);
+
+        List<MatchedRow> rows = matcher.match(List.of(row), 10);
+
+        assertThat(rows).extracting(MatchedRow::status).containsExactly(MatchStatus.MATCHED);
+        assertThat(changes).hasValue(2);
+    }
+
+    /** In a transaction of its own, as another request would. */
+    private static void elsewhere(java.util.function.Supplier<?> work) {
+        java.util.concurrent.CompletableFuture.supplyAsync(work).join();
     }
 
     /** A series of one season with one episode. */

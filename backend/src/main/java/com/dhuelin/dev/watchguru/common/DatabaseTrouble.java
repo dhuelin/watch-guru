@@ -20,8 +20,8 @@ public final class DatabaseTrouble {
      */
     private static final Set<String> SERVER_CLASSES = Set.of("08", "40", "53", "57", "58");
 
-    /** A lock not won in time, and a server that takes no writes for now. */
-    private static final Set<String> SERVER_STATES = Set.of("55P03", "25006");
+    /** A lock not won in time, a server that takes no writes for now, and a transaction it cut off. */
+    private static final Set<String> SERVER_STATES = Set.of("55P03", "25006", "25P03", "25P04");
 
     private DatabaseTrouble() {
     }

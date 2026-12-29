@@ -16,7 +16,7 @@ class DatabaseTroubleTest {
 
     @ParameterizedTest
     @DisplayName("what the server says about itself passes")
-    @ValueSource(strings = {"08006", "40001", "40P01", "53100", "53300", "55P03", "57P01", "57P03", "57014", "58030", "25006"})
+    @ValueSource(strings = {"08006", "40001", "40P01", "53100", "53300", "55P03", "57P01", "57P03", "57014", "58030", "25006", "25P03", "25P04"})
     void aboutTheServer(String state) {
         assertThat(DatabaseTrouble.passes(new IllegalStateException(new SQLException("no", state)))).isTrue();
     }
