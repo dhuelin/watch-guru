@@ -33,7 +33,10 @@ def version(name):
     match = NAME.match(name)
     if not match:
         return None
-    return tuple(int(part) for part in re.split(r"[._]", match.group(1)))
+    parts = [int(part) for part in re.split(r"[._]", match.group(1))]
+    while len(parts) > 1 and parts[-1] == 0:  # Flyway: 41.0 is 41
+        parts.pop()
+    return tuple(parts)
 
 
 def shown(v):
@@ -41,8 +44,11 @@ def shown(v):
 
 
 def git(*args):
-    return subprocess.run(["git", *args], cwd=ROOT, check=True,
-                          capture_output=True, text=True).stdout
+    try:
+        return subprocess.run(["git", *args], cwd=ROOT, check=True,
+                              capture_output=True, text=True).stdout
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"Migration versions: git {' '.join(args)} failed: {e.stderr.strip()}")
 
 
 def main(argv):
@@ -72,20 +78,25 @@ def main(argv):
                    for line in git("ls-tree", "--name-only", f"{base}:{FOLDER}").splitlines()]
         base_versions = [v for v in map(version, on_base) if v is not None]
         highest = max(base_versions, default=())
-        merge_base = git("merge-base", "HEAD", base).strip()
-        added = git("diff", "--name-only", "--diff-filter=AR", merge_base, "HEAD", "--", FOLDER).split()
-        for name in (Path(p).name for p in added):
+        # New here = in the folder but not on the base. Simpler than a diff
+        # from the merge base, and right for a branch reused after a squash
+        # merge and for files not committed yet.
+        new = sorted(name for names in by_version.values() for name in names if name not in on_base)
+        next_free = highest[0] + 1 if highest else 1
+        for name in new:
             v = version(name)
-            if v is not None and v <= highest:
+            if v <= highest:
                 problems.append(f"{name} is new on this branch, but {base} already goes up to version "
-                                f"{shown(highest)}: renumber it to {highest[0] + 1}")
+                                f"{shown(highest)}: renumber it to {next_free}")
+                next_free += 1
 
     if problems:
         print("Migration versions:")
         for problem in problems:
             print(f"  - {problem}")
         return 1
-    print(f"Migration versions: {len(by_version)} migrations, each with its own version.")
+    against = f", all new ones above {base}'s" if base else ""
+    print(f"Migration versions: {len(by_version)} migrations, each with its own version{against}.")
     return 0
 
 

@@ -123,9 +123,12 @@ half of the tables have no entity, so a clean start proves little). So:
 - **Every migration has a version of its own, above everything on dev.** Two
   pull requests that each add the next number are both green on their own and
   break dev together (#553, #560). Backend CI runs
-  `python3 tools/check-migrations.py`; right before merging, fetch dev and run
-  `python3 tools/check-migrations.py --base origin/dev`, because the check on
-  the pull request knows nothing of what merged after it ran.
+  `python3 tools/check-migrations.py`. Right before merging a pull request
+  that adds a migration, re-run its *Migration versions* job (its checkout
+  fetches the current dev), or on its branch run
+  `git fetch origin dev && python3 tools/check-migrations.py --base origin/dev`:
+  the check that ran when the pull request was pushed knows nothing of what
+  merged after it.
 
 ### Going back
 
