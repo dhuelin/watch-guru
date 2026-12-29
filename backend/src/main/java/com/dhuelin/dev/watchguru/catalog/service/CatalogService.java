@@ -313,9 +313,23 @@ public class CatalogService {
         }
     }
 
+    /**
+     * The IMDb id, or none when another title has it. TMDB lists some
+     * mini-series as a film as well, with one IMDb id for both, and the id is
+     * unique here: the first keeps it, and the second is a title without one
+     * rather than a title that cannot be saved (#448).
+     */
+    private static String freeImdbId(Title title, java.util.Optional<Title> owner, String imdbId) {
+        return owner.filter(other -> other != title && !other.getId().equals(title.getId())).isPresent()
+                ? null : imdbId;
+    }
+
     private void applyDetail(Title title, ProviderTitleDetail detail) {
+        // Asked before anything is set: the question writes what has changed.
+        java.util.Optional<Title> imdbOwner = detail.imdbId() == null
+                ? java.util.Optional.empty() : titles.findByImdbId(detail.imdbId());
         applySummary(title, detail.summary());
-        title.setImdbId(detail.imdbId());
+        title.setImdbId(freeImdbId(title, imdbOwner, detail.imdbId()));
         title.setTagline(detail.tagline());
         title.setHomepage(detail.homepage());
         title.setProductionStatus(detail.productionStatus());
@@ -367,12 +381,14 @@ public class CatalogService {
 
             try {
                 syncEpisodes(title, saved);
-            } catch (RuntimeException e) {
+            } catch (MetadataProviderException e) {
                 // One unavailable season should not abort the whole import.
+                // Only the provider's failures: after one of the database's
+                // the transaction is over, and going on would hide why.
                 log.warn("Could not import episodes for {} season {}: {}",
                         title.getPrimaryTitle(), summary.seasonNumber(), e.getMessage());
-                if (missed == null && e instanceof MetadataProviderException failure && failure.isTemporary()) {
-                    missed = failure;
+                if (missed == null && e.isTemporary()) {
+                    missed = e;
                 }
             }
         }
