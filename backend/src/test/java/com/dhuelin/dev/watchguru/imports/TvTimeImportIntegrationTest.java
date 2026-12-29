@@ -442,6 +442,60 @@ class TvTimeImportIntegrationTest {
         assertThat(counted.unreachable()).containsExactly(0);
     }
 
+    /** What the provider says about a film. */
+    private void film(long tmdbId, String name, String imdbId, String language) {
+        when(provider.fetchDetail(eq(TitleType.MOVIE), eq(tmdbId), any())).thenReturn(
+                new com.dhuelin.dev.watchguru.provider.model.ProviderTitleDetail(
+                        new com.dhuelin.dev.watchguru.provider.model.ProviderTitleSummary(
+                                tmdbId, TitleType.MOVIE, name, name, null, null, null, null, language,
+                                null, null, null, false, List.of()),
+                        imdbId, null, null, null, null, null, null, null, List.of(), List.of()));
+    }
+
+    private static ImportRow filmRow(long tmdbId, String name) {
+        return new ImportRow("test:" + tmdbId, name, null, null, TitleType.MOVIE, null, null, null, null, null, tmdbId);
+    }
+
+    @Test
+    @DisplayName("a title the database will not take is left out and named; the rows around it are matched")
+    void oneTitleThatCannotBeSaved() {
+        long good = TestIds.next();
+        long bad = TestIds.next();
+        long alsoGood = TestIds.next();
+        film(good, "Good " + good, null, "en");
+        film(bad, "Bad " + bad, null, "a language code longer than its column");
+        film(alsoGood, "Also good " + alsoGood, null, "en");
+
+        var counted = matcher.matchCounting(List.of(filmRow(good, "Good"), filmRow(bad, "Bad"),
+                filmRow(alsoGood, "Also good"), filmRow(bad, "Bad")), 10);
+
+        assertThat(counted.rows()).extracting(MatchedRow::status).containsExactly(
+                MatchStatus.MATCHED, MatchStatus.UNMATCHED, MatchStatus.MATCHED, MatchStatus.UNMATCHED);
+        assertThat(counted.rows().get(1).note()).contains("could not be added to the catalogue");
+        // Settled: nothing waits for it, and nothing is asked twice.
+        assertThat(counted.refused()).isEmpty();
+        assertThat(counted.unreachable()).isEmpty();
+        verify(provider, times(1)).fetchDetail(eq(TitleType.MOVIE), eq(bad), any());
+        assertThat(titles.findByTmdbIdAndTitleType(alsoGood, TitleType.MOVIE)).isPresent();
+    }
+
+    @Test
+    @DisplayName("two titles with one IMDb id are both kept; the first has the id")
+    void oneImdbIdForTwoTitles() {
+        long first = TestIds.next();
+        long second = TestIds.next();
+        String imdbId = "tt" + first;
+        film(first, "Miniseries " + first, imdbId, "en");
+        film(second, "Miniseries as a film " + second, imdbId, "en");
+
+        List<MatchedRow> rows = matcher.match(List.of(filmRow(first, "One"), filmRow(second, "Two")), 10);
+
+        assertThat(rows).extracting(MatchedRow::status).containsOnly(MatchStatus.MATCHED);
+        assertThat(titles.findByImdbId(imdbId)).hasValueSatisfying(t -> assertThat(t.getTmdbId()).isEqualTo(first));
+        assertThat(titles.findByTmdbIdAndTitleType(second, TitleType.MOVIE))
+                .hasValueSatisfying(t -> assertThat(t.getImdbId()).isNull());
+    }
+
     @Test
     @DisplayName("a series that arrived without one season's episodes matches what it has, and says what it does not know")
     void seriesWithASeasonMissing() {

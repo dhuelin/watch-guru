@@ -6,6 +6,7 @@ import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.catalog.service.CatalogService;
+import com.dhuelin.dev.watchguru.common.DatabaseTrouble;
 import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
@@ -16,7 +17,6 @@ import com.dhuelin.dev.watchguru.provider.model.ProviderTitleSummary;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -89,6 +89,8 @@ public class ImportMatcher {
         boolean unreachable;
         /** Series whose episode list could not be fetched in this pass for that reason. */
         final Set<Long> unreachableSeries = new HashSet<>();
+        /** Titles by type and provider id that could not be saved: not tried again for every row. */
+        final Set<String> unsaved = new HashSet<>();
 
         boolean canLookUp() {
             return budget > 0 && !pastDeadline();
@@ -117,7 +119,6 @@ public class ImportMatcher {
      *                        act on, rather than as "not found", which is a
      *                        claim this has not earned.
      */
-    @Transactional
     public List<MatchedRow> match(List<ImportRow> rows, int providerLookups) {
         return matchCounting(rows, providerLookups).rows();
     }
@@ -150,7 +151,6 @@ public class ImportMatcher {
     }
 
     /** {@link #match}, also saying how much of the budget it used. */
-    @Transactional
     public Counted matchCounting(List<ImportRow> rows, int providerLookups) {
         return matchCounting(rows, providerLookups, null, new HashMap<>());
     }
@@ -165,7 +165,6 @@ public class ImportMatcher {
      * @param external  provider ids already found for external ids; read and
      *                  added to
      */
-    @Transactional
     public Counted matchCounting(List<ImportRow> rows, int providerLookups, Duration timeLimit,
                                  Map<String, Long> external) {
         List<MatchedRow> matched = new ArrayList<>(rows.size());
@@ -262,6 +261,10 @@ public class ImportMatcher {
                 local = pass.byProviderId.computeIfAbsent(row.titleType() + ":" + row.tmdbId(),
                         k -> titles.findByTmdbIdAndTitleType(lookup.tmdbId(), lookup.titleType())).orElse(null);
                 if (local == null) {
+                    if (pass.unsaved.contains(row.titleType() + ":" + row.tmdbId())) {
+                        matched.add(MatchedRow.unmatched(row, Words.say("import.match.not_saved", said(row))));
+                        continue;
+                    }
                     if (!paid && !pass.canLookUp()) {
                         if (firstRefused < 0) {
                             firstRefused = matched.size();
@@ -275,7 +278,11 @@ public class ImportMatcher {
                     }
                     try {
                         local = importWhole(row.titleType(), row.tmdbId(), pass);
-                        pass.byProviderId.put(row.titleType() + ":" + row.tmdbId(), Optional.ofNullable(local));
+                        if (local == null) {
+                            matched.add(MatchedRow.unmatched(row, Words.say("import.match.not_saved", said(row))));
+                            continue;
+                        }
+                        pass.byProviderId.put(row.titleType() + ":" + row.tmdbId(), Optional.of(local));
                     } catch (MetadataProviderException e) {
                         log.warn("Provider lookup by id failed for \"{}\": {}", row.titleText(), e.getMessage());
                         // Pending for a batched import only; see above.
@@ -313,6 +320,10 @@ public class ImportMatcher {
                 if (provider.unavailable()) {
                     unreachableRows.add(matched.size());
                     matched.add(MatchedRow.unmatched(row, Words.say("import.match.unreachable_file", said(row))));
+                    continue;
+                }
+                if (provider.notSaved()) {
+                    matched.add(MatchedRow.unmatched(row, Words.say("import.match.not_saved", said(row))));
                     continue;
                 }
                 if (provider.ambiguous()) {
@@ -369,7 +380,6 @@ public class ImportMatcher {
      * @return the same rows in the same order; one whose episode the picked
      *         title does not have is unmatched, and says so
      */
-    @Transactional
     public List<MatchedRow> placeEpisodes(List<MatchedRow> accepted, int providerLookups, Duration timeLimit) {
         Pass pass = new Pass();
         pass.budget = Math.max(providerLookups, 0);
@@ -409,6 +419,8 @@ public class ImportMatcher {
                 if (e.isTemporary()) {
                     pass.unreachableSeries.add(title.getId());
                 }
+            } catch (RuntimeException e) {
+                notSaved(title.getTitleType(), title.getTmdbId(), pass, e);
             }
             // Looked for again either way: a refresh that missed one season
             // has still brought the others, and this episode may be in them.
@@ -422,6 +434,9 @@ public class ImportMatcher {
             pass.unreachable = true;
             return MatchedRow.unmatched(row,
                     Words.say("import.match.episodes_unreachable", title.getPrimaryTitle()));
+        }
+        if (episode == null && pass.unsaved.contains(title.getTitleType() + ":" + title.getTmdbId())) {
+            return MatchedRow.unmatched(row, Words.say("import.match.not_saved", said(row)));
         }
         if (episode == null && row.episodeNumber() == null && row.episodeName() != null
                 && episodes.findBySeasonAndName(title.getId(), row.seasonNumber(), row.episodeName()).size() > 1) {
@@ -454,6 +469,8 @@ public class ImportMatcher {
      * known rather than as not existing, and is not asked for a second time
      * in this pass.
      *
+     * @return null when the database will not take the title, whoever asks
+     *         ({@link Pass#unsaved}): the rows after it are matched all the same
      * @throws MetadataProviderException when there is no title to return
      */
     private Title importWhole(TitleType titleType, long providerId, Pass pass) {
@@ -469,7 +486,28 @@ public class ImportMatcher {
             pass.refreshed.add(partial.getId());
             pass.unreachableSeries.add(partial.getId());
             return partial;
+        } catch (RuntimeException e) {
+            // Somebody else may have saved the same new title a moment before.
+            Title theirs = DatabaseTrouble.passes(e) ? null
+                    : titles.findByTmdbIdAndTitleType(providerId, titleType).orElse(null);
+            if (theirs != null) {
+                return theirs;
+            }
+            notSaved(titleType, providerId, pass, e);
+            return null;
         }
+    }
+
+    /**
+     * Notes a title that cannot be saved, for the log and for the rows about
+     * it; a database that is not there is for the caller to deal with.
+     */
+    private static void notSaved(TitleType titleType, long providerId, Pass pass, RuntimeException e) {
+        if (DatabaseTrouble.passes(e)) {
+            throw e;
+        }
+        log.error("Title {} {} cannot be saved; its rows are left out", titleType, providerId, e);
+        pass.unsaved.add(titleType + ":" + providerId);
     }
 
     private static boolean staleEpisodeList(Title title) {
@@ -586,8 +624,9 @@ public class ImportMatcher {
             }
 
             ProviderTitleSummary hit = hits.getFirst();
-            return ProviderMatch.one(importWhole(
-                    hit.titleType() == null ? TitleType.MOVIE : hit.titleType(), hit.providerId(), pass));
+            Title title = importWhole(
+                    hit.titleType() == null ? TitleType.MOVIE : hit.titleType(), hit.providerId(), pass);
+            return title == null ? ProviderMatch.unsaved() : ProviderMatch.one(title);
         } catch (MetadataProviderException e) {
             // An upstream that is down must not turn into "this title does not
             // exist", which is what a caught-and-ignored exception would say.
@@ -603,21 +642,25 @@ public class ImportMatcher {
      * What the provider had to say: one title, several, nothing -- or nothing
      * because it could not be asked, which is a different row entirely.
      */
-    private record ProviderMatch(Title title, boolean ambiguous, boolean unavailable) {
+    private record ProviderMatch(Title title, boolean ambiguous, boolean unavailable, boolean notSaved) {
         static ProviderMatch one(Title title) {
-            return new ProviderMatch(title, false, false);
+            return new ProviderMatch(title, false, false, false);
         }
 
         static ProviderMatch nothing() {
-            return new ProviderMatch(null, false, false);
+            return new ProviderMatch(null, false, false, false);
         }
 
         static ProviderMatch several() {
-            return new ProviderMatch(null, true, false);
+            return new ProviderMatch(null, true, false, false);
         }
 
         static ProviderMatch couldNotAsk() {
-            return new ProviderMatch(null, false, true);
+            return new ProviderMatch(null, false, true, false);
+        }
+
+        static ProviderMatch unsaved() {
+            return new ProviderMatch(null, false, false, true);
         }
     }
 

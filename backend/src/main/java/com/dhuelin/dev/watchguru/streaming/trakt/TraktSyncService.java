@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.trakt;
 
+import com.dhuelin.dev.watchguru.common.DatabaseTrouble;
 import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.config.TraktProperties;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
@@ -508,6 +509,14 @@ public class TraktSyncService {
                 // on (user, origin, origin_ref) fired. Trakt's history id
                 // makes this exact rather than a guess.
                 reading.skipped++;
+            } catch (RuntimeException e) {
+                if (DatabaseTrouble.passes(e)) {
+                    throw e;
+                }
+                // This one will not go in, however often it is read (#448).
+                log.error("A Trakt viewing of \"{}\" cannot be recorded for link {}", match.titleName(),
+                        reading.account.getId(), e);
+                reading.unmatched(row);
             }
         }
         return null;
