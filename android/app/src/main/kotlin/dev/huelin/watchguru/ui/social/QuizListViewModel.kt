@@ -117,8 +117,11 @@ class QuizListViewModel @Inject constructor(
             _refreshing.value = false
             val failed = failure
             if (failed != null) {
-                // Rows already shown stay, and so does where their next page starts.
-                if (_items.value !is UiState.Content) _items.value = UiState.Error(failed)
+                // Rows already shown stay, and so does where their next page
+                // starts. So does "none yet": in its place an error took the
+                // whole section off the title page.
+                val shown = _items.value
+                if (shown !is UiState.Content && shown !is UiState.Empty) _items.value = UiState.Error(failed)
                 return@launch
             }
             nextPage = page

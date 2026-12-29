@@ -115,6 +115,19 @@ class QuizListReturnTest {
     }
 
     @Test
+    fun `offline, an empty list stays an empty list`() = runTest(main) {
+        quizzes = emptyList()
+        val list = list()
+        advanceUntilIdle()
+        assertEquals(UiState.Empty, list.items.value)
+
+        offline = true
+        list.returned()
+        advanceUntilIdle()
+        assertEquals(UiState.Empty, list.items.value)
+    }
+
+    @Test
     fun `the next page asked for while the list is read again comes after it`() = runTest(main) {
         val list = list()
         advanceUntilIdle()
