@@ -80,6 +80,13 @@ class WatchGuruRepositoryTest {
         titles: TitleControllerApi = StubTitles { Response.success(emptyPage()) },
         me: MeControllerApi = StubMe { Response.success(user()) },
         watchlist: WatchlistControllerApi = StubWatchlist { _, _ -> throw UnsupportedOperationException() },
+        streaming: dev.huelin.watchguru.api.apis.StreamingControllerApi = object : dev.huelin.watchguru.api.apis.StreamingControllerApi {
+            override suspend fun listLinkedAccounts() = fail()
+            override suspend fun listStreamingServices() = fail()
+            override suspend fun listMyStreamingServices() = fail()
+            override suspend fun reconcileStreamingServices(region: String?) = fail()
+            private fun fail(): Nothing = throw UnsupportedOperationException()
+        },
     ) = WatchGuruRepository(
         titles = titles,
         watchlist = watchlist,
@@ -134,13 +141,7 @@ class WatchGuruRepositoryTest {
             override suspend fun getMediaServerStatus(service: String) = fail()
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
-        streaming = object : dev.huelin.watchguru.api.apis.StreamingControllerApi {
-            override suspend fun listLinkedAccounts() = fail()
-            override suspend fun listStreamingServices() = fail()
-            override suspend fun listMyStreamingServices() = fail()
-            override suspend fun reconcileStreamingServices(region: String?) = fail()
-            private fun fail(): Nothing = throw UnsupportedOperationException()
-        },
+        streaming = streaming,
         trakt = object : dev.huelin.watchguru.api.apis.TraktControllerApi {
             override suspend fun authorizeTrakt() = fail()
             override suspend fun completeTrakt(
@@ -398,5 +399,41 @@ class WatchGuruRepositoryTest {
             ApiResult.Failure.Offline,
             offlineWith(files) { _, _ -> throw IOException("no route to host") }.library(),
         )
+    }
+
+    private class StubStreaming(
+        private val mine: () -> Response<List<dev.huelin.watchguru.api.models.StreamingServiceResponse>>,
+    ) : dev.huelin.watchguru.api.apis.StreamingControllerApi {
+        val everyServiceAsked = mutableListOf<Unit>()
+        override suspend fun listMyStreamingServices() = mine()
+        override suspend fun listStreamingServices(): Response<List<dev.huelin.watchguru.api.models.StreamingServiceResponse>> {
+            everyServiceAsked += Unit
+            return Response.success(listOf(
+                dev.huelin.watchguru.api.models.StreamingServiceResponse(
+                    id = 7, name = "Every", slug = "every", supportsSync = false),
+            ))
+        }
+        override suspend fun listLinkedAccounts() = throw UnsupportedOperationException()
+        override suspend fun reconcileStreamingServices(region: String?) = throw UnsupportedOperationException()
+    }
+
+    @Test
+    fun `a server without the trimmed list is asked for every service instead`() = runTest {
+        val streaming = StubStreaming { Response.error(404, "".toResponseBody("text/plain".toMediaType())) }
+
+        val result = repositoryWith(streaming = streaming).streamingServices()
+
+        assertEquals(listOf("Every"), (result as ApiResult.Success).value.map { it.name })
+        assertEquals(1, streaming.everyServiceAsked.size)
+    }
+
+    @Test
+    fun `any other failure of the trimmed list is reported, not papered over`() = runTest {
+        val streaming = StubStreaming { Response.error(500, "".toResponseBody("text/plain".toMediaType())) }
+
+        val result = repositoryWith(streaming = streaming).streamingServices()
+
+        assertTrue(result is ApiResult.Failure)
+        assertEquals(0, streaming.everyServiceAsked.size)
     }
 }
