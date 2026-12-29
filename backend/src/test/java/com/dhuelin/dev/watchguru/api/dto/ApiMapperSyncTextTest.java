@@ -37,10 +37,10 @@ class ApiMapperSyncTextTest {
 
         when(language.ofCurrentRequest()).thenReturn(Optional.empty());
         assertThat(mapper.toLinkedAccount(account).lastSyncError())
-                .isEqualTo("Trakt access has expired. Connect Trakt again to resume syncing.");
+                .isEqualTo("Trakt access has expired. Disconnect Trakt, then connect it again to resume syncing.");
         // What a version without the notes would read.
         assertThat(ReflectionTestUtils.getField(account, "lastSyncError"))
-                .isEqualTo("Trakt access has expired. Connect Trakt again to resume syncing.");
+                .isEqualTo("Trakt access has expired. Disconnect Trakt, then connect it again to resume syncing.");
     }
 
     @Test

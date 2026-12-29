@@ -282,7 +282,7 @@ class TraktSyncIntegrationTest {
 
         LinkedStreamingAccount after = reload(account);
         assertThat(after.getStatus()).isEqualTo(LinkStatus.ERROR);
-        assertThat(after.getLastSyncError()).contains("Connect Trakt again");
+        assertThat(after.getLastSyncError()).contains("connect it again");
     }
 
     @Test
@@ -328,7 +328,7 @@ class TraktSyncIntegrationTest {
         assertThat(sync.sync(account)).isEmpty();
 
         assertThat(reload(account).getLastSyncError())
-                .contains("could not be reached").doesNotContain("Connect Trakt again");
+                .contains("could not be reached").doesNotContain("connect it again");
         verify(trakt, never()).history(any(), any(), any(), anyInt());
     }
 
@@ -343,7 +343,7 @@ class TraktSyncIntegrationTest {
 
         LinkedStreamingAccount after = reload(account);
         assertThat(after.getStatus()).isEqualTo(LinkStatus.ERROR);
-        assertThat(after.getLastSyncError()).contains("could not be reached").doesNotContain("Connect Trakt again");
+        assertThat(after.getLastSyncError()).contains("could not be reached").doesNotContain("connect it again");
         verify(trakt, never()).history(any(), any(), any(), anyInt());
 
         // Trakt is back: the same refresh token still renews, with no reconnect.
@@ -366,7 +366,7 @@ class TraktSyncIntegrationTest {
 
         assertThat(sync.sync(account)).isEmpty();
 
-        assertThat(reload(account).getLastSyncError()).contains("Connect Trakt again");
+        assertThat(reload(account).getLastSyncError()).contains("connect it again");
     }
 
     @Test

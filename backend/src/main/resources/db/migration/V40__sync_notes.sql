@@ -4,5 +4,6 @@
 -- note counts only while it says the same as the sentence beside it.
 SET LOCAL lock_timeout = '5s';
 
-ALTER TABLE linked_streaming_account ADD COLUMN last_sync_note TEXT;
+-- In the order a run that starts takes its locks.
 ALTER TABLE sync_run ADD COLUMN error_note TEXT;
+ALTER TABLE linked_streaming_account ADD COLUMN last_sync_note TEXT;

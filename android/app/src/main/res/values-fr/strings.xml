@@ -1090,7 +1090,7 @@
     <!-- Trakt: two-way Watchlist sync (#305) -->
     <string name="trakt_watchlist_sync">Synchroniser « À voir »</string>
     <string name="trakt_watchlist_synced">« À voir » synchronisé %1$s</string>
-    <string name="trakt_watchlist_sync_explainer">Garde votre liste « À voir » et votre watchlist Trakt identiques, dans les deux sens. À l\'activation, ce qui manque de chaque côté est ajouté et rien n\'est retiré. Les titres que vous regardez ou avez vus ne reviennent jamais dans « À voir ».</string>
+    <string name="trakt_watchlist_sync_explainer">Garde votre liste « À voir » et votre watchlist Trakt identiques, dans les deux sens. À l\'activation, ce qui manque de chaque côté est ajouté et rien n\'est retiré. Les titres que vous regardez ou avez vus ne reviennent jamais dans « À voir ».</string>
     <plurals name="trakt_watchlist_added_here">
         <item quantity="one">%1$d titre ajouté à « À voir »</item>
         <item quantity="many">%1$d titres ajoutés à « À voir »</item>
@@ -1113,14 +1113,14 @@
     </plurals>
     <string name="trakt_watchlist_no_changes">Rien à changer</string>
     <string name="trakt_watchlist_syncing">Synchronisation</string>
-    <string name="trakt_watchlist_notice_held_back">La plus grande partie de votre watchlist Trakt a disparu d\'un coup, donc rien n\'a encore été retiré de « À voir ». Si elle manque toujours lors d\'une synchronisation ultérieure, ce sera fait.</string>
-    <string name="trakt_watchlist_notice_full">Votre watchlist Trakt est pleine, donc certains titres n\'ont pas pu y être ajoutés. Rien n\'a été retiré de votre liste « À voir » ici.</string>
+    <string name="trakt_watchlist_notice_held_back">La plus grande partie de votre watchlist Trakt a disparu d\'un coup, donc rien n\'a encore été retiré de « À voir ». Si elle manque toujours lors d\'une synchronisation ultérieure, ce sera fait.</string>
+    <string name="trakt_watchlist_notice_full">Votre watchlist Trakt est pleine, donc certains titres n\'ont pas pu y être ajoutés. Rien n\'a été retiré de votre liste « À voir » ici.</string>
     <string name="trakt_watchlist_notice_unmatched">Certains titres de votre watchlist Trakt sont introuvables et ont été ignorés.</string>
-    <string name="trakt_watchlist_notice_failed">La dernière synchronisation de « À voir » avec Trakt n\'a pas fonctionné. La prochaine réessaiera.</string>
-    <string name="trakt_watchlist_sync_failed">Impossible de modifier « Synchroniser À voir ». Réessaie.</string>
+    <string name="trakt_watchlist_notice_failed">La dernière synchronisation de « À voir » avec Trakt n\'a pas fonctionné. La prochaine réessaiera.</string>
+    <string name="trakt_watchlist_sync_failed">Impossible de modifier « Synchroniser À voir ». Réessayez.</string>
 
     <!-- Plex: two-way Watchlist sync (#307) -->
-    <string name="plex_watchlist_sync_explainer">Garde votre liste « À voir » et votre watchlist Plex identiques, dans les deux sens. À l\'activation, ce qui manque de chaque côté est ajouté et rien n\'est retiré. Les titres que vous regardez ou avez vus ne reviennent jamais dans « À voir ».</string>
+    <string name="plex_watchlist_sync_explainer">Garde votre liste « À voir » et votre watchlist Plex identiques, dans les deux sens. À l\'activation, ce qui manque de chaque côté est ajouté et rien n\'est retiré. Les titres que vous regardez ou avez vus ne reviennent jamais dans « À voir ».</string>
     <plurals name="plex_watchlist_added_there">
         <item quantity="one">%1$d titre ajouté à Plex</item>
         <item quantity="many">%1$d titres ajoutés à Plex</item>
@@ -1131,10 +1131,10 @@
         <item quantity="many">%1$d titres retirés de Plex</item>
         <item quantity="other">%1$d titres retirés de Plex</item>
     </plurals>
-    <string name="plex_watchlist_notice_held_back">La plus grande partie de votre watchlist Plex a disparu d\'un coup, donc rien n\'a encore été retiré de « À voir ». Si elle manque toujours lors d\'une synchronisation ultérieure, ce sera fait.</string>
-    <string name="plex_watchlist_notice_full">Votre watchlist Plex est pleine, donc certains titres n\'ont pas pu y être ajoutés. Rien n\'a été retiré de votre liste « À voir » ici.</string>
+    <string name="plex_watchlist_notice_held_back">La plus grande partie de votre watchlist Plex a disparu d\'un coup, donc rien n\'a encore été retiré de « À voir ». Si elle manque toujours lors d\'une synchronisation ultérieure, ce sera fait.</string>
+    <string name="plex_watchlist_notice_full">Votre watchlist Plex est pleine, donc certains titres n\'ont pas pu y être ajoutés. Rien n\'a été retiré de votre liste « À voir » ici.</string>
     <string name="plex_watchlist_notice_unmatched">Certains titres n\'ont pas pu être associés entre Plex et Watch Guru et ont été ignorés.</string>
-    <string name="plex_watchlist_notice_failed">La dernière synchronisation de « À voir » avec Plex n\'a pas fonctionné. La prochaine réessaiera.</string>
+    <string name="plex_watchlist_notice_failed">La dernière synchronisation de « À voir » avec Plex n\'a pas fonctionné. La prochaine réessaiera.</string>
     <string name="filter_anime">Anime</string>
     <string name="search_popular_anime">Anime populaires</string>
     <string name="empty_search_anime">Aucun anime pour « %1$s ».</string>

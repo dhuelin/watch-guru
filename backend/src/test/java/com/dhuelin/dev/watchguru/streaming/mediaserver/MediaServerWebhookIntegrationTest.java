@@ -8,6 +8,7 @@ import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.SeasonRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.common.Words;
+import com.dhuelin.dev.watchguru.imports.service.ImportMatcher;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
 import com.dhuelin.dev.watchguru.streaming.domain.SyncRun;
@@ -15,6 +16,7 @@ import com.dhuelin.dev.watchguru.streaming.domain.SyncStatus;
 import com.dhuelin.dev.watchguru.streaming.repository.LinkedStreamingAccountRepository;
 import com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository;
 import com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository;
+import com.dhuelin.dev.watchguru.streaming.service.StreamingWatchWriter;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
@@ -36,6 +38,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -43,6 +46,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * A media server saying somebody watched something, end to end (#39).
@@ -89,6 +95,12 @@ class MediaServerWebhookIntegrationTest {
     private WatchlistService watchlist;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private MediaServers servers;
+    @Autowired
+    private ImportMatcher matcher;
+    @Autowired
+    private Clock clock;
 
     private AppUser user;
     private Title series;
@@ -237,9 +249,9 @@ class MediaServerWebhookIntegrationTest {
         });
         LinkedStreamingAccount link = link(service);
         assertThat(link.getLastSyncError()).contains(unknown).doesNotContainPattern("\\p{Cntrl}");
-        // The matcher's reason, in the language of whoever reads it (#540).
+        // In the language of whoever reads it (#540).
         assertThat(Words.in("de", link::getLastSyncError)).contains(unknown)
-                .isNotEqualTo(link.getLastSyncError()).doesNotContainPattern("\\p{Cntrl}");
+                .contains("markiere ihn selbst als gesehen").doesNotContainPattern("\\p{Cntrl}");
         // The connection itself is fine -- it delivered. Saying otherwise would
         // send the user to re-paste a URL that works.
         assertThat(link.getStatus()).isEqualTo(LinkStatus.CONNECTED);
@@ -313,6 +325,29 @@ class MediaServerWebhookIntegrationTest {
     void unknownServiceIsNotFound() {
         assertThatThrownBy(() -> webhooks.receive("kodi", "1.secret", "{}"))
                 .isInstanceOf(com.dhuelin.dev.watchguru.common.NotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("a delivery that could not be saved says so on the link, and what to do, without the exception's text")
+    void reportsWhatItCouldNotSave() {
+        String token = connect("jellyfin");
+        StreamingWatchWriter writer = mock(StreamingWatchWriter.class);
+        when(writer.write(any(), any(), any(), any())).thenThrow(new IllegalStateException("internal detail"));
+        var failing = new MediaServerWebhookService(accounts, syncRuns, servers, matcher, writer, clock);
+
+        assertThatThrownBy(() -> failing.receive("jellyfin", token, episodePayload("jellyfin", "denis")))
+                .isInstanceOf(IllegalStateException.class);
+
+        LinkedStreamingAccount link = link("jellyfin");
+        assertThat(link.getStatus()).isEqualTo(LinkStatus.ERROR);
+        assertThat(link.getLastSyncError()).isEqualTo("Jellyfin reported \"" + seriesName + " S01E03\", but it could "
+                + "not be saved. Search for the title and mark it as watched yourself.");
+        assertThat(Words.in("fr", link::getLastSyncError))
+                .isEqualTo(Words.sayIn("fr", "sync.delivery.failed", "Jellyfin", seriesName + " S01E03"));
+        assertThat(runs("jellyfin")).singleElement().satisfies(run -> {
+            assertThat(run.getStatus()).isEqualTo(SyncStatus.FAILED);
+            assertThat(run.getErrorMessage()).isEqualTo(link.getLastSyncError());
+        });
     }
 
     private String connect(String service) {

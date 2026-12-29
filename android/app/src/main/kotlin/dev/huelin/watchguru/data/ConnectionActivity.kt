@@ -71,8 +71,8 @@ object ConnectionActivity {
      *
      * Takes the last error verbatim where there is one: a generic "something
      * went wrong" would hide the only part that tells the user what to do.
-     * The server writes it in English only, which is the one known exception
-     * to the app being fully translated (docs/LOCALISATION.md).
+     * The server writes it in the language this app asks in
+     * (docs/LOCALISATION.md, "What the server says itself").
      *
      * @param waiting what to say when nothing has arrived yet, which is the
      *   one sentence that differs between a webhook and a scheduled sync

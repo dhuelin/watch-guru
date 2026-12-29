@@ -175,9 +175,27 @@ public final class Words {
         StringBuilder kept = new StringBuilder().append(OPEN).append(key);
         for (Object value : with) {
             boolean number = value instanceof Integer || value instanceof Long;
-            kept.append(NEXT).append(number ? NUMBER : TEXT).append(value);
+            kept.append(NEXT).append(number ? NUMBER : TEXT).append(number ? value : whole(String.valueOf(value)));
         }
         return kept.append(CLOSE).toString();
+    }
+
+    /**
+     * A value as it may stand in a kept sentence. Titles and names of servers
+     * come from outside: one with a stray mark in it would close or cut the
+     * sentence around it, so a value whose marks do not pair up loses them.
+     */
+    private static String whole(String value) {
+        int inside = 0;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == OPEN) {
+                inside++;
+            } else if (c == CLOSE ? --inside < 0 : c == NEXT && inside == 0) {
+                return unmarked(value);
+            }
+        }
+        return inside == 0 ? value : unmarked(value);
     }
 
     private static String tellIn(String language, String text, int depth) {

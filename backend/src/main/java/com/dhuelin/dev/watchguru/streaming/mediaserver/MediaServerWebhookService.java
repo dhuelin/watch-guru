@@ -5,6 +5,7 @@ import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
 import com.dhuelin.dev.watchguru.imports.service.ImportMatcher;
+import com.dhuelin.dev.watchguru.imports.service.ImportParser;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
 import com.dhuelin.dev.watchguru.streaming.domain.SyncRun;
@@ -121,10 +122,10 @@ public class MediaServerWebhookService {
         ImportRow row = event.get().row();
         try {
             // Kept, because whoever reads what this says has a language and a server has none.
-            return Words.kept(() -> record(account, row, run));
+            return Words.kept(() -> record(account, adapter, row, run));
         } catch (RuntimeException e) {
             String message = Words.kept(
-                    () -> Words.say("sync.delivery.failed", adapter.displayName(), row.titleText()));
+                    () -> Words.say("sync.delivery.failed", adapter.displayName(), said(row)));
             run.fail(message);
             syncRuns.save(run);
             noteOnLink(account, message, LinkStatus.ERROR);
@@ -133,20 +134,30 @@ public class MediaServerWebhookService {
         }
     }
 
-    private Outcome record(LinkedStreamingAccount account, ImportRow row, SyncRun run) {
+    /** What was played, as the server named it. */
+    private static String said(ImportRow row) {
+        String title = ImportParser.cut(row.titleText(), ImportParser.MAX_NAME_SAID);
+        return row.seasonNumber() == null || row.episodeNumber() == null ? title
+                : String.format("%s S%02dE%02d", title, row.seasonNumber(), row.episodeNumber());
+    }
+
+    private Outcome record(LinkedStreamingAccount account, MediaServerAdapter adapter, ImportRow row, SyncRun run) {
         List<MatchedRow> matched = matcher.match(List.of(row), PROVIDER_LOOKUPS);
         MatchedRow match = matched.getFirst();
 
         if (match.status() != MatchStatus.MATCHED || match.titleId() == null) {
             // The acceptance criterion this satisfies: a title a server reports
-            // and the catalogue does not hold is reported, not dropped. The
-            // note is the matcher's own, which says which of the several
-            // reasons it was.
+            // and the catalogue does not hold is reported, not dropped. In a
+            // sentence of its own: the matcher's note speaks of rows and files
+            // and is for the log.
+            String message = Words.say("sync.delivery.unmatched", adapter.displayName(), said(row));
+            log.info("A {} delivery for link {} was not matched: {}", adapter.slug(), account.getId(),
+                    Words.inEnglish(match.note()));
             run.setItemsFailed(1);
-            run.setErrorMessage(match.note());
+            run.setErrorMessage(message);
             run.finish();
             syncRuns.save(run);
-            noteOnLink(account, match.note(), LinkStatus.CONNECTED);
+            noteOnLink(account, message, LinkStatus.CONNECTED);
             return Outcome.UNMATCHED;
         }
 
@@ -171,7 +182,7 @@ public class MediaServerWebhookService {
             run.setItemsImported(written ? 1 : 0);
             run.setItemsFailed(written ? 0 : 1);
             if (!written) {
-                run.setErrorMessage(Words.say("sync.delivery.no_episode", match.titleName()));
+                run.setErrorMessage(Words.say("sync.delivery.unmatched", adapter.displayName(), said(row)));
             }
             run.finish();
             syncRuns.save(run);

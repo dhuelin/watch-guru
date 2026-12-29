@@ -148,10 +148,9 @@ line is now long.
 
 **One string is deliberately not localised.** `ConnectionActivity.describe`
 returns the server's own `errorMessage` verbatim where there is one, because a
-message like "open the series once so its episodes are fetched" is the only
-part that tells the user what to do. The backend does not translate it, so on a
-German device that one line is English. Replacing it with a generic translated
-sentence would lose the actionable part, which is the worse trade.
+message like "search for the title and mark it as watched yourself" is the only
+part that tells the user what to do. The server writes it in the language the
+app asks in (see "What the server says itself").
 
 ## Two more bugs German exposed
 

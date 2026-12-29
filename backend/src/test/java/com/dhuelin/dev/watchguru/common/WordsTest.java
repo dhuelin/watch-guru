@@ -137,8 +137,10 @@ class WordsTest {
             assertThat(Words.tell(kept.substring(end))).as("from " + end).doesNotContainPattern("\\p{Cntrl}");
         }
         // A value with one of the marks in it, and sentences nested past reason.
-        String marked = Words.kept(() -> Words.say("sync.unmatched", 1, "A\u0002B\u001fC\u0003D"));
-        assertThat(Words.tell(marked)).startsWith("1 entry could not be matched: A").doesNotContainPattern("\\p{Cntrl}");
+        for (String title : List.of("A\u0002B", "A\u0003B", "A\u001fB", "A\u0003B\u0002")) {
+            String marked = Words.kept(() -> Words.say("sync.unmatched", 1, title));
+            assertThat(Words.tell(marked)).isEqualTo("1 entry could not be matched: AB.");
+        }
         String deep = "x";
         for (int i = 0; i < 10; i++) {
             deep = "\u0002sync.catalogue_unreachable\u001ft" + deep + "\u0003";

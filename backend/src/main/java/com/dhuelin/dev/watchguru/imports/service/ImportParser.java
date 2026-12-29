@@ -98,7 +98,7 @@ public final class ImportParser {
     static final int MAX_LINE = 600;
     /** How much of a file's header, or of a name, a line quotes. */
     static final int MAX_HEADER_SAID = 300;
-    static final int MAX_NAME_SAID = 80;
+    public static final int MAX_NAME_SAID = 80;
     /** The lines of a file of a second export in a ZIP that are looked at, to say that it is there. */
     private static final int ROWS_LOOKED_AT = 1_000;
 
@@ -198,7 +198,7 @@ public final class ImportParser {
     }
 
     /** The start of a text and an ellipsis, where it is longer; never half a surrogate pair. */
-    static String cut(String text, int length) {
+    public static String cut(String text, int length) {
         if (text.length() <= length) {
             return text;
         }
