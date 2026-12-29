@@ -27,7 +27,9 @@ struct FirstStepsTests {
     private func swiped() async -> TasteSetupModel {
         let cards = [Self.card(1), Self.card(2, .movie), Self.card(3)] + (4...9).map { Self.card($0) }
         server.answers { request in
-            request.path.hasSuffix("/deck") ? .json(TasteDeckResponse(cards: cards)) : .done
+            if request.path.hasSuffix("/deck") { return .json(TasteDeckResponse(cards: cards)) }
+            if request.path.hasSuffix("/swipes") { return .json(TasteSwipeResponse()) }
+            return .done
         }
         let model = TasteSetupModel(client: client)
         await model.loadMoreIfNeeded()
