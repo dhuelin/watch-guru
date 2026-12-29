@@ -181,6 +181,10 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.analytics)
     implementation(libs.firebase.crashlytics)
+    // New-episode notifications (#422). Installations gives the id Messaging
+    // is registered under.
+    implementation(libs.firebase.messaging)
+    implementation(libs.firebase.installations)
 
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.coroutines)

@@ -23,6 +23,8 @@ import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.offline.PendingMutation
+import dev.huelin.watchguru.api.models.NotificationSettingsResponse
+import dev.huelin.watchguru.data.reachesAndroid
 import dev.huelin.watchguru.data.review.ReviewPrompt
 import dev.huelin.watchguru.data.valueOrNull
 import dev.huelin.watchguru.ui.components.Refused
@@ -54,6 +56,9 @@ class TitleDetailViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val titleId: Long = checkNotNull(savedStateHandle[Routes.ARG_TITLE_ID])
+
+    /** The episode a notification was about (#422), open when the screen opens. */
+    val linkedEpisodeId: Long? = savedStateHandle.get<Long>(Routes.ARG_EPISODE_ID)?.takeIf { it > 0 }
 
     private val _title = MutableStateFlow<UiState<TitleResponse>>(UiState.Loading)
     val title: StateFlow<UiState<TitleResponse>> = _title.asStateFlow()
@@ -89,6 +94,7 @@ class TitleDetailViewModel @Inject constructor(
     val myServices: StateFlow<Set<Long>> get() = services.selected
 
     private val _notifyNewEpisodes = MutableStateFlow<Boolean?>(null)
+    /** Null while there is no bell to show: see [refreshNotification]. */
     val notifyNewEpisodes: StateFlow<Boolean?> = _notifyNewEpisodes.asStateFlow()
 
     /**
@@ -467,11 +473,20 @@ class TitleDetailViewModel @Inject constructor(
         // One that fails leaves it as it was: still no switch, or the last
         // position known.
         repository.notificationSettings().valueOrNull()?.let { settings ->
-            // Absent means un-muted, which is the default: the server keeps a
-            // row only for a series the user has turned off.
-            _notifyNewEpisodes.value =
-                settings.series.firstOrNull { it.titleId == titleId }?.newEpisodes ?: true
+            _notifyNewEpisodes.value = bell(settings)
         }
+    }
+
+    /**
+     * Where the bell stands, or null for none: while the server cannot send to
+     * Android, or with new episodes turned off in Settings, a bell would be a
+     * switch that does nothing (#422).
+     */
+    private fun bell(settings: NotificationSettingsResponse): Boolean? {
+        if (!settings.reachesAndroid || !settings.enabled) return null
+        // Absent means un-muted, which is the default: the server keeps a
+        // row only for a series the user has turned off.
+        return settings.series.firstOrNull { it.titleId == titleId }?.newEpisodes ?: true
     }
 
     /** Mutes or un-mutes new-episode notifications for this series. */
@@ -480,8 +495,7 @@ class TitleDetailViewModel @Inject constructor(
         _notifyNewEpisodes.value = on
         viewModelScope.launch {
             when (val result = repository.setSeriesNotification(titleId, on)) {
-                is ApiResult.Success -> _notifyNewEpisodes.value =
-                    result.value.series.firstOrNull { it.titleId == titleId }?.newEpisodes ?: true
+                is ApiResult.Success -> _notifyNewEpisodes.value = bell(result.value)
                 // Put it back rather than leaving a switch that says something
                 // the server does not, and say so: a switch that moves back by
                 // itself looks broken.

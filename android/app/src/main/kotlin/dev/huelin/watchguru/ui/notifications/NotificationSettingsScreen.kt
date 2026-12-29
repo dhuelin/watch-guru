@@ -1,13 +1,5 @@
 package dev.huelin.watchguru.ui.notifications
 
-import android.Manifest
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,24 +25,18 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.NotificationSettingsResponse
 import dev.huelin.watchguru.api.models.SeriesNotificationResponse
@@ -79,49 +65,14 @@ fun NotificationSettingsScreen(
     val busy by viewModel.busy.collectAsState()
     val error by viewModel.error.collectAsState()
 
-    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var permitted by remember { mutableStateOf(notificationsPermitted(context)) }
-    // Whether Android has said no. After that the system prompt may not show
-    // again, so the way forward is Android's own settings screen.
-    var denied by remember { mutableStateOf(false) }
-    // Set when the switch asked for permission, so a grant also turns the
-    // setting on: the user's tap was a request for notifications, not for a
-    // permission dialog.
-    var enableOnGrant by remember { mutableStateOf(false) }
-    val request = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        permitted = granted
-        denied = !granted
-        // Granting is the moment the backend can usefully be told about this
-        // device, rather than the next launch.
-        if (granted) {
-            viewModel.registerDevice()
-            if (enableOnGrant) viewModel.setEnabled(true)
-        }
-        enableOnGrant = false
-    }
+    val permission = rememberNotificationPermission(onAllowed = viewModel::registerDevice)
 
-    // Coming back from Android's settings is the other way permission changes.
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                val now = notificationsPermitted(context)
-                if (now && !permitted) viewModel.registerDevice()
-                permitted = now
-                if (now) denied = false
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
+    val resources = LocalResources.current
     LaunchedEffect(error) {
         error?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showSnackbar(resources.getString(it))
             viewModel.dismissError()
         }
     }
@@ -168,19 +119,14 @@ fun NotificationSettingsScreen(
                     Settings(
                         settings = settings,
                         busy = busy,
-                        permitted = permitted,
-                        denied = denied,
-                        onAskPermission = { request.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                        onOpenSystemSettings = { context.startActivity(appNotificationSettings(context)) },
+                        permitted = permission.allowed,
+                        denied = permission.denied,
+                        onAskPermission = { permission.ask() },
+                        onOpenSystemSettings = permission::openAndroidSettings,
                         onSetEnabled = { on ->
                             // Turning it on without permission asks for the
                             // permission first; the setting follows the answer.
-                            if (on && !permitted) {
-                                enableOnGrant = true
-                                request.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                viewModel.setEnabled(on)
-                            }
+                            if (on) permission.ask { viewModel.setEnabled(true) } else viewModel.setEnabled(false)
                         },
                         onSetSeries = viewModel::setSeries,
                         modifier = Modifier.padding(padding),
@@ -248,8 +194,8 @@ private fun Settings(
         }
 
         // Permission granted and the switch on, but the server has nowhere to
-        // send: today this is every install, because no FCM project exists yet
-        // (#37). Saying so beats a screen that looks like it is working.
+        // send: a phone without Play Services, or a registration that has not
+        // gone through. Saying so beats a screen that looks like it is working.
         if (settings.enabled && permitted && settings.registeredDevices == 0) {
             Text(
                 text = stringResource(R.string.notifications_no_devices),
@@ -343,23 +289,3 @@ private fun SwitchRow(
         )
     }
 }
-
-/**
- * Whether this app may post notifications.
- *
- * Only Android 13 asks: below it the permission does not exist and is granted
- * by installing the app, so treating it as missing there would show a button
- * that cannot do anything.
- */
-private fun notificationsPermitted(context: Context): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-        // The framework's own method rather than ContextCompat: androidx.core
-        // is not a declared dependency of this module, and reaching for a
-        // transitive one is how a build breaks on an unrelated upgrade.
-        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED
-
-/** Android's own notification settings for this app, the way back from a "no". */
-private fun appNotificationSettings(context: Context): Intent =
-    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)

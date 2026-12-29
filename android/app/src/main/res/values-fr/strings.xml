@@ -373,6 +373,8 @@
     <string name="notifications_new_episodes">Nouveaux épisodes</string>
     <string name="notifications_new_episodes_detail">Soyez prévenu quand un nouvel épisode d\'une série que vous regardez est diffusé.</string>
     <string name="notifications_permission_needed">Android n\'autorise pas encore Watch Guru à envoyer des notifications : cette option reste désactivée tant que vous ne les autorisez pas.</string>
+    <string name="notifications_card_title">Ne manquez aucun nouvel épisode</string>
+    <string name="notifications_card_message">Watch Guru peut vous prévenir quand un nouvel épisode d\'une série que vous regardez est diffusé.</string>
     <string name="action_allow_notifications">Autoriser les notifications</string>
     <string name="notifications_no_devices">Cet appareil n\'est pas encore inscrit aux notifications, rien ne peut donc lui parvenir.</string>
     <string name="notifications_series_detail">Ces séries ne vous préviendront pas. Mettez une série en sourdine sur sa propre page ; réactivez-la ici pour retirer la sourdine.</string>

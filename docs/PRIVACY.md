@@ -312,8 +312,13 @@ receives what its ads software collects on your device, never anything from
 your Watch Guru account.
 
 **Google (Firebase)**, for the usage statistics and crash reports described above, as a
-processor working on our behalf. It never receives anything from your Watch
-Guru account.
+processor working on our behalf. For these it never receives anything from your
+Watch Guru account.
+
+**Apple and Google, to deliver notifications**, only while you have them turned
+on: Apple for an iPhone or iPad, Google (Firebase Cloud Messaging) for an
+Android phone. Each receives your notification token and what the notification
+says: the series and episode, and the address of its picture.
 
 **Resend**, which delivers the sign-up and password-reset mails, as a
 processor working on our behalf. It receives your email address and the

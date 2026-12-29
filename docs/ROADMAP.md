@@ -176,7 +176,8 @@ through APNs and FCM once their keys are set (#422, keys in
 [DEPLOYMENT.md](DEPLOYMENT.md#notifications-once)). Both apps ask for
 permission, register the device, show the switches, and forget the device on
 sign-out, before clearing the token, because that call needs the session it is
-ending. On a shared phone that is the difference between the next user being
+ending. On Android the app has no address with Google until notifications are
+allowed, and loses it when they are turned off (`DeviceRegistrar`). On a shared phone that is the difference between the next user being
 notified about their own series and about the last user's.
 
 Still missing (#37, #422): the two keys, which only the owner of the accounts

@@ -105,6 +105,9 @@ import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.components.markAction
 import dev.huelin.watchguru.ui.components.refuse
 import dev.huelin.watchguru.ui.imports.BringHistoryDialog
+import dev.huelin.watchguru.ui.notifications.notificationAskCard
+import java.time.LocalDate
+import dev.huelin.watchguru.ui.components.reviewPrompt
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.card
 import dev.huelin.watchguru.data.UsageEvent
@@ -255,6 +258,7 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize().padding(padding),
             ) {
                 val days = comingUp.contentOrNull()
+                val card = notificationAskCard(ready = days?.keys?.any { !it.isBefore(LocalDate.now()) } == true)
                 when {
                     days != null -> ComingUpContent(
                         byDay = days,
@@ -262,6 +266,7 @@ fun HomeScreen(
                         window = window,
                         onOpen = { onOpenTitle(TitleId(it.first.titleId)) },
                         onOpenSearch = onOpenSearch,
+                        card = card,
                         modifier = Modifier.fillMaxSize(),
                     )
                     comingUp is UiState.Error -> PullScrollable {
@@ -282,9 +287,14 @@ fun HomeScreen(
         ) {
             // An empty list on its way to being read again is still empty.
             val content = upNext.contentOrNull()?.takeIf { it.isNotEmpty() }
+            // From the first episode marked: before that, what there is to be
+            // notified about is not there yet.
+            val context = LocalContext.current
+            val card = notificationAskCard(ready = remember(content) { content != null && reviewPrompt(context).hasRecorded() })
             when {
                 content != null -> UpNextShelves(
                     entries = content,
+                    card = card,
                     wrap = wrap,
                     onDismissWrap = viewModel::dismissWrap,
                     marking = marking,
@@ -393,6 +403,7 @@ private const val QUIET_REFRESH_MILLIS = 120_000L
 @Composable
 private fun UpNextShelves(
     entries: List<UpNextResponse>,
+    card: (@Composable (Modifier) -> Unit)?,
     wrap: MonthlyWrapResponse?,
     onDismissWrap: () -> Unit,
     marking: Set<Long>,
@@ -407,6 +418,9 @@ private fun UpNextShelves(
         modifier = modifier,
         contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
     ) {
+        if (card != null) {
+            item(key = "notifications") { card(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+        }
         // Last month in one card, in a month's first week (#257).
         if (wrap != null) {
             item(key = "wrap") {

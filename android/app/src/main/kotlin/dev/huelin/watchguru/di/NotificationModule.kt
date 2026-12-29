@@ -1,26 +1,17 @@
 package dev.huelin.watchguru.di
 
+import dagger.Binds
 import dagger.Module
-import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.huelin.watchguru.data.PushTokens
-import dev.huelin.watchguru.data.UnavailablePushTokens
-import javax.inject.Singleton
+import dev.huelin.watchguru.push.FirebasePushTokens
 
-/**
- * Where push tokens come from.
- *
- * A module of its own, and a one-line one, because this is the single binding
- * that changes when #37 lands: swapping [UnavailablePushTokens] for a Firebase
- * implementation is the whole of the client-side work, and keeping it here
- * means nothing else has to be found and edited to do it.
- */
+/** Where this install's push address comes from; tests put their own in its place. */
 @Module
 @InstallIn(SingletonComponent::class)
-object NotificationModule {
+abstract class NotificationModule {
 
-    @Provides
-    @Singleton
-    fun pushTokens(): PushTokens = UnavailablePushTokens()
+    @Binds
+    abstract fun pushTokens(firebase: FirebasePushTokens): PushTokens
 }

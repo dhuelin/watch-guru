@@ -1,6 +1,7 @@
 package dev.huelin.watchguru.ui.detail
 
 import dev.huelin.watchguru.ui.components.askForRating
+import dev.huelin.watchguru.ui.notifications.rememberNotificationPermission
 import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -142,9 +143,11 @@ fun TitleDetailScreen(
     val catchUpOffer by viewModel.catchUpOffer.collectAsStateWithLifecycle()
     // By id, so the sheet reads the current state from the list and a mark
     // made in it shows at once.
-    var openEpisodeId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var openEpisodeId by rememberSaveable { mutableStateOf(viewModel.linkedEpisodeId) }
 
     val snackbar = remember { SnackbarHostState() }
+
+    val permission = rememberNotificationPermission(snackbar)
 
     // A snackbar rather than a dialog: someone who skipped a recap on purpose
     // should be able to ignore it. Keyed on the offer, so ticking another
@@ -314,8 +317,12 @@ fun TitleDetailScreen(
                         modifier = Modifier.padding(vertical = 4.dp),
                     )
                 },
-                notifyNewEpisodes = notifyNewEpisodes,
-                onNotifyNewEpisodes = viewModel::setNotifyNewEpisodes,
+                // On only when it can ring: Android's permission counts too.
+                notifyNewEpisodes = notifyNewEpisodes?.let { it && permission.allowed },
+                onNotifyNewEpisodes = { on ->
+                    if (on) permission.ask { viewModel.setNotifyNewEpisodes(true) }
+                    else viewModel.setNotifyNewEpisodes(false)
+                },
                 myServices = myServices,
                 cast = cast,
                 quizzes = {

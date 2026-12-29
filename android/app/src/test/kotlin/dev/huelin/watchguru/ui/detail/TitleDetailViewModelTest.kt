@@ -3,6 +3,7 @@ package dev.huelin.watchguru.ui.detail
 import androidx.lifecycle.SavedStateHandle
 import dev.huelin.watchguru.api.apis.CastControllerApi
 import dev.huelin.watchguru.api.apis.NotificationControllerApi
+import dev.huelin.watchguru.api.models.NotificationSettingsResponse
 import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
@@ -198,8 +199,11 @@ class TitleDetailViewModelTest {
         status = if (watched.containsAll(AIRED)) LibraryEntry.Status.COMPLETED else LibraryEntry.Status.WATCHING
     }
 
+    private var notificationSettings: NotificationSettingsResponse? = null
+
     private val notifications = object : NotificationControllerApi by unused<NotificationControllerApi>() {
-        override suspend fun getNotificationSettings() = throw IOException("not asked here")
+        override suspend fun getNotificationSettings() =
+            Response.success(notificationSettings ?: throw IOException("not asked here"))
     }
 
     private val casts = object : CastControllerApi by unused<CastControllerApi>() {
@@ -269,6 +273,41 @@ class TitleDetailViewModelTest {
 
     private val TitleDetailViewModel.entry: LibraryEntry?
         get() = (title.value as UiState.Content).value.library
+
+    // MARK: - The bell (#422)
+
+    private fun bell(settings: NotificationSettingsResponse): Boolean? {
+        notificationSettings = settings
+        var shown: Boolean? = null
+        test { shown = it.notifyNewEpisodes.value }
+        return shown
+    }
+
+    @Test
+    fun `the bell is on unless the series is muted`() {
+        val on = NotificationSettingsResponse(
+            enabled = true,
+            registeredDevices = 1,
+            series = emptyList(),
+            reachable = listOf(NotificationSettingsResponse.Reachable.ANDROID),
+        )
+        assertEquals(true, bell(on))
+    }
+
+    @Test
+    fun `there is no bell while nothing could ring`() {
+        val off = NotificationSettingsResponse(enabled = false, registeredDevices = 1, series = emptyList(),
+            reachable = listOf(NotificationSettingsResponse.Reachable.ANDROID))
+        assertNull(bell(off))
+    }
+
+    @Test
+    fun `there is no bell while the server cannot send to Android`() {
+        val unreachable = NotificationSettingsResponse(enabled = true, registeredDevices = 0, series = emptyList(),
+            reachable = listOf(NotificationSettingsResponse.Reachable.IOS))
+        assertNull(bell(unreachable))
+        assertNull(bell(unreachable.copy(reachable = null)))
+    }
 
     // MARK: - At the touch
 

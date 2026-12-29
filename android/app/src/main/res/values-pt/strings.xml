@@ -373,6 +373,8 @@
     <string name="notifications_new_episodes">Novos episódios</string>
     <string name="notifications_new_episodes_detail">Receba um aviso quando for ao ar um novo episódio de uma série que você está assistindo.</string>
     <string name="notifications_permission_needed">O Android ainda não permite que o Watch Guru envie notificações, então isto fica desativado até você permitir.</string>
+    <string name="notifications_card_title">Saiba quando saem novos episódios</string>
+    <string name="notifications_card_message">O Watch Guru pode avisar quando for ao ar um novo episódio de uma série que você está assistindo.</string>
     <string name="action_allow_notifications">Permitir notificações</string>
     <string name="notifications_no_devices">Este dispositivo ainda não está registrado para notificações, então nada pode chegar nele.</string>
     <string name="notifications_series_detail">Estas séries não vão avisar você. Silencie uma série na própria página dela; reative aqui para tirar o silêncio.</string>
