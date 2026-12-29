@@ -84,12 +84,23 @@ public class WatchlistService {
      */
     @Transactional
     public WatchlistItem add(Long userId, TitleType titleType, long providerId, WatchStatus status) {
+        return addOrFind(userId, titleType, providerId, status).item();
+    }
+
+    /** An entry, and whether this call made it or it was there already. */
+    public record Added(WatchlistItem item, boolean created) {
+    }
+
+    /** {@link #add}, for a caller that may take the entry back out and must not take somebody else's. */
+    @Transactional
+    public Added addOrFind(Long userId, TitleType titleType, long providerId, WatchStatus status) {
         AppUser user = requireUser(userId);
         Title title = catalog.importTitle(titleType, providerId);
         items.lockPlace(userId, title.getId());
 
         return items.findByUserIdAndTitleId(userId, title.getId())
-                .orElseGet(() -> items.save(new WatchlistItem(user, title, status)));
+                .map(there -> new Added(there, false))
+                .orElseGet(() -> new Added(items.save(new WatchlistItem(user, title, status)), true));
     }
 
     /**
@@ -400,7 +411,7 @@ public class WatchlistService {
      * Committed, where a statement sees what was committed while the one
      * before it waited.
      *
-     * <p>Marks, syncs and imports already wait for each other in
+     * <p>Marks, unmarks, syncs and imports already wait for each other in
      * {@link WatchlistItemRepository#lockPlace}; this lock is against what
      * changes an entry without it, such as setting its status.
      *
@@ -514,6 +525,7 @@ public class WatchlistService {
         Title title = titles.findById(titleId)
                 .filter(t -> t.getTitleType() == TitleType.TV_SERIES)
                 .orElseThrow(() -> NotFoundException.of("Series", titleId));
+        items.lockPlace(userId, titleId);
         Set<Long> alreadyWatched = episodeWatches.findWatchedEpisodeIdSet(userId, titleId);
         int newlyMarked = 0;
         int skipped = 0;
@@ -545,7 +557,15 @@ public class WatchlistService {
      */
     @Transactional
     public WatchlistItem markWatched(Long userId, Long itemId) {
-        WatchlistItem item = updateStatus(userId, itemId, WatchStatus.COMPLETED);
+        WatchlistItem item = requireItem(userId, itemId);
+        // In turn with a sync of the same series (#499), and then on the
+        // entry as it is: it was read before the wait.
+        items.lockPlace(userId, item.getTitle().getId());
+        if (!inTurn(item)) {
+            throw NotFoundException.of("Watchlist item", itemId);
+        }
+        item.transitionTo(WatchStatus.COMPLETED);
+        items.save(item);
         if (item.getTitle().getTitleType() == TitleType.TV_SERIES) {
             markSeriesWatched(userId, item.getTitle().getId());
         }
@@ -620,6 +640,7 @@ public class WatchlistService {
         Episode episode = episodes.findById(episodeId)
                 .orElseThrow(() -> NotFoundException.of("Episode", episodeId));
 
+        items.lockPlace(userId, episode.getTitle().getId());
         EpisodeWatch watch = episodeWatches.findByUserIdAndEpisodeId(userId, episodeId).orElse(null);
         List<WatchEvent> events = watchEvents.findByUserIdAndEpisodeId(userId, episodeId);
 
@@ -662,6 +683,7 @@ public class WatchlistService {
 
         Episode episode = event.getEpisode();
         Title title = event.getTitle();
+        items.lockPlace(userId, title.getId());
         watchEvents.delete(event);
         // So no sync brings this viewing back (#187). Marks the whole episode
         // or film: older viewings of it a sync has not brought yet stay out too.

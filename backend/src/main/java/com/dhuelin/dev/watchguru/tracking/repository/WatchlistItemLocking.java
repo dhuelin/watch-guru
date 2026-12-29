@@ -42,9 +42,11 @@ public interface WatchlistItemLocking {
      * it a tap and a sync of a new series both found no entry and both made
      * one, and the loser took its viewing with it.
      *
-     * <p>The first lock a writer takes, before it reads or writes anything
-     * about the title, and before the entry's row lock. Taking it again in
-     * the same transaction does nothing.
+     * <p>The first lock a writer takes, before it reads or writes what this
+     * person has of the title, and before the entry's row lock. Only adding a
+     * title comes after something else: the title itself may have been brought
+     * up to date in the same transaction. Taking it again in one transaction
+     * waits for nobody, but it writes what is pending first, like any query.
      */
     void lockPlace(Long userId, Long titleId);
 }

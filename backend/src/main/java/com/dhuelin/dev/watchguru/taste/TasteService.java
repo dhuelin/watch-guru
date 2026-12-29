@@ -268,7 +268,9 @@ public class TasteService {
                     .filter(i -> i.getTitle().getTitleType() == type)
                     .findFirst().orElse(null);
             if (existing == null) {
-                createdItemId = watchlist.add(userId, type, tmdbId, status).getId();
+                WatchlistService.Added added = watchlist.addOrFind(userId, type, tmdbId, status);
+                // Made by a sync a moment ago: not this deck's to take out again.
+                createdItemId = added.created() ? added.item().getId() : null;
             } else if (existing.getId().equals(createdItemId) && existing.getStatus() != status) {
                 // Changed their mind on a card this deck added: follow it.
                 watchlist.updateStatus(userId, existing.getId(), status);

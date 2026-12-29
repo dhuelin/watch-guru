@@ -15,8 +15,11 @@ import com.dhuelin.dev.watchguru.imports.service.ImportWriter;
 import com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository;
 import com.dhuelin.dev.watchguru.streaming.service.StreamingWatchWriter;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
+import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +64,7 @@ class OneLibraryEntryTest {
     @Autowired private EpisodeRepository episodes;
     @Autowired private EpisodeWatchRepository episodeWatches;
     @Autowired private WatchlistItemRepository items;
+    @Autowired private WatchEventRepository watchEvents;
 
     private AppUser user;
 
@@ -171,6 +175,24 @@ class OneLibraryEntryTest {
 
     @Test
     @Timeout(60)
+    @DisplayName("a series set to Watched beside a sync of one of its episodes: both go through, and it ends Watched")
+    void setToWatchedBesideASync() {
+        for (int round = 0; round < ROUNDS; round++) {
+            List<Episode> all = series();
+            Title title = all.getFirst().getTitle();
+            Long entry = items.save(new WatchlistItem(user, title, WatchStatus.WATCHING)).getId();
+            assertThat(together(
+                    () -> watchlist.markWatched(user.getId(), entry),
+                    () -> synced("plex", all.get(1), Instant.now().minus(1, ChronoUnit.HOURS))))
+                    .as("round %d", round).isEmpty();
+            hasWatched(round, all.getFirst(), 3);
+            assertThat(watchEvents.findByUserIdAndEpisodeId(user.getId(), all.get(1).getId())).hasSize(1);
+            assertThat(items.findById(entry).orElseThrow().getStatus()).isEqualTo(WatchStatus.COMPLETED);
+        }
+    }
+
+    @Test
+    @Timeout(60)
     @DisplayName("a film added by hand beside a sync of its viewing: one entry, and neither fails")
     void addBesideASync() {
         for (int round = 0; round < ROUNDS; round++) {
@@ -184,7 +206,7 @@ class OneLibraryEntryTest {
             Long trakt = services.findBySlug("trakt").orElseThrow().getId();
             assertThat(together(
                     () -> watchlist.add(user.getId(), TitleType.MOVIE, id,
-                            com.dhuelin.dev.watchguru.tracking.domain.WatchStatus.WATCHLIST),
+                            WatchStatus.WATCHLIST),
                     () -> sync.write(user, viewing, trakt, Instant.now())))
                     .as("round %d", round).isEmpty();
             assertThat(items.findByUserIdAndTitleId(user.getId(), saved.getId())).as("round %d", round).isPresent();

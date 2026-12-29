@@ -192,8 +192,8 @@ public class MediaServerWebhookService {
             return written ? Outcome.RECORDED : Outcome.UNMATCHED;
         } catch (DataIntegrityViolationException e) {
             if (!DatabaseTrouble.isRecordedViewing(e)) {
-                // Not known to be recorded: the server is told it failed, and
-                // most send it again.
+                // Not known to be recorded: shown on the link as failed,
+                // rather than passed off as a repeat.
                 throw e;
             }
             // The unique index on (user, origin, origin_ref) fired: this
