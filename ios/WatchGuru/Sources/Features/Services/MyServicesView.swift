@@ -3,9 +3,10 @@ import WatchGuruAPI
 
 /// Which services the user pays for.
 ///
-/// A flat list of toggles rather than a search field: there are a few dozen
-/// services in a region, not a few thousand, and a list you can scan beats a
-/// box you have to guess the spelling into.
+/// The services of the user's country (#537): the most popular there first,
+/// then all of them A to Z, and a search field, as Settings does for long
+/// lists. A country can still carry sixty services, and the one you pay for
+/// should be a few letters away rather than a long scroll.
 ///
 /// Saved on every tap rather than behind a Save button. There is nothing to
 /// validate and nothing to undo — the only effect is the order of a list on
@@ -19,6 +20,7 @@ struct MyServicesView: View {
 
     @Environment(Session.self) private var session
     @State private var state: ViewState<[StreamingServiceResponse]> = .loading
+    @State private var query = ""
 
     var body: some View {
         Group {
@@ -44,23 +46,46 @@ struct MyServicesView: View {
     }
 
     private func list(_ services: [StreamingServiceResponse]) -> some View {
-        List {
-            Section {
-                ForEach(services, id: \.id) { service in
-                    Toggle(isOn: Binding(
-                        get: { session.myServices.selected.contains(service.id) },
-                        set: { _ in toggle(service.id) }
-                    )) {
-                        // The name alone. The only artwork type here is sized
-                        // for a 2:3 poster, and a service logo is roughly
-                        // square — it would come out stretched. Several of the
-                        // seeded services carry no logo at all.
-                        Text(service.name)
+        // Chosen services the country lacks come after its list, so never
+        // reach the head.
+        let popular = MyServices.popular(services)
+        let all = MyServices.alphabetical(services)
+        let hits = MyServices.matching(all, query)
+        return List {
+            if query.isEmpty {
+                if !popular.isEmpty {
+                    Section("Popular") {
+                        ForEach(popular, id: \.id, content: row)
                     }
                 }
-            } footer: {
-                Text("Tell us what you subscribe to and those services are listed first when you look at a title. Nothing is hidden either way.")
+                Section {
+                    ForEach(all, id: \.id, content: row)
+                } header: {
+                    Text("All services")
+                } footer: {
+                    Text("Tell us what you subscribe to and those services are listed first when you look at a title. Nothing is hidden either way.")
+                }
+            } else {
+                ForEach(hits, id: \.id, content: row)
             }
+        }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search services")
+        .overlay {
+            if !query.isEmpty && hits.isEmpty {
+                ContentUnavailableView.search(text: query)
+            }
+        }
+    }
+
+    private func row(_ service: StreamingServiceResponse) -> some View {
+        Toggle(isOn: Binding(
+            get: { session.myServices.selected.contains(service.id) },
+            set: { _ in toggle(service.id) }
+        )) {
+            // The name alone. The only artwork type here is sized for a 2:3
+            // poster, and a service logo is roughly square — it would come
+            // out stretched. Several of the seeded services carry no logo.
+            Text(service.name)
         }
     }
 
@@ -78,9 +103,16 @@ struct MyServicesView: View {
     private func load() async {
         if case .content = state { return }
         do {
-            let services = try await session.client.streamingServices()
-            let sorted = MyServices.pickable(services)
-            state = sorted.isEmpty ? .empty : .content(sorted)
+            var pickable = MyServices.pickable(try await session.client.streamingServices())
+            let chosen = session.myServices.selected
+            if !chosen.isSubset(of: Set(pickable.map(\.id))) {
+                // Only when a chosen service is missing, and never fatal: the
+                // list itself loaded, and is worth showing on its own.
+                if let every = try? await session.client.everyStreamingService() {
+                    pickable = MyServices.withChosen(pickable, chosen: chosen, every: every)
+                }
+            }
+            state = pickable.isEmpty ? .empty : .content(pickable)
         } catch {
             state = .failed(error)
         }

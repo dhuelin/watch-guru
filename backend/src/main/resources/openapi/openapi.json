@@ -1416,6 +1416,27 @@
         "tags" : [ "trakt-controller" ]
       }
     },
+    "/api/v1/me/streaming-services" : {
+      "get" : {
+        "operationId" : "listMyStreamingServices",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/StreamingServiceResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "streaming-controller" ]
+      }
+    },
     "/api/v1/me/taste" : {
       "get" : {
         "operationId" : "getTasteProfile",
