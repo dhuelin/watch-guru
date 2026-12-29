@@ -131,37 +131,54 @@ private struct SeasonSummary: View {
     @State private var confirmingUnmark = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(subtitle)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            if TitleDetailModel.canMarkSeason(season) {
-                Button(action: markSeason) {
-                    Label("Mark season watched", systemImage: "checkmark.circle")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(minHeight: 44)
-                }
-                .buttonStyle(.borderless)
-            } else if season.episodes.contains(where: \.watched) {
-                // Quieter than the mark: it is there for the day it is needed.
-                Button { confirmingUnmark = true } label: {
-                    Text("Mark season unwatched")
-                        .font(.subheadline)
-                        .frame(minHeight: 44)
-                }
-                .buttonStyle(.borderless)
-                .tint(Color.secondary)
-                .confirmationDialog(
-                    unmarkQuestion, isPresented: $confirmingUnmark, titleVisibility: .visible
-                ) {
-                    Button("Mark unwatched", role: .destructive, action: unmarkSeason)
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("This also removes them from your history. It cannot be undone.")
-                }
+        // The button goes under the count when the two do not fit side by
+        // side, in German or at a large text size.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                count.lineLimit(1)
+                Spacer(minLength: 0)
+                action.lineLimit(1)
             }
+            VStack(alignment: .leading, spacing: 0) {
+                count
+                action
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        // Here rather than on the button, which moves when the text grows.
+        .confirmationDialog(
+            unmarkQuestion, isPresented: $confirmingUnmark, titleVisibility: .visible
+        ) {
+            Button("Mark unwatched", role: .destructive, action: unmarkSeason)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The viewings go from your history, with your ratings and notes. This cannot be undone.")
+        }
+    }
+
+    private var count: some View {
+        Text(subtitle)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private var action: some View {
+        if TitleDetailModel.canMarkSeason(season) {
+            Button(action: markSeason) {
+                Label("Mark season watched", systemImage: "checkmark.circle")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+        } else if season.episodes.contains(where: \.watched) {
+            // Quieter than the mark: it is there for the day it is needed.
+            Button { confirmingUnmark = true } label: {
+                Text("Mark season unwatched")
+                    .font(.subheadline)
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .tint(Color.secondary)
         }
     }
 

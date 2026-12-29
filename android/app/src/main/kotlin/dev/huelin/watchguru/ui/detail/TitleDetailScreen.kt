@@ -157,17 +157,15 @@ fun TitleDetailScreen(
     val undoLabel = stringResource(R.string.action_undo)
     LaunchedEffect(marked) {
         val offer = marked ?: return@LaunchedEffect
-        try {
-            val result = snackbar.showSnackbar(
-                message = markedMessage.orEmpty(),
-                actionLabel = undoLabel,
-                withDismissAction = true,
-                duration = SnackbarDuration.Long,
-            )
-            if (result == SnackbarResult.ActionPerformed) viewModel.undo(offer)
-        } finally {
-            viewModel.undoShown(offer)
-        }
+        val result = snackbar.showSnackbar(
+            message = markedMessage.orEmpty(),
+            actionLabel = undoLabel,
+            withDismissAction = true,
+            duration = SnackbarDuration.Long,
+        )
+        // Only once it has been read or used, not when the screen went away
+        // under it (turned, unfolded): the offer comes back with the screen.
+        if (result == SnackbarResult.ActionPerformed) viewModel.undo(offer) else viewModel.undoShown(offer)
     }
 
     RefusedSnackbar(refused, snackbar, onTold = viewModel::refusalShown)
@@ -267,7 +265,9 @@ fun TitleDetailScreen(
                 onDismissFilmLog = viewModel::clearFilmLog,
                 onAddToLibrary = { viewModel.addToLibrary(state.value) },
                 onStatus = { itemId, status ->
-                    if (status == UpdateWatchlistItem.Status.COMPLETED && viewModel.episodesLeft() > 1) {
+                    // Asked without a number while that is not known.
+                    val left = viewModel.episodesLeft()
+                    if (status == UpdateWatchlistItem.Status.COMPLETED && (left == null || left > 1)) {
                         askWatched = itemId
                     } else {
                         viewModel.setStatus(itemId, status)

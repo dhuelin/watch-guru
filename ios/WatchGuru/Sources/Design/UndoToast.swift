@@ -82,9 +82,10 @@ final class UndoCenter {
         // would take away the word about the one that was not, and its Retry
         // (#414). Shake still undoes this one.
         if current?.retry == nil {
-            AccessibilityNotification.Announcement(
-                String(localized: "\(message). Undo is available.")
-            ).post()
+            var spoken = AttributedString(String(localized: "\(message). Undo is available."))
+            // VoiceOver is still reading the button that was pressed.
+            spoken.accessibilitySpeechAnnouncementPriority = .high
+            AccessibilityNotification.Announcement(spoken).post()
             show(offer)
         }
         trim()

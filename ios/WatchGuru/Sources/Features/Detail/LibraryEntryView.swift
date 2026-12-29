@@ -17,7 +17,7 @@ struct LibraryEntryView: View {
     /// gives the entry the id a status or a rating is written to.
     let adding: TitleDetailModel.Adding
     /// How many episodes "Watched" would tick (#168): none for a film.
-    let episodesLeft: Int
+    let episodesLeft: Int?
     let add: () -> Void
     let setStatus: (Int64, UpdateWatchlistItem.Status) -> Void
     let setRating: (Int64, Int?) -> Void
@@ -124,7 +124,8 @@ struct LibraryEntryView: View {
             get: { UpdateWatchlistItem.Status(rawValue: entry.status.rawValue) ?? .watchlist },
             set: { status in
                 // The menu shows what the entry says, so Cancel needs nothing.
-                guard status == .completed, episodesLeft > 1 else {
+                // Asked without a number while that is not known.
+                guard status == .completed, episodesLeft.map({ $0 > 1 }) ?? true else {
                     setStatus(entry.itemId, status)
                     return
                 }

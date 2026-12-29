@@ -484,8 +484,14 @@ change hundreds of episodes and lose the place somebody had reached, so:
   without a number.
 - **On the title screen an Undo follows**, for the series, a season and "Mark
   all up to here". It unticks exactly what the tap ticked, and puts the status
-  back unless another one was chosen since. In the Library and in Search the
+  back unless another one was chosen since: a series on hold is on hold again.
+  A Watched series with new episodes ends as Watching, since Watched would
+  tick them again. In the Library and in Search the
   question is the protection; they do not know which episodes were ticked.
+- **It is one change on its way.** All of it goes to the server in one turn,
+  so what is tapped while the Undo is running comes after it.
+- **Before the episodes have been read** the title screen asks without a
+  number, and there is no Undo: it does not know what would be ticked.
 - **On Android the offer to mark what came before takes the place of the
   Undo**: one snackbar, one question.
 - **"Mark season unwatched" is the way back later**, on a season with nothing

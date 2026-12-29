@@ -196,6 +196,12 @@ class TitleDetailViewModel @Inject constructor(
     /** How often a status and a rating have been accepted, by kind. */
     private val choices = mutableMapOf<KClass<out TitleChange>, Int>()
 
+    /**
+     * How often a status has been asked for here, from the tap on: an undo
+     * does not go over one chosen since, on its way or not (#415).
+     */
+    private var statusesAsked = 0
+
     private enum class Read { NOTHING, WATCHED, EVERYTHING }
 
     init {
@@ -531,11 +537,13 @@ class TitleDetailViewModel @Inject constructor(
         val ticking = _seasons.value?.seasons.orEmpty().let { all ->
             all.flatMap { it.episodes }.firstOrNull { it.id == episodeId }?.let { unwatchedUpTo(it, all) }.orEmpty()
         }
+        val before = statusNow
+        val asked = statusesAsked
         viewModelScope.launch {
             val written = make(TitleChange.UpTo(episodeId), owes = Read.WATCHED, retry = { markUpTo(episodeId) }) {
                 offline.markWatchedUpTo(episodeId, titleId)
             }
-            if (written !is OfflineRepository.Written.Failed) offerUndo(ticking)
+            if (written !is OfflineRepository.Written.Failed) offerUndo(ticking, before, asked)
         }
     }
 
@@ -554,7 +562,9 @@ class TitleDetailViewModel @Inject constructor(
         _catchUpOffer.value = null
         val first = season.episodes.filter { it.aired }.minByOrNull { it.episodeNumber }
         val earlier = first?.let { earlierUnwatched(it, all) } ?: 0
-        val ticking = season.episodes.filter { it.aired && !it.watched }.map { it.id }
+        val ticking = season.episodes.filter { it.aired && !it.watched }.sortedBy { it.episodeNumber }.map { it.id }
+        val before = statusNow
+        val asked = statusesAsked
         viewModelScope.launch {
             val written = make(
                 TitleChange.Season(seasonNumber),
@@ -566,7 +576,7 @@ class TitleDetailViewModel @Inject constructor(
                 _marked.value = null
                 _catchUpOffer.value = CatchUpOffer(episodeId = first.id, code = first.code, earlier = earlier)
             } else {
-                offerUndo(ticking)
+                offerUndo(ticking, before, asked)
             }
         }
     }
@@ -582,24 +592,32 @@ class TitleDetailViewModel @Inject constructor(
         val season = _seasons.value?.seasons.orEmpty().firstOrNull { it.seasonNumber == seasonNumber } ?: return
         _catchUpOffer.value = null
         _marked.value = null
-        takeBack(untick(season.episodes.filter { it.watched }.map { it.id }), counted = true)
+        takeBack(
+            season.episodes.filter { it.watched }.sortedBy { it.episodeNumber }.map { it.id },
+            status = null,
+            usage = UsageEvent.EPISODE_UNWATCHED,
+        )
     }
 
-    private fun offerUndo(ids: List<Long>, status: LibraryEntry.Status? = null) {
+    /**
+     * @param before what the library entry said, which the marks may have moved
+     * @param asked [statusesAsked] by then
+     */
+    private fun offerUndo(ids: List<Long>, before: LibraryEntry.Status?, asked: Int) {
         if (ids.isEmpty()) return
-        _marked.value = Marked(ids, _title.value.contentOrNull()?.primaryTitle.orEmpty(), status)
+        _marked.value = Marked(ids, _title.value.contentOrNull()?.primaryTitle.orEmpty(), before, asked)
     }
+
+    /** What the library entry says, before a change that may move it. */
+    private val statusNow: LibraryEntry.Status? get() = _title.value.contentOrNull()?.library?.status
 
     /** Takes back what [marked] did, and nothing that was there before. */
     fun undo(marked: Marked) {
         undoShown(marked)
-        // Not over a status chosen since. And not Watched, for a series that
-        // had new episodes: that would tick them all again.
-        val status = marked.status?.takeIf {
-            it != LibraryEntry.Status.COMPLETED &&
-                _title.value.contentOrNull()?.library?.status == LibraryEntry.Status.COMPLETED
-        }
-        takeBack(untick(marked.ids) + listOfNotNull(status?.let(TitleChange::Status)), counted = false)
+        // Not Watched, for a series that had new episodes: the server takes
+        // that for all of them and would tick them again.
+        val status = marked.status?.takeIf { it != LibraryEntry.Status.COMPLETED }
+        takeBack(marked.ids, status, marked.asked)
     }
 
     /** The Undo has had its time, or was used. */
@@ -607,38 +625,43 @@ class TitleDetailViewModel @Inject constructor(
         if (_marked.value === marked) _marked.value = null
     }
 
-    /** From the last one back, so that what comes next is guessed right all along. */
-    private fun untick(ids: List<Long>) = ids.asReversed().map { TitleChange.Episode(it, watched = false) }
-
     /**
-     * Makes several changes that are one to the user: all on screen at once,
-     * then one after the other on the server, which has no call for them
-     * together. One refusal ends it, and Retry goes on from there.
+     * Unticks several episodes, and puts a status back: all on screen at
+     * once, and one change on its way to the server, so that what is tapped
+     * next comes after all of it.
+     *
+     * @param ids in the order they aired. Taken back from the last one, so
+     *   that what comes next is guessed right.
+     * @param status not put back over one asked for since, [asked] says
+     * @param usage for an unwatching, which an undo of a mark is not
      */
-    private fun takeBack(changes: List<TitleChange>, counted: Boolean) {
+    private fun takeBack(
+        ids: List<Long>,
+        status: LibraryEntry.Status?,
+        asked: Int = 0,
+        usage: UsageEvent? = null,
+    ) {
+        val entry = _title.value.contentOrNull()?.library?.itemId
+        val back = status?.takeIf { entry != null && asked == statusesAsked }
+        val changes = ids.asReversed().map { TitleChange.Episode(it, watched = false) } +
+            listOfNotNull(back?.let(TitleChange::Status))
         if (changes.isEmpty()) return
         underway += changes
         show()
         viewModelScope.launch {
-            for ((index, change) in changes.withIndex()) {
-                val written = when (change) {
-                    is TitleChange.Episode -> offline.unmarkEpisode(change.episodeId, counted)
-                    is TitleChange.Status -> _title.value.contentOrNull()?.library?.itemId?.let {
-                        offline.updateLibraryItem(
-                            it, UpdateWatchlistItem(status = UpdateWatchlistItem.Status.valueOf(change.status.name)),
-                        )
-                    } ?: OfflineRepository.Written.Sent
-                    else -> error("not a change that is taken back: $change")
-                }
-                if (written is OfflineRepository.Written.Failed) {
-                    val left = changes.drop(index)
-                    left.forEach { underway.remove(it) }
-                    refuse(Refused { takeBack(left, counted) })
-                    break
-                }
-                underway.remove(change)
-                kept = kept + change
+            val (done, written) = offline.takeBack(
+                ids.asReversed(),
+                status = back?.let { entry!! to UpdateWatchlistItem.Status.valueOf(it.name) },
+                usage = usage,
+            )
+            changes.forEach { underway.remove(it) }
+            if (done > 0) {
+                kept = kept + changes.take(done)
                 untold = true
+            }
+            if (written is OfflineRepository.Written.Failed) {
+                val left = ids.dropLast(done)
+                refuse(Refused { takeBack(left, status, asked, usage) })
             }
             waits = said?.changesIn(offline.waiting()).orEmpty().isNotEmpty()
             show()
@@ -649,10 +672,12 @@ class TitleDetailViewModel @Inject constructor(
 
     /**
      * How many episodes "Watched" for the whole series would tick (#415):
-     * the aired ones of the main run that are left.
+     * the aired ones of the main run that are left. None for a film, and null
+     * while neither the episodes nor the count of a series has been read.
      */
-    fun episodesLeft(): Int {
-        val seasons = _seasons.value ?: return _progress.value?.let { it.airedEpisodes - it.watchedEpisodes } ?: 0
+    fun episodesLeft(): Int? {
+        if (_title.value.contentOrNull()?.titleType != TitleResponse.TitleType.TV_SERIES) return 0
+        val seasons = _seasons.value ?: return _progress.value?.let { it.airedEpisodes - it.watchedEpisodes }
         return unwatchedMainRun(seasons.seasons).size
     }
 
@@ -727,7 +752,9 @@ class TitleDetailViewModel @Inject constructor(
      * screen asks first, and an Undo follows that puts back both (#415).
      */
     fun setStatus(itemId: Long, status: UpdateWatchlistItem.Status) {
-        val before = _title.value.contentOrNull()?.library?.status
+        // One snackbar, one question: this answers what was offered before.
+        _catchUpOffer.value = null
+        val before = statusNow
         val ticking = when (status) {
             UpdateWatchlistItem.Status.COMPLETED -> unwatchedMainRun(_seasons.value?.seasons.orEmpty()).map { it.id }
             else -> emptyList()
@@ -736,7 +763,7 @@ class TitleDetailViewModel @Inject constructor(
             itemId,
             UpdateWatchlistItem(status = status),
             TitleChange.Status(LibraryEntry.Status.valueOf(status.name)),
-        ) { offerUndo(ticking, before) }
+        ) { asked -> offerUndo(ticking, before, asked) }
     }
 
     /**
@@ -771,14 +798,16 @@ class TitleDetailViewModel @Inject constructor(
         itemId: Long,
         update: UpdateWatchlistItem,
         change: TitleChange,
-        then: () -> Unit = {},
+        then: (asked: Int) -> Unit = {},
     ) {
+        if (change is TitleChange.Status) statusesAsked += 1
+        val asked = statusesAsked
         val type = _title.value.contentOrNull()?.let { UsageEvent.MediaType.of(it.titleType.value) }
         viewModelScope.launch {
             val written = make(change, owes = Read.EVERYTHING, retry = { updateEntry(itemId, update, change, then) }) {
                 offline.updateLibraryItem(itemId, update, type, UsageEvent.AddSource.DETAILS)
             }
-            if (written !is OfflineRepository.Written.Failed) then()
+            if (written !is OfflineRepository.Written.Failed) then(asked)
         }
     }
 
@@ -961,9 +990,11 @@ class TitleDetailViewModel @Inject constructor(
     /**
      * Episodes ticked together. Not a data class: two alike are still two.
      *
-     * @param status what the library entry said before, if that was changed too
+     * @param ids in the order they aired
+     * @param status what the library entry said before, if there was one
+     * @param asked how often a status had been asked for by then
      */
-    class Marked(val ids: List<Long>, val title: String, val status: LibraryEntry.Status? = null)
+    class Marked(val ids: List<Long>, val title: String, val status: LibraryEntry.Status?, val asked: Int)
 
     companion object {
         /**

@@ -11,6 +11,7 @@ import dev.huelin.watchguru.api.models.BulkMarkResponse
 import dev.huelin.watchguru.api.models.LibraryEntry
 import dev.huelin.watchguru.api.models.LogEpisodeWatched
 import dev.huelin.watchguru.api.models.MarkSeasonWatched
+import dev.huelin.watchguru.api.models.MarkWatchedUpTo
 import dev.huelin.watchguru.api.models.SeasonsResponse
 import dev.huelin.watchguru.api.models.TitleProgress
 import dev.huelin.watchguru.api.models.TitleResponse
@@ -142,6 +143,7 @@ class TitleDetailViewModelTest {
         override suspend fun logEpisodeWatched(logEpisodeWatched: LogEpisodeWatched): Response<WatchEventResponse> =
             change("mark ${logEpisodeWatched.episodeId}") {
                 watched += logEpisodeWatched.episodeId
+                marksMoveStatus()
                 WatchEventResponse(
                     id = 1,
                     primaryTitle = "Severance",
@@ -152,11 +154,33 @@ class TitleDetailViewModelTest {
             }
 
         override suspend fun unmarkEpisode(episodeId: Long): Response<Unit> =
-            change("unmark $episodeId") { watched -= episodeId }
+            change("unmark $episodeId") {
+                watched -= episodeId
+                // Unticking never brings a series back to On hold or Dropped,
+                // nor takes it from there.
+                if (status != LibraryEntry.Status.ON_HOLD && status != LibraryEntry.Status.DROPPED && status != null) {
+                    status = when {
+                        watched.isEmpty() -> LibraryEntry.Status.WATCHLIST
+                        watched.containsAll(AIRED) -> LibraryEntry.Status.COMPLETED
+                        else -> LibraryEntry.Status.WATCHING
+                    }
+                }
+            }
+
+        override suspend fun markWatchedUpTo(markWatchedUpTo: MarkWatchedUpTo): Response<BulkMarkResponse> =
+            change("up to ${markWatchedUpTo.episodeId}") {
+                watched += AIRED.takeWhile { it != markWatchedUpTo.episodeId } + markWatchedUpTo.episodeId
+                marksMoveStatus()
+                BulkMarkResponse(
+                    airedEpisodes = 5, alreadyWatched = 0, newlyMarked = 0,
+                    titleId = TitlePageTest.TITLE, watchedEpisodes = watched.size,
+                )
+            }
 
         override suspend fun markSeasonWatched(markSeasonWatched: MarkSeasonWatched): Response<BulkMarkResponse> =
             change("season ${markSeasonWatched.seasonNumber}") {
                 watched += if (markSeasonWatched.seasonNumber == 1) setOf(101L, 102L, 103L) else setOf(201L, 202L)
+                marksMoveStatus()
                 BulkMarkResponse(
                     airedEpisodes = 5, alreadyWatched = 0, newlyMarked = 0,
                     titleId = TitlePageTest.TITLE, watchedEpisodes = watched.size,
@@ -165,6 +189,11 @@ class TitleDetailViewModelTest {
 
         override suspend fun getStats(months: Int?, period: WatchHistoryControllerApi.PeriodGetStats?) =
             throw IOException("not asked here")
+    }
+
+    /** A mark by hand takes a series on, wherever it was (advanceSeriesStatus). */
+    private fun marksMoveStatus() {
+        status = if (watched.containsAll(AIRED)) LibraryEntry.Status.COMPLETED else LibraryEntry.Status.WATCHING
     }
 
     private val notifications = object : NotificationControllerApi by unused<NotificationControllerApi>() {
@@ -582,6 +611,132 @@ class TitleDetailViewModelTest {
         assertEquals(emptySet<Long>(), screen.ticked)
     }
 
+    /** Watched by mistake and taken back, with the server busy on the first of it. */
+    private fun whileTakenBack(then: (TitleDetailViewModel) -> Unit) = test { screen ->
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.COMPLETED)
+        advanceUntilIdle()
+        calls.clear()
+        held = CompletableDeferred()
+        screen.undo(checkNotNull(screen.marked.value))
+        runCurrent()
+        then(screen)
+        runCurrent()
+        held?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(
+            listOf("unmark 202", "unmark 201", "unmark 103", "unmark 102", "status WATCHING"),
+            calls.take(5),
+        )
+    }
+
+    @Test
+    fun `an episode ticked while the undo is on its way stays ticked`() {
+        whileTakenBack { it.toggleEpisode(102, currentlyWatched = false) }
+        assertEquals(setOf(101L, 102L), watched)
+    }
+
+    @Test
+    fun `so does the one from the big button`() {
+        whileTakenBack { it.markNextEpisodeWatched() }
+        assertEquals(setOf(101L, 102L), watched)
+    }
+
+    @Test
+    fun `a status chosen while the undo is on its way holds`() {
+        whileTakenBack { it.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.ON_HOLD) }
+        assertEquals(setOf(101L), watched)
+        assertEquals(LibraryEntry.Status.ON_HOLD, status)
+    }
+
+    @Test
+    fun `an undo does not go over a status that is still on its way`() = test { screen ->
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.COMPLETED)
+        advanceUntilIdle()
+        held = CompletableDeferred()
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.DROPPED)
+        runCurrent()
+        screen.undo(checkNotNull(screen.marked.value))
+        runCurrent()
+        held?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(LibraryEntry.Status.DROPPED, status)
+        assertEquals(setOf(101L), watched)
+    }
+
+    @Test
+    fun `an undo puts On hold back after a season and after all up to here`() {
+        status = LibraryEntry.Status.ON_HOLD
+        test { screen ->
+            screen.markSeason(1)
+            advanceUntilIdle()
+            assertEquals(LibraryEntry.Status.WATCHING, status)
+            screen.undo(checkNotNull(screen.marked.value))
+            advanceUntilIdle()
+            assertEquals(LibraryEntry.Status.ON_HOLD, status)
+            assertEquals(LibraryEntry.Status.ON_HOLD, screen.entry?.status)
+
+            screen.markUpTo(201)
+            advanceUntilIdle()
+            assertEquals(listOf(102L, 103L, 201L), screen.marked.value?.ids)
+            screen.undo(checkNotNull(screen.marked.value))
+            advanceUntilIdle()
+            assertEquals(setOf(101L), watched)
+            assertEquals(LibraryEntry.Status.ON_HOLD, status)
+        }
+    }
+
+    @Test
+    fun `Retry of an undo does not go over a status chosen since`() = test { screen ->
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.COMPLETED)
+        advanceUntilIdle()
+        refusal = 422
+        refuses = { it == "status WATCHING" }
+        screen.undo(checkNotNull(screen.marked.value))
+        advanceUntilIdle()
+        val refused = checkNotNull(screen.refused.value)
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.DROPPED)
+        advanceUntilIdle()
+
+        refuses = { false }
+        refused.retry()
+        advanceUntilIdle()
+        assertEquals(LibraryEntry.Status.DROPPED, status)
+        assertEquals(setOf(101L), watched)
+    }
+
+    @Test
+    fun `an undo tells the screens behind, and the server is asked again`() = test { screen ->
+        screen.markSeason(1)
+        advanceUntilIdle()
+        val told = events.watches.value
+        calls.clear()
+        screen.undo(checkNotNull(screen.marked.value))
+        advanceUntilIdle()
+        assertTrue(events.watches.value > told)
+        assertTrue("seasons" in calls)
+        assertTrue("title" in calls)
+    }
+
+    @Test
+    fun `how many episodes are left is not guessed before they are read`() {
+        refuses = { it == "seasons" || it == "progress" }
+        test { screen -> assertNull(screen.episodesLeft()) }
+        // The count alone is enough to ask with a number.
+        refuses = { it == "seasons" }
+        test { screen -> assertEquals(4, screen.episodesLeft()) }
+    }
+
+    @Test
+    fun `Watched takes the place of the offer to mark what came before`() = test { screen ->
+        screen.toggleEpisode(201, currentlyWatched = false)
+        advanceUntilIdle()
+        assertNotNull(screen.catchUpOffer.value)
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.COMPLETED)
+        advanceUntilIdle()
+        assertNull(screen.catchUpOffer.value)
+        assertNotNull(screen.marked.value)
+    }
+
     @Test
     fun `an undo made offline shows, and is sent later`() = test { screen ->
         screen.markSeason(1)
@@ -896,6 +1051,7 @@ class TitleDetailViewModelTest {
     }
 
     private companion object {
+        val AIRED = listOf(101L, 102L, 103L, 201L, 202L)
         val NOW: OffsetDateTime = OffsetDateTime.parse("2026-01-01T12:00:00Z")
     }
 }

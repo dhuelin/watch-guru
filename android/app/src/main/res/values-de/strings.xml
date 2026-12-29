@@ -1218,8 +1218,8 @@
         <item quantity="other">%1$d Titel als gesehen markieren?</item>
     </plurals>
     <plurals name="watched_question_titles_episodes">
-        <item quantity="one">Darunter %1$d Folge, die du noch nicht markiert hast.</item>
-        <item quantity="other">Darunter %1$d Folgen, die du noch nicht markiert hast.</item>
+        <item quantity="one">Das schließt %1$d Folge ein, die du noch nicht markiert hast.</item>
+        <item quantity="other">Das schließt %1$d Folgen ein, die du noch nicht markiert hast.</item>
     </plurals>
     <plurals name="season_unwatched_question">
         <item quantity="one">%1$d Folge von Staffel %2$d als ungesehen markieren?</item>
@@ -1232,7 +1232,7 @@
     <string name="watched_question_series">Alle Folgen von %1$s als gesehen markieren?</string>
     <string name="watched_question_titles_series">Bei einer Serie sind das alle bisher ausgestrahlten Folgen.</string>
     <string name="action_mark_season_unwatched">Staffel als ungesehen markieren</string>
-    <string name="season_unwatched_message">Sie verschwinden damit auch aus deinem Verlauf. Das lässt sich nicht rückgängig machen.</string>
+    <string name="season_unwatched_message">Damit verschwinden auch die Einträge im Verlauf, mit deinen Bewertungen und Notizen. Das lässt sich nicht rückgängig machen.</string>
     <plurals name="snackbar_marked_episodes">
         <item quantity="one">%1$d Folge von %2$s als gesehen markiert</item>
         <item quantity="other">%1$d Folgen von %2$s als gesehen markiert</item>

@@ -63,7 +63,7 @@ struct WatchedQuestion: Equatable, Sendable {
 }
 
 /// A question on screen, and what is done when it is answered with yes.
-struct WatchedRequest {
+struct WatchedRequest: Sendable {
     let question: WatchedQuestion
     let confirmed: @MainActor () -> Void
 }

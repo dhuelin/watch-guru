@@ -32229,37 +32229,37 @@
         }
       }
     },
-    "This also removes them from your history. It cannot be undone." : {
+    "The viewings go from your history, with your ratings and notes. This cannot be undone." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This also removes them from your history. It cannot be undone."
+            "value" : "The viewings go from your history, with your ratings and notes. This cannot be undone."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sie verschwinden damit auch aus deinem Verlauf. Das lässt sich nicht rückgängig machen."
+            "value" : "Damit verschwinden auch die Einträge im Verlauf, mit deinen Bewertungen und Notizen. Das lässt sich nicht rückgängig machen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "También desaparecen de tu historial. No se puede deshacer."
+            "value" : "También se borra del historial lo que viste, con tus valoraciones y notas. No se puede deshacer."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ils disparaissent aussi de votre historique. Cette action est irréversible."
+            "value" : "Les visionnages sont aussi retirés de votre historique, avec vos notes. Cette action est irréversible."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eles também saem do seu histórico. Não é possível desfazer."
+            "value" : "O que você assistiu também sai do histórico, com suas notas. Não é possível desfazer."
           }
         }
       }
@@ -38830,13 +38830,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Darunter %lld Folge, die du noch nicht markiert hast."
+                  "value" : "Das schließt %lld Folge ein, die du noch nicht markiert hast."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Darunter %lld Folgen, die du noch nicht markiert hast."
+                  "value" : "Das schließt %lld Folgen ein, die du noch nicht markiert hast."
                 }
               }
             }

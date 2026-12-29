@@ -489,6 +489,45 @@ class OfflineRepositoryTest {
     }
 
     @Test
+    fun `an episode taken back with others and marked again is a viewing of its own`() = test {
+        mark(5)
+        repository.takeBack(listOf(6, 5))
+        now = now.plusSeconds(20)
+        mark(5)
+
+        assertEquals(2, server.marks.map { it.clientRef }.distinct().size)
+    }
+
+    @Test
+    fun `what is taken back together waits together once the connection goes`() = test {
+        server.held = CompletableDeferred()
+        val together = async {
+            repository.takeBack(listOf(3, 2, 1), status = 7L to UpdateWatchlistItem.Status.ON_HOLD)
+        }
+        runCurrent()
+        // The first gets through, the second does not.
+        val first = server.held
+        server.held = CompletableDeferred()
+        first?.complete(Unit)
+        runCurrent()
+        server.dropsNext = true
+        server.held?.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(OfflineRepository.Together(4, Written.Queued), together.await())
+        assertEquals(listOf("unmark 3"), server.calls)
+        // Not the first again, and nothing sent past the one that was cut off.
+        assertEquals(
+            listOf(
+                PendingMutation.UnmarkEpisode(1, 2),
+                PendingMutation.UnmarkEpisode(2, 1),
+                PendingMutation.UpdateLibraryItem(3, 7, "ON_HOLD"),
+            ),
+            queue.pending(),
+        )
+    }
+
+    @Test
     fun `an episode marked afresh has a reference and a time of its own`() = test {
         mark(5)
         now = now.plus(Duration.ofDays(30))

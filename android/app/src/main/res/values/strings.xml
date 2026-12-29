@@ -1292,7 +1292,7 @@
     <string name="watched_question_series">Mark all episodes of %1$s watched?</string>
     <string name="watched_question_titles_series">For a series, that is every episode aired so far.</string>
     <string name="action_mark_season_unwatched">Mark season unwatched</string>
-    <string name="season_unwatched_message">This also removes them from your history. It cannot be undone.</string>
+    <string name="season_unwatched_message">The viewings go from your history, with your ratings and notes. This cannot be undone.</string>
     <plurals name="snackbar_marked_episodes">
         <item quantity="one">Marked %1$d episode of %2$s watched</item>
         <item quantity="other">Marked %1$d episodes of %2$s watched</item>

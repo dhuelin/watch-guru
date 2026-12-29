@@ -28,6 +28,19 @@ final class SeriesOnServer: @unchecked Sendable {
     }
 
     var watched: Set<Int64> { lock.withLock { watchedEpisodes } }
+    var status: LibraryEntry.Status? { lock.withLock { entry } }
+
+    /// What the viewings make of the library entry. A mark by hand takes a
+    /// series on, wherever it was; unticking leaves one that is on hold or
+    /// dropped where it is. Under the lock.
+    private func moveStatus(byMark: Bool) {
+        guard type == .tvSeries, let now = entry, byMark || (now != .onHold && now != .dropped) else { return }
+        if watchedEpisodes.isEmpty {
+            entry = .watchlist
+        } else {
+            entry = watchedEpisodes.isSuperset(of: Self.aired(in: 1, 2)) ? .completed : .watching
+        }
+    }
 
     enum Path {
         static let title = "GET /api/v1/titles/\(titleId)"
@@ -45,6 +58,10 @@ final class SeriesOnServer: @unchecked Sendable {
     /// The episode a mark is about.
     static func marked(_ request: StubServer.Request) -> Int64? {
         guard request.line == StubServer.Path.mark else { return nil }
+        return episode(in: request)
+    }
+
+    private static func episode(in request: StubServer.Request) -> Int64? {
         let fields = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any]
         return (fields?["episodeId"] as? NSNumber)?.int64Value
     }
@@ -68,14 +85,25 @@ final class SeriesOnServer: @unchecked Sendable {
                 let fields = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any]
                 if let season = (fields?["seasonNumber"] as? NSNumber)?.intValue {
                     watchedEpisodes.formUnion(Self.aired(in: season))
+                    moveStatus(byMark: true)
+                }
+                return StubServer.usual(request)
+            case StubServer.Path.upTo:
+                if let last = Self.episode(in: request) {
+                    watchedEpisodes.formUnion(Self.aired(in: 1, 2).filter { $0 <= last })
+                    moveStatus(byMark: true)
                 }
                 return StubServer.usual(request)
             case StubServer.Path.mark:
-                if let id = Self.marked(request) { watchedEpisodes.insert(id) }
+                if let id = Self.marked(request) {
+                    watchedEpisodes.insert(id)
+                    moveStatus(byMark: true)
+                }
                 return StubServer.usual(request)
             default:
                 if request.method == "DELETE", let id = Int64(request.path.split(separator: "/").last ?? "") {
                     watchedEpisodes.remove(id)
+                    moveStatus(byMark: false)
                     return .done
                 }
                 if request.path == "/api/v1/me/watchlist/\(Self.itemId)" {

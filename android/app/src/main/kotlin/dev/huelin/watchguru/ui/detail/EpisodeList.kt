@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -208,9 +209,12 @@ private fun SeasonChips(seasons: List<SeasonResponse>, selected: Int, onSelect: 
 @Composable
 private fun SeasonSummary(season: SeasonResponse, onMarkSeason: () -> Unit, onUnmarkSeason: () -> Unit) {
     val haptics = LocalHapticFeedback.current
-    Row(
+    // The button goes under the count when the two do not fit side by side,
+    // in German or at a large text size.
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             // Specials are shown but excluded from series progress, so saying
@@ -224,9 +228,7 @@ private fun SeasonSummary(season: SeasonResponse, onMarkSeason: () -> Unit, onUn
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .weight(1f)
-                .padding(vertical = 12.dp),
+            modifier = Modifier.padding(top = 12.dp, end = 8.dp, bottom = 12.dp),
         )
         if (season.episodes.any { it.aired && !it.watched }) {
             TextButton(onClick = {

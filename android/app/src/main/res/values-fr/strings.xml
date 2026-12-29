@@ -1332,7 +1332,7 @@
     <string name="watched_question_series">Marquer tous les épisodes de %1$s comme vus ?</string>
     <string name="watched_question_titles_series">Pour une série, ce sont tous les épisodes diffusés jusqu\'ici.</string>
     <string name="action_mark_season_unwatched">Marquer la saison comme non vue</string>
-    <string name="season_unwatched_message">Ils disparaissent aussi de votre historique. Cette action est irréversible.</string>
+    <string name="season_unwatched_message">Les visionnages sont aussi retirés de votre historique, avec vos notes. Cette action est irréversible.</string>
     <plurals name="snackbar_marked_episodes">
         <item quantity="one">%1$d épisode de %2$s marqué comme vu</item>
         <item quantity="many">%1$d d\'épisodes de %2$s marqués comme vus</item>
