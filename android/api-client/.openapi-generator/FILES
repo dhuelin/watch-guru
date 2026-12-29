@@ -63,6 +63,7 @@ docs/OwnSocialProfileResponse.md
 docs/PasswordCredentials.md
 docs/PasswordReset.md
 docs/PasswordResetRequest.md
+docs/PasswordSignUp.md
 docs/PlexAccountControllerApi.md
 docs/PlexAccountStatusResponse.md
 docs/PlexAuthorizationResponse.md
@@ -236,6 +237,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/OwnSocialProfileResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PasswordCredentials.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PasswordReset.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PasswordResetRequest.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/PasswordSignUp.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PlexAccountStatusResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PlexAuthorizationResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/PreviewImport.kt
@@ -376,6 +378,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/OwnSocialProfileResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PasswordCredentialsTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PasswordResetRequestTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PasswordResetTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/PasswordSignUpTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PlexAccountStatusResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PlexAuthorizationResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/PreviewImportTest.kt

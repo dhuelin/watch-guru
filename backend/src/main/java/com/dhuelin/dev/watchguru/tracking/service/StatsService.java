@@ -28,6 +28,9 @@ import java.util.Map;
 @Service
 public class StatsService {
 
+    /** The longest monthly series anybody is given: ten years. */
+    static final int MAX_MONTHS = 120;
+
     private static final int TOP_TITLE_LIMIT = 10;
     private static final Duration THIRTY_DAYS = Duration.ofDays(30);
     private static final Duration ONE_YEAR = Duration.ofDays(365);
@@ -123,7 +126,9 @@ public class StatsService {
         // exclude.
         Instant monthlyFrom = from != null
                 ? from
-                : now.minus(Duration.ofDays(31L * Math.max(monthsOfHistory, 1)));
+                // Bounded both ways: the number is the caller's, and a huge
+                // one is a date no calendar or database has.
+                : now.minus(Duration.ofDays(31L * Math.clamp(monthsOfHistory, 1, MAX_MONTHS)));
 
         // Streaks are deliberately whole-history: see distinctWatchDays.
         List<LocalDate> watchDays = events.distinctWatchDays(userId, user.getTimeZone());

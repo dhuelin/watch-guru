@@ -1,12 +1,16 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
+import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -18,35 +22,113 @@ import java.util.stream.IntStream;
  * Files part-way through being matched, held in memory between batches.
  *
  * <p>One per user: starting a second file drops the first. Gone after half an
- * hour without a request, and on a restart -- the client then gets a 404 and
- * simply uploads the file again. Never written anywhere: it is the user's own
- * file, and only for as long as the preview takes.
+ * hour without a request, and on a restart -- the client then gets a 404, and
+ * the person chooses the file again. Never written anywhere: it is the user's
+ * own file, and only for as long as the preview takes.
+ *
+ * <p>What is held at one time is bounded by what the files weigh. A file that
+ * comes in is always kept; where room is needed, the file nobody has asked
+ * about for the longest goes, and its owner chooses it again.
  */
 @Component
 public class ImportJobs {
 
-    private static final Duration IDLE_LIFETIME = Duration.ofMinutes(30);
+    static final Duration IDLE_LIFETIME = Duration.ofMinutes(30);
 
-    private final Cache<Long, Job> byUser = Caffeine.newBuilder()
-            .expireAfterAccess(IDLE_LIFETIME)
-            // A parsed TV Time export is a few megabytes and the heap is
-            // about 750. Twenty files being matched at the same moment is far
-            // more than this app sees; past it the oldest is dropped and its
-            // owner simply uploads again.
-            .maximumSize(20)
-            .build();
+    /**
+     * What a kept row is taken to weigh beside its text, in bytes: the row,
+     * what it matched, its note, its places in the lists. An estimate: a row
+     * that shares its note with others weighs a little less, one with every
+     * column filled and a note of its own up to half as much again.
+     */
+    static final long ROW_WEIGHT = 400;
+    /** The least a file is taken to weigh: a kept file is more than its rows. */
+    static final long SMALLEST_WEIGHT = 256 * 1024;
+    /** What all the kept files may weigh together: as much as one file of the most an import comes to. */
+    static final long MAX_WEIGHT = weight(ImportLimits.MAX_ROWS_KEPT, ImportLimits.MAX_TEXT);
 
-    void keep(Job job) {
+    private final Clock clock;
+    /** By user, in the order they were last asked about: the longest ago first. */
+    private final LinkedHashMap<Long, Job> byUser = new LinkedHashMap<>();
+    private long weight;
+
+    public ImportJobs(Clock clock) {
+        this.clock = clock;
+    }
+
+    /** What a file of so many rows, carrying so many characters, is taken to weigh in bytes. */
+    static long weight(long rows, long text) {
+        return Math.max(SMALLEST_WEIGHT, ROW_WEIGHT * rows + 2 * text);
+    }
+
+    synchronized void keep(Job job) {
+        Instant now = clock.instant();
+        dropIdle(now);
+        drop(byUser.remove(job.userId()));
+        job.asked = now;
         byUser.put(job.userId(), job);
+        weight += job.weight();
+        // The one that came in stays, whatever it weighs.
+        Iterator<Job> longestAgo = byUser.values().iterator();
+        while (weight > MAX_WEIGHT && byUser.size() > 1) {
+            Job gone = longestAgo.next();
+            longestAgo.remove();
+            weight -= gone.weight();
+        }
     }
 
-    Optional<Job> find(Long userId, String continuation) {
-        Job job = byUser.getIfPresent(userId);
-        return job != null && job.continuation().equals(continuation) ? Optional.of(job) : Optional.empty();
+    synchronized Optional<Job> find(Long userId, String continuation) {
+        Instant now = clock.instant();
+        dropIdle(now);
+        Job job = byUser.get(userId);
+        if (job == null || !job.continuation().equals(continuation)) {
+            return Optional.empty();
+        }
+        // Asked about now: last in line to make room.
+        byUser.remove(userId);
+        job.asked = now;
+        byUser.put(userId, job);
+        return Optional.of(job);
     }
 
-    void forget(Job job) {
-        byUser.asMap().remove(job.userId(), job);
+    synchronized void forget(Job job) {
+        if (byUser.remove(job.userId(), job)) {
+            weight -= job.weight();
+        }
+    }
+
+    /** Idle files go when their time is up, and not only when somebody next imports. */
+    @Scheduled(fixedRateString = "PT5M", initialDelayString = "PT5M")
+    public synchronized void dropIdle() {
+        dropIdle(clock.instant());
+    }
+
+    /** How many files are kept, and what they are taken to weigh. */
+    synchronized int size() {
+        return byUser.size();
+    }
+
+    synchronized long weight() {
+        return weight;
+    }
+
+    private void dropIdle(Instant now) {
+        Iterator<Job> longestAgo = byUser.values().iterator();
+        while (longestAgo.hasNext()) {
+            Job job = longestAgo.next();
+            if (job.asked.plus(IDLE_LIFETIME).isAfter(now)) {
+                // The rest were asked about later.
+                return;
+            }
+            longestAgo.remove();
+            weight -= job.weight();
+        }
+    }
+
+    private void drop(Job job) {
+        if (job != null) {
+            weight -= job.weight();
+        }
     }
 
     /** One file being matched: what it said, and what has been made of it so far. */
@@ -57,19 +139,31 @@ public class ImportJobs {
         private final MatchedRow[] results;
         private final int alreadyImported;
         private final Map<String, Long> external = new HashMap<>();
+        private final long weight;
         private Set<Integer> pending;
+        /** When somebody last asked about it. Read and written by the store alone, under its lock. */
+        private Instant asked;
 
         Job(Long userId, ImportParser.Parsed parsed, int alreadyImported) {
             this.userId = userId;
             this.parsed = parsed;
             this.alreadyImported = alreadyImported;
             this.results = new MatchedRow[parsed.rows().size()];
+            long text = 0;
+            for (ImportRow row : parsed.rows()) {
+                text += ImportLimits.carried(row);
+            }
+            this.weight = ImportJobs.weight(results.length, text);
             this.pending = IntStream.range(0, results.length).boxed()
                     .collect(Collectors.toCollection(java.util.TreeSet::new));
         }
 
         Long userId() {
             return userId;
+        }
+
+        long weight() {
+            return weight;
         }
 
         String continuation() {

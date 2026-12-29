@@ -2,7 +2,6 @@ package com.dhuelin.dev.watchguru.notifications.service;
 
 import com.dhuelin.dev.watchguru.api.dto.ImageUrls;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
-import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.config.NotificationProperties;
 import com.dhuelin.dev.watchguru.notifications.domain.DeviceToken;
@@ -11,8 +10,8 @@ import com.dhuelin.dev.watchguru.notifications.repository.NotificationDeliveryRe
 import com.dhuelin.dev.watchguru.notifications.repository.NotificationPreferenceRepository;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
-import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,9 +20,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,12 +48,22 @@ public class NewEpisodeNotifier {
 
     private static final Logger log = LoggerFactory.getLogger(NewEpisodeNotifier.class);
 
-    /** The statuses that mean "I am following this". */
-    private static final List<WatchStatus> FOLLOWED = List.of(WatchStatus.WATCHING, WatchStatus.WATCHLIST);
+    /**
+     * The statuses that mean "I am following this".
+     *
+     * <p>Watched is one of them (#401): finishing every episode there is so
+     * far is how following a running series looks between seasons, and the
+     * people who are caught up are the ones a new episode is news for. For
+     * them only an episode that aired after they finished counts, and only
+     * of a series they tracked here; see {@link #announcementsFor}.
+     */
+    private static final List<WatchStatus> FOLLOWED =
+            List.of(WatchStatus.WATCHING, WatchStatus.WATCHLIST, WatchStatus.COMPLETED);
 
     private final AppUserRepository users;
     private final WatchlistItemRepository watchlist;
     private final EpisodeRepository episodes;
+    private final EpisodeWatchRepository episodeWatches;
     private final DeviceTokenRepository devices;
     private final NotificationPreferenceRepository preferences;
     private final NotificationDeliveryRepository deliveries;
@@ -63,6 +76,7 @@ public class NewEpisodeNotifier {
     public NewEpisodeNotifier(AppUserRepository users,
                               WatchlistItemRepository watchlist,
                               EpisodeRepository episodes,
+                              EpisodeWatchRepository episodeWatches,
                               DeviceTokenRepository devices,
                               NotificationPreferenceRepository preferences,
                               NotificationDeliveryRepository deliveries,
@@ -74,6 +88,7 @@ public class NewEpisodeNotifier {
         this.users = users;
         this.watchlist = watchlist;
         this.episodes = episodes;
+        this.episodeWatches = episodeWatches;
         this.devices = devices;
         this.preferences = preferences;
         this.deliveries = deliveries;
@@ -201,42 +216,68 @@ public class NewEpisodeNotifier {
         return delivered;
     }
 
-    /** What this user should be told about today, one entry per series. */
+    /**
+     * What this user should be told about today, one entry per series.
+     *
+     * <p>An episode the person has already watched is never news: a media
+     * server sync can tick it before the hourly scan gets to it.
+     *
+     * <p>A series under Watched is announced by the line Up Next draws
+     * ({@link EpisodeRepository#findNewEpisodesOfWatchedSeries}), so the two
+     * agree about which series came back: only an episode that aired after
+     * the day it was finished, and only when somebody ticked episodes of it
+     * here. One they swiped as seen and never tracked stays quiet.
+     */
     private List<EpisodeAnnouncement> announcementsFor(AppUser user, LocalDate today) {
-        List<Long> followed = new ArrayList<>();
-        for (WatchStatus status : FOLLOWED) {
-            for (WatchlistItem item : watchlist.findByUserIdAndStatus(user.getId(), status)) {
-                if (item.getTitle().getTitleType() == TitleType.TV_SERIES) {
-                    followed.add(item.getTitle().getId());
-                }
+        // Series id to the day it was finished; null while it is not Watched.
+        Map<Long, LocalDate> followed = new HashMap<>();
+        for (WatchlistItemRepository.FollowedSeries series
+                : watchlist.findSeriesByStatusIn(user.getId(), FOLLOWED)) {
+            LocalDate finished = null;
+            if (series.getStatus() == WatchStatus.COMPLETED) {
+                Instant at = series.getCompletedAt() != null ? series.getCompletedAt() : series.getAddedAt();
+                finished = at.atZone(ZoneOffset.UTC).toLocalDate();
             }
+            followed.put(series.getTitleId(), finished);
         }
-        if (followed.isEmpty()) {
-            return List.of();
-        }
-
-        Set<Long> muted = preferences.findMutedTitleIds(user.getId());
-        followed.removeAll(muted);
+        followed.keySet().removeAll(preferences.findMutedTitleIds(user.getId()));
         if (followed.isEmpty()) {
             return List.of();
         }
 
         List<Episode> aired = episodes.findAiredBetween(
-                followed, today.minusDays(properties.lookbackDays()), today);
+                followed.keySet(), today.minusDays(properties.lookbackDays()), today);
         if (aired.isEmpty()) {
             return List.of();
         }
 
-        Set<Long> alreadyTold = deliveries.findNotifiedEpisodeIds(
-                user.getId(), aired.stream().map(Episode::getId).toList());
+        List<Long> airedIds = aired.stream().map(Episode::getId).toList();
+        Set<Long> alreadyTold = deliveries.findNotifiedEpisodeIds(user.getId(), airedIds);
+        Set<Long> alreadyWatched = episodeWatches.findWatchedAmong(user.getId(), airedIds);
+        // Asked only about the Watched series with something in the window.
+        Set<Long> finishedWithNews = new HashSet<>();
+        for (Episode episode : aired) {
+            if (followed.get(episode.getTitle().getId()) != null) {
+                finishedWithNews.add(episode.getTitle().getId());
+            }
+        }
+        Set<Long> tracked = finishedWithNews.isEmpty()
+                ? Set.of()
+                : episodeWatches.findTitleIdsWithWatches(user.getId(), finishedWithNews);
 
         // LinkedHashMap: the repository returns air-date order, so the series
         // whose episode landed first is the first one announced -- which is
         // what the daily cap should be spent on.
         Map<Long, List<Episode>> byTitle = new LinkedHashMap<>();
         for (Episode episode : aired) {
-            if (!alreadyTold.contains(episode.getId())) {
-                byTitle.computeIfAbsent(episode.getTitle().getId(), id -> new ArrayList<>()).add(episode);
+            Long titleId = episode.getTitle().getId();
+            LocalDate finished = followed.get(titleId);
+            boolean news = !alreadyTold.contains(episode.getId())
+                    && !alreadyWatched.contains(episode.getId())
+                    && (finished == null
+                            || (tracked.contains(titleId) && episode.getAirDate().isAfter(finished)));
+            if (news) {
+                byTitle.computeIfAbsent(titleId, id -> new ArrayList<>()).add(episode);
             }
         }
 

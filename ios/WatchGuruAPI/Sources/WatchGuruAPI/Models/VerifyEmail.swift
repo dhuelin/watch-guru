@@ -11,17 +11,26 @@ public struct VerifyEmail: Sendable, Codable, Hashable {
 
     public static let codeRule = StringRule(minLength: 0, maxLength: 16, pattern: nil)
     public static let emailRule = StringRule(minLength: 0, maxLength: 320, pattern: nil)
+    public static let passwordRule = StringRule(minLength: 0, maxLength: 200, pattern: nil)
+    public static let verifierRule = StringRule(minLength: 1, maxLength: nil, pattern: "/^[A-Za-z0-9._~-]{43,128}$/")
     public var code: String
     public var email: String
+    public var password: String
+    /** The random value whose SHA-256 was sent as the challenge (43 to 128 characters) */
+    public var verifier: String
 
-    public init(code: String, email: String) {
+    public init(code: String, email: String, password: String, verifier: String) {
         self.code = code
         self.email = email
+        self.password = password
+        self.verifier = verifier
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case code
         case email
+        case password
+        case verifier
     }
 
     // Encodable protocol methods
@@ -30,6 +39,8 @@ public struct VerifyEmail: Sendable, Codable, Hashable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(code, forKey: .code)
         try container.encode(email, forKey: .email)
+        try container.encode(password, forKey: .password)
+        try container.encode(verifier, forKey: .verifier)
     }
 }
 

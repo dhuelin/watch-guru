@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.tracking;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -64,7 +65,7 @@ class WatchTrackingIntegrationTest {
         // Unique email per run so repeated executions do not collide.
         user = users.save(new AppUser("viewer-" + System.nanoTime() + "@example.com", "Viewer"));
 
-        series = new Title(9_000_000L + System.nanoTime() % 100_000, TitleType.TV_SERIES, "Test Series");
+        series = new Title(TestIds.next(), TitleType.TV_SERIES, "Test Series");
         series.setRuntimeMinutes(45);
         series = titles.save(series);
 

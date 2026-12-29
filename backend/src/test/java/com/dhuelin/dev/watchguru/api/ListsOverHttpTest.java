@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
@@ -7,8 +8,6 @@ import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +20,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 
@@ -65,9 +66,9 @@ class ListsOverHttpTest {
         long seed = System.nanoTime();
         user = users.save(new AppUser("list-" + seed + "@example.com", "Lister"));
         other = users.save(new AppUser("list-other-" + seed + "@example.com", "Other"));
-        a = titles.save(new Title(9_600_000L + seed % 100_000, TitleType.MOVIE, "Alpha " + seed));
-        b = titles.save(new Title(9_500_000L + seed % 100_000, TitleType.TV_SERIES, "Beta " + seed));
-        c = titles.save(new Title(9_400_000L + seed % 100_000, TitleType.MOVIE, "Gamma " + seed));
+        a = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Alpha " + seed));
+        b = titles.save(new Title(TestIds.next(), TitleType.TV_SERIES, "Beta " + seed));
+        c = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Gamma " + seed));
         bearer = "Bearer " + tokens.issue(user, Instant.now()).token();
         otherBearer = "Bearer " + tokens.issue(other, Instant.now()).token();
     }
@@ -201,13 +202,13 @@ class ListsOverHttpTest {
         String body = mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id)).content("{\"shared\":true}"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        String token = json.readTree(body).get("shareToken").asText();
+        String token = json.readTree(body).get("shareToken").asString();
         assertThat(token).hasSizeGreaterThanOrEqualTo(20);
 
         // Sharing again keeps the same link.
         String again = mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id)).content("{\"shared\":true}"))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(json.readTree(again).get("shareToken").asText()).isEqualTo(token);
+        assertThat(json.readTree(again).get("shareToken").asString()).isEqualTo(token);
 
         // Without a Friends profile the owner stays nameless: the account
         // name comes from Apple or Google and is often a legal name.

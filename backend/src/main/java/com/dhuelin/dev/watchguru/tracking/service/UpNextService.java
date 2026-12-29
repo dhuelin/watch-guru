@@ -11,14 +11,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * What to watch next, across every series a user is part-way through.
+ * What to watch next, across every series a user has something left to watch in.
  *
  * <p>This lives on the server rather than in each app for two reasons. It would
  * otherwise be one progress request per series on the screen the app opens to;
@@ -44,7 +47,15 @@ public class UpNextService {
     }
 
     /**
-     * One entry per in-progress series, most recently watched first.
+     * One entry per series with something to play, most recently watched
+     * first.
+     *
+     * <p>That is every series somebody is part-way through, and every series
+     * they have as Watched that has aired something since (#401): Watched
+     * means "finished everything aired", and a weekly series somebody is
+     * caught up on is Watched six days out of seven. Leaving those out sent
+     * the next episode of every series people follow most closely to nowhere
+     * but the calendar.
      *
      * <p>A series with nothing left to watch is omitted rather than returned
      * with a null episode: the screen is a list of things to play, and a row
@@ -53,13 +64,15 @@ public class UpNextService {
     @Transactional(readOnly = true)
     public List<UpNext> forUser(Long userId, int limit) {
         List<WatchlistItem> watching = items.findByUserIdAndStatus(userId, WatchStatus.WATCHING);
-        if (watching.isEmpty()) {
+        Map<Long, Episode> returned = newEpisodesOfWatchedSeries(userId);
+        if (watching.isEmpty() && returned.isEmpty()) {
             return List.of();
         }
 
-        List<Long> titleIds = watching.stream()
-                .map(item -> item.getTitle().getId())
-                .toList();
+        List<Long> titleIds = new ArrayList<>(returned.keySet());
+        for (WatchlistItem item : watching) {
+            titleIds.add(item.getTitle().getId());
+        }
 
         // Three queries for the whole screen, whatever the number of series.
         Map<Long, SeriesProgressCounts> progress = new HashMap<>();
@@ -71,6 +84,8 @@ public class UpNextService {
             lastWatched.put((Long) row[0], (Instant) row[1]);
         }
 
+        // What each entry is ranked by: when the series was last watched.
+        Map<UpNext, Instant> rank = new IdentityHashMap<>();
         List<UpNext> result = new ArrayList<>();
         for (WatchlistItem item : watching) {
             Title title = item.getTitle();
@@ -78,23 +93,66 @@ public class UpNextService {
             if (next == null) {
                 continue;
             }
-            SeriesProgressCounts counts = progress.get(title.getId());
-            result.add(new UpNext(
-                    title,
-                    next,
-                    counts == null ? 0 : (int) counts.watchedEpisodes(),
-                    counts == null ? 0 : (int) counts.airedEpisodes(),
-                    lastWatched.get(title.getId())));
+            UpNext entry = entry(title, next, progress, lastWatched);
+            rank.put(entry, entry.lastWatchedAt() == null ? Instant.EPOCH : entry.lastWatchedAt());
+            result.add(entry);
+        }
+        for (Episode next : returned.values()) {
+            UpNext entry = entry(next.getTitle(), next, progress, lastWatched);
+            // A series that came back is news the day its episode airs, however
+            // long ago the last one was watched: ranked by that day, or it
+            // would sit under everything else, or fall off the end of the list.
+            Instant aired = next.getAirDate().atStartOfDay(ZoneOffset.UTC).toInstant();
+            Instant watched = entry.lastWatchedAt();
+            rank.put(entry, watched != null && watched.isAfter(aired) ? watched : aired);
+            result.add(entry);
         }
 
         // Most recently watched first: the series someone is actively bingeing
         // is the one they want at the top. Never-started series sort last,
         // rather than being ordered arbitrarily among themselves.
-        result.sort(Comparator.comparing(
-                (UpNext entry) -> entry.lastWatchedAt() == null ? Instant.EPOCH : entry.lastWatchedAt())
-                .reversed());
+        result.sort(Comparator.comparing((UpNext entry) -> rank.get(entry)).reversed());
 
         return result.size() > limit ? result.subList(0, limit) : result;
+    }
+
+    /**
+     * The first new episode of each series somebody has as Watched, by title
+     * id: see {@link EpisodeRepository#findNewEpisodesOfWatchedSeries}. Empty
+     * for nearly everybody nearly always, at the cost of one query.
+     */
+    private Map<Long, Episode> newEpisodesOfWatchedSeries(Long userId) {
+        // One row per series: its first new episode in broadcast order.
+        Map<Long, Long> firstByTitle = new LinkedHashMap<>();
+        for (EpisodeRepository.NewEpisode row : episodes.findNewEpisodesOfWatchedSeries(userId)) {
+            firstByTitle.putIfAbsent(row.getTitleId(), row.getEpisodeId());
+        }
+        if (firstByTitle.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Episode> byId = new HashMap<>();
+        for (Episode episode : episodes.findWithTitleByIdIn(firstByTitle.values())) {
+            byId.put(episode.getId(), episode);
+        }
+        Map<Long, Episode> result = new LinkedHashMap<>();
+        firstByTitle.forEach((titleId, episodeId) -> {
+            Episode episode = byId.get(episodeId);
+            if (episode != null) {
+                result.put(titleId, episode);
+            }
+        });
+        return result;
+    }
+
+    private static UpNext entry(Title title, Episode next, Map<Long, SeriesProgressCounts> progress,
+                                Map<Long, Instant> lastWatched) {
+        SeriesProgressCounts counts = progress.get(title.getId());
+        return new UpNext(
+                title,
+                next,
+                counts == null ? 0 : (int) counts.watchedEpisodes(),
+                counts == null ? 0 : (int) counts.airedEpisodes(),
+                lastWatched.get(title.getId()));
     }
 
     /** What to watch next, by the rule {@link NextEpisode} keeps for both screens. */

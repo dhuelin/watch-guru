@@ -165,10 +165,17 @@ public class ApiExceptionHandler {
 
     /** A refused email sign-in step (#213), with a code the apps map to their own words. */
     @ExceptionHandler(com.dhuelin.dev.watchguru.security.password.PasswordAuthException.class)
-    ProblemDetail onPasswordAuth(com.dhuelin.dev.watchguru.security.password.PasswordAuthException e) {
+    org.springframework.http.ResponseEntity<ProblemDetail> onPasswordAuth(
+            com.dhuelin.dev.watchguru.security.password.PasswordAuthException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(e.status(), e.getMessage());
         problem.setProperty("code", e.code());
-        return problem;
+        var answer = org.springframework.http.ResponseEntity.status(e.status());
+        if (e.retryAfter() != null) {
+            answer.header(org.springframework.http.HttpHeaders.RETRY_AFTER,
+                    // Rounded up: a caller that waits exactly this long is not refused once more.
+                    Long.toString(Math.max(1, (e.retryAfter().toMillis() + 999) / 1000)));
+        }
+        return answer.body(problem);
     }
 
     @ExceptionHandler(AccountConflictException.class)

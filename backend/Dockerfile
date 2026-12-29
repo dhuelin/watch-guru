@@ -1,21 +1,31 @@
 # syntax=docker/dockerfile:1
 
-# ---- build ----------------------------------------------------------------
+# ---- dependencies ---------------------------------------------------------
 # Java 25 is the current LTS and what pom.xml targets; see the note there on
 # why this is not 26.
-FROM eclipse-temurin:25-jdk-noble AS build
+FROM eclipse-temurin:25-jdk-noble AS deps
 WORKDIR /build
 
-# Copy the wrapper and POM first so dependency resolution is cached separately
-# from the sources. A source-only change then skips the whole download.
+# Maven itself and everything the build downloads, about 1,260 files, as a
+# layer of their own. The layer changes only with the wrapper, the POM or the
+# base image, so every other build finds it in the layer cache and has
+# nothing to ask Maven Central for (#432).
+#
+# In the layer, not in a cache mount: a mount is no part of a layer, so no
+# layer cache carries it, and a CI runner starts with an empty one. That was
+# every dependency downloaded again on every run, which Maven Central
+# answers with 429 on a busy day.
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q dependency:go-offline
+RUN ./mvnw -B -q dependency:go-offline
+
+# ---- build ----------------------------------------------------------------
+FROM deps AS build
 
 COPY src/ src/
 # Tests run in their own CI job against a real Postgres. Repeating them here
 # would need a database inside the image build for no extra signal.
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q package -DskipTests
+RUN ./mvnw -B -q package -DskipTests
 
 # Unpack the fat jar so the JVM sees dependencies and application classes as
 # separate layers: dependencies change rarely, application classes every build.

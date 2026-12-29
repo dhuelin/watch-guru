@@ -154,7 +154,8 @@ public class ImportService {
         List<MatchedRow> rows = java.util.Arrays.asList(job.results());
         int pending = job.pending().size();
         if (stepwise && pending > 0) {
-            return new Preview(job.parsed().source(), List.of(), job.parsed().problems(), List.of(),
+            // What could not be read travels once, with the rows, like the warnings.
+            return new Preview(job.parsed().source(), List.of(), List.of(), List.of(),
                     job.alreadyImported(), pending, rows.size(), job.continuation());
         }
         return new Preview(job.parsed().source(), rows, job.parsed().problems(),
@@ -239,8 +240,9 @@ public class ImportService {
             case TV_TIME -> warnings.add(
                     "TV Time records watch times in UTC, so a late-evening viewing can show on "
                             + "the next day.");
-            case WATCH_GURU, UNKNOWN -> {
-                // Nothing surprising: it is this app's own documented format.
+            case TODO_MOVIES, WATCH_GURU, UNKNOWN -> {
+                // Watch Guru's own documented format holds no surprises, and
+                // TodoMovies' caveat is in the parser's notes, where its counts are.
             }
         }
         long undated = rows.stream()

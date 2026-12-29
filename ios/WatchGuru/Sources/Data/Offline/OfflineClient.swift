@@ -69,7 +69,17 @@ actor OfflineClient {
 
     // MARK: - Reads
 
-    /// The library, from the network when possible.
+    /// The server's largest page of the library, and how many of them are
+    /// read: 5,000 titles, well past any import seen so far.
+    private static let libraryPageSize = 100
+    private static let libraryMaxPages = 50
+
+    /// The whole library, from the network when possible.
+    ///
+    /// Every page, not only the first (#400): the Library searches, sorts and
+    /// filters what it holds, so a title on a later page would look lost. A
+    /// page that fails fails the read; half a library is not shown as all of
+    /// it.
     ///
     /// A cached answer is returned only when offline. An upstream error means
     /// the backend is up and answering, so its answer — including an empty one
@@ -78,7 +88,17 @@ actor OfflineClient {
         status: WatchlistControllerAPI.Status_listWatchlist? = nil
     ) async throws(APIFailure) -> [WatchlistItemResponse] {
         do {
-            let items = try await client.library(status: status)
+            let started = generation
+            // Locals, so the closure below takes nothing of the actor with it.
+            let client = client
+            let size = Self.libraryPageSize
+            let items = try await PagedRows<WatchlistItemResponse>.readAll(
+                pageSize: size, maxPages: Self.libraryMaxPages, id: { $0.id }
+            ) { (page: Int) async throws(APIFailure) -> [WatchlistItemResponse] in
+                try await client.library(status: status, page: page, size: size)
+            }
+            // Signed out while this was in flight: hand it back, keep nothing.
+            guard generation == started else { return items }
             // Only the unfiltered list is cached: it is what the app opens on,
             // and caching every filter would store overlapping copies of the
             // same rows.

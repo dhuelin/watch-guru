@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.plex;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -99,6 +100,8 @@ class PlexSyncIntegrationTest {
     private org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired
     private com.dhuelin.dev.watchguru.streaming.repository.SyncRunRepository syncRuns;
+    @Autowired
+    private com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository services;
 
     private AppUser user;
     private Title film;
@@ -113,11 +116,11 @@ class PlexSyncIntegrationTest {
         pinId = Math.abs(seed % 1_000_000_000L) + 1;
         user = users.save(new AppUser("plex-" + seed + "@example.com", "Plex watcher"));
 
-        film = new Title(8_000_000L + seed % 100_000, TitleType.MOVIE, "Heat " + seed);
+        film = new Title(TestIds.next(), TitleType.MOVIE, "Heat " + seed);
         film.setReleaseDate(LocalDate.of(1995, 12, 15));
         film = titles.save(film);
 
-        series = titles.save(new Title(8_100_000L + seed % 100_000, TitleType.TV_SERIES, "Severance " + seed));
+        series = titles.save(new Title(TestIds.next(), TitleType.TV_SERIES, "Severance " + seed));
         season = seasons.save(new Season(series, 1));
         Episode episode = new Episode(season, 3);
         episode.setName("In Perpetuity");
@@ -240,11 +243,11 @@ class PlexSyncIntegrationTest {
     @Test
     @DisplayName("the server's library id decides between two series of the same name")
     void matchesByTheLibrarysProviderId() {
-        Title anime = new Title(8_200_000L + seed % 100_000, TitleType.TV_SERIES, "One Piece " + seed);
+        Title anime = new Title(TestIds.next(), TitleType.TV_SERIES, "One Piece " + seed);
         anime = titles.save(anime);
         Episode wanted = new Episode(seasons.save(new Season(anime, 21)), 5);
         episodes.save(wanted);
-        titles.save(new Title(8_300_000L + seed % 100_000, TitleType.TV_SERIES, "One Piece " + seed));
+        titles.save(new Title(TestIds.next(), TitleType.TV_SERIES, "One Piece " + seed));
 
         LinkedStreamingAccount account = connect();
         PlexResponses.HistoryItem watched = new PlexResponses.HistoryItem("h1", "201", "episode",
@@ -351,6 +354,25 @@ class PlexSyncIntegrationTest {
         assertThat(eventsOf(user)).hasSize(2).noneSatisfy(event -> assertThat(event.isRewatch()).isTrue());
         // A full sync never sends the ordinary one back over the whole history.
         assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 86_400));
+    }
+
+    @Test
+    @DisplayName("an ordinary sync that meets what is already here adds no rewatch, and counts it as skipped")
+    void ordinarySyncMeetsWhatIsAlreadyHere() {
+        LinkedStreamingAccount account = connect();
+        // The episode was ticked by hand three days after the evening; the
+        // film came from Trakt, which Plex scrobbles to, half an hour apart (#409).
+        watchlist.logEpisodeWatched(user.getId(), onlyEpisode().getId(),
+                Instant.ofEpochSecond(WATCHED + 3 * 86_400), null);
+        watchlist.logMovieWatched(user.getId(), film.getId(), Instant.ofEpochSecond(WATCHED + 1_800),
+                services.findBySlug("trakt").orElseThrow().getId(), WatchOrigin.STREAMING_SYNC, "trakt:" + seed);
+        givenHistory(SERVER, null, movie("101"), episode("102"));
+
+        PlexSyncService.Result result = sync.sync(account).orElseThrow();
+
+        assertThat(result.imported()).isZero();
+        assertThat(result.skipped()).isEqualTo(2);
+        assertThat(eventsOf(user)).hasSize(2).noneSatisfy(event -> assertThat(event.isRewatch()).isTrue());
     }
 
     @Test

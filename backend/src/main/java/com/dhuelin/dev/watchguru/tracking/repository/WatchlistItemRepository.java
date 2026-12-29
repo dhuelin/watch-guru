@@ -15,7 +15,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-public interface WatchlistItemRepository extends JpaRepository<WatchlistItem, Long> {
+public interface WatchlistItemRepository extends JpaRepository<WatchlistItem, Long>, WatchlistItemLocking {
 
     Optional<WatchlistItem> findByUserIdAndTitleId(Long userId, Long titleId);
 
@@ -56,6 +56,32 @@ public interface WatchlistItemRepository extends JpaRepository<WatchlistItem, Lo
     @Query("select w.title.titleType as titleType, w.title.tmdbId as tmdbId, w.status as status, "
             + "w.addedAt as addedAt from WatchlistItem w where w.user.id = :userId")
     List<LibraryKey> libraryKeys(@Param("userId") Long userId);
+
+    /**
+     * The series a person has under any of these statuses, as rows: what the
+     * new-episode scan needs of a library that can hold thousands of films.
+     */
+    @Query("""
+            select w.title.id as titleId, w.status as status,
+                   w.completedAt as completedAt, w.addedAt as addedAt
+            from WatchlistItem w
+            where w.user.id = :userId
+              and w.status in :statuses
+              and w.title.titleType = com.dhuelin.dev.watchguru.catalog.domain.TitleType.TV_SERIES
+            """)
+    List<FollowedSeries> findSeriesByStatusIn(@Param("userId") Long userId,
+                                              @Param("statuses") Collection<WatchStatus> statuses);
+
+    /** Projection for {@link #findSeriesByStatusIn}. */
+    interface FollowedSeries {
+        Long getTitleId();
+
+        WatchStatus getStatus();
+
+        Instant getCompletedAt();
+
+        Instant getAddedAt();
+    }
 
     /** Projection for {@link #libraryKeys}. */
     interface LibraryKey {

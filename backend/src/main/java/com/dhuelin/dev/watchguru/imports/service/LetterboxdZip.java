@@ -3,11 +3,6 @@ package com.dhuelin.dev.watchguru.imports.service;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -15,8 +10,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 /**
  * The ZIP Letterboxd hands out from Settings → Import & Export, read as one
@@ -37,20 +30,21 @@ import java.util.zip.ZipInputStream;
  */
 final class LetterboxdZip {
 
-    /** Uncompressed bytes read at most, so a crafted archive cannot fill the heap. */
-    static final int MAX_UNCOMPRESSED = 30 * 1024 * 1024;
-
     private LetterboxdZip() {
     }
 
-    static ImportParser.Parsed parse(byte[] zip) {
-        Map<String, String> files;
-        try {
-            files = read(zip);
-        } catch (IOException | IllegalArgumentException e) {
-            return new ImportParser.Parsed(ImportSource.UNKNOWN, List.of(),
-                    List.of("That ZIP file could not be read: " + e.getMessage()));
-        }
+    /** Whether a file of an archive may be one this reads: by its name, or by the lists folder it is in. */
+    static boolean wants(String path) {
+        return path.endsWith(".csv")
+                && (KNOWN.contains(ExportZip.baseName(path)) || path.startsWith(LISTS) || path.contains("/" + LISTS));
+    }
+
+    /**
+     * @param archive the files {@link #wants} kept, by path
+     * @param limits  what the import they belong to may hold
+     */
+    static ImportParser.Parsed parse(Map<String, String> archive, ImportLimits limits) {
+        Map<String, String> files = exportRoot(archive);
         String diary = files.get("diary.csv");
         String watched = files.get("watched.csv");
         String ratings = files.get("ratings.csv");
@@ -58,23 +52,24 @@ final class LetterboxdZip {
         boolean anyList = files.keySet().stream().anyMatch(path -> path.startsWith(LISTS));
         if (diary == null && watched == null && watchlist == null && !anyList) {
             return new ImportParser.Parsed(ImportSource.UNKNOWN, List.of(), List.of(
-                    "That ZIP holds no diary.csv, watched.csv, watchlist.csv or lists/ folder. "
-                            + "Use the export from Letterboxd's Settings → Import & Export."));
+                    "That ZIP is neither Letterboxd's export (diary.csv, watched.csv, watchlist.csv or a "
+                            + "lists/ folder; Settings → Import & Export) nor TV Time's "
+                            + "(tracking-prod-records-v2.csv, tracking-prod-records.csv)."));
         }
 
         List<ImportRow> rows = new ArrayList<>();
-        List<String> problems = new ArrayList<>();
+        ImportParser.Lines problems = new ImportParser.Lines();
         Set<String> seen = new HashSet<>();
 
         if (diary != null) {
-            ImportParser.Parsed parsed = section(diary, "diary.csv", problems);
+            ImportParser.Parsed parsed = section(diary, "diary.csv", problems, limits);
             for (ImportRow row : parsed.rows()) {
                 rows.add(row);
                 seen.add(film(row));
             }
         }
         if (watched != null) {
-            ImportParser.Parsed parsed = section(watched, "watched.csv", problems);
+            ImportParser.Parsed parsed = section(watched, "watched.csv", problems, limits);
             for (ImportRow row : parsed.rows()) {
                 if (seen.add(film(row))) {
                     rows.add(row);
@@ -83,7 +78,7 @@ final class LetterboxdZip {
         }
         if (ratings != null) {
             Map<String, java.math.BigDecimal> byFilm = new HashMap<>();
-            for (ImportRow row : section(ratings, "ratings.csv", problems).rows()) {
+            for (ImportRow row : section(ratings, "ratings.csv", problems, limits).rows()) {
                 if (row.rating() != null) {
                     byFilm.put(film(row), row.rating());
                 }
@@ -99,7 +94,7 @@ final class LetterboxdZip {
         }
         int wanted = 0;
         if (watchlist != null) {
-            for (ImportRow row : section(watchlist, "watchlist.csv", problems).rows()) {
+            for (ImportRow row : section(watchlist, "watchlist.csv", problems, limits).rows()) {
                 // A film already watched is not something to watch.
                 if (!seen.contains(film(row))) {
                     rows.add(row);
@@ -110,7 +105,7 @@ final class LetterboxdZip {
 
         List<String> notes = new ArrayList<>();
         if (wanted > 0) {
-            notes.add(wanted + " film(s) from your Letterboxd watchlist go to your Watchlist.");
+            notes.add(ImportLimits.grouped(wanted) + " film(s) from your Letterboxd watchlist go to your Watchlist.");
         }
         int listed = 0;
         int listsRead = 0;
@@ -125,54 +120,35 @@ final class LetterboxdZip {
             if (!LetterboxdList.is(list.getValue())) {
                 continue;
             }
-            ImportParser.Parsed parsed = LetterboxdList.parse(list.getValue(), ImportParser.listName(name));
+            ImportParser.Parsed parsed = LetterboxdList.parse(list.getValue(), ImportParser.listName(name), limits);
             rows.addAll(parsed.rows());
             listed += parsed.rows().size();
             listsRead++;
             parsed.problems().forEach(problems::add);
+            problems.unsaid(parsed.unsaid());
         }
         if (listsRead > 0) {
-            notes.add(listed + " film(s) from " + listsRead + " Letterboxd list(s) go to lists of the same names.");
+            notes.add(ImportLimits.grouped(listed) + " film(s) from " + ImportLimits.grouped(listsRead)
+                    + " Letterboxd list(s) go to lists of the same names.");
         }
         notes.add("Reviews and likes are not imported.");
         return new ImportParser.Parsed(ImportSource.LETTERBOXD, rows, problems, notes);
     }
 
-    private static ImportParser.Parsed section(String csv, String name, List<String> problems) {
-        ImportParser.Parsed parsed = ImportParser.parse(csv, name);
+    private static ImportParser.Parsed section(String csv, String name, ImportParser.Lines problems,
+                                               ImportLimits limits) {
+        ImportParser.Parsed parsed = ImportParser.read(csv, name, limits);
         if (parsed.source() != ImportSource.LETTERBOXD) {
             problems.add(name + " is not in Letterboxd's format and was left out.");
             return new ImportParser.Parsed(parsed.source(), List.of(), List.of());
         }
         parsed.problems().forEach(problem -> problems.add(name + ": " + problem));
+        problems.unsaid(parsed.unsaid());
         return parsed;
     }
 
     private static String film(ImportRow row) {
         return row.titleText().trim().toLowerCase(Locale.ROOT) + "|" + row.year();
-    }
-
-    /**
-     * Every CSV in the archive, then the export's own picked out by
-     * {@link #exportRoot}. Every byte inflated counts against the cap,
-     * entries that are not used included.
-     */
-    private static Map<String, String> read(byte[] zip) throws IOException {
-        Map<String, String> files = new HashMap<>();
-        long total = 0;
-        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip), StandardCharsets.UTF_8)) {
-            ZipEntry entry;
-            while ((entry = in.getNextEntry()) != null) {
-                String name = entry.getName().replace('\\', '/');
-                byte[] bytes = readCapped(in, MAX_UNCOMPRESSED - total);
-                total += bytes.length;
-                String lower = name.toLowerCase(Locale.ROOT);
-                if (!entry.isDirectory() && lower.endsWith(".csv") && !lower.startsWith("__macosx/")) {
-                    files.put(lower, new String(bytes, StandardCharsets.UTF_8));
-                }
-            }
-        }
-        return exportRoot(files);
     }
 
     private static final List<String> KNOWN = List.of("diary.csv", "watched.csv", "ratings.csv", "watchlist.csv");
@@ -219,19 +195,5 @@ final class LetterboxdZip {
             }
         }
         return files;
-    }
-
-    private static byte[] readCapped(InputStream in, long remaining) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buffer = new byte[8192];
-        int n;
-        while ((n = in.read(buffer)) > 0) {
-            if (out.size() + (long) n > remaining) {
-                throw new IllegalArgumentException("it unpacks to more than "
-                        + (MAX_UNCOMPRESSED / (1024 * 1024)) + " MB");
-            }
-            out.write(buffer, 0, n);
-        }
-        return out.toByteArray();
     }
 }

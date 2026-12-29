@@ -16,7 +16,8 @@ the project itself:
 | Version and build number | `ios/project.yml`, `MARKETING_VERSION` (kept equal to the root `VERSION` file by CI) / `CURRENT_PROJECT_VERSION` | Now actually reach the Info.plist. Before, every build said 1.0 (1), and App Store Connect refuses a build number it has seen. A release workflow should pass `CURRENT_PROJECT_VERSION=${{ github.run_number }}`, as the Android one does for `versionCode`. |
 | Export compliance | `ITSAppUsesNonExemptEncryption = NO` in the Info.plist | The "does your app use encryption" question is not asked per build. HTTPS through the system is exempt. |
 | Privacy manifest | `ios/WatchGuru/Resources/PrivacyInfo.xcprivacy` | Declares what the app's own code collects (no tracking). Google's ads and consent packages ship their own manifests, which Xcode merges into the privacy report; the App Privacy form below covers both. |
-| Tracking prompt | `NSUserTrackingUsageDescription` in `project.yml`, translated in `InfoPlist.strings` | Shown once, after Google's consent form ([ADS.md](ADS.md)). Required because the App Privacy answers declare tracking. |
+| Tracking prompt | `NSUserTrackingUsageDescription` in `project.yml`, translated in `InfoPlist.xcstrings` | Shown once, after Google's consent form ([ADS.md](ADS.md)). Required because the App Privacy answers declare tracking. |
+| Photos prompt | `NSPhotoLibraryAddUsageDescription` in `project.yml`, translated in `InfoPlist.xcstrings` | Shown the first time someone chooses Save Image in the share sheet of a share card (#420). Add-only: the app never reads the photo library, so App Privacy needs no "Photos" answer. Without the text iOS ends the app at that moment. |
 | App icon | `ios/WatchGuru/Resources/Assets.xcassets/AppIcon.appiconset` | 1024×1024, no alpha. |
 
 ## Screenshots

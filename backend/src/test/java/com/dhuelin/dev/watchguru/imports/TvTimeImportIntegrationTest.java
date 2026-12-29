@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.imports;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -86,7 +87,7 @@ class TvTimeImportIntegrationTest {
     void setUp() {
         long seed = System.nanoTime();
         user = users.save(new AppUser("tvtime-" + seed + "@example.com", "TV Time"));
-        long base = 7_000_000L + (seed % 100_000) * 10;
+        long base = TestIds.block(10);
 
         // Names made unique per run: matching here must come from the ids,
         // never from a name that happens to be in a shared test database.
@@ -182,6 +183,74 @@ class TvTimeImportIntegrationTest {
     }
 
     @Test
+    @DisplayName("TV Time's own export ZIP: episodes by TheTVDB id, a film by name and year, and nothing "
+            + "twice when TV Time Out's file follows")
+    void ownExport() throws Exception {
+        // The export names a film and gives no id: it is found by name and year.
+        Title film = new Title(TestIds.next(), TitleType.MOVIE, "Own Export Film " + TestIds.next());
+        film.setReleaseDate(java.time.LocalDate.of(1995, 12, 15));
+        film.setDetailFetchedAt(Instant.now());
+        film = titles.save(film);
+
+        String series = "key,series_name,s_id,is_followed,is_for_later,is_archived,most_recent_ep_watched,"
+                + "season_number,episode_number,ep_id,is_special,created_at,updated_at\n"
+                + "user-series-332353,%1$s,332353,true,false,false,,,,,,,\n"
+                + "watch-episode-6218771,%1$s,332353,,,,,1,1,6218771,false,2021-09-22 13:48:27,2021-09-22 13:48:27\n"
+                + "watch-episode-6537947,%1$s,332353,,,,,1,2,6.537947e+06,false,2021-09-22 13:48:27,2021-09-22 13:48:27\n"
+                + "user-series-264663,%2$s,264663,true,true,false,,,,,,,\n";
+        String films = "key,type,entity_type,uuid,movie_name,release_date,rewatch_count,created_at,updated_at\n"
+                + "follow-0a1b-0,follow,movie,0a1b,%1$s,1995-12-15 00:00:00,,2022-05-05 09:00:00,2022-05-05 09:00:00\n"
+                + "watch-0a1b-0,watch,movie,0a1b,%1$s,1995-12-15 00:00:00,0,2022-05-05 21:00:00,2022-05-05 21:00:00\n";
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var out = new java.util.zip.ZipOutputStream(bytes)) {
+            out.putNextEntry(new java.util.zip.ZipEntry("tracking-prod-records-v2.csv"));
+            out.write(series.formatted("Final Space", "Date A Live").getBytes(StandardCharsets.UTF_8));
+            out.closeEntry();
+            out.putNextEntry(new java.util.zip.ZipEntry("tracking-prod-records.csv"));
+            out.write(films.formatted(film.getPrimaryTitle()).getBytes(StandardCharsets.UTF_8));
+            out.closeEntry();
+            // The older list of the same two episodes: nothing new in it.
+            out.putNextEntry(new java.util.zip.ZipEntry("seen_episode_source.csv"));
+            out.write(("episode_season_number,episode_number,episode_id,created_at,updated_at,tv_show_name\n"
+                    + "1,1,6218771,2021-09-22 13:48:27,2021-09-22 13:48:27,Final Space\n"
+                    + "1,2,6537947,2021-09-22 13:48:27,2021-09-22 13:48:27,Final Space\n")
+                    .getBytes(StandardCharsets.UTF_8));
+            out.closeEntry();
+        }
+
+        ImportService.Preview preview = imports.start(user,
+                com.dhuelin.dev.watchguru.imports.service.ImportParser.parseZip(bytes.toByteArray()), 50, null, false);
+
+        assertThat(preview.source()).isEqualTo(ImportSource.TV_TIME);
+        assertThat(preview.problems()).isEmpty();
+        assertThat(preview.rows()).hasSize(4)
+                .allSatisfy(r -> assertThat(r.status()).isEqualTo(MatchStatus.MATCHED));
+        Long filmId = film.getId();
+        assertThat(preview.rows()).filteredOn(r -> filmId.equals(r.titleId())).singleElement()
+                .satisfies(r -> assertThat(r.row().watchedAt()).isEqualTo(java.time.LocalDate.of(2022, 5, 5)));
+        // The series by their ids, once each; the names in the file are not
+        // the names in this catalogue.
+        verify(provider, times(1)).findByExternalId(TitleType.TV_SERIES, MetadataProvider.ExternalSource.TVDB, "332353");
+        verify(provider, times(1)).findByExternalId(TitleType.TV_SERIES, MetadataProvider.ExternalSource.TVDB, "264663");
+
+        ImportService.Result result = imports.commit(user, matched(preview));
+
+        assertThat(result.imported()).isEqualTo(4);
+        assertThat(result.failed()).isZero();
+        assertThat(eventCount()).isEqualTo(3);
+        assertThat(items.findByUserIdAndTitleId(user.getId(), dateALive.getId()))
+                .hasValueSatisfying(item -> assertThat(item.getStatus()).isEqualTo(WatchStatus.WATCHLIST));
+
+        // TV Time Out's file of the same account afterwards: the two episodes
+        // carry the references they have here, and only the third series'
+        // two episodes are new.
+        ImportService.Preview out = imports.preview(user, resource("tvtime-series-sample.json"), 50);
+        assertThat(out.alreadyImported()).isEqualTo(2);
+        imports.commit(user, matched(out));
+        assertThat(eventCount()).isEqualTo(5);
+    }
+
+    @Test
     @DisplayName("movies: matched by IMDb id; one not watched yet goes to the Watchlist without a viewing")
     void movies() {
         ImportService.Preview preview = imports.preview(user, resource("tvtime-movies-sample.json"), 50);
@@ -233,6 +302,31 @@ class TvTimeImportIntegrationTest {
     }
 
     @Test
+    @DisplayName("what could not be read is said once, with the rows, not with every batch")
+    void problemsComeWithTheRows() {
+        String json = resource("tvtime-series-sample.json").strip();
+        json = json.substring(0, json.length() - 1)
+                + ", {\"uuid\": \"u-9\", \"id\": {\"tvdb\": null, \"imdb\": null}, \"title\": \"No Id\", \"seasons\": []}]";
+
+        ImportService.Preview first = imports.start(user, json, 1, null, true);
+
+        assertThat(first.continuation()).isNotNull();
+        assertThat(first.problems()).isEmpty();
+
+        ImportService.Preview next = imports.resume(user, first.continuation(), 1, Duration.ofSeconds(20));
+        assertThat(next.continuation()).isNotNull();
+        assertThat(next.problems()).isEmpty();
+
+        ImportService.Preview last = imports.resume(user, next.continuation(), 1, Duration.ofSeconds(20));
+        assertThat(last.continuation()).isNull();
+        assertThat(last.rows()).hasSize(5);
+        assertThat(last.problems()).containsExactly("Entry 4: \"No Id\" has no TVDB id.");
+
+        // Asked for in one go, it comes with the only answer there is.
+        assertThat(imports.preview(user, json, 50).problems()).containsExactly("Entry 4: \"No Id\" has no TVDB id.");
+    }
+
+    @Test
     @DisplayName("a series TMDB does not know by its TVDB id is reported, never matched by name")
     void unknownTvdbIdIsNotGuessedByName() {
         // finalSpace's name is in the catalogue, but this TVDB id is not.
@@ -281,7 +375,111 @@ class TvTimeImportIntegrationTest {
 
         assertThat(counted.firstRefused()).isEqualTo(-1);
         assertThat(counted.refused()).containsExactly(0);
+        // An answer, not a provider that could not be reached: nothing to wait for.
+        assertThat(counted.unreachable()).isEmpty();
         assertThat(counted.rows()).singleElement()
                 .satisfies(r -> assertThat(r.status()).isEqualTo(MatchStatus.UNMATCHED));
+    }
+
+    @Test
+    @DisplayName("a provider that could not be reached is told apart from one that said no")
+    void providerNotReachedIsSaid() {
+        when(provider.fetchDetail(any(), org.mockito.ArgumentMatchers.anyLong(), any()))
+                .thenThrow(new com.dhuelin.dev.watchguru.provider.MetadataProviderException(
+                        "TMDB detail request failed", null, true));
+        var row = new com.dhuelin.dev.watchguru.imports.domain.ImportRow("plex:2", "Away", null, null,
+                TitleType.MOVIE, null, null, null, null, null, 987_654_322L);
+
+        var counted = matcher.matchCounting(List.of(row), 5);
+
+        // Not the budget's doing, so Plex's cursor is not held; pending for a
+        // file; and said to a sync that waits for the provider (#410).
+        assertThat(counted.firstRefused()).isEqualTo(-1);
+        assertThat(counted.refused()).containsExactly(0);
+        assertThat(counted.unreachable()).containsExactly(0);
+    }
+
+    @Test
+    @DisplayName("a series that arrived without one season's episodes matches what it has, and says what it does not know")
+    void seriesWithASeasonMissing() {
+        long tmdbId = TestIds.next();
+        String name = "Half Fetched " + tmdbId;
+        var summary = new com.dhuelin.dev.watchguru.provider.model.ProviderTitleSummary(
+                tmdbId, TitleType.TV_SERIES, name, name, null, null, null, null, "en",
+                null, null, null, false, List.of());
+        when(provider.fetchDetail(eq(TitleType.TV_SERIES), eq(tmdbId), any()))
+                .thenReturn(new com.dhuelin.dev.watchguru.provider.model.ProviderTitleDetail(
+                        summary, null, null, null, null, null, 2, 2, null, List.of(), List.of(
+                        new com.dhuelin.dev.watchguru.provider.model.ProviderSeasonSummary(
+                                tmdbId * 10 + 1, 1, "Season 1", null, null, 1, null),
+                        new com.dhuelin.dev.watchguru.provider.model.ProviderSeasonSummary(
+                                tmdbId * 10 + 2, 2, "Season 2", null, null, 1, null))));
+        when(provider.fetchSeason(eq(tmdbId), eq(1), any())).thenReturn(
+                new com.dhuelin.dev.watchguru.provider.model.ProviderSeasonDetail(null, List.of(
+                        new com.dhuelin.dev.watchguru.provider.model.ProviderEpisode(
+                                tmdbId * 100 + 1, 1, 1, "Pilot", null, null, null, null, null, null))));
+        when(provider.fetchSeason(eq(tmdbId), eq(2), any()))
+                .thenThrow(new com.dhuelin.dev.watchguru.provider.MetadataProviderException(
+                        "TMDB season request failed", null, true));
+        var held = new com.dhuelin.dev.watchguru.imports.domain.ImportRow("plex:3", name, null, null,
+                TitleType.TV_SERIES, 1, 1, null, null, null, tmdbId);
+        var lacking = new com.dhuelin.dev.watchguru.imports.domain.ImportRow("plex:4", name, null, null,
+                TitleType.TV_SERIES, 2, 1, null, null, null, tmdbId);
+
+        var counted = matcher.matchCounting(List.of(held, lacking), 5);
+
+        // The episode that came is matched, as it was before the import
+        // became particular about seasons.
+        assertThat(counted.rows().get(0).status()).isEqualTo(MatchStatus.MATCHED);
+        // The other is not "this series has no such episode": its season
+        // could not be fetched. Asked once, not once a row.
+        assertThat(counted.rows().get(1).status()).isEqualTo(MatchStatus.UNMATCHED);
+        assertThat(counted.rows().get(1).note()).contains("could not be reached");
+        assertThat(counted.unreachable()).containsExactly(1);
+        assertThat(counted.lookupsSpent()).isEqualTo(1);
+        // Left stale, so that the next caller asks again.
+        assertThat(titles.findByTmdbIdAndTitleType(tmdbId, TitleType.TV_SERIES).orElseThrow()
+                .needsDetailRefresh(java.time.Duration.ofDays(365))).isTrue();
+    }
+
+    @Test
+    @DisplayName("an episode brought by a refresh that missed another season is matched")
+    void episodeBroughtByAHalfRefresh() {
+        // A series the catalogue knows from a search result only: no
+        // episodes yet. The Plex sync and the media-server webhooks do not
+        // come back to a row, so "could not be reached" would lose it.
+        long tmdbId = TestIds.next();
+        String name = "Known By Name " + tmdbId;
+        Title known = titles.save(new Title(tmdbId, TitleType.TV_SERIES, name));
+        var summary = new com.dhuelin.dev.watchguru.provider.model.ProviderTitleSummary(
+                tmdbId, TitleType.TV_SERIES, name, name, null, null, null, null, "en",
+                null, null, null, false, List.of());
+        when(provider.fetchDetail(eq(TitleType.TV_SERIES), eq(tmdbId), any()))
+                .thenReturn(new com.dhuelin.dev.watchguru.provider.model.ProviderTitleDetail(
+                        summary, null, null, null, null, null, 2, 2, null, List.of(), List.of(
+                        new com.dhuelin.dev.watchguru.provider.model.ProviderSeasonSummary(
+                                tmdbId * 10 + 1, 1, "Season 1", null, null, 1, null),
+                        new com.dhuelin.dev.watchguru.provider.model.ProviderSeasonSummary(
+                                tmdbId * 10 + 2, 2, "Season 2", null, null, 1, null))));
+        when(provider.fetchSeason(eq(tmdbId), eq(1), any())).thenReturn(
+                new com.dhuelin.dev.watchguru.provider.model.ProviderSeasonDetail(null, List.of(
+                        new com.dhuelin.dev.watchguru.provider.model.ProviderEpisode(
+                                tmdbId * 100 + 1, 1, 1, "Pilot", null, null, null, null, null, null))));
+        when(provider.fetchSeason(eq(tmdbId), eq(2), any()))
+                .thenThrow(new com.dhuelin.dev.watchguru.provider.MetadataProviderException(
+                        "TMDB season request failed", null, true));
+        var pilot = new com.dhuelin.dev.watchguru.imports.domain.ImportRow("plex:5", name, null, null,
+                TitleType.TV_SERIES, 1, 1, null, null, null, tmdbId);
+        var lacking = new com.dhuelin.dev.watchguru.imports.domain.ImportRow("plex:6", name, null, null,
+                TitleType.TV_SERIES, 2, 1, null, null, null, tmdbId);
+
+        var counted = matcher.matchCounting(List.of(pilot, lacking), 5);
+
+        assertThat(counted.rows().get(0).status()).isEqualTo(MatchStatus.MATCHED);
+        assertThat(counted.rows().get(0).titleId()).isEqualTo(known.getId());
+        // Only the episode of the season that did not come is in doubt.
+        assertThat(counted.rows().get(1).status()).isEqualTo(MatchStatus.UNMATCHED);
+        assertThat(counted.unreachable()).containsExactly(1);
+        assertThat(counted.lookupsSpent()).isEqualTo(1);
     }
 }

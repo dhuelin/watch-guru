@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.plex;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
@@ -97,10 +98,10 @@ class PlexWatchlistSyncIntegrationTest {
         long seed = System.nanoTime();
         pinId = Math.abs(seed % 1_000_000_000L) + 1;
         user = users.save(new AppUser("plexwl-" + seed + "@example.com", "Plex watchlister"));
-        Title arrival = new Title(9_000_000L + seed % 100_000, TitleType.MOVIE, "Arrival " + seed);
+        Title arrival = new Title(TestIds.next(), TitleType.MOVIE, "Arrival " + seed);
         arrival.setReleaseDate(LocalDate.of(2016, 11, 11));
         film = titles.save(arrival);
-        series = titles.save(new Title(9_100_000L + seed % 100_000, TitleType.TV_SERIES, "Dark " + seed));
+        series = titles.save(new Title(TestIds.next(), TitleType.TV_SERIES, "Dark " + seed));
         filmKey = "f" + seed;
         seriesKey = "s" + seed;
 

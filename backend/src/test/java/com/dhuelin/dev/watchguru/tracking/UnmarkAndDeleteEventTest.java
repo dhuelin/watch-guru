@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.tracking;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -60,7 +61,7 @@ class UnmarkAndDeleteEventTest {
     @BeforeEach
     void setUp() {
         user = users.save(new AppUser("undo-" + System.nanoTime() + "@example.com", "Viewer"));
-        series = titles.save(new Title(7_000_000L + System.nanoTime() % 100_000,
+        series = titles.save(new Title(TestIds.next(),
                 TitleType.TV_SERIES, "Undo Series"));
         Season one = seasons.save(new Season(series, 1));
         aired = List.of(

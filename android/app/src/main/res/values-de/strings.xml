@@ -70,6 +70,7 @@
     <string name="error_offline">Offline — Änderungen werden synchronisiert, sobald du wieder verbunden bist.</string>
     <string name="error_provider_down">Der Katalog war nicht erreichbar. Deine Bibliothek ist trotzdem aktuell.</string>
     <string name="error_generic">Etwas ist schiefgelaufen.</string>
+    <string name="list_more_failed">Mehr konnte nicht geladen werden. Erneut versuchen</string>
 
     <string name="welcome_headline">Immer wissen, bei welcher Folge du bist.</string>
     <string name="welcome_subtitle">Behalte Filme und Serien im Blick, sieh, wo sie laufen, und teile mit Freunden, was du schaust.</string>
@@ -240,7 +241,7 @@
     <string name="import_title">Import</string>
     <string name="import_intro">Bring mit, was du schon gesehen hast. Nichts kommt in deine Bibliothek, bevor du gesehen hast, was in der Datei steht, und zugestimmt hast.</string>
     <string name="import_sources_title">Diese Dateien werden gelesen</string>
-    <string name="import_sources_body">IMDb (Bewertungen, Watchlist oder eine Liste → Export), Letterboxd (Einstellungen → Import &amp; Export, die ZIP-Datei so, wie sie ist), Netflix (Sehaktivität → Alle herunterladen), TV Time (die Dateien tvtime-movies und tvtime-series aus TV Time Out) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen.</string>
+    <string name="import_sources_body">IMDb (Bewertungen, Watchlist oder eine Liste → Export), Letterboxd (Einstellungen → Import &amp; Export, die ZIP-Datei so, wie sie ist), Netflix (Sehaktivität → Alle herunterladen), TV Time (die Dateien tvtime-movies und tvtime-series aus TV Time Out), TodoMovies (die Backup-Datei .todomovieslist) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen.</string>
     <string name="action_choose_file">Datei wählen</string>
     <string name="import_reading">Datei wird gelesen…</string>
     <string name="import_source_label">Gelesen als %1$s</string>
@@ -267,6 +268,7 @@
     <string name="import_none_selected">Nichts ausgewählt</string>
     <string name="import_matching">Titel werden zugeordnet… %1$d von %2$d</string>
     <string name="import_source_tv_time">einen TV-Time-Export</string>
+    <string name="import_source_todo_movies">ein TodoMovies-Backup</string>
     <string name="import_row_watchlist">Kommt auf deine Merkliste</string>
     <string name="import_row_list">Kommt auf deine Liste „%1$s“</string>
     <string name="error_import_partial">Der Import wurde unterbrochen. Importiere dieselbe Datei noch einmal, um den Rest hinzuzufügen; nichts wird doppelt hinzugefügt.</string>
@@ -457,7 +459,6 @@
     <string name="social_share_profile">Profil teilen</string>
     <string name="social_feed_title">Von Leuten, denen du folgst</string>
     <string name="social_feed_empty">Noch nichts. Wenn Leute, denen du folgst, teilen, was sie schauen, erscheint es hier.</string>
-    <string name="social_feed_more_failed">Mehr konnte nicht geladen werden. Erneut versuchen</string>
     <string name="social_feed_open_title">Titel öffnen</string>
     <string name="social_feed_open_profile">Profil von %1$s öffnen</string>
     <string name="social_recommend">Empfehlen</string>
@@ -1189,8 +1190,9 @@
     <string name="email_signin_error_weak_password">Nimm ein Passwort mit 8 bis 64 Zeichen.</string>
     <string name="email_signin_error_invalid_code">Der Code stimmt nicht oder ist abgelaufen.</string>
     <string name="email_signin_error_invalid_credentials">E-Mail und Passwort passen nicht zusammen.</string>
-    <string name="email_signin_error_too_many_attempts">Zu viele Versuche. Warte ein paar Minuten oder fordere einen neuen Code an.</string>
+    <string name="email_signin_error_too_many_attempts">Zu viele falsche Codes. Fordere einen neuen an.</string>
+    <string name="email_signin_error_too_many_codes">An diese Adresse wurden zu viele Codes geschickt. Versuch es später noch einmal.</string>
     <string name="email_signin_error_account_conflict">Zu dieser E-Mail gibt es schon ein Konto. Melde dich wie beim ersten Mal mit Apple oder Google an.</string>
-    <string name="email_signin_error_too_many_sign_in">Zu viele Versuche. Warte 15 Minuten oder setze dein Passwort zurück.</string>
+    <string name="email_signin_error_too_many_sign_in">Zu viele Versuche. Versuch es später noch einmal oder setze dein Passwort zurück.</string>
     <string name="email_signin_error_generic">Die Anmeldung hat nicht geklappt. Bitte versuch es noch einmal.</string>
 </resources>

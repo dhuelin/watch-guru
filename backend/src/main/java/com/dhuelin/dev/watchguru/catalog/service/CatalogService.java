@@ -180,17 +180,50 @@ public class CatalogService {
      */
     @Transactional(noRollbackFor = MetadataProviderException.class)
     public Title importTitle(TitleType titleType, long providerId, Duration maxAge) {
+        return importTitle(titleType, providerId, maxAge, false);
+    }
+
+    /**
+     * {@link #importTitle(TitleType, long)} for a caller that goes on to look
+     * for one episode, and has to tell "the series has no such episode" from
+     * "its episodes could not be fetched just now".
+     *
+     * <p>Where {@code importTitle} serves an older copy, or a series with a
+     * season missing, this one throws: when the provider could not be reached
+     * for the title, or for the episodes of one of its seasons. What was
+     * fetched is kept, and the title is left as stale as it was, so that the
+     * next caller asks again instead of trusting an episode list with a hole
+     * in it.
+     *
+     * @throws MetadataProviderException as {@code importTitle}, and with
+     *                                   {@link MetadataProviderException#isTemporary()}
+     *                                   in the cases above
+     */
+    @Transactional(noRollbackFor = MetadataProviderException.class)
+    public Title importTitleOrFail(TitleType titleType, long providerId) {
+        return importTitle(titleType, providerId, catalogProperties.detailTtl(), true);
+    }
+
+    /** {@link #importTitleOrFail(TitleType, long)} with the caller's own idea of how old is too old. */
+    @Transactional(noRollbackFor = MetadataProviderException.class)
+    public Title importTitleOrFail(TitleType titleType, long providerId, Duration maxAge) {
+        return importTitle(titleType, providerId, maxAge, true);
+    }
+
+    /** @param whole whether an older copy, or an episode list with a season missing, is a failure */
+    private Title importTitle(TitleType titleType, long providerId, Duration maxAge, boolean whole) {
         Title title = titles.findByTmdbIdAndTitleType(providerId, titleType).orElse(null);
 
         if (title != null && !title.needsDetailRefresh(maxAge)) {
             return title;
         }
+        Instant fetchedBefore = title == null ? null : title.getDetailFetchedAt();
 
         ProviderTitleDetail detail;
         try {
             detail = provider.fetchDetail(titleType, providerId, CANONICAL_LANGUAGE);
         } catch (MetadataProviderException e) {
-            if (title != null) {
+            if (title != null && !(whole && e.isTemporary())) {
                 // A stale title is worth far more than an error page. The
                 // user's own watchlist, progress and history are local and
                 // entirely unaffected by TMDB being down; failing here would
@@ -209,7 +242,12 @@ public class CatalogService {
         title = titles.save(title);
 
         if (titleType == TitleType.TV_SERIES) {
-            syncSeasons(title, detail.seasons());
+            MetadataProviderException missed = syncSeasons(title, detail.seasons());
+            if (whole && missed != null) {
+                title.setDetailFetchedAt(fetchedBefore);
+                titles.save(title);
+                throw missed;
+            }
         }
         return title;
     }
@@ -299,13 +337,19 @@ public class CatalogService {
      * <p>Season 0 holds specials on TMDB and is imported like any other season,
      * but callers that measure progress should exclude it.
      */
-    private void syncSeasons(Title title, List<ProviderSeasonSummary> seasonSummaries) {
-        syncSeasons(title, seasonSummaries, summary -> true);
+    private MetadataProviderException syncSeasons(Title title, List<ProviderSeasonSummary> seasonSummaries) {
+        return syncSeasons(title, seasonSummaries, summary -> true);
     }
 
-    /** @param refetchEpisodes which seasons get their episode list fetched as well */
-    private void syncSeasons(Title title, List<ProviderSeasonSummary> seasonSummaries,
-                             java.util.function.Predicate<ProviderSeasonSummary> refetchEpisodes) {
+    /**
+     * @param refetchEpisodes which seasons get their episode list fetched as well
+     * @return the failure of the first season whose episodes the provider
+     *         could not be reached for, or null when every list asked for
+     *         arrived or was refused for good
+     */
+    private MetadataProviderException syncSeasons(Title title, List<ProviderSeasonSummary> seasonSummaries,
+                                                  java.util.function.Predicate<ProviderSeasonSummary> refetchEpisodes) {
+        MetadataProviderException missed = null;
         for (ProviderSeasonSummary summary : seasonSummaries) {
             boolean withEpisodes = refetchEpisodes.test(summary);
             Season season = seasons.findByTitleIdAndSeasonNumber(title.getId(), summary.seasonNumber())
@@ -327,8 +371,12 @@ public class CatalogService {
                 // One unavailable season should not abort the whole import.
                 log.warn("Could not import episodes for {} season {}: {}",
                         title.getPrimaryTitle(), summary.seasonNumber(), e.getMessage());
+                if (missed == null && e instanceof MetadataProviderException failure && failure.isTemporary()) {
+                    missed = failure;
+                }
             }
         }
+        return missed;
     }
 
     private void syncEpisodes(Title title, Season season) {

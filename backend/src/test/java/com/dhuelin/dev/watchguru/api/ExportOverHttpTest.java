@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
@@ -60,7 +61,7 @@ class ExportOverHttpTest {
         long seed = System.nanoTime();
         user = users.save(new AppUser("export-" + seed + "@example.com", "Exporter"));
         other = users.save(new AppUser("export-other-" + seed + "@example.com", "Other"));
-        film = titles.save(new Title(9_300_000L + seed % 100_000, TitleType.MOVIE, "Fargo, \"the film\" " + seed));
+        film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Fargo, \"the film\" " + seed));
         bearer = "Bearer " + tokens.issue(user, Instant.now()).token();
         Timestamp at = Timestamp.from(Instant.parse("2024-01-15T20:00:00Z"));
         jdbc.update("INSERT INTO watch_event (user_id, title_id, watched_at, rating, note) VALUES (?, ?, ?, 8, '=cmd')",

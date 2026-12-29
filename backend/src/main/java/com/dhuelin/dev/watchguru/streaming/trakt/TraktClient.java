@@ -11,6 +11,7 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,10 @@ import java.util.Map;
 
 /**
  * Trakt's HTTP API, in the calls this service makes.
+ *
+ * <p>Two hosts (#489): the token calls go to Trakt's sign-in host, the data
+ * calls to its API host. One client serves both, so both carry the headers
+ * that name this application.
  *
  * <p>Everything here is a network call to somebody else's service, so every
  * failure arrives as {@link TraktException} -- one type, whether Trakt was
@@ -77,7 +82,7 @@ public class TraktClient {
     public void revoke(String accessToken) {
         try {
             client.post()
-                    .uri("/oauth/revoke")
+                    .uri(authUri("/oauth/revoke"))
                     .body(Map.of(
                             "token", accessToken,
                             "client_id", properties.clientId(),
@@ -92,11 +97,20 @@ public class TraktClient {
     /**
      * One page of watched history, newest first.
      *
-     * @param startAt only viewings at or after this instant, which is how a
-     *                sync continues from where the last one stopped rather
-     *                than re-reading a decade every time
+     * <p>Trakt has no other order, and its pages are counted from the newest
+     * entry, so a page number means something else as soon as a viewing is
+     * added or removed. A caller that reads a long history therefore moves
+     * {@code endAt} down as it goes and asks for the first page again,
+     * rather than asking for page after page.
+     *
+     * @param startAt only viewings at or after this instant, or null for no
+     *                lower limit: how a sync asks for what is new since the
+     *                last one
+     * @param endAt   only viewings up to this instant, or null for no upper
+     *                limit: how a sync reads on, backwards, from where it
+     *                stopped
      */
-    public TraktResponses.HistoryPage history(String accessToken, Instant startAt, int page) {
+    public TraktResponses.HistoryPage history(String accessToken, Instant startAt, Instant endAt, int page) {
         try {
             ResponseEntity<List<TraktResponses.HistoryItem>> response = client.get()
                     .uri(uri -> {
@@ -105,6 +119,9 @@ public class TraktClient {
                                 .queryParam("limit", properties.pageSize());
                         if (startAt != null) {
                             uri.queryParam("start_at", startAt.toString());
+                        }
+                        if (endAt != null) {
+                            uri.queryParam("end_at", endAt.toString());
                         }
                         return uri.build();
                     })
@@ -218,33 +235,53 @@ public class TraktClient {
     private TraktResponses.Token token(Map<String, String> body) {
         try {
             TraktResponses.Token token = client.post()
-                    .uri("/oauth/token")
+                    .uri(authUri("/oauth/token"))
                     .body(body)
                     .retrieve()
                     .body(TraktResponses.Token.class);
 
-            if (token == null || token.accessToken() == null) {
-                throw new TraktException("Trakt returned no access token", true);
+            if (token == null || token.accessToken() == null || token.accessToken().isBlank()) {
+                // Not a refusal: Trakt said 200. The next run asks again, and
+                // if the refresh token was spent on this, Trakt says so then.
+                throw new TraktException("Trakt answered a token call without an access token", false);
             }
             return token;
         } catch (RestClientException e) {
-            throw TraktException.from("exchanging a token", e);
+            TraktException failure = TraktException.fromTokenCall(e);
+            if (failure.isApplicationRefused()) {
+                // Every connection fails the same way until this is fixed,
+                // and no user can fix it: make it findable in the log.
+                log.error("{}. Check the Trakt application: client id and secret, the redirect URI "
+                        + "registered for it, and that Trakt still lists it as approved "
+                        + "(docs/TRAKT.md).", failure.getMessage());
+            }
+            throw failure;
         }
     }
 
     /**
-     * How many pages there are, from Trakt's own header.
+     * An address on Trakt's sign-in host. Absolute, so the client's base
+     * address (the API host) is not put in front of it.
+     */
+    private URI authUri(String path) {
+        // No trailing slash to mind: TraktProperties hands the address out without one.
+        return URI.create(properties.authBaseUrl() + path);
+    }
+
+    /**
+     * How many pages Trakt says there are, or 0 when it does not say.
      *
-     * <p>One page when the header is missing rather than none: a response
-     * without paging headers is a single page of results, and treating it as
-     * zero would silently drop everything in it.
+     * <p>Not 1 for a missing header: that would read as "this was the last
+     * page", and a long history would end after its first hundred viewings
+     * with nothing to show for it. Unknown, the caller reads on until a page
+     * comes back empty.
      */
     private static int pageCount(HttpHeaders headers) {
         String value = headers.getFirst("X-Pagination-Page-Count");
         try {
-            return value == null ? 1 : Math.max(Integer.parseInt(value.trim()), 1);
+            return value == null ? 0 : Math.max(Integer.parseInt(value.trim()), 1);
         } catch (NumberFormatException e) {
-            return 1;
+            return 0;
         }
     }
 }

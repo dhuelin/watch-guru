@@ -67,6 +67,7 @@
     <string name="error_offline">Hors ligne : les modifications seront synchronisées à la reconnexion.</string>
     <string name="error_provider_down">Impossible de joindre le catalogue. Votre bibliothèque reste à jour.</string>
     <string name="error_generic">Une erreur s\'est produite.</string>
+    <string name="list_more_failed">Impossible d\'en charger plus. Réessayer</string>
 
     <!-- Sign-in. There is no account to create: the first valid token from a
          trusted provider provisions one, so this screen only signs in. -->
@@ -288,7 +289,7 @@
     <string name="import_title">Importer</string>
     <string name="import_intro">Importez ce que vous avez déjà vu. Rien n\'est ajouté à votre bibliothèque avant que vous ayez vu le contenu du fichier et dit oui.</string>
     <string name="import_sources_title">Fichiers pris en charge</string>
-    <string name="import_sources_body">IMDb (Ratings, Watchlist ou une liste → Export), Letterboxd (Settings → Import &amp; Export, le ZIP tel quel), Netflix (Activité de visionnage → Tout télécharger), TV Time (les fichiers tvtime-movies et tvtime-series de TV Time Out) et le CSV de Watch Guru. Le format est déduit du fichier, il n\'y a donc rien à choisir.</string>
+    <string name="import_sources_body">IMDb (Ratings, Watchlist ou une liste → Export), Letterboxd (Settings → Import &amp; Export, le ZIP tel quel), Netflix (Activité de visionnage → Tout télécharger), TV Time (les fichiers tvtime-movies et tvtime-series de TV Time Out), TodoMovies (le fichier de sauvegarde .todomovieslist) et le CSV de Watch Guru. Le format est déduit du fichier, il n\'y a donc rien à choisir.</string>
     <string name="action_choose_file">Choisir un fichier</string>
     <string name="import_reading">Lecture du fichier…</string>
     <string name="import_source_label">Lu comme %1$s</string>
@@ -319,6 +320,7 @@
     <string name="import_none_selected">Aucune sélection</string>
     <string name="import_matching">Association des titres… %1$d sur %2$d</string>
     <string name="import_source_tv_time">un export TV Time</string>
+    <string name="import_source_todo_movies">une sauvegarde TodoMovies</string>
     <string name="import_row_watchlist">Va dans « À voir »</string>
     <string name="import_row_list">Va dans votre liste « %1$s »</string>
     <string name="error_import_partial">L\'importation s\'est arrêtée en cours de route. Importez à nouveau le même fichier pour ajouter le reste ; rien n\'est ajouté deux fois.</string>
@@ -517,7 +519,6 @@
     <string name="social_share_profile">Partager le profil</string>
     <string name="social_feed_title">Des personnes que vous suivez</string>
     <string name="social_feed_empty">Rien pour l\'instant. Quand les personnes que vous suivez partagent ce qu\'elles regardent, cela apparaît ici.</string>
-    <string name="social_feed_more_failed">Impossible d\'en charger plus. Réessayer</string>
     <string name="social_feed_open_title">Ouvrir le titre</string>
     <string name="social_feed_open_profile">Ouvrir le profil de %1$s</string>
     <string name="social_recommend">Recommander</string>
@@ -1283,8 +1284,9 @@
     <string name="email_signin_error_weak_password">Utilisez un mot de passe de 8 à 64 caractères.</string>
     <string name="email_signin_error_invalid_code">Ce code est incorrect ou a expiré.</string>
     <string name="email_signin_error_invalid_credentials">L\'e-mail et le mot de passe ne correspondent pas.</string>
-    <string name="email_signin_error_too_many_attempts">Trop de tentatives. Patientez quelques minutes ou demandez un nouveau code.</string>
+    <string name="email_signin_error_too_many_attempts">Trop de codes incorrects. Demandez-en un nouveau.</string>
+    <string name="email_signin_error_too_many_codes">Trop de codes ont été envoyés à cette adresse. Réessayez plus tard.</string>
     <string name="email_signin_error_account_conflict">Cet e-mail a déjà un compte. Connectez-vous avec Apple ou Google, comme la première fois.</string>
-    <string name="email_signin_error_too_many_sign_in">Trop de tentatives. Patientez 15 minutes ou réinitialisez votre mot de passe.</string>
+    <string name="email_signin_error_too_many_sign_in">Trop de tentatives. Réessayez plus tard ou réinitialisez votre mot de passe.</string>
     <string name="email_signin_error_generic">Impossible de se connecter. Veuillez réessayer.</string>
 </resources>

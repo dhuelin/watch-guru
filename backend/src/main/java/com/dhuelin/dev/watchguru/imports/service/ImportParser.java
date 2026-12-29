@@ -41,6 +41,12 @@ public final class ImportParser {
      * and are not stable between two: re-importing a second export would find
      * "row:2" already used by the first and silently skip it, which is exactly
      * the kind of quiet wrongness an import must not have.
+     *
+     * @param prefix the tracker, in lower case letters, digits and hyphens:
+     *               the start of a reference is how rows of one tracker are
+     *               told from another's ({@code SameViewing.ownRows}, #409),
+     *               and a prefix of another shape would lose a file its own
+     *               rewatches
      */
     static String contentRef(String prefix, String... parts) {
         try {
@@ -59,24 +65,228 @@ public final class ImportParser {
         }
     }
 
-    /** What a file turned into, along with what could not be read. */
     /**
-     * @param notes what the source holds and this import leaves out on
-     *              purpose, for the preview's warnings
+     * What a file turned into, along with what could not be read.
+     *
+     * @param notes  what the source holds and this import leaves out on
+     *               purpose, for the preview's warnings
+     * @param unsaid lines like those in {@code problems} that a reader
+     *               counted and did not keep. What {@link #parse} and
+     *               {@link #parseZip} return has none: their last line says
+     *               how many there were
      */
-    public record Parsed(ImportSource source, List<ImportRow> rows, List<String> problems, List<String> notes) {
+    public record Parsed(ImportSource source, List<ImportRow> rows, List<String> problems, List<String> notes,
+                         long unsaid) {
         public Parsed(ImportSource source, List<ImportRow> rows, List<String> problems) {
             this(source, rows, problems, List.of());
         }
+
+        public Parsed(ImportSource source, List<ImportRow> rows, List<String> problems, List<String> notes) {
+            this(source, rows, problems, notes, 0);
+        }
+
+        Parsed(ImportSource source, List<ImportRow> rows, Lines problems, List<String> notes) {
+            this(source, rows, problems.said(), notes, problems.unsaid());
+        }
+    }
+
+    /** Lines of the preview that say what could not be read, and the notes beside them. */
+    static final int MAX_PROBLEMS = 50;
+    static final int MAX_NOTES = 20;
+    /** The longest such line; the longest this writes by itself is about half of it. */
+    static final int MAX_LINE = 600;
+    /** How much of a file's header, or of a name, a line quotes. */
+    static final int MAX_HEADER_SAID = 300;
+    static final int MAX_NAME_SAID = 80;
+    /** The lines of a file of a second export in a ZIP that are looked at, to say that it is there. */
+    private static final int ROWS_LOOKED_AT = 1_000;
+
+    /**
+     * The lines of what could not be read, as a reader collects them: the
+     * first fifty, each of a length somebody reads, and a count of the rest.
+     */
+    static final class Lines {
+        private final List<String> said = new ArrayList<>();
+        private long unsaid;
+
+        void add(String line) {
+            if (said.size() < MAX_PROBLEMS) {
+                said.add(cut(line, MAX_LINE));
+            } else {
+                unsaid++;
+            }
+        }
+
+        /** Lines another reader counted and did not keep. */
+        void unsaid(long lines) {
+            unsaid += lines;
+        }
+
+        List<String> said() {
+            return said;
+        }
+
+        long unsaid() {
+            return unsaid;
+        }
+    }
+
+    /** The line that stands for the lines not said. */
+    static String more(long lines) {
+        return "And " + ImportLimits.grouped(lines) + " more like these.";
+    }
+
+    /**
+     * What an import came to, inside what a preview carries: its rows and
+     * their text counted, none under a reference longer than is kept, and
+     * lines in a number and of a length somebody reads.
+     *
+     * @param limits the import's own, which counted the rows as they were made
+     */
+    static Parsed kept(Parsed parsed, ImportLimits limits) {
+        // Every reader counts its rows as it makes them. Counted once more
+        // here, over what they came to: an import comes to fewer rows than
+        // its files may have, and a reader that does not count is inside
+        // the limits too.
+        ImportLimits whole = new ImportLimits(ImportLimits.MAX_ROWS_KEPT, ImportLimits.MAX_CELLS,
+                ImportLimits.MAX_FILLED_CELLS, ImportLimits.MAX_TEXT);
+        List<ImportRow> rows = new ArrayList<>(Math.min(parsed.rows().size(), ImportLimits.MAX_ROWS_KEPT));
+        for (ImportRow row : parsed.rows()) {
+            whole.keep(rows, row);
+        }
+        List<String> problems = new ArrayList<>();
+        int leftOut = limits.leftOut() + whole.leftOut();
+        if (leftOut > 0) {
+            // First, so that it is not among the lines left out below.
+            problems.add(ImportLimits.grouped(leftOut)
+                    + " row(s) have a list name or an id too long to import and are left out.");
+        }
+        long unsaid = parsed.unsaid() + lines(parsed.problems(), MAX_PROBLEMS, problems);
+        if (unsaid > 0) {
+            problems.add(more(unsaid));
+        }
+        List<String> notes = new ArrayList<>();
+        long more = lines(parsed.notes(), MAX_NOTES, notes);
+        if (more > 0) {
+            notes.add(more(more));
+        }
+        return new Parsed(parsed.source(), rows, problems, notes);
+    }
+
+    /** Adds the first of the lines, each of a length somebody reads; answers how many it did not add. */
+    private static long lines(List<String> lines, int most, List<String> into) {
+        int said = Math.min(most, lines.size());
+        for (String line : lines.subList(0, said)) {
+            into.add(cut(line, MAX_LINE));
+        }
+        return lines.size() - said;
+    }
+
+    /**
+     * An import that holds more than is read, as the preview says it: the
+     * words the apps use for a file past the size of a request, and what it
+     * has more of.
+     */
+    private static Parsed tooLarge(boolean zip, ImportLimits.TooLarge e) {
+        String file = zip ? "That ZIP file" : "That file";
+        String has = !zip ? "it has" : e.ofOneFile() ? "one of its files has" : "its files have";
+        // What somebody can do about the files of a ZIP together; nothing helps one file that has too much.
+        String whatNext = zip && !e.ofOneFile() ? " If it holds more than one export, import each on its own." : "";
+        return new Parsed(ImportSource.UNKNOWN, List.of(), List.of(file + " is too large to import"
+                + (e.getMessage() == null ? "." : ": " + has + " " + e.getMessage() + ".") + whatNext));
+    }
+
+    /** The start of a text and an ellipsis, where it is longer; never half a surrogate pair. */
+    static String cut(String text, int length) {
+        if (text.length() <= length) {
+            return text;
+        }
+        int end = Character.isHighSurrogate(text.charAt(length - 1)) ? length - 1 : length;
+        return text.substring(0, end) + "…";
     }
 
     public static Parsed parse(String text) {
         return parse(text, null);
     }
 
-    /** A ZIP: Letterboxd's export is the only one that comes as one. */
+    /** A ZIP: Letterboxd's export comes as one, and so did TV Time's own. */
     public static Parsed parseZip(byte[] zip) {
-        return LetterboxdZip.parse(zip);
+        Map<String, String> files;
+        try {
+            files = ExportZip.read(zip, path -> LetterboxdZip.wants(path) || TvTimeExport.wants(path));
+        } catch (IllegalArgumentException e) {
+            // ExportZip's own limits, in its own words.
+            return new Parsed(ImportSource.UNKNOWN, List.of(),
+                    List.of("That ZIP file is too large to import: " + e.getMessage() + "."));
+        } catch (java.io.IOException e) {
+            // What the JDK says of a ZIP it cannot read ("invalid LOC
+            // header") tells nobody what to do next.
+            boolean locked = e instanceof java.util.zip.ZipException
+                    && String.valueOf(e.getMessage()).contains("encrypted");
+            return new Parsed(ImportSource.UNKNOWN, List.of(), List.of(locked
+                    ? "That ZIP is protected by a password, which this import cannot open. If it is TV Time's "
+                            + "export, the password came in a second email: unpack the ZIP with it, then zip its "
+                            + "files again without a password and pick that, or pick "
+                            + TvTimeExport.SERIES_FILE + " and " + TvTimeExport.FILMS_FILE
+                            + " one after the other."
+                    : "That ZIP file could not be read. It may be damaged or cut short: download or copy it "
+                            + "again. If you zipped it yourself, zip only the export's own folder."));
+        }
+        ImportLimits limits = new ImportLimits();
+        try {
+            return kept(readZip(files, limits), limits);
+        } catch (ImportLimits.TooLarge e) {
+            return tooLarge(true, e);
+        }
+    }
+
+    private static Parsed readZip(Map<String, String> files, ImportLimits limits) {
+        if (!TvTimeExport.holds(files)) {
+            return LetterboxdZip.parse(files, limits);
+        }
+        Parsed tvTime = TvTimeExport.parse(files, limits);
+        // One export a ZIP. Said rather than read: which of the two somebody
+        // meant is theirs to say.
+        if (holdsLetterboxdToo(files)) {
+            List<String> problems = new ArrayList<>(tvTime.problems());
+            problems.add("This ZIP holds a Letterboxd export too, which was not read. Import that one on its own.");
+            return new Parsed(tvTime.source(), tvTime.rows(), problems, tvTime.notes(), tvTime.unsaid());
+        }
+        return tvTime;
+    }
+
+    /**
+     * Whether the ZIP has films of a Letterboxd export in it as well. Told by
+     * what the start of a file reads as, not by its name: another export may
+     * well have a watchlist.csv of its own. Looked at with limits of its own,
+     * a file at a time: the export that is read keeps all of the import's.
+     */
+    private static boolean holdsLetterboxdToo(Map<String, String> files) {
+        for (var file : files.entrySet()) {
+            if (!LetterboxdZip.wants(file.getKey())) {
+                continue;
+            }
+            try {
+                if (!LetterboxdZip.parse(Map.of(file.getKey(), firstLines(file.getValue(), ROWS_LOOKED_AT)),
+                        new ImportLimits()).rows().isEmpty()) {
+                    return true;
+                }
+            } catch (ImportLimits.TooLarge e) {
+                // Not a start anything of Letterboxd's has.
+            }
+        }
+        return false;
+    }
+
+    private static String firstLines(String text, int lines) {
+        int end = -1;
+        for (int line = 0; line < lines; line++) {
+            end = text.indexOf('\n', end + 1);
+            if (end < 0) {
+                return text;
+            }
+        }
+        return text.substring(0, end + 1);
     }
 
     /**
@@ -86,31 +296,59 @@ public final class ImportParser {
      *                 tells "want to watch" from "watched"
      */
     public static Parsed parse(String text, String fileName) {
-        // Every export this reads is CSV except TV Time's, which is a JSON
-        // array. A CSV header never starts with a bracket.
+        ImportLimits limits = new ImportLimits();
+        try {
+            return kept(read(text, fileName, limits), limits);
+        } catch (ImportLimits.TooLarge e) {
+            return tooLarge(false, e);
+        }
+    }
+
+    /**
+     * One file, picked alone or out of a ZIP, inside what its import may hold.
+     *
+     * @throws ImportLimits.TooLarge when it, or it and the files before it, hold more
+     */
+    static Parsed read(String text, String fileName, ImportLimits limits) {
+        // Some editors and Windows tools write a byte-order mark, which would
+        // otherwise hide the bracket or brace a JSON export starts with.
+        if (text != null && text.startsWith("\uFEFF")) {
+            text = text.substring(1);
+        }
+        // Every export this reads is CSV except TV Time Out's, which is a
+        // JSON array. A CSV header never starts with a bracket.
         if (text != null && text.stripLeading().startsWith("[")) {
-            return TvTimeParser.parse(text);
+            return TvTimeParser.parse(text, limits);
+        }
+        if (TodoMoviesParser.is(text)) {
+            return TodoMoviesParser.parse(text, limits);
         }
         if (LetterboxdList.is(text)) {
-            return LetterboxdList.parse(text, fileName == null ? null : listName(fileName));
+            return LetterboxdList.parse(text, fileName == null ? null : listName(fileName), limits);
         }
-        List<List<String>> csv = CsvReader.parse(text);
+        List<List<String>> csv = CsvReader.parse(text, limits);
         if (csv.isEmpty()) {
             return new Parsed(ImportSource.UNKNOWN, List.of(), List.of("The file is empty."));
+        }
+
+        // One CSV out of TV Time's export ZIP, picked on its own.
+        Parsed tvTime = TvTimeExport.parseOne(csv, fileName, limits);
+        if (tvTime != null) {
+            return tvTime;
         }
 
         List<String> header = csv.getFirst();
         ImportSource source = detect(header);
         if (source == ImportSource.UNKNOWN) {
             return new Parsed(source, List.of(), List.of(
-                    "Unrecognised columns: " + String.join(", ", header)
+                    "Unrecognised columns: " + cut(String.join(", ", header), MAX_HEADER_SAID)
                             + ". See docs/IMPORT.md for the formats this reads."));
         }
 
         Map<String, Integer> columns = index(header);
         String imdbList = imdbListName(source, columns, fileName);
         List<ImportRow> rows = new ArrayList<>();
-        List<String> problems = new ArrayList<>();
+        Lines problems = new Lines();
 
         for (int i = 1; i < csv.size(); i++) {
             List<String> row = csv.get(i);
@@ -120,12 +358,14 @@ public final class ImportParser {
                     case IMDB -> imdb(columns, row);
                     case LETTERBOXD -> letterboxd(columns, row);
                     case NETFLIX -> netflix(columns, row);
-                    case TV_TIME, UNKNOWN -> null;
+                    case TV_TIME, TODO_MOVIES, UNKNOWN -> null;
                 };
                 if (parsed != null) {
-                    rows.add(wantsToWatch(source, columns, fileName) ? parsed.asWatchlist()
+                    limits.keep(rows, wantsToWatch(source, columns, fileName) ? parsed.asWatchlist()
                             : imdbList != null ? parsed.asListEntry(imdbList) : parsed);
                 }
+            } catch (ImportLimits.TooLarge e) {
+                throw e;
             } catch (RuntimeException e) {
                 // One malformed line must not cost the user the other 400.
                 // Reported rather than swallowed: a row that vanished quietly
@@ -422,9 +662,12 @@ public final class ImportParser {
         }
     }
 
+    private static final int MAX_NUMBER_LENGTH = 40;
+
     private static BigDecimal decimal(String value) {
         String trimmed = blankToNull(value);
-        if (trimmed == null) {
+        // No rating is this long.
+        if (trimmed == null || trimmed.length() > MAX_NUMBER_LENGTH) {
             return null;
         }
         try {

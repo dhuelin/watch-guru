@@ -35,9 +35,10 @@ import java.util.Optional;
  * reaches either app -- which is also why the OAuth exchange happens on the
  * server: a client secret shipped in two app binaries is not a secret.
  *
- * <p>The flow is: {@code authorize} returns a trakt.tv URL; the app opens it
- * in a browser session; Trakt redirects to the callback, which redirects to
- * the app's own scheme; the app posts the code and state to {@code complete}.
+ * <p>The flow is: {@code authorize} returns a Trakt URL (on auth.trakt.tv);
+ * the app opens it in a browser session; Trakt redirects to the callback,
+ * which redirects to the app's own scheme; the app posts the code and state
+ * to {@code complete}.
  * The last hop is what makes it safe -- see {@link #complete}.
  *
  * <p>Trakt is the integration worth having, because other people solved the
@@ -156,6 +157,9 @@ public class TraktController {
      *
      * <p>The scheduled job does this every couple of hours; this is the button
      * for somebody who has just watched something and wants to see it appear.
+     * It is also how the apps start the first sync after connecting: that one
+     * answers after its first round, with {@code running} set, and reads the
+     * rest of the history in the background.
      */
     @PostMapping("/sync")
     @Operation(operationId = "syncTrakt")
@@ -167,8 +171,10 @@ public class TraktController {
         TraktSyncService.NowResult now = sync.syncNow(account);
         if (now.queued()) {
             // A run of this link is going; one more is queued after it, so
-            // edits made since that run read the Watchlist are sent too. The
-            // apps follow it through the status.
+            // edits made since that run read the Watchlist are sent too. Or
+            // this one read its first round of a long history and the rest
+            // is read in the background (#410). Either way the apps follow
+            // it through the status, and reload the library when it ends.
             return new Responses.SyncResultResponse(0, 0, 0, List.of(), true);
         }
         return now.result()

@@ -12,8 +12,13 @@ import Foundation
 ///   exists will not succeed on the tenth attempt, and keeping it blocks every
 ///   mutation behind it for ever.
 /// - **A server error is transient; keep it.** The user's work is not thrown
-///   away because the server had a bad minute.
+///   away because the server had a bad minute. The same goes for 408, 425 and
+///   429: the server did not say no to the change, it said not now.
 struct SyncEngine: Sendable {
+
+    /// Request timeout, too early, too many requests: 4xx that mean "later",
+    /// not "no".
+    static let notNow: Set<Int> = [408, 425, 429]
 
     /// What happened, so a caller can decide whether to refresh or say "still
     /// offline".
@@ -76,12 +81,12 @@ struct SyncEngine: Sendable {
                 return outcome
 
             case .unexpected(let status, _):
-                if let status, (400..<500).contains(status) {
+                if let status, (400..<500).contains(status), !SyncEngine.notNow.contains(status) {
                     queue.remove(id: mutation.id)
                     outcome.dropped += 1
                 } else {
-                    // 5xx, or no status at all. Transient until proven
-                    // otherwise.
+                    // 5xx, "not now", or no status at all. Transient until
+                    // proven otherwise.
                     outcome.stoppedTransient = true
                     return outcome
                 }

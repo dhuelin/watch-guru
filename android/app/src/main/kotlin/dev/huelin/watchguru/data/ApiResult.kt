@@ -76,12 +76,21 @@ suspend fun <T> apiCall(block: suspend () -> retrofit2.Response<T>): ApiResult<T
         ApiFailureReporter.report("api.decoding", 0)
         ApiResult.Failure.Unexpected(null, e.message)
     } catch (e: java.io.IOException) {
-        // No route to host, DNS failure, timeout: all "offline" as far as the
-        // user is concerned.
-        ApiResult.Failure.Offline
+        failureOf(e)
     } catch (e: Exception) {
         ApiResult.Failure.Unexpected(null, e.message)
     }
+
+/**
+ * What a call that never got an answer failed as.
+ *
+ * No route to host, DNS failure, timeout: all "offline" as far as the user is
+ * concerned. The exception is a call whose session could not be renewed
+ * ([SessionRenewalUnavailable]): that one failed as whatever stopped the
+ * renewal, which may be a server error rather than the connection.
+ */
+fun failureOf(e: java.io.IOException): ApiResult.Failure =
+    (e as? SessionRenewalUnavailable)?.failure ?: ApiResult.Failure.Offline
 
 /**
  * Where [apiCall] reports answers that should never happen (#326): a server

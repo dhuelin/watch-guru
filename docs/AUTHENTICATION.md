@@ -95,15 +95,22 @@ provider sign-in.
 
 | Step | Endpoint | Answer |
 |---|---|---|
-| Sign up | `POST sign-up {email, password}` | Always 202. Mails a six-digit code, or, if the address already has a password, a note saying so to the owner. No account yet. |
-| Finish signing up | `POST verify {email, code}` | 201 session. Makes the account, or adds the password to the Apple or Google account with that address. |
+| Sign up | `POST sign-up {email, password, challenge}` | 202. Mails a six-digit code, or, if the address already has an account, a note saying so to the owner. No account yet. |
+| Finish signing up | `POST verify {email, code, password, verifier}` | 201 session. Makes the account. The password is the one the sign-up was started with and the verifier the one its challenge was made from; the code counts only together with both. |
 | Sign in | `POST session {email, password}` | 201 session, or 401 `invalid_credentials` for a wrong password and an unknown address alike. |
-| Forgot password | `POST reset {email}` | Always 202. Mails a code if the address has an account. |
-| New password | `POST reset/confirm {email, code, password}` | 201 session; every other session of the account ends. |
+| Forgot password | `POST reset {email, challenge}` | 202. Mails a code if the address has an account; wrong codes are answered the same if it has none. |
+| New password | `POST reset/confirm {email, code, password, verifier}` | 201 session; every other session of the account ends, and the owner of the address gets a mail saying the password was set. Also how an Apple or Google account gets a password. |
 
 Errors are problem details with a `code` the apps map to their own words:
 `invalid_email`, `weak_password`, `invalid_code`, `invalid_credentials`,
-`too_many_attempts`, `account_conflict`.
+`too_many_attempts` (this code has had its tries, or the password is paused;
+for the password the answer carries `Retry-After`),
+`too_many_codes` (the address has been sent its share of codes for now; the
+answer carries `Retry-After`),
+`account_conflict`, and `not_available` (404: the backend cannot send mail,
+so the four code routes are closed; signing in with a password still works).
+A request without `challenge` or `verifier` is a plain 400: a build from
+before them cannot sign up or reset with email, and has to be updated.
 
 Why it is built this way:
 
@@ -116,24 +123,85 @@ Why it is built this way:
 - **An account whose address was never verified is not handed over** (409
   `account_conflict`), the same rule as provider linking.
 - **Answers never say whether an address has an account.** Sign-up and reset
-  are always 202, and an unknown address costs the same bcrypt work as a wrong
-  password.
+  answer the same for every address, an unknown address costs the same bcrypt
+  work as a wrong password, and every limit below counts the same with and
+  without an account.
+- **Signing up never touches an account that exists.** An address that has
+  an account, with or without a password, gets the note and no code. A code
+  that was asked for before the account came into being (the person signed
+  in with Google in between) answers 409 `account_conflict`. An Apple or
+  Google account gets a password through "forgot password", which ends its
+  other sessions and tells its owner.
 - **Passwords**: at least 8 characters, at most 72 bytes (bcrypt reads no
   more, and would cut silently), hashed with bcrypt cost 12, in
   `password_credential`, one per account. No other rules: length matters,
   composition rules do not (NIST SP 800-63B).
 - **Codes**: six digits from `SecureRandom`, stored as a salted SHA-256 hash
-  in `email_code`, 15 minutes, 5 tries, one use, and a new one replaces the
-  old. Verifying an older sign-up code on an account that has a password by
-  then replaces it and ends every other session, as a reset does. An address gets at most 5 mails an hour. Spent and old codes are
-  deleted nightly.
-- **Guessing**: 10 wrong passwords for one address pause it for 15 minutes
-  (in memory, per machine); the rate limit on `/api/v1/auth/` (20 a minute per
-  address) applies on top.
+  in `email_code`, 15 minutes, 3 tries, one use. A code stays valid until
+  it expires or one of the address's codes of that kind is used. Spent and
+  old codes are deleted nightly.
+- **A code belongs to the app that asked for it**, the way PKCE (RFC 7636,
+  S256) ties an authorization code to its client. The app makes up a random
+  value, the verifier, and keeps it. With the request for a code it sends
+  the challenge: the SHA-256 of the verifier, base64url without padding.
+  With the code it sends the verifier. A code is compared only for the app
+  whose verifier fits its challenge, and only that app's tries are counted
+  against it. So a code read over somebody's shoulder is of no use on
+  another device, and nobody can use up the tries of a code somebody else
+  asked for. An app that asked more than once may bring any of its codes
+  that are still good. Both apps keep the verifier in memory only, for as
+  long as the email sheet is open (`DeviceProof` in each app): a code is
+  entered where it was asked for, and closing the sheet and starting again
+  asks for a new one.
+- **A sign-up code belongs to its sign-up**, too: it is checked together
+  with the password the sign-up was started with.
+- **How many codes an address is sent**: 5 an hour and 10 a day, whoever
+  asks, and of those a share per client: 3 an hour and 5 a day. Past that
+  the answer is 429 `too_many_codes` with `Retry-After`, decided before the
+  password is hashed. Sign-up and reset count together. The answers to wrong
+  codes are the same for every address: one without an account gets a
+  stand-in where its code would be.
+- **Failed sign-ins are limited per client and per address.** A reset, like
+  a sign-in that works, clears the address's count and the counts of the
+  client that made it; another client's pause stays. 10 wrong passwords
+  from one client for one address pause that client for 15 minutes, and 30
+  in a day pause it until the day is over; other clients are not paused by
+  either. 100 wrong passwords for one address in a day, from anywhere, with
+  no sign-in that worked in between, pause password sign-in for the address
+  until the day is over or the password is reset (the limit NIST SP 800-63B
+  asks for). While paused, the right password is refused as well, with
+  `Retry-After` (rounded up). The
+  request budgets apply on top, per client: one a minute on `/api/v1/auth/`,
+  a smaller one a minute, an hour and a day for the two routes that send a
+  mail, and a separate one for renewing or ending a session
+  (`RateLimitFilter`).
+- **The counts are kept in the database** (`sign_in_counter`), so a deploy
+  does not hand out a new allowance. A row is a hash of what is counted for
+  whom (the address, or the address and the client's network address), a
+  number and when its window began; rows are cleared by the first nightly
+  cleanup after they are a day old. The log has a line when a limit is
+  reached: INFO for one client's share, WARN for an address's, each with
+  the start of the counter's key and never the address.
+- **One address, one thing at a time.** Sign-up, verify, sign-in, reset and
+  reset/confirm for one address take turns (a Postgres advisory lock on the
+  address, taken before anything else), so the counts are exact. Sign-in
+  and sign-up hash outside that turn, holding no database connection
+  meanwhile, and a sign-in reads the password again inside it: a password
+  that was replaced while the sign-in was on its way no longer signs anybody
+  in (#504).
+- **The owner is told.** After a password was reset with a mailed code (also
+  the first password of an Apple or Google account), the address gets a
+  mail saying so, whatever the ceiling on mails says.
+- **A ceiling on mails** per hour and per day
+  (`WATCH_GURU_MAIL_CODES_PER_HOUR`, `WATCH_GURU_MAIL_CODES_PER_DAY`), with a
+  share kept for addresses that have an account. The log has an ERROR line
+  when it is reached.
 - **Mail** is sent after the code is stored, off the request, so the answer
-  is the same 202 at the same speed whether or not the address has an
-  account or the mail provider is up (a failed send is only logged). Sign-up
-  hashes the password on every path for the same reason.
+  is the same 202 at the same speed for every address and whether or not the
+  mail provider is up. Only a code that was mailed can be redeemed: where no
+  mail goes out, a stand-in is stored, and a code whose mail the provider
+  refuses becomes one. Sign-up hashes the password on every path that the
+  limits let through, for the same reason.
 - **Mail** goes through [Resend](https://resend.com) behind the small
   `Mailer` interface, so changing provider is one class. Texts in the five app
   languages, picked from `Accept-Language`, in `CodeMails`.
@@ -178,10 +246,36 @@ user per app, and is treated like any other verified address.
 - Send the access token on every request; read it per request rather than
   capturing once, so a sign-in, sign-out or renewal takes effect immediately.
 - On 401, refresh once and retry. Refresh tokens rotate, so **serialise
-  renewals** — two concurrent refreshes spend the same token twice, which is
-  indistinguishable from theft and costs the user their session.
-- If the refresh is itself refused, stop. It is not transient, and the user has
-  to sign in again.
+  renewals** — two concurrent refreshes spend the same token twice, and only
+  one of the two answers can go on (see "A refresh whose answer was lost").
+- If the refresh is itself refused (**401**), stop. It is not transient, and the
+  user has to sign in again.
+- **Only a 401 from the refresh ends the session.** No connection, a timeout, a
+  5xx, a 429 or an answer that cannot be read say nothing about the token: keep
+  both tokens, let the call fail as offline or as an error, and refresh again on
+  the next call. Otherwise a deploy or a database blip signs out everyone who
+  opens the app in that window (#406).
+- **The refresh's answer is not the call's answer.** A call whose session could
+  not be renewed fails as offline, or as an error that carries the refresh's
+  status only if that is a 5xx. Never its 4xx: the offline queue drops a change
+  the server said no to, and it must not drop a mark because the refresh, not
+  the mark, was answered 429. The queue also keeps a change whose own answer is
+  408, 425 or 429, which mean "not now" rather than "no".
+- **Repeat a refresh that got no answer, once and soon.** The refresh has its
+  own time limit (15 seconds). If that runs out, or the connection drops after
+  the request went out, the same token is sent once more 1.5 seconds later: the
+  server answers such a repeat only for a short while (see "A refresh whose
+  answer was lost"), so the user's next tap may be too late. No repeat when no
+  connection was made, or when any answer came. A renewal therefore sends a
+  token at most twice, and the server answers three repeats of one token: that
+  is room for two renewals that got no answer, and a third inside the window
+  ends the session.
+- Calls refused together share one renewal and its outcome, also when it could
+  not be made: eight calls of one screen must not send eight refreshes one
+  after the other into the same outage.
+- Clear the stored session after a refused refresh only if the store still holds
+  the token that was presented: the user may have signed out, or in again, while
+  the refresh was on its way.
 - On sign-out, clear the token **and** the local cache. A shared device must not
   leak the previous user's watch history.
 - Offer account deletion (`DELETE /api/v1/me`) — both app stores require it for
@@ -238,7 +332,49 @@ Every refresh burns the presented token and issues a successor in the same
 Presenting a token that has already been exchanged means two parties hold it.
 There is no way to tell which one is legitimate, so the entire family is
 revoked and both are signed out. That is the intended outcome: a stolen refresh
-token is worth at most one refresh, and using it is what reveals the theft.
+token is worth at most one refresh, and using it is what reveals the theft. The
+next section has the one exception, and what it costs.
+
+### A refresh whose answer was lost
+
+One repeat is not theft, and on a phone it is common: the refresh arrived at
+the server, which rotated the token, but the answer never reached the app (the
+connection dropped, or the app was closed before it landed). The app still
+holds the spent token and presents it again.
+
+For `watch-guru.auth.session.refresh-grace` (60 seconds, env
+`WATCH_GURU_AUTH_SESSION_REFRESH_GRACE`; `0s` turns it off, and the server does
+not start with more than `5m`) after a token was first exchanged, presenting it
+again is answered with a new pair instead of ending the session, as long as
+nothing issued since has been exchanged. At most three repeats are answered;
+the next one ends the session. The apps send a token up to twice per renewal,
+so three repeats are two renewals that got no answer. This is what Okta calls
+the grace period for token rotation (0 to 60 seconds there) and Auth0 the
+rotation overlap period.
+
+That leaves more than one unspent token in the family: the one whose answer was
+lost and the one just issued. Only one can go on. The first to be exchanged
+retires the others (`revoked_reason = 'superseded'`), and a superseded token
+presented later is reuse like any other: the family is revoked. A repeat after
+the window, or after the session has moved on, ends the session as before.
+
+What the window costs: a copy used inside it is found out when the holder who
+did not go on refreshes again, not at once. If that holder never does, the copy
+was worth one access token (15 minutes) and nothing ends the session; the
+server logs each answered repeat. That is the price of any such window, and the
+same at Okta and Auth0; it is why the window is short and the repeats are
+counted.
+
+What the window does not cover: a repeat that comes later than it. The apps
+repeat within seconds (see "Client responsibilities"), which covers a dropped
+connection. An app that was closed before the answer landed and is opened
+again minutes later still presents a spent token after the window, and is
+signed out.
+
+Refreshes of one family run one after another (a Postgres advisory lock on the
+family for the length of the transaction), because these rules read and change
+several rows of a family. Sign-out takes the same lock, and so does ending all
+of a user's sessions (a password reset), for each of that user's families.
 
 Sign-out revokes the family too, not just the presented token — but families
 are per sign-in, so signing out on the phone leaves the tablet alone.

@@ -31,11 +31,16 @@ import kotlinx.serialization.Contextual
 /**
  * 
  *
+ * @param challenge SHA-256 of the verifier, base64url without padding (43 characters)
  * @param email 
  */
 @Serializable
 
 data class PasswordResetRequest (
+
+    /* SHA-256 of the verifier, base64url without padding (43 characters) */
+    @SerialName(value = "challenge")
+    val challenge: kotlin.String,
 
     @SerialName(value = "email")
     val email: kotlin.String

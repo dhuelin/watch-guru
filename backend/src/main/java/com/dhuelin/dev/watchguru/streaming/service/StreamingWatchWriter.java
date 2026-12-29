@@ -13,6 +13,7 @@ import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.UnwatchedMarkRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
+import com.dhuelin.dev.watchguru.tracking.service.SameViewing;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -44,6 +45,7 @@ public class StreamingWatchWriter {
     private final EpisodeWatchRepository episodeWatches;
     private final WatchEventRepository watchEvents;
     private final UnwatchedMarkRepository unwatched;
+    private final SameViewing sameViewing;
 
     public StreamingWatchWriter(WatchlistService watchlist,
                            WatchlistItemRepository items,
@@ -51,8 +53,10 @@ public class StreamingWatchWriter {
                            EpisodeRepository episodes,
                            EpisodeWatchRepository episodeWatches,
                            WatchEventRepository watchEvents,
-                           UnwatchedMarkRepository unwatched) {
+                           UnwatchedMarkRepository unwatched,
+                           SameViewing sameViewing) {
         this.unwatched = unwatched;
+        this.sameViewing = sameViewing;
         this.watchlist = watchlist;
         this.items = items;
         this.titles = titles;
@@ -66,6 +70,11 @@ public class StreamingWatchWriter {
         WRITTEN,
         /** Left alone: already watched, and the caller only fills gaps. */
         ALREADY_WATCHED,
+        /**
+         * Left alone: this viewing is already recorded, by another source or
+         * by the person (#409).
+         */
+        SAME_VIEWING,
         /** Left alone: the person unwatched it after this viewing (#187). */
         UNWATCHED_BY_USER,
         /** The title or episode could not be placed in the catalogue. */
@@ -128,6 +137,13 @@ public class StreamingWatchWriter {
                         .filter(watch -> watch.getWatchedAt() != null).isPresent()
                 : watchEvents.existsByUserIdAndTitleIdAndEpisodeIsNull(user.getId(), title.getId()))) {
             return Outcome.ALREADY_WATCHED;
+        }
+
+        // One evening reaches us from every service that saw it, and from
+        // the person who ticked it: recorded once (#409).
+        if (sameViewing.reported(user.getId(), title.getId(), episode == null ? null : episode.getId(),
+                watchedAt, serviceId)) {
+            return Outcome.SAME_VIEWING;
         }
 
         // A watch event for a title that is not in the library is history with

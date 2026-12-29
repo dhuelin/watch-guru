@@ -17,9 +17,11 @@ import dev.huelin.watchguru.ui.components.QuickStatus
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -68,8 +70,16 @@ class LibraryViewModel @Inject constructor(
         // The taste setup (and region changes) can add to the library from
         // outside this screen; reload rather than show the old list.
         viewModelScope.launch { profileEvents.changes.drop(1).collect { refresh() } }
-        // A Plex or Trakt sync that finished moved the progress bars.
-        viewModelScope.launch { profileEvents.watches.drop(1).collect { refresh() } }
+        // A Plex or Trakt sync that finished, or episodes marked on a title
+        // screen, moved the progress bars. After a quiet moment, and once:
+        // someone ticking through a season sends one of these per episode,
+        // and each reload reads the whole library.
+        viewModelScope.launch {
+            profileEvents.watches.drop(1).collectLatest {
+                delay(WATCHES_QUIET_MILLIS)
+                refresh()
+            }
+        }
     }
 
     fun setFilter(status: WatchlistControllerApi.StatusListWatchlist?) {
@@ -119,7 +129,11 @@ class LibraryViewModel @Inject constructor(
      * for, and a failure restores exactly what was there.
      */
     fun remove(item: WatchlistItemResponse) {
-        val before = (_items.value as? UiState.Content)?.value ?: return
+        val before = _items.value.contentOrNull() ?: return
+        // A reload still reading pages would put the row back when it lands:
+        // it asked before this removal. Cut short, it keeps the rows as they
+        // are now.
+        loading?.cancel()
         _items.value = UiState.Content(before.filterNot { it.id == item.id })
 
         viewModelScope.launch {
@@ -194,6 +208,8 @@ class LibraryViewModel @Inject constructor(
                 else -> item.copy(status = status.status)
             }
         }
+        // As in remove: a reload in flight asked before this change.
+        loading?.cancel()
         _items.value = if (after.isEmpty()) UiState.Empty else UiState.Content(after)
 
         viewModelScope.launch {
@@ -222,3 +238,6 @@ class LibraryViewModel @Inject constructor(
             if (previous != null && sameFilter) UiState.Content(previous) else UiState.Error(failure)
     }
 }
+
+/** How long watch history must stay unchanged before the Library reloads for it. */
+private const val WATCHES_QUIET_MILLIS = 1_500L

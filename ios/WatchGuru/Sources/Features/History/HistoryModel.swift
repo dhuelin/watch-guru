@@ -81,11 +81,20 @@ struct DateRange: Equatable {
 /// Filtering is a fresh request rather than a filter over what is already
 /// loaded. The list is paged, so filtering a page would search the last fifty
 /// viewings and call it a search of the history.
+///
+/// The list arrives a page at a time, the next as its last rows come into
+/// view (#408); `HistoryPages` keeps count.
 @Observable
 @MainActor
 final class HistoryModel {
 
     private(set) var state: ViewState<[WatchEventResponse]> = .loading
+
+    /// The rows on screen grouped by day, newest first: "what did I watch
+    /// last October" is the question this screen exists to answer. Grouped
+    /// once when the rows are set, not each time the list is drawn; the
+    /// grouping itself lives in `HistoryDays`, where it is tested.
+    private(set) var days: [HistoryDays.Day] = []
     private(set) var services: [StreamingServiceResponse] = []
 
     var query = ""
@@ -100,26 +109,103 @@ final class HistoryModel {
     /// three places, each free to disagree about what "the 14th" means.
     var range = DateRange.anyTime
 
+    /// What the foot of the list shows: nothing, a spinner or a retry.
+    var end: HistoryEnd { pages.end }
+
+    /// Counts the pages asked for: the identity of the spinner at the foot.
+    var asks: Int { pages.asks }
+
+    /// Counts the times the rows were set. A row near the end that is still
+    /// on screen then asks for the next page again: nothing would come into
+    /// view to ask.
+    private(set) var settled = 0
+
     private let client: WatchGuruClient
+    private let pages = HistoryPages()
+
+    /// The last few rows; drawing one of them asks for the next page.
+    @ObservationIgnored private var nearTheEnd = Set<Int64>()
 
     init(client: WatchGuruClient) {
         self.client = client
     }
 
+    /// The first page, as the filters stand now: opening, a pull, a filter.
     func load() async {
+        refreshing()
+        show(await pages.first(asked()))
+    }
+
+    /// The same rows again, as far down as they are loaded, after one of
+    /// them was changed. If it fails the list stays: the change itself went
+    /// through, and an error page would take the place in the list with it.
+    /// Only when it overtook the first page of other filters is there no
+    /// list to keep: it is that first page then, and fails as one.
+    private func reload() async {
+        refreshing()
+        show(await pages.again())
+    }
+
+    /// The next page, as the last rows come into view; `retry` is the button
+    /// under a page that failed.
+    func loadMore(retry: Bool = false) async {
+        guard case .content = state else { return }
+        if await pages.more(retry: retry), case .content = state { publish() }
+    }
+
+    /// Whether drawing this row should ask for the next page.
+    func nearsTheEnd(_ event: WatchEventResponse) -> Bool {
+        nearTheEnd.contains(event.id)
+    }
+
+    private func refreshing() {
         if let current = state.value {
             state = .refreshing(current)
         } else {
             state = .loading
         }
+    }
 
-        do {
-            let events = try await client.history(
-                from: range.from, to: range.to,
-                type: type.api, serviceId: serviceId, query: query)
-            state = events.isEmpty ? .empty : .content(events)
-        } catch {
-            state = .failed(error)
+    private func show(_ loaded: HistoryPages.Loaded) {
+        switch loaded {
+        case .done: publish()
+        // A reload that failed left its list, which stays. A first page
+        // that failed left none, whatever the rows before it.
+        case .failed(let failure):
+            if pages.isLoaded { publish() } else { state = .failed(failure) }
+        // A newer load owns the screen.
+        case .replaced: break
+        }
+    }
+
+    /// The loaded rows, without those being deleted.
+    private func publish() {
+        let rows = pages.shown
+        days = HistoryDays.group(rows)
+        // The last rows as they are drawn: the rows sit in their days, not
+        // in the order they arrived.
+        nearTheEnd = HistoryDays.lastDrawn(days, HistoryPages.ahead)
+        state = rows.isEmpty ? .empty : .content(rows)
+        settled += 1
+    }
+
+    /// One page of the history as it is filtered at this moment.
+    private func asked() -> HistoryPages.Fetch {
+        let client = client
+        let range = range
+        let kind = type.api
+        let serviceId = serviceId
+        let query = query
+        return { page, size in
+            // Typed, as a plain `do` inside a closure catches `any Error`.
+            do throws(APIFailure) {
+                return .success(try await client.history(
+                    page: page, size: size,
+                    from: range.from, to: range.to,
+                    type: kind, serviceId: serviceId, query: query))
+            } catch {
+                return .failure(error)
+            }
         }
     }
 
@@ -146,7 +232,7 @@ final class HistoryModel {
         do {
             _ = try await client.updateWatchEvent(
                 eventId: event.id, watchedAt: watchedAt, serviceId: serviceId)
-            await load()
+            await reload()
         } catch {
             // The list is unchanged, so there is nothing to roll back; the next
             // load will still show the old value, which is the truth.
@@ -160,24 +246,27 @@ final class HistoryModel {
     /// handled server-side, so the reload is what surfaces it rather than
     /// anything guessed here.
     func delete(_ event: WatchEventResponse) async {
-        guard let before = state.value else { return }
-        state = .content(before.filter { $0.id != event.id })
+        guard state.value != nil else { return }
+        // Hidden rather than taken out of the loaded rows: a page that
+        // arrives meanwhile must not bring the row back, and a delete that
+        // fails must find it where it was.
+        pages.hide(event.id)
+        publish()
 
         do {
             try await client.deleteWatchEvent(eventId: event.id)
             UsageAnalytics.log(event.episodeId == nil ? .filmUnwatched : .episodeUnwatched)
             // Re-read: removing an event can change derived state this list
             // does not show, and a stale list would disagree with the library.
-            await load()
+            // The row stays hidden; it is gone on the server.
+            await reload()
         } catch {
-            state = .content(before)
+            pages.unhide(event.id)
+            switch state {
+            case .content, .refreshing, .empty: publish()
+            // Not over an error page, and a first load shows the row itself.
+            case .loading, .failed: break
+            }
         }
-    }
-
-    /// Grouped by day, newest first — "what did I watch last October" is the
-    /// question this screen exists to answer. The grouping itself lives in
-    /// `HistoryDays`, where it is tested.
-    var days: [HistoryDays.Day] {
-        HistoryDays.group(state.value ?? [])
     }
 }

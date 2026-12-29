@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
@@ -54,7 +55,7 @@ class AvailabilityFreshnessTest {
     @BeforeEach
     void setUp() {
         long seed = System.nanoTime();
-        title = titles.save(new Title(4_000_000L + seed % 100_000, TitleType.MOVIE, "Availability " + seed));
+        title = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Availability " + seed));
     }
 
     @Test

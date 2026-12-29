@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.imports;
 
+import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -82,19 +83,21 @@ class ImportIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        long seed = System.nanoTime();
+        // Not the clock: it goes into an IMDb id, a column of sixteen
+        // characters, and nanoTime outgrows that on a machine up for long.
+        long seed = TestIds.next();
         user = users.save(new AppUser("importer-" + seed + "@example.com", "Importer"));
         filmName = "Fargo " + seed;
         seriesName = "Breaking Bad " + seed;
 
-        film = new Title(5_000_000L + seed % 100_000, TitleType.MOVIE, filmName);
+        film = new Title(TestIds.next(), TitleType.MOVIE, filmName);
         // Unique across runs: the suite may share a database, and imdb_id is unique.
         film.setImdbId("tt" + seed);
         film.setReleaseDate(LocalDate.of(1996, 4, 5));
         film.setRuntimeMinutes(98);
         film = titles.save(film);
 
-        series = new Title(5_100_000L + seed % 100_000, TitleType.TV_SERIES, seriesName);
+        series = new Title(TestIds.next(), TitleType.TV_SERIES, seriesName);
         series = titles.save(series);
         Season season = seasons.save(new Season(series, 5));
         Episode episode = new Episode(season, 14);
@@ -204,6 +207,43 @@ class ImportIntegrationTest {
         assertThat(preview.rows()).singleElement().satisfies(row -> {
             assertThat(row.status()).isEqualTo(MatchStatus.UNMATCHED);
             assertThat(row.note()).contains("A Film That Does Not Exist");
+        });
+    }
+
+    @Test
+    @DisplayName("a note names a title by its first 80 characters, and the rows of one title that wait share a note")
+    void notesQuoteTheStartOfAName() {
+        String name = "A Series That Does Not Exist " + "n".repeat(100);
+        String csv = "title,year,type,season,episode,watched_at\n"
+                + name + ",1999,tv,1,1,2024-01-15\n"
+                + name + ",1999,tv,1,2,2024-01-16\n";
+
+        List<MatchedRow> rows = imports.preview(user, csv, 0).rows();
+
+        assertThat(rows).hasSize(2).allSatisfy(row -> {
+            assertThat(row.status()).isEqualTo(MatchStatus.UNMATCHED);
+            assertThat(row.note()).startsWith("\"" + name.substring(0, 80) + "…\" is not in your catalogue");
+        });
+        assertThat(rows.getLast().note()).isSameAs(rows.getFirst().note());
+    }
+
+    @Test
+    @DisplayName("and an episode by the first 80 of its name")
+    void notesQuoteTheStartOfAnEpisodeName() {
+        // Two episodes of one name in a season: which of them a row means is not known.
+        String name = "An Episode In Two Parts " + "n".repeat(100);
+        Season season = seasons.findByTitleIdAndSeasonNumber(series.getId(), 5).orElseThrow();
+        for (int number : new int[] {15, 16}) {
+            Episode part = new Episode(season, number);
+            part.setName(name);
+            episodes.save(part);
+        }
+        String csv = "Title,Date\n\"" + seriesName + ": Season 5: " + name + "\",9/16/13\n";
+
+        assertThat(imports.preview(user, csv, 1).rows()).singleElement().satisfies(row -> {
+            assertThat(row.status()).isEqualTo(MatchStatus.UNMATCHED);
+            assertThat(row.note())
+                    .isEqualTo("Season 5 has more than one episode called \"" + name.substring(0, 80) + "…\".");
         });
     }
 

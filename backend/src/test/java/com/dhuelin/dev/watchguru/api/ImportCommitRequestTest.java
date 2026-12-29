@@ -13,6 +13,8 @@ import com.dhuelin.dev.watchguru.support.TestAuth;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -38,10 +40,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * What the commit endpoint accepts, and what it turns away.
  *
- * <p>Both cases here came from review. A date can arrive in two shapes because
- * this project's own two generated clients disagree about how to encode one;
- * and a row missing its title id used to reach the writer, where it became a
- * 500 rather than the 400 it always was.
+ * <p>A date can arrive as a date or as a date-time, because this project's own
+ * two generated clients disagree about how to encode one, and the tests on
+ * dates say which shapes are read and that this project's reader is the one
+ * reading them (#528). A row missing its title id used to reach the writer,
+ * where it became a 500 rather than the 400 it always was.
  */
 @WebMvcTest(ImportController.class)
 @Import({SecurityConfig.class, TrustedIssuers.class, AccessTokenIssuer.class,
@@ -119,6 +122,131 @@ class ImportCommitRequestTest {
     }
 
     @Test
+    @DisplayName("the date-time the iOS client really sends, with fractions of a second")
+    void dateTimeWithFractions() throws Exception {
+        signedIn();
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rows":[{"sourceRef":"wg:1","titleId":7,"watchedAt":"2024-01-15T00:00:00.000Z"}]}
+                                """))
+                .andExpect(status().isOk());
+
+        assertThat(committedRows()).singleElement()
+                .satisfies(row -> assertThat(row.row().watchedAt()).isEqualTo(LocalDate.of(2024, 1, 15)));
+    }
+
+    @Test
+    @DisplayName("a date-time with an offset is the day it names there")
+    void dateTimeWithAnOffset() throws Exception {
+        // The one shape that only this project's own date reader takes, so
+        // this is the test that fails when the reader is not applied (#528):
+        // it was a Jackson 2 class beside a Jackson 3 mapper, and the
+        // mapper's own reader happened to take the shape above.
+        signedIn();
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rows":[{"sourceRef":"wg:1","titleId":7,"watchedAt":"2024-01-15T00:30:00+02:00"}]}
+                                """))
+                .andExpect(status().isOk());
+
+        // 22:30 the evening before in UTC; the day meant is the one written.
+        assertThat(committedRows()).singleElement()
+                .satisfies(row -> assertThat(row.row().watchedAt()).isEqualTo(LocalDate.of(2024, 1, 15)));
+    }
+
+    @Test
+    @DisplayName("a date-time without an offset is the day it names")
+    void dateTimeWithoutAnOffset() throws Exception {
+        signedIn();
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rows":[{"sourceRef":"wg:1","titleId":7,"watchedAt":"2024-01-15T21:45:00"}]}
+                                """))
+                .andExpect(status().isOk());
+
+        assertThat(committedRows()).singleElement()
+                .satisfies(row -> assertThat(row.row().watchedAt()).isEqualTo(LocalDate.of(2024, 1, 15)));
+    }
+
+    @Test
+    @DisplayName("a row without a date has none, and so has one with an empty date")
+    void noDate() throws Exception {
+        signedIn();
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rows":[{"sourceRef":"wg:1","titleId":7},
+                                         {"sourceRef":"wg:2","titleId":8,"watchedAt":null},
+                                         {"sourceRef":"wg:3","titleId":9,"watchedAt":" "}]}
+                                """))
+                .andExpect(status().isOk());
+
+        assertThat(committedRows()).hasSize(3)
+                .allSatisfy(row -> assertThat(row.row().watchedAt()).isNull());
+    }
+
+    @Test
+    @DisplayName("a lower-case t and z are read like the capitals, as RFC 3339 allows")
+    void lowerCase() throws Exception {
+        signedIn();
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rows":[{"sourceRef":"wg:1","titleId":7,"watchedAt":"2024-01-15t00:00:00z"},
+                                         {"sourceRef":"wg:2","titleId":8,"watchedAt":"2024-01-15t21:45:00"}]}
+                                """))
+                .andExpect(status().isOk());
+
+        assertThat(committedRows()).hasSize(2)
+                .allSatisfy(row -> assertThat(row.row().watchedAt()).isEqualTo(LocalDate.of(2024, 1, 15)));
+    }
+
+    @Test
+    @DisplayName("spaces around a date are not part of it")
+    void spacesAround() throws Exception {
+        signedIn();
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rows":[{"sourceRef":"wg:1","titleId":7,"watchedAt":" 2024-01-15 "},
+                                         {"sourceRef":"wg:2","titleId":8,"watchedAt":" 2024-01-15T00:00:00.000Z "}]}
+                                """))
+                .andExpect(status().isOk());
+
+        assertThat(committedRows()).hasSize(2)
+                .allSatisfy(row -> assertThat(row.row().watchedAt()).isEqualTo(LocalDate.of(2024, 1, 15)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("what is no date is a 400")
+    @ValueSource(strings = {
+            "\"tomorrow\"", "\"15.01.2024\"", "\"2024-13-01\"", "\"2023-02-29\"",
+            // A date-time whose offset has no colon, which RFC 3339 asks for.
+            "\"2024-01-15T00:00:00+0200\"",
+            // Not strings: Jackson's own reader took a number for days since
+            // 1970 and an array for year, month and day.
+            "20240115", "[2024,1,15]", "[]", "true"})
+    void notADate(String value) throws Exception {
+        signedIn();
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rows\":[{\"sourceRef\":\"wg:1\",\"titleId\":7,\"watchedAt\":" + value + "}]}"))
+                .andExpect(status().isBadRequest());
+
+        verify(imports, never()).commit(any(), any());
+    }
+
+    @Test
     @DisplayName("a row with no title id is a 400, not a 500 further in")
     void missingTitleIdIsRejected() throws Exception {
         signedIn();
@@ -164,6 +292,31 @@ class ImportCommitRequestTest {
             assertThat(row.status()).isEqualTo(MatchStatus.MATCHED);
             assertThat(row.row().rating()).isEqualByComparingTo("8.5");
         });
+    }
+
+    @Test
+    @DisplayName("a commit takes back the longest row a preview gives: an id of 1,461 characters, a title of 512")
+    void longestRow() throws Exception {
+        signedIn();
+        String rows = "{\"rows\":[{\"sourceRef\":\"%s\",\"titleId\":7,\"titleText\":\"%s\"}]}";
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rows.formatted("r".repeat(1_461), "t".repeat(512))))
+                .andExpect(status().isOk());
+        assertThat(committedRows()).singleElement().satisfies(row -> {
+            assertThat(row.row().sourceRef()).hasSize(1_461);
+            assertThat(row.row().titleText()).hasSize(512);
+        });
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rows.formatted("r".repeat(1_462), "t")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rows.formatted("r", "t".repeat(513))))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

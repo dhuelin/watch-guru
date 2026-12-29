@@ -14120,37 +14120,37 @@
         }
       }
     },
-    "IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick." : {
+    "IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), TodoMovies (the .todomovieslist backup file), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick."
+            "value" : "IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), TodoMovies (the .todomovieslist backup file), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "IMDb (Bewertungen, Watchlist oder eine Liste → Export), Letterboxd (Einstellungen → Import & Export, die ZIP-Datei so, wie sie ist), Netflix (Sehaktivität → Alle herunterladen), TV Time (die Dateien tvtime-movies und tvtime-series aus TV Time Out) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen."
+            "value" : "IMDb (Bewertungen, Watchlist oder eine Liste → Export), Letterboxd (Einstellungen → Import & Export, die ZIP-Datei so, wie sie ist), Netflix (Sehaktivität → Alle herunterladen), TV Time (die Dateien tvtime-movies und tvtime-series aus TV Time Out), TodoMovies (die Backup-Datei .todomovieslist) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "IMDb (Valoraciones, Watchlist o una lista → Exportar), Letterboxd (Settings → Import & Export, el ZIP tal cual), Netflix (Actividad de visionado → Descargar todo), TV Time (los archivos tvtime-movies y tvtime-series de TV Time Out) y el CSV propio de Watch Guru. El formato se detecta a partir del archivo, así que no hay nada que elegir."
+            "value" : "IMDb (Valoraciones, Watchlist o una lista → Exportar), Letterboxd (Settings → Import & Export, el ZIP tal cual), Netflix (Actividad de visionado → Descargar todo), TV Time (los archivos tvtime-movies y tvtime-series de TV Time Out), TodoMovies (el archivo de copia de seguridad .todomovieslist) y el CSV propio de Watch Guru. El formato se detecta a partir del archivo, así que no hay nada que elegir."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "IMDb (Ratings, Watchlist ou une liste → Export), Letterboxd (Settings → Import & Export, le ZIP tel quel), Netflix (Activité de visionnage → Tout télécharger), TV Time (les fichiers tvtime-movies et tvtime-series de TV Time Out) et le CSV de Watch Guru. Le format est déduit du fichier, il n'y a donc rien à choisir."
+            "value" : "IMDb (Ratings, Watchlist ou une liste → Export), Letterboxd (Settings → Import & Export, le ZIP tel quel), Netflix (Activité de visionnage → Tout télécharger), TV Time (les fichiers tvtime-movies et tvtime-series de TV Time Out), TodoMovies (le fichier de sauvegarde .todomovieslist) et le CSV de Watch Guru. Le format est déduit du fichier, il n'y a donc rien à choisir."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "IMDb (Ratings, Watchlist ou uma lista → Export), Letterboxd (Settings → Import & Export, o ZIP como está), Netflix (Atividade de exibição → Baixar tudo), TV Time (os arquivos tvtime-movies e tvtime-series do TV Time Out) e o CSV do próprio Watch Guru. O formato é identificado pelo arquivo, então não há nada para escolher."
+            "value" : "IMDb (Ratings, Watchlist ou uma lista → Export), Letterboxd (Settings → Import & Export, o ZIP como está), Netflix (Atividade de exibição → Baixar tudo), TV Time (os arquivos tvtime-movies e tvtime-series do TV Time Out), TodoMovies (o arquivo de backup .todomovieslist) e o CSV do próprio Watch Guru. O formato é identificado pelo arquivo, então não há nada para escolher."
           }
         }
       }
@@ -23142,6 +23142,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lido como exportação do TV Time"
+          }
+        }
+      }
+    },
+    "Read as a TodoMovies backup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read as a TodoMovies backup"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gelesen als TodoMovies-Backup"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leído como copia de seguridad de TodoMovies"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lu comme une sauvegarde TodoMovies"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lido como backup do TodoMovies"
           }
         }
       }
@@ -32374,70 +32409,104 @@
         }
       }
     },
-    "Too many tries. Wait 15 minutes, or reset your password." : {
+    "Too many codes were sent to this address. Try again later." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Too many tries. Wait 15 minutes, or reset your password."
+            "value" : "Too many codes were sent to this address. Try again later."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zu viele Versuche. Warte 15 Minuten oder setze dein Passwort zurück."
+            "value" : "An diese Adresse wurden zu viele Codes geschickt. Versuch es später noch einmal."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demasiados intentos. Espera 15 minutos o restablece tu contraseña."
+            "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo más tarde."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trop de tentatives. Patientez 15 minutes ou réinitialisez votre mot de passe."
+            "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez plus tard."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Muitas tentativas. Aguarde 15 minutos ou redefina sua senha."
+            "value" : "Muitos códigos foram enviados para este endereço. Tente novamente mais tarde."
           }
         }
       }
     },
-    "Too many tries. Wait a few minutes, or ask for a new code." : {
+    "Too many tries. Try again later, or reset your password." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Too many tries. Wait a few minutes, or ask for a new code."
+            "value" : "Too many tries. Try again later, or reset your password."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zu viele Versuche. Warte ein paar Minuten oder fordere einen neuen Code an."
+            "value" : "Zu viele Versuche. Versuch es später noch einmal oder setze dein Passwort zurück."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demasiados intentos. Espera unos minutos o pide un código nuevo."
+            "value" : "Demasiados intentos. Inténtalo más tarde o restablece tu contraseña."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trop de tentatives. Patientez quelques minutes ou demandez un nouveau code."
+            "value" : "Trop de tentatives. Réessayez plus tard ou réinitialisez votre mot de passe."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Muitas tentativas. Aguarde alguns minutos ou peça um novo código."
+            "value" : "Muitas tentativas. Tente novamente mais tarde ou redefina sua senha."
+          }
+        }
+      }
+    },
+    "Too many wrong codes. Ask for a new one." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many wrong codes. Ask for a new one."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu viele falsche Codes. Fordere einen neuen an."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados códigos incorrectos. Pide uno nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop de codes incorrects. Demandez-en un nouveau."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muitos códigos incorretos. Peça um novo."
           }
         }
       }

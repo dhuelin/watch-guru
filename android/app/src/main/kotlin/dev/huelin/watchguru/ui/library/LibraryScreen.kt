@@ -306,8 +306,10 @@ private fun LibraryPosterCell(
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
                 )
             }
-            val progress = item.progress
-            if (completed) {
+            val progress = item.openProgress()
+            // Not while a new episode waits (#401): then the strip and the
+            // episode under the poster say where it stands.
+            if (completed && progress == null) {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
                     contentDescription = null,
@@ -319,7 +321,7 @@ private fun LibraryPosterCell(
                         .background(Color.White, CircleShape),
                 )
             }
-            if (progress != null && progress.airedEpisodes > 0 && !completed) {
+            if (progress != null) {
                 ProgressStrip(
                     fraction = progress.watchedEpisodes.toFloat() / progress.airedEpisodes,
                     modifier = Modifier
@@ -360,7 +362,7 @@ private fun LibraryPosterCell(
         // Null for films, which have no episode progress. Where they are, if
         // a series is under way (the strip on the poster shows how far);
         // otherwise the count.
-        item.progress?.takeIf { !completed }?.let { progress ->
+        item.progress?.takeIf { !completed || it.hasNext() }?.let { progress ->
             val next = progress.nextPosition()
             Text(
                 text = next?.short
@@ -398,8 +400,9 @@ private fun LibraryRow(
     onLongPress: () -> Unit,
 ) {
     val style = item.status.style()
-    val completed = item.status == WatchlistItemResponse.Status.COMPLETED
-    val progress = item.progress?.takeIf { !completed && it.airedEpisodes > 0 }
+    val progress = item.openProgress()
+    // A Watched series with a new episode shows that instead of its check (#401).
+    val completed = item.status == WatchlistItemResponse.Status.COMPLETED && progress == null
 
     RowCard(onClick = onOpen, onLongClick = onLongPress, onLongClickLabel = stringResource(R.string.action_select)) {
         Row(
@@ -527,6 +530,20 @@ private fun labelFor(status: WatchlistControllerApi.StatusListWatchlist): Int = 
     WatchlistControllerApi.StatusListWatchlist.ON_HOLD -> R.string.status_on_hold
     WatchlistControllerApi.StatusListWatchlist.DROPPED -> R.string.status_dropped
 }
+
+/**
+ * The episode progress a row draws: that of a series with something aired,
+ * unless it is Watched and nothing has aired since. A Watched series with a
+ * new episode shows it again (#401), in place of its check. Null for a film.
+ */
+internal fun WatchlistItemResponse.openProgress(): SeriesProgress? {
+    val aired = progress?.takeIf { it.airedEpisodes > 0 } ?: return null
+    if (status == WatchlistItemResponse.Status.COMPLETED && !aired.hasNext()) return null
+    return aired
+}
+
+/** Whether the server named an episode to watch next. */
+internal fun SeriesProgress.hasNext(): Boolean = nextSeasonNumber != null && nextEpisodeNumber != null
 
 /** Where somebody is in a series: "S2 E5" to read, and in full to hear. */
 private class NextPosition(val short: String, val spoken: String)

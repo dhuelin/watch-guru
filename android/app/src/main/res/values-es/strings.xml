@@ -67,6 +67,7 @@
     <string name="error_offline">Sin conexión: los cambios se sincronizarán cuando vuelvas a conectarte.</string>
     <string name="error_provider_down">No se pudo acceder al catálogo. Tu biblioteca sigue al día.</string>
     <string name="error_generic">Algo ha salido mal.</string>
+    <string name="list_more_failed">No se pudo cargar más. Reintentar</string>
 
     <!-- Sign-in. There is no account to create: the first valid token from a
          trusted provider provisions one, so this screen only signs in. -->
@@ -288,7 +289,7 @@
     <string name="import_title">Importar</string>
     <string name="import_intro">Trae lo que ya has visto. No se añade nada a tu biblioteca hasta que veas lo que contiene el archivo y digas que sí.</string>
     <string name="import_sources_title">Archivos que lee</string>
-    <string name="import_sources_body">IMDb (Valoraciones, Watchlist o una lista → Exportar), Letterboxd (Settings → Import &amp; Export, el ZIP tal cual), Netflix (Actividad de visionado → Descargar todo), TV Time (los archivos tvtime-movies y tvtime-series de TV Time Out) y el CSV propio de Watch Guru. El formato se detecta a partir del archivo, así que no hay nada que elegir.</string>
+    <string name="import_sources_body">IMDb (Valoraciones, Watchlist o una lista → Exportar), Letterboxd (Settings → Import &amp; Export, el ZIP tal cual), Netflix (Actividad de visionado → Descargar todo), TV Time (los archivos tvtime-movies y tvtime-series de TV Time Out), TodoMovies (el archivo de copia de seguridad .todomovieslist) y el CSV propio de Watch Guru. El formato se detecta a partir del archivo, así que no hay nada que elegir.</string>
     <string name="action_choose_file">Elegir un archivo</string>
     <string name="import_reading">Leyendo el archivo…</string>
     <string name="import_source_label">Leído como %1$s</string>
@@ -319,6 +320,7 @@
     <string name="import_none_selected">Nada seleccionado</string>
     <string name="import_matching">Asociando títulos… %1$d de %2$d</string>
     <string name="import_source_tv_time">una exportación de TV Time</string>
+    <string name="import_source_todo_movies">una copia de seguridad de TodoMovies</string>
     <string name="import_row_watchlist">Va a pendientes</string>
     <string name="import_row_list">Va a tu lista «%1$s»</string>
     <string name="error_import_partial">La importación se detuvo a medias. Importa el mismo archivo otra vez para añadir el resto; nada se añade dos veces.</string>
@@ -517,7 +519,6 @@
     <string name="social_share_profile">Compartir perfil</string>
     <string name="social_feed_title">De personas que sigues</string>
     <string name="social_feed_empty">Todavía nada. Cuando las personas que sigues compartan lo que ven, aparecerá aquí.</string>
-    <string name="social_feed_more_failed">No se pudo cargar más. Reintentar</string>
     <string name="social_feed_open_title">Abrir título</string>
     <string name="social_feed_open_profile">Abrir el perfil de %1$s</string>
     <string name="social_recommend">Recomendar</string>
@@ -1283,8 +1284,9 @@
     <string name="email_signin_error_weak_password">Usa una contraseña de 8 a 64 caracteres.</string>
     <string name="email_signin_error_invalid_code">Ese código no es correcto o ha caducado.</string>
     <string name="email_signin_error_invalid_credentials">El correo y la contraseña no coinciden.</string>
-    <string name="email_signin_error_too_many_attempts">Demasiados intentos. Espera unos minutos o pide un código nuevo.</string>
+    <string name="email_signin_error_too_many_attempts">Demasiados códigos incorrectos. Pide uno nuevo.</string>
+    <string name="email_signin_error_too_many_codes">Se han enviado demasiados códigos a esta dirección. Inténtalo más tarde.</string>
     <string name="email_signin_error_account_conflict">Este correo ya tiene una cuenta. Inicia sesión con Apple o Google, como la primera vez.</string>
-    <string name="email_signin_error_too_many_sign_in">Demasiados intentos. Espera 15 minutos o restablece tu contraseña.</string>
+    <string name="email_signin_error_too_many_sign_in">Demasiados intentos. Inténtalo más tarde o restablece tu contraseña.</string>
     <string name="email_signin_error_generic">No se pudo iniciar sesión. Inténtalo de nuevo.</string>
 </resources>

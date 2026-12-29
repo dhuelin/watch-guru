@@ -67,6 +67,8 @@ public class ImportMatcher {
      */
     private static final class Pass {
         final Map<String, List<Title>> searches = new HashMap<>();
+        /** The note of a row that waits for a lookup, by its title. */
+        final Map<String, String> waiting = new HashMap<>();
         final Set<Long> refreshed = new HashSet<>();
         /**
          * Provider ids found for TVDB and IMDb ids, 0 for "the provider
@@ -83,6 +85,10 @@ public class ImportMatcher {
         /** When lookups stop, as {@link System#nanoTime()}; 0 for never. */
         long deadline;
         boolean refused;
+        /** Set while a row is settled, when the provider could not be reached for it. */
+        boolean unreachable;
+        /** Series whose episode list could not be fetched in this pass for that reason. */
+        final Set<Long> unreachableSeries = new HashSet<>();
 
         boolean canLookUp() {
             return budget > 0 && !pastDeadline();
@@ -126,10 +132,20 @@ public class ImportMatcher {
      *                     the budget was spent, or -1. A caller that reads a
      *                     history in order stops there, so the row is read
      *                     again once there is budget, rather than passed over
+     * @param refused      rows a file matched over several calls asks about
+     *                     again: out of budget or time, or the provider
+     *                     failed, whatever it said
+     * @param unreachable  rows left unmatched because the provider could not
+     *                     be reached ({@link MetadataProviderException#isTemporary()}),
+     *                     so "not found" is not known. A history sync waits
+     *                     at the first of them for a while. A title the
+     *                     provider answers 404 for is not among them: waiting
+     *                     there would stop the sync for good
      */
-    public record Counted(List<MatchedRow> rows, int lookupsSpent, int firstRefused, Set<Integer> refused) {
+    public record Counted(List<MatchedRow> rows, int lookupsSpent, int firstRefused, Set<Integer> refused,
+                          Set<Integer> unreachable) {
         public Counted(List<MatchedRow> rows, int lookupsSpent, int firstRefused) {
-            this(rows, lookupsSpent, firstRefused, Set.of());
+            this(rows, lookupsSpent, firstRefused, Set.of(), Set.of());
         }
     }
 
@@ -154,6 +170,7 @@ public class ImportMatcher {
                                  Map<String, Long> external) {
         List<MatchedRow> matched = new ArrayList<>(rows.size());
         Set<Integer> refusedRows = new HashSet<>();
+        Set<Integer> unreachableRows = new HashSet<>();
         // A Netflix history is one row per episode, so the same series name
         // arrives hundreds of times. Without the pass's cache, a file of ten
         // thousand rows is ten thousand catalogue searches for a few hundred
@@ -177,7 +194,7 @@ public class ImportMatcher {
                     firstRefused = matched.size();
                 }
                 refusedRows.add(matched.size());
-                matched.add(MatchedRow.unmatched(originalRow, outOfLookups(originalRow, providerLookups)));
+                matched.add(MatchedRow.unmatched(originalRow, outOfLookups(pass, originalRow, providerLookups)));
                 continue;
             }
             ImportRow row = originalRow;
@@ -197,7 +214,7 @@ public class ImportMatcher {
                         firstRefused = matched.size();
                     }
                     refusedRows.add(matched.size());
-                    matched.add(MatchedRow.unmatched(row, outOfLookups(row, providerLookups)));
+                    matched.add(MatchedRow.unmatched(row, outOfLookups(pass, row, providerLookups)));
                     continue;
                 }
                 // An IMDb row out of lookups carries on by name and year: a
@@ -216,10 +233,14 @@ public class ImportMatcher {
                         // Pending for a batched import, which asks again and
                         // stops once a call settles nothing. Not firstRefused:
                         // a history sync holds its cursor there, and a title
-                        // TMDB answers 404 for would stop it for good.
+                        // TMDB answers 404 for would stop it for good. Not
+                        // reached at all is told apart, for that sync.
                         refusedRows.add(matched.size());
+                        if (e.isTemporary()) {
+                            unreachableRows.add(matched.size());
+                        }
                         matched.add(MatchedRow.unmatched(row,
-                                "The catalogue provider could not be reached for \"" + row.titleText()
+                                "The catalogue provider could not be reached for \"" + said(row)
                                         + "\". Nothing is wrong with this row -- try again later."));
                         continue;
                     }
@@ -229,7 +250,7 @@ public class ImportMatcher {
                     row = row.withIds(found, null);
                 } else if (found != null && row.tvdbId() != null) {
                     matched.add(MatchedRow.unmatched(row, "TMDB does not know TVDB id " + row.tvdbId()
-                            + " (\"" + row.titleText() + "\"), so it is not matched by name alone."));
+                            + " (\"" + said(row) + "\"), so it is not matched by name alone."));
                     continue;
                 }
                 // An IMDb id TMDB does not know: name and year below.
@@ -248,21 +269,24 @@ public class ImportMatcher {
                             firstRefused = matched.size();
                         }
                         refusedRows.add(matched.size());
-                        matched.add(MatchedRow.unmatched(originalRow, outOfLookups(row, providerLookups)));
+                        matched.add(MatchedRow.unmatched(originalRow, outOfLookups(pass, row, providerLookups)));
                         continue;
                     }
                     if (!paid) {
                         pass.budget--;
                     }
                     try {
-                        local = catalog.importTitle(row.titleType(), row.tmdbId());
+                        local = importWhole(row.titleType(), row.tmdbId(), pass);
                         pass.byProviderId.put(row.titleType() + ":" + row.tmdbId(), Optional.ofNullable(local));
                     } catch (MetadataProviderException e) {
                         log.warn("Provider lookup by id failed for \"{}\": {}", row.titleText(), e.getMessage());
                         // Pending for a batched import only; see above.
                         refusedRows.add(matched.size());
+                        if (e.isTemporary()) {
+                            unreachableRows.add(matched.size());
+                        }
                         matched.add(MatchedRow.unmatched(row,
-                                "The catalogue provider could not be reached for \"" + row.titleText()
+                                "The catalogue provider could not be reached for \"" + said(row)
                                         + "\". Nothing is wrong with this row -- try again later."));
                         continue;
                     }
@@ -285,20 +309,21 @@ public class ImportMatcher {
                         firstRefused = matched.size();
                     }
                     refusedRows.add(matched.size());
-                    matched.add(MatchedRow.unmatched(row, outOfLookups(row, providerLookups)));
+                    matched.add(MatchedRow.unmatched(row, outOfLookups(pass, row, providerLookups)));
                     continue;
                 }
                 pass.budget--;
-                ProviderMatch provider = fromProvider(row);
+                ProviderMatch provider = fromProvider(row, pass);
                 if (provider.unavailable()) {
+                    unreachableRows.add(matched.size());
                     matched.add(MatchedRow.unmatched(row,
-                            "The catalogue provider could not be reached for \"" + row.titleText()
+                            "The catalogue provider could not be reached for \"" + said(row)
                                     + "\". Nothing is wrong with this row -- try the file again later."));
                     continue;
                 }
                 if (provider.ambiguous()) {
                     matched.add(MatchedRow.unmatched(row,
-                            "Several titles are called \"" + row.titleText() + "\". Candidates are "
+                            "Several titles are called \"" + said(row) + "\". Candidates are "
                                     + "offered for titles already in your catalogue; for one that is "
                                     + "not, add it once and this file will match it next time."));
                     continue;
@@ -307,10 +332,11 @@ public class ImportMatcher {
             }
 
             if (local == null) {
-                matched.add(MatchedRow.unmatched(row, "No title found for \"" + row.titleText() + "\"."));
+                matched.add(MatchedRow.unmatched(row, "No title found for \"" + said(row) + "\"."));
                 continue;
             }
             pass.refused = false;
+            pass.unreachable = false;
             MatchedRow result = withEpisode(row, local, pass);
             if (pass.refused) {
                 if (firstRefused < 0) {
@@ -318,9 +344,13 @@ public class ImportMatcher {
                 }
                 refusedRows.add(matched.size());
             }
+            if (pass.unreachable) {
+                unreachableRows.add(matched.size());
+            }
             matched.add(result);
         }
-        return new Counted(matched, Math.max(providerLookups, 0) - pass.budget, firstRefused, refusedRows);
+        return new Counted(matched, Math.max(providerLookups, 0) - pass.budget, firstRefused, refusedRows,
+                unreachableRows);
     }
 
     /**
@@ -328,13 +358,19 @@ public class ImportMatcher {
      * worth re-running the file for, the other means this deployment never
      * looks anything up.
      */
-    private static String outOfLookups(ImportRow row, int providerLookups) {
-        return providerLookups > 0
-                ? "\"" + row.titleText() + "\" is not in your catalogue yet, and this "
+    private static String outOfLookups(Pass pass, ImportRow row, int providerLookups) {
+        // One text for the rows of one title: a series is hundreds of rows.
+        return pass.waiting.computeIfAbsent(row.titleText(), title -> providerLookups > 0
+                ? "\"" + said(row) + "\" is not in your catalogue yet, and this "
                         + "import has used all its lookups. Import the rest, then run "
                         + "this file again."
-                : "\"" + row.titleText() + "\" is not in your catalogue, and this "
-                        + "import was not allowed to search for it.";
+                : "\"" + said(row) + "\" is not in your catalogue, and this "
+                        + "import was not allowed to search for it.");
+    }
+
+    /** What a note calls a row: the start of its title. */
+    private static String said(ImportRow row) {
+        return ImportParser.cut(row.titleText(), ImportParser.MAX_NAME_SAID);
     }
 
     /** Resolves the episode as well, where the row names one. */
@@ -356,18 +392,32 @@ public class ImportMatcher {
             pass.budget--;
             pass.refreshed.add(title.getId());
             try {
-                catalog.importTitle(title.getTitleType(), title.getTmdbId(), EPISODE_LIST_MAX_AGE);
-                pass.episodesByTitle.remove(title.getId());
-                episode = findEpisode(row, title, pass);
+                catalog.importTitleOrFail(title.getTitleType(), title.getTmdbId(), EPISODE_LIST_MAX_AGE);
             } catch (MetadataProviderException e) {
                 log.warn("Could not refresh the episodes of \"{}\": {}", title.getPrimaryTitle(), e.getMessage());
+                if (e.isTemporary()) {
+                    pass.unreachableSeries.add(title.getId());
+                }
             }
+            // Looked for again either way: a refresh that missed one season
+            // has still brought the others, and this episode may be in them.
+            pass.episodesByTitle.remove(title.getId());
+            episode = findEpisode(row, title, pass);
+        }
+        if (episode == null && pass.unreachableSeries.contains(title.getId())) {
+            // Whether the series has this episode is not known: its list
+            // could not be fetched. Said so, and told to the caller, rather
+            // than "it has no such episode".
+            pass.unreachable = true;
+            return MatchedRow.unmatched(row,
+                    "The catalogue provider could not be reached for the episodes of \""
+                            + title.getPrimaryTitle() + "\". Nothing is wrong with this row -- try again later.");
         }
         if (episode == null && row.episodeNumber() == null && row.episodeName() != null
                 && episodes.findBySeasonAndName(title.getId(), row.seasonNumber(), row.episodeName()).size() > 1) {
             return MatchedRow.unmatched(row,
                     "Season " + row.seasonNumber() + " has more than one episode called \""
-                            + row.episodeName() + "\".");
+                            + ImportParser.cut(row.episodeName(), ImportParser.MAX_NAME_SAID) + "\".");
         }
 
         if (episode == null) {
@@ -381,6 +431,34 @@ public class ImportMatcher {
         }
         return MatchedRow.matched(row, title.getId(), title.getPrimaryTitle(),
                 episode.getId(), episode.code(), null);
+    }
+
+    /**
+     * The title for a provider id, with its episodes.
+     *
+     * <p>When the title arrived and the episodes of one of its seasons did
+     * not (the provider could not be reached for them), the title is still
+     * the answer: a row for an episode it holds matches as it always did.
+     * The series is marked, so that an episode it lacks is reported as not
+     * known rather than as not existing, and is not asked for a second time
+     * in this pass.
+     *
+     * @throws MetadataProviderException when there is no title to return
+     */
+    private Title importWhole(TitleType titleType, long providerId, Pass pass) {
+        try {
+            return catalog.importTitleOrFail(titleType, providerId);
+        } catch (MetadataProviderException e) {
+            Title partial = e.isTemporary()
+                    ? titles.findByTmdbIdAndTitleType(providerId, titleType).orElse(null) : null;
+            if (partial == null) {
+                throw e;
+            }
+            log.warn("\"{}\" was imported without all of its episodes: {}", partial.getPrimaryTitle(), e.getMessage());
+            pass.refreshed.add(partial.getId());
+            pass.unreachableSeries.add(partial.getId());
+            return partial;
+        }
     }
 
     private static boolean staleEpisodeList(Title title) {
@@ -482,7 +560,7 @@ public class ImportMatcher {
      * <p>Several exact matches means the answer is genuinely unclear, and the
      * row is left for the user rather than decided for them.
      */
-    private ProviderMatch fromProvider(ImportRow row) {
+    private ProviderMatch fromProvider(ImportRow row, Pass pass) {
         try {
             List<ProviderTitleSummary> hits = catalog.search(row.titleText(), 1, null).results().stream()
                     .filter(hit -> row.titleType() == null || hit.titleType() == row.titleType())
@@ -500,13 +578,16 @@ public class ImportMatcher {
             }
 
             ProviderTitleSummary hit = hits.getFirst();
-            return ProviderMatch.one(catalog.importTitle(
-                    hit.titleType() == null ? TitleType.MOVIE : hit.titleType(), hit.providerId()));
+            return ProviderMatch.one(importWhole(
+                    hit.titleType() == null ? TitleType.MOVIE : hit.titleType(), hit.providerId(), pass));
         } catch (MetadataProviderException e) {
             // An upstream that is down must not turn into "this title does not
             // exist", which is what a caught-and-ignored exception would say.
             log.warn("Provider lookup failed while importing \"{}\": {}", row.titleText(), e.getMessage());
-            return ProviderMatch.nothing();
+            // Not reached is said as such. A deployment without a provider
+            // stays "nothing found", as it always was here: that is how it
+            // is set up, not something that passes.
+            return e.isTemporary() ? ProviderMatch.couldNotAsk() : ProviderMatch.nothing();
         }
     }
 

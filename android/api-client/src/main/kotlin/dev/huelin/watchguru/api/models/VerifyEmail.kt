@@ -33,6 +33,8 @@ import kotlinx.serialization.Contextual
  *
  * @param code 
  * @param email 
+ * @param password 
+ * @param verifier The random value whose SHA-256 was sent as the challenge (43 to 128 characters)
  */
 @Serializable
 
@@ -42,7 +44,14 @@ data class VerifyEmail (
     val code: kotlin.String,
 
     @SerialName(value = "email")
-    val email: kotlin.String
+    val email: kotlin.String,
+
+    @SerialName(value = "password")
+    val password: kotlin.String,
+
+    /* The random value whose SHA-256 was sent as the challenge (43 to 128 characters) */
+    @SerialName(value = "verifier")
+    val verifier: kotlin.String
 
 ) {
 
