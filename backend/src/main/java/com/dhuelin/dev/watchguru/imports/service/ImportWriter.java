@@ -3,14 +3,17 @@ package com.dhuelin.dev.watchguru.imports.service;
 import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
+import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.lists.ListStore;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.tracking.service.SameViewing;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
@@ -54,6 +57,7 @@ public class ImportWriter {
     private final EpisodeRepository episodes;
     private final ListStore lists;
     private final SameViewing sameViewing;
+    private final WatchEventRepository watchEvents;
     private final Clock clock;
 
     public ImportWriter(WatchlistService watchlist,
@@ -62,8 +66,10 @@ public class ImportWriter {
                         EpisodeRepository episodes,
                         ListStore lists,
                         SameViewing sameViewing,
+                        WatchEventRepository watchEvents,
                         Clock clock) {
         this.sameViewing = sameViewing;
+        this.watchEvents = watchEvents;
         this.watchlist = watchlist;
         this.items = items;
         this.titles = titles;
@@ -130,6 +136,10 @@ public class ImportWriter {
 
         WatchlistItem held = items.findByUserIdAndTitleId(user.getId(), title.getId()).orElse(null);
 
+        if (episode == null && title.getTitleType() == TitleType.TV_SERIES) {
+            return writeSeries(user, title, held, row.row());
+        }
+
         // A file is history, and most of it is often here already: synced
         // from a service, ticked by hand, or brought by another tracker's
         // file. A file only fills gaps (#409). Asked before the library entry
@@ -174,6 +184,44 @@ public class ImportWriter {
 
         watchlist.logMovieWatched(user.getId(), title.getId(), watchedAt, null,
                 WatchOrigin.FILE_IMPORT, row.row().sourceRef());
+        return true;
+    }
+
+    /**
+     * A row about a whole series, such as a rating on IMDb: its place in the
+     * library and its rating, and no viewing. A viewing without an episode is
+     * a film's, and would count as one in History and Statistics (#445).
+     *
+     * <p>A Netflix row is one evening and never a whole series, nor is a row
+     * with a season. One that gets here comes from an app that did not yet
+     * send the episode back, or from a file that names no episode.
+     *
+     * <p>A series with viewings that is not in the library was taken out of
+     * it, and stays out. One that was only ever rated leaves no trace when it
+     * is removed, so the same file adds it again.
+     */
+    private boolean writeSeries(AppUser user, Title series, WatchlistItem held, ImportRow row) {
+        if ((row.sourceRef() != null && row.sourceRef().startsWith("netflix:")) || row.seasonNumber() != null) {
+            return false;
+        }
+        if (held != null) {
+            applyRating(held, row.rating());
+            // Put back on the Watchlist by hand, it has a start: it stays there.
+            if (held.getStatus() != WatchStatus.WATCHLIST || held.getStartedAt() != null) {
+                return false;
+            }
+            held.transitionTo(WatchStatus.COMPLETED);
+            items.save(held);
+            return true;
+        }
+        if (watchEvents.existsByUserIdAndTitleId(user.getId(), series.getId())) {
+            return false;
+        }
+        WatchlistItem fresh = new WatchlistItem(user, series, WatchStatus.WATCHLIST);
+        fresh.transitionTo(WatchStatus.COMPLETED);
+        fresh.setOrigin(WatchOrigin.FILE_IMPORT);
+        fresh.setOriginRef(row.sourceRef());
+        applyRating(items.save(fresh), row.rating());
         return true;
     }
 

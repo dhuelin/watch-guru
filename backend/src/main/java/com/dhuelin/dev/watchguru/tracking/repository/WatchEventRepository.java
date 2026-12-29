@@ -86,6 +86,8 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
                             Pageable pageable);
     boolean existsByUserIdAndTitleIdAndEpisodeIsNull(Long userId, Long titleId);
 
+    boolean existsByUserIdAndTitleId(Long userId, Long titleId);
+
     /**
      * Every history entry for one episode.
      *

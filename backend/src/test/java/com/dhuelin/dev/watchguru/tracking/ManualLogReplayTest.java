@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Logging the same viewing twice, which is not the same as watching it twice.
@@ -83,6 +84,16 @@ class ManualLogReplayTest {
         created.setName("The Axe Forgets");
         created.setAirDate(LocalDate.of(2022, 9, 28));
         episode = episodes.save(created);
+    }
+
+    @Test
+    @DisplayName("a film viewing of a series is refused for good, so that a queue drops it (#445)")
+    void aSeriesIsNoFilm() {
+        Title series = titles.save(new Title(TestIds.next(), TitleType.TV_SERIES, "Series"));
+
+        assertThatThrownBy(() -> watchlist.logMovieWatched(user.getId(), series.getId(), Instant.now(), null))
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode().value()).isEqualTo(400));
     }
 
     @Test

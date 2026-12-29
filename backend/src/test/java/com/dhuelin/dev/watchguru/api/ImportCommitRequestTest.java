@@ -250,6 +250,25 @@ class ImportCommitRequestTest {
     }
 
     @Test
+    @DisplayName("the season and episode of a row come back with it (#445)")
+    void episodeIsCarried() throws Exception {
+        signedIn();
+
+        mvc.perform(post("/api/v1/me/imports").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"rows":[{"sourceRef":"netflix:1","titleId":7,"seasonNumber":5,"episodeName":"Ozymandias"},
+                                         {"sourceRef":"wg:2","titleId":7,"seasonNumber":5,"episodeNumber":14},
+                                         {"sourceRef":"wg:3","titleId":8}]}
+                                """))
+                .andExpect(status().isOk());
+
+        assertThat(committedRows()).extracting(row -> row.row().isEpisode()).containsExactly(true, true, false);
+        assertThat(committedRows().getFirst().row().episodeName()).isEqualTo("Ozymandias");
+        assertThat(committedRows().get(1).row().episodeNumber()).isEqualTo(14);
+    }
+
+    @Test
     @DisplayName("a row with no title id is a 400, not a 500 further in")
     void missingTitleIdIsRejected() throws Exception {
         signedIn();

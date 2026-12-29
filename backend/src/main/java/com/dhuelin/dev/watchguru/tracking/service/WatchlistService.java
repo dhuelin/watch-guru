@@ -211,6 +211,14 @@ public class WatchlistService {
         Title title = titles.findById(titleId)
                 .orElseThrow(() -> NotFoundException.of("Title", titleId));
 
+        if (title.getTitleType() == TitleType.TV_SERIES) {
+            // A viewing of a series is one of an episode (#445).
+            // A 4xx: the apps' queues drop what the server will never take.
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "title " + titleId + " is a series; log its episodes");
+        }
+
         boolean seenBefore = watchEvents.existsByUserIdAndTitleIdAndEpisodeIsNull(userId, titleId);
 
         WatchEvent event = new WatchEvent(user, title, watchedAt == null ? Instant.now() : watchedAt);

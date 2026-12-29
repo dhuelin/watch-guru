@@ -43,7 +43,7 @@ internal class ShareCardPainter(private val context: Context) {
             is ShareCard.Log -> log(canvas, area, card, posters)
             is ShareCard.MonthlyWrap -> monthlyWrap(canvas, area, card, posters)
         }
-        logo(canvas)
+        footer(canvas)
         return bitmap
     }
 
@@ -59,13 +59,22 @@ internal class ShareCardPainter(private val context: Context) {
         canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT / 2f, paint)
     }
 
-    private fun logo(canvas: Canvas) {
+    /** The logo, and beside it where to get the app: many places take the picture without its text (#429). */
+    private fun footer(canvas: Canvas) {
         val logo = BitmapFactory.decodeResource(context.resources, R.drawable.watch_guru_logo) ?: return
         val height = LOGO_HEIGHT
         val width = height * logo.width / logo.height
         val top = HEIGHT - PAD - height
         canvas.drawBitmap(logo, null, RectF(PAD, top, PAD + width, top + height), Paint(Paint.FILTER_BITMAP_FLAG))
         logo.recycle()
+        val left = PAD + width + pt(12f)
+        val size = pt(14f)
+        // Centred on the logo; the line is as high as its font says.
+        val line = textPaint(size, bold = false, SECONDARY_TEXT).fontMetrics.let { it.descent - it.ascent }
+        text(
+            canvas, APP_ADDRESS, left, top + (height - line) / 2, WIDTH - PAD - left, size,
+            color = SECONDARY_TEXT, maxLines = 1, shrink = true,
+        )
     }
 
     private fun stats(canvas: Canvas, area: RectF, card: ShareCard.Stats) {

@@ -4154,10 +4154,23 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "episodeName" : {
+            "type" : "string",
+            "maxLength" : 512,
+            "minLength" : 0
+          },
+          "episodeNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "rating" : {
             "type" : "number",
             "maximum" : 10.0,
             "minimum" : 0.0
+          },
+          "seasonNumber" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "sourceRef" : {
             "type" : "string",
