@@ -3,6 +3,7 @@ package dev.huelin.watchguru.data
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * The one-way channel from "the user changed their region" to "every screen
@@ -28,7 +29,7 @@ class ProfileEvents {
     val changes: StateFlow<Int> = _changes.asStateFlow()
 
     fun profileChanged() {
-        _changes.value += 1
+        _changes.update { it + 1 }
     }
 
     private val _watches = MutableStateFlow(0)
@@ -43,6 +44,7 @@ class ProfileEvents {
     val watches: StateFlow<Int> = _watches.asStateFlow()
 
     fun watchesChanged() {
-        _watches.value += 1
+        // From whichever thread a sync ended on, so not a read and a write.
+        _watches.update { it + 1 }
     }
 }

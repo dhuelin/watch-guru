@@ -163,10 +163,17 @@ class HomeViewModel @Inject constructor(
                     refresh()
                 }
                 // Queued counts as done from here: it is stored and it will be
-                // sent. Refreshing is pointless offline, and the card stays put
-                // rather than pretending the server moved on. No undo either:
-                // there is no server entry yet to take back.
-                OfflineRepository.Written.Queued -> Unit
+                // sent. The card goes (#412): one that stayed was tapped again
+                // and became a rewatch. Taken from what is on screen rather
+                // than by a reload, which asks the network first and, on the
+                // connection that has just failed, takes its time; later
+                // reloads leave the episode out for as long as its mark waits.
+                // The card comes back with the next episode once the mark has
+                // been sent. No undo: there is no server entry yet to take back.
+                OfflineRepository.Written.Queued -> _upNext.value.contentOrNull()?.let { shown ->
+                    val left = shown.filterNot { it.nextEpisodeId == entry.nextEpisodeId }
+                    _upNext.value = if (left.isEmpty()) UiState.Empty else UiState.Content(left)
+                }
                 is OfflineRepository.Written.Failed -> _failure.value = written.failure
             }
             _marking.value = _marking.value - entry.titleId

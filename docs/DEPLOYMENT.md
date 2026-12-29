@@ -1,6 +1,6 @@
 # Build, test and deployment
 
-Seven GitHub workflows. The build ones are path-filtered so a change to
+The GitHub workflows. The build ones are path-filtered so a change to
 one component does not spin up another's toolchain, which matters most for
 iOS, since macOS runner minutes cost several times a Linux minute.
 
@@ -10,7 +10,8 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 | `android.yml` | push to `dev` or PR, touching `android/**`, the `tools/check-*.py` it runs, or `VERSION` | `assembleDebug` and unit tests |
 | `ios.yml` | PR that is not a draft, touching `ios/**`, the `tools/check-*.py` it runs, or `VERSION` (not again on merge; or by hand) | XcodeGen, build and test on a simulator |
 | `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag | Test → build image → publish to GHCR → deploy |
-| `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag | Signed App Bundle; on a tag, a GitHub release with the `.aab` attached, and uploaded to Play when configured |
+| `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag, *Run workflow* (by hand or from `android-nightly.yml`) | Signed App Bundle; on a tag or *Run workflow*, uploaded to Play when configured; on a tag, also a GitHub release with the `.aab` attached |
+| `android-nightly.yml` | nightly, scheduled for 01:37 UTC | Starts *Release Android* on `dev` if the Android app changed since the last `dev` build |
 | `release-ios.yml` | *Run workflow* (by hand or from `ios-nightly.yml`), a `v*` tag | Archive, cloud-sign and upload to TestFlight (see below) |
 | `ios-nightly.yml` | nightly, 01:17 UTC | Starts *Release iOS* on `dev` if the iOS app changed since the last `dev` build |
 | `branch-name.yml` | every PR | Into `dev`: branch must be `feature/…` or `bugfix/…`; into `main`: only from `dev` (see Branches) |
@@ -360,13 +361,36 @@ key.
 
 Every build keeps the `.aab` as a workflow artifact. On a release tag it is
 also put on the GitHub release for that tag as a plain file, named
-`watch-guru-<version>-<versionCode>.aab`, and uploaded to the Play track in
-`PLAY_TRACK` (default `internal`) once `PLAY_SERVICE_ACCOUNT_JSON` is set on
+`watch-guru-<version>-<versionCode>.aab`. A tag's build and a manual or
+nightly one are uploaded to the Play track in `PLAY_TRACK` (default
+`internal`) once `PLAY_SERVICE_ACCOUNT_JSON` is set on
 `android-release`. The first upload for a package has to go through the Play
 Console by hand. While the app is still a draft in Play (before its first
 review), Play takes only draft releases: set the variable
 `PLAY_RELEASE_STATUS` to `draft` on `android-release` and roll each one out in
 the console, then delete the variable once the app is out of draft.
+
+### When testers get an Android build
+
+Play's internal testing track gets a build:
+
+- **nightly**, scheduled for 01:37 UTC (GitHub often starts it hours later):
+  `android-nightly.yml` checks whether `dev` changed `android/`, `VERSION`,
+  `release-android.yml` or `tools/check-android-release.sh` (tests and the
+  README aside) since the last
+  `dev` build that ran to the end, and only then starts *Run workflow* on
+  `dev`. As on iOS, a failed build is not retried until the next change or a
+  manual run, and the schedule runs from the default branch's copy.
+- **build now**: Actions → **Release Android** → *Run workflow* on `dev` or
+  `main` always builds and uploads.
+- on a `v*` tag on `main`: the release build.
+
+A merge to `main` builds the bundle but does not upload it. A `dev` build
+talks to the live backend, so a feature that needs a new endpoint works in it
+only after the next deploy from `main`. Unlike iOS `dev` builds, nothing marks
+one as testing only: promote only a tag's build to a wider track. And
+`PLAY_TRACK` applies to every upload, nightly ones included: leave it on
+`internal`, or turn the nightly off before changing it.
 
 ### The Play service account, once
 
@@ -494,12 +518,12 @@ Cloud workflow does not fail differently.
 feature/<topic> ─┐
 bugfix/<topic>  ─┴─▶ dev ──(release PR)──▶ main ──(tag v1.2.0)──▶ stores
                       │
-                      └─▶ TestFlight, nightly if iOS changed (release-ios.yml)
+                      ├─▶ TestFlight, nightly if iOS changed (release-ios.yml)
+                      └─▶ Play internal testing, nightly if Android changed
+                          (release-android.yml)
 ```
 
-- **dev** is meant to be the default branch (Settings → General → Default
-  branch); as of December 2026 it is still `main`.
-  All work branches off it and merges back
+- **dev** is the default branch. All work branches off it and merges back
   into it, named `feature/<topic>` or `bugfix/<topic>`; the *Branch name*
   check (`.github/workflows/branch-name.yml`) fails any other name.
   Squash-merging into `dev` is fine. Merging does not build iOS: TestFlight
@@ -516,9 +540,10 @@ bugfix/<topic>  ─┴─▶ dev ──(release PR)──▶ main ──(tag v1.
   be auto-deleted.
 - There is no hotfix shortcut to `main`: an urgent fix goes into `dev` as a
   `bugfix/…` branch and reaches `main` with the next release pull request.
-- Manual runs ("Run workflow") of *Deploy backend* and *Release Android* do
-  nothing unless started from `main` or a `v*` tag, because the branch picker
-  starts on `dev`.
+- Manual runs ("Run workflow") of *Deploy backend* do nothing unless started
+  from `main` or a `v*` tag, because the branch picker starts on `dev`.
+  *Release Android* also runs from `dev`, and uploads to Play's internal
+  testing track.
 
 ### Keeping CI runs down (issue #199)
 
@@ -595,7 +620,8 @@ the same way the Schuessele app keeps it in `package.json`.
 
 If the `android-release` or `production` environment has deployment branch
 rules, they must allow `v*` tags as well as `main`, or a tag's run waits
-for a rule it can never meet.
+for a rule it can never meet. `android-release` must allow `dev` too, for the
+nightly build.
 
 ## What has been verified, and what has not
 

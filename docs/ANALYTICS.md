@@ -300,7 +300,9 @@ only (debug builds have no Firebase config, as above).
   backend other than 502/503 (`api.server`, with the status) and a response the
   app could not decode (`api.decoding`, status 0 on both platforms). Custom
   keys `api_kind` and `api_status`; one issue per kind. Nothing from the
-  request or response body is attached.
+  request or response body is attached. Also `sync.lost`, when changes that
+  waited offline were given up (#412): it carries how many (Android in
+  `api_status`, iOS as `count` beside the report) and nothing about which.
 - **Readable stack traces.** Android: the Crashlytics Gradle plugin uploads the
   R8 mapping file of every release build. iOS: `tools/upload-ios-dsyms.sh`
   uploads the archive's dSYMs after the archive (Release iOS workflow,

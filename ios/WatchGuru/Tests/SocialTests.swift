@@ -23,6 +23,9 @@ final class SocialTests: XCTestCase {
         XCTAssertEqual(failure, .notFound)
         XCTAssertNil(failure.socialCode)
         XCTAssertNil(APIFailure.unexpected(status: nil, message: "socket closed").socialCode)
+        // A request that was cut off is no refusal, whatever the system calls it.
+        XCTAssertNil(WatchGuruClient.failure(for: URLError(.cancelled)).socialCode)
+        XCTAssertNil(APIFailure.unexpected(status: -999, message: "cancelled").socialCode)
     }
 
     func testAHandleIsCleanedAsItIsTyped() {
