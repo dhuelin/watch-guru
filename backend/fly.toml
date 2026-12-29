@@ -23,20 +23,21 @@ primary_region = "fra"
 
 # Before the running machine is touched, Fly starts the new image once beside
 # it, in a temporary machine of the same size and with the same secrets, and
-# waits for it to exit. The option makes the app do everything a start does up
-# to serving requests (migrate the database, check the schema against the
-# mappings, build every bean) and then stop: no port, no scheduled jobs.
+# waits for it to exit. The first option makes the app migrate the database,
+# check the schema against the mappings, build every bean and then stop: no
+# port, no scheduled jobs, and nothing that only runs once the app is ready.
+# The second keeps it to a few database connections beside the old version's.
 # Anything but exit code 0 ends the deploy there, with the old version still
 # serving (#434).
 #
-# The value is a JVM option, not a command: Fly puts it in the place of the
+# The value is JVM options, not a command: Fly puts it in the place of the
 # image's CMD and the entrypoint hands it to java (see backend/Dockerfile).
 # smoke-image.sh reads it from here and runs it in CI.
 #
 # It also means the old version runs against the new schema for a minute,
 # which is why migrations only ever add (docs/DEPLOYMENT.md, "Migrations").
 [deploy]
-  release_command = "-Dspring.context.exit=onRefresh"
+  release_command = "-Dspring.context.exit=onRefresh -Dspring.datasource.hikari.maximum-pool-size=3"
   release_command_timeout = "10m"
 
 [http_service]

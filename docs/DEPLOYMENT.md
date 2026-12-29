@@ -9,7 +9,7 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 | `backend.yml` | push to `dev` or PR, touching `backend/**` | Build, full test suite against a Testcontainers Postgres, OpenAPI drift check |
 | `android.yml` | push to `dev` or PR, touching `android/**`, the `tools/check-*.py` it runs, or `VERSION` | `assembleDebug` and unit tests |
 | `ios.yml` | PR that is not a draft, touching `ios/**`, the `tools/check-*.py` it runs, or `VERSION` (not again on merge; or by hand) | XcodeGen, build and test on a simulator |
-| `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag | Test → build image → publish to GHCR → deploy |
+| `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag, *Run workflow* on `main` | Test → build image → publish to GHCR → deploy; with a digest, only the deploy ([Going back](#going-back)) |
 | `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag, *Run workflow* (by hand or from `android-nightly.yml`) | Signed App Bundle; on a tag or *Run workflow*, uploaded to Play when configured; on a tag, also a GitHub release with the `.aab` attached |
 | `android-nightly.yml` | nightly, scheduled for 01:37 UTC | Starts *Release Android* on `dev` if the Android app changed since the last `dev` build |
 | `release-ios.yml` | *Run workflow* (by hand or from `ios-nightly.yml`), a `v*` tag | Archive, cloud-sign and upload to TestFlight (see below) |
@@ -98,34 +98,50 @@ missing and succeeds, rather than turning every push to main red.
 
 ### Migrations
 
-Between step 2 and step 3, and after any rollback, an older version runs
-against the newer schema. It checks its mappings when it starts and refuses a
-schema that lacks something. So:
+While step 2 migrates, until step 3 is done, and after a rollback, the version
+before runs against the newer schema. A missing table or column stops it at
+the start if an entity maps it, and at the first query otherwise (more than
+half of the tables have no entity, so a clean start proves little). So:
 
 - **A migration only adds.** New tables, new columns that may be null or have
   a default, new indexes.
 - **Dropping, renaming or tightening waits one release.** First a release whose
   code no longer uses the old column (or fills the new one); the drop, the
   `NOT NULL` or the new type comes with the release after it has proven itself.
-- A new unique index or constraint needs the rows that break it dealt with in
-  the same file, before it.
-- An index on a big table locks it against writes while it is built, and the
-  old version is still serving: use `CREATE INDEX CONCURRENTLY` in a migration
-  of its own. That one runs outside a transaction, so if it fails, drop the
-  half-built index by hand.
+- A new unique index or constraint is tightening too: the version before must
+  already respect it. Rows that break it are dealt with in the same file,
+  before it.
+- The old version is serving meanwhile, and an `ALTER TABLE` that waits for one
+  open query makes every later query wait behind it. Start a file that alters
+  a busy table with `SET LOCAL lock_timeout = '5s';`: it then fails, the deploy
+  ends, and it can be run again.
+- An index on a big table locks it against writes while it is built: use
+  `CREATE INDEX CONCURRENTLY` in a migration of its own. It runs outside a
+  transaction. If it fails, drop the half-built index and delete its row
+  (`DELETE FROM flyway_schema_history WHERE NOT success;`), or the next deploy
+  is refused.
 
 ### Going back
 
 A deploy that went through and still turned out bad, from a phone or a
 computer:
 
-1. Open the last good run of **Deploy backend**, or the bad one: its summary
-   names the image that ran before (`sha256:…`). Copy it.
+1. Open the bad run of **Deploy backend** and copy **Running before** from its
+   summary (`sha256:…`), or the last good run and copy **This deploy**.
 2. **Run workflow**, branch `main` (the form offers `dev` first), paste it as
    the digest. It takes only images this workflow built. Tests and build are
    skipped, so it is quick.
 3. Put `main` right with a pull request. The next deploy from `main` brings
    back whatever is on it.
+
+One version back is safe. Further back works only if no migration in between
+dropped or tightened anything: a rollback skips step 2, so nothing checks
+that first. GitHub keeps one waiting run, so a merge into `main` while the
+rollback waits for its turn replaces it.
+
+Without GitHub, from a checkout with flyctl signed in: `flyctl deploy --config
+backend/fly.toml --image ghcr.io/dhuelin/watch-guru/backend@sha256:…
+--skip-release-command --ha=false`.
 
 The database stays as it is. That works because migrations only add; it does
 not undo data the newer version wrote. If data has to go back too, that is a
@@ -681,7 +697,7 @@ Verified:
 - The backend, Android and iOS workflows run on every pull request and pass.
   Both apps compile and their unit tests run.
 - `deploy-backend.yml` builds the image on every merge to `main` that touches
-  `backend/` and rolls it out on Fly (seventeen releases by 29 December 2026).
+  `backend/` and rolls it out on Fly (last on 29 December 2026).
 - Starting once and exiting, as the release command does: tried by hand
   against an empty database, a migrated one, and one whose rows a migration
   does not fit (exit 0, 0 and 1). CI repeats the first for every image.
@@ -698,7 +714,7 @@ Not verified, and worth knowing before trusting any of it:
 - **The release command has not run on Fly yet**, and **no rollback has been
   rehearsed** ([Going back](#going-back)). The first deploy after #434 shows
   the one; the other takes one try at a quiet hour: roll back to the image
-  before, check the app, deploy `main` again, and write the date here.
+  before, check the app, deploy `main` again, and write the date here (#545).
 - **No release tag has been pushed**, so the tag-only steps (creating the
   release with its bundle, the Play upload) have never run.
 - **Neither app has signed in against real Apple or Google accounts** or a

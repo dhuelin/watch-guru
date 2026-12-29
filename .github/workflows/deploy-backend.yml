@@ -35,13 +35,26 @@ permissions:
   contents: read
 
 jobs:
+  # The form offers dev first. Without this the run would skip every job and
+  # look like a rollback that went through.
+  wrong-branch:
+    name: A rollback starts from main
+    if: inputs.image_digest && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: |
+          echo "::error::Nothing was deployed. Run the workflow again with branch main."
+          exit 1
+
   # The image is only built once the tests that matter have passed. Building
   # first and testing after would mean publishing an image nobody has verified.
   test:
     name: Test
     # dev is the default branch, so "Run workflow" starts on it. Only main
     # and release tags ever ship; a manual run from any other ref stops here.
-    # A rollback deploys an image that went through all of this before.
+    # A rollback deploys an image an earlier run built, so it skips these jobs.
     if: >-
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
       && !inputs.image_digest
@@ -213,7 +226,9 @@ jobs:
           fi
 
       # Only an image this workflow built and signed on main or for a release
-      # tag, whatever was typed into the form.
+      # tag, whatever was typed into the form. The identity in the certificate
+      # names the workflow and the ref; --signer-workflow alone would accept a
+      # run from any branch.
       - name: Check the image to roll back to
         if: inputs.image_digest
         env:
@@ -226,7 +241,7 @@ jobs:
           fi
           gh attestation verify "oci://$REGISTRY/$IMAGE_NAME@$DIGEST" \
             --repo "$GITHUB_REPOSITORY" \
-            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/deploy-backend.yml"
+            --cert-identity-regex "^https://github\.com/$GITHUB_REPOSITORY/\.github/workflows/deploy-backend\.yml@refs/(heads/main|tags/v[^/]+)\$"
 
       - name: Install flyctl
         if: steps.fly.outputs.configured == 'true'
@@ -251,7 +266,7 @@ jobs:
           DIGEST: ${{ inputs.image_digest || needs.publish.outputs.digest }}
         run: |
           before="$(flyctl machine list --config backend/fly.toml --json \
-            | jq -r '[.[].config.image | capture("(?<d>sha256:[0-9a-f]{64})").d] | unique | join(", ")')" || before=""
+            | jq -r '[.[].config | select(.metadata.fly_process_group == "app") | .image | capture("(?<d>sha256:[0-9a-f]{64})").d] | unique | join(", ")')" || before=""
           {
             echo "| | Image |"
             echo "|---|---|"

@@ -38,6 +38,12 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    postgresql:
+      # The lock that keeps two migrations apart is held by the session, not by
+      # an open transaction. A CREATE INDEX CONCURRENTLY waits for every open
+      # transaction, so with the default it would wait for Flyway's own, for
+      # ever (docs/DEPLOYMENT.md, "Migrations").
+      transactional-lock: false
 
   threads:
     virtual:

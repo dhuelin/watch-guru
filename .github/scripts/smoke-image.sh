@@ -11,8 +11,8 @@
 # them.
 #
 # First it runs the image the way Fly's release command does: once, with the
-# option from backend/fly.toml, expecting it to migrate and exit with 0. An
-# image that ignored the option would start serving and never exit, and every
+# options from backend/fly.toml, expecting it to migrate and exit with 0. An
+# image that ignored them would start serving and never exit, and every
 # deploy would fail on Fly after ten minutes.
 set -euo pipefail
 image="$1"
@@ -40,7 +40,7 @@ timeout --kill-after=10s 180s docker run --name release "${settings[@]}" "$image
 docker rm -f release > /dev/null 2>&1 || true
 echo "::endgroup::"
 if [ "$released" -ne 0 ]; then
-  echo "::error::The release command ended with $released (124: it did not exit within three minutes)."
+  echo "::error::The release command ended with $released (124 or 137: it did not exit within three minutes)."
   exit 1
 fi
 echo "The release command migrated the database and exited."
