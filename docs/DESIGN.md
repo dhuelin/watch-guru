@@ -560,8 +560,38 @@ Known costs of these rules, accepted for now:
   mark made on the widget can be lost, or a change that was sent can be
   sent once more (which does no harm).
 
-Not yet: sending what waits while the app is closed, such as a mark made
-from a widget that had to wait. It goes the next time the app is opened.
+While the app is closed: on Android a mark made on the widget goes as soon as
+there is a connection, and whatever else waits goes along every few hours while
+a widget is on the home screen (#417). Without a widget, and on iOS, it goes the
+next time the app is opened.
+
+## Marking on the Android widget
+
+The rules of the title screen, on a surface that has neither a snackbar nor a
+Retry (#417; `WidgetTicks`, `UpNextRows`):
+
+- **The row answers with the tap**: "Watched" in place of the episode, also
+  when Android had ended the app in between, and Undo in the button's place
+  once the server has the mark. After about eight seconds, or as long as the
+  phone's own setting for the time to take action asks for, the next episode
+  takes the row over. Its button does nothing for the first second, since it
+  is where Undo was.
+- **Rows keep their places** once one has been marked, until the next round or
+  the next look at the app. The server puts the series watched last on top;
+  under a finger that would be another series' button.
+- **A second tap is never a second viewing.** While a row speaks of a mark it
+  offers Undo and no check. A list more than five minutes old is read again
+  before a mark is made from it, since Plex or another phone may have recorded
+  the episode; if so, the row moves on and nothing is sent.
+- **Refused, it says so**: "Not applied", and the button is back. An undo that
+  did not work says "Still watched" and can be tried again.
+- **Undo deletes that one history entry**, as the app's Undo does. A mark that
+  waits for a connection has none yet, so it has no Undo.
+- **One round button in 48 dp**, a check or an arrow back, on every size with
+  room for it, so that the text beside it never moves. It used to be a pill
+  that said "Watched", which is the state and not the action.
+- **An old list is better than an apology.** Any failure shows the last list
+  there is; the message is for a phone that never had one.
 
 ## Motion
 
@@ -601,7 +631,7 @@ These should differ, and a reviewer should not file bugs about them:
 | Row actions | Swipe actions, context menus; a full trailing swipe marks watched (the leading edge belongs to going back) | Swipe from the start edge marks watched; swipe-to-dismiss with undo snackbar deletes |
 | Confirmation | `.confirmationDialog` | Snackbar with undo |
 | Sharing | Share sheet | Android share sheet |
-| Widgets | Up Next and Coming up (#281). WidgetKit; small, medium, large, extra large, and the lock screen (rectangular, circular, inline) and StandBy; artwork desaturated on a tinted home screen | Up Next and Coming up (#281). Glance, resizable, dynamic colour; Coming up redraws after midnight |
+| Widgets | Up Next and Coming up (#281). WidgetKit; small, medium, large, extra large, and the lock screen (rectangular, circular, inline) and StandBy; artwork desaturated on a tinted home screen | Up Next and Coming up (#281). Glance, resizable, dynamic colour; both read again every few hours, Coming up also after midnight (#417) |
 | Theming | Semantic system colours plus the brand roles in the asset catalog, each with an Increase Contrast variant | Material 3 roles from the brand palette; wallpaper colours if chosen in Profile |
 
 Someone holding both phones should recognise the same product and, if they

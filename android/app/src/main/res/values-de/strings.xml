@@ -318,10 +318,9 @@
     <string name="notifications_unavailable">Die Benachrichtigungseinstellungen konnten nicht geladen werden.</string>
     <string name="widget_description">Was als Nächstes dran ist, markierbar ohne die App zu öffnen.</string>
     <string name="widget_up_next">Als Nächstes</string>
-    <string name="widget_mark_watched">Gesehen</string>
     <string name="widget_signed_out">Melde dich an, um zu sehen, was als Nächstes dran ist.</string>
     <string name="widget_nothing_next">Nichts offen. Tippe, um etwas zu finden.</string>
-    <string name="widget_offline">Keine Verbindung. Lieber nichts anzeigen als etwas Falsches.</string>
+    <string name="widget_offline">Offline. Tippe, um Watch Guru zu öffnen.</string>
     <string name="widget_unavailable">Das konnte gerade nicht geladen werden.</string>
     <string name="widget_episode_named">%1$s · %2$s</string>
     <!-- Coming up widget and the round Watched button (#281). -->
@@ -329,6 +328,13 @@
     <string name="widget_coming_up_description">Neue Folgen deiner Serien, nach Tag.</string>
     <string name="widget_nothing_coming_up">Nichts in Sicht.</string>
     <string name="widget_cd_mark_watched">%1$s von %2$s als gesehen markieren</string>
+    <string name="widget_marked">Gesehen</string>
+    <string name="widget_refused">Nicht übernommen</string>
+    <string name="widget_still_watched">Weiterhin gesehen</string>
+    <string name="widget_cd_undo">Rückgängig: %1$s von %2$s gesehen</string>
+    <string name="widget_preview_series">Deine Serie</string>
+    <string name="widget_preview_episode">S2 F5</string>
+    <string name="widget_preview_episode_later">S1 F3</string>
 
     <!-- Staffeln und Folgen. -->
     <string name="season_specials">Specials</string>

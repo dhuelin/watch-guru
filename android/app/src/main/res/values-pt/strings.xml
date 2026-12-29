@@ -374,10 +374,9 @@
     <string name="notifications_unavailable">Não foi possível carregar os ajustes de notificação.</string>
     <string name="widget_description">O que assistir a seguir, para marcar sem abrir o app.</string>
     <string name="widget_up_next">A seguir</string>
-    <string name="widget_mark_watched">Assistido</string>
     <string name="widget_signed_out">Entre para ver o que vem a seguir.</string>
     <string name="widget_nothing_next">Nada esperando. Toque para encontrar algo.</string>
-    <string name="widget_offline">Sem conexão. Melhor não mostrar nada do que mostrar algo errado.</string>
+    <string name="widget_offline">Sem conexão. Toque para abrir o Watch Guru.</string>
     <string name="widget_unavailable">Não foi possível carregar agora.</string>
     <string name="widget_episode_named">%1$s · %2$s</string>
     <!-- Coming up widget and the round Watched button (#281). -->
@@ -385,6 +384,13 @@
     <string name="widget_coming_up_description">Novos episódios das séries que você acompanha, por dia.</string>
     <string name="widget_nothing_coming_up">Nada em breve.</string>
     <string name="widget_cd_mark_watched">Marcar %1$s de %2$s como assistido</string>
+    <string name="widget_marked">Assistido</string>
+    <string name="widget_refused">Não aplicado</string>
+    <string name="widget_still_watched">Continua assistido</string>
+    <string name="widget_cd_undo">Desfazer: %1$s de %2$s assistido</string>
+    <string name="widget_preview_series">Sua série</string>
+    <string name="widget_preview_episode">T2 E5</string>
+    <string name="widget_preview_episode_later">T1 E3</string>
 
     <!-- Season and episode listing. The progress line exists twice rather
          than once with a clause appended: a language that orders the clause

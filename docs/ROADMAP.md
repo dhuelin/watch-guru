@@ -328,6 +328,17 @@ kilobytes and draws a placeholder until they arrive. On Android the widget asks
 the app's Coil loader for bitmaps at their drawn size, from its disk cache,
 before composing, since every bitmap travels to the launcher in one parcel.
 
+**Keeping the Android widget right** ([#417](https://github.com/dhuelin/watch-guru/issues/417)).
+Glance runs `provideGlance` once per session and only recomposes for the next
+45 seconds, so what a widget shows is held in `HomeScreenWidgets` and collected
+in the content; a value read before `provideContent` would stay what it was. It
+is read again after every change made on the phone, after a sync, when the app
+comes to the front and is more than five minutes behind, when somebody signs in
+or out, and every four hours by `WidgetRefreshWorker`, which waits for a
+connection and also sends what was marked without one. A failure of any kind
+shows the last list there is, and so does a widget whose app Android has ended,
+until the answer arrives. When a session ends, both kept lists go with it.
+
 **How each platform gets its data differs, and it is not drift.** On Android a
 Glance widget runs inside the app's own process, so it uses the very repository
 the screens use. On iOS a widget is a separate process that can read neither the

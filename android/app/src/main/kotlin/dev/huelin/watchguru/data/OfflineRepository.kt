@@ -218,6 +218,22 @@ class OfflineRepository(
     }
 
     suspend fun upNext(limit: Int = 20): ApiResult<List<UpNextResponse>> {
+        val result = upNextNow(limit)
+        if (result is ApiResult.Failure.Offline) keptUpNext()?.let { return ApiResult.Success(it) }
+        return result
+    }
+
+    /**
+     * Up Next as it was last seen, less what a waiting mark has dealt with;
+     * null when there is no copy. The home screen widget shows it through a
+     * failure of any kind (#417): nobody can press Retry there, so the
+     * alternative is an apology that stays for hours.
+     */
+    fun keptUpNext(): List<UpNextResponse>? =
+        cached(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()))?.let { withoutWaiting(it) }
+
+    /** Up Next from the server, or the failure to get it. */
+    suspend fun upNextNow(limit: Int = 20): ApiResult<List<UpNextResponse>> {
         val started = generation
         val asked = recent.moment()
         val result = network.upNext(limit)
@@ -240,10 +256,6 @@ class OfflineRepository(
                 current
             }
             return ApiResult.Success(withoutWaiting(current, waiting))
-        }
-        if (result is ApiResult.Failure.Offline) {
-            cached(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()))
-                ?.let { return ApiResult.Success(withoutWaiting(it)) }
         }
         return result
     }
@@ -291,24 +303,24 @@ class OfflineRepository(
 
     /**
      * The release calendar between two days, for the Coming up widget (#281).
-     *
-     * Network first and the last answer when offline, like [upNext], so a
-     * phone without signal still shows the week ahead; the widget drops the
-     * days that have passed.
+     * What it says is kept, for [keptComingUp].
      */
-    suspend fun comingUp(from: LocalDate, to: LocalDate): ApiResult<List<ComingUpResponse>> {
+    suspend fun comingUpNow(from: LocalDate, to: LocalDate): ApiResult<List<ComingUpResponse>> {
         val started = generation
         val result = network.comingUp(from, to)
         if (result is ApiResult.Success) {
             keep(started, SnapshotCache.COMING_UP, ListSerializer(ComingUpResponse.serializer()), result.value)
-            return result
-        }
-        if (result is ApiResult.Failure.Offline) {
-            cached(SnapshotCache.COMING_UP, ListSerializer(ComingUpResponse.serializer()))
-                ?.let { return ApiResult.Success(it) }
         }
         return result
     }
+
+    /**
+     * The calendar as it was last read, so a phone without signal still shows
+     * the week ahead; null when there is no copy. The widget drops the days
+     * that have passed.
+     */
+    fun keptComingUp(): List<ComingUpResponse>? =
+        cached(SnapshotCache.COMING_UP, ListSerializer(ComingUpResponse.serializer()))
 
     /**
      * Marks an episode watched, queueing it if there is no network.
@@ -421,6 +433,24 @@ class OfflineRepository(
             build = { id -> PendingMutation.UnmarkEpisode(id, episodeId) },
         ) { network.unmarkEpisode(episodeId) }
     }
+
+    /**
+     * Takes back one viewing by its history entry, as the app's own Undo does:
+     * unmarking the episode would erase earlier viewings of it too.
+     *
+     * Not queued. An undo that arrives hours later is not one, and the entry
+     * can be deleted in History at any time.
+     */
+    suspend fun undoMark(eventId: Long, episodeId: Long): ApiResult<Unit> =
+        withContext(NonCancellable) {
+            network.deleteWatchEvent(eventId).also {
+                if (it is ApiResult.Success) {
+                    // The next mark of the episode is a new viewing.
+                    recent.forget(episodeId)
+                    onWrite()
+                }
+            }
+        }
 
     /** @param titleId the series, so Up Next can leave it out while this waits. */
     suspend fun markWatchedUpTo(episodeId: Long, titleId: Long): Written =
@@ -578,6 +608,16 @@ class OfflineRepository(
         }
         _pending.value = 0
         _lost.value = 0
+    }
+
+    /**
+     * The session is over: what the home screen widgets last showed goes, so
+     * that it cannot come back for whoever signs in next (#417). What waits
+     * to be sent and the library stay for the same person's return.
+     */
+    fun dropWidgetLists() = synchronized(snapshots) {
+        cache.evict(SnapshotCache.UP_NEXT)
+        cache.evict(SnapshotCache.COMING_UP)
     }
 
     /** Long enough that two phones cannot collide, short enough for the field. */

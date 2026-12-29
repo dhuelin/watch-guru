@@ -76,6 +76,9 @@ class OfflineRepositoryTest {
         /** The same for the Up Next list: asked for, and slow to arrive. */
         var listHeld: CompletableDeferred<Unit>? = null
 
+        /** The server is up and cannot make the list. */
+        var listFails = false
+
         /** The status for a call, by what it is. */
         var answer: (call: String) -> Int = { 200 }
 
@@ -133,6 +136,9 @@ class OfflineRepositoryTest {
         override suspend fun unmarkEpisode(episodeId: Long): Response<Unit> =
             server.respond("unmark $episodeId") { }
 
+        override suspend fun deleteWatchEvent(eventId: Long): Response<Unit> =
+            server.respond("delete $eventId") { }
+
         override suspend fun markWatchedUpTo(markWatchedUpTo: MarkWatchedUpTo): Response<BulkMarkResponse> =
             server.respond("up to ${markWatchedUpTo.episodeId}") { bulk() }
 
@@ -147,6 +153,9 @@ class OfflineRepositoryTest {
             // What the server knew when it was asked, however late it arrives.
             val answer = server.upNext
             server.listHeld?.await()
+            if (server.listFails) {
+                return Response.error(503, "".toResponseBody("application/json".toMediaType()))
+            }
             return Response.success(answer)
         }
     }
@@ -931,6 +940,47 @@ class OfflineRepositoryTest {
         server.listHeld?.complete(Unit)
 
         assertEquals(listOf(2L), list.await().map { it.id })
+    }
+
+    // MARK: - The home screen widget (#417)
+
+    @Test
+    fun `the last list is there through any failure, less what a waiting mark has dealt with`() = test {
+        assertEquals(null, repository.keptUpNext())
+        server.upNext = listOf(next(1, 11), next(2, 21))
+        repository.upNext()
+
+        server.listFails = true
+        assertTrue(repository.upNextNow() is ApiResult.Failure)
+        // The app says so and offers Retry; the widget has nobody to press it.
+        assertTrue(repository.upNext() is ApiResult.Failure)
+        assertEquals(listOf(11L, 21L), repository.keptUpNext()?.map { it.nextEpisodeId })
+
+        server.online = false
+        mark(11)
+        assertEquals(listOf(21L), repository.keptUpNext()?.map { it.nextEpisodeId })
+    }
+
+    @Test
+    fun `an undo takes back that one viewing, and the next mark is a new one`() = test {
+        var eventId: Long? = null
+        repository.markEpisodeWatched(5, 1, UsageEvent.EpisodeSource.WIDGET) { eventId = it }
+        assertTrue(repository.undoMark(eventId!!, 5) is ApiResult.Success)
+        mark(5)
+        assertEquals(listOf("mark 5", "delete 1", "mark 5"), server.calls)
+        assertEquals(2, server.marks.map { it.clientRef }.distinct().size)
+    }
+
+    @Test
+    fun `an undo that failed leaves the mark what it was`() = test {
+        repository.markEpisodeWatched(5, 1, UsageEvent.EpisodeSource.WIDGET)
+        server.online = false
+        assertTrue(repository.undoMark(1, 5) is ApiResult.Failure.Offline)
+        assertEquals(0, repository.pending.value)
+        server.online = true
+        // Still the same viewing, should the row be tapped again.
+        mark(5)
+        assertEquals(1, server.marks.map { it.clientRef }.distinct().size)
     }
 
     private suspend fun upNextIds(): List<Long> =
