@@ -598,7 +598,7 @@ public class ImportMatcher {
     private Optional<Title> byImdbId(ImportRow row) {
         return row.imdbId() == null ? Optional.empty() : titles.findByImdbId(row.imdbId())
                 .filter(t -> row.titleType() == null || t.getTitleType() == row.titleType()
-                        || (row.tmdbId() == null && !row.isEpisode()));
+                        || (row.tmdbId() == null && row.tvdbId() == null && !row.isEpisode()));
     }
 
     private static List<MatchedRow.Candidate> candidates(List<Title> titles) {
