@@ -78,6 +78,7 @@ class WatchGuruApplicationTests {
                 "social_sanction",
                 "streaming_credential",
                 "streaming_service",
+                "streaming_service_region",
                 "sync_run",
                 "taste_profile",
                 "taste_swipe",

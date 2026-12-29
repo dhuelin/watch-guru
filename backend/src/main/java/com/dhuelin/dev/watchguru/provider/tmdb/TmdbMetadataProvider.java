@@ -174,16 +174,27 @@ public class TmdbMetadataProvider implements MetadataProvider {
         requireToken();
         String resolvedRegion = region(region);
 
-        // The movie and TV provider lists overlap heavily but are not identical,
-        // so both are merged and de-duplicated by provider id.
-        Map<Long, ProviderWatchService> merged = new java.util.LinkedHashMap<>();
+        List<TmdbResponses.WatchProviderList> lists = new ArrayList<>();
         for (String type : List.of("movie", "tv")) {
-            TmdbResponses.WatchProviderList response = get(uriBuilder -> uriBuilder
+            lists.add(get(uriBuilder -> uriBuilder
                             .path("/watch/providers/{type}")
                             .queryParam("watch_region", resolvedRegion)
                             .build(type),
                     TmdbResponses.WatchProviderList.class,
-                    "watch provider list");
+                    "watch provider list"));
+        }
+        return mergeWatchServices(lists, resolvedRegion);
+    }
+
+    /**
+     * The film and series provider lists as one: they overlap heavily but are
+     * not identical, so they are merged by provider id, and a service listed
+     * in both keeps the more prominent of its two places.
+     */
+    static List<ProviderWatchService> mergeWatchServices(
+            List<TmdbResponses.WatchProviderList> lists, String region) {
+        Map<Long, ProviderWatchService> merged = new java.util.LinkedHashMap<>();
+        for (TmdbResponses.WatchProviderList response : lists) {
             if (response == null || response.results() == null) {
                 continue;
             }
@@ -191,11 +202,31 @@ public class TmdbMetadataProvider implements MetadataProvider {
                 if (provider.providerId() == null) {
                     continue;
                 }
-                merged.putIfAbsent(provider.providerId(), new ProviderWatchService(
-                        provider.providerId(), provider.providerName(), provider.logoPath()));
+                merged.merge(provider.providerId(),
+                        new ProviderWatchService(provider.providerId(), provider.providerName(),
+                                provider.logoPath(), priorityIn(provider, region)),
+                        (first, second) -> second.displayPriority() != null
+                                && (first.displayPriority() == null
+                                        || second.displayPriority() < first.displayPriority())
+                                ? new ProviderWatchService(first.serviceProviderId(), first.name(),
+                                        first.logoPath(), second.displayPriority())
+                                : first);
             }
         }
         return List.copyOf(merged.values());
+    }
+
+    /**
+     * The service's prominence in the region asked for. The per-country map
+     * is the one that answers that; the single figure beside it is TMDB's
+     * own fallback and is used only when the map has nothing for the region.
+     */
+    private static Integer priorityIn(TmdbResponses.WatchProvider provider, String region) {
+        Map<String, Integer> byRegion = provider.displayPriorities();
+        if (byRegion != null && byRegion.get(region) != null) {
+            return byRegion.get(region);
+        }
+        return provider.displayPriority();
     }
 
     // ---------- mapping ----------

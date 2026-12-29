@@ -116,6 +116,7 @@ Class | Method | HTTP request | Description
 *SocialControllerAPI* | [**unfollowUser**](docs/SocialControllerAPI.md#unfollowuser) | **DELETE** /api/v1/social/users/{handle}/follow | 
 *SocialControllerAPI* | [**unlikeViewing**](docs/SocialControllerAPI.md#unlikeviewing) | **DELETE** /api/v1/social/viewings/{viewingId}/like | 
 *StreamingControllerAPI* | [**listLinkedAccounts**](docs/StreamingControllerAPI.md#listlinkedaccounts) | **GET** /api/v1/me/streaming-accounts | 
+*StreamingControllerAPI* | [**listMyStreamingServices**](docs/StreamingControllerAPI.md#listmystreamingservices) | **GET** /api/v1/me/streaming-services | 
 *StreamingControllerAPI* | [**listStreamingServices**](docs/StreamingControllerAPI.md#liststreamingservices) | **GET** /api/v1/streaming-services | 
 *StreamingControllerAPI* | [**reconcileStreamingServices**](docs/StreamingControllerAPI.md#reconcilestreamingservices) | **POST** /api/v1/streaming-services/reconcile | 
 *TasteControllerAPI* | [**finishTasteSetup**](docs/TasteControllerAPI.md#finishtastesetup) | **POST** /api/v1/me/taste/finish | 

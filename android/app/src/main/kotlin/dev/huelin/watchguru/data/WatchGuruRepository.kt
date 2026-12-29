@@ -289,8 +289,27 @@ class WatchGuruRepository(
         )
     }
 
-    /** Every streaming service the catalogue knows, for the filters and pickers. */
+    /**
+     * The services to offer in a picker (#537): the ones carried in the user's
+     * country, most popular there first, without add-on channels and ad
+     * tiers, then the connections (Plex, Jellyfin, Emby, Trakt).
+     *
+     * A server from before #537 does not have that list and answers "not
+     * found"; then every service it knows is the answer, as it was before, so
+     * a build from `dev` still works against the live server until the backend
+     * is deployed.
+     */
     suspend fun streamingServices(): ApiResult<List<StreamingServiceResponse>> =
+        when (val mine = call { streaming.listMyStreamingServices() }) {
+            ApiResult.Failure.NotFound -> everyStreamingService()
+            else -> mine
+        }
+
+    /**
+     * Every service the server knows, in no useful order: for the names of
+     * services the user chose that their country's list no longer has.
+     */
+    suspend fun everyStreamingService(): ApiResult<List<StreamingServiceResponse>> =
         call { streaming.listStreamingServices() }
 
     /** Whether a media server is connected, and what it has sent lately. */

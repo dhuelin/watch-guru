@@ -220,6 +220,11 @@
     <string name="history_clear_dates">Clear dates</string>
     <string name="history_watched_on">Watched on</string>
     <string name="history_watched_where">Watched where</string>
+    <string name="services_popular">Popular</string>
+    <string name="services_all">All services</string>
+    <string name="services_search">Search services</string>
+    <string name="history_service_title">Service</string>
+    <string name="history_not_recorded">Not recorded</string>
     <string name="action_save">Save</string>
 
     <!-- Logging a film. A film has no episode to tick, so these are the only

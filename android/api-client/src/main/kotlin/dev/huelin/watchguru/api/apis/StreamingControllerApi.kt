@@ -24,6 +24,18 @@ interface StreamingControllerApi {
     suspend fun listLinkedAccounts(): Response<kotlin.collections.List<LinkedAccountResponse>>
 
     /**
+     * GET api/v1/me/streaming-services
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @return [kotlin.collections.List<StreamingServiceResponse>]
+     */
+    @GET("api/v1/me/streaming-services")
+    suspend fun listMyStreamingServices(): Response<kotlin.collections.List<StreamingServiceResponse>>
+
+    /**
      * GET api/v1/streaming-services
      * 
      * 

@@ -150,7 +150,10 @@ final class TmdbResponses {
             @JsonProperty("provider_id") Long providerId,
             @JsonProperty("provider_name") String providerName,
             @JsonProperty("logo_path") String logoPath,
-            @JsonProperty("display_priority") Integer displayPriority
+            @JsonProperty("display_priority") Integer displayPriority,
+            // Only on the provider-list endpoints: how prominent the service
+            // is in each country it is listed in, lower first.
+            @JsonProperty("display_priorities") Map<String, Integer> displayPriorities
     ) {
     }
 
