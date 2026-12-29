@@ -8,11 +8,13 @@ import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.SeasonRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
 import com.dhuelin.dev.watchguru.imports.service.ImportService;
 import com.dhuelin.dev.watchguru.provider.MetadataProvider;
+import com.dhuelin.dev.watchguru.provider.MetadataProviderException;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
@@ -34,12 +36,15 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -99,7 +104,7 @@ class TvTimeImportIntegrationTest {
 
         when(provider.findByExternalId(eq(TitleType.TV_SERIES), eq(MetadataProvider.ExternalSource.TVDB), anyString()))
                 .thenReturn(Optional.empty());
-        when(provider.search(anyString(), org.mockito.ArgumentMatchers.anyInt(), any()))
+        when(provider.search(anyString(), anyInt(), any()))
                 .thenReturn(new com.dhuelin.dev.watchguru.provider.model.ProviderSearchPage(List.of(), 1, 0, 0));
         tvdb("332353", finalSpace);
         tvdb("264663", dateALive);
@@ -149,6 +154,44 @@ class TvTimeImportIntegrationTest {
 
     private static List<MatchedRow> matched(ImportService.Preview preview) {
         return preview.rows().stream().filter(r -> r.status() == MatchStatus.MATCHED).toList();
+    }
+
+    /** A row that carries a name and nothing else, as a media server sends an episode. */
+    private static ImportRow byName(String name) {
+        return new ImportRow("test:" + name, name, null, null, TitleType.TV_SERIES, 1, 1, null, null, null);
+    }
+
+    @Test
+    @DisplayName("a short name finds its series among many that contain it, without asking the provider")
+    void shortName() {
+        String name = "Yo" + Long.toString(TestIds.next(), 36);
+        for (int i = 0; i < 30; i++) {
+            titles.save(new Title(TestIds.next(), TitleType.TV_SERIES, name + " and " + i));
+        }
+        Title you = series(TestIds.next(), name, 1, 1);
+        Title translated = series(TestIds.next(), "Du " + name, 1, 1);
+        translated.setOriginalTitle(name + " Original");
+        titles.save(translated);
+
+        List<MatchedRow> rows = matcher.match(List.of(byName(name.toUpperCase(Locale.ROOT)),
+                byName(" " + name + " original ")), 0);
+
+        assertThat(rows).extracting(MatchedRow::status).containsOnly(MatchStatus.MATCHED);
+        assertThat(rows).extracting(MatchedRow::titleId).containsExactly(you.getId(), translated.getId());
+        verify(provider, never()).search(anyString(), anyInt(), any());
+    }
+
+    @Test
+    @DisplayName("a provider that cannot be reached is said as such, not as a title that does not exist")
+    void providerDownByName() {
+        when(provider.search(anyString(), anyInt(), any()))
+                .thenThrow(new MetadataProviderException("down", null, true));
+
+        var counted = matcher.matchCounting(List.of(byName("Unheard of " + TestIds.next())), 5);
+
+        assertThat(counted.unreachable()).containsExactly(0);
+        assertThat(counted.rows().getFirst().status()).isEqualTo(MatchStatus.UNMATCHED);
+        assertThat(counted.rows().getFirst().note()).contains("could not be reached");
     }
 
     @Test

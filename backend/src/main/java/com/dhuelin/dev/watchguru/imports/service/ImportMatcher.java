@@ -15,7 +15,6 @@ import com.dhuelin.dev.watchguru.provider.MetadataProviderNotConfiguredException
 import com.dhuelin.dev.watchguru.provider.model.ProviderTitleSummary;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -535,14 +534,11 @@ public class ImportMatcher {
     }
 
     /** Exact name matches in the local catalogue, narrowed by type and year. */
-
     private List<Title> exactLocalMatches(ImportRow row, Pass pass) {
         List<Title> candidates = pass.searches
                 .computeIfAbsent(row.titleText().trim().toLowerCase(Locale.ROOT),
-                        term -> titles.searchCached(term, PageRequest.of(0, 25)).getContent())
+                        titles::findByName)
                 .stream()
-                .filter(t -> equalsIgnoreCase(t.getPrimaryTitle(), row.titleText())
-                        || equalsIgnoreCase(t.getOriginalTitle(), row.titleText()))
                 .filter(t -> row.titleType() == null || t.getTitleType() == row.titleType())
                 .toList();
 
