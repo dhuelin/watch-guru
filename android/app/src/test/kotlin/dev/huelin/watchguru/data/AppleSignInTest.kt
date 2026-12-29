@@ -36,6 +36,18 @@ class AppleSignInTest {
     }
 
     @Test
+    fun `reads the authorization code when the backend hands it on`() {
+        assertEquals(
+            AppleCallback.Success("s", "a.b.c", null, code = "c0de.0.x"),
+            AppleCallback.parse("watchguru://apple/callback?state=s&id_token=a.b.c&code=c0de.0.x"),
+        )
+        assertEquals(
+            AppleCallback.Success("s", "a.b.c", null, code = null),
+            AppleCallback.parse("watchguru://apple/callback?state=s&id_token=a.b.c&code="),
+        )
+    }
+
+    @Test
     fun `reads an error`() {
         assertEquals(
             AppleCallback.Failure("s", "user_cancelled_authorize"),

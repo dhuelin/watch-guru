@@ -12,24 +12,36 @@ actor SessionClient {
 
     private let configuration: WatchGuruAPIAPIConfiguration
 
-    init(baseURL: URL) {
+    /// - Parameter requests: makes the requests in place of the generated
+    ///   client's own code; for tests.
+    init(baseURL: URL, requests: RequestBuilderFactory? = nil) {
         // Its own configuration, with no Authorization header ever set on it.
-        self.configuration = WatchGuruAPIAPIConfiguration(basePath: baseURL.absoluteString)
+        let configuration = WatchGuruAPIAPIConfiguration(basePath: baseURL.absoluteString)
+        if let requests { configuration.requestBuilderFactory = requests }
+        self.configuration = configuration
     }
 
     /// Turns an Apple or Google identity token into a session.
     ///
     /// Also the account-creation call: the backend provisions a user the first
     /// time it sees a valid token from a trusted issuer.
-    /// - Parameter nonce: the raw nonce whose SHA-256 the token carries.
+    /// - Parameters:
+    ///   - nonce: the raw nonce whose SHA-256 the token carries.
+    ///   - authorizationCode: Apple's, from the same sign-in. The backend
+    ///     needs it to end the sign-in at Apple should the account be deleted
+    ///     (#419).
     /// - Returns: the session, and whether this sign-in created the account
     ///   (analytics counts a sign-up then, docs/ANALYTICS.md). A backend that
     ///   predates the flag reports no new account.
-    func exchange(providerToken: String, nonce: String) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
+    func exchange(
+        providerToken: String, nonce: String, authorizationCode: String? = nil
+    ) async throws(APIFailure) -> (tokens: Tokens, newAccount: Bool) {
         var newAccount = false
         let tokens = try await run {
             let response = try await AuthenticationAPI.createSession(
-                exchangeToken: ExchangeToken(nonce: nonce, providerToken: providerToken),
+                exchangeToken: ExchangeToken(
+                    authorizationCode: authorizationCode, nonce: nonce, providerToken: providerToken
+                ),
                 apiConfiguration: $0
             )
             newAccount = response.newAccount ?? false

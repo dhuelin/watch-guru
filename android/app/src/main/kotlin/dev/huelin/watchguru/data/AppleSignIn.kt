@@ -64,7 +64,16 @@ object AppleSignIn {
 sealed interface AppleCallback {
     val state: String
 
-    data class Success(override val state: String, val idToken: String, val name: String?) : AppleCallback
+    /**
+     * @param code Apple's authorization code, which the backend wants beside
+     *   the token (#419). Null from a backend that does not hand it on.
+     */
+    data class Success(
+        override val state: String,
+        val idToken: String,
+        val name: String?,
+        val code: String? = null,
+    ) : AppleCallback
 
     /** Apple's error code, such as `user_cancelled_authorize`. */
     data class Failure(override val state: String, val error: String) : AppleCallback
@@ -85,7 +94,7 @@ sealed interface AppleCallback {
             val state = params["state"]?.takeIf { it.isNotEmpty() } ?: return null
             params["error"]?.takeIf { it.isNotEmpty() }?.let { return Failure(state, it) }
             val token = params["id_token"]?.takeIf { it.isNotEmpty() } ?: return null
-            return Success(state, token, params["user"]?.let(::name))
+            return Success(state, token, params["user"]?.let(::name), params["code"]?.takeIf { it.isNotEmpty() })
         }
 
         /**

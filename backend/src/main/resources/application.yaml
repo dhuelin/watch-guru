@@ -233,6 +233,13 @@ watch-guru:
     cron: "0 40 4 * * *"
     activity-sync-interval: 30m
     app-callback-uri: watchguru://plex/callback
+  apple:
+    # A Sign in with Apple key, so that deleting an account can end its
+    # authorisation at Apple (#419). All three or none; signing in works
+    # without them. docs/DEPLOYMENT.md, "The Sign in with Apple key".
+    team-id: ${WATCH_GURU_APPLE_TEAM_ID:}
+    key-id: ${WATCH_GURU_APPLE_KEY_ID:}
+    private-key: ${WATCH_GURU_APPLE_PRIVATE_KEY:}
   credentials:
     # Base64 of at least 32 random bytes (`openssl rand -base64 32`), the
     # AES-GCM key that seals third-party access tokens. No generated fallback:

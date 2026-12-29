@@ -48,15 +48,32 @@ class AppleCallbackControllerTest {
         mvc.perform(post("/api/v1/auth/apple/callback")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("state", STATE)
-                        .param("code", "ignored")
+                        .param("code", "c0de.0.abc-DEF_1")
                         .param("id_token", TOKEN)
                         .param("user", "{\"name\":{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"}}"))
                 .andExpect(status().isSeeOther())
                 .andExpect(header().string("Location", "intent://apple/callback?state=" + STATE
                         + "&id_token=" + TOKEN
+                        + "&code=c0de.0.abc-DEF_1"
                         + "&user=%7B%22name%22%3A%7B%22firstName%22%3A%22Ada%22%2C%22lastName%22%3A%22Lovelace%22%7D%7D"
                         + "#Intent;scheme=watchguru;package=dev.huelin.watchguru;end"))
                 .andExpect(header().string("Cache-Control", "no-store"));
+    }
+
+    @Test
+    @DisplayName("a code in another shape is left out, and the sign-in goes on without it")
+    void dropsAnOddCode() throws Exception {
+        for (String odd : new String[] {"", "a b", "x&state=other", "c#Intent;package=evil", "a".repeat(1025)}) {
+            mvc.perform(post("/api/v1/auth/apple/callback")
+                            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                            .param("state", STATE)
+                            .param("code", odd)
+                            .param("id_token", TOKEN))
+                    .andExpect(status().isSeeOther())
+                    .andExpect(header().string("Location", "intent://apple/callback?state=" + STATE
+                            + "&id_token=" + TOKEN
+                            + "#Intent;scheme=watchguru;package=dev.huelin.watchguru;end"));
+        }
     }
 
     @Test
