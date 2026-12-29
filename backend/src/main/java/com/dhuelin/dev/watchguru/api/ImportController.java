@@ -2,12 +2,15 @@ package com.dhuelin.dev.watchguru.api;
 
 import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
+import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.config.ImportProperties;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
 import com.dhuelin.dev.watchguru.imports.service.ImportParser;
 import com.dhuelin.dev.watchguru.imports.service.ImportService;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
+import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Reading an existing viewing history in from another service.
@@ -57,13 +61,25 @@ public class ImportController {
     private final CurrentUserService currentUser;
     private final ImportService imports;
     private final ImportProperties properties;
+    private final ContentLanguage language;
 
     public ImportController(CurrentUserService currentUser,
                             ImportService imports,
-                            ImportProperties properties) {
+                            ImportProperties properties,
+                            ContentLanguage language) {
         this.currentUser = currentUser;
         this.imports = imports;
         this.properties = properties;
+        this.language = language;
+    }
+
+    /**
+     * The work of a preview, with what it says about the file in the
+     * language the app shows (#424): its notes, its problems, why a row found
+     * no title, the name of a list nobody named.
+     */
+    private <T> T said(Supplier<T> work) {
+        return Words.in(language.ofCurrentRequest().orElse(null), work);
     }
 
     /**
@@ -79,9 +95,10 @@ public class ImportController {
             throw new ImportsBusyException();
         }
         try {
-            return toResponse(imports.start(currentUser.require(), read(request),
+            AppUser user = currentUser.require();
+            return said(() -> toResponse(imports.start(user, read(request),
                     properties.providerLookupsPerImport(), properties.lookupTimePerRequest(),
-                    Boolean.TRUE.equals(request.stepwise())));
+                    Boolean.TRUE.equals(request.stepwise()))));
         } finally {
             previews.release();
         }
@@ -116,8 +133,9 @@ public class ImportController {
             throw new ImportsBusyException();
         }
         try {
-            return toResponse(imports.resume(currentUser.require(), continuation,
-                    properties.providerLookupsPerImport(), properties.lookupTimePerRequest()));
+            AppUser user = currentUser.require();
+            return said(() -> toResponse(imports.resume(user, continuation,
+                    properties.providerLookupsPerImport(), properties.lookupTimePerRequest())));
         } finally {
             previews.release();
         }

@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
 import com.dhuelin.dev.watchguru.config.AuthProperties;
 import com.dhuelin.dev.watchguru.config.ImportProperties;
 import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
@@ -71,6 +72,8 @@ class ImportCommitRequestTest {
     private ImportService imports;
     @MockitoBean
     private CurrentUserService currentUser;
+    @MockitoBean
+    private ContentLanguage language;
 
     private void signedIn() {
         AppUser user = new AppUser("importer@example.com", "Importer");

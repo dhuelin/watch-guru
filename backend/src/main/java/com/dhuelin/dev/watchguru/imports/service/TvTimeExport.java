@@ -1,6 +1,7 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 
@@ -275,9 +276,10 @@ final class TvTimeExport {
             if (csv.isEmpty() || !fits(TvTimeExport.names(csv.getFirst()), expected)) {
                 // With what it has instead: whoever reports it has said how
                 // to read it.
-                problems.add(name + " is not in the shape TV Time's export had and was left out. "
-                        + (csv.isEmpty() ? "It is empty." : "Its columns: "
-                        + cut(String.join(", ", csv.getFirst()), 300) + "."));
+                problems.add(csv.isEmpty()
+                        ? Words.say("import.tv_time.file_empty", name)
+                        : Words.say("import.tv_time.file_other_shape", name,
+                                cut(String.join(", ", csv.getFirst()), 300)));
                 return;
             }
             rows(csv, expected);
@@ -314,9 +316,9 @@ final class TvTimeExport {
 
                 if (isEpisode) {
                     if (season == null || episode == null) {
-                        problem("Line " + (i + 1) + ": a watched episode without its season and episode number.");
+                        problem(Words.say("import.tv_time.line.no_numbers", String.valueOf(i + 1)));
                     } else if (name == null && tvdb == null) {
-                        problem("Line " + (i + 1) + ": a watched episode without the name or the id of its series.");
+                        problem(Words.say("import.tv_time.line.no_series", String.valueOf(i + 1)));
                     } else {
                         watched.add(new Watched(name, tvdb,
                                 id(either(columns, row, "ep_id", "episode_id")),
@@ -327,7 +329,7 @@ final class TvTimeExport {
                     }
                 } else if (isShow) {
                     if (name == null && tvdb == null) {
-                        problem("Line " + (i + 1) + ": a series without its name or its id.");
+                        problem(Words.say("import.tv_time.line.series_unnamed", String.valueOf(i + 1)));
                     } else {
                         String recent = text(columns, row, "most_recent_ep_watched");
                         shows.putIfAbsent(identity(name, tvdb), new Show(name, tvdb,
@@ -341,7 +343,7 @@ final class TvTimeExport {
                 } else if (keyed && (name != null || text(columns, row, "movie_name") != null)) {
                     // About a series or a film, and of a kind nobody has
                     // described.
-                    other(key == null ? "no key" : keyStart(key));
+                    other(key == null ? Words.say("import.tv_time.kind.no_key") : keyStart(key));
                 }
                 // Anything else is the account's totals.
             }
@@ -355,8 +357,9 @@ final class TvTimeExport {
                 Integer season = whole(text(columns, row, "episode_season_number"));
                 Integer episode = whole(text(columns, row, "episode_number"));
                 if (name == null || season == null || episode == null) {
-                    problem("Line " + (i + 1) + ": a watched episode without "
-                            + (name == null ? "the name of its series." : "its season and episode number."));
+                    problem(Words.say(name == null
+                            ? "import.tv_time.line.no_series_name" : "import.tv_time.line.no_numbers",
+                            String.valueOf(i + 1)));
                     continue;
                 }
                 seen.add(new Watched(name, null, id(text(columns, row, "episode_id")), season, episode,
@@ -383,7 +386,8 @@ final class TvTimeExport {
                 String key = text(columns, row, "key");
                 String type = type(told, key);
                 if (type == null) {
-                    other(told != null ? "type " + cut(lower(told), 20) : key != null ? keyStart(key) : "no type");
+                    other(told != null ? "type " + cut(lower(told), 20)
+                            : key != null ? keyStart(key) : Words.say("import.tv_time.kind.no_type"));
                     continue;
                 }
                 String uuid = text(columns, row, "uuid");
@@ -551,8 +555,7 @@ final class TvTimeExport {
                     continue;
                 }
                 if (show.begun()) {
-                    problem("\"" + cut(name, 80) + "\": TV Time says an episode was watched and lists none, "
-                            + "so nothing is imported for it.");
+                    problem(Words.say("import.tv_time.begun_without_episodes", cut(name, 80)));
                 } else if (show.archived() && !show.later()) {
                     // Put aside without an episode watched: not something
                     // somebody means to watch.
@@ -639,8 +642,8 @@ final class TvTimeExport {
             }
             if (unique.isEmpty() && problems.isEmpty()) {
                 problems.add(removed + stopped > 0
-                        ? "TV Time's files hold no watched episode and no film, and no series that is not left out."
-                        : "TV Time's files hold no watched episode, no film and no series.");
+                        ? Words.say("import.tv_time.nothing_kept")
+                        : Words.say("import.tv_time.nothing"));
             }
 
             // Counted over what is imported, not over the rows of the files.
@@ -662,39 +665,35 @@ final class TvTimeExport {
 
             List<String> own = new ArrayList<>();
             if (films > 0) {
-                own.add("TV Time's export names films without an id, so they are matched by name and year.");
+                own.add(Words.say("import.tv_time.films_by_name"));
             }
             if (byName > 0) {
-                own.add(byName + " episode(s) or series carry no TheTVDB id and are matched by name.");
+                own.add(Words.say("import.tv_time.by_name", byName));
             }
             if (removed > 0) {
-                own.add(removed + " series you had removed from your TV Time list are left out.");
+                own.add(Words.say("import.tv_time.removed", removed));
             }
             if (stopped > 0) {
-                own.add(stopped + " series you had put aside in TV Time without watching an episode are left out.");
+                own.add(Words.say("import.tv_time.put_aside", stopped));
             }
             // What the join of the lists of episodes did, so that a real file
             // says whether the older list holds more than the series file,
             // and whether the two number and name alike.
             if (shows.isEmpty() && watched.isEmpty() && !seen.isEmpty()) {
-                own.add("This is TV Time's older list of seen episodes without " + SERIES_FILE + ". Episodes "
-                        + "already imported from that file or from the whole ZIP may be recorded a second time: "
-                        + "import the list on its own only if you have neither.");
+                own.add(Words.say("import.tv_time.older_list_alone", SERIES_FILE));
             } else if (onlyListed > 0) {
-                own.add(onlyListed + " episode(s) are only in TV Time's older list of seen episodes.");
+                own.add(Words.say("import.tv_time.only_in_older_list", onlyListed));
             }
             if (idElsewhere > 0) {
-                own.add(idElsewhere + " episode(s) of the older list carry the id of another episode in "
-                        + SERIES_FILE + " and are left out.");
+                own.add(Words.say("import.tv_time.id_elsewhere", idElsewhere, SERIES_FILE));
             }
             if (!otherKinds.isEmpty()) {
-                own.add(otherKinds.values().stream().mapToInt(Integer::intValue).sum()
-                        + " row(s) of a kind this import does not know are left out ("
-                        + String.join(", ", otherKinds.keySet()) + ").");
+                own.add(Words.say("import.tv_time.other_kinds",
+                        otherKinds.values().stream().mapToInt(Integer::intValue).sum(),
+                        String.join(", ", otherKinds.keySet())));
             }
             if (undated > 0) {
-                own.add(undated + " viewing(s) carry a date written in a way this import does not know (\""
-                        + unreadable + "\") and come without one.");
+                own.add(Words.say("import.tv_time.undated", undated, unreadable));
             }
             // Before the closing line about what TV Time has and this app
             // does not.
@@ -713,8 +712,8 @@ final class TvTimeExport {
 
         /** Counted under what the row calls itself, so that the first real file with one says what it is. */
         private void other(String kind) {
-            otherKinds.merge(otherKinds.size() < MAX_KINDS || otherKinds.containsKey(kind) ? kind : "other",
-                    1, Integer::sum);
+            otherKinds.merge(otherKinds.size() < MAX_KINDS || otherKinds.containsKey(kind) ? kind
+                    : Words.say("import.tv_time.kind.other"), 1, Integer::sum);
         }
 
         private String shared(String name) {
@@ -886,7 +885,7 @@ final class TvTimeExport {
     /** "key watch-movie-…" from "watch-movie-3f2a-0": the kind of a row, without what it is about. */
     private static String keyStart(String key) {
         Matcher start = KEY_START.matcher(key);
-        return start.lookingAt() ? "key " + start.group() + "…" : "other";
+        return start.lookingAt() ? "key " + start.group() + "…" : Words.say("import.tv_time.kind.other");
     }
 
     private static String cut(String text, int length) {

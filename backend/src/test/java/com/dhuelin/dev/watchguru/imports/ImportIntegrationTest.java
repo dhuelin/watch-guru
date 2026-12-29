@@ -206,7 +206,8 @@ class ImportIntegrationTest {
 
         assertThat(preview.rows()).singleElement().satisfies(row -> {
             assertThat(row.status()).isEqualTo(MatchStatus.UNMATCHED);
-            assertThat(row.note()).contains("A Film That Does Not Exist");
+            assertThat(row.note()).isEqualTo("\"A Film That Does Not Exist\" is not in your catalogue, "
+                    + "and this import was not allowed to search for it.");
         });
     }
 
@@ -256,6 +257,18 @@ class ImportIntegrationTest {
             assertThat(row.status()).isEqualTo(MatchStatus.UNMATCHED);
             assertThat(row.note()).contains(seriesName);
         });
+    }
+
+    @Test
+    @DisplayName("an episode the series does not have is named by season and episode, in that order")
+    void unmatchedEpisodeNumber() {
+        // Its episodes were fetched just now, so there is nothing left to ask for.
+        series.setDetailFetchedAt(java.time.Instant.now());
+        titles.save(series);
+        String csv = "title,type,season,episode,watched_at\n" + seriesName + ",tv,5,1200,2024-01-15\n";
+
+        assertThat(imports.preview(user, csv, 0).rows()).singleElement().satisfies(row ->
+                assertThat(row.note()).startsWith("Found " + seriesName + ", but it has no season 5 episode 1200."));
     }
 
     @Test

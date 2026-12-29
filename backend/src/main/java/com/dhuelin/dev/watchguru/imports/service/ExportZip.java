@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
+import com.dhuelin.dev.watchguru.common.Words;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -61,13 +62,14 @@ final class ExportZip {
                 while ((n = in.read(buffer)) > 0) {
                     unpacked += n;
                     if (unpacked > maxUnpacked) {
-                        throw new IllegalArgumentException("it unpacks to more than " + megabytes(maxUnpacked));
+                        throw new IllegalArgumentException(
+                                Words.say("import.zip.unpacks_to", megabytes(maxUnpacked)));
                     }
                     if (out != null) {
                         kept += n;
                         if (kept > maxKept) {
                             throw new IllegalArgumentException(
-                                    "the files read from it unpack to more than " + megabytes(maxKept));
+                                    Words.say("import.zip.files_unpack_to", megabytes(maxKept)));
                         }
                         out.write(buffer, 0, n);
                     }
@@ -82,7 +84,7 @@ final class ExportZip {
 
     private static String megabytes(long bytes) {
         long megabytes = bytes / (1024 * 1024);
-        return megabytes > 0 ? megabytes + " MB" : bytes + " bytes";
+        return megabytes > 0 ? Words.say("import.size.megabytes", megabytes) : Words.say("import.size.bytes", bytes);
     }
 
     /** "watched.csv" from "letterboxd-me/watched.csv". */

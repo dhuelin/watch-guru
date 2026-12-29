@@ -237,6 +237,11 @@ Nothing is duplicated. Every row carries a reference derived from its contents
 holds a unique index on `(user, origin, origin_ref)`. The second run reports
 the rows as already imported and writes nothing.
 
+One exception: a list whose file gives it no name gets a default one in the
+app's language ("IMDb list", "IMDb-Liste"). Imported again in another language,
+or after an import from before the names were translated (#424), it becomes a
+second list.
+
 That reference is deliberately **not** the line number. Line numbers look
 stable inside one file and are not stable between two, so a second export would
 collide with the first and rows would vanish silently.
