@@ -362,6 +362,29 @@ public class ImportMatcher {
         return ImportParser.cut(row.titleText(), ImportParser.MAX_NAME_SAID);
     }
 
+    /**
+     * Finds the episodes of accepted rows that name one but have none: rows
+     * whose title several shared, until the user picked it (#445). Every other
+     * row comes back as it is.
+     *
+     * @return the same rows in the same order; one whose episode the picked
+     *         title does not have is unmatched, and says so
+     */
+    @Transactional
+    public List<MatchedRow> placeEpisodes(List<MatchedRow> accepted, int providerLookups, Duration timeLimit) {
+        Pass pass = new Pass();
+        pass.budget = Math.max(providerLookups, 0);
+        pass.deadline = Math.max(System.nanoTime() + timeLimit.toNanos(), 1);
+        Map<Long, Optional<Title>> picked = new HashMap<>();
+        List<MatchedRow> placed = new ArrayList<>(accepted.size());
+        for (MatchedRow row : accepted) {
+            Title title = row.titleId() == null || row.episodeId() != null || !row.row().isEpisode() ? null
+                    : picked.computeIfAbsent(row.titleId(), titles::findById).orElse(null);
+            placed.add(title == null ? row : withEpisode(row.row(), title, pass));
+        }
+        return placed;
+    }
+
     /** Resolves the episode as well, where the row names one. */
     private MatchedRow withEpisode(ImportRow row, Title title, Pass pass) {
         if (!row.isEpisode()) {

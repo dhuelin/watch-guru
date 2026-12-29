@@ -207,6 +207,11 @@ class ImportViewModel @Inject constructor(
                 sourceRef = row.sourceRef,
                 titleId = titleId,
                 episodeId = row.episodeId,
+                // Which episode, for a series picked by hand: only the server
+                // can find it, now that it knows the series (#445).
+                seasonNumber = row.seasonNumber,
+                episodeNumber = row.episodeNumber,
+                episodeName = row.episodeName,
                 rating = row.rating,
                 titleText = row.titleText,
                 watchedAt = row.watchedAt,
