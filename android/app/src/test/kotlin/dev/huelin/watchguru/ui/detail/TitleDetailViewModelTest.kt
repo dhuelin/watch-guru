@@ -122,6 +122,9 @@ class TitleDetailViewModelTest {
         override suspend fun updateWatchlistItem(itemId: Long, updateWatchlistItem: UpdateWatchlistItem) =
             change("status ${updateWatchlistItem.status}") {
                 updateWatchlistItem.status?.let { status = LibraryEntry.Status.valueOf(it.name) }
+                if (updateWatchlistItem.status == UpdateWatchlistItem.Status.COMPLETED) {
+                    watched += setOf(101L, 102L, 103L, 201L, 202L)
+                }
                 item()
             }
 
@@ -152,7 +155,13 @@ class TitleDetailViewModelTest {
             change("unmark $episodeId") { watched -= episodeId }
 
         override suspend fun markSeasonWatched(markSeasonWatched: MarkSeasonWatched): Response<BulkMarkResponse> =
-            throw IOException("not asked here")
+            change("season ${markSeasonWatched.seasonNumber}") {
+                watched += if (markSeasonWatched.seasonNumber == 1) setOf(101L, 102L, 103L) else setOf(201L, 202L)
+                BulkMarkResponse(
+                    airedEpisodes = 5, alreadyWatched = 0, newlyMarked = 0,
+                    titleId = TitlePageTest.TITLE, watchedEpisodes = watched.size,
+                )
+            }
 
         override suspend fun getStats(months: Int?, period: WatchHistoryControllerApi.PeriodGetStats?) =
             throw IOException("not asked here")
@@ -442,6 +451,151 @@ class TitleDetailViewModelTest {
         offline.sync()
         advanceUntilIdle()
         assertEquals(1, offline.lost.value)
+        assertEquals(setOf(101L), screen.ticked)
+    }
+
+    // MARK: - Many at once, and back (#415)
+
+    @Test
+    fun `Watched on a series can be undone, episodes and status`() = test { screen ->
+        watched += 103L
+        screen.load()
+        advanceUntilIdle()
+        assertEquals(3, screen.episodesLeft())
+
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.COMPLETED)
+        advanceUntilIdle()
+        assertEquals(setOf(101L, 102L, 103L, 201L, 202L), watched)
+        val marked = checkNotNull(screen.marked.value)
+        assertEquals(listOf(102L, 201L, 202L), marked.ids)
+        calls.clear()
+
+        screen.undo(marked)
+        // On screen with the tap, all of it.
+        assertEquals(setOf(101L, 103L), screen.ticked)
+        assertEquals(LibraryEntry.Status.WATCHING, screen.entry?.status)
+        assertNull(screen.marked.value)
+        advanceUntilIdle()
+        assertEquals(setOf(101L, 103L), watched)
+        assertEquals(LibraryEntry.Status.WATCHING, status)
+        assertEquals(listOf("unmark 202", "unmark 201", "unmark 102", "status WATCHING"), calls.take(4))
+        assertEquals(setOf(101L, 103L), screen.ticked)
+    }
+
+    @Test
+    fun `the undo leaves a status chosen since`() = test { screen ->
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.COMPLETED)
+        advanceUntilIdle()
+        val marked = checkNotNull(screen.marked.value)
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.ON_HOLD)
+        advanceUntilIdle()
+
+        screen.undo(marked)
+        advanceUntilIdle()
+        assertEquals(setOf(101L), watched)
+        assertEquals(LibraryEntry.Status.ON_HOLD, status)
+    }
+
+    @Test
+    fun `undoing Watched on a series that was Watched does not tick it all again`() {
+        status = LibraryEntry.Status.COMPLETED
+        watched += setOf(102L, 103L, 201L)
+        test { screen ->
+            screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.COMPLETED)
+            advanceUntilIdle()
+            screen.undo(checkNotNull(screen.marked.value))
+            advanceUntilIdle()
+            assertEquals(setOf(101L, 102L, 103L, 201L), watched)
+        }
+    }
+
+    @Test
+    fun `a status that ticks nothing, or was refused, offers no undo`() = test { screen ->
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.DROPPED)
+        advanceUntilIdle()
+        assertNull(screen.marked.value)
+
+        refuses = { it.startsWith("status") }
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.COMPLETED)
+        advanceUntilIdle()
+        assertNull(screen.marked.value)
+
+        // Made after all with Retry, it does.
+        refuses = { false }
+        checkNotNull(screen.refused.value).retry()
+        advanceUntilIdle()
+        assertEquals(listOf(102L, 103L, 201L, 202L), screen.marked.value?.ids)
+    }
+
+    @Test
+    fun `a season marked offers its undo, or what comes before it`() = test { screen ->
+        screen.markSeason(1)
+        advanceUntilIdle()
+        assertEquals(listOf(102L, 103L), screen.marked.value?.ids)
+        assertNull(screen.catchUpOffer.value)
+
+        screen.undo(checkNotNull(screen.marked.value))
+        advanceUntilIdle()
+        assertEquals(setOf(101L), watched)
+
+        // One question at a time, and the gap is the one worth asking about.
+        screen.markSeason(2)
+        advanceUntilIdle()
+        assertNull(screen.marked.value)
+        assertEquals(2, screen.catchUpOffer.value?.earlier)
+    }
+
+    @Test
+    fun `a season marked unwatched goes at once and stays gone`() = test { screen ->
+        screen.markSeason(1)
+        advanceUntilIdle()
+        held = CompletableDeferred()
+        screen.unmarkSeason(1)
+        runCurrent()
+        assertEquals(emptySet<Long>(), screen.ticked)
+        assertEquals(101L, screen.progress.value?.nextEpisodeId)
+        assertNull(screen.marked.value)
+
+        held?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(emptySet<Long>(), watched)
+        assertEquals(emptySet<Long>(), screen.ticked)
+    }
+
+    @Test
+    fun `a season unwatched only in part says so, and Retry does the rest`() = test { screen ->
+        screen.markSeason(1)
+        advanceUntilIdle()
+        calls.clear()
+        refuses = { it == "unmark 102" }
+        refusal = 422
+        screen.unmarkSeason(1)
+        advanceUntilIdle()
+        assertEquals(setOf(101L, 102L), screen.ticked)
+        assertFalse("unmark 101" in calls)
+
+        refuses = { false }
+        calls.clear()
+        checkNotNull(screen.refused.value).retry()
+        advanceUntilIdle()
+        assertEquals(listOf("unmark 102", "unmark 101"), calls.take(2))
+        assertEquals(emptySet<Long>(), screen.ticked)
+    }
+
+    @Test
+    fun `an undo made offline shows, and is sent later`() = test { screen ->
+        screen.markSeason(1)
+        advanceUntilIdle()
+        online = false
+        screen.undo(checkNotNull(screen.marked.value))
+        advanceUntilIdle()
+        assertEquals(setOf(101L), screen.ticked)
+        assertNull(screen.refused.value)
+
+        online = true
+        offline.sync()
+        advanceUntilIdle()
+        assertEquals(setOf(101L), watched)
         assertEquals(setOf(101L), screen.ticked)
     }
 

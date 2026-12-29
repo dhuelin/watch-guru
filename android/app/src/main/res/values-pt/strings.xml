@@ -1302,4 +1302,42 @@
     <string name="email_signin_error_account_conflict">Este e-mail já tem uma conta. Entre com a Apple ou o Google, como da primeira vez.</string>
     <string name="email_signin_error_too_many_sign_in">Muitas tentativas. Tente novamente mais tarde ou redefina sua senha.</string>
     <string name="email_signin_error_generic">Não foi possível entrar. Tente novamente.</string>
+
+    <!-- Before "Watched" ticks the episodes of a series, before a season is taken back and before a title is removed (#415). %1$d = how many episodes. -->
+    <plurals name="watched_question_episodes">
+        <item quantity="one">Marcar %1$d episódio de %2$s como assistido?</item>
+        <item quantity="many">Marcar %1$d de episódios de %2$s como assistidos?</item>
+        <item quantity="other">Marcar %1$d episódios de %2$s como assistidos?</item>
+    </plurals>
+    <plurals name="watched_question_titles">
+        <item quantity="one">Marcar %1$d título como assistido?</item>
+        <item quantity="many">Marcar %1$d de títulos como assistidos?</item>
+        <item quantity="other">Marcar %1$d títulos como assistidos?</item>
+    </plurals>
+    <plurals name="watched_question_titles_episodes">
+        <item quantity="one">Incluindo %1$d episódio que você ainda não marcou.</item>
+        <item quantity="many">Incluindo %1$d de episódios que você ainda não marcou.</item>
+        <item quantity="other">Incluindo %1$d episódios que você ainda não marcou.</item>
+    </plurals>
+    <plurals name="season_unwatched_question">
+        <item quantity="one">Marcar %1$d episódio da temporada %2$d como não assistido?</item>
+        <item quantity="many">Marcar %1$d de episódios da temporada %2$d como não assistidos?</item>
+        <item quantity="other">Marcar %1$d episódios da temporada %2$d como não assistidos?</item>
+    </plurals>
+    <plurals name="specials_unwatched_question">
+        <item quantity="one">Marcar %1$d especial como não assistido?</item>
+        <item quantity="many">Marcar %1$d de especiais como não assistidos?</item>
+        <item quantity="other">Marcar %1$d especiais como não assistidos?</item>
+    </plurals>
+    <string name="watched_question_series">Marcar todos os episódios de %1$s como assistidos?</string>
+    <string name="watched_question_titles_series">Em uma série, são todos os episódios exibidos até agora.</string>
+    <string name="action_mark_season_unwatched">Marcar temporada como não assistida</string>
+    <string name="season_unwatched_message">Eles também saem do seu histórico. Não é possível desfazer.</string>
+    <plurals name="snackbar_marked_episodes">
+        <item quantity="one">%1$d episódio de %2$s marcado como assistido</item>
+        <item quantity="many">%1$d de episódios de %2$s marcados como assistidos</item>
+        <item quantity="other">%1$d episódios de %2$s marcados como assistidos</item>
+    </plurals>
+    <string name="remove_from_library_question">Remover %1$s da sua biblioteca?</string>
+    <string name="remove_from_library_message">O status e a sua nota vão junto. Seu histórico de exibição é mantido.</string>
 </resources>

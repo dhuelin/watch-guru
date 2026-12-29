@@ -16,6 +16,7 @@ import dev.huelin.watchguru.data.LayoutStore
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.QuickStatus
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.WatchedQuestion
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.navigation.TitleId
 import kotlinx.coroutines.FlowPreview
@@ -313,6 +314,25 @@ class SearchViewModel @Inject constructor(
 
     fun clearSelection() {
         _selection.value = null
+    }
+
+    /** The question before the ticked results are set to Watched (#415). */
+    private val _question = MutableStateFlow<WatchedQuestion?>(null)
+    val question: StateFlow<WatchedQuestion?> = _question.asStateFlow()
+
+    fun dismissQuestion() {
+        _question.value = null
+    }
+
+    /** One of the bar's buttons: asks first where a series would lose its place. */
+    fun chose(status: QuickStatus) {
+        val hits = _selection.value?.values?.toList() ?: return
+        val question = if (status == QuickStatus.WATCHED) {
+            WatchedQuestion.of(hits) { hit -> _added.value[hit.providerId]?.value ?: hit.library?.status?.value }
+        } else {
+            null
+        }
+        if (question == null) applyToSelection(status) else _question.value = question
     }
 
     /**

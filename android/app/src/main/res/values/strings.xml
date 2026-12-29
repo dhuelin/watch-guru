@@ -1267,4 +1267,36 @@
     <string name="email_signin_error_account_conflict">This email already has an account. Sign in with Apple or Google, the way you first did.</string>
     <string name="email_signin_error_too_many_sign_in">Too many tries. Try again later, or reset your password.</string>
     <string name="email_signin_error_generic">Couldn\'t sign in. Please try again.</string>
+
+    <!-- Before "Watched" ticks the episodes of a series, before a season is taken back and before a title is removed (#415). %1$d = how many episodes. -->
+    <plurals name="watched_question_episodes">
+        <item quantity="one">Mark %1$d episode of %2$s watched?</item>
+        <item quantity="other">Mark %1$d episodes of %2$s watched?</item>
+    </plurals>
+    <plurals name="watched_question_titles">
+        <item quantity="one">Mark %1$d title watched?</item>
+        <item quantity="other">Mark %1$d titles watched?</item>
+    </plurals>
+    <plurals name="watched_question_titles_episodes">
+        <item quantity="one">Including %1$d episode you have not marked yet.</item>
+        <item quantity="other">Including %1$d episodes you have not marked yet.</item>
+    </plurals>
+    <plurals name="season_unwatched_question">
+        <item quantity="one">Mark %1$d episode of season %2$d unwatched?</item>
+        <item quantity="other">Mark %1$d episodes of season %2$d unwatched?</item>
+    </plurals>
+    <plurals name="specials_unwatched_question">
+        <item quantity="one">Mark %1$d special unwatched?</item>
+        <item quantity="other">Mark %1$d specials unwatched?</item>
+    </plurals>
+    <string name="watched_question_series">Mark all episodes of %1$s watched?</string>
+    <string name="watched_question_titles_series">For a series, that is every episode aired so far.</string>
+    <string name="action_mark_season_unwatched">Mark season unwatched</string>
+    <string name="season_unwatched_message">This also removes them from your history. It cannot be undone.</string>
+    <plurals name="snackbar_marked_episodes">
+        <item quantity="one">Marked %1$d episode of %2$s watched</item>
+        <item quantity="other">Marked %1$d episodes of %2$s watched</item>
+    </plurals>
+    <string name="remove_from_library_question">Remove %1$s from your library?</string>
+    <string name="remove_from_library_message">Its status and your rating go with it. Your viewing history is kept.</string>
 </resources>

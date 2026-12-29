@@ -67,7 +67,10 @@ import dev.huelin.watchguru.ui.components.Backdrop
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.GestureTipCard
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.ConfirmDialog
 import dev.huelin.watchguru.ui.components.RefusedSnackbar
+import dev.huelin.watchguru.ui.components.WatchedDialog
+import dev.huelin.watchguru.ui.components.WatchedQuestion
 import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.TitleDetailSkeleton
 import dev.huelin.watchguru.ui.components.UiState
@@ -146,6 +149,27 @@ fun TitleDetailScreen(
         }
     }
 
+    // Several episodes marked with one tap: how many, and the way back (#415).
+    val marked by viewModel.marked.collectAsStateWithLifecycle()
+    val markedMessage = marked?.let {
+        pluralStringResource(R.plurals.snackbar_marked_episodes, it.ids.size, it.ids.size, it.title)
+    }
+    val undoLabel = stringResource(R.string.action_undo)
+    LaunchedEffect(marked) {
+        val offer = marked ?: return@LaunchedEffect
+        try {
+            val result = snackbar.showSnackbar(
+                message = markedMessage.orEmpty(),
+                actionLabel = undoLabel,
+                withDismissAction = true,
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.undo(offer)
+        } finally {
+            viewModel.undoShown(offer)
+        }
+    }
+
     RefusedSnackbar(refused, snackbar, onTold = viewModel::refusalShown)
 
     // What could not be read in a tunnel is read on the way out of it.
@@ -161,6 +185,44 @@ fun TitleDetailScreen(
     }
     LaunchedEffect(openEpisode) { if (openEpisode != null) lastOpenEpisode = openEpisode }
     val openTitle = (title as? UiState.Content)?.value
+
+    // What is asked first (#415): one tap would change more than can be seen.
+    var askWatched by rememberSaveable { mutableStateOf<Long?>(null) }
+    askWatched?.takeIf { openTitle != null }?.let { itemId ->
+        WatchedDialog(
+            question = WatchedQuestion(1, openTitle?.primaryTitle.orEmpty(), viewModel.episodesLeft()),
+            onConfirm = { viewModel.setStatus(itemId, UpdateWatchlistItem.Status.COMPLETED) },
+            onDismiss = { askWatched = null },
+        )
+    }
+    var askRemoval by rememberSaveable { mutableStateOf<Long?>(null) }
+    askRemoval?.takeIf { openTitle != null }?.let { itemId ->
+        ConfirmDialog(
+            title = stringResource(R.string.remove_from_library_question, openTitle?.primaryTitle.orEmpty()),
+            text = stringResource(R.string.remove_from_library_message),
+            action = stringResource(R.string.action_remove_from_library),
+            onConfirm = { viewModel.removeFromLibrary(itemId) },
+            onDismiss = { askRemoval = null },
+            destructive = true,
+        )
+    }
+    var askSeason by rememberSaveable { mutableStateOf<Int?>(null) }
+    val seasonCount = seasons?.seasons.orEmpty().firstOrNull { it.seasonNumber == askSeason }
+        ?.episodes.orEmpty().count { it.watched }
+    askSeason?.takeIf { seasonCount > 0 }?.let { number ->
+        ConfirmDialog(
+            title = if (number == 0) {
+                pluralStringResource(R.plurals.specials_unwatched_question, seasonCount, seasonCount)
+            } else {
+                pluralStringResource(R.plurals.season_unwatched_question, seasonCount, seasonCount, number)
+            },
+            text = stringResource(R.string.season_unwatched_message),
+            action = stringResource(R.string.action_mark_unwatched),
+            onConfirm = { viewModel.unmarkSeason(number) },
+            onDismiss = { askSeason = null },
+            destructive = true,
+        )
+    }
     val sheetOpen = (openEpisode != null && openTitle != null) || loggedEpisode != null
 
     Scaffold(
@@ -204,9 +266,15 @@ fun TitleDetailScreen(
                 onLogFilm = viewModel::logFilmWatched,
                 onDismissFilmLog = viewModel::clearFilmLog,
                 onAddToLibrary = { viewModel.addToLibrary(state.value) },
-                onStatus = viewModel::setStatus,
+                onStatus = { itemId, status ->
+                    if (status == UpdateWatchlistItem.Status.COMPLETED && viewModel.episodesLeft() > 1) {
+                        askWatched = itemId
+                    } else {
+                        viewModel.setStatus(itemId, status)
+                    }
+                },
                 onRating = viewModel::setRating,
-                onRemoveFromLibrary = viewModel::removeFromLibrary,
+                onRemoveFromLibrary = { askRemoval = it },
                 onMarkNext = viewModel::markNextEpisodeWatched,
                 onSelectSeason = viewModel::selectSeason,
                 onToggleEpisode = { episode ->
@@ -214,6 +282,7 @@ fun TitleDetailScreen(
                 },
                 onMarkUpTo = { episode -> viewModel.markUpTo(episode.id) },
                 onMarkSeason = viewModel::markSeason,
+                onUnmarkSeason = { askSeason = it },
                 onOpenEpisode = { episode -> openEpisodeId = episode.id },
                 onEpisodeGesture = episodeTip::used,
                 episodeTip = {
@@ -289,6 +358,7 @@ private fun TitleDetailContent(
     onToggleEpisode: (EpisodeResponse) -> Unit,
     onMarkUpTo: (EpisodeResponse) -> Unit,
     onMarkSeason: (Int) -> Unit,
+    onUnmarkSeason: (Int) -> Unit,
     onOpenEpisode: (EpisodeResponse) -> Unit,
     onEpisodeGesture: () -> Unit,
     episodeTip: @Composable () -> Unit,
@@ -437,6 +507,7 @@ private fun TitleDetailContent(
                     onToggleEpisode = onToggleEpisode,
                     onMarkUpTo = onMarkUpTo,
                     onMarkSeason = onMarkSeason,
+                    onUnmarkSeason = onUnmarkSeason,
                     onOpenEpisode = onOpenEpisode,
                     onEpisodeGesture = onEpisodeGesture,
                     tip = episodeTip,
