@@ -81,7 +81,9 @@ struct FriendsView: View {
             PeopleListView(kind: destination.kind, handle: destination.handle)
         }
         .navigationDestination(item: $openTitle) { TitleDetailView(titleId: $0) }
-        .navigationDestination(item: $openUser) { UserProfileView(handle: $0) }
+        // By handle: a link (#428) can swap one open profile for another, and a
+        // reused screen would act on the new person under the old one's data.
+        .navigationDestination(item: $openUser) { UserProfileView(handle: $0).id($0) }
         .navigationDestination(isPresented: $openRecommendations) {
             RecommendationsView { Task { await load() } }
         }

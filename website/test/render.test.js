@@ -91,3 +91,11 @@ test("Safari's app banner comes with the App Store listing", () => {
   assert.ok(renderListInvite("AbC-def_123456789012", live, origin)
     .includes("app-argument=watchguru://lists/shared/AbC-def_123456789012"));
 });
+
+test("an install is only offered once a store listing is public", () => {
+  const none = renderProfile(profile, env, origin);
+  assert.ok(none.includes("Coming to iPhone and Android."));
+  assert.ok(none.includes("See Watch Guru") && !none.includes("Get Watch Guru"));
+  const play = renderProfile(profile, { ...env, PLAY_URL: "https://play.test" }, origin);
+  assert.ok(play.includes("Free for Android, coming to iPhone.") && play.includes("Get Watch Guru"));
+});

@@ -54,7 +54,7 @@ cd website && npm test
 
 ## What the install link counted
 
-Every surface links `/get?src=…`, never a store. Each visit is one row in the Analytics Engine dataset `watchguru_get`, kept by Cloudflare for three months: `blob1` the source, `blob2` the phone (`ios`, `android`, `other`), `blob3` the country. No cookie, address or identifier. Link previews and crawlers are not counted. With an API token that has **Account Analytics: Read**:
+Links to the app go through `/get?src=…`, never straight to a store: the profile and list pages do now, the share cards with #429. Each visit is one row in the Analytics Engine dataset `watchguru_get`, kept by Cloudflare for three months: `blob1` the source, `blob2` the phone (`ios`, `android`, `other`), `blob3` the country. No cookie, address or identifier. Link previews and crawlers are not counted. With an API token that has **Account Analytics: Read**:
 
 ```sh
 curl "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/analytics_engine/sql" \

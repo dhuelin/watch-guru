@@ -59,8 +59,20 @@ function viewingLine(v) {
 }
 
 /** The one way to the app, whatever the visitor holds: /get picks the store (get.js). */
-function getButton(src, label = "Get Watch Guru") {
-  return `<a class="button" href="/get?src=${src}">${label}</a>`;
+function getButton(env, src) {
+  return `<a class="button" href="/get?src=${src}">${isPublic(env) ? "Get Watch Guru" : "See Watch Guru"}</a>`;
+}
+
+/** Whether any store listing can be opened by everybody; until then no page offers an install. */
+function isPublic(env) {
+  return Boolean(env.APP_STORE_URL || env.PLAY_URL);
+}
+
+/** The phones the app can be installed on today. */
+function availability(env) {
+  if (!isPublic(env)) return "Coming to iPhone and Android.";
+  if (env.APP_STORE_URL && env.PLAY_URL) return "Free for iPhone and Android.";
+  return env.APP_STORE_URL ? "Free for iPhone, coming to Android." : "Free for Android, coming to iPhone.";
 }
 
 /**
@@ -148,8 +160,8 @@ export function renderProfile(profile, env, origin) {
   </header>
   <aside class="cta" aria-labelledby="follow">
     <h2 id="follow">Follow ${name} on Watch Guru</h2>
-    <p>Always know which episode you’re on. Free for iPhone and Android.</p>
-    <div class="stores">${getButton("profile")}</div>
+    <p>Always know which episode you’re on. ${availability(env)}</p>
+    <div class="stores">${getButton(env, "profile")}</div>
     <p class="phone-only">Already have the app? <a href="${escape(deepLink)}">Open this profile</a></p>
   </aside>
   <ul class="stats" aria-label="Stats">${statTiles}</ul>
@@ -193,11 +205,11 @@ export function renderListInvite(token, env, origin) {
 <main class="notice">
   <img src="/icon.png" alt="" width="96" height="96">
   <h1>Someone shared a list with you</h1>
-  <p>Open it in Watch Guru. You need to be signed in to see it.</p>
+  <p class="phone-only">Open it in Watch Guru. You need to be signed in to see it.</p>
   <div class="stores phone-only"><a class="button primary" href="${escape(deepLink)}">Open in Watch Guru</a></div>
   <p class="phone-only">Don’t have the app yet?</p>
-  <p class="computer-only">Lists open in the app, on your phone.</p>
-  <div class="stores secondary">${getButton("list")}</div>
+  <p class="computer-only">Open this link on your phone to see it in Watch Guru.</p>
+  <div class="stores secondary">${getButton(env, "list")}</div>
 </main>
 </body>
 </html>`;
