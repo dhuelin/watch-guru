@@ -240,6 +240,17 @@ read on 26 December 2026:
   and needs no secret: the verifier is made and kept on the server, the
   challenge goes on the authorisation link, the verifier with the exchange.
   Renewal and revoke send the client id (and the secret only if one is set).
+  **Checked against Trakt on 29 December 2026** with the owner's account and
+  Watch Guru's own (secret-less, Development) application, from a page on
+  auth.trakt.tv: the PKCE exchange answered 200 with a 7-day access token and
+  a refresh token (scope `public offline_access`); renewing with only the
+  client id answered 200 with a new pair; revoking with only the client id
+  answered 200, and the revoked token then got 401 from `api.trakt.tv`. The
+  access token from before the renewal still answered 200 afterwards, so a
+  renewal does not end the old token at once (it runs out on its own).
+  Trakt's PKCE step says "Do not send a client_secret" with the exchange. If a
+  secret is ever set, check the first connection after that; should Trakt
+  refuse it, leave the secret off an exchange that carries a verifier.
 - **Development or Production.** From Trakt's page on creating an app: "Every
   app starts as a Development app: you and up to 16 people you invite can sign
   in". Anybody else can connect only once the application has Production
