@@ -599,7 +599,6 @@ actor WatchGuruClient {
         }
     }
 
-    /// Every streaming service the catalogue knows, for the filters and pickers.
     /// The services to offer in a picker (#537): the ones carried in the
     /// user's country, most popular there first, without add-on channels and
     /// ad tiers, then the connections (Plex, Jellyfin, Emby, Trakt).

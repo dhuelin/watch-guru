@@ -270,6 +270,7 @@ fun EditEventSheet(
                     pickingService = false
                 },
                 modifier = Modifier.padding(bottom = 24.dp),
+                onBack = { pickingService = false },
             )
         } else {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {

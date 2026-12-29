@@ -189,6 +189,12 @@ class StreamingServicePickerTest {
         assertThat(StreamingServicePicker.channelBase("Amazon Prime Video")).isNull();
         assertThat(StreamingServicePicker.isAdTier("Netflix Standard with Ads")).isTrue();
         assertThat(StreamingServicePicker.isAdTier("Netflix")).isFalse();
+        assertThat(StreamingServicePicker.isAdTier("Netflix basic with Ads")).isTrue();
+        assertThat(StreamingServicePicker.isAdTier("Amazon Prime Video with Ads")).isTrue();
+        for (String service : List.of("YouTube", "Roku", "Apple TV Plus", "History Channel", "Amazon Video")) {
+            assertThat(StreamingServicePicker.channelBase(service)).as(service).isNull();
+            assertThat(StreamingServicePicker.isAdTier(service)).as(service).isFalse();
+        }
         assertThat(StreamingServicePicker.nameKey("Paramount+"))
                 .isEqualTo(StreamingServicePicker.nameKey("Paramount Plus"));
     }
