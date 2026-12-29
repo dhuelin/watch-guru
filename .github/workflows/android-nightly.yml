@@ -1,0 +1,40 @@
+name: Android nightly
+
+# Every night: has dev changed anything the Android build uses since the last
+# dev build? If so, start Release Android ("Run workflow") on dev, which
+# uploads the signed bundle to Play's internal testing track. No change, no
+# build and no update for the testers (issue #535).
+#
+# The Android twin of ios-nightly.yml, and a separate workflow for the same
+# reasons: Release Android's run number is the versionCode, and GitHub's
+# 60-day inactivity switch-off can only ever hit this one, not the release.
+#
+# GitHub runs a schedule from the default branch's copy of this file and on
+# the default branch, so the job checks out dev itself.
+on:
+  # 01:37 UTC = 02:37 in Zurich in winter, 03:37 in summer (off the full hour,
+  # when GitHub delays scheduled runs most).
+  schedule:
+    - cron: '37 1 * * *'
+  # The same check by hand.
+  workflow_dispatch:
+
+concurrency:
+  group: android-nightly
+
+permissions:
+  contents: read
+  # GITHUB_TOKEN may start workflow_dispatch runs (the one event it can).
+  actions: write
+
+jobs:
+  dispatch:
+    # Shared with iOS, whose name it carries: which workflow it starts and
+    # which paths it compares are inputs. Its log notices say "iOS" here too.
+    uses: dhuelin/app-ci/.github/workflows/ios-nightly.yml@v1
+    with:
+      workflow: release-android.yml
+      # Only what the bundle uses.
+      paths: >-
+        android VERSION .github/workflows/release-android.yml
+        tools/check-android-release.sh
