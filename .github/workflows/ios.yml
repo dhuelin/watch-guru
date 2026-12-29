@@ -34,7 +34,7 @@ permissions:
 # The build (draft PRs skipped, one compile) lives in dhuelin/app-ci.
 jobs:
   build:
-    uses: dhuelin/app-ci/.github/workflows/ios-ci.yml@v1
+    uses: dhuelin/app-ci/.github/workflows/ios-ci.yml@claude/project-thread-6no9nn
     with:
       # Xcode 27 on macOS 27, as on the Mac the app is developed on: the
       # iOS 26+ SDK is what Liquid Glass (#233) needs. Deployment target
