@@ -10,10 +10,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -51,24 +53,48 @@ public class TraktClient {
         this.properties = properties;
     }
 
-    /** Turns the code from the callback into a token pair. */
-    public TraktResponses.Token exchange(String code, String redirectUri) {
-        return token(Map.of(
-                "code", code,
-                "client_id", properties.clientId(),
-                "client_secret", properties.clientSecret(),
-                "redirect_uri", redirectUri,
-                "grant_type", "authorization_code"));
+    /**
+     * Turns the code from the callback into a token pair.
+     *
+     * @param codeVerifier the PKCE verifier whose challenge went on the
+     *                     authorisation (#556), or null for an authorisation
+     *                     that was started without one
+     */
+    public TraktResponses.Token exchange(String code, String redirectUri, String codeVerifier) {
+        Map<String, String> body = application();
+        body.put("code", code);
+        body.put("redirect_uri", redirectUri);
+        body.put("grant_type", "authorization_code");
+        if (codeVerifier != null) {
+            body.put("code_verifier", codeVerifier);
+        }
+        return token(body);
     }
 
     /** Renews an access token that is expiring, using the refresh token. */
     public TraktResponses.Token refresh(String refreshToken, String redirectUri) {
-        return token(Map.of(
-                "refresh_token", refreshToken,
-                "client_id", properties.clientId(),
-                "client_secret", properties.clientSecret(),
-                "redirect_uri", redirectUri,
-                "grant_type", "refresh_token"));
+        Map<String, String> body = application();
+        body.put("refresh_token", refreshToken);
+        body.put("redirect_uri", redirectUri);
+        body.put("grant_type", "refresh_token");
+        return token(body);
+    }
+
+    /**
+     * What names the application in a token call: the client id, and the
+     * client secret only when this deployment has one (#556).
+     *
+     * <p>Trakt issues new applications no secret and signs users in with PKCE
+     * instead, so a secret is the exception. Sending an empty one would be a
+     * wrong credential rather than a missing one.
+     */
+    private Map<String, String> application() {
+        Map<String, String> body = new LinkedHashMap<>();
+        body.put("client_id", properties.clientId());
+        if (properties.hasClientSecret()) {
+            body.put("client_secret", properties.clientSecret());
+        }
+        return body;
     }
 
     /**
@@ -83,15 +109,43 @@ public class TraktClient {
         try {
             client.post()
                     .uri(authUri("/oauth/revoke"))
-                    .body(Map.of(
-                            "token", accessToken,
-                            "client_id", properties.clientId(),
-                            "client_secret", properties.clientSecret()))
+                    .body(revocation(accessToken))
                     .retrieve()
                     .toBodilessEntity();
+        } catch (RestClientResponseException e) {
+            int code = e.getStatusCode().value();
+            if (code >= 400 && code < 500 && code != 408 && code != 429) {
+                // RFC 7009: revoking a token that is already invalid is a 200,
+                // so a 4xx here is Trakt refusing this application -- possibly
+                // because it wants a client secret this deployment has none of
+                // (#556). Every disconnect then leaves its token live at Trakt,
+                // against what the privacy policy says.
+                log.error("Trakt refused revoking a token with {}. Check the Trakt application: client id{} "
+                        + "(docs/TRAKT.md#renewal).", code, secretHint());
+            } else {
+                log.warn("Could not revoke a Trakt token: {}", e.toString());
+            }
         } catch (RestClientException e) {
             log.warn("Could not revoke a Trakt token: {}", e.toString());
         }
+    }
+
+    /**
+     * What to add to a refusal about the secret: with none set, Trakt may
+     * want one for renewal and revoke, which its documentation leaves open
+     * (#556).
+     */
+    private String secretHint() {
+        return properties.hasClientSecret()
+                ? " and secret"
+                : "; no client secret is set, and Trakt may want one for renewal and revoke "
+                        + "(ask for it in the Production access request, then set WATCH_GURU_TRAKT_CLIENT_SECRET)";
+    }
+
+    private Map<String, String> revocation(String accessToken) {
+        Map<String, String> body = application();
+        body.put("token", accessToken);
+        return body;
     }
 
     /**
@@ -251,9 +305,9 @@ public class TraktClient {
             if (failure.isApplicationRefused()) {
                 // Every connection fails the same way until this is fixed,
                 // and no user can fix it: make it findable in the log.
-                log.error("{}. Check the Trakt application: client id and secret, the redirect URI "
+                log.error("{}. Check the Trakt application: client id{}, the redirect URI "
                         + "registered for it, and that Trakt still lists it as approved "
-                        + "(docs/TRAKT.md).", failure.getMessage());
+                        + "(docs/TRAKT.md#renewal).", failure.getMessage(), secretHint());
             }
             throw failure;
         }

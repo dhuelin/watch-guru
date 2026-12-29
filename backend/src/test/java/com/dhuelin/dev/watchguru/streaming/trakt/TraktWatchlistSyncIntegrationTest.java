@@ -58,7 +58,6 @@ import static org.mockito.Mockito.when;
 @TestPropertySource(properties = {
         "watch-guru.credentials.secret=c2l4dGVlbmJ5dGVzc2l4dGVlbmJ5dGVzc2l4dGVlbmI=",
         "watch-guru.trakt.client-id=test-client",
-        "watch-guru.trakt.client-secret=test-secret",
         "watch-guru.public-base-url=https://api.watch-guru.test"
 })
 class TraktWatchlistSyncIntegrationTest {
@@ -472,7 +471,7 @@ class TraktWatchlistSyncIntegrationTest {
     }
 
     private LinkedStreamingAccount connect() {
-        when(trakt.exchange(eq("the-code"), any()))
+        when(trakt.exchange(eq("the-code"), any(), any()))
                 .thenReturn(new TraktResponses.Token("access-token-1", "refresh-token-1",
                         Duration.ofDays(90).toSeconds(), 0L, "public", "Bearer"));
         String state = states.issue(user.getId(), "trakt", Duration.ofMinutes(10));
