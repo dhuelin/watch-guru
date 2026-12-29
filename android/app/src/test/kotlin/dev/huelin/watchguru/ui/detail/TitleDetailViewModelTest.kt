@@ -73,6 +73,8 @@ class TitleDetailViewModelTest {
     private val watched = mutableSetOf(101L)
     private var status: LibraryEntry.Status? = LibraryEntry.Status.WATCHING
 
+    private var type = TitleResponse.TitleType.TV_SERIES
+
     /** When set, changes are held at the server until it is completed. */
     private var held: CompletableDeferred<Unit>? = null
 
@@ -107,7 +109,7 @@ class TitleDetailViewModelTest {
 
     private val titles = object : TitleControllerApi by unused<TitleControllerApi>() {
         override suspend fun getTitle(titleId: Long, region: String?): Response<TitleResponse> =
-            read("title") { TitlePageTest.title(status) }.also { titleHeld?.await() }
+            read("title") { TitlePageTest.title(status).copy(titleType = type) }.also { titleHeld?.await() }
 
         override suspend fun getSeasons(titleId: Long): Response<SeasonsResponse> {
             val answer = read("seasons") { TitlePageTest.seasons(watched) }
@@ -412,6 +414,49 @@ class TitleDetailViewModelTest {
         held?.complete(Unit)
         advanceUntilIdle()
         assertEquals(LibraryEntry.Status.ON_HOLD, screen.entry?.status)
+    }
+
+    // MARK: - A film rated high (#430)
+
+    private fun film(body: suspend TestScope.(TitleDetailViewModel) -> Unit) {
+        type = TitleResponse.TitleType.MOVIE
+        test(body)
+    }
+
+    @Test
+    fun `a film rated high is a happy moment, once`() = film { screen ->
+        screen.setRating(TitlePageTest.ITEM, 8)
+        advanceUntilIdle()
+        val moment = screen.filmRatedHigh.value
+        assertNotNull(moment)
+        screen.filmRatedHighSeen(moment!!)
+        assertNull(screen.filmRatedHigh.value)
+    }
+
+    @Test
+    fun `a high rating corrected before it was answered is not`() = film { screen ->
+        held = CompletableDeferred()
+        screen.setRating(TitlePageTest.ITEM, 8)
+        runCurrent()
+        screen.setRating(TitlePageTest.ITEM, 4)
+        held?.complete(Unit)
+        advanceUntilIdle()
+        assertNull(screen.filmRatedHigh.value)
+    }
+
+    @Test
+    fun `nor one that waits for a connection`() = film { screen ->
+        online = false
+        screen.setRating(TitlePageTest.ITEM, 10)
+        advanceUntilIdle()
+        assertNull(screen.filmRatedHigh.value)
+    }
+
+    @Test
+    fun `nor a series, which has moments of its own`() = test { screen ->
+        screen.setRating(TitlePageTest.ITEM, 10)
+        advanceUntilIdle()
+        assertNull(screen.filmRatedHigh.value)
     }
 
     // MARK: - Without a connection

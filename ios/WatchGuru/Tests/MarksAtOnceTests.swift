@@ -703,6 +703,40 @@ struct MarksAtOnceTests {
         #expect(middle.seriesFinished == 0)
     }
 
+    // MARK: A film rated high (#430)
+
+    @Test("a film rated high is a happy moment, once")
+    func filmRatedHigh() async throws {
+        let model = await screen(SeriesOnServer(type: .movie))
+        await model.setRating(itemId: SeriesOnServer.itemId, rating: 8)
+        let moment = try #require(model.filmRatedHigh)
+        model.filmRatedHighSeen(moment)
+        #expect(model.filmRatedHigh == nil)
+    }
+
+    @Test("not when it was corrected before the answer, nor while it waits for a connection")
+    func filmRatedHighNoMore() async throws {
+        let film = SeriesOnServer(type: .movie)
+        let model = await screen(film)
+        let gate = Gate()
+        server.answers { request in
+            if request.method != "GET" { await gate.pass() }
+            return film.answer(request)
+        }
+        let high = Task { await model.setRating(itemId: SeriesOnServer.itemId, rating: 8) }
+        await gate.reached()
+        let low = Task { await model.setRating(itemId: SeriesOnServer.itemId, rating: 4) }
+        while await offline.waitingForTurn() == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        gate.open()
+        await high.value
+        await low.value
+        #expect(model.filmRatedHigh == nil)
+
+        server.answers { _ in .unreachable }
+        await model.setRating(itemId: SeriesOnServer.itemId, rating: 10)
+        #expect(model.filmRatedHigh == nil)
+    }
+
     @Test("a refused mark on Up Next says so")
     func refusedCard() async {
         server.answers {

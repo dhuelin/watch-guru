@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.detail
 
+import dev.huelin.watchguru.ui.components.askForRating
 import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.CastMemberResponse
@@ -76,8 +78,6 @@ import dev.huelin.watchguru.ui.components.TitleDetailSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.confirm
 import dev.huelin.watchguru.ui.components.rememberGestureTip
-import dev.huelin.watchguru.ui.components.reviewPrompt
-import dev.huelin.watchguru.ui.components.showRatingDialog
 import dev.huelin.watchguru.ui.lists.AddToListAction
 import dev.huelin.watchguru.ui.social.RecommendAction
 import dev.huelin.watchguru.ui.social.FriendsWatched
@@ -128,6 +128,7 @@ fun TitleDetailScreen(
     // rating calls it off.
     val filmRatedHigh by viewModel.filmRatedHigh.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(filmRatedHigh) {
         val moment = filmRatedHigh ?: return@LaunchedEffect
         try {
@@ -135,7 +136,7 @@ fun TitleDetailScreen(
         } finally {
             viewModel.filmRatedHighSeen(moment)
         }
-        if (reviewPrompt(context).shouldAsk()) showRatingDialog(context)
+        askForRating(context, lifecycle)
     }
 
     val catchUpOffer by viewModel.catchUpOffer.collectAsStateWithLifecycle()

@@ -192,7 +192,11 @@ struct TitleDetailView: View {
             guard let model, let moment = model.filmRatedHigh else { return }
             try? await Task.sleep(for: .seconds(2))
             model.filmRatedHighSeen(moment)
-            guard !Task.isCancelled, scenePhase == .active, ReviewPrompt().shouldAsk() else { return }
+            // Asked of the application: the scene phase here is the one from
+            // before the wait. Nor over a sheet opened meanwhile.
+            guard !Task.isCancelled, UIApplication.shared.applicationState == .active,
+                  addingToList == nil, sharing == nil, recommending == nil, openEpisode == nil,
+                  ReviewPrompt().shouldAsk() else { return }
             requestReview()
         }
         // Back from the Settings app, the bell shows what iOS now allows.

@@ -41,7 +41,8 @@ struct ReviewPrompt {
         static let lastVersion = "reviewPrompt.lastVersion"
     }
 
-    /// Counts one viewing the user recorded, wherever they did (`OfflineClient`).
+    /// Counts one viewing the user recorded in the app (`OfflineClient`). The
+    /// widget's button runs in a process of its own and is not counted yet.
     /// A season or a catch-up is one action and counts once.
     func record() {
         if defaults.object(forKey: Key.firstSeen) == nil {

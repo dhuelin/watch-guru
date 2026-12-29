@@ -91,7 +91,6 @@ class TitleDetailViewModel @Inject constructor(
     private val _notifyNewEpisodes = MutableStateFlow<Boolean?>(null)
     val notifyNewEpisodes: StateFlow<Boolean?> = _notifyNewEpisodes.asStateFlow()
 
-    /** What happened to the last film viewing logged here, if any. */
     /**
      * New each time this film is rated 4 stars or more, and null after any
      * other rating: a moment to ask for a rating of the app (#430).
@@ -99,6 +98,10 @@ class TitleDetailViewModel @Inject constructor(
     private val _filmRatedHigh = MutableStateFlow<Any?>(null)
     val filmRatedHigh: StateFlow<Any?> = _filmRatedHigh.asStateFlow()
 
+    /** The newest rating given here: an answer to an older one is no moment. */
+    private var newestRating = Any()
+
+    /** What happened to the last film viewing logged here, if any. */
     private val _filmLog = MutableStateFlow<FilmLog?>(null)
     val filmLog: StateFlow<FilmLog?> = _filmLog.asStateFlow()
 
@@ -785,7 +788,7 @@ class TitleDetailViewModel @Inject constructor(
             itemId,
             UpdateWatchlistItem(status = status),
             TitleChange.Status(LibraryEntry.Status.valueOf(status.name)),
-        ) { asked -> offerUndo(ticking, before, asked) }
+        ) { asked, _ -> offerUndo(ticking, before, asked) }
     }
 
     /**
@@ -799,7 +802,12 @@ class TitleDetailViewModel @Inject constructor(
      */
     fun setRating(itemId: Long, rating: Int?) {
         _filmRatedHigh.value = null
-        updateEntry(itemId, ratingUpdate(rating), TitleChange.Rating(rating)) {
+        val thisOne = Any()
+        newestRating = thisOne
+        updateEntry(itemId, ratingUpdate(rating), TitleChange.Rating(rating)) { _, written ->
+            // Not for a rating corrected meanwhile, nor for one that waits for
+            // a connection, where nothing could be shown.
+            if (newestRating !== thisOne || written !is OfflineRepository.Written.Sent) return@updateEntry
             val film = _title.value.contentOrNull()?.titleType == TitleResponse.TitleType.MOVIE
             if (film && rating != null && rating >= ReviewPrompt.HAPPY_RATING) _filmRatedHigh.value = Any()
         }
@@ -824,7 +832,7 @@ class TitleDetailViewModel @Inject constructor(
         itemId: Long,
         update: UpdateWatchlistItem,
         change: TitleChange,
-        then: (asked: Int) -> Unit = {},
+        then: (asked: Int, written: OfflineRepository.Written) -> Unit = { _, _ -> },
     ) {
         // This one included.
         val asked = statusesAsked + 1
@@ -833,7 +841,7 @@ class TitleDetailViewModel @Inject constructor(
             val written = make(change, owes = Read.EVERYTHING, retry = { updateEntry(itemId, update, change, then) }) {
                 offline.updateLibraryItem(itemId, update, type, UsageEvent.AddSource.DETAILS)
             }
-            if (written !is OfflineRepository.Written.Failed) then(asked)
+            if (written !is OfflineRepository.Written.Failed) then(asked, written)
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.home
 
+import dev.huelin.watchguru.ui.components.askForRating
 import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.tween
@@ -103,8 +104,6 @@ import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.components.markAction
 import dev.huelin.watchguru.ui.components.refuse
-import dev.huelin.watchguru.ui.components.reviewPrompt
-import dev.huelin.watchguru.ui.components.showRatingDialog
 import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.card
@@ -186,8 +185,10 @@ fun HomeScreen(
         when (result) {
             SnackbarResult.ActionPerformed -> viewModel.undoLastMark()
             SnackbarResult.Dismissed -> {
-                // The end of a series, and nobody took it back (#430).
-                if (lastMarked?.finished == true && reviewPrompt(context).shouldAsk()) showRatingDialog(context)
+                // The end of a series, and nobody took it back (#430). Not when
+                // it went to make room for word of something that failed.
+                val calm = viewModel.refused.value == null && viewModel.failure.value == null
+                if (lastMarked?.finished == true && calm) askForRating(context, lifecycleOwner.lifecycle)
                 viewModel.dismissLastMark()
             }
         }
