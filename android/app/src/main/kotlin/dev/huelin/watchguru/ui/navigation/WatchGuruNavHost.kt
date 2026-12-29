@@ -11,7 +11,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -75,6 +75,9 @@ fun WatchGuruNavHost(
         // Material's shared axis within a tab (a list row into its title and
         // back), a quick fade between tabs. Without these Navigation uses a
         // 700ms cross-fade, which read as the app hesitating after a tap.
+        // The back swipe keeps Navigation's own look (the screen shrinks under
+        // the finger), as in the system's apps: a shared axis has nothing to
+        // show for a swipe that is held halfway.
         enterTransition = { if (sameTab()) sharedAxisIn(forward = true) else fadeThroughIn() },
         exitTransition = { if (sameTab()) sharedAxisOut(forward = true) else fadeThroughOut() },
         popEnterTransition = { if (sameTab()) sharedAxisIn(forward = false) else fadeThroughIn() },

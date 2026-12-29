@@ -129,7 +129,7 @@ class UpNextWidget : GlanceAppWidget() {
                     }
                 ),
         ) {
-            if (onStill) StillBackground(artwork.still!!)
+            if (onStill) StillBackground(artwork.still)
             Column(
                 modifier = GlanceModifier.fillMaxSize().padding(12.dp),
                 verticalAlignment = if (onStill) Alignment.Bottom else Alignment.Top,

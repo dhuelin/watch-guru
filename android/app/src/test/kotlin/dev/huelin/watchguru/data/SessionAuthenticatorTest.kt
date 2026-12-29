@@ -42,7 +42,7 @@ class SessionAuthenticatorTest {
             .message("Unauthorized")
             .body("".toResponseBody(null))
             .receivedResponseAtMillis(receivedAt)
-            .apply { if (prior != null) priorResponse(bodiless(prior)) }
+            .apply { if (prior != null) priorResponse(prior) }
             .build()
 
     /** What the call failed as because its session could not be renewed, or null if it did not fail so. */
@@ -53,13 +53,6 @@ class SessionAuthenticatorTest {
         } catch (e: SessionRenewalUnavailable) {
             e.failure
         }
-
-    /**
-     * A prior response as OkHttp actually hands one over: its body has already
-     * been consumed, and the builder rejects one that still has a body.
-     */
-    private fun bodiless(response: Response): Response =
-        response.newBuilder().body(null).build()
 
     private fun request(token: String?): Request =
         Request.Builder()
